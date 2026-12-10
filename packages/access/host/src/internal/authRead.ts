@@ -13,12 +13,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import type {
-  BetterAuthFindManyQuery,
-  BetterAuthFindOneQuery,
-  BetterAuthReadAdapter,
-  BetterAuthWhere
-} from "@beep/better-auth/BetterAuth"
+import type { BetterAuthReadAdapter, BetterAuthWhere } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 
 import { DefinedRoleName, PluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
@@ -190,220 +185,166 @@ export interface StoredOrganizationRole {
   readonly permission: PluginPermissions
 }
 
+/**
+ * Decoders for each Better Auth model read through `BetterAuth.adapter`.
+ *
+ * @category constants
+ */
+export const AuthModels: {
+  readonly member: {
+    readonly model: string
+    readonly one: (input: unknown) => Effect.Effect<StoredMember, S.SchemaError>
+    readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<StoredMember>, S.SchemaError>
+  }
+  readonly user: {
+    readonly model: string
+    readonly one: (input: unknown) => Effect.Effect<StoredUser, S.SchemaError>
+    readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<StoredUser>, S.SchemaError>
+  }
+  readonly organization: {
+    readonly model: string
+    readonly one: (input: unknown) => Effect.Effect<StoredOrganization, S.SchemaError>
+    readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<StoredOrganization>, S.SchemaError>
+  }
+  readonly team: {
+    readonly model: string
+    readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<StoredTeam>, S.SchemaError>
+  }
+  readonly teamMember: {
+    readonly model: string
+    readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<StoredTeamMember>, S.SchemaError>
+  }
+  readonly organizationRole: {
+    readonly model: string
+    readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<StoredOrganizationRole>, S.SchemaError>
+  }
+} = {
+  member: { model: "member", one: AdapterMember.decodeUnknownEffect, many: AdapterMember.decodeManyEffect },
+  user: { model: "user", one: AdapterUser.decodeUnknownEffect, many: AdapterUser.decodeManyEffect },
+  organization: {
+    model: "organization",
+    one: AdapterOrganization.decodeUnknownEffect,
+    many: AdapterOrganization.decodeManyEffect
+  },
+  team: { model: "team", many: AdapterTeam.decodeManyEffect },
+  teamMember: { model: "teamMember", many: AdapterTeamMember.decodeManyEffect },
+  organizationRole: { model: "organizationRole", many: AdapterOrganizationRole.decodeManyEffect }
+}
+
 const pageLimit = 1000
 const idChunkSize = 50
 
-const readOneDecoded = Effect.fnUntraced(function* <A>(options: {
+/**
+ * Finds one decoded Better Auth model row matching `where` through Better Auth's adapter.
+ *
+ * @category getters
+ */
+export const findAuthRow = Effect.fnUntraced(function* <A>(options: {
   readonly adapter: BetterAuthReadAdapter
-  readonly query: BetterAuthFindOneQuery
-  readonly decode: (input: unknown) => Effect.Effect<A, S.SchemaError>
+  readonly spec: {
+    readonly model: string
+    readonly one: (input: unknown) => Effect.Effect<A, S.SchemaError>
+  }
+  readonly where: ReadonlyArray<BetterAuthWhere>
 }): Effect.fn.Return<O.Option<A>, BetterAuthError | S.SchemaError> {
-  const raw = yield* options.adapter.findOne(options.query)
+  const raw = yield* options.adapter.findOne({ model: options.spec.model, where: options.where })
   if (O.isNone(raw)) return O.none()
-  const decoded = yield* options.decode(raw.value)
+  const decoded = yield* options.spec.one(raw.value)
   return O.some(decoded)
 })
 
-const readAllDecoded = Effect.fnUntraced(function* <A>(options: {
+/**
+ * Finds all decoded Better Auth model rows matching `where` through Better Auth's adapter, paging until exhausted.
+ *
+ * @category getters
+ */
+export const findAuthRows = Effect.fnUntraced(function* <A>(options: {
   readonly adapter: BetterAuthReadAdapter
-  readonly query: BetterAuthFindManyQuery
-  readonly decode: (input: unknown) => Effect.Effect<ReadonlyArray<A>, S.SchemaError>
+  readonly spec: {
+    readonly model: string
+    readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<A>, S.SchemaError>
+  }
+  readonly where: ReadonlyArray<BetterAuthWhere>
 }): Effect.fn.Return<ReadonlyArray<A>, BetterAuthError | S.SchemaError> {
   let collected: ReadonlyArray<A> = []
   let offset = 0
   for (;;) {
     const page = yield* options.adapter.findMany({
-      ...options.query,
+      model: options.spec.model,
+      where: options.where,
       limit: pageLimit,
       offset
     })
-    const decoded = yield* options.decode(page)
-    collected = collected.pipe(A.appendAll(decoded))
+    const decoded = yield* options.spec.many(page)
+    collected = A.appendAll(collected, decoded)
     if (page.length < pageLimit) return collected
     offset += pageLimit
   }
 })
 
-const readByIdsDecoded = Effect.fnUntraced(function* <A>(options: {
+/**
+ * Finds all decoded Better Auth model rows whose `field` matches any value in `ids`, chunked for D1 bind limits.
+ *
+ * @category getters
+ */
+export const findAuthRowsByIds = Effect.fnUntraced(function* <A>(options: {
   readonly adapter: BetterAuthReadAdapter
-  readonly model: string
+  readonly spec: {
+    readonly model: string
+    readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<A>, S.SchemaError>
+  }
   readonly field: string
   readonly ids: ReadonlyArray<string>
-  readonly decode: (input: unknown) => Effect.Effect<ReadonlyArray<A>, S.SchemaError>
 }): Effect.fn.Return<ReadonlyArray<A>, BetterAuthError | S.SchemaError> {
-  const unique = options.ids.pipe(A.dedupe)
+  const unique = A.dedupe(options.ids)
   if (!A.isReadonlyArrayNonEmpty(unique)) return []
-  const chunks = unique.pipe(A.chunksOf(idChunkSize))
-  const pages = yield* chunks.pipe(
-    Effect.forEach(
-      (chunk) =>
-        readAllDecoded({
-          adapter: options.adapter,
-          query: { model: options.model, where: [{ field: options.field, operator: "in", value: [...chunk] }] },
-          decode: options.decode
-        }),
-      { concurrency: 1 }
-    )
+  const chunks = A.chunksOf(unique, idChunkSize)
+  const pages = yield* Effect.forEach(
+    chunks,
+    (chunk) =>
+      findAuthRows({
+        adapter: options.adapter,
+        spec: options.spec,
+        where: [{ field: options.field, operator: "in", value: [...chunk] }]
+      }),
+    { concurrency: 1 }
   )
-  return pages.pipe(A.flatten)
+  return A.flatten(pages)
 })
 
 /**
- * Finds one decoded `member` record matching `where` through Better Auth's adapter.
+ * Indexes decoded Better Auth model rows by their `id` field.
  *
  * @category getters
  */
-export const findMemberRow = (options: {
+export const indexAuthRowsById = <A extends { readonly id: string }>(options: {
   readonly adapter: BetterAuthReadAdapter
-  readonly where: ReadonlyArray<BetterAuthWhere>
-}): Effect.Effect<O.Option<StoredMember>, BetterAuthError | S.SchemaError> =>
-  readOneDecoded({
+  readonly spec: {
+    readonly model: string
+    readonly many: (input: unknown) => Effect.Effect<ReadonlyArray<A>, S.SchemaError>
+  }
+  readonly ids: ReadonlyArray<string>
+}): Effect.Effect<Readonly<Record<string, A>>, BetterAuthError | S.SchemaError> =>
+  findAuthRowsByIds({
     adapter: options.adapter,
-    query: { model: "member", where: options.where },
-    decode: AdapterMember.decodeUnknownEffect
-  })
+    spec: options.spec,
+    field: "id",
+    ids: options.ids
+  }).pipe(Effect.map((rows) => R.fromEntries(A.map(rows, (row) => [row.id, row] as const))))
 
 /**
- * Finds all decoded `member` records matching `where` through Better Auth's adapter.
+ * Loads and indexes every linked `user` record referenced by `rows`.
  *
  * @category getters
  */
-export const findMemberRows = (options: {
+export const usersForMembers = (options: {
   readonly adapter: BetterAuthReadAdapter
-  readonly where: ReadonlyArray<BetterAuthWhere>
-}): Effect.Effect<ReadonlyArray<StoredMember>, BetterAuthError | S.SchemaError> =>
-  readAllDecoded({
-    adapter: options.adapter,
-    query: { model: "member", where: options.where },
-    decode: AdapterMember.decodeManyEffect
-  })
-
-/**
- * Finds all decoded `member` records belonging to any user in `userIds`, chunked for D1 bind limits.
- *
- * @category getters
- */
-export const findMemberRowsByUserIds = (options: {
-  readonly adapter: BetterAuthReadAdapter
-  readonly userIds: ReadonlyArray<UserId>
-}): Effect.Effect<ReadonlyArray<StoredMember>, BetterAuthError | S.SchemaError> =>
-  readByIdsDecoded({
-    adapter: options.adapter,
-    model: "member",
-    field: "userId",
-    ids: options.userIds,
-    decode: AdapterMember.decodeManyEffect
-  })
-
-/**
- * Finds one decoded `user` record matching `where` through Better Auth's adapter.
- *
- * @category getters
- */
-export const findUserRow = (options: {
-  readonly adapter: BetterAuthReadAdapter
-  readonly where: ReadonlyArray<BetterAuthWhere>
-}): Effect.Effect<O.Option<StoredUser>, BetterAuthError | S.SchemaError> =>
-  readOneDecoded({
-    adapter: options.adapter,
-    query: { model: "user", where: options.where },
-    decode: AdapterUser.decodeUnknownEffect
-  })
-
-/**
- * Indexes decoded `user` records by `UserId` for a batch of member lookups.
- *
- * @category getters
- */
-export const usersById = (options: {
-  readonly adapter: BetterAuthReadAdapter
-  readonly userIds: ReadonlyArray<UserId>
+  readonly rows: ReadonlyArray<StoredMember>
 }): Effect.Effect<Readonly<Record<string, StoredUser>>, BetterAuthError | S.SchemaError> =>
-  readByIdsDecoded({
+  indexAuthRowsById({
     adapter: options.adapter,
-    model: "user",
-    field: "id",
-    ids: options.userIds,
-    decode: AdapterUser.decodeManyEffect
-  }).pipe(Effect.map((rows) => R.fromEntries(rows.pipe(A.map((row) => [row.id, row] as const)))))
-
-/**
- * Finds one decoded `organization` record by identifier through Better Auth's adapter.
- *
- * @category getters
- */
-export const findOrganizationRow = (options: {
-  readonly adapter: BetterAuthReadAdapter
-  readonly id: OrganizationId
-}): Effect.Effect<O.Option<StoredOrganization>, BetterAuthError | S.SchemaError> =>
-  readOneDecoded({
-    adapter: options.adapter,
-    query: { model: "organization", where: [{ field: "id", value: options.id }] },
-    decode: AdapterOrganization.decodeUnknownEffect
-  })
-
-/**
- * Indexes decoded `organization` records by `OrganizationId` for cross-organization reads.
- *
- * @category getters
- */
-export const organizationsById = (options: {
-  readonly adapter: BetterAuthReadAdapter
-  readonly organizationIds: ReadonlyArray<OrganizationId>
-}): Effect.Effect<Readonly<Record<string, StoredOrganization>>, BetterAuthError | S.SchemaError> =>
-  readByIdsDecoded({
-    adapter: options.adapter,
-    model: "organization",
-    field: "id",
-    ids: options.organizationIds,
-    decode: AdapterOrganization.decodeManyEffect
-  }).pipe(Effect.map((rows) => R.fromEntries(rows.pipe(A.map((row) => [row.id, row] as const)))))
-
-/**
- * Finds all decoded `team` records in `organizationId` through Better Auth's adapter.
- *
- * @category getters
- */
-export const findTeamRows = (options: {
-  readonly adapter: BetterAuthReadAdapter
-  readonly organizationId: OrganizationId
-}): Effect.Effect<ReadonlyArray<StoredTeam>, BetterAuthError | S.SchemaError> =>
-  readAllDecoded({
-    adapter: options.adapter,
-    query: { model: "team", where: [{ field: "organizationId", value: options.organizationId }] },
-    decode: AdapterTeam.decodeManyEffect
-  })
-
-/**
- * Finds all decoded `teamMember` links across `teamIds` through Better Auth's adapter.
- *
- * @category getters
- */
-export const findTeamMemberRows = (options: {
-  readonly adapter: BetterAuthReadAdapter
-  readonly teamIds: ReadonlyArray<TeamId>
-}): Effect.Effect<ReadonlyArray<StoredTeamMember>, BetterAuthError | S.SchemaError> =>
-  readByIdsDecoded({
-    adapter: options.adapter,
-    model: "teamMember",
-    field: "teamId",
-    ids: options.teamIds,
-    decode: AdapterTeamMember.decodeManyEffect
-  })
-
-/**
- * Finds all decoded `organizationRole` records in `organizationId` through Better Auth's adapter.
- *
- * @category getters
- */
-export const findOrganizationRoleRows = (options: {
-  readonly adapter: BetterAuthReadAdapter
-  readonly organizationId: OrganizationId
-}): Effect.Effect<ReadonlyArray<StoredOrganizationRole>, BetterAuthError | S.SchemaError> =>
-  readAllDecoded({
-    adapter: options.adapter,
-    query: { model: "organizationRole", where: [{ field: "organizationId", value: options.organizationId }] },
-    decode: AdapterOrganizationRole.decodeManyEffect
+    spec: AuthModels.user,
+    ids: A.getSomes(A.map(options.rows, (row) => row.userId))
   })
 
 /**
@@ -419,8 +360,11 @@ export const resolveMemberName = (options: {
   options.user.pipe(
     O.map((user) => user.name),
     O.orElse(() => options.member.name),
-    Effect.fromOption(() => Invariant.make({ message: "Member row has neither a user name nor a stored member name" })),
-    Effect.orDie
+    O.match({
+      onNone: () =>
+        Effect.die(Invariant.make({ message: "Member row has neither a user name nor a stored member name" })),
+      onSome: Effect.succeed
+    })
   )
 
 const createdTime = (row: StoredMember): number =>

@@ -50,14 +50,7 @@ import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { missingEndpoint, refusalCodeOf, requireActingHeaders } from "./internal/authApi.ts"
 import type { StoredMember, StoredOrganizationRole, StoredTeam, StoredTeamMember } from "./internal/authRead.ts"
-import {
-  findMemberRow,
-  findMemberRows,
-  findOrganizationRoleRows,
-  findTeamMemberRows,
-  findTeamRows,
-  resolveMemberName
-} from "./internal/authRead.ts"
+import { AuthModels, findAuthRow, findAuthRows, findAuthRowsByIds, resolveMemberName } from "./internal/authRead.ts"
 import { $I } from "./internal/identity.ts"
 import type { TeamAuditHooksShape } from "./internal/organizationHooks.ts"
 import { TeamAuditHooks } from "./internal/organizationHooks.ts"
@@ -92,6 +85,15 @@ const teamOrder: Order.Order<StoredTeam> = Order.combine(
 )
 
 const roleOrder: Order.Order<StoredOrganizationRole> = Order.mapInput(Order.String, (row) => row.role)
+
+const teamMemberIds = (options: {
+  readonly byTeam: Readonly<Record<string, ReadonlyArray<{ readonly memberId: MemberId }>>>
+  readonly teamId: TeamId
+}): ReadonlyArray<MemberId> => {
+  const entries = R.get(options.byTeam, options.teamId)
+  if (O.isNone(entries)) return []
+  return A.sort(A.dedupe(A.map(entries.value, (entry) => entry.memberId)), Order.String)
+}
 
 class TeamAnswer extends S.Opaque<TeamAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -199,29 +201,39 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
     const readTeams = Effect.fnUntraced(function* (
       organization: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<Team>, BetterAuthError | S.SchemaError> {
-      const teams = yield* findTeamRows({ adapter: auth.adapter, organizationId: organization })
-      if (!A.isReadonlyArrayNonEmpty(teams)) return []
-      const sortedTeams = teams.pipe(A.sort(teamOrder))
-      const teamIds = sortedTeams.pipe(A.map((row) => row.id))
-      const links = yield* findTeamMemberRows({ adapter: auth.adapter, teamIds })
-      const members = yield* findMemberRows({
+      const teams = yield* findAuthRows({
         adapter: auth.adapter,
+        spec: AuthModels.team,
+        where: [{ field: "organizationId", value: organization }]
+      })
+      if (!A.isReadonlyArrayNonEmpty(teams)) return []
+      const sortedTeams = A.sort(teams, teamOrder)
+      const teamIds = A.map(sortedTeams, (row) => row.id)
+      const links = yield* findAuthRowsByIds({
+        adapter: auth.adapter,
+        spec: AuthModels.teamMember,
+        field: "teamId",
+        ids: teamIds
+      })
+      const members = yield* findAuthRows({
+        adapter: auth.adapter,
+        spec: AuthModels.member,
         where: [
           { field: "organizationId", value: organization },
           { field: "removedAt", value: null }
         ]
       })
       const memberByUserId = R.fromEntries(
-        members.pipe(
-          A.filterMap(
-            Filter.fromPredicateOption((row) =>
-              row.userId.pipe(O.map((userId): readonly [string, MemberId] => [userId, row.id]))
-            )
+        A.filterMap(
+          members,
+          Filter.fromPredicateOption((row) =>
+            row.userId.pipe(O.map((userId): readonly [string, MemberId] => [userId, row.id]))
           )
         )
       )
-      const membersByTeam = links.pipe(
+      const membersByTeam = A.groupBy(
         A.filterMap(
+          links,
           Filter.fromPredicateOption((link: StoredTeamMember) =>
             R.get(memberByUserId, link.userId).pipe(
               O.map((memberId): { readonly teamId: TeamId; readonly memberId: MemberId } => ({
@@ -231,26 +243,14 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
             )
           )
         ),
-        A.groupBy((entry) => entry.teamId)
+        (entry) => entry.teamId
       )
-      return sortedTeams.pipe(
-        A.map((row) =>
-          Team.make({
-            id: row.id,
-            name: row.name,
-            members: R.get(membersByTeam, row.id).pipe(
-              O.match({
-                onNone: (): ReadonlyArray<MemberId> => [],
-                onSome: (entries) =>
-                  entries.pipe(
-                    A.map((entry) => entry.memberId),
-                    A.dedupe,
-                    A.sort(Order.String)
-                  )
-              })
-            )
-          })
-        )
+      return A.map(sortedTeams, (row) =>
+        Team.make({
+          id: row.id,
+          name: row.name,
+          members: teamMemberIds({ byTeam: membersByTeam, teamId: row.id })
+        })
       )
     })
 
@@ -362,8 +362,9 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
     })
 
     const findMember = (input: { readonly organization: OrganizationId; readonly member: MemberId }) =>
-      findMemberRow({
+      findAuthRow({
         adapter: auth.adapter,
+        spec: AuthModels.member,
         where: [
           { field: "organizationId", value: input.organization },
           { field: "id", value: input.member },
@@ -466,11 +467,14 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
     })
 
     const listRoles: GroupStoreShape["listRoles"] = (organization) =>
-      findOrganizationRoleRows({ adapter: auth.adapter, organizationId: organization }).pipe(
+      findAuthRows({
+        adapter: auth.adapter,
+        spec: AuthModels.organizationRole,
+        where: [{ field: "organizationId", value: organization }]
+      }).pipe(
         Effect.map((rows) =>
-          rows.pipe(
-            A.sort(roleOrder),
-            A.map((row) => DefinedRole.make({ name: row.role, base: row.base, permissions: row.permission }))
+          A.map(A.sort(rows, roleOrder), (row) =>
+            DefinedRole.make({ name: row.role, base: row.base, permissions: row.permission })
           )
         ),
         readRefused("GroupStore.listRoles")
@@ -528,8 +532,9 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
     })
 
     const listGrants: GroupStoreShape["listGrants"] = (organization) =>
-      findMemberRows({
+      findAuthRows({
         adapter: auth.adapter,
+        spec: AuthModels.member,
         where: [
           { field: "organizationId", value: organization },
           { field: "removedAt", value: null },
@@ -537,11 +542,10 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
         ]
       }).pipe(
         Effect.map((rows) =>
-          rows.pipe(
-            A.filterMap(
-              Filter.fromPredicateOption((row) =>
-                row.definedRole.pipe(O.map((name) => DefinedRoleGrant.make({ memberId: row.id, name })))
-              )
+          A.filterMap(
+            rows,
+            Filter.fromPredicateOption((row) =>
+              row.definedRole.pipe(O.map((name) => DefinedRoleGrant.make({ memberId: row.id, name })))
             )
           )
         ),

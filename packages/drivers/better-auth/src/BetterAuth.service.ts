@@ -260,45 +260,31 @@ type RawFindManyQuery = Parameters<RawAdapter["findMany"]>[0]
 export type BetterAuthWhere = RawFindOneQuery["where"][number]
 
 /**
- * Arguments for reading one row through Better Auth's database adapter.
- *
- * @category models
- */
-export interface BetterAuthFindOneQuery {
-  readonly model: string
-  readonly where: ReadonlyArray<BetterAuthWhere>
-  readonly select?: ReadonlyArray<string> | undefined
-  readonly join?: RawFindOneQuery["join"] | undefined
-}
-
-/**
- * Arguments for reading matching rows through Better Auth's database adapter.
- *
- * @category models
- */
-export interface BetterAuthFindManyQuery {
-  readonly model: string
-  readonly where?: ReadonlyArray<BetterAuthWhere> | undefined
-  readonly limit?: number | undefined
-  readonly select?: ReadonlyArray<string> | undefined
-  readonly sortBy?:
-    | {
-        readonly field: string
-        readonly direction: "asc" | "desc"
-      }
-    | undefined
-  readonly offset?: number | undefined
-  readonly join?: RawFindManyQuery["join"] | undefined
-}
-
-/**
  * Read-only access to Better Auth's configured database adapter inside the driver's boundary.
  *
  * @category models
  */
 export interface BetterAuthReadAdapter {
-  readonly findOne: (query: BetterAuthFindOneQuery) => Effect.Effect<O.Option<unknown>, BetterAuthError>
-  readonly findMany: (query: BetterAuthFindManyQuery) => Effect.Effect<ReadonlyArray<unknown>, BetterAuthError>
+  readonly findOne: (query: {
+    readonly model: string
+    readonly where: ReadonlyArray<BetterAuthWhere>
+    readonly select?: ReadonlyArray<string> | undefined
+    readonly join?: RawFindOneQuery["join"] | undefined
+  }) => Effect.Effect<O.Option<unknown>, BetterAuthError>
+  readonly findMany: (query: {
+    readonly model: string
+    readonly where?: ReadonlyArray<BetterAuthWhere> | undefined
+    readonly limit?: number | undefined
+    readonly select?: ReadonlyArray<string> | undefined
+    readonly sortBy?:
+      | {
+          readonly field: string
+          readonly direction: "asc" | "desc"
+        }
+      | undefined
+    readonly offset?: number | undefined
+    readonly join?: RawFindManyQuery["join"] | undefined
+  }) => Effect.Effect<ReadonlyArray<unknown>, BetterAuthError>
   readonly count: (query: {
     readonly model: string
     readonly where?: ReadonlyArray<BetterAuthWhere> | undefined
@@ -649,53 +635,54 @@ interface SessionApi {
 const readAdapterOver = (
   run: <A, E>(body: (raw: LayerAuth) => Effect.Effect<A, E>) => Effect.Effect<A, E>
 ): BetterAuthReadAdapter => {
-  const runAdapter = <A>(call: (adapter: RawAdapter) => Promise<A>): Effect.Effect<A, BetterAuthError> =>
+  const withAdapter = <A>(
+    use: (adapter: RawAdapter) => Effect.Effect<A, BetterAuthError>
+  ): Effect.Effect<A, BetterAuthError> =>
     run((raw) =>
       Effect.tryPromise({
         try: () => raw.$context,
         catch: BetterAuthError.fromOperationError("Handle")
-      }).pipe(
-        Effect.flatMap((context) =>
-          Effect.tryPromise({
-            try: () => call(context.adapter),
-            catch: BetterAuthError.fromOperationError("Handle")
-          })
-        )
-      )
+      }).pipe(Effect.flatMap((context) => use(context.adapter)))
     )
   return {
     findOne: (query) =>
-      runAdapter((adapter) =>
-        adapter.findOne<unknown>({
-          model: query.model,
-          where: [...query.where],
-          ...R.getSomes({
-            select: O.fromUndefinedOr(query.select).pipe(O.map((select) => [...select])),
-            join: O.fromUndefinedOr(query.join)
-          })
+      withAdapter((adapter) =>
+        Effect.tryPromise({
+          try: () =>
+            adapter.findOne<unknown>({
+              model: query.model,
+              where: [...query.where],
+              ...(P.isUndefined(query.select) ? {} : { select: [...query.select] }),
+              ...(P.isUndefined(query.join) ? {} : { join: query.join })
+            }),
+          catch: BetterAuthError.fromOperationError("Handle")
         })
       ).pipe(Effect.map(O.fromNullishOr)),
     findMany: (query) =>
-      runAdapter((adapter) =>
-        adapter.findMany<unknown>({
-          model: query.model,
-          ...R.getSomes({
-            where: O.fromUndefinedOr(query.where).pipe(O.map((where) => [...where])),
-            limit: O.fromUndefinedOr(query.limit),
-            select: O.fromUndefinedOr(query.select).pipe(O.map((select) => [...select])),
-            sortBy: O.fromUndefinedOr(query.sortBy),
-            offset: O.fromUndefinedOr(query.offset),
-            join: O.fromUndefinedOr(query.join)
-          })
+      withAdapter((adapter) =>
+        Effect.tryPromise({
+          try: () =>
+            adapter.findMany<unknown>({
+              model: query.model,
+              ...(P.isUndefined(query.where) ? {} : { where: [...query.where] }),
+              ...(P.isUndefined(query.limit) ? {} : { limit: query.limit }),
+              ...(P.isUndefined(query.select) ? {} : { select: [...query.select] }),
+              ...(P.isUndefined(query.sortBy) ? {} : { sortBy: query.sortBy }),
+              ...(P.isUndefined(query.offset) ? {} : { offset: query.offset }),
+              ...(P.isUndefined(query.join) ? {} : { join: query.join })
+            }),
+          catch: BetterAuthError.fromOperationError("Handle")
         })
       ),
     count: (query) =>
-      runAdapter((adapter) =>
-        adapter.count({
-          model: query.model,
-          ...R.getSomes({
-            where: O.fromUndefinedOr(query.where).pipe(O.map((where) => [...where]))
-          })
+      withAdapter((adapter) =>
+        Effect.tryPromise({
+          try: () =>
+            adapter.count({
+              model: query.model,
+              ...(P.isUndefined(query.where) ? {} : { where: [...query.where] })
+            }),
+          catch: BetterAuthError.fromOperationError("Handle")
         })
       )
   }

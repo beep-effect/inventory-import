@@ -52,7 +52,7 @@ import { member } from "./Member.table.ts"
 import { auditLine } from "./internal/auditLine.ts"
 import { missingEndpoint, refusalCodeOf, requireActingHeaders } from "./internal/authApi.ts"
 import type { StoredMember, StoredUser } from "./internal/authRead.ts"
-import { findMemberRow, findMemberRows, findUserRow, resolveMemberName, usersById } from "./internal/authRead.ts"
+import { AuthModels, findAuthRow, findAuthRows, resolveMemberName, usersForMembers } from "./internal/authRead.ts"
 import { $I } from "./internal/identity.ts"
 import type { OrganizationAuditHooksShape } from "./internal/organizationHooks.ts"
 import { OrganizationAuditHooks } from "./internal/organizationHooks.ts"
@@ -168,7 +168,11 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       const row = found.value
       let user: O.Option<StoredUser> = O.none()
       if (O.isSome(row.userId)) {
-        user = yield* findUserRow({ adapter: auth.adapter, where: [{ field: "id", value: row.userId.value }] })
+        user = yield* findAuthRow({
+          adapter: auth.adapter,
+          spec: AuthModels.user,
+          where: [{ field: "id", value: row.userId.value }]
+        })
       }
       const person = yield* toPerson({ row, user })
       return O.some(person)
@@ -177,30 +181,28 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
     const listPeople = Effect.fnUntraced(function* (
       org: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<Person>, BetterAuthError | S.SchemaError> {
-      const rows = yield* findMemberRows({
+      const rows = yield* findAuthRows({
         adapter: auth.adapter,
+        spec: AuthModels.member,
         where: [
           { field: "organizationId", value: org },
           { field: "removedAt", value: null }
         ]
       })
       if (!A.isReadonlyArrayNonEmpty(rows)) return []
-      const userIds = rows.pipe(
-        A.map((row) => row.userId),
-        A.getSomes
+      const users = yield* usersForMembers({ adapter: auth.adapter, rows })
+      const people = yield* Effect.forEach(
+        rows,
+        (row) => toPerson({ row, user: row.userId.pipe(O.flatMap((id) => R.get(users, id))) }),
+        { concurrency: 1 }
       )
-      const users = yield* usersById({ adapter: auth.adapter, userIds })
-      const people = yield* rows.pipe(
-        Effect.forEach((row) => toPerson({ row, user: row.userId.pipe(O.flatMap((id) => R.get(users, id))) }), {
-          concurrency: 1
-        })
-      )
-      return people.pipe(A.sort(personOrder))
+      return A.sort(people, personOrder)
     })
 
     const findMembership = (input: { readonly org: OrganizationId; readonly userId: UserId }) =>
-      findMemberRow({
+      findAuthRow({
         adapter: auth.adapter,
+        spec: AuthModels.member,
         where: [
           { field: "organizationId", value: input.org },
           { field: "userId", value: input.userId },
@@ -305,8 +307,9 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       readonly member: MemberId
     }): Effect.fn.Return<O.Option<Person>, StorageUnavailable> {
       // Made from ids already read, checked again, so nothing is refused here.
-      return yield* findMemberRow({
+      return yield* findAuthRow({
         adapter: auth.adapter,
+        spec: AuthModels.member,
         where: [
           { field: "organizationId", value: scope.organization },
           { field: "id", value: scope.member },
@@ -323,8 +326,9 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
     const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("People.accountByEmail")(function* (
       email: AccountEmail
     ): Effect.fn.Return<O.Option<Account>, StorageUnavailable> {
-      return yield* findUserRow({
+      return yield* findAuthRow({
         adapter: auth.adapter,
+        spec: AuthModels.user,
         where: [{ field: "email", value: email, mode: "insensitive" }]
       }).pipe(
         Effect.map(O.map((found) => Account.make({ userId: found.id, name: found.name }))),
@@ -385,8 +389,9 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
         readonly org: OrganizationId
         readonly write: SetRoleWrite
       }): Effect.fn.Return<O.Option<RoleWrite>, StorageUnavailable> {
-        const found = yield* findMemberRow({
+        const found = yield* findAuthRow({
           adapter: auth.adapter,
+          spec: AuthModels.member,
           where: [
             { field: "organizationId", value: input.org },
             { field: "id", value: input.write.member },

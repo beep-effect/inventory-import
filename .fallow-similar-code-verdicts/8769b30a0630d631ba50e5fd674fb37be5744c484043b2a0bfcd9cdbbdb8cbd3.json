@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8769b30a0630d631ba50e5fd674fb37be5744c484043b2a0bfcd9cdbbdb8cbd3",
+  "review_key": "similar-code:review:v1:6c729af3842c4d2ccd8b072daad81845d916928978b7b8e4056bb0789c04a450",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "access-host readRefused translates BetterAuthError alongside SQL/D1/Schema errors for the access context; catalog-host storageRefused maps SQL/D1/Schema errors for catalog without a Better Auth dependency or cross-host non-table import."
+}

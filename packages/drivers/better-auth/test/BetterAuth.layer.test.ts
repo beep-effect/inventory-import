@@ -7,6 +7,7 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
@@ -708,7 +709,7 @@ layer(
     "runs endpoints through Alchemy and maps API errors to BetterAuthApiError",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      void | BetterAuthError | BetterAuthApiError,
+      void | Cause.NoSuchElementError | BetterAuthError | BetterAuthApiError,
       BetterAuth | RuntimeContext
     > {
       const auth = yield* BetterAuth
@@ -718,8 +719,8 @@ layer(
         model: "user",
         where: [{ field: "id", value: created.user.id }]
       })
-      assertTrue(O.isSome(foundOne))
-      expect(foundOne.value).toMatchObject({ id: created.user.id, email: "ada@example.test" })
+      const foundUser = yield* Effect.fromOption(foundOne)
+      expect(foundUser).toMatchObject({ id: created.user.id, email: "ada@example.test" })
       const foundMany = yield* auth.adapter.findMany({
         model: "user",
         where: [{ field: "email", value: "ada@example.test" }]
