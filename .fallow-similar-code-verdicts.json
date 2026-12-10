@@ -22347,6 +22347,735 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a2517b9ffc011006e7458711fd96d9c55c0f5d53738448d022368f1358ad7f16",
+      "review_key": "similar-code:review:v1:0382b687ca131286533ec7da52441fbdfded959744c15f67e957db923d019c06",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "repeatedColumn in the app CLI's migrations check finds the first column whose SQL name an earlier column already has; misnamedCheck finds the first check not named <table>_<column>_<rule> after a column. Two separate rules of the same table check, each with its own message."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c4f7a1dac7b425b0f8cdd955681f6a92b35fb36cd378694a883a6403ce28afa4",
+      "review_key": "similar-code:review:v1:03c50e6c4b63ced9bd398269eb4d3549a90eae24d4af6296f3584f5b18fe6e3e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "stage in the app's server test support and stage in catalog-web's test support both read a file through the browser's reader and stage it. The app's tests could reach catalog-web's copy only through a package export of a test file, and the pattern-keys law allows such an export only as a named exception, which is Benjamin's to add; the ./StagedFile export was taken out for that, so each package keeps its own copy."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0702daad28ba2dc6fa83b9c74713213c7f51b73762bd7304ab2d3c5c9dc26e10",
+      "review_key": "similar-code:review:v1:07403fbc7b4419c9b1d287faf5aa680cf82fc73c32e446b5e58618868f4c123c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "handler in the passkey test builds Better Auth with a passkey site on a fresh memory store and returns its handler; makeAuth in the SSO test builds it on the Postgres store with an account check and the identity provider as a trusted origin. Different plugins and options for different flows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:90b76364515d415f688dcb8e0b3ccfb84f0c1d98cb546a058150f2fb9a7a4860",
+      "review_key": "similar-code:review:v1:0b8ec95097222d5205ffb4cece3db343ffb4c2782f4b90826bb777bcd9b5b0bf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "apiBody writes a whole API entry of the docs reference (import, signature, overloads, twins) and calls blockOf for its description, examples and see-also; blockOf writes only that description block. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8ba188c3bd3b8321135a04842f415ff7a9b74394ef45a688a29bbbf0dc176eb5",
+      "review_key": "similar-code:review:v1:0bef49c78ac09857453470e582cd4c0f83a2d5190cf8fbe8a7beb8835d41bd86",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "afterHeld retries an undo held for an undo or a moved review; afterGrouped retries an undo held until a group made after it has gone from the read. Two refusals with different conditions to wait on."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:473cd25411bdc3225eb02b110c779b8cd01f57fd554594a4584eaee55a5c6c23",
+      "review_key": "similar-code:review:v1:0cc63d6aa03e53b27353dde728fdd00ca66907e2321fc4d3c38924aeaca4fda7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "openPage in the access session test stubs a window whose local and session storage are separate twins holding given keys; inWindow in the app's refused-storage test stubs a window whose storage getters return what the test gives, a refusing store. One reads stored keys, the other checks a refused storage."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:73a6254204a08902d82a88054c5a0f372aecdcf8e1d4c114e15b2fc3ccf0b390",
+      "review_key": "similar-code:review:v1:0d31f392c0d52943a2fb406f2def24e6e6d91cfffaeeaf26525c7903003193be",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "changedComparisons reviews the rows under their old and new columns to find which answers would compare otherwise; answeredAcrossTries merges those findings with the earlier tries' answers. One computes the change, the other keeps it across tries."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7a79ae2fd51fc5adc1ae637a293eabeb8ad651d9e9491b78b1fab5f63ab8c876",
+      "review_key": "similar-code:review:v1:0f6c12a4f9ff7e3f54ed7f772e9e825b8f21cba5d62d8489e6f293ac0edc3f45",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeApp composes the Worker's routes over the database, auth, identity and observability, and calls servicesWith for the access, model and catalog services. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:76a2e20b17811722c51f070ab427cd78e71b1ee5ad34360ab999bc9a0be0da2e",
+      "review_key": "similar-code:review:v1:10c2edfe92ffa8982a2b9232163ae2422924457585cd50b68afa9ddcd9acc4ec",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "boundText in the app's i18n fill reads only the argument of a bindings.text(\"...\") call; literalText in the docs facets reads any string literal, template without substitution, or literals joined with +. Different expressions accepted for different jobs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7c3c06c70fa02c84307409145125a457e7cf513da3d86a95042e25481a7b8c84",
+      "review_key": "similar-code:review:v1:13991c78ffa4bf52fa7e9d7b3a95532ae4dd27847f21537f9cc8c89de60b9710",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "changedComparisons judges which rows compare otherwise under the columns they read then; comparisonQuestions builds those rows' questions from the saved decisions and the moves. One produces the questions, the other answers them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b16c905a8f0b61b9c4f016e4a056fe061ed97faaa666e04e407e3db86cfdb127",
+      "review_key": "similar-code:review:v1:1629e73198fadd1758c76b1a50e396ccc793a9b1d243e24c276fd7db77ba9d8a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "uncheckedColumn finds the first column with no named check of its own; misnamedCheck finds the first check not named after a column. Opposite directions of the same table check, each with its own message."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d63cf99d2b1ea14908ee030798c32d6a3d41a1744ae44d540c621b49c3e44423",
+      "review_key": "similar-code:review:v1:1763f979682ec6b6248662cc351723d212307e4c2d1d955ace05b103f6557195",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "linesShown says, for each line of the draft, what is on its way and whether it is said as another tab's; olderLine builds one line from an older hold's own and closed tabs' decisions. A view over all lines against the construction of one."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d07e0f01122e8d4b57798245bec28f1265c22309699cde9a2a39523928429b88",
+      "review_key": "similar-code:review:v1:1c2854a40f558bc4a7787828f41f945d4532fb20bd4ab3d00a143f2602516994",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "codeRoutes in the sign-in-code test builds Better Auth with sign-in codes only; codeRoutes in the email-code-flows test also turns on the breach check on request and the outbound delivery for invitations. Different options for different flows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:84551189c194af783417fe270bd87b3955aafa12294cbf250087d4ec4ddec628",
+      "review_key": "similar-code:review:v1:24b4350553232c4fbda1c9c09bca4815edf7a66e0a9c9cd2dadc6f11cea3d840",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "saidPerCall builds the model app's per-call session layer in the caller's scope and provides it; provideLayerThroughScope in the jsonl journal test builds any layer in a scope of its own. A fixed layer kept open by the caller against a general helper that closes its own scope."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:13b49cff9eda91d0df3bd9d81e246f83cddbe8bc0774a295d58787fc474683fa",
+      "review_key": "similar-code:review:v1:25ad82998bb08debb166d4e24bee5b073648364daad7c52d9dd95ba4606c5052",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeApp composes the Worker's app over D1, the real auth and the model binding; inMemoryAppLimited composes the test app over in-memory storage, header identity, signed-out auth and the dev tools. The production composition against the test one."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:eef0ad48f599c8ce9d1e3c533957db0b3904f91ddcb0d2ab80b307a70365d9e3",
+      "review_key": "similar-code:review:v1:34ff6cb3460293bab8666e91c276002970326614ae64bdaa290a5d2cf4526fb9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sha1 in the email-code-flows test hashes text with SHA-1 for the breach service and fails with the test's error; digest in the agent-record erase test hashes bytes with SHA-256 and dies. Different algorithms and failures, in two packages' tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:87153b6a430f791fcd26b9810a0cd18c3008c2451b9f3befacf3a8a281be0ab4",
+      "review_key": "similar-code:review:v1:3835e82ebb0d0318356938cd314928013e3bb030b8b873caf33f43ac6760c27b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "built in the app CLI's test support and provideLayerThroughScope in the jsonl journal test both build a layer in a scope and provide it. The foundation package's tests may not import the app's test support, and Effect.provide with a layer, the library's own form, is refused by the strictEffectProvide diagnostic, so no shared owner both may reach exists."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2fd7bbc9e5a80eb4bdee199034a05e2ebf2607030b1f8c960ac22e38545d0ffc",
+      "review_key": "similar-code:review:v1:3ac4191d72f336511e4c0d6e1cc73e6cc3aab365b7f76632fa510573f163224a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultAgrees checks that the Result step's Imported and Updated add up to what the confirm said; confirmAgrees checks that the confirm's number is the Review's Ready count. Two separate checks of the sample journey."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:27f10cddc193803e78fb5a9d9d7fc3cf4035af0e3312eff8776cfef096dc8e74",
+      "review_key": "similar-code:review:v1:3d6c673b8f3311b2c0f736dd3b010d2b36cc855fd76529e1e4d5fdfcb5a9b66f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "draw in review's ReviewImport and ReviewFilters tests was the same function: a static render inside a fresh atom registry and the reader's scope. It moved to packages/review/test/support/Markup.ts as draw, and both tests import it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:782df09c0a32bf4feb555ed811f1721834fbe1ef1dcc64d880e55b5f18884c99",
+      "review_key": "similar-code:review:v1:3f45ad71e4680d93a5813d27c2a662b61ce94e333b160ede0ecb6a580824a927",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "largePlan builds a staged confirm plan of a thousand long rows and two replacements by calling planWith, which builds the empty plan. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7fce6cc367b3a132e183bac173a36dd6c73b5f5968adec759bc128c25188155c",
+      "review_key": "similar-code:review:v1:42bc9be078c68d3b3da89a756922c8e6be4e74d912c16f5d8ceada737a6ce022",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "browser in the authenticator test keeps a cookie jar across calls and returns the raw response; post in the email-code-flows test sends one given cookie and returns the status, body and cookies. Different sessions of a fake browser."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:85d56549e6ebb7990de7fa623877eb363f52b660f1d2cb3dd9519935c0f20e56",
+      "review_key": "similar-code:review:v1:47c1171af1e33d21baaaf5a8bea22aea48a289d7d96577c9d760d725538c118e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EmailCodeFlow is the configurable email-code form (copy, second field, alert, actions) used by the account screens; EmailCodeSignInStepsRedeem is the sign-in screen's fixed code step. A general form against one step's form."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7dcffcbe2ef9c8a6e8ce5e3bcdc95b261b78ca2c402279c006c5940379aae958",
+      "review_key": "similar-code:review:v1:4b9b90cb3e892ff955eb41c1bd1dbaad16b8c69e2e34e8f607db2e2c1270bdaa",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "openPage in the access session test stubs a window with shared and tab storage twins; openTab in the client's stored-keys test stubs only session storage and the navigator's locks. Different browser surfaces for different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ee303a7aa960732b73483ed85eab41171d9b64d6d9e36be028e9d5258ccb872b",
+      "review_key": "similar-code:review:v1:4e80f10b2916c278e9f1e4e7296f3477e177a1adcdc22e4ca3b62cfb9f7b7d58",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "review calls makeContext to match the columns, read the rows and count the evidence, and then decides every row. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9203c9fd89862c129a3c90811bd54de290f373c479501f8729bab826902f374b",
+      "review_key": "similar-code:review:v1:511ff797fe891385ab384f71b67928f8b69f5238a35b17e210620098f4515268",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "toServerDecision converts the review screen's decision into the server's RowDecision; firstDecisions derives the decisions a fresh review starts with from the lossless proposals. One converts a person's decision, the other makes the first ones."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7f37a725b6e09508c79d101d4a96a5d34eef2952210b14bf691f885c0fb88637",
+      "review_key": "similar-code:review:v1:66e1bbc8d5ead3053d785b68bbee72d8f78a6896f0967f8c21fbe864a25505a3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "worldOn in the remove-by-address test serves two open imports with a remove that succeeds; worldOn in the remove test counts the requests, drops removed imports from the list and lets the test say how remove answers. Different servers for different cases."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5505e3d3c97968a3741e260f480c1c66de8237ebe9c0b44b4da91ef1f9c0f24c",
+      "review_key": "similar-code:review:v1:6aebe40819e5aa34ec0e8ae44913b4a6624d29065871b0e08a174cd93e5beddc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "leaveTakenUp leaves a Taken up notice for rows another tab took; leaveRemoved leaves a Removed notice with the named rows and theirs. Two notices with different fields."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8cfa390405f35f937d0cda5b6af38e9627ea162156d9ea09f61264d4096112d1",
+      "review_key": "similar-code:review:v1:6c4631156fd566fbe2baaac512283a3fe875e5f495985bf7182d407998b62433",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "post in the sign-in-code test sends a POST and returns one set-cookie header; post in the email-code-flows test also sends a given cookie and returns every set-cookie header. Different answers for different flows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:38173f1e48b354a5508f0953496c015f6392cdf27d2ee15c031abc86b39168eb",
+      "review_key": "similar-code:review:v1:6ce1abe396dd1c55f7eb9a13274bcf23a146c8fd6acf2a128759a55b33a65cfa",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ReviewLines draws the waiting lines' alert and renders ReviewLinesGroup for each group, which draws its lines and their actions. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c5faa96aab93b62a8364bc3b00bc11c932e7641b2d6374a2ec75eae0fe9498c5",
+      "review_key": "similar-code:review:v1:6e7007772ad09f39d389cbb5d49232e48d61081df9c212ba5218fd2c5bb34350",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "RowCard builds the queue's row card and renders RowCardAnswers for its answer buttons. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a6c12bac6022860da25e707539bc8386136e6d61a5fc1524549871eb5596b732",
+      "review_key": "similar-code:review:v1:6f552034f85588da316068b26c9f7dbbe7293b3bdfbab8b4452884a116468272",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sha1 in the email-code-flows test hashes with SHA-1 for the breach service; hash in the model app's rehearsal capsules hashes with SHA-256 for a capsule's digest and the check of its parts. Different algorithms and jobs, a test against production code."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8bb1e5516bc002e5b06a065153d5a9bb87f68b55455f990a2b61f51fe085aea6",
+      "review_key": "similar-code:review:v1:6fdf06983aa1ad6b74eb0199bc5a66c0979ec49d6440a3dfacf69e6499fa358c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "answers in the telemetry command says whether a given request was answered with a 2xx; reached in the app-map driver test says whether a GET of a URL answered 200. Different requests and rules, in two packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e4a211eeb5ba8cfe5b2785461a174ab6844030fa11f3b8c33e70b5ccbdfc66cb",
+      "review_key": "similar-code:review:v1:70a8535a7f955f488768d6053ff3626e8d26ceadf37c15d079f303f2378c0111",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "user builds a stored Better Auth user row; membership builds a stored member row. Two tables of the SSO test's store; only the record-builder shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2f0e9aea98014327069d3451010ed96ff5c6e8ccba014ff8eb14a5b74e820af3",
+      "review_key": "similar-code:review:v1:77f6bf77ef6d799d297ee03453e8feffeea0ade1b97380e6587400b4c1b14a25",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "withoutStaleDecisions judges every saved row with judgeRow and collects what was taken back. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:26c5feb5cddd2ff2dff1856fb4ab7a306e0b97cf25abbc5b3f307d257da78c5b",
+      "review_key": "similar-code:review:v1:85d10648c700f7223f094f5a2219f2778bcbccf0ccdcc62bdb295ddedb0afb06",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ReviewGridSkeleton draws fourteen loading rows and renders ReviewGridSkeletonBar, one cell's bar, in each. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dbe388aea5533e57f75f9bd63d8ac781f3870e2f7d2fb729ea9cf15873e10a1f",
+      "review_key": "similar-code:review:v1:8c83500ef431a46336c52d5f28dbc08f26f80187fda1dd9401c605ba35a3a8c7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "currentSession in the browser accounts reads the session without refreshing it and fails as unavailable; signedInSession in the key rules reads it with a refresh and refuses with sign in first. Different reads and failures."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9b5224fdb94ab317a07e3d29af62132f3e847c50ce96347bf97a420b8d926d9b",
+      "review_key": "similar-code:review:v1:8e9edfc19d56a7f83b2d6dfbc19ccb0427dddf22a172ce9d63b14773386c2505",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "RowCardAnswers lays out a queue card's answers as touch-sized buttons; EditableRowAnswers lays out a grid row's quiet answers, with a hover-only Leave out when the row has no problem. Different surfaces of the review."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:81b6bd2495bb86dbed75874f927f69c8c545ce0e1d17a0000b4b3e947e32f0ee",
+      "review_key": "similar-code:review:v1:9035f3bb5b58c2558575e1a2b87fc6b1625abb3ae774a6997062edaa08fbc5a0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "searchable is request with searchable set to true; it calls request. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:99ef662a872fd7ff136d34a39413e1a7e5c0260dc4293499c617b38a279aab62",
+      "review_key": "similar-code:review:v1:904300bc2b976c9e8e2eecb128efa7cdbdbedeea354ee1525a66a6079e9d65f5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "membership in the OauthMcp and DeviceGrant tests was the same function: Ana's editor seat in one organization. It moved with ana to packages/access/host/test/support/ana.ts, and both tests import it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0f4b24ef00ea90180cee2e6a2809991809ecb757cc3652ecd482661ea5ad8168",
+      "review_key": "similar-code:review:v1:934d37e3886e4225cc7f08b0ec1245dde240cebed25afc1b402e884677609b76",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "euroHead builds a staged head of twenty euro-sign headings and a last one; headAt builds one of forty-six long headings and a last one. Different fixtures for different upload limits."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:aedbbbfff479680575aa7459bdf51ce2abfbf0d92e986d8c09a7876d0a4b3588",
+      "review_key": "similar-code:review:v1:95699f6fbd8767a8d70bc27708e6653884cb32db0cddccaed9b5269801b4bfe7",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "credential builds a stored Better Auth credential account row; user builds a stored user row. Two tables of the SSO test's store; only the record-builder shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9ef26c0880cd3cd42219dc2f9ca305359456fa66c02f36f385cbbf17f78388e7",
+      "review_key": "similar-code:review:v1:9607daf790987681ba27082f3926bab7de68d18302b429140e967a816cecf2df",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "withoutStaleDecisions and comparisonQuestions both call judgeRow on the saved decisions: the first keeps what still stands and collects what was taken back, the second asks about rows whose fields moved. Different results from one helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7ebc614368ffc0c01bc02e61ea825d91d50396e26f100ccab36c1abbf205f02b",
+      "review_key": "similar-code:review:v1:9b9df74c9f07f8778b32194a8ea87926a994d0a15510fcaaf17cefdbc2449324",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "signInCodeSent picks by the code's kind and calls whenVerified, which sends the code only to a verified account. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a9ac21d1e163036a5e6a84468554b7a2711479d6a756ae89b246706ed13d9a3a",
+      "review_key": "similar-code:review:v1:9ec33e67fd6826525f29561fa3ec016f6c3f66b80f8c484560d216e2511724e2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "CellValueChange in the review region shows a cell's from and to in the reader's words with a hover card for the cut text; ProposedValue in the ui kit is the generic was and now chip with English words and a title. The review's own cell against the kit's general one."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ef4a8fa5098d902f9efca1067dd9c89de20d400246c73f3ddb511f56d95bf6d2",
+      "review_key": "similar-code:review:v1:9ff9db3749236fa8c60358c346561be7730597ed63bb7c876d76ffd15251eca7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "answerOf in the SSO test serves an OIDC provider's discovery, token, keys and user info; answerOf in the social sign-in test serves Google's and Microsoft's token and keys. Different stubbed providers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fc846c82cb6fae2b7ce3635e9d3c7d4e1fbdbd2f38de107dd5e380e9ef718bd0",
+      "review_key": "similar-code:review:v1:a0ea4c144c2e25fead3aede286a4539de272fc2d1cc2dd1de3de0d07e9366265",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "quoted escapes a string for a Turtle literal; unescapeBraces turns a glob's escaped braces and commas back into characters. Only the chain of replacements is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c30dabd0f1950c217df82387d4c8bf8f62692fa543bd000240acdbd3f893fda2",
+      "review_key": "similar-code:review:v1:a189b027d6c247ad4d601b4e0e7bcc655eb989defa2eb1e1e06d349f85daabba",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "readJson in the OauthMcp and DeviceGrant tests was the same function: a response's JSON decoded with a schema, failing with the test's error. It moved to packages/access/host/test/support/authOptions.ts beside rejectedAuthCall, and both tests import it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3f16cdee51096fde8322473c6b8f9c95a62f5c077bc27a0d2c59f85684fb8505",
+      "review_key": "similar-code:review:v1:a1a5ca6bfea00074ff116ca7eafb7a65de541f216fcf580ca2da7448bb8029dc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "carryDecisions merges the saved decisions with the first decisions it gets from firstDecisions. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b6310145432bb4ae3b34b933ba9f57c8eac5bdd6b634220f635932588e4459fc",
+      "review_key": "similar-code:review:v1:a29e29eab8153dfda1775dfa95b67f9dedd61ccad4c745e102e91a7b1750eaf9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ImportPageSkeleton in the app shell picks the skeleton from the address before the catalog's screens have loaded; ImportPageSkeleton in catalog-web picks it from the step it is given and titles the review with the file name. Before and after the page's code arrives."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f61031e9ad6c961a64b433ba7d794e4ce378f07d560577720bc05b65b31c5f5e",
+      "review_key": "similar-code:review:v1:a2b1b4f41b075b6dd0e1e5252affb59cc4c797b209ef9609273dc7c19de4449d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusal in the OauthMcp and DeviceGrant tests was the same function: why listing Ana's items is refused, or Listed. It moved with ask and ana to packages/access/host/test/support/ana.ts, and both tests import it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f6346482d82b81a8ee0e786eb61f75470e4baa76f979bdab06159b0fcbf2f127",
+      "review_key": "similar-code:review:v1:ae2f959666383b4825cf01754f1a558b1c160ccb4240cb620efd17fb7bb8b93e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resendDelivery sends sign-in and invitation mail through Resend to one allowed recipient; emailSignInDelivery sends them through Cloudflare's email binding. Two providers behind one delivery shape."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:00ae49fd7d63bc2c654100286fb9033eb6a85b33f4d30673b34045aa1ec2c6ca",
+      "review_key": "similar-code:review:v1:ae3576fb3cf14aafe9a025125cc875b694eb338fa3e090b7d6e26f29a427db72",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeAuth in the social sign-in test builds Better Auth with Google and Microsoft providers and One Tap; makeAuth in the SSO test builds it on Postgres with an account check and a trusted identity provider. Different options for different flows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b40bec016b08d54d02055f1c321e9ec5d70afe1aff00d722cd91e1852851ae96",
+      "review_key": "similar-code:review:v1:b10b01b7b27db3c6d5d324a69113eaa89ea40e3751c2f001523982c18062e0df",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeAuth in the organization keys test builds Better Auth with an issuer for API keys; makeAuth in the SSO test builds it on Postgres with an account check and a trusted identity provider. Different options for different flows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:40ce78939be89d3402b5dc34d4fc4349d7dc5acc3f72929d5994f548926aa4ff",
+      "review_key": "similar-code:review:v1:b330709ccc5e8a564812c33c7d40fbcec1af6d31c1e4a6122d21e1029d38fd71",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "credential builds a stored Better Auth credential account row; membership builds a stored member row. Two tables of the SSO test's store; only the record-builder shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f65b12d4928e3b69d38c3b95c080842523583a1d6f763fcec79d7907a5240c96",
+      "review_key": "similar-code:review:v1:b3327131e934f1b5cdd3056c79344b404773ed2902c0d395fd3a155b604f9c32",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "loadedStep picks the import page's step once the import is read, the result when it was imported; awaitedStep picks it from the address while the import is on its way. Different inputs and rules."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f69218e9e887c51e61cd234ba4c035d2037cd6bbdf27f380b2e3c7425421bfb4",
+      "review_key": "similar-code:review:v1:b6ca09556db1530a9308d100fc9ea1ae810b22d0eaabb4b9f84ebe5b8411c44f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "authSentence says a sign-in refusal in words, from sentenceOfAnswer when the answer has one and else from the status. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:529dc95c45320f2242d25b51fb5afd00fd595edd50cb671b67f553cbbb5de866",
+      "review_key": "similar-code:review:v1:bb7a9eea7d1b3b580411328e6f23bbaa1d745e72fb13b47e49d709c4fd4d8c65",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "noTools in the app CLI's Journey and ImportSample tests was the same function: every tool a journey would start, refused. It moved to apps/inventory/cli/test/support/folder.ts, and both tests import it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:04d74109669a30f012c6efadd6469a8613b0d74fcbfb398469c817446aaf34ba",
+      "review_key": "similar-code:review:v1:bd0dea1ff175eeac13caebb131365580fccb5e06791649c362145b21fb49076d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EmailCodeSignIn holds the sign-in screen's state and renders EmailCodeSignInStepsRedeem once a code was asked for. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ac1ee018c608604f802f25ccb769f44a3f9ece3c94e2eace53f11d1f1e13319e",
+      "review_key": "similar-code:review:v1:c7071b001c83d71c28f9967ced724cc0c6865d3c1afe7376d0987487580e8a23",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "editButton is the phone card's labelled Edit button; pencilButton is the table row's icon button with a title. Two triggers of one dialog on different surfaces."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1bf4d9c48653be659e1ccadfe3e23ddc2cdaaaacc2c2e2a5f571694d0dfc81d6",
+      "review_key": "similar-code:review:v1:c936e790bd753d1725deff15a4b62cdd2bed8db88bf6ae0b62a59a2eec67ac38",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readDimensions reads a dimensions cell and calls missingMeasurements to name what a cell without a measurement lacks. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e33820006e6d44246abac6ba6855d5128aa42f15e18c03d79fb10b5df759c5b7",
+      "review_key": "similar-code:review:v1:cfdd27c3f51be9211747da020c33732e3f8d0f2057b2c717b3c612d5c7c4b632",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "propertyOf in catalog-web's reader reads any property of a worker's error event; textField in the app's test support reads a recorded event's field only when it is text. Different values accepted, a production helper against a test one."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cdd778c05dfa4f29bf00fe518ea676bcbba80abf287476b299e34ef59875b4f4",
+      "review_key": "similar-code:review:v1:cfe7147a0ac33de07c4be588ab4ee9886131798d3e7153f0f7e1b1055c9ed639",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ceilingOf and createdKey in the organization keys test read a response's text and decode it with two different schemas, the key's ceiling and the created key. Same steps, different answers read."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9fe049dbde7ba77ed1de33a342750b615f49acb2b819cff29041b8b3b0d0b957",
+      "review_key": "similar-code:review:v1:d0596fc72eea2a1ba401a944aa8c200033da85c0092b06b62be29ac2cd3a887d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "handedCode decodes and delivers a sign-in code message; invitationMail decodes and delivers an invitation message. Two messages with different fields and deliveries."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:117415f5f0aecc48698e07fe950197cb30cd644b241a6fb8fa529b5c9fc77cf4",
+      "review_key": "similar-code:review:v1:d4a8d636ccadacdea3114b09dbb918de9e596ee5e590371a482e41b257e2f764",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "afterHeld retries a held undo and calls afterHeldRowUndo for a row's undo. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f73f256b8c998512b8e2811c7998dfdf75ddd422c7d70e377498844102787a6a",
+      "review_key": "similar-code:review:v1:d8cdb819af007c6c8f7e313514c81b7842ebacaa2da27d36628dc1249bde5a0e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "OtherRowAnswers puts a grid row's other answers in a popover; RowCardAnswers lays out a queue card's answers as touch-sized buttons. Different surfaces of the review."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4325cb7d2c4e2173104c65f1af20831305df5bd7bdb2b619351109cf12e4ff6d",
+      "review_key": "similar-code:review:v1:db094d39b1673b81ec76994716393bd4a2edda001aa765a76a62f9acd6532438",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lineGroups groups the waiting lines and calls lineSentence for each line's words and actions. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c168131f5f3746848e1529922855ee1a9218de24090ec0dfca22db6633fcec8f",
+      "review_key": "similar-code:review:v1:deb4fd8dca5cc4d23e93fbb677485dfd0901caf5e97f627c66decc232fd245a8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isTyping in the review region also counts a key pressed in a dialog or menu as typing; typingIn in the data table's search counts only an editable field. The region's wider rule keeps its shortcuts out of overlays."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cb590bc2c78f57a4b7e07d35f0026c17e45cca3182cab298ce3d3911f2eadfa4",
+      "review_key": "similar-code:review:v1:df9836e7cbb38bfc274d1a0337ebd480485d66d5b6cc1791c59abc81132efd80",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "handler in the passkey test builds Better Auth with a passkey site and returns its handler; makeAuth in the social sign-in test builds it with Google, Microsoft and One Tap. Different plugins for different flows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:634e6b3d13c6e5965c0788109cf746a317ac232e0f3305d857e16b3cd49e0565",
+      "review_key": "similar-code:review:v1:e171dcbdc106ebcd840dadd82def5dd64f1717e18c7ab13e559e2a872fec8d28",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "membershipOf in the model app's test support builds a member from a sign-up's id, role and organization; membership in the DeviceGrant test builds Ana's fixed editor seat. Different inputs, in two packages' tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b172f48ca53b08adf360191a21356c1825c5848245ced2dedab7a02c7e792437",
+      "review_key": "similar-code:review:v1:e3395a4f4182e7d9cb4ec7583d9268436fc422047dfcc285b0d0a08105fc9782",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sha1 in the email-code-flows test hashes text with SHA-1 to hex for the breach service; sha256 in catalog-web's test support digests bytes with SHA-256 and keeps the buffer, failing as DigestFailed. Different algorithms, outputs and failures."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d290224f71f6e765836af74152e31e0f15ca8b4bb709403ea4cbfb558e2f4898",
+      "review_key": "similar-code:review:v1:e8069649828583235c85c779ea9da61a867bc62fdfb2358fd50e6c565459f4f0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "answers in the Lighthouse command takes any answer below 400 as the preview being up, as curl -sf does; reached in the app-map driver test takes only a 200. Different rules, in two packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bf9839869f87a7a0d15418ea5e229e6574b6bea45c52683b9f5827c9ecdc0769",
+      "review_key": "similar-code:review:v1:eaec91d421e9be6f0d0be33c171d0f2cc7a070e730a046ea6c4b23ba51d3508e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "handler in the passkey test builds Better Auth with a passkey site; makeAuth in the organization keys test builds it with an issuer for API keys. Different plugins for different flows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9098f3becb5c98e788bd012202571f8b5b89d5f690f3003af057a084041f7c5c",
+      "review_key": "similar-code:review:v1:ed1dd7046d0f18ddb65ad89ba998f8b026e8fa30bf20feac082b51fa53432dba",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "afterGrouped retries an undo held until a later group has gone; afterHeldRowUndo retries a row's undo held for an undo or a match. Different refusals and conditions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f754ff31618e68d7167a9bb0aa0652e063a66d34c2e19c97b74df83f0ed36161",
+      "review_key": "similar-code:review:v1:ef6e85a8f866dc8c1808546275a387eb95a9321829d398a8353c6df0bddb3eb7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "microsoftProvider also turns off the profile photo, which googleProvider does not. Two providers' settings that differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5b076a95705d30b9e80e770d362f9477712bade0b71aae62c015a7fbbe7b3e4d",
+      "review_key": "similar-code:review:v1:effe4e43557cfe2dbae2d5bf0f80d6da395bea1c055b33c496120b9e7ca5d644",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "trialMailProblem checks a mail trial's bindings and calls senderProblem for the sender. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8228285920036d3b47c5e384353323173ba316d35813353abf70553375bc9b5e",
+      "review_key": "similar-code:review:v1:f1a48a9fed9b4d682380f1faea8c75dc91a5b9b130e966f9d9f7d7607cdafa74",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeAuth in the organization keys test builds Better Auth with an issuer for API keys; makeAuth in the social sign-in test builds it with Google, Microsoft and One Tap. Different options for different flows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6638d063821695ed641f172ac121e17f7446d25cf40dbcac5efadf0c83400094",
+      "review_key": "similar-code:review:v1:f31d16c9d17af565a83017b4c2140146cdffc4c446835ea8203acb9efe61634b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EmailCodeSignInStepsAsk is the form that asks for an address; EmailCodeSignInStepsRedeem is the form that takes the six-digit code. Two steps with different fields and words."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:32c0acdb73ff1ee6dfdfe9d1447ad11b3b28d97d9414310add8a42e93c7cd391",
+      "review_key": "similar-code:review:v1:f4d1db7c50ac2aa53cdca4e1912791780d16a039cbaa23dfdc1ca2638bb84088",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EmailCodeSignIn holds the sign-in screen's state and renders EmailCodeSignInStepsAsk until a code was asked for. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d2041b885049190f7607f64a32d5d1663ce5d15f21a0941f5431028a16024bb5",
+      "review_key": "similar-code:review:v1:f82a00fb5723ebe4d0ded72291641b0234f4edb7ceced8a4169f3599adc09966",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "uncheckedColumn finds a column with no named check; repeatedColumn finds a column whose SQL name is repeated. Two separate rules of the same table check."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:488667fd50d02b4877987184b9e0d49391da1526479f9d1312cb4f9433a91ae9",
+      "review_key": "similar-code:review:v1:f951419afc857fcfa28e4dc14f6869bd9fc6d9e9dfeb5c31763f37dbcff48cbd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "accountStore is emptyStore with Ada's user, credential account and membership added; it calls emptyStore. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:33577ecafab9ba23ad39d495fce78c7275addb08198a682ba15a64daf3715042",
+      "review_key": "similar-code:review:v1:ffdbf93d8ea5e4b16d7d39b9147ceff7fbb557df149e2f94e7e216922613caf7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "openingSession runs on a new session and calls ssoSession, falling back to the earliest organization when SSO does not apply. Caller and callee."
     }
   ]
 }
