@@ -4,21 +4,41 @@
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import * as NodeServices from "@effect/platform-node/NodeServices"
+import { describe, expect, it, layer } from "@effect/vitest"
+import { assertFailure, assertSuccess, assertTrue, strictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
+import * as Command from "effect/cli/Command"
+import * as Digest from "effect/crypto/Digest"
+import * as SecureRandom from "effect/crypto/SecureRandom"
+import * as FetchHttpClient from "effect/http/FetchHttpClient"
+import type * as HttpClient from "effect/http/HttpClient"
+import * as TestConsole from "effect/testing/TestConsole"
+
+import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import { ErasedSession, EvidenceSender, Manifest, Segment, Tombstone } from "@beep/agent-record-model/Evidence"
 import { RunName } from "@beep/agent-record-model/Ingest"
+import { RebuildStopped, TransferStopped } from "@beep/agent-record/AgentRecordTool"
+import { UnknownValue } from "@beep/schema/Wire"
 
+import { eraseCommand } from "../src/Erase.command.ts"
 import type { SessionEraseChanges } from "../src/Erase.rules.ts"
 import { eraseSession, sessionErasePlan } from "../src/Erase.rules.ts"
+import { workerScript } from "./support/Worker.fixture.ts"
 
 const segment = (file: string) => (sha256: string) =>
   Segment.decodeEffect({
@@ -146,5 +166,222 @@ describe("sender-scoped erase transaction", () => {
       expect(receipt.objects).toBe(1)
       expect(receipt.by).toEqual(first.writer)
     })
+  )
+})
+
+/** Run `bun run beep agents erase …` in process, with `config` as its environment. */
+const runErase = (input: { readonly args: ReadonlyArray<string>; readonly config: Readonly<Record<string, string>> }) =>
+  Command.runWith(eraseCommand, { version: "0.0.0" })(input.args).pipe(
+    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(input.config)),
+    Effect.result
+  )
+
+const stopped = (reason: string) => RebuildStopped.make({ reason })
+const fingerprint = Str.repeat("a", 64)
+const notHttps = TransferStopped.make({ reason: "Give the Worker HTTPS origin with --worker or in the enrollment." })
+
+type Needs =
+  | Command.Environment
+  | Digest.Digest
+  | SecureRandom.SecureRandom
+  | HttpClient.HttpClient
+  | FileSystem.FileSystem
+  | Scope.Scope
+
+const services = Layer.mergeAll(
+  NodeServices.layer,
+  FetchHttpClient.layer,
+  Digest.layerWebCrypto,
+  SecureRandom.layerWebCrypto
+)
+
+layer(services)("the erase command", (it) => {
+  it.effect(
+    "refuses flags given wrongly and a session given as a path, and reads its Worker from --worker or the environment",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Needs> {
+      const refusals = [
+        [["--reason", "fixture cleanup"], "Give a reason and exactly one of --session or --fingerprint."],
+        [["--session", "sample", "--reason", " "], "Give a reason and exactly one of --session or --fingerprint."],
+        [
+          ["--session", "sample", "--person", "example", "--reason", "fixture cleanup"],
+          "Use --person and --machine together for a session erase."
+        ],
+        [
+          ["--fingerprint", fingerprint, "--reason", "fixture cleanup"],
+          "A fingerprint erase requires its original UTF-8 --byte-length."
+        ],
+        [
+          ["--fingerprint", fingerprint, "--byte-length", "3", "--harness", "codex", "--reason", "fixture cleanup"],
+          "Use --harness only with --session."
+        ],
+        [["--session", "../escape", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
+        [["--session", "..", "--reason", "fixture cleanup"], "Give a session identifier without a path."],
+        [["--session", "two words", "--reason", "fixture cleanup"], "Give a session identifier without a path."]
+      ] as const
+      for (const [args, reason] of refusals) {
+        const refused = yield* runErase({ args, config: {} })
+        assertFailure(refused, stopped(reason))
+      }
+      const flagged = yield* runErase({
+        args: ["--session", "sample", "--harness", "codex", "--worker", "http://example.test", "--reason", "cleanup"],
+        config: {}
+      })
+      assertFailure(flagged, notHttps)
+      const configured = yield* runErase({
+        args: ["--session", "sample", "--person", "example", "--machine", "one", "--reason", "fixture cleanup"],
+        config: { AGENT_RECORD_WORKER: "http://example.test" }
+      })
+      assertFailure(configured, notHttps)
+    })
+  )
+
+  it.effect(
+    "journals a chosen sender's session erase, refuses another while it is unfinished, and resumes it to completion",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | PlatformError.PlatformError, Needs> {
+      const fs = yield* FileSystem.FileSystem
+      const digest = yield* Digest.Digest
+      const home = yield* fs.makeTempDirectoryScoped()
+      const script = yield* workerScript
+      const eraseToken = "synthetic-erase-credential"
+      const rebuildToken = "synthetic-rebuild-credential"
+      const worker = yield* Effect.acquireRelease(
+        Effect.sync(
+          () =>
+            new Miniflare(
+              convertV4MiniflareOptions({
+                modules: [
+                  {
+                    type: "ESModule",
+                    path: "fixture.mjs",
+                    contents: `
+                    import ingest from "./ingest.mjs"
+                    export default {
+                      async fetch(request, env) {
+                        if (request.method === "PUT" && new URL(request.url).pathname === "/rebuild/current" && await env.EVIDENCE.head("fixture/fail-publish")) {
+                          await env.EVIDENCE.delete("fixture/fail-publish")
+                          return new Response(null, {status: 503})
+                        }
+                        return ingest.fetch(request, env)
+                      }
+                    }`
+                  },
+                  { type: "ESModule", path: "ingest.mjs", contents: script }
+                ],
+                compatibilityDate: "2026-11-01",
+                compatibilityFlags: ["nodejs_compat"],
+                r2Buckets: ["EVIDENCE"],
+                bindings: {
+                  AGENT_RECORD_ADMIN: "synthetic-admin",
+                  AGENT_RECORD_ERASE: eraseToken,
+                  AGENT_RECORD_REBUILD: rebuildToken,
+                  AGENT_LOOP: "synthetic-loop",
+                  ERASE_PERSON: "operator",
+                  ERASE_MACHINE: "control"
+                }
+              })
+            )
+        ),
+        (mf) => Effect.promise(() => mf.dispose())
+      )
+      const url = (yield* Effect.promise(() => worker.ready)).origin
+      const bucket = yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE"))
+      const keys = (prefix: string) =>
+        Effect.promise(() => bucket.list({ prefix })).pipe(
+          Effect.map((page) => A.map(page.objects, (entry) => entry.key))
+        )
+      const run = "2031-01-01T00-00-00-000Z-000001"
+      const capturedAt = "2031-01-01T00:00:00Z"
+      const writer = { person: "invented", machine: "untrusted", account: { kind: "Unknown" } }
+      const source = {
+        harness: "ClaudeCode",
+        repository: "example/project",
+        root: "/invented",
+        capture: { kind: "AppendOnly" }
+      }
+      const line = (id: string) =>
+        `{"type":"user","sessionId":"${id}","timestamp":"${capturedAt}","message":{"content":"invented"}}\n`
+      const plant = Effect.fnUntraced(function* (input: {
+        readonly machine: string
+        readonly files: ReadonlyArray<{ readonly file: string; readonly text: string }>
+      }): Effect.fn.Return<void, S.SchemaError> {
+        const where = `evidence/example/${input.machine}/${run}`
+        const segments = yield* Effect.forEach(
+          input.files,
+          (entry) => {
+            const bytes = new TextEncoder().encode(entry.text)
+            return digest.digestHex(Digest.sha256, bytes).pipe(
+              Effect.tap((sha256) => Effect.promise(() => bucket.put(`${where}/segments/${sha256}.seg`, bytes))),
+              Effect.map((sha256) => ({
+                source,
+                writer,
+                capturedAt,
+                file: entry.file,
+                size: bytes.length,
+                sha256,
+                cursor: { kind: "Bytes", from: 0, to: bytes.length }
+              }))
+            )
+          },
+          { concurrency: 1 }
+        )
+        const text = yield* UnknownValue.FromJson.encodeEffect({
+          writer,
+          createdAt: capturedAt,
+          redactions: [],
+          segments
+        })
+        yield* Effect.promise(() => bucket.put(`${where}/manifest.json`, text))
+      })
+      yield* plant({
+        machine: "one",
+        files: [
+          { file: "session.jsonl", text: line("session") },
+          { file: "keep.jsonl", text: line("keep") }
+        ]
+      })
+      yield* plant({ machine: "two", files: [{ file: "session.jsonl", text: line("session") }] })
+      const config = {
+        HOME: home,
+        AGENT_RECORD_WORKER: url,
+        AGENT_RECORD_ERASE: eraseToken,
+        AGENT_RECORD_REBUILD: rebuildToken
+      }
+      const chosen = ["--session", "session", "--person", "example", "--machine", "one", "--reason", "fixture cleanup"]
+
+      const unauthorized = yield* runErase({
+        args: chosen,
+        config: { ...config, AGENT_RECORD_ERASE: "not-the-erase-credential" }
+      })
+      assertFailure(
+        unauthorized,
+        stopped("Could not authorize erase. Check the dedicated erase credential and its operator binding.")
+      )
+      const unjournaled = yield* keys("erase/")
+      strictEqual(unjournaled.length, 0)
+
+      yield* Effect.promise(() => bucket.put("fixture/fail-publish", "once"))
+      const interrupted = yield* runErase({ args: chosen, config })
+      assertTrue(Result.isFailure(interrupted))
+      const pending = yield* keys("erase/tombstones/")
+      strictEqual(pending.length, 1)
+
+      const another = yield* runErase({
+        args: ["--session", "keep", "--person", "example", "--machine", "one", "--reason", "fixture cleanup"],
+        config
+      })
+      assertFailure(another, stopped("Another erase is unfinished. Resume its original command first."))
+
+      const resumed = yield* runErase({ args: chosen, config })
+      assertSuccess(resumed, undefined)
+      const printed = yield* TestConsole.logLines
+      assertTrue(A.some(printed, (said) => P.isString(said) && Str.startsWith("Erase complete. Tombstone ")(said)))
+      const removed = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(line("session")))
+      const remaining = yield* keys("evidence/")
+      assertTrue(!A.contains(remaining, `evidence/example/one/${run}/segments/${removed}.seg`))
+      assertTrue(A.contains(remaining, `evidence/example/two/${run}/segments/${removed}.seg`))
+      const proof = yield* keys("erase/tombstones/")
+      strictEqual(proof.length, 1)
+    }),
+    120_000
   )
 })
