@@ -203,6 +203,10 @@ describe("InTotoStatement, built and inspected with no signer in reach", () => {
 
 describe("Sha256Digest JSON Schema export", () => {
   it("exports its 64-hex pattern", () => {
-    assert.nestedPropertyVal(S.toJsonSchemaDocument(Sha256Digest), "schema.pattern", "^[0-9a-f]{64}$")
+    assert.nestedPropertyVal(
+      S.toJsonSchemaDocument(Sha256Digest),
+      "definitions.@beep/sbom/Sha256Digest.pattern",
+      "^[0-9a-f]{64}$"
+    )
   })
 })
