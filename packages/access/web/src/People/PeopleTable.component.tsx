@@ -10,7 +10,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import type * as DateTime from "effect/DateTime"
+import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
@@ -118,9 +118,13 @@ export type PeopleTableJoinedProps = CellReadingProps<DateTime.Utc, {}>
  * @category constructors
  */
 export function PeopleTableJoined({ value, formatters }: PeopleTableJoinedProps) {
+  const mediumDate = new Intl.DateTimeFormat(formatters.reader.locale, {
+    dateStyle: "medium",
+    timeZone: formatters.reader.zone.id
+  })
   return (
     <span title={formatters.dateIn(value, formatters.reader.zone, "DayAndShortTime")}>
-      {formatters.dateIn(value, formatters.reader.zone, "Day")}
+      {DateTime.formatIntl(value, mediumDate)}
     </span>
   )
 }

@@ -160,8 +160,7 @@ export const everyTypeBinding = Result.map(
       noun: { one: "row", many: "rows" },
       search: "Search every type",
       noneMatch: "No rows match these filters.",
-      // What it said before it had words of its own for a search: the items table's.
-      noneMatchSearch: queryWords.noItemsMatchSearch,
+      noneMatchSearch: queryWords.noRowsMatchSearch,
       clearSearch: queryWords.clearTheSearch,
       showAll: queryWords.showAll,
       none: "No rows yet."

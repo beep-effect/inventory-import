@@ -88,6 +88,8 @@ export const queryWords = {
   noItemsMatch: "No items match these filters.",
   /** Today's Items empty row with a search: "No items match “x”[ with these filters]. Clear the search". */
   noItemsMatchSearch: { before: "No items match “", after: "”", withFilters: " with these filters", end: "." },
+  /** Generic table empty row with a search: "No rows match “x”[ with these filters]. Clear the search". */
+  noRowsMatchSearch: { before: "No rows match “", after: "”", withFilters: " with these filters", end: "." },
   clearTheSearch: "Clear the search",
   showAll: "Show all",
   searchItems: "Search items",

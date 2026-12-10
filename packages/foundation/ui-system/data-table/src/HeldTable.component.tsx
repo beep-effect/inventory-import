@@ -36,6 +36,7 @@ import { TotalValue } from "@beep/table-schema/Totals"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Button } from "@inventory/ui/components/button"
+import { useDirection } from "@inventory/ui/components/direction"
 import { TableCell, TableRow } from "@inventory/ui/components/table"
 
 import { CellBlank, CellMismatch, CellMissing, CellRefused } from "./Cell.component.tsx"
@@ -329,7 +330,16 @@ const NoMatch = (props: {
   readonly onReset: () => void
 }) =>
   Str.isEmpty(props.search) ? (
-    props.words.noneMatch
+    props.filtered ? (
+      <span>
+        {props.words.noneMatch}{" "}
+        <Button variant="link" size="sm" onClick={props.onReset}>
+          {props.words.showAll}
+        </Button>
+      </span>
+    ) : (
+      props.words.noneMatch
+    )
   ) : (
     <span>
       {props.words.noneMatchSearch.before}
@@ -430,6 +440,7 @@ const useResizeOf = <Row,>(input: {
 }) => {
   const { id, view, setView, opened, slots, frameRoom } = input
   const [draft, setDraft] = useAtom(resizeDraftOf(id))
+  const sign = useDirection() === "rtl" ? -1 : 1
   return (slot: Placed<Row>): ColumnResize => {
     const name = PropertyApiName.make(slot.id)
     const added = iconRoom(view)
@@ -465,7 +476,7 @@ const useResizeOf = <Row,>(input: {
         mine.pipe(
           O.flatMap((sizing) => O.map(sizing.drag, (start) => ({ sizing, start }))),
           O.map(({ sizing, start }) =>
-            setDraft(O.some({ ...sizing, width: widthForEdge(start.edge + x - start.x, start.frame, range) }))
+            setDraft(O.some({ ...sizing, width: widthForEdge(start.edge + (x - start.x) * sign, start.frame, range) }))
           )
         ),
       onStep: (steps) =>
@@ -826,8 +837,9 @@ const groupToggleOf = <Row,>(input: {
   readonly setView: (next: TableView) => void
   readonly reading: ReaderSettings
   readonly group: { readonly node: GroupNode; readonly path: GroupPath; readonly open: boolean }
+  readonly tabbable?: boolean
 }) => {
-  const { binding, view, setView, reading, group } = input
+  const { binding, view, setView, reading, group, tabbable } = input
   const column = O.map(columnNamed(binding, group.node.property), (found) =>
     withFormat(
       found,
@@ -851,6 +863,7 @@ const groupToggleOf = <Row,>(input: {
       count={rowCount({ count: group.node.count, noun: binding.words.noun, reading })}
       open={group.open}
       onToggle={() => setView(toggleGroup(view, group.path))}
+      {...(tabbable === true ? { tabbable: true } : {})}
     />
   )
 }
@@ -1277,7 +1290,7 @@ const DerivedTable = <Row,>(props: {
   })
   const edit = editControllerOf({ edit: props.edit, entries, hold, setHold, entryKey })
   const toggleOf = (group: { readonly node: GroupNode; readonly path: GroupPath; readonly open: boolean }) =>
-    groupToggleOf({ binding, view, setView, reading, group })
+    groupToggleOf({ binding, view, setView, reading, group, tabbable: narrow })
   // Under each column of a group's row, the totals row's calculation over the group's rows.
   const subtotalOf = (at: { readonly node: GroupNode; readonly slot: HeldSlot<Row> }): React.ReactNode =>
     HeldSlot.$match(at.slot, {

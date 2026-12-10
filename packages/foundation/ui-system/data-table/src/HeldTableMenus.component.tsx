@@ -70,15 +70,15 @@ const columnNamed: {
 )
 
 // The facet of a property the screen counted, of the kind asked: none until the facets are counted.
-const facetOf: {
-  (property: string): (facets: AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>) => O.Option<Facet>
-  (facets: AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>, property: string): O.Option<Facet>
-} = dual(2, (facets: AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>, property: string): O.Option<Facet> =>
+const facetOf = <F extends Facet>(
+  facets: AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>,
+  property: string,
+  guard: (facet: Facet) => facet is F
+): O.Option<F> =>
   facets.pipe(
     AsyncResult.value,
-    O.flatMap((counted) => A.findFirst(counted, (facet) => facet.property === property))
+    O.flatMap((counted) => A.findFirst(counted, (facet): facet is F => guard(facet) && facet.property === property))
   )
-)
 
 // The kind a column is read as: the table's own choice for it, else its data type's.
 const kindOf: {
@@ -204,8 +204,7 @@ const filterColumns: {
           )
         )
         if (!A.isReadonlyArrayNonEmpty(operators)) return Result.failVoid
-        const options = facetOf(facets, column.property.name).pipe(
-          O.filter(Facet.guards.Values),
+        const options = facetOf(facets, column.property.name, Facet.guards.Values).pipe(
           O.match({
             onNone: () => [],
             onSome: (facet) =>
@@ -314,8 +313,7 @@ const useRangeColumn = (props: { readonly table: MenuBinding; readonly column: M
 // The slider on a column of numbers: its bounds from the facets, its range from the query.
 const RangeSlider = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
   const { query, setQuery, property, locale } = useRangeColumn(props)
-  const bounds = facetOf(useAtomValue(props.table.facets), property).pipe(
-    O.filter(Facet.guards.Bounds),
+  const bounds = facetOf(useAtomValue(props.table.facets), property, Facet.guards.Bounds).pipe(
     O.flatMap((facet) => O.flatMap(facet.min, (min) => O.map(facet.max, (max) => [Number(min), Number(max)] as const)))
   )
   return (

@@ -743,6 +743,8 @@ export interface DataTableGroupToggleProps {
   readonly count: string
   readonly open: boolean
   readonly onToggle: () => void
+  /** Whether Tab reaches the button directly (cards layout) instead of grid focus management. */
+  readonly tabbable?: boolean
 }
 
 /**
@@ -754,8 +756,7 @@ export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
   <Button
     variant="ghost"
     size="row"
-    tabIndex={-1}
-    {...{ [gridMarks.target]: "" }}
+    {...(props.tabbable === true ? {} : { tabIndex: -1, [gridMarks.target]: "" })}
     aria-expanded={props.open}
     onClick={props.onToggle}
     // It may shrink, its value truncating, so the title column's subtotal beside it is never cut.
