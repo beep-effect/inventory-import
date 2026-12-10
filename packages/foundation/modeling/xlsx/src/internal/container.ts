@@ -52,6 +52,15 @@ const wide = (name: string): string =>
 const zipMagic = [0x50, 0x4b, 0x03, 0x04]
 const oleMagic = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]
 
+/** Classifies a ZIP by its recognizable part names, in precedence order. */
+const zipContainer = (holds: (name: string) => boolean): XlsxContainer => {
+  if (holds("xl/workbook.xml")) return holds("vbaProject.bin") ? "MacroWorkbook" : "Workbook"
+  if (holds("xl/workbook.bin")) return "BinaryWorkbook"
+  if (holds("opendocument.spreadsheet")) return "OpenDocument"
+  if (holds("word/document.xml")) return "Word"
+  return "OtherZip"
+}
+
 /** What a file is, from its first bytes and the names inside. Reads no part.
  *
  * @category getters
@@ -62,13 +71,7 @@ export const sniffContainer = (bytes: Uint8Array): XlsxContainer => {
   // The names inside are searched for in the bytes read as one-byte characters, which the engine does natively.
   const text = new TextDecoder("latin1").decode(bytes)
   const holds = (name: string): boolean => Str.includes(name)(text)
-  if (zip) {
-    if (holds("xl/workbook.xml")) return holds("vbaProject.bin") ? "MacroWorkbook" : "Workbook"
-    if (holds("xl/workbook.bin")) return "BinaryWorkbook"
-    if (holds("opendocument.spreadsheet")) return "OpenDocument"
-    if (holds("word/document.xml")) return "Word"
-    return "OtherZip"
-  }
+  if (zip) return zipContainer(holds)
   if (holds(wide("EncryptedPackage"))) return "Encrypted"
   if (holds(wide("Workbook")) || holds(wide("Book"))) return "LegacyXls"
   return "OtherOle"

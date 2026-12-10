@@ -387,6 +387,17 @@ const toRecords = (sheet: Pick<XlsxWorksheet, "rows" | "info">): Result.Result<R
     }
   })
 
+/** The first heading a read cannot give back, with its column number. */
+const headingError = (headings: ReadonlyArray<string>): O.Option<string> => {
+  for (const [column, heading] of headings.entries()) {
+    if (Str.isEmpty(heading)) return O.some(`the heading in column ${column + 1} is empty, which a read refuses`)
+    if (!XlsxText.Decoded.is({ kind: "Text", text: heading })) {
+      return O.some(`the heading in column ${column + 1} is not text a cell can hold`)
+    }
+  }
+  return O.none()
+}
+
 /**
  * Records as one sheet: the headings of the first record in the first row, a date under Excel's short date. What the
  * sheet could not hold, or a read of it could not give back, is refused in words: an empty heading (the read refuses
@@ -417,12 +428,8 @@ const fromRecords: {
   if (records.length >= MAX_ROW) {
     return Result.fail(`${records.length} records do not fit below a heading row: a sheet has ${MAX_ROW} rows`)
   }
-  for (const [column, heading] of headings.entries()) {
-    if (Str.isEmpty(heading)) return Result.fail(`the heading in column ${column + 1} is empty, which a read refuses`)
-    if (!XlsxText.Decoded.is({ kind: "Text", text: heading })) {
-      return Result.fail(`the heading in column ${column + 1} is not text a cell can hold`)
-    }
-  }
+  const invalidHeading = headingError(headings)
+  if (O.isSome(invalidHeading)) return Result.fail(invalidHeading.value)
   const header = XlsxRow.make({
     number: 1,
     cells: A.map(headings, (heading, column) => XlsxCell.make({ column, value: XlsxText.make({ text: heading }) }))

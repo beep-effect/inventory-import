@@ -567,19 +567,9 @@ class Run {
   }
 
   /** Finishes the current record's last field and emits the record with how it ended. */
-  endRecord(end: CsvRecordEnd): void {
-    if (!Mode.is.FieldStart(this.mode.current) || this.cells.length === 0 || this.content.current) this.endField()
-    if (this.stopped.current) return
-    const cells = MutableList.takeAll(this.cells)
-    const recordIndex = this.record.current
-    const span = this.span(
-      this.recordOffset.current,
-      this.offset.current - this.recordOffset.current,
-      this.recordLine.current,
-      this.recordCharacter.current
-    )
-    this.content.current = false
-    this.record.current += 1
+  /** Remembers the first line ending and reports a later mixed terminator once. */
+  private readonly rememberEnd = (input: { readonly end: CsvRecordEnd; readonly span: CsvTextSpan }): void => {
+    const { end, span } = input
     if (!CsvRecordEnd.is.EndOfInput(end)) {
       O.match(this.firstEnd.current, {
         onNone: () => {
@@ -598,15 +588,23 @@ class Run {
         }
       })
     }
-    if (!A.isArrayNonEmpty(cells)) return
-    if (
-      CsvBlankLineRule.is.Skip(this.config.blankLines) &&
-      cells.length === 1 &&
-      !cells[0].quoted &&
-      Str.isEmpty(cells[0].text)
-    )
-      return
-    const padded = O.match(this.width.current, {
+  }
+
+  /** Whether the configured blank-line rule skips a finished record. */
+  private readonly skipsBlank = (cells: readonly [FinishedCell, ...FinishedCell[]]): boolean =>
+    CsvBlankLineRule.is.Skip(this.config.blankLines) &&
+    cells.length === 1 &&
+    !cells[0].quoted &&
+    Str.isEmpty(cells[0].text)
+
+  /** Reports a ragged record and pads it when the configured rule permits it. */
+  private readonly padRecord = (input: {
+    readonly cells: [FinishedCell, ...FinishedCell[]]
+    readonly span: CsvTextSpan
+    readonly recordIndex: number
+  }) => {
+    const { cells, span, recordIndex } = input
+    return O.match(this.width.current, {
       onNone: () => {
         this.width.current = O.some(cells.length)
         return cells
@@ -629,6 +627,30 @@ class Run {
         return cells
       }
     })
+  }
+
+  /** Finishes the last field unless a preceding delimiter already finished an empty record. */
+  private readonly finishLastField = (): void => {
+    if (!Mode.is.FieldStart(this.mode.current) || this.cells.length === 0 || this.content.current) this.endField()
+  }
+
+  endRecord(end: CsvRecordEnd): void {
+    this.finishLastField()
+    if (this.stopped.current) return
+    const cells = MutableList.takeAll(this.cells)
+    const recordIndex = this.record.current
+    const span = this.span(
+      this.recordOffset.current,
+      this.offset.current - this.recordOffset.current,
+      this.recordLine.current,
+      this.recordCharacter.current
+    )
+    this.content.current = false
+    this.record.current += 1
+    this.rememberEnd({ end, span })
+    if (!A.isArrayNonEmpty(cells)) return
+    if (this.skipsBlank(cells)) return
+    const padded = this.padRecord({ cells, span, recordIndex })
     if (this.stopped.current) return
     this.emitted.current += 1
     const { maxRecords } = this.config.limits
@@ -702,20 +724,9 @@ class Run {
     (text: string, i: number): number
   } = dual(2, (text: string, i: number): number => {
     const delimiter = this.config.delimiter
-    const length = text.length
     const c = text[i]
     if (c === "\r" || c === "\n") {
-      if (Mode.is.FieldStart(this.mode.current) && !this.content.current) {
-        // A blank line: a record of one empty cell.
-        this.startRecordIfNeeded()
-      }
-      if (c === "\r") {
-        this.breakLine(1)
-        this.held.current = true
-      } else {
-        this.breakLine(1)
-        this.endRecord("Lf")
-      }
+      this.plainLineBreak(c)
       return i + 1
     }
     this.startRecordIfNeeded()
@@ -724,7 +735,23 @@ class Run {
       this.advance(1)
       return i + 1
     }
-    if (c === '"' && Mode.is.FieldStart(this.mode.current)) {
+    if (c === '"') return this.plainQuote(i)
+    return this.plainRun(text, i)
+  })
+
+  /** Counts a line break outside quotes, holding CR for possible CRLF. */
+  private readonly plainLineBreak = (c: string): void => {
+    if (Mode.is.FieldStart(this.mode.current) && !this.content.current) {
+      this.startRecordIfNeeded()
+    }
+    this.breakLine(1)
+    if (c === "\r") this.held.current = true
+    else this.endRecord("Lf")
+  }
+
+  /** Opens a quoted field or reports a stray quote in unquoted text. */
+  private readonly plainQuote = (i: number): number => {
+    if (Mode.is.FieldStart(this.mode.current)) {
       this.mode.current = "Quoted"
       this.fieldQuoted.current = true
       this.quoteOffset.current = this.offset.current
@@ -733,14 +760,19 @@ class Run {
       this.advance(1)
       return i + 1
     }
-    if (c === '"') {
-      this.quoteFinding(StrayQuote)
-      if (this.stopped.current) return i
-      this.field.current += '"'
-      this.advance(1)
-      this.checkField()
-      return i + 1
-    }
+    this.quoteFinding(StrayQuote)
+    if (this.stopped.current) return i
+    this.field.current += '"'
+    this.advance(1)
+    this.checkField()
+    return i + 1
+  }
+
+  /** Consumes ordinary unquoted text up to the next delimiter, quote, break or limit. */
+  private readonly plainRun: {
+    (i: number): (text: string) => number
+    (text: string, i: number): number
+  } = dual(2, (text: string, i: number): number => {
     // A run of ordinary characters, read no further than the first unit that crosses a cap, so the cap's finding
     // names that unit however the text was cut into pieces.
     this.mode.current = "Unquoted"
@@ -750,11 +782,11 @@ class Run {
       maxRecordLength - (this.offset.current - this.recordOffset.current)
     )
     const budget = Math.max(0, remaining)
-    const stop = Math.min(length, i + budget + 1)
+    const stop = Math.min(text.length, i + budget + 1)
     let j = i + 1
     while (j < stop) {
       const d = text[j]
-      if (d === delimiter || d === '"' || d === "\r" || d === "\n") break
+      if (d === this.config.delimiter || d === '"' || d === "\r" || d === "\n") break
       j += 1
     }
     this.field.current += Str.slice(i, j)(text)
@@ -778,28 +810,33 @@ class Run {
     while (j < length) {
       const d = text[j]
       if (d === '"') break
-      if (d === "\r") {
-        this.line.current += 1
-        this.character.current = 0
-        this.offset.current += 1
-        this.crInQuotes.current = true
-      } else if (d === "\n") {
-        if (!this.crInQuotes.current) {
-          this.line.current += 1
-        }
-        this.character.current = 0
-        this.offset.current += 1
-        this.crInQuotes.current = false
-      } else {
-        this.crInQuotes.current = false
-        this.advance(1)
-      }
+      this.advanceQuoted(d)
       j += 1
     }
     this.field.current += Str.slice(i, j)(text)
     this.checkField()
     return j
   })
+
+  /** Advances the position inside a quoted field, counting CRLF as one line. */
+  private readonly advanceQuoted = (d: string): void => {
+    if (d === "\r") {
+      this.line.current += 1
+      this.character.current = 0
+      this.offset.current += 1
+      this.crInQuotes.current = true
+    } else if (d === "\n") {
+      if (!this.crInQuotes.current) {
+        this.line.current += 1
+      }
+      this.character.current = 0
+      this.offset.current += 1
+      this.crInQuotes.current = false
+    } else {
+      this.crInQuotes.current = false
+      this.advance(1)
+    }
+  }
 
   /** Just after a quote inside quotes: a second quote is a quote in the text, anything else closes the field. */
   private readonly closingQuoteStep: {
@@ -843,25 +880,14 @@ class Run {
     (i: number): (text: string) => number
     (text: string, i: number): number
   } = dual(2, (text: string, i: number): number => {
-    const delimiter = this.config.delimiter
     const c = text[i]
     if (c === " ") {
       this.spaces.current += 1
       this.advance(1)
       return i + 1
     }
-    if (c === delimiter || c === "\r" || c === "\n") {
-      if (CsvQuoteRule.is.Strict(this.config.quotes)) {
-        this.quoteFinding(TextAfterClosingQuote)
-        return i
-      }
-      if (c === delimiter) {
-        this.endField()
-        this.advance(1)
-        return i + 1
-      }
-      this.mode.current = "Unquoted"
-      return i
+    if (this.isFieldEnd(c)) {
+      return this.closeAfterSpaces({ c, i })
     }
     this.quoteFinding(TextAfterClosingQuote)
     if (this.stopped.current) return i
@@ -877,6 +903,25 @@ class Run {
     this.advance(1)
     return i + 1
   })
+
+  /** A delimiter or line break ends an unquoted field. */
+  private readonly isFieldEnd = (c: string): boolean => c === this.config.delimiter || c === "\r" || c === "\n"
+
+  /** Closes a field after trailing spaces, unless strict quoting refuses them. */
+  private readonly closeAfterSpaces = (input: { readonly c: string; readonly i: number }): number => {
+    const { c, i } = input
+    if (CsvQuoteRule.is.Strict(this.config.quotes)) {
+      this.quoteFinding(TextAfterClosingQuote)
+      return i
+    }
+    if (c === this.config.delimiter) {
+      this.endField()
+      this.advance(1)
+      return i + 1
+    }
+    this.mode.current = "Unquoted"
+    return i
+  }
 
   end(): void {
     if (this.stopped.current) return
