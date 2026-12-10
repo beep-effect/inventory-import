@@ -152,6 +152,7 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
         caption={props.caption}
         empty={empty}
         paged={paged}
+        hasRows={hasRows}
         toolbar={toolbar}
       />
     )
@@ -234,13 +235,14 @@ function ListCards<Row extends RowData>(props: {
   readonly caption: string
   readonly empty: React.ReactNode
   readonly paged: boolean
+  readonly hasRows: boolean
   readonly toolbar: React.ReactNode
 }) {
   const { table } = props
   const blanks = R.fromEntries(A.map(props.columns, (column) => [column.id, column.blank]))
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {props.toolbar === null ? null : <div className="px-3 pb-2">{props.toolbar}</div>}
+      {props.hasRows ? <div className="px-3 pb-2">{props.toolbar}</div> : null}
       <DataTableCards
         table={table}
         label={props.caption}
