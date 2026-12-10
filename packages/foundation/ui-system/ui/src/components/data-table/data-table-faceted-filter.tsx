@@ -99,10 +99,14 @@ function DataTableFacetedFilterContent<TData extends RowData, TValue>({
     column?.setFilterValue(undefined)
   }
 
+  // The popup's name is the catalog phrase "{$field} filter". The trigger needs that name too: a combobox is not
+  // named by its visible text, and ui-sdk warns when the trigger has none.
+  const triggerName = labels?.dialog ?? (title === undefined ? undefined : `${title} filter`)
+
   // One body for both kinds: ui-sdk's Select types `value` by `multiple`, so each kind gets its own root.
   const facetedBody = (
     <>
-      <FacetedTrigger render={<Button variant="outline" className="max-w-full shrink" />}>
+      <FacetedTrigger aria-label={triggerName} render={<Button variant="outline" className="max-w-full shrink" />}>
         {hasSelection ? (
           <span
             aria-hidden="true"
