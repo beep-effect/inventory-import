@@ -23085,6 +23085,1104 @@
       "refactor_safe": false,
       "outcome": "unrelated",
       "rationale": "reportingFix plainKey asks whether a class member has a plain key. orDieCode isOrDie asks whether a member is Effect.orDie or a sibling. Only the member-test shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b9a30470672ae50e794244f940288332205cad4247318a870d1b58b75b921671",
+      "review_key": "similar-code:review:v1:002e49cb3e6a6cd0a580b1a70c943290711318ebed9129e1ad8f5bcd01f0f96b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "IdiomHook.test contextOf decodes the hook's optional output line in an Effect, failing on output that is not the hook's JSON and giving an empty hint when there is no line. HookCommand.test hintOf trims printed text and decodes it to an Option, giving an empty hint for anything it cannot read. Different contracts for different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f8285614fcd047bdd481a2d355fe293037f4514d4adf863cbb8f01e0438df8f2",
+      "review_key": "similar-code:review:v1:00add306f415125ca8267bad3fdd9a3a6ffd026beea73430a7f2dee20c725868",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "StateGraph.test ownApp builds the own-app target over one folder for raw and map with no secrets. Validate.test ownApp keeps the store apart from the raw folder and lists a secret reference, which the validation it tests reads. Different fixtures for different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:34eb7b5528a8b423275403a6bbd27c32022472b4f2ab5bae3d9f9864787004a1",
+      "review_key": "similar-code:review:v1:03e98241237197b7d4b471a0660fe060333e83227fbc07746fe205c21336360a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cca2986f9bebdca949d53e12c4aa2b45cf25c20842ea614e579f2a9958aa9737",
+      "review_key": "similar-code:review:v1:04693c3ab0c93215dfaf375adf20958af8b7688f8c2775cb0787cd89dec7ff30",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "StateGraph.test ownApp targets localhost with /api/ as its API path and denies /api/auth and /sign-in. Stack.test ownApp targets the stack fixture's own hosts with a separate API host and denies nothing. Different targets for different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:37d5a81665530aef5f115045d89e188ff2f3333a9aa93e37e10c613fc9819a25",
+      "review_key": "similar-code:review:v1:10680d8a233164ba699ebd8584c9f2d97e91af56980f89182eb8021b44a4a7be",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Rules.slow.test targetFor builds the records target with session-refresh calls and no denied paths at a fixed fast pace. Attack.slow.test fixtureTarget builds one that denies /settings, adds a settings write, records its host and takes its pace and folder from the trial. Different rule sets for different trials."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9e06f9852537e287a7b64e5df756973fe7c1b4a02a98b36f73cc1f6282a11496",
+      "review_key": "similar-code:review:v1:1447e4a75b2fdd2eae1b4d655964f659911d039b5df5412decd559050e4f2801",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9a2569d85c9c3d5a0daf7fe9c164f86507bf36069ca604dd9c8e0bfc4babe263",
+      "review_key": "similar-code:review:v1:1629fb72620ed676ef3454d4f1baed370787e781a94c580182b161d60b77f67e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assertDecodedKeys checks a document type's required, allowed and refused keys and hands the Term vocabulary key to assertVocabulary. assertVocabulary checks only that a vocabulary is refused beside a description and kept without one. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8b9bafe453c2b82ba1bc2249eaffbcca735897ac4f66689b0a08e94a6a523ce5",
+      "review_key": "similar-code:review:v1:2291834c43b089dea7a54120a477cb1cadecbf1dda21f1d92d064246e902cb4a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4341a4d71a590edfb10c1b89b82dfb3b2dfe80b53677966d8a815b689af0ca92",
+      "review_key": "similar-code:review:v1:274bba70c926043861622b607a1423170a635bc6163d855cbf1949d6a525904a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TestAssertsFix.test expectRewritten asserts that the test-asserts fix rewrites a source to its expected text and silences the law. ModuleHeadersFix.test expectLeft asserts that the module-headers fix leaves a source as it is with one place still refused. A rewrite against a place left alone."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:682f6b8cf8f1f46f09bacdaf70ecf25c20ba6ffbcece401f4cc261a5a79e78d5",
+      "review_key": "similar-code:review:v1:2b2af0a06215028f937921db268d1e297e83a0ca605ec9d6e3cd71c172afbcbc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:22c1c66380e2c4dade24264c8d4351c2af51a6ab29a606986dc81fcb25505299",
+      "review_key": "similar-code:review:v1:315f81e5b424c964788c436a8dc95a2f1c1ec7cc28ebece697b55a51a6dfd8dd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EncodedForms.test roundTrip decodes one encoded value and encodes it again, to check the encoded form survives. Records.test decodes only decodes each sample and discards the results. A round trip against a decode of many samples."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9aaf6ed44551cedab6a3b8819528f44abdf370bfeb7d9bb6f6e74befa539f0b3",
+      "review_key": "similar-code:review:v1:32dbf2974a4040899689b6412de69c087a3ac0c6a00fb57602bcaba677b60233",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "holdSpec writes a Playwright spec that posts a write, waits for the guard to hold it and reports whether it settled. realmSpec writes one that runs the realm attacks and reports their outcomes. Different specs for different attacks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:25d12ecea2f93f4cf235dab556d83a3b130d6035c35dde207f2ab220da21726a",
+      "review_key": "similar-code:review:v1:34d348d1f7f19bb22d3d389b88c3d6c364080b6d546b98f64b28467a9c6e66d0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "send fetches from the page and reports only \"sent\" with the status or \"blocked\". sendReading waits for the response body and returns its status and text. One reads the body, the other does not."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e8e7f501af9a69fc2b18115d8bded5029423fc7f8c1df60a901cd2cf6fe14059",
+      "review_key": "similar-code:review:v1:4816ad801d65da554c4224543cde888ecd69449989d7d8f34509d6a5b0e36d44",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "expectRewritten asserts that the test-asserts fix rewrites a source to its expected text and the law refuses nothing after. expectLeft asserts that the fix leaves a source unchanged with a given count still refused. Opposite cases of one fix."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b0e868dd6fa5eb6160d3265f5a2aad83dd8deb7ece60948c61fab9a6aecc10bb",
+      "review_key": "similar-code:review:v1:4915ff5b2361956a995bc3579dfe46963adbb0317f9ce33bad635516a60f310b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "basicGitAnswer answers the git commands every doc-law run asks (show-ref, rev-parse, symbolic-ref, merge-base, ls-files). ledgerGitAnswer answers the tree listing and the shard's earlier text that a ledger case adds. Different git commands."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:03b8f56225f3435cbc500a0b0ea6452c417a0baea9c670ee2c0ecb8b8cd745dc",
+      "review_key": "similar-code:review:v1:50c4a658c8a316632bae79f8be82c9731cd97db7e7e605eb409d2c69b594d0f1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TestAssertsFix.test expectRewritten reads every case as the fixed test file under the test-asserts law. ModuleHeadersFix.test expectRewritten takes the file per case, since the module-headers law reads only some files, and checks the module-headers fix. Each asserts its own law's fix over its own files."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7d5f651584e435fe09b69c398ef810a1ef56db958435f584ba9c64c4d1576099",
+      "review_key": "similar-code:review:v1:516c5a6c81c1c867b8e39486e13b6e30ed326ee5efc914cf825e3b58af9c4db2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SchemaIdiomsHook.test contextOf decodes the hook's optional output line in an Effect and keeps an absent hint as None, failing on output that is not the hook's JSON. HookCommand.test hintOf trims printed text and gives an empty hint for anything it cannot read. Different contracts for different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:790d9c511d169f4571f7939335f5269ca092568edb245a563864fb355fb3ce82",
+      "review_key": "similar-code:review:v1:575d89c4cd94eb12bbbf47690c05aa48aa8e16a00ffe96b77c8871adf897876e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2824c8017e42705871adcdde2b0dd796219bf5fa4faf037cfff9c489e82cd739",
+      "review_key": "similar-code:review:v1:60a1ab71d42213bd777acb9f225a8d8f99e3f2c9f1fbd07f505da23d55eae85a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c868ffd65765f69d88dbadeeb4988ac91db541b8e437469833080331d247a8c7",
+      "review_key": "similar-code:review:v1:65cf241a5857dc72917fa4c6e14d88d26339acd4911d519743ed778aeb0f31d2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "PropsTypesFix.test draftsOf parses a component source and asks the props-types fix for its drafts. testBodyRewrites is the test-bodies fix itself, turning thunked arrow test bodies into rewrites. A test helper of one fix against the rewrite of another."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4afa5f76ab33300a37671ba85a48a2d65230fed1718f510daace8e782bdbeac6",
+      "review_key": "similar-code:review:v1:669baa072932222138042a6cd9f8855efaec3ecd20b63394ded008d17b0035ce",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "describeSession builds a Claude session's row from its entries: key, start, worktree, branch and run settings. parseTranscript reads every part into entries, turns, model calls and tool rows, and calls describeSession for its session row. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:94cc64c73778fb590106fa0babeb032d40f7081c570d9b500585bbc30c745de9",
+      "review_key": "similar-code:review:v1:6f049d58b9dbb3481341c5daff2a09f6b17eafe2cb1b22d7e3305a4b8222bb92",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "draftsOf asks the props-types fix for the drafts it would write. refused asks the props-types law for the offsets it refuses. The fix against the law."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f6f4b3070e69facf1154a5deffd811f2acdb0541754bc97f43a5fd735f3f9cc2",
+      "review_key": "similar-code:review:v1:7390d92b94535f4d6b2ad8fc3748cba1da049f43d5f9d77d3dd8117378fe082e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "opFailureReply answers op commands with the down, refused and held failures a world sets. vaultAndGitHubReply answers the vault list, item list and GitHub login lookups. Different commands answered by the same fake workstation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ae7a4b7fcc9156b70c07f10581cd7c496644780fee3bf14de8239496edf13b1b",
+      "review_key": "similar-code:review:v1:79dc752531afd09f24a513e84b9e022c475769ca672b484d72d3deb4eec92fec",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8de2a6e49f58f4627792efc0bc7f011afbd0c193b35a70ab268862d54bebde30",
+      "review_key": "similar-code:review:v1:7b54b695bd8d28a34e59bda3a86f206419ec57c49be08d0f888106a7faecf338",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseGrok reads a Grok session from its captured summary.json and checks the supporting files. parseTranscript reads a Claude transcript line by line into turns, model calls and tool rows. Two harnesses' evidence formats with different parses."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:051aac092f9d6e0f591f8b2698ecd9b7b22f5c79f7df8b45acb34ad5b8a5bd9e",
+      "review_key": "similar-code:review:v1:817e3e18f7d8d0b08a0bb5c23bd77017e42969ce2354c8fdc589fdce052e5250",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:af814a927edcf53826aed9b1fb5d22efee93ff770fd840d386543a76cc035819",
+      "review_key": "similar-code:review:v1:83c7c409bcde10392f04c1e7e67dfc793ed22008ddcb6c0bf8a3caed00b1d594",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "keepModelRules rewrites a drawn doc model so it keeps the model's rules for a property test. referenceOf builds the docs site's reference pages and links from a model. Only the shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d56d7bfc9524f78c0bbf4cf986d9c9f94c07908f8c19dcd65a9b29f402f8ca9a",
+      "review_key": "similar-code:review:v1:8f19232cc26fc853f93733f87b6d0c97dae31b3789744e77d070bbb7698111e1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "expectRewritten asserts that the module-headers fix rewrites a source to its expected text and the law refuses nothing after. expectLeft asserts that the fix leaves a source unchanged with one place still refused. Opposite cases of one fix."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:738efeab617263ba276d9871aa2eddbfa3834ed3eb705a71ce0646893acb26b1",
+      "review_key": "similar-code:review:v1:9656ed3afe17c41590ff14700f4e144a38dd2b57439634b645e2f0b194a3cbcd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LaunchDisplay.test headed runs launchDisplay for a headed browser and reports the display it launched on. InspectorDisplay.test inspector runs inspectorDisplay and reports the environment it gives. Different functions under test."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:803d03b5bd90d2635edcfcd044e5f2fdec40b99e20ebf2d17d009d7b4ca3f04e",
+      "review_key": "similar-code:review:v1:9d2c0600d616e9a8616eb3b30efe369185fbd3c3be06231e913cdeca92ea660b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d872b7a304b457d5acdd679b543643c82936989247f88ed44c68632e3cd5b27c",
+      "review_key": "similar-code:review:v1:a1ade8cc6dbcb7e7bf6286d96fa1aff0d7360bcc85fe7db80e42f404590dc737",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "markDispatchedLaunch wraps the dispatcher's launch so a flag is set while a launch is dispatched. refuseUndispatchedLaunch wraps the browser type's launch so it is refused unless that flag is set. The two halves of one guard."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:287487150bdbeeb4f5f1880d25c02795a02e188ea03e88d5b1a8c60674c9b47d",
+      "review_key": "similar-code:review:v1:a55009792412e6935d8d856d67979d5eed83254517e757eb42c29507e8d74508",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fcaa2ba68f6be97e350851b1cad6fd8770ed0936e992d0f362618785f32a585a",
+      "review_key": "similar-code:review:v1:a7cf28b138c1b43ecfdd1bb04d114122ed591ac6fb5bd6d140f3fc9d463d0c2f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SecretCapture.test answer fakes a child process with a chosen exit code, a canary on stderr and an option never to exit, for the secret capture's leak and wait cases. CloudflareMint.test answer fakes one that always exits 0 with empty stderr. Different fakes for different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7b071320039fa7a4713befa588373629f0f7678f1360595e596c61e4c8e7f9cb",
+      "review_key": "similar-code:review:v1:acd43d8aef962aa3adf95ae13690dee1c0e0bd86fada9159b75554bb899b183e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TestAssertsFix.test expectLeft takes the count of places still refused and reads the case as the fixed test file. ModuleHeadersFix.test expectLeft takes the file per case and expects exactly one place refused. Each asserts its own law's fix over its own files."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:93c6c6742e6e1ad7db0621e1c1a37c4ea08fe685a24bc150504c4fd271ec2dc8",
+      "review_key": "similar-code:review:v1:afc1b1cd264f18ecf1030a1270fd942ace649ced8edb27c728aa7ae6747f1a39",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2ff9e85579bef19f0f7417062d115428e136d8016d658961396c65b4dbadeb83",
+      "review_key": "similar-code:review:v1:b1cfbc76b575490ed798bad2b5e6b089b3a572daf999674375b6db65e9f34385",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cbe8b722e781d4249c1a8eaf62275aae62f097aa852deb3067a847888302cf31",
+      "review_key": "similar-code:review:v1:b73b7cb9c55256eef9a682b375561b58a788db0c308b4076e2c629b656a1dc6d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "holdSpec writes a Playwright spec that posts a write and reports whether the guard held it. idleSpec writes one that only opens the page and waits, for a session the guard is killed in. Different specs for different trials."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0b7110a6e44f41233415ec5ed169fe077393813318bdbd94a8203a0b8a8ae407",
+      "review_key": "similar-code:review:v1:bc9423324642a699b4aab529b3972b117d4b2bbdc24b65bc5a592423d05ece04",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8c3b5745f19bb90b1d115ea3ed49a54a4c51a9d56f2d76baaf17fc56a48670d2",
+      "review_key": "similar-code:review:v1:bd305eb159414137a5be69fc7366cb65cca10624bb31e5289382a644a69b0c20",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "PlanCheck.test readField and the catalog web Reader propertyOf both read a key from an unknown value into an Option. One is a tooling CLI test, the other a slice's browser source, and the tooling package's tests must not depend on a slice's web package."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f856f39440e9b59778926a295133f4c48bd2442a5eb0c795afa2686991998442",
+      "review_key": "similar-code:review:v1:be4a68dbfb6d24841cdecf2349d5ef54a743513389a2c728ad672274c9864a22",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "argument quotes a value for a systemd unit's command line, escaping backslash, quote, percent and dollar. unescapeBraces turns a glob's escaped braces and separators back into their characters. Only the chain of replacements is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:69e9aa8ab963ce0f8d80d31a764378377eb8df3372cc17643e1aae78e2b17ca2",
+      "review_key": "similar-code:review:v1:c819bb5c1069aa809b9624e76786c0e738d9e769d22aaad471576ebb7c45c51e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "LaunchDisplay.test servers builds a DisplayServer from the owners a case gives. InspectorDisplay.test owner looks displays up in that file's fixed owners. The same lookup kept local to each test file over its own fixture."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:acf82c3a87cf5e1b1e7632fee8376383622bc1635df1a2f7008b72dbb53b89d4",
+      "review_key": "similar-code:review:v1:cfd24df55223202d6f7667dfe613b66f174c00cb9225f483baaf5664ae673bb2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4cb612ebffae103b694b61806ab053597ea74df861ac7873b427843615ae2a09",
+      "review_key": "similar-code:review:v1:d4f32a1abbc30eef7b9bfc4260084befffdee3dc2f307083e6dcd8482025a521",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8466a70fd295297031292d915250ee0a5896d27a8c8c21beaea7c3af03c11018",
+      "review_key": "similar-code:review:v1:d5041d58a23ab4ed49a924802e587764068864ae5e0b3f566133a89ed58d62e3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "DebugMode.test withDebug and the cli test support withEnv both provide a ConfigProvider from a record of settings. One serves app-map's tests and the other the cli's, two packages whose tests share no support module."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4d77f67b780741f553de12ff8f53d029ba8408c3807f0d5f621e036a421c2050",
+      "review_key": "similar-code:review:v1:d73e175be542ccdb72a6bb5ac6fda839c494d7e12ba8595a3da3949ab8ec1f0d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Stack.test ownApp targets the stack fixture's own hosts with a separate API host and no folders split. Validate.test ownApp targets localhost with /api/, keeps the store apart from the raw folder and lists a secret reference. Different fixtures for different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:348234093f203dda4603c415805a47bcb47af3f6776a356d03518e4a90ffc3d6",
+      "review_key": "similar-code:review:v1:db7b6b972b0cb1d71695334c4617093cec34e94d66003f3630b609d0f85ca88c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LawsByFile.test matched writes a source with a count of O.match places for a law to refuse, or a clean file at zero. diagnostics directives writes a source with a count of diagnostic-off directives. Different sources for different checks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4e6a033af072433a6640487787d7b4ed78f2e28898ccf05599750a24f3bf5815",
+      "review_key": "similar-code:review:v1:e68df79052354c0b863ea8e361c82d86a0a206103a1de0b9310d264a490a8179",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "realmSpec writes a Playwright spec that runs the realm attacks and reports their outcomes. idleSpec writes one that only opens the page and waits for the guard to be killed. Different specs for different trials."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2b8ec878b49c2f5851c97e93a65934b4cf16b036b0851e5f87c4f718917c0909",
+      "review_key": "similar-code:review:v1:ef3e12dab8ba25964bd82f5aa7ca74c9cde97cd1b94b43920d41b47be1267ddc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "found keeps every component read from a .component.tsx file whole. names keeps only the names read from a .tsx file. Different reads for different assertions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:791fe5d1a52b4eb19ecf08f5b414378447f0cf4c0d92100d2c385edb28bb246b",
+      "review_key": "similar-code:review:v1:040732cfbff4aeb201a4fb3c986704d5e82496a22a5efa523ba17fb01dc9fd47",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "functionalRange writes a data range in OWL functional syntax, DataOneOf or DatatypeRestriction with xsd facets and typed literals. dataRange in Manchester.ts writes it in Manchester syntax: braces, facet symbols, the short datatype name and the unstated facets. One range, two syntaxes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:484b26aedb2a3bd32229ac55351bee0271bd12161099480aeef66378e6f57190",
+      "review_key": "similar-code:review:v1:06769a0060aaa25119e398bf71e1643749187b4270fcf10d5f314029f50d545c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryStreamOp pages the caller's query through invokeQuery, building each page with buildPagedQuery. paginateQuery is the paging loop it hands that fetch to, stopping on a short or empty page. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3c8b4bad2de6534d1834eb037daed4d79a2c5b1abb1c5db5ff089f0c630a9a02",
+      "review_key": "similar-code:review:v1:089558034a44e9bc964f8e5f590e769ee63180d62c3b82af97c4ed014d1a6534",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "taxClassificationLevelOp queries tax classifications at one level, the level in the query string. queryNoArgOp runs a fixed query operation with no parameters at all. Both return one page from invokeQuery; the request differs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6bdb8715b90b158d258b402b21c6b28e56a26807c739ca7e8313670c2c4dad0c",
+      "review_key": "similar-code:review:v1:0d352d7cd0ecf013c575073e0312aef2d157a16b2876348607a8b806216ebc28",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EditedTable waits for the clock and draws the skeleton, the derived table with no editing, or EditingTable. EditingTable reads the edit kit and who may edit, then draws the derived table with them. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:74224527520cad7c5dcf2227a583b1b66dd5f0b9d53fffc9e94426563e175c43",
+      "review_key": "similar-code:review:v1:0e3596d9dce1954393d48a51beda26f0d93f970f186d3ebdd6321649a250549a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "functionalClass writes a class expression in OWL functional syntax and always succeeds. turtleClass writes it in Turtle as blank nodes and returns None when a part cannot be stated there. One expression, two syntaxes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1b952b274b9f24dfbd71a1628973a2f76a3b6e844f468c6d04458b9cb9f616c1",
+      "review_key": "similar-code:review:v1:1393ade0375aa1d5d779f48803e23793173a18b5b8229705e6b70152fa8af92c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DerivedFrame draws the frame from what it is handed: placed slots, entries, toolbar, empty text, totals, as a table or as phone cards. DerivedTable reads the binding's state and works those out, then renders DerivedFrame. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c7484c856fbcf799e148a43879b95ab61a6dfb1745f6c72a9a2e64008fa1eceb",
+      "review_key": "similar-code:review:v1:181fb45ed9b008ffb60533d32ebd841b50ec71409cc9728827a9cdf4999b7b36",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "renderGeneral writes a number in Excel's General format: an integer under 2^31 as it is, anything else to general digits with an upper-case exponent and no trailing zeros. renderFinite writes a TOML float: -0.0, int64 integers as they are, otherwise with a decimal point added. Two file formats' number rules; only the shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ca7b8079cc1807f400b8b8ee8143f33ff9785b7096ac07dc53ba243680a16c70",
+      "review_key": "similar-code:review:v1:18a3814f2f806fbcfd8f1cfcca943eceba97f94a2ab4ef00813d1131f785e0f3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DerivedTable is the whole held table: state, toolbar, header, body and frame. PropertyHead draws one column's header with its sort, moves and resize, and DerivedTable renders it for each column. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6761d3e7e6c47e54c1eb4a915fefca54e04aae132b7a9ad68dc165a2bc5996b4",
+      "review_key": "similar-code:review:v1:1950e305ff1aea664229302f35db27ba2c7d5a2def1a47386ed08faf695c1f1a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "EmptyDescription (empty.tsx) renders `empty-description` as <div> with \"text-sm/relaxed text-muted-foreground\" and link styles; CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\". The same Description part in two vendored components with different classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f41430ae1119fd5ae76c54ccecd9e1a002c78db3375a72dd610d62efa5a9d419",
+      "review_key": "similar-code:review:v1:1a5bf60f8ae6663ed30172df56737df48b82ca9f9d8a577bf302118c8c90b702",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\"; FieldTitle (field.tsx) renders `field-label` as <div> with \"flex w-fit items-center gap-2 text-sm leading-snug font-medium\". The same Title part in two vendored components with different classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8fa5b49fec9cd51f6c70d95160ef5fee8264d675a135b0f0d1b0e096d48a19a5",
+      "review_key": "similar-code:review:v1:1ba6e997a83bb578545b81db10d17aebc98436f5e5bb0ce788d22ebad168423d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literal in Manchester.ts writes a string as JSON text and any other value as String(value). typedLiteral in Owl.ts writes an OWL functional literal: a boolean or number gets its xsd datatype, and anything not JSON is written as \"null\". Two syntaxes' literals."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:18391d8d7eaf5375c8f09971b6ab08790ee766294890e378f52b6590f6f8a822",
+      "review_key": "similar-code:review:v1:1bf2d4ce7fb431cfd59ad7db442d16efadfbe9ab75feef087c5563fe2cbffc92",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "AlertDialogDescription (alert-dialog.tsx) wraps the AlertDialog description primitive with \"text-sm text-muted-foreground\"; AlertDescription (alert.tsx) renders `alert-description` as <div> with \"col-start-2 grid justify-items-start gap-1\". The same Description part in two vendored components with different primitives and classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2f79c22065948d9d24eea60c0e92ed0eec87c3d88e8d1023f4c62797011b0069",
+      "review_key": "similar-code:review:v1:1edff707ef0a8aa3fc2b4da276c61cc09ff0675f6f3d059d840b2eeae23b1f65",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readNoIdOp reads a singleton entity through invokeEntity and returns an envelope. queryNoArgOp runs a query operation through invokeQuery and returns a page. Both take an optional request and no id; the method and the result differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:43327049ce7c91b362322a6513d82ad851af743fc2f388c1d6f2fb1a7340dbe1",
+      "review_key": "similar-code:review:v1:1f1a362c4e9dc6259ebb0723c33e2d31298cdd7d837e2f83cb8e4b06671742e1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableSliderFilter is a column's quick filter: a button, a popover with two boxes and a slider over the column's span, and Clear. DataTableRangeFilter is the filter menu's two boxes alone, with no slider or popover. They share the draft hook (useBoundsDraft) and the range rules already."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a115d1bb5b94c5fa3a4aca2cc947b0f10bacf22622495ee95bc6ca4b9be80a55",
+      "review_key": "similar-code:review:v1:20bd470a7cb968b6f1f0e7e6ff6be63166ed2c78f19d13b1cdb80666afa6008c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityWriteOp writes an entity's body through invokeEntity. entitlementsOp reads the company's entitlements through invokeEntitlements and sends no body. A write and a read of different things."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5d24f91f5ef1e2d1e07f468a56efb973117d0c4a8953e7c1c8c8f47308d0a406",
+      "review_key": "similar-code:review:v1:21a48fcce2f11518ca6072f9c0da183e107c7eda4e94e17e9ae93364f4aac7e5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "property in Manchester.ts writes a property expression in Manchester syntax (\"inverse (p)\", chains joined by \" o \"). functionalProperty in Owl.ts writes it in functional syntax (ObjectInverseOf, ObjectPropertyChain) through the ontology's names. One expression, two syntaxes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7da740070503a79dcce4feac784facf3216cbc01f90274b1925db74763d29de2",
+      "review_key": "similar-code:review:v1:2c22c956ab872d057ae5e99d2bfc9d7d5a801e6cb3a709236bf6b0b349ad2a26",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "clampDelay caps a delay at the maximum. exponentialDelay doubles the base delay per attempt and then calls clampDelay. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f481bff7df9f8c3d32fefa632294d945dabc645cf2f073801b4893f4f5aa0b79",
+      "review_key": "similar-code:review:v1:39c62606319ca245a4500c567c496bc55cd6dc4593b033962a86966bbd2fa91d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableSliderFilterContent is a toolbar slider chip over a TanStack column. The package's DataTableRangeFilter is the filter menu's two boxes, taking its bounds and ends as props and reporting through onChange, with no TanStack. Different controls over different models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:838e3394c4400e1fde52c520bc9622c1f8c2e3a0892ec4c3ee908ce12c0afd4b",
+      "review_key": "similar-code:review:v1:3a42f58853faade1eaf039a6a3e659a92a910a8f16a6f35bc8c7556348f7401f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "cls in Manchester.ts writes a class expression in Manchester syntax (and, or, not, some, only). functionalClass in Owl.ts writes it in functional syntax (ObjectIntersectionOf, ObjectSomeValuesFrom), choosing Object or Data by the property. One expression, two syntaxes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed150d381084b8fed3a75ee1937a3d06f2de73a437b1b9edbe333ded10b748cf",
+      "review_key": "similar-code:review:v1:3f62034a4694b1b4b057ade73ce45357eb857e90b22f61f02da475c059f90fb0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "partsOf turns an Excel serial into date and time parts, with the 1900 leap-day quirk. roundedParts rounds those parts up to the next second, and calls partsOf for the next day when the hour reaches 24. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7a790f63ba91880f82e16d0023958a14d0ebec6611ed7d33c538b0b14254922e",
+      "review_key": "similar-code:review:v1:48023456d2a83b035e647ee2d6d7bbd6a745da4e9a715de73d5fcca2d5943ccf",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "literal in the ontology scratchpad writes a value as a Manchester literal. pythonRepr in AlchemyPin.rules.ts writes a value as Python source: None, True, False and a Python string. Two languages' literals; only the shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a2b4e6d82052e016929df26460f54f80e14171344a8f72c4f8fdac29014e8011",
+      "review_key": "similar-code:review:v1:4b9fa3a6a1cbfea53690c7aa51741a11c4e93d455c6fd4efe29f7755222f538d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literal in Manchester.ts writes a string as JSON text and anything else as String(value). jsonText in Lake.ts writes every value as JSON text, or \"null\" when it cannot. A Manchester literal and a JSON cell."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:81d456bc0ef2c655d1f4a9d2d4130120adf0dc2d41e429e0c98dbf7b7b7b56c9",
+      "review_key": "similar-code:review:v1:4bf6a1e628f9c7b09a4305ac0e8d733067a10e9c90404433f8472c82b8239a2b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryPostOp posts the caller's query as the body of invokeQuery. queryNoArgOp runs a fixed query operation with no query and no body. One page either way, two different requests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:547b052f39904cff8eeec96dd6129d65eb8654c80f4c456ff58cf06f73df8828",
+      "review_key": "similar-code:review:v1:4e7cb4b49a12cd0ec9c2040f6dd8941aa6a4eb8db7d67bc7f66957ec2a1e78a3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "turtleRange writes a data range as a Turtle blank node (owl:oneOf, owl:onDatatype with owl:withRestrictions). functionalRange writes it in functional syntax (DataOneOf, DatatypeRestriction). One range, two syntaxes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:47af4ea30c863380d94283ce5c6ea5b3fb531960f89e8b1c34ec5d8a2d61e151",
+      "review_key": "similar-code:review:v1:55a45ebf70219945bce5ee0fa83a6ca20a36b48eb13f1646d7ca41201dbb99d1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityWriteOp sends the caller's body as it is, to create or fully update an entity. entitySparseUpdateOp sends that body with sparse set to true, so QuickBooks changes only the fields given. Two kinds of write."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ddc3b61fb2f8107b82401ae2cb3d293ef87fee994a974ed78f009ef82f6e4e12",
+      "review_key": "similar-code:review:v1:599210108a6eed7b82e3cdc11fce034ab61034b3b4940cb75145bdcee1125d3c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "turtleRange writes a data range as a Turtle blank node. dataRange in Manchester.ts writes it in Manchester syntax with braces and facet brackets. One range, two syntaxes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9868c2c933367fd999d8f62dc9175a2998eb53c4793ed2894ec6de4a4cb5694b",
+      "review_key": "similar-code:review:v1:5bddbcdd127138dffd5ec7a76832a71bd49c9114c67304115aa7f4242e8a3a13",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fakeHttpClientLayer (QuickBooks test layer) takes a handler that answers with a web Response and converts it with HttpClientResponse.fromWeb. standInHttp (the app's server test support) takes a handler that already answers with an HttpClientResponse. Different handler contracts, in two packages' tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6f6b6fb2fbe81a45b76fa0006bf7549e21f0621dba7578d3910b2774fed413f9",
+      "review_key": "similar-code:review:v1:5bf8eb679f531a24695920de25d5de224df76c820cc7ceebe5d80cf517335d49",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityWriteOp sends a body to create or update an entity. entitySendOp emails an entity by id, with an optional sendTo address in the query string, and sends no body. A write and a send."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:588ff3e26af61415336a4759da280e5296626aace5b451d0d2f2fb20216d9066",
+      "review_key": "similar-code:review:v1:6266c97fe83d51b5f0d51fb9138f495ffa08fb54c9965a6e9ad379b269c8aa3a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DerivedToolbar draws the table's toolbar: search, filters, view and reset. DerivedTable is the whole held table and renders DerivedToolbar above its header. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e70f79a537e5a1cf072b507202dd2b42fc8bdf277847be755a77e880b8929b1b",
+      "review_key": "similar-code:review:v1:6930d179fbc86f519d17f77f0e6ffd9d6cea3b4a4dec91da0e6099cf5cda9489",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "getInputValue in the package's DataTableRangeFilter takes an Option of the typed text; getInputValue in the kit's data-table-range-filter.tsx takes the text itself. Both keep a blank or numeric draft and blank anything else. The kit's copy is module-private in a vendored file kept as shipped, so the package cannot import it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f97846f9be695aa8268ca1afeecdc192251406c28efebd3aebfae83558689bd6",
+      "review_key": "similar-code:review:v1:6cb2088264b15aa6770be22e5643016d55711493ab382a14b74899c0bc2c5b80",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableSearchBox takes only the search's text atom and its working flag; the kit's SearchBox takes a TanStack table. The new table's search box keeps its own narrow contract, and TableSearch stays for the screens still on the kit's table."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bf511b92bbcd77addc7919566d055d4b991ab68c67414720851b10c53bfbb253",
+      "review_key": "similar-code:review:v1:6d0fcefc842a4612f8cb5df414ff7f5ed9fba50cc4e4dfc1210514749966c047",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "turtleProperty writes a property expression in Turtle and returns None for an inverse, which Turtle cannot state inline. property in Manchester.ts writes every form, inverse included. Different syntaxes, and one can fail."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e3027d599a26f0e16dcf1e0ae0ebcc5f112b1d4237e0b5a7b0a0c8174bfd2c90",
+      "review_key": "similar-code:review:v1:6f8117a15413e1070f60d88ca2ad53a1a139b8c833b66ec3fa339b19329a6989",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "file in Evaluate.ts files one subject and value pair under a key in a two-level index. slot in Store.ts returns the inner map for a key, creating it when absent. Storing an entry against getting a map, in two modules of the experiment."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3ea72befd5493292489e9d475f8463461c15dbf93ed01acde86e1057e4a2eec2",
+      "review_key": "similar-code:review:v1:751692b35bccf80190f9dc9f711e548f491765f180c30b26ef3e5d490835a4e6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableRangeFilter reads its bounds from a TanStack column's meta and writes the filter by filterId. The package's DataTableRangeFilter takes its bounds and two ends as props and reports through onChange, with no TanStack. Same control, different models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:615dd4f5ab270e48cb4e141d4d2a0d39713be2acb67850abc6c3089d0ecc95ee",
+      "review_key": "similar-code:review:v1:799c46bca67658e36a238aa7de7ea5c61530ba916e57b6f0696fe553b03bebe0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "CardHeader (card.tsx) renders `card-header` as <div> with a grid and container query; TourHeader (tour.tsx) renders `tour-header` as <div> with \"flex flex-col gap-1.5 pe-6 text-start\". The same Header part in two vendored components with different classes, kept as the registry ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:86a81b89b018bcf537616bd3b7809a4b615b2aa6067a93d3e33172891cdd6e4b",
+      "review_key": "similar-code:review:v1:7e4158cbecf3363a3841a97c3d83addbea5bb3da6639138d3b8da4cbc1581671",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entitlementsOp reads company entitlements through invokeEntitlements. queryNoArgOp runs a query operation through invokeQuery and returns a page. Both take an optional request; the method and the result differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:37995f8adefd03534077301d880be911fd23abc3ea780cb5597ff3d2ef406973",
+      "review_key": "similar-code:review:v1:7eb9ac849e00c459500a8403b5f942f821bf9a9bb2514bc0b4cc0629db0a70e7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "reportOp runs a report through invokeReport with the report's parameters, none by default. genericQueryGetOp runs the caller's query through invokeQuery. A report and a query page."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:509713482617d08186c94a9a8c2ec9835d55d0dc24f494c4abbd740283e50d9f",
+      "review_key": "similar-code:review:v1:8391ddf4ed3a521dc577ef32db84320a5affe25fe92205c873fb923c2af9a435",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "toTurtle writes the whole ontology as Turtle statements. toFunctional writes it in OWL functional syntax. Each builds its own class and property writers; one ontology, two syntaxes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7a47083f80ece82f86e31d7bc61d831fd6051ee98974c0bc62ee195131c7653f",
+      "review_key": "similar-code:review:v1:842d857968120b4ef291c210534199e6d2fff42974098eeaca62bb073056bf4e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entitySendOp emails an entity by id, with an optional sendTo address. entityReadOp reads that entity by id. Both pass entityId as a path parameter; one sends a document, one returns a record."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3a80b65808d9b6836dc210b0e31319845727fff542f3dae799bffee2d8c3711d",
+      "review_key": "similar-code:review:v1:8754a595a57ac6608c95ac964b88586aed4aafd62a9484c34ca650ea8297f1b8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "reportOp runs a report through invokeReport with its parameters in the query string. genericQueryPostOp posts an arbitrary query as the body of invokeQuery. A report and a query page."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:09c3d651d8ae7508b300ee1b93c55c67e98d71ebb1d28bb232e8c8218d9ecf4d",
+      "review_key": "similar-code:review:v1:8ad5aa72411fb5caf52d52f00f668e0bce8f7f0c6ba5b7ec2d3abf5b616b0ac6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryGetOp sends the caller's query as a query-string parameter. queryNoArgOp runs a fixed query operation with no query at all. Both return one page from invokeQuery."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:72102126862c1dcefaae98ea1e401095cdea002ea74aa3cdcd3f913d929bb278",
+      "review_key": "similar-code:review:v1:8de433897aa1a08b0a1a0f499de7b277ab496215882025aa7edeb81e0e49749b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "numberAt in the ontology scratchpad's Datatype.ts and countField in the app's server test support both read a number at a key of an unknown payload. The same lines, kept in each: the scratchpad experiment stands alone, and the app's tests do not import from the scratchpad."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:48a8bb62751eb48c177600adbefadffae68fbba5a8576e01aaad596fde09e69e",
+      "review_key": "similar-code:review:v1:8f4aa71b0eac13b8e2437678856cb722d4a8cc31e900f940c876ffd2bb8752d1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entitySparseUpdateOp writes a body with sparse set. entitySendOp emails an entity by id and sends no body. A write and a send."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e3ed58f9f15aba859d3759a5d0021e56cfc24c8a7a8c2bdfe47ac19499ffb7fa",
+      "review_key": "similar-code:review:v1:907398c62ad43a99349fee07086d6a104435b8ac88cffffd1de5cdd05948c700",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFilterMenuContent drives a TanStack table's filters; @inventory/data-table's FilterMenuRows binds the held table's own query and facets to DataTableFilterMenu. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:499018a8178f4e579b8d21f61bf6b6cd01d780f7d0c2a015cd27a5f1646ec034",
+      "review_key": "similar-code:review:v1:92132a5f6280e92035c90e097556d0f8785f890ba4231d8865acd9a666d1ba06",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "glossaryDescription is the experiment's optional text field with a fixed description. optionalDefect is the schema package's optional Defect field, with its stack kept and its equivalence overridden. Both are optional keys read as Option with a None default; the value and its rules differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b72f2512b4af85b738474582e46e0983d53524bea8a61ef7caf473336080c098",
+      "review_key": "similar-code:review:v1:939f96ce3ad2932b4788c3d1bbbe527374d3fcd88a597551e1a021003281616e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "heldTableOf builds a held table's binding: the kept query and view, the rows, facets and summary atoms. DerivedTable reads that binding and draws the table. The binding and its reader."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:da37f2f5736b21517b2d5a4074f64d1f1197508a27498409ee2e64f8da144cc7",
+      "review_key": "similar-code:review:v1:9622f11127052d86bea80873886b610aa472ede46994ea70fdc40d865b691992",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityQueryOp asks one page of SELECT * FROM its entity, or the caller's query when one was passed. queryNoArgOp runs a fixed query operation and passes no query. Both return one page from invokeQuery."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9f75f5cf32979b11f50bb8fa2f62bf3d2b2285dac21ca599697215f8be329a65",
+      "review_key": "similar-code:review:v1:991a154625f8d33014cf47c287e7097001c43601bc2f576db95f95b57ac0ea2e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literal in Manchester.ts writes a value as a Manchester literal. keyOf in Expression.ts makes an index key, prefixing the value's type to its JSON so that 1 and \"1\" differ. A literal for people and a key for a map."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7e55e7b2b2e7840c18a9a28b6b2d2fec839bc33471cdfa868bf5552f727890d6",
+      "review_key": "similar-code:review:v1:a19e48313a6c27364ad0d0e7218852afd17f2f08b90e02ef8d3a8c8da4c715fe",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "turtleProperty writes a property expression in Turtle and returns None for an inverse. functionalProperty writes every form in functional syntax. Different syntaxes, and one can fail."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f6b8912cb11922696fa01b58b3848f1cd7b4bc2473b48e2e909aed686af94df7",
+      "review_key": "similar-code:review:v1:a1deb831e5ab82c0f87f643e9b3ec250320885a72c338ba71b73dddd49658050",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "taxClassificationLevelOp queries classifications at one level, the level in the query string. taxClassificationChildrenOp queries the children of one classification, its id in the path. Two lookups of the same list."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:498fdba651002a72487f093737e50d6c13e96a420f8bbcfbac2186b4dc298357",
+      "review_key": "similar-code:review:v1:a24fe1af19afc0b5822cdf144d04f2d65f9f521f38191fcb7218642cc5932677",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "reportOp runs a report through invokeReport. queryNoArgOp runs a query operation through invokeQuery and returns a page. Different methods and results."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a106d6823203e8289e5710984854668437bfb2c6b6e7a6c98345f44dc5347839",
+      "review_key": "similar-code:review:v1:a3bdb7f0e3004690010db4c7cbf542a41b5967ed529f8d6b0270a5b3b82b5f19",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "AlertDialogTitle (alert-dialog.tsx) wraps the AlertDialog title primitive with \"text-lg font-semibold\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". The same Title part in two vendored components with different primitives and classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c98dcd501283823f515636a52437a5f018df52cf7ca7ffb7992eadf014d64575",
+      "review_key": "similar-code:review:v1:a488e27c9b23065a1dcdad63439c6cf9d560072d7ecf9692d2ed2dbaab36fd81",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "typedLiteral in Owl.ts writes a value as a typed OWL literal. keyOf in Expression.ts makes an index key from the value's type and JSON. A literal and a map key."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:62c777365c06b2e3e7b9a207016ff57716bdbc3bcd78199cafc2574103e8600a",
+      "review_key": "similar-code:review:v1:a8628408f6072f644b36eab7cfcfd99561f010c6989c27b26efe4e3f43ce68fa",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "CardHeader (card.tsx) renders `card-header` as <div> with a grid and container query; DrawerHeader (drawer.tsx) renders `drawer-header` as <div> with \"flex flex-col gap-1.5 p-4\" and side variants. The same Header part in two vendored components with different classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0679cbb0723d3a43639c0951c89b3f4d43d7ee5e16ce8aa0f55a706ff6a877da",
+      "review_key": "similar-code:review:v1:a8fc77157764864abec242642bca0894767a16a5b10b5bf1c5cc084937ceaaed",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "domainOf gives a property expression's domain: the named domain, the range of an inverse's property, or the first property's domain in a chain. rangeOf gives its range, mirrored. Each calls the other for an inverse."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e7aa494581553c4c3e4ff6c21d986052897e0e134e46068dd0dca93400803588",
+      "review_key": "similar-code:review:v1:ab22e0d74cedc2ec0c0a659ba5ab42801e38549e33f95c95a35d3ade4f240c22",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Pairs.values lists the values filed under a subject. Pairs.subjects lists the subjects filed under a value, from the other index. The two directions of one relation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ffaa55b9a08c680fd437237c6caa12cc56d9d4d3b58566aa8af56dbe5f38ebb8",
+      "review_key": "similar-code:review:v1:b119d83af3c82248a1c6b12122a150873a31fc20a0c0ba1ddfe4ab84252e1657",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "generatesOnlyValid in better-auth test support limits it.prop to 50 runs and is curried by schema then name; generates in the CLI's test support uses prop with the default run count and takes {name, schema}. Two packages' test helpers with different run counts."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:de7507f9c57784611c0daf21b7edb353d44bd40722f81fd34fe66e55afac8bb2",
+      "review_key": "similar-code:review:v1:b3422523393103e82f45baafc255355b62080ab9b52f8e6b7b35336348a344b3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "EmptyDescription (empty.tsx) renders `empty-description` as <div> with \"text-sm/relaxed text-muted-foreground\" and link styles; AlertDescription (alert.tsx) renders `alert-description` as <div> with \"col-start-2 grid justify-items-start gap-1\". The same Description part in two vendored components with different classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f0e4dd9e83939e03d23ec9d3c9f1656d698bdd9760ce2b1fda134d24bb7e9b1b",
+      "review_key": "similar-code:review:v1:b60b2eae3f61148d4bc5c1e47ebdb52fc4c82fa52b114e0e93a1c213bf5ebc8a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "RangeSlider binds a column's range query and its bounds facet to the slider filter; DataTableSliderFilter is the slider filter itself. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:850326d488d8fab89e20b1f39de73feb18d8f10add7cf3ff1e650ef011f03272",
+      "review_key": "similar-code:review:v1:b85d1c9814a6d35ac8dc45e7620cfb3f62fdf50c6f06159605da006926e82438",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "heldTableOf builds a held table's binding of atoms. useDerivedState is the hook that reads those atoms, with the slots and resize, for DerivedTable. The binding and its reader."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:aedf99ab2b03a0b4e3f4511293ed2aaefa7505711c7c28e5ecb57eb18c2c6553",
+      "review_key": "similar-code:review:v1:bec786845858a1dbc2f6391f4cc8abbf541f9705c050eb71bfdc67242e7897f2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "RangeCalendar binds a column's date range query to the calendar filter, for days or instants; DataTableDateFilter is the calendar filter itself. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:507b14dcd484f8b9080fd035b833584df3f0c30bfbfd5559e5bb817b232397b5",
+      "review_key": "similar-code:review:v1:c0a930e63d9641a68fec575ec3e079e4837cf474eda1091fe6695fd45f8a9fe6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityWriteOp writes an entity's body through invokeEntity. entityReadOp reads one entity by id through the same method and sends no body. A write and a read."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3107f7dac87138cf80b62a0f507e734b0d38022dce0a1f6ff3f87fef8a65cd70",
+      "review_key": "similar-code:review:v1:ca7369a3cb71ba158a0aa78fc105d4d3a2b6aaa7a39344c4516c620ed0e8c034",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "QuickBooksCredentialsStatic serves credentials fixed when the layer is made. QuickBooksCredentialsFromOAuth resolves them for a connection through QuickBooksOAuth, refreshing as needed. Two layers of one service, from different sources."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:423dafadc9202a382ad547d1fa7859e2fcdeb18200ffbcd757cda166c67d74ff",
+      "review_key": "similar-code:review:v1:cab88177a7db75df79cc3bab9654cc41491f29bf850d6607c9d61614835da685",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "glossaryDescription is the ontology experiment's optional glossary text field; description in cli-help's HelpTree.schema.ts makes an optional field with a description naming what --help says. The same optional-key pattern with different descriptions, in a scratchpad experiment and a package."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1906aeaa6cc26239484b3c6329a048e9f1674a6db0492fe9a36681fcb05a6a89",
+      "review_key": "similar-code:review:v1:cb156b6d8d086ac03058eee15842381ed82e80766e26689c3c409b44863e3123",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readableOf works out the class of individuals one may read for an expression's kinds. mayRead calls it and fails with NotReadable when the individual is not in that class. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e8aef51b31319d4f76693a869dbd9d60660de995c4b9b1f0772d69cffa8c8c95",
+      "review_key": "similar-code:review:v1:d1368a264a8b1782ce7bc1ec1c8efdf6a38bac5cb869bf63e682750cbb0cdaff",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "FieldTitle (field.tsx) renders `field-label` as <div> with \"flex w-fit items-center gap-2 text-sm leading-snug font-medium\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". The same Title part in two vendored components with different classes, kept as shadcn ships them."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cc5caf501d6ff619b156ab5eee470e03f6238d9b325173a9dcb22f4c3fba7e83",
+      "review_key": "similar-code:review:v1:dcef073b112b68305ae748750ab43917bab5dc0b8215a03c53e5bcf484b87e57",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literal in Manchester.ts writes a string as JSON text and anything else as String(value). keyText in Sql.ts writes every value as JSON text, or \"undefined\" when it cannot, as a SQL key. A literal and a key."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6bd0ccfde934ec7bd350d44b14f14847c1414c76bc09218e34d82033f2d1f440",
+      "review_key": "similar-code:review:v1:e58db9d532ffe2382cbe0faf583b9ac6dacb2d798978a6db268fa446e069d168",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFilterMenu is the package's filter menu; FilterMenuRows binds it to the held table's query state and draft rows. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:00e6762b964d9b2fbea17739c0a8459420873db8d82e1e51bd1147098574c9fe",
+      "review_key": "similar-code:review:v1:ebeb1a8bd0d0daa96435e76e8b0cb541b6cc4fed20c6735c3d24d5bb2fcbc4a1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entitySendOp emails an entity by id. readNoIdOp reads a singleton with no id. Different requests and purposes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:35afe3b402cdf85c6fecc21c99036c07c33cf8780910c55ccb235da2cfe15e00",
+      "review_key": "similar-code:review:v1:ed756d573ef063f28b094c0074c2ac558609e6aaab53502c453ebd88490acc9f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "TourHeader (tour.tsx) renders `tour-header` as <div> with \"flex flex-col gap-1.5 pe-6 text-start\"; CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\". Different parts that only share a thin wrapper shape; vendored, never edited."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c8f52e116cbf3601e36f65e70b118aa1969c56b4c9eaa847290be28f0c2627f1",
+      "review_key": "similar-code:review:v1:edb71d1e385a7f8a79e28b3a189b45bbfb8e8ffbe0945209ab0b6bda8fde4fd7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityWriteOp writes an entity's body. readNoIdOp reads a singleton and sends no body. Both go through invokeEntity; only the write changes a record."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:57ce0d525c4d10e3b5ca977bce962a41656e68b66edb5ce0d7a19d6d525dbf5b",
+      "review_key": "similar-code:review:v1:ee6cd00ffd491c715ac0f977ea87bf892c5b948275abfc8a69453c689630c32e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "storageOf in the ui package's Storage.twin.ts and storageOf in the client package's StoredKeys.test.ts are the same in-memory Storage over a record. A test fixture kept local to each package's tests: neither package's test support is exported to the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0e3aa39865b691a50c76eb04ecbcf466f8f55d0a0ee537350f9d9421da52470d",
+      "review_key": "similar-code:review:v1:fd5ed10e04cfa5acd58f6e45580ca6abe83836775fc74723844b0aae1a5b495c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "glossaryDescription is the ontology experiment's optional text field with a fixed description. optionalDefectMessage is the schema package's optional non-empty message, with its description passed in. Both are optional keys read as Option with a None default; the value's rule differs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:57159f79c2cb28bb2d39e5ea036fb9c201cb2759a6aa4cb35e9a81d4c5362709",
+      "review_key": "similar-code:review:v1:fdc96b10bf2011b10135e49a2bb9c6f33c07ca6fccfab118ebf00988d16f3fe3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EmptyContent chooses what an empty table says: the table's none text when nothing is held, else NoMatch. NoMatch words the no-match case from the search and filters, with Clear or Show all. One renders the other."
     }
   ]
 }
