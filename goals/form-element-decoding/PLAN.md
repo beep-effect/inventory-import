@@ -14,8 +14,8 @@ The [goal](SPEC.md) defines acceptance.
 | 2 | Expand the census to aliases, qualified constructors, form.elements, namedItem and equivalent submitted-field reads. Classify each site against FO-1 and record why. | done |
 | 3 | Prove the native read boundary on handoff, then migrate accepted sites. Record the old and new source, signal, behavior test and outcome for each. | done [migration](history/2026-12-09-migration.md) |
 | 4 | Derive and test the narrowest deterministic source law supported by the inventory. Wire it into the existing check and show a failing fixture and quiet controls. | done |
-| 5 | Use the migration evidence to draft, approve, register and exercise the complementary trait and add agent-facing usage guidance. | doing |
-| 6 | Repeat the census, reconcile retained uses, verify the normal submit paths and checks, and close through the goal gate. | todo |
+| 5 | Use the migration evidence to draft, approve, register and exercise the complementary trait and add agent-facing usage guidance. | done [qualification](history/2026-12-09-migration.md) |
+| 6 | Repeat the census, reconcile retained uses, verify the normal submit paths and checks, and close through the goal gate. | doing |
 
 ## Initial inventory
 

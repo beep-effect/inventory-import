@@ -1,7 +1,7 @@
 ---
 name: decode-the-active-form-submission
 subject: "A browser form supplying values to an action."
-requirement: "Use the managed form definition when the form owns field state and validation. For a native action, decode the active submission together with its owning field schema and preserve each field’s meaning and sensitivity."
+requirement: "Submit managed forms through their existing field codecs. In a native form submit handler, pass the form element to one schema-backed reader for the active step. That reader must return the complete action payload with secrets already redacted. Reading a field with FormData.get in the handler, assembling the payload across callbacks, or wrapping a raw secret in the submit handler violates this rule."
 applicability: "Browser submissions with named user inputs."
 purpose: "Each action receives the values its current step needs through one boundary."
 ---
