@@ -7202,6 +7202,15 @@
       "rationale": "access-host readRefused and catalog-host storageRefused both map SqlError/D1Error/SchemaError to StorageUnavailable or an Invariant defect, but they differ. readRefused is always during Read and names an Encode/Decode defect by the driver's own failure.message. storageRefused takes during (Read or Write), names Encode and Decode with fixed sentences, and also dies on NoSuchElementError (a count with no row); its error type is catalog's StorageFailure union. There is also no shared home: the kernel, which owns StorageUnavailable and storageUnreachable, may depend only on foundation, so it cannot import @beep/d1's D1Stage and D1Error, and a drivers package may not import the kernel."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:423dafadc9202a382ad547d1fa7859e2fcdeb18200ffbcd757cda166c67d74ff",
+      "review_key": "similar-code:review:v1:cab88177a7db75df79cc3bab9654cc41491f29bf850d6607c9d61614835da685",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "description builds an optional help sentence for a command, a flag or an argument, and the sentence names which of those it describes. glossaryDescription builds the optional sentence a business glossary is published with, and the sentence is fixed. Both are an optional string with a constructor default of none. One lives on the shared help package and takes what it describes; the other is a scratchpad experiment with no argument."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:69557776b9db9c968de207f31676262b196e2603ca57a5c37b9f59451bef6f8f",
       "review_key": "similar-code:review:v1:f17168c9187bcfa9af5fb870793864b53709bacb6c1cd2aa137dd1ebdbeeaac2",
       "candidate_worthy": true,
