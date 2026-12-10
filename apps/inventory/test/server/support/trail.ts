@@ -1,7 +1,7 @@
 /**
  * The Activity trail as a test waits for it: read again, the test clock moved on each time, until it holds what the
- * test looks for. A confirm or take-back the catalog's model took is said by the model's `ImportBatches`, which writes
- * its line once the items are written or the walk is recorded, after the press has answered. The one thing not to
+ * test looks for. A confirm the catalog's model took is said by the model's `ImportBatches`, which writes its line
+ * once the items are written, after the press has answered. The one thing not to
  * break: a test reads a line of the model's only through this wait, never once straight after the press.
  *
  * @packageDocumentation
@@ -18,7 +18,7 @@ import type { Activity } from "@inventory/kernel/Activity"
  *
  * **When to use**
  *
- * After a confirm or take-back the catalog's model took, before a test looks for its line in Activity.
+ * After a confirm the catalog's model took, before a test looks for its line in Activity.
  *
  * **Details**
  *
@@ -31,10 +31,10 @@ import type { Activity } from "@inventory/kernel/Activity"
  * waits for the count, not for the first line.
  *
  * ```ts broken
- * // A take-back's line, once the model's walk is recorded.
+ * // A confirm's line, once the model has written its items.
  * const trail = yield* trailHolding({
  *   read: client.activity.recent().pipe(marcus),
- *   holds: (lines) => A.some(lines, (line) => line.action === "TookBackAnImport")
+ *   holds: (lines) => A.some(lines, (line) => line.action === "ImportedItems")
  * })
  * ```
  *

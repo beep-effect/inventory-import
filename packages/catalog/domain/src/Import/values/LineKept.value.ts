@@ -33,3 +33,33 @@ export declare namespace LineKept {
    */
   export type Encoded = "WithTheWrite" | "ByTheModel"
 }
+
+/**
+ * Where a take-back's Activity line is kept, whoever recorded the take-back: with the write, until `EditItem`
+ *
+ * **When to use**
+ *
+ * Where a take-back the catalog's model recorded is written, and where Activity reads the model's lines: one value,
+ * so the move that sends Items-page edits to the model flips both at once.
+ *
+ * **Details**
+ *
+ * `WithTheWrite` until then: an edit on the Items page reaches only D1, so the model's walk can count items D1 kept,
+ * and the line states D1's counts. The model's take-back lines are kept, and not shown. Confirms are said by the
+ * model's lines now.
+ *
+ * **Gotchas**
+ *
+ * Flipped to `ByTheModel`, a take-back the model recorded writes no `activity` line, and Activity shows the model's
+ * line once `importBatch` holds the take-back.
+ *
+ * ```ts
+ * // Until EditItem, a take-back writes its own line.
+ * import { LineKept, takeBackLineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
+ *
+ * LineKept.is.WithTheWrite(takeBackLineKept) // => true
+ * ```
+ *
+ * @category constants
+ */
+export const takeBackLineKept: LineKept = LineKept.Enum.WithTheWrite

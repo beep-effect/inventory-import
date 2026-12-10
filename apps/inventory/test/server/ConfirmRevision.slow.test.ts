@@ -67,6 +67,7 @@ import * as Members from "./support/members.ts"
 import { itemsWritten, recorded } from "./support/model.ts"
 import { pressed } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
+import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
 const acceptComma = { "row-55": RowDecision.fromFlags({ accepted: ["unitCost"] }) }
@@ -290,14 +291,28 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       })(undefined)
       expect(batches).toEqual([{ id: taken.payload.commandId, confirmedById: taken.memberId }])
       expect((yield* client.items.list().pipe(marcus)).length).toBe(before + 25)
-      const trail = yield* client.activity.recent().pipe(marcus)
-      const lines = A.filter(trail, (line) => line.action === "ImportedItems" && !A.contains(linesBefore, line.id))
+      // Its line is the model's, kept under the press it says, once the items are written.
+      const isNew = (line: (typeof trailBefore)[number]) =>
+        line.action === "ImportedItems" && !A.contains(linesBefore, line.id)
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, isNew)
+      })
+      const lines = A.filter(trail, isNew)
       expect(A.map(lines, (line) => line.actorId)).toEqual([taken.memberId])
-      const records = yield* sql`SELECT actorId, action, detail, json_extract(fact, '$.created') AS created,
+      const records = yield* sql`SELECT actorId, action, detail, pressId, json_extract(fact, '$.created') AS created,
         json_extract(fact, '$.updated') AS updated, json_extract(fact, '$.fileName') AS fileName
-        FROM activity WHERE organizationId = 'org_prairie' AND id = ${O.getOrThrow(A.head(lines)).id}`
+        FROM importLineRow WHERE organizationId = 'org_prairie' AND id = ${O.getOrThrow(A.head(lines)).id}`
       expect(records).toEqual([
-        { actorId: taken.memberId, action: "Imported", detail: "", created: 25, updated: 0, fileName: staged.fileName }
+        {
+          actorId: taken.memberId,
+          action: "Imported",
+          detail: "",
+          pressId: taken.payload.commandId,
+          created: 25,
+          updated: 0,
+          fileName: staged.fileName
+        }
       ])
     })
   )

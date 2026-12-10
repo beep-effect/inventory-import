@@ -237,8 +237,8 @@ export class PeopleApi extends HttpApiGroup.make("people")
 
 /**
  * The audit trail of the current member's organization: who did what, newest first. It is written only by the
- * things it records (an upload, an import, a take-back, a change of role), in the same batch, never by a request of
- * its own.
+ * things it records (an upload, an import, a take-back, a change of role), never by a request of its own: most in
+ * the write they record, and an import's confirm by the catalog's record of it once its items are written.
  *
  * @category models
  */
@@ -253,7 +253,7 @@ export class ActivityApi extends HttpApiGroup.make("activity")
       .annotate(OpenApi.Summary, "The organization's audit trail, newest first")
       .annotate(
         OpenApi.Description,
-        "Who did what in the caller's organization, newest first. A line is written only by the thing it records (an upload, an import, a take-back, an edit, a change of role), in the same batch; no request writes one of its own. Any member may read it."
+        "Who did what in the caller's organization, newest first. A line is written only by the thing it records (an upload, an import, a take-back, an edit, a change of role); no request writes one of its own. Most are written with the change they record; an import's confirm is written by the catalog once its items are stored. Any member may read it."
       )
   )
   .middleware(Identity)
@@ -261,5 +261,5 @@ export class ActivityApi extends HttpApiGroup.make("activity")
   .annotate(OpenApi.Title, "Activity")
   .annotate(
     OpenApi.Description,
-    "The audit trail of the caller's organization: who did what, newest first. It is written only by the things it records, in the same batch, never by a request of its own."
+    "The audit trail of the caller's organization: who did what, newest first. It is written only by the things it records, never by a request of its own."
   ) {}

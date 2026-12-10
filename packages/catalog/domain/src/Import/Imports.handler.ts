@@ -134,7 +134,7 @@ import { failedAction } from "./values/FailedKind.value.ts"
 import { FailedWrite } from "./values/FailedWrite.value.ts"
 import { ImportListQuery } from "./values/ImportListQuery.value.ts"
 import { ItemsAsRead, noItemsRead } from "./values/ItemsAsRead.value.ts"
-import { LineKept } from "./values/LineKept.value.ts"
+import { LineKept, takeBackLineKept } from "./values/LineKept.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
@@ -1480,9 +1480,9 @@ export const importsEndpoints = Effect.gen(function* () {
       const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
       // Nothing stands to take back (a second press): nothing is written, and the import is answered as it is.
       if (A.isReadonlyArrayEmpty(standing.confirms)) return yield* viewOf(actor, draft)
-      // Where the take-back's Activity line is kept: by the model where it recorded the take-back (its
-      // `ImportBatches` keeps the line once the walk is done), with D1's write wherever it did not, so each take-back
-      // is said once and none is lost.
+      // Where the take-back's Activity line is kept: with D1's write wherever the model did not record the take-back,
+      // and where it did, as `takeBackLineKept` says (with the write until `EditItem`: the model's walk can count items
+      // an Items-page edit kept in D1), so each take-back is said once and none is lost.
       const line: LineKept = O.isNone(commands)
         ? LineKept.Enum.WithTheWrite
         : yield* Effect.flatMap(imports.takeBackCounts(draft.id, actor.organizationId), (counts) =>
@@ -1493,7 +1493,7 @@ export const importsEndpoints = Effect.gen(function* () {
             commands.value
               .takeBack({ importId: draft.id, commandId: payload.commandId, seen: payload.seen, counts })
               .pipe(
-                Effect.as<LineKept>(LineKept.Enum.ByTheModel),
+                Effect.as<LineKept>(takeBackLineKept),
                 Effect.catchTags({
                   // Logged with both counts where it was sent; D1's take-back goes ahead.
                   NotImported: () => Effect.succeed<LineKept>(LineKept.Enum.WithTheWrite),

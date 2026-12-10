@@ -4,8 +4,9 @@
  *
  * **Gotchas**
  *
- * It names no `activity` line as stood in for: in memory, today's confirm writes its line to the catalog's own twin,
- * which no audit trail reads.
+ * It names no `activity` line as stood in for, and asks no press to be held: in memory, today's confirm writes its
+ * line to the catalog's own twin, which no audit trail reads. A take-back's line is read only once `takeBackLineKept`
+ * says the model keeps it, as on D1.
  *
  * @packageDocumentation
  */
@@ -20,10 +21,12 @@ import * as Ref from "effect/Ref"
 
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
 
+import { LineKept, takeBackLineKept } from "../Import/values/LineKept.value.ts"
 import { ImportBatchesMemory } from "./ImportBatchStore.memory.ts"
 import type { ModelLineStoreShape } from "./ModelLineStore.port.ts"
 import { ModelLineStore } from "./ModelLineStore.port.ts"
 import type { BatchLine } from "./values/BatchLine.value.ts"
+import { BatchAction } from "./values/BatchLine.value.ts"
 import { ModelLine, ModelLines } from "./values/ModelLine.value.ts"
 
 const newestFirst: Order.Order<BatchLine> = Order.flip(Order.mapInput(DateTime.Order, (line: BatchLine) => line.at))
@@ -55,7 +58,12 @@ export const ModelLineStoreMemory: Layer.Layer<ModelLineStore, never, ImportBatc
     const recent: ModelLineStoreShape["recent"] = Effect.fn("ModelLineStore.recent")(
       function* (asked): Effect.fn.Return<ModelLines> {
         const state = yield* Ref.get(ref)
-        const ours = A.filter(state.lines, (line) => line.organizationId === asked.organizationId)
+        const ours = A.filter(
+          state.lines,
+          (line) =>
+            line.organizationId === asked.organizationId &&
+            (BatchAction.is.ImportedItems(line.action) || LineKept.is.ByTheModel(takeBackLineKept))
+        )
         return ModelLines.make({ lines: A.map(A.take(A.sort(ours, newestFirst), asked.most), storedOf), standIn: [] })
       }
     )
