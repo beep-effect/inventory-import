@@ -1,9 +1,11 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { IRI } from "@beep/iri/Iri"
 import { OffsetUnit, Position } from "@beep/text/OffsetUnit"
@@ -11,7 +13,6 @@ import { FragmentSelector, QuoteSelector, RangeSelector, RefinedSelector, Select
 
 import { fcRuns } from "./support/fcRuns.ts"
 
-const encode = (selector: Selector) => Result.getOrThrow(Selector.encodeResult(selector))
 const iri = (value: string) => IRI.make(value)
 
 const between = (bounds: { readonly minimum: number; readonly maximum: number }) =>
@@ -74,37 +75,66 @@ describe("@beep/text Selector", () => {
     const quote = QuoteSelector.make({ exact: "B", prefix: O.some("😀"), suffix: O.none() })
     const fragment = FragmentSelector.make({ conformsTo: A.headNonEmpty(SPECIFICATIONS), value: "page=2" })
 
-    expect(encode(position)).toEqual({ _tag: "Position", unit: "UnicodeCodePoint", start: 2, end: 3 })
-    expect(encode(quote)).toEqual({ _tag: "Quote", exact: "B", prefix: "😀" })
-    expect(encode(fragment)).toEqual({
-      _tag: "Fragment",
-      conformsTo: "http://www.w3.org/TR/media-frags/",
-      value: "page=2"
-    })
-    expect(encode(RefinedSelector.make({ base: position, by: quote }))).toEqual({
-      _tag: "Refined",
-      base: { _tag: "Position", unit: "UnicodeCodePoint", start: 2, end: 3 },
-      by: { _tag: "Quote", exact: "B", prefix: "😀" }
-    })
-    expect(encode(RangeSelector.make({ from: quote, to: fragment }))).toEqual({
-      _tag: "Range",
-      from: { _tag: "Quote", exact: "B", prefix: "😀" },
-      to: { _tag: "Fragment", conformsTo: "http://www.w3.org/TR/media-frags/", value: "page=2" }
-    })
+    expect(Result.getOrThrow(Selector.FromJson.encodeResult(position))).toBe(
+      '{"_tag":"Position","unit":"UnicodeCodePoint","start":2,"end":3}'
+    )
+    expect(Result.getOrThrow(Selector.FromJson.encodeResult(quote))).toBe('{"_tag":"Quote","exact":"B","prefix":"😀"}')
+    expect(Result.getOrThrow(Selector.FromJson.encodeResult(fragment))).toBe(
+      '{"_tag":"Fragment","conformsTo":"http://www.w3.org/TR/media-frags/","value":"page=2"}'
+    )
+    expect(Result.getOrThrow(Selector.FromJson.encodeResult(RefinedSelector.make({ base: position, by: quote })))).toBe(
+      '{"_tag":"Refined","base":{"_tag":"Position","unit":"UnicodeCodePoint","start":2,"end":3},"by":{"_tag":"Quote","exact":"B","prefix":"😀"}}'
+    )
+    expect(Result.getOrThrow(Selector.FromJson.encodeResult(RangeSelector.make({ from: quote, to: fragment })))).toBe(
+      '{"_tag":"Range","from":{"_tag":"Quote","exact":"B","prefix":"😀"},"to":{"_tag":"Fragment","conformsTo":"http://www.w3.org/TR/media-frags/","value":"page=2"}}'
+    )
   })
 
   it("refuses an empty quote, an empty position, a relative specification and a nested invalid case", () => {
-    expect(Selector.is({ _tag: "Quote", exact: "" })).toBe(false)
-    expect(Selector.is({ _tag: "Position", unit: "Utf16CodeUnit", start: 4, end: 4 })).toBe(false)
-    expect(Selector.is({ _tag: "Fragment", conformsTo: "media-frags", value: "page=2" })).toBe(false)
+    const validQuote = Result.getOrThrow(
+      QuoteSelector.encodeResult(QuoteSelector.make({ exact: "fact", prefix: O.none(), suffix: O.none() }))
+    )
+    const validPosition = Result.getOrThrow(
+      Position.encodeResult(Position.make({ unit: "Utf16CodeUnit", start: 4, end: 5 }))
+    )
+    const validFragment = Result.getOrThrow(
+      FragmentSelector.encodeResult(
+        FragmentSelector.make({ conformsTo: A.headNonEmpty(SPECIFICATIONS), value: "page=2" })
+      )
+    )
+    const validRange = Result.getOrThrow(
+      RangeSelector.encodeResult(
+        RangeSelector.make({
+          from: QuoteSelector.make({ exact: "a", prefix: O.none(), suffix: O.none() }),
+          to: QuoteSelector.make({ exact: "b", prefix: O.none(), suffix: O.none() })
+        })
+      )
+    )
+    const validRefined = Result.getOrThrow(
+      RefinedSelector.encodeResult(
+        RefinedSelector.make({
+          base: QuoteSelector.make({ exact: "fact", prefix: O.none(), suffix: O.none() }),
+          by: RangeSelector.make({
+            from: QuoteSelector.make({ exact: "a", prefix: O.none(), suffix: O.none() }),
+            to: QuoteSelector.make({ exact: "b", prefix: O.none(), suffix: O.none() })
+          })
+        })
+      )
+    )
+
+    expect(Selector.is(Struct.assign(validQuote, { exact: "" }))).toBe(false)
+    expect(Selector.is(Struct.assign(validPosition, { start: 4, end: 4 }))).toBe(false)
+    expect(Selector.is(Struct.assign(validFragment, { conformsTo: "media-frags" }))).toBe(false)
     expect(
-      Selector.is({
-        _tag: "Refined",
-        base: { _tag: "Quote", exact: "fact" },
-        by: { _tag: "Range", from: { _tag: "Quote", exact: "a" }, to: { _tag: "Quote", exact: "" } }
-      })
+      Selector.is(
+        Struct.assign(validRefined, {
+          by: Struct.assign(validRange, {
+            to: Struct.assign(validQuote, { exact: "" })
+          })
+        })
+      )
     ).toBe(false)
-    expect(Selector.is({ _tag: "Anchor", exact: "fact" })).toBe(false)
+    assertNone(Selector.FromJson.decodeOption('{"_tag":"Anchor","exact":"fact"}'))
   })
 
   it.prop(

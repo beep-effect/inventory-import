@@ -13,7 +13,7 @@
  */
 
 import { dual, identity } from "effect/Function"
-import * as N from "effect/Number"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
@@ -23,8 +23,8 @@ import * as Str from "effect/String"
 import { $I } from "./internal/identity.ts"
 
 const isNonNegativeInt = S.is(S.Natural)
-const isHighSurrogate = N.between({ minimum: 0xd800, maximum: 0xdbff })
-const isLowSurrogate = N.between({ minimum: 0xdc00, maximum: 0xdfff })
+const isHighSurrogate = Num.between({ minimum: 0xd800, maximum: 0xdbff })
+const isLowSurrogate = Num.between({ minimum: 0xdc00, maximum: 0xdfff })
 
 /**
  * The field schemas of a {@link TextAnchor}.
@@ -49,15 +49,30 @@ const isLowSurrogate = N.between({ minimum: 0xdc00, maximum: 0xdfff })
  * @category constants
  */
 export const TextAnchorFields = {
-  startChar: S.Natural.annotateKey({
-    description: "Inclusive start character offset into the source text."
-  }),
-  endChar: S.Natural.annotateKey({
-    description: "Exclusive end character offset into the source text."
-  }),
-  quote: S.NonEmptyString.annotateKey({
-    description: "Exact quoted substring; source.slice(startChar, endChar) should reproduce it."
-  })
+  startChar: S.Natural.pipe(
+    $I.annotate("StartChar", {
+      description: "Inclusive start character offset into the source text."
+    }),
+    S.annotateKey({
+      description: "Inclusive start character offset into the source text."
+    })
+  ),
+  endChar: S.Natural.pipe(
+    $I.annotate("EndChar", {
+      description: "Exclusive end character offset into the source text."
+    }),
+    S.annotateKey({
+      description: "Exclusive end character offset into the source text."
+    })
+  ),
+  quote: S.NonEmptyString.pipe(
+    $I.annotate("Quote", {
+      description: "Exact quoted substring; source.slice(startChar, endChar) should reproduce it."
+    }),
+    S.annotateKey({
+      description: "Exact quoted substring; source.slice(startChar, endChar) should reproduce it."
+    })
+  )
 }
 
 class TextAnchorStruct extends S.Opaque<TextAnchorStruct, { readonly brand: unique symbol }>()(
@@ -144,7 +159,7 @@ export const isUtf16Boundary: {
   const splitsSurrogatePair =
     O.exists(Str.charCodeAt(sourceText, boundary - 1), isHighSurrogate) &&
     O.exists(Str.charCodeAt(sourceText, boundary), isLowSurrogate)
-  return isNonNegativeInt(boundary) && N.isLessThanOrEqualTo(boundary, Str.length(sourceText)) && !splitsSurrogatePair
+  return isNonNegativeInt(boundary) && Num.isLessThanOrEqualTo(boundary, Str.length(sourceText)) && !splitsSurrogatePair
 })
 
 const TextAnchorSchema = TextAnchorStruct.mapFields(identity).check(TextAnchorWidthCheck)
@@ -210,7 +225,7 @@ export class TextAnchor extends S.Class<TextAnchor, { readonly brand: unique sym
   static readonly decodeEffect = S.decodeEffect(TextAnchor)
   static readonly decodeResult = S.decodeResult(TextAnchor)
   static readonly encodeUnknownResult = S.encodeUnknownResult(TextAnchor)
-  static readonly Equivalence = S.toEquivalence(TextAnchor)
+  static readonly equivalence = S.toEquivalence(TextAnchor)
 }
 
 export declare namespace TextAnchor {
@@ -219,7 +234,7 @@ export declare namespace TextAnchor {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly startChar: number
     readonly endChar: number
     readonly quote: string

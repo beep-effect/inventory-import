@@ -133,7 +133,7 @@ export declare namespace SourceTextExtractor {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly name: string
     readonly version: string
   }
@@ -224,7 +224,7 @@ export declare namespace SourceTextIdentity {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly scopeRef: string
     readonly sourceRef: string
     readonly locator: string

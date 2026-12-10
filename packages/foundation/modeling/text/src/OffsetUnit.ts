@@ -105,7 +105,7 @@ export declare namespace Position {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "Position"
     readonly unit: OffsetUnit.Encoded
     readonly start: number
@@ -130,7 +130,7 @@ export declare namespace Position {
  * UnitConversionRefusal.is.SplitBoundary("SplitBoundary") // => true
  * ```
  *
- * @category errors
+ * @category models
  */
 export const UnitConversionRefusal = LiteralKit(["SplitBoundary", "OutOfRange", "IllFormedText"]).pipe(
   $I.annotate("UnitConversionRefusal", { description: "Reason a position could not be converted." })
@@ -142,7 +142,7 @@ export declare namespace UnitConversionRefusal {
   /**
    * Encoded string literal for {@link UnitConversionRefusal}.
    *
-   * @category errors
+   * @category models
    */
   export type Encoded = "SplitBoundary" | "OutOfRange" | "IllFormedText"
 }
@@ -187,7 +187,7 @@ export declare namespace UnitConversionRefused {
    *
    * @category errors
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "UnitConversionRefused"
     readonly reason: UnitConversionRefusal.Encoded
     readonly position: Position.Encoded

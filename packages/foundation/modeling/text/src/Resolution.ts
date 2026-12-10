@@ -13,13 +13,13 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
-import * as N from "effect/Number"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { convertPosition, Position } from "./OffsetUnit.ts"
+import { Position, convertPosition } from "./OffsetUnit.ts"
 import type { QuoteSelector, RangeSelector, RefinedSelector } from "./Selector.schema.ts"
 import { Selector } from "./Selector.schema.ts"
 import { isUtf16Boundary } from "./TextAnchor.ts"
@@ -91,7 +91,7 @@ const unique = (span: { readonly sourceText: string; readonly start: number; rea
 const countOf = (outcome: Resolution): number => (Resolution.guards.Ambiguous(outcome) ? outcome.count : 1)
 
 const saturatingProduct = (counts: { readonly left: number; readonly right: number }): number =>
-  N.min(N.multiply(counts.left, counts.right), Number.MAX_SAFE_INTEGER)
+  Num.min(Num.multiply(counts.left, counts.right), Number.MAX_SAFE_INTEGER)
 
 const shiftBy =
   (offset: number) =>

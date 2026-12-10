@@ -58,7 +58,7 @@ export declare namespace QuoteSelector {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "Quote"
     readonly exact: string
     readonly prefix?: string
@@ -95,6 +95,7 @@ export class FragmentSelector extends S.Opaque<FragmentSelector, { readonly bran
   }).pipe($I.annotate("FragmentSelector", { description: "An `oa:FragmentSelector`." }))
 ) {
   static readonly is = S.is(FragmentSelector)
+  static readonly encodeResult = S.encodeResult(FragmentSelector)
 }
 
 export declare namespace FragmentSelector {
@@ -103,7 +104,7 @@ export declare namespace FragmentSelector {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "Fragment"
     readonly conformsTo: string
     readonly value: string
@@ -158,7 +159,9 @@ export class RefinedSelector extends S.Opaque<RefinedSelector, { readonly brand:
     base: SelectorRef.annotateKey({ description: "Outer selector." }),
     by: SelectorRef.annotateKey({ description: "Selector applied inside the outer selection." })
   }).pipe($I.annotate("RefinedSelector", { description: "An `oa:refinedBy` chain." }))
-) {}
+) {
+  static readonly encodeResult = S.encodeResult(RefinedSelector)
+}
 
 export declare namespace RefinedSelector {
   /**
@@ -166,7 +169,7 @@ export declare namespace RefinedSelector {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "Refined"
     readonly base: Selector.Encoded
     readonly by: Selector.Encoded
@@ -201,7 +204,9 @@ export class RangeSelector extends S.Opaque<RangeSelector, { readonly brand: uni
     from: SelectorRef.annotateKey({ description: "Selector whose start opens the range." }),
     to: SelectorRef.annotateKey({ description: "Selector whose start closes the range, exclusive." })
   }).pipe($I.annotate("RangeSelector", { description: "An `oa:RangeSelector`." }))
-) {}
+) {
+  static readonly encodeResult = S.encodeResult(RangeSelector)
+}
 
 export declare namespace RangeSelector {
   /**
@@ -209,7 +214,7 @@ export declare namespace RangeSelector {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "Range"
     readonly from: Selector.Encoded
     readonly to: Selector.Encoded
@@ -247,10 +252,10 @@ export const Selector = S.Union([Position, QuoteSelector, FragmentSelector, Refi
   $I.annotate("Selector", { description: "The Web Annotation selector algebra over one text capture." }),
   withStatics((schema) => ({
     is: S.is(schema),
-    encodeResult: S.encodeResult(schema),
     decodeUnknownResult: S.decodeUnknownResult(schema),
     FromJson: S.fromJsonString(schema).pipe(
       withStatics((json) => ({
+        decodeOption: S.decodeOption(json),
         decodeResult: S.decodeResult(json),
         encodeResult: S.encodeResult(json)
       }))

@@ -6,7 +6,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { isInternallyConsistent, isUtf16Boundary, TextAnchor } from "@beep/text/TextAnchor"
+import { TextAnchor, isInternallyConsistent, isUtf16Boundary } from "@beep/text/TextAnchor"
 
 import { fcRuns } from "./support/fcRuns.ts"
 
@@ -83,7 +83,7 @@ describe("@beep/text TextAnchor", () => {
         quote: anchor.quote
       })
       expect(TextAnchor.isInternallyConsistent(anchor)).toBe(true)
-      expect(TextAnchor.Equivalence(decoded, anchor)).toBe(true)
+      expect(TextAnchor.equivalence(decoded, anchor)).toBe(true)
 
       return true
     },
