@@ -1,7 +1,8 @@
 /**
  * The orchestrator role's rules: a claim wins only on an empty, released or lapsed
  * record; the holder renews and releases, nobody else does; a lease lapses twice the sweep's interval after its last
- * renewal; only the holder writes the register, whose first row of a unit carries its orphan plan.
+ * renewal; only the holder writes the register, whose first row of a unit carries its orphan plan; a pull request's
+ * owner is read from its footer, else from the register, and the source is always said.
  *
  * @packageDocumentation
  */
@@ -38,6 +39,9 @@ import {
 } from "../src/commands/Orchestrator/Role.rules.ts"
 import { RegisterText, RoleFinding, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
+import { routeOf, routeSentence } from "../src/commands/Orchestrator/Route.rules.ts"
+import { RouteFinding } from "../src/commands/Orchestrator/Route.schema.ts"
+import { findFooter, renderFooter } from "../src/commands/Pr/Provenance.rules.ts"
 import { Footer, Session, SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
 import { inTree } from "./support/tree.ts"
 
@@ -467,4 +471,129 @@ describe("the register", () => {
       expect(O.map(A.head(back.register), (unit) => unit.waitsOn)).toStrictEqual(O.some(O.none()))
     })
   )
+})
+
+/** A pull request's body: a line of text, then the footer naming `owner` as `pr open` renders it. */
+const bodyNaming = Effect.fnUntraced(function* (owner: RoleHolder): Effect.fn.Return<string, S.SchemaError> {
+  const footer = yield* renderFooter(footerNaming(owner))
+  return `What changed.\n\n${footer}`
+})
+
+/** The text of each line a route prints. */
+const routeTexts = (findings: ReadonlyArray<RouteFinding>): ReadonlyArray<string> =>
+  A.map(findings, (finding) => routeSentence(finding).text)
+
+/** Whether the finding at `index` is of the case `guard` tests. */
+const foundAt = (found: {
+  readonly findings: ReadonlyArray<RouteFinding>
+  readonly index: number
+  readonly guard: (finding: RouteFinding) => boolean
+}): boolean => O.exists(A.get(found.findings, found.index), found.guard)
+
+/** A record held by the first session whose register holds a thread lane that owns `owns`. */
+const withThreadLane = (owns: string): RoleRecord => {
+  const record = won(claim({ current: O.none(), me: first, now: start }))
+  return won(
+    addUnit({
+      current: O.some(record),
+      me: first,
+      now: start,
+      unit: { ...draft({ id: "lane", orphanPlan: plan }), kind: "thread", address: "thread-c", owns }
+    })
+  )
+}
+
+describe("route", () => {
+  it.effect(
+    "the owner is read from the footer: its thread, its machine from the record, and the call that reaches it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const body = yield* bodyNaming(first)
+      const record = won(claim({ current: O.none(), me: first, now: start }))
+      const findings = routeOf({ number: 12, place: findFooter(body), record: Result.succeed(O.some(record)) })
+      expect(A.length(findings)).toBe(3)
+      expect(foundAt({ findings, index: 0, guard: RouteFinding.guards.FromFooter })).toBe(true)
+      expect(foundAt({ findings, index: 1, guard: RouteFinding.guards.Owner })).toBe(true)
+      expect(foundAt({ findings, index: 2, guard: RouteFinding.guards.Reach })).toBe(true)
+      const texts = routeTexts(findings)
+      expect(A.get(texts, 0)).toStrictEqual(O.some("#12: the owner is read from its provenance footer."))
+      expect(O.exists(A.get(texts, 1), Str.includes("T3 thread thread-a"))).toBe(true)
+      expect(O.exists(A.get(texts, 1), Str.includes("on DankStation"))).toBe(true)
+      expect(O.exists(A.get(texts, 2), Str.includes('t3_thread_send({ threadId: "thread-a", message: "..." })'))).toBe(
+        true
+      )
+      expect(O.exists(A.get(texts, 2), Str.includes('t3 thread send thread-a "..."'))).toBe(true)
+    })
+  )
+
+  it.effect(
+    "a footer read without the record says the machine is not recorded, and the record's failure does not stop it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const body = yield* bodyNaming(second)
+      const findings = routeOf({ number: 12, place: findFooter(body), record: Result.fail("origin unreachable") })
+      expect(foundAt({ findings, index: 0, guard: RouteFinding.guards.FromFooter })).toBe(true)
+      expect(O.exists(A.get(routeTexts(findings), 1), Str.includes("machine not recorded"))).toBe(true)
+    })
+  )
+
+  it.effect(
+    "a footer session with no T3 thread is said to have none, and no thread call is printed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const codex = RoleHolder.make({
+        session: SessionFacts.make({
+          threadId: O.none(),
+          sessionId: O.some("codex-session-9"),
+          threadTitle: O.none(),
+          sessionName: O.some("A Codex lane"),
+          harness: "Codex",
+          entrypoint: O.some("codex-exec"),
+          model: O.some("gpt-6.2-sol")
+        }),
+        machine: "tbk-worker"
+      })
+      const body = yield* bodyNaming(codex)
+      const findings = routeOf({ number: 12, place: findFooter(body), record: Result.succeed(O.none()) })
+      expect(A.length(findings)).toBe(2)
+      expect(A.some(findings, RouteFinding.guards.Reach)).toBe(false)
+      const owner = A.get(routeTexts(findings), 1)
+      expect(O.exists(owner, Str.includes("the footer names no T3 thread"))).toBe(true)
+      expect(O.exists(owner, Str.includes("Codex thread codex-session-9"))).toBe(true)
+    })
+  )
+
+  it("a pull request without a footer falls back to the register, says so, and reaches a thread unit", () => {
+    const findings = routeOf({
+      number: 12,
+      place: findFooter("A body written by hand."),
+      record: Result.succeed(O.some(withThreadLane("the lane behind #12")))
+    })
+    expect(A.length(findings)).toBe(3)
+    expect(foundAt({ findings, index: 0, guard: RouteFinding.guards.FromRegister })).toBe(true)
+    expect(foundAt({ findings, index: 1, guard: RouteFinding.guards.Unit })).toBe(true)
+    const texts = routeTexts(findings)
+    expect(
+      O.exists(A.get(texts, 0), Str.includes("it has no provenance footer, so the owner is read from the register"))
+    ).toBe(true)
+    expect(O.exists(A.get(texts, 2), Str.includes('t3_thread_send({ threadId: "thread-c"'))).toBe(true)
+  })
+
+  it("a register unit that owns another number is not the owner, and no owner is said on standard error", () => {
+    const findings = routeOf({
+      number: 12,
+      place: findFooter("A body written by hand."),
+      record: Result.succeed(O.some(withThreadLane("the lane behind #123")))
+    })
+    expect(A.length(findings)).toBe(1)
+    expect(foundAt({ findings, index: 0, guard: RouteFinding.guards.NoOwner })).toBe(true)
+    const said = A.head(A.map(findings, routeSentence))
+    expect(O.exists(said, (printed) => Str.includes("no owner found")(printed.text))).toBe(true)
+    expect(O.map(said, (printed) => printed.to)).toStrictEqual(O.some("Err"))
+  })
+
+  it("an empty record and an unreadable one are each said, with the footer's lack", () => {
+    const empty = routeOf({ number: 12, place: O.none(), record: Result.succeed(O.none()) })
+    expect(foundAt({ findings: empty, index: 0, guard: RouteFinding.guards.NoOwner })).toBe(true)
+    const unreadable = routeOf({ number: 12, place: O.none(), record: Result.fail("origin unreachable") })
+    expect(foundAt({ findings: unreadable, index: 0, guard: RouteFinding.guards.RegisterUnreadable })).toBe(true)
+    expect(O.exists(A.head(routeTexts(unreadable)), Str.includes("origin unreachable"))).toBe(true)
+  })
 })

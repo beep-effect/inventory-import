@@ -206,7 +206,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep mutants` | Run a domain package's mutants, from its `mutants/mutants.json`, each one change to its source in a copy, against its proof and the stories: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`, and the flags below. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works) |
 | `bun run beep map` | Run the app mapping tools with a target file. |
 | `bun run beep ontology` | The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands. |
-| `bun run beep orchestrator` | The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin |
+| `bun run beep orchestrator` | The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, and the owner of a pull request |
 | `bun run beep patches` | The repository's patches to its dependencies |
 | `bun run beep pr` | Pull requests with a provenance footer naming the session that owns them |
 | `bun run beep purge` | Remove ignored dist and dist-ssr builds, Turbo caches, installed node_modules, documentation models, generated workspace tests and the taxonomy app’s generated data. Keeps local databases, environment files outside build outputs, and bun.lock. Pass --lock to remove bun.lock too. Run bun install to restore dependencies. |
@@ -550,7 +550,7 @@ Run a domain package's mutants, from its `mutants/mutants.json`, each one change
 
 ### `bun run beep orchestrator`
 
-The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin
+The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, and the owner of a pull request
 
 | Command | What it does |
 | --- | --- |
@@ -564,6 +564,7 @@ The one record of who holds the orchestrator role and the units it coordinates, 
 | `bun run beep orchestrator register list` | Read the role's record from origin and print each unit in its register: its name, kind, address and machine, where it stands, what it owns and waits on, when it was last heard from, and its orphan plan. Writes nothing |
 | `bun run beep orchestrator register retire` | Take the unit named by --id out of the register, as one commit on the tip read; the ref's history keeps its row. Refused when the register has no such unit, and refused, naming the holder, when this session does not hold the current generation |
 | `bun run beep orchestrator register convert` | Change the unit named by --id: the flags given replace its kind, address, machine, state, what it waits on or its orphan plan, the rest stay, and its last contact is now; one commit on the tip read. Convert a unit that would die with this session (a native sub-agent, a background shell) to a thread of its own before a handover. Refused when the register has no such unit, and refused, naming the holder, when this session does not hold the current generation |
+| `bun run beep orchestrator route` | Read pull request `<n>`'s provenance footer (the one `pr open` writes) and print each session it names: its part (opened or pushed), title, harness, session id and model, its T3 thread, its machine when the role's record knows it, and the literal call that reaches the thread, `t3_thread_send({ threadId, message })` or the `t3 thread send <thread> <message>` line. A session whose footer line names no T3 thread is said to have none; no thread is guessed. When the pull request has no footer, an unreadable one or one naming no session, it reads the register in the role's record instead and prints the units whose owns names `#<n>`, saying so. The first line always says which source was used; no owner in either is said on standard error. Writes nothing |
 
 ### `bun run beep patches`
 

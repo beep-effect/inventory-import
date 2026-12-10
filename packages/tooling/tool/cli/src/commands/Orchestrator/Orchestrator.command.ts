@@ -1,18 +1,19 @@
 /**
- * `orchestrator who`, `claim`, `renew`, `release`, `handover` and `register`: the one record of who holds the
- * orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`.
+ * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register` and `route`: the one record of who holds the
+ * orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`, and the owner of a pull request.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { SessionKey } from "../Pr/Provenance.schema.ts"
+import { PrNumber, SessionKey } from "../Pr/Provenance.schema.ts"
 import {
   orchestratorClaim,
   orchestratorHandover,
@@ -33,6 +34,8 @@ import {
   RegisterText,
   RegisterUnitId
 } from "./Role.schema.ts"
+import { routeSentence } from "./Route.rules.ts"
+import { orchestratorRoute } from "./Route.task.ts"
 
 const say = emit(roleSentence)
 
@@ -287,13 +290,37 @@ export const orchestratorRegisterCommand = Command.make("register").pipe(
 )
 
 /**
+ * `orchestrator route <pr>`.
+ *
+ * @category programs
+ */
+export const orchestratorRouteCommand = Command.make(
+  "route",
+  {
+    number: Argument.Int("number").pipe(
+      Argument.withSchema(PrNumber),
+      Argument.withDescription("The pull request's number")
+    )
+  },
+  (args) => Effect.flatMap(orchestratorRoute(args.number), emit(routeSentence))
+).pipe(
+  Command.withShortDescription(
+    "Who owns a pull request and how to reach it: from its provenance footer, else from the register"
+  ),
+  Command.withDescription(
+    "Read pull request `<n>`'s provenance footer (the one `pr open` writes) and print each session it names: its part (opened or pushed), title, harness, session id and model, its T3 thread, its machine when the role's record knows it, and the literal call that reaches the thread, `t3_thread_send({ threadId, message })` or the `t3 thread send <thread> <message>` line. A session whose footer line names no T3 thread is said to have none; no thread is guessed. When the pull request has no footer, an unreadable one or one naming no session, it reads the register in the role's record instead and prints the units whose owns names `#<n>`, saying so. The first line always says which source was used; no owner in either is said on standard error. Writes nothing"
+  ),
+  example({ words: "812", does: "Prints who owns pull request 812 and the call that reaches its thread" })
+)
+
+/**
  * The `orchestrator` group.
  *
  * @category programs
  */
 export const orchestratorCommand = Command.make("orchestrator").pipe(
   Command.withDescription(
-    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin"
+    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, and the owner of a pull request"
   ),
   example({ words: "--help", does: "Lists the orchestrator commands" }),
   Command.withSubcommands(
@@ -303,7 +330,8 @@ export const orchestratorCommand = Command.make("orchestrator").pipe(
       orchestratorRenewCommand,
       orchestratorReleaseCommand,
       orchestratorHandoverCommand,
-      orchestratorRegisterCommand
+      orchestratorRegisterCommand,
+      orchestratorRouteCommand
     )
   )
 )

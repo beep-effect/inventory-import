@@ -437,15 +437,18 @@ const groups = {
           orchestrator: Effect.promise(() => import("./commands/Orchestrator/Orchestrator.command.ts")),
           store: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
           sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
+          mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
           repo
         },
         { concurrency: 1 }
       ),
       (loaded) =>
         given(
-          Layer.mergeAll(loaded.store.RoleStore.layer, loaded.sources.SessionSourcesLive).pipe(
-            Layer.provideMerge(loaded.repo.Repo.layer())
-          )
+          Layer.mergeAll(
+            loaded.store.RoleStore.layer,
+            loaded.sources.SessionSourcesLive,
+            loaded.mergeGitHub.MergeGitHubLive
+          ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
         )(alone(loaded.orchestrator.orchestratorCommand)(call))
     ),
   patches: (call: Call) =>
