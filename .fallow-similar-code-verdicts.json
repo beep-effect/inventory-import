@@ -15002,7 +15002,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -22518,6 +22518,348 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:04b0b52b8690347460b85cbc2da0a90176ae1e5976d56fa767fd1f9f0c620d08",
+      "review_key": "similar-code:review:v1:f5667782b5ee91a76d3ede6a6f38a521fa3ee916fcf9dfa7854e4ccefa2e11ec",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "Both classes expose a 1-line cursor peek delegating to shared unitAt(this.subject, this.pos); merging ReferenceScanner and InlineParser would couple link-reference scanning to inline delimiter and bracket stacks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4f92fed54355d248f68fd4c2e4d47953630ce5bed6574e2bb48e8cfe9114aac8",
+      "review_key": "similar-code:review:v1:b6bf34779af9bd87ea7ad429d664ea9a30d9b0cbd917f5d46570256466a1c14d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "Both classes expose a 1-line cursor match delegating to shared matchFrom(this, pattern); merging ReferenceScanner and InlineParser would couple link-reference scanning to inline delimiter and bracket stacks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2992c8edeccc4d60ebd6fc4baa88305dcf71010f9e28a808e21f80d34fb6b6ac",
+      "review_key": "similar-code:review:v1:e52463b782c36a533929ad942baecc9a9cc0ad8910230e401b677b4b96df961b",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sketch formats GFM inline-pass test expectations including image nodes, while sketchInline formats GFM table-cell expectations including linkReference nodes; each suite asserts its own phrasing subset."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d45adaa631e844ddcb45b55d65899c98eab797224ed0cc398e620689d070f1b0",
+      "review_key": "similar-code:review:v1:fdc153e6723dda9a5906c509fed893830433c709618710f5fe4c51930d1a5c58",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "charBefore inspects the code point immediately preceding index (handling trailing low surrogates and start-of-string), while charAfter inspects the code point at index (handling leading high surrogates and end-of-string)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7d2f5f9cdeb4c55be86e4c2815888a06ed971e8b9e830a5b5668ed08ac86b300",
+      "review_key": "similar-code:review:v1:46fd10ea5fd4a9c64c438eab07b211f57c3251d782072990bd175bc73b2f1358",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "containerMaterializer forwards materialized child blocks to the builder, while leafMaterializer discards children and accepts a 2-argument leaf builder."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:84082cf18b8131212d8fc78c19c1796a28001483b55376fa7bce985113f690af",
+      "review_key": "similar-code:review:v1:bea2eb745b7ce6cd955d9d2d06c2cf3be80fe9bb94cdff0043c8225f7d6c7560",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "inlineRefactor.oracle.test.ts returns string | undefined for its lightweight local runner, while oracle.property.test.ts returns Option<string> to compose with its defect-correction oracle harness."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e51adcc1683da729d15c72fcf4f6b70cdf398e5ef351ea1c9525860e8e75f159",
+      "review_key": "similar-code:review:v1:89cb1a1ce100dc856829bedbed7b851ac658ff40e2d92099e71c02aed7ec57fb",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalLineStart reconstructs the full line across text siblings to check ordered markers in literal escape mode, while canonicalLineStart uses cursor.orderedMarker and unconditional LINE_START_ESCAPE checks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0e54f6ff057be939b5a2326c06243bc6686cd6f4cfb07432d2fa134e00d1dc15",
+      "review_key": "similar-code:review:v1:87fc8a55958b3328c3c2f299bfbaa6b11a4eebac1dbc8f18a27004dbe165bb4c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "splitNewlineOnly is the LF-only fast path splitting on '\\n' without regex execution, while splitAnyTerminator scans arbitrary CR/CRLF/LF terminators via reLineTerminator."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e624e3f3a3b3729c239abc6a1dc7918cb8e34f9af783f90f96a19625c5b666ad",
+      "review_key": "similar-code:review:v1:d7560085b5661c9c9bf554bb2ec5fd936f3976a06a828a6c328610003b1053ee",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "referencesOfIn filters phrasingNodesIn for inline FootnoteReference nodes, while definitionsOfIn filters flowNodesOfIn for block-level FootnoteDefinition nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:25eb1a05b4f4295c4ebf9d9b494660f6a4fd6f823f1e2ba2caa2500080337a28",
+      "review_key": "similar-code:review:v1:1ce8d67e8a2ccda52201b72f6de6d94ab63cc10af4522ec0fbf6b2e6cf9addb4",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "inline-pass.test.ts takes a bare source string using the default dialect, while gfm-inlines.test.ts takes { source, dialect } to compare CommonMark and GFM inline parsing."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c1fbca530c27cb36943fe48bf9bb35a83908a4420689b61b943da70bbac210e6",
+      "review_key": "similar-code:review:v1:87eb6c96149fff4e8a703d9077c21f5d3f5d75cd233a853ac83ecffc6dff43fb",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "oracle.property.test.ts matches Option<string> and applies correctOracleDefect to normalize known upstream oracle bugs, while inlineRefactor.oracle.test.ts compares directly against renderOracle."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7f8ecc936d1398a68033b0473b2ad5e9777c3651cc5d2b200aceaa64b14b811b",
+      "review_key": "similar-code:review:v1:8420447d637826603dcfc270b948587ded325bba1491150c90f39316228843d9",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "jsonl Properties.test.ts returns a reusable Effect.fnUntraced check function for callers to compose, while markdown Markdown.property.test.ts registers an it.effect.prop test case directly."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:47093ee4164eef514da3456c4430257da96028c7bdb27916683828cf366f60cb",
+      "review_key": "similar-code:review:v1:fffbd6c3442ede50cf6e021bea69ea039432310dabba666db5668fc3fa0ff412",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "firstDefinition extracts and asserts the first block FootnoteDefinition, while firstReference extracts and asserts the first inline FootnoteReference."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:700740f17fd231edc9fd99743b381b3a203349fba2ffafb0671f169a7966f237",
+      "review_key": "similar-code:review:v1:b95240b42d62802e45f170281bbd623289ee5bbcaab45ccb8a3bb6d0dd4e4172",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "BlockDialect.construct looks up a construct in its table and raises MissingBlockConstructError if absent; BlockParser.constructOf is a 1-line private delegate calling this.dialect.construct(type)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d0bb8db3bf80205331f0312989242d9a8797559be4b739d780e90f860d18d810",
+      "review_key": "similar-code:review:v1:80c484391d38d1e4e7b77fd8f1c8babf9bf7e20b81f94dc8f22c65e497ec2bf4",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "orderedMarker parses a numeric start index and ordered delimiter ('.' or ')'), while bulletMarker decodes a bullet character ('-', '+', or '*')."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a34fc40bb8f2e9821bfca778f6b779f9afdf0fde2507fabe8c51b3e7a51221c4",
+      "review_key": "similar-code:review:v1:1768ef9faa8d35434af0117423bf470210f54cfff4e12db74ce18c1be91774b3",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "advanceNextNonspace moves offset/column to the already-computed nextNonspace position, while findNextNonspace scans spaces and tabs from offset to compute nextNonspace and blank."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7c278487717fc8697c7b83f21e45595882e2cfdb834f4cfa5c5aa22eae8e3ef8",
+      "review_key": "similar-code:review:v1:533f9e4f804b0fc323d2016024423d2b7746cc1b09b63e30995c7ec339abba3d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "indentCodeBlock indents Markdown code block lines by four spaces, while scratchpad Manchester.ts frame formats OWL Manchester syntax key-value sections; unrelated domains."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f3b3d3d2bb49b55d98f9c146f97ddb91c2004ef4299e73140abfafed641eb63f",
+      "review_key": "similar-code:review:v1:75575096ca594b2ed7cfa0f79d4c494ab12f1cda6e641639f161ed52434358f4",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "referenceLabel parses full/collapsed/shortcut reference label syntax and updates cursor position, while matchReference calls referenceLabel and resolves the normalized key in scanner.refmap."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:208dac568802408b5897edec4d29dc96df5950c57306f18ea7a3a6bf0b3d6a09",
+      "review_key": "similar-code:review:v1:1b53e7c7e6d1f5171e563fc2d490edc227196d0a66c44e219bfa0ecef17a73e1",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "phrasingNodesIn recursively walks all blocks and nested phrasing containers across the document, while inlinesOf returns only the direct children of the first paragraph or heading."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b2f143eaf1058bb86953ffeea0e133aad473285820c3b56911a2c9d11280a41b",
+      "review_key": "similar-code:review:v1:ef2cf156311eac0c333c63f454d89e049a995c551a3a2b633c5c784b8253fc96",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "inlinesOf calls internal parseBlocks directly for either paragraph or heading, while splicedFromFullParse calls public Markdown.parseResult and asserts the first block is a paragraph."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:02b517ba759f438ffefb4ce3e0f11a1c9e47b67ffc1c9aa5a2a95beabe0a622f",
+      "review_key": "similar-code:review:v1:e96bab96006ba9acf016b2b0d75a2b3b9292caa79bbabd0b0d069aeae61d2584",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "preprocessLines is the top-level dispatcher selecting NUL normalization and LF vs CR/CRLF splitting, while splitNewlineOnly is the LF-only splitter it delegates to."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:51449b0e79093b250d97423740c6517111075349f86ad93411db87e06e5c40c4",
+      "review_key": "similar-code:review:v1:818a4355d570903be6a6b6e972ee9389ef2e2d4371bb69d7ff229dc221a0968b",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "copyOverlap computes and appends one clipped segment intersection, while keep iterates across source.segments advancing this.index and delegating each overlapping run to copyOverlap."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bf49c8f084091f047e6f916e73521cd8cf26bb0a56775ac1e95fcdcf10f62852",
+      "review_key": "similar-code:review:v1:8e2cc4a1212009e0409c3ff065eb3fea8102b243e004a916efb3579aef99e961",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "escapeAttributeValue escapes HTML attribute entities (&, <, >, quotes), while agent-record Schedule.command.ts argument quotes shell/systemd command arguments; unrelated domains."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:de85146ee3fbdd604651c0c735cf402a7db5b07f8faf9b808cd87c8e1df6ffd2",
+      "review_key": "similar-code:review:v1:ed301d30f779655fde6973a35571f8a713e06d7ab1ca41ba2b785db1e778246c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "describePropertyFloor expands string templates across MarkdownDialect values to check formatting idempotence, while describeConstructFloor takes an arbitrary string generator to check parse-stringify-parse inline preservation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:abf49cf20bdda163dea6d7fc1e71774922c5c9e92ed16b634cf43c126db52e64",
+      "review_key": "similar-code:review:v1:6f9563116145ca176db5f82de7d720e472c76b96be728c42ca6181025255e0ca",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "extractDefinitions splits leading link reference definitions out of a paragraph block into sibling blocks, while finalizeIndented trims trailing blank lines from an indented code block."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c2c24648a75eaf9ec26b545af18e5333065bd901d74b07257a953bf71718f9bc",
+      "review_key": "similar-code:review:v1:63999832bcbb165bb8bff5887ac257533e81dc5150ab897932742dcb602f45d1",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "scanDelimiterMarker parses a GFM table alignment delimiter cell (:---+:) returning -1 on mismatch, while skipSpaceChars only advances past horizontal whitespace."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:367677630b0551e25c3f7b63f8c64cddf050b4bf707d449ac50f6616a8b309f5",
+      "review_key": "similar-code:review:v1:4be1ded2def04cfc7ea56dcdb73319efb42b56eb6a8087618085193933b98063",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "continueFenced orchestrates fenced code continuation, closing, and fence-offset indentation stripping, while closingFenceLength is its helper detecting whether the current line closes the fence."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a16d57e112ecc4a39c119ec4523db02f949fe4382ca59bf54c3d849571fc67c9",
+      "review_key": "similar-code:review:v1:f6d78762915a9dbe70a441f4c2d1183ec42c844503726f24483103a1674e0490",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "decodeCharRef returns Option<string> via fromCodepoint for optional entity decoding, while decodeCharRefOr returns a plain string falling back to args.fallback for invalid or unknown references."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f9bf125749855151bde61a1cb6d0133b4949e8d36dc0b32505d952db2ae76ba6",
+      "review_key": "similar-code:review:v1:2265fd7a7e99141f84f660db3c8f6c760707ba0ffbdb957a6c838319988a6454",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "onlyInline parses under a caller-specified dialect and asserts the paragraph has exactly one child, while splicedFromFullParse parses with the default dialect and returns all children."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:30d34e9b1758bd3823638ffcc3462f2c14059df5b94638c80b0ddfb70924afd2",
+      "review_key": "similar-code:review:v1:cdafb6ee39b4a1b0bd1029c19dd1982406020b9ec88914b7cf8a8b7bc0310665",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "nestedFlow extracts one level of child flow nodes from blockquote, footnoteDefinition, or list items, while flowNodes recursively flattens the document tree using nestedFlow."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7f1a1b0dfbb129e6576be63ff6affd01d1c99fe3bf8f7aeaa6de9dabaed72928",
+      "review_key": "similar-code:review:v1:a44125d84e4bd7cc3b44d7bf99dbb7ed98e7adb9a8dcc3dae4387de67ccd8246",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "withMaterialize constructs a BlockDialect with one construct's materialize hook replaced, while replaceHeaderTrigger constructs a BlockDialect with tableHeaderStart's trigger replaced."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:df6454ca5404c0bb371a1096b65117bf6cbd91854ef9f6c0571d0c63fae7c440",
+      "review_key": "similar-code:review:v1:67ab34550396492c07f30626f10c955aa60e055a7e0c9e60d4dea7e7867fa166",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "inlineDialect looks up an InlineDialect in the inline registry and defects with UnknownInlineDialectError, while blockDialect looks up a BlockDialect in the block registry with UnknownBlockDialectError."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:43e57c624eb46e74f89dbb9d7df9ee182ed104e68419edf91e43a66d83fb9989",
+      "review_key": "similar-code:review:v1:c0d15ae0eb2e73585233620280bb5991f046f7fe9ee4a052f2ffa0bfc3b32228",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Yaml.fromString builds an S.Codec<unknown, string> over YAML parse/stringify, while Markdown.fromString builds an S.Codec<Root, string> over Markdown parsePassResult/stringifyResult; distinct format packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:03cbb5efac938c3be38035a76cff9771330c61818895fa45ad06a179f7d5e9f4",
+      "review_key": "similar-code:review:v1:6d315836e75522f791cb7d4775da9bde342331b8c8852a30681d3d7352714d5b",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "inlineHostMaterializer prepares and registers an inline slice on a leaf host node, while containerMaterializer passes materialized child blocks directly to a container builder."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:69ed15767e417156ce2ec397f50ee24f41570c6405975b6d7d22cacc2ee8f25a",
+      "review_key": "similar-code:review:v1:c691268417472ae0a801c415690d98640c1a88d39d6f2e819c72f81f83f00bfb",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "markdown block-pass.test.ts sliceOf slices source text using an mdast node's nested position.start/end.offset, while repo-cli fixImports.ts textOf is a curried slicer over a flat import Span."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:608b9b826edf32af65b283a15c763c2ba00a048ec8980663514dd5a6c4f37c81",
+      "review_key": "similar-code:review:v1:202d11dcab9339433a43e01e7c174d6a8d70673997ba25a1d36418df279f1262",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "matchInlineLink checks for '(' and rewinds scanner.pos if parsing fails, while inlineLinkTail parses the link destination, optional title, and closing ')' inside ReferenceScanner."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c1764458fcb111cd77d776f2029f7711a4ae9b281ea8f777e164eff5089a25c2",
+      "review_key": "similar-code:review:v1:7d58e9c96df133e1660e03c471586ceed9eef1f705d7c3812e70b7b80d7c63c0",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "preprocessLines is the top-level dispatcher selecting NUL normalization and splitter path, while splitAnyTerminator is the regex-based CR/CRLF/LF splitter it calls when CR is present."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:49387c56e64ff515d51f43075632f5641525d053c40875ab36e9fc304bcf397e",
+      "review_key": "similar-code:review:v1:ceca6b112615b8f2548140960c69498a69343b30b37b7278c1601f57835d397d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assertSplitDefinitions verifies raw engine BlockNode startOffset/endOffset on extracted definition blocks, while assertScaledDefinitions verifies materialized FlowContent Definition nodes and Position points."
     }
   ]
 }

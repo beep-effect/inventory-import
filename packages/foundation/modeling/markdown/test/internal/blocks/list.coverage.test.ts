@@ -9,9 +9,6 @@ import { Position } from "@beep/markdown/MarkdownNode"
 
 import { parseBlocks } from "../../../src/internal/blockParser.ts"
 import type {
-  BlockNode,
-  BlockScanner,
-  BlockType,
   InlineHost,
   MaterializeContext,
   MaterializedBlock,
@@ -19,6 +16,7 @@ import type {
 } from "../../../src/internal/blockTypes.ts"
 import { ListData, makeBlockNode } from "../../../src/internal/blockTypes.ts"
 import { listConstruct, listItemConstruct, listItemStart } from "../../../src/internal/blocks/list.ts"
+import { scannerFor } from "../../support/blockCoverage.ts"
 
 const context: MaterializeContext = {
   position: dual(2, (start: number, end: number): Position =>
@@ -35,79 +33,6 @@ const context: MaterializeContext = {
     children: []
   }),
   registerInline: dual(2, (_parent: InlineHost, _prepared: PreparedInline): void => {})
-}
-const scannerFor = (args: {
-  readonly currentLine: string
-  readonly tip: BlockNode
-  readonly indent?: number
-}): BlockScanner => {
-  const indent = P.isNumber(args.indent) ? args.indent : 0
-  let offset = 0
-  let column = 0
-  let currentTip = args.tip
-  return {
-    currentLine: args.currentLine,
-    lineStart: 0,
-    lineNumber: 2,
-    get offset() {
-      return offset
-    },
-    get column() {
-      return column
-    },
-    nextNonspace: indent,
-    nextNonspaceColumn: indent,
-    indent,
-    indented: indent >= 4,
-    blank: !/\S/.test(args.currentLine),
-    get tip() {
-      return currentTip
-    },
-    allClosed: true,
-    advanceOffset: dual(
-      (args) => P.isNumber(args[0]),
-      (count: number, _columns?: boolean): void => {
-        offset += count
-        column += count
-      }
-    ),
-    advanceNextNonspace: () => {
-      offset = indent
-      column = indent
-    },
-    findNextNonspace: () => {},
-    closeUnmatchedBlocks: () => {},
-    setScanPosition: dual(2, (at: number, col: number): void => {
-      offset = at
-      column = col
-    }),
-    setLastLineLength: () => {},
-    addLine: () => {},
-    addChild: dual(2, (type: BlockType, at: number): BlockNode => {
-      const node = makeBlockNode(type, at, 2)
-      node.parent = currentTip
-      currentTip.children.push(node)
-      currentTip = node
-      return node
-    }),
-    replaceBlock: dual(2, (block: BlockNode, type: BlockType): BlockNode => {
-      const node = makeBlockNode(type, block.startOffset, block.startLine)
-      node.stringContent = block.stringContent
-      node.segments.push(...block.segments)
-      currentTip = node
-      return node
-    }),
-    insertBefore: dual(2, (block: BlockNode, type: BlockType): BlockNode => {
-      const node = makeBlockNode(type, block.startOffset, block.startLine)
-      node.parent = block.parent
-      block.parent?.children.unshift(node)
-      return node
-    }),
-    finalizeBlock: dual(2, (block: BlockNode, _lineNumber: number): void => {
-      block.open = false
-      currentTip = P.isNotUndefined(block.parent) ? block.parent : args.tip
-    })
-  }
 }
 
 type AnyBlock = MaterializedBlock | Root["children"][number]

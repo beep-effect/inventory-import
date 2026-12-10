@@ -1,58 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
 
-import type { BlockNode, BlockScanner, BlockType } from "../../../src/internal/blockTypes.ts"
+import type { BlockNode, BlockType } from "../../../src/internal/blockTypes.ts"
 import { makeBlockNode } from "../../../src/internal/blockTypes.ts"
 import { blockquoteStart } from "../../../src/internal/blocks/blockquote.ts"
-
-const scanner = (overrides?: Partial<BlockScanner>): BlockScanner => {
-  let offset = 0
-  return {
-    currentLine: "",
-    lineStart: 0,
-    lineNumber: 1,
-    get offset() {
-      return offset
-    },
-    column: 0,
-    nextNonspace: 0,
-    nextNonspaceColumn: 0,
-    indent: 0,
-    indented: false,
-    blank: false,
-    tip: makeBlockNode("document", 0, 1),
-    allClosed: true,
-    advanceOffset: dual(
-      (args) => P.isNumber(args[0]),
-      (count: number, _columns?: boolean): void => {
-        offset += count
-      }
-    ),
-    advanceNextNonspace: () => {
-      offset = P.isNumber(overrides?.nextNonspace) ? overrides.nextNonspace : 0
-    },
-    findNextNonspace: () => {},
-    closeUnmatchedBlocks: () => {},
-    addChild: dual(2, (type: BlockType, start: number): BlockNode => makeBlockNode(type, start, 1)),
-    setScanPosition: dual(2, (start: number, _column: number): void => {
-      offset = start
-    }),
-    setLastLineLength: () => {},
-    replaceBlock: dual(2, (block: BlockNode, type: BlockType): BlockNode =>
-      makeBlockNode(type, block.startOffset, block.startLine)
-    ),
-    insertBefore: dual(2, (block: BlockNode, type: BlockType): BlockNode =>
-      makeBlockNode(type, block.startOffset, block.startLine)
-    ),
-    finalizeBlock: dual(2, (block: BlockNode, _lineNumber: number): void => {
-      block.open = false
-    }),
-    addLine: () => {},
-    ...overrides
-  }
-}
+import { scanner } from "../../support/blockCoverage.ts"
 
 describe("blockquote marker boundary coverage", () => {
   it.effect("a bare marker opens a quote without consuming a nonexistent following space", () =>

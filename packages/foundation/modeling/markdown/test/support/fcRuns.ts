@@ -11,6 +11,4 @@ import type * as Arbitrary from "effect/Arbitrary"
  *
  * @category constructors
  */
-export const fcRuns = (runs: number): Arbitrary.CheckOptions & { readonly runs: number } => ({
-  runs
-})
+export const fcRuns = (runs: number): Arbitrary.CheckOptions & { readonly runs: number } => ({ runs })

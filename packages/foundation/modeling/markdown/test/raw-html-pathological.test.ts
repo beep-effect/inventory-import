@@ -1,17 +1,10 @@
 import { assert, describe, it, vi } from "@effect/vitest"
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
-import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { parseBlocks } from "../src/internal/blockParser.ts"
 import { rawHtmlConstruct } from "../src/internal/inlines/rawHtml.ts"
-
-const withCleanup = <A>(args: { readonly run: () => A; readonly cleanup: () => void }): A => {
-  const outcome = Result.try({ try: args.run, catch: identity })
-  args.cleanup()
-  return Result.getOrThrowWith(outcome, identity)
-}
+import { withCleanup } from "./support/blockCoverage.ts"
 
 describe("raw HTML declaration missing-closer protection", () => {
   it("preserves invalid declaration prefixes with a distant closer without searching for it", () => {

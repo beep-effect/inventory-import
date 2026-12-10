@@ -2,7 +2,7 @@ import { assert, it, vi } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -19,6 +19,7 @@ import { parseInlines } from "../../src/internal/inlineParser.ts"
 import * as Registry from "../../src/internal/inlineRegistry.ts"
 import type { InlineScanner } from "../../src/internal/inlineTypes.ts"
 import { MAX_NESTING_DEPTH } from "../../src/internal/limits.ts"
+import { withCleanup } from "../support/blockCoverage.ts"
 
 const position: {
   (start: number, end: number): Position
@@ -29,11 +30,6 @@ const position: {
     end: { line: 1, column: end + 1, offset: end }
   })
 )
-const withCleanup = <A>(args: { readonly run: () => A; readonly cleanup: () => void }): A => {
-  const outcome = Result.try({ try: args.run, catch: identity })
-  args.cleanup()
-  return Result.getOrThrowWith(outcome, identity)
-}
 
 const drive: {
   (text: string, exercise: (scanner: InlineScanner) => void): ReadonlyArray<PhrasingContent>

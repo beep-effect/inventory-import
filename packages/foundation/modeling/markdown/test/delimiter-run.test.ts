@@ -57,43 +57,29 @@ class ScanDelimsCursorScanner implements InlineScanner {
     MutableRef.set(this._pos, value)
   }
 
-  peek(): string {
-    return Str.slice(this.pos, this.pos + 1)(this.subject)
-  }
+  readonly peek = (): string => Str.slice(this.pos, this.pos + 1)(this.subject)
 
-  match(): string | undefined {
-    return undefined
-  }
+  readonly match = (): string | undefined => undefined
 
-  matchAhead(): string | undefined {
-    return undefined
-  }
+  readonly matchAhead = (): string | undefined => undefined
 
-  hasAhead(): boolean {
-    return false
-  }
+  readonly hasAhead = (): boolean => false
 
-  append(): void {}
+  readonly append = (): void => {}
 
-  lastChild(): InlineNode | undefined {
-    return undefined
-  }
+  readonly lastChild = (): InlineNode | undefined => undefined
 
-  unputText(): boolean {
-    return false
-  }
+  readonly unputText = (): boolean => false
 
-  trimTrailingSpaces(): number {
-    return 0
-  }
+  readonly trimTrailingSpaces = (): number => 0
 
-  removeDelimiter(): void {}
+  readonly removeDelimiter = (): void => {}
 
-  removeBracket(): void {}
+  readonly removeBracket = (): void => {}
 
-  deactivateLinkOpeners(): void {}
+  readonly deactivateLinkOpeners = (): void => {}
 
-  processEmphasis(): void {}
+  readonly processEmphasis = (): void => {}
 }
 
 const scannerFor: {

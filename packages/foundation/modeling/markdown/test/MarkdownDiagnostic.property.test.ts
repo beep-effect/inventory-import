@@ -8,22 +8,28 @@ import { MarkdownDiagnostic, MarkdownParseErrorCode } from "@beep/markdown/Markd
 import { fcRuns } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const roundTrips = <T, E>(args: { readonly name: string; readonly schema: S.Codec<T, E> }): void => {
+
+describe("MarkdownDiagnostic schema property floor", () => {
   it.effect.prop(
-    `${args.name}: decoding an encoding succeeds and preserves the value`,
-    [Arbitrary.schema(args.schema)],
+    "MarkdownParseErrorCode: decoding an encoding succeeds and preserves the value",
+    [Arbitrary.schema(MarkdownParseErrorCode)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(args.schema)(value)
-      const decoded = yield* S.decodeEffect(args.schema)(encoded)
-      assert.isTrue(S.toEquivalence(args.schema)(decoded, value))
-      const value1 = yield* S.encodeEffect(args.schema)(decoded)
-      assert.deepStrictEqual(value1, encoded)
+      const encoded = yield* S.encodeEffect(MarkdownParseErrorCode)(value)
+      assert.strictEqual(yield* S.decodeEffect(MarkdownParseErrorCode)(encoded), value)
     }),
     runs
   )
-}
 
-describe("MarkdownDiagnostic schema property floor", () => {
-  roundTrips({ name: "MarkdownParseErrorCode", schema: MarkdownParseErrorCode })
-  roundTrips({ name: "MarkdownDiagnostic", schema: MarkdownDiagnostic })
+  it.effect.prop(
+    "MarkdownDiagnostic: decoding an encoding succeeds and preserves the value",
+    [Arbitrary.schema(MarkdownDiagnostic)],
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(MarkdownDiagnostic)(value)
+      const decoded = yield* S.decodeEffect(MarkdownDiagnostic)(encoded)
+      assert.isTrue(S.toEquivalence(MarkdownDiagnostic)(decoded, value))
+      const reencoded = yield* S.encodeEffect(MarkdownDiagnostic)(decoded)
+      assert.deepStrictEqual(reencoded, encoded)
+    }),
+    runs
+  )
 })
