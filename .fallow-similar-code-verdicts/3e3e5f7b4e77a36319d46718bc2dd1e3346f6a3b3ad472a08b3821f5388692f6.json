@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3e3e5f7b4e77a36319d46718bc2dd1e3346f6a3b3ad472a08b3821f5388692f6",
+  "review_key": "similar-code:review:v1:ae3fbd540c9b767e4f3328e82d9f75e0b6baef11ab96fd3c3275ebf80aa6aa9b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "timerFiles and tellTimerFiles already share their one implementation, unitPair; each is only the data of its own timer (the sweep's half-hour unit with Persistent, the tell's minute unit with AccuracySec), so merging them would put two timers' settings in one function."
+}

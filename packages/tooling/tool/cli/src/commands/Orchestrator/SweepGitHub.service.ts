@@ -86,21 +86,12 @@ class SweepPullNodeOnWire extends S.Opaque<SweepPullNodeOnWire, { readonly brand
   }).pipe($I.annotate("SweepPullNodeOnWire", { description: "An open pull request as the sweep's query gives it" }))
 ) {}
 
-/** A page of the sweep's GraphQL answer. */
-class SweepThreadsAnswerOnWire extends S.Opaque<SweepThreadsAnswerOnWire, { readonly brand: unique symbol }>()(
-  S.Struct({
-    data: S.Struct({
-      repository: S.Struct({
-        pullRequests: S.Struct({
-          nodes: S.Array(SweepPullNodeOnWire).pipe(S.annotateKey({ description: "The pull requests on this page" }))
-        }).pipe(S.annotateKey({ description: "The page of open pull requests" }))
-      }).pipe(S.annotateKey({ description: "The repository asked about" }))
-    }).pipe(S.annotateKey({ description: "What the query answered" }))
-  }).pipe($I.annotate("SweepThreadsAnswerOnWire", { description: "A page of the sweep's GraphQL answer" }))
-) {}
-
-/** The lines `gh api --paginate --jq tojson` prints, one page of JSON each. */
-const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
+/**
+ * The lines `gh api --paginate --jq tojson` prints, one page of JSON each.
+ *
+ * @category getters
+ */
+export const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
 
 /** A page of the REST list of open pull requests, as one line of JSON. */
 const PullsPageFromJson = SweepPull.pipe(
@@ -116,6 +107,77 @@ const threadsOf = (node: SweepPullNodeOnWire): SweepThreads =>
     mergeable: node.mergeable,
     unresolved: A.length(A.filter(node.reviewThreads.nodes, (thread) => !thread.isResolved))
   })
+
+/**
+ * The shape of a GraphQL answer over the open pull requests, with each node read by `node`. A caller names it and
+ * reads one line of JSON with it.
+ *
+ * @category constructors
+ */
+export const openPullsAnswer = <Node extends S.Top>(node: Node) =>
+  S.Struct({
+    data: S.Struct({
+      repository: S.Struct({
+        pullRequests: S.Struct({
+          nodes: S.Array(node).pipe(S.annotateKey({ description: "The pull requests on this page" }))
+        }).pipe(S.annotateKey({ description: "The page of open pull requests" }))
+      }).pipe(S.annotateKey({ description: "The repository asked about" }))
+    }).pipe(S.annotateKey({ description: "What the query answered" }))
+  })
+
+/** A page of the sweep's GraphQL answer, as one line of JSON. */
+const SweepThreadsAnswerOnWire = openPullsAnswer(SweepPullNodeOnWire).pipe(
+  S.fromJsonString,
+  $I.annotate("SweepThreadsAnswerOnWire", { description: "A page of the sweep's GraphQL answer" }),
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
+
+/**
+ * Every open pull request's node of a GraphQL query, paged with `--paginate` (one JSON page a line), each page read
+ * with the caller's own `page` schema. The sweep's threads and the tell's red jobs both read the open pull requests
+ * this way.
+ *
+ * @category programs
+ */
+export const openPullNodes = Effect.fn("SweepGitHub.openPullNodes")(function* <Node>(ask: {
+  readonly gh: ReturnType<typeof ghOf>
+  readonly step: string
+  readonly query: string
+  readonly page: {
+    readonly decodeEffect: (
+      line: string
+    ) => Effect.Effect<
+      { readonly data: { readonly repository: { readonly pullRequests: { readonly nodes: ReadonlyArray<Node> } } } },
+      S.SchemaError
+    >
+  }
+}): Effect.fn.Return<ReadonlyArray<Node>, RepoError> {
+  const said = yield* ask
+    .gh({
+      step: ask.step,
+      args: [
+        "api",
+        "graphql",
+        "--paginate",
+        "-F",
+        "owner={owner}",
+        "-F",
+        "name={repo}",
+        "-f",
+        `query=${ask.query}`,
+        "--jq",
+        "tojson"
+      ],
+      stdin: ""
+    })
+    .pipe(ghAgain)
+  const pages = yield* Effect.forEach(
+    pageLines(said),
+    (line) => ask.page.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(ask.step))),
+    { concurrency: 1 }
+  )
+  return A.flatMap(pages, (found) => found.data.repository.pullRequests.nodes)
+})
 
 /**
  * The real GitHub: `gh` started from the repository's root, with the workstation's own sign-in, each call tried again
@@ -145,36 +207,13 @@ export const SweepGitHubLive: Layer.Layer<SweepGitHub, never, Repo> = Layer.effe
     }).pipe(Effect.withSpan("SweepGitHub.openPulls"))
 
     const pullThreads: SweepGitHubShape["pullThreads"] = Effect.gen(function* () {
-      const step = "Reading the open pull requests' review threads through GraphQL"
-      const said = yield* gh({
-        step,
-        args: [
-          "api",
-          "graphql",
-          "--paginate",
-          "-F",
-          "owner={owner}",
-          "-F",
-          "name={repo}",
-          "-f",
-          `query=${THREADS_QUERY}`,
-          "--jq",
-          "tojson"
-        ],
-        stdin: ""
-      }).pipe(ghAgain)
-      const pages = yield* Effect.forEach(
-        pageLines(said),
-        (line) =>
-          S.decodeEffect(S.fromJsonString(SweepThreadsAnswerOnWire))(line).pipe(
-            Effect.mapError(RepoError.fromGhCodecError(step))
-          ),
-        { concurrency: 1 }
-      )
-      return A.map(
-        A.flatMap(pages, (page) => page.data.repository.pullRequests.nodes),
-        threadsOf
-      )
+      const nodes = yield* openPullNodes({
+        gh,
+        step: "Reading the open pull requests' review threads through GraphQL",
+        query: THREADS_QUERY,
+        page: SweepThreadsAnswerOnWire
+      })
+      return A.map(nodes, threadsOf)
     }).pipe(Effect.withSpan("SweepGitHub.pullThreads"))
 
     const headRuns: SweepGitHubShape["headRuns"] = Effect.fn("SweepGitHub.headRuns")(function* (

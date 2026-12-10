@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b013eb31a2978a13ccc24e10c1c56db29ed1ad9a56a52f4a84ed84c37dceb720",
+  "review_key": "similar-code:review:v1:4e76c0327a3eb2d3d9fe7497643f2d24341cd347f357970d3ea840a2f57a7251",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both print one line per case of a tagged union, but of different unions: Wake's says what became of a sweep's delivery to the holder (NoHolder, Released, Lapsed, NoThread), Tell's what became of a red job's message to an owner (Sent, Drafted, SendFailed, Unreachable). Only the match shape is shared."
+}

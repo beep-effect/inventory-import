@@ -92,6 +92,29 @@ const pullRequestLayers = (loaded: {
     loaded.checkedOut.CheckedOutLive
   ] as const
 
+/** The orchestrator's services: the role's record, what its sweep and its tell ask GitHub, the tell's record, and the T3 CLI. */
+const orchestratorModules = {
+  roleStore: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
+  sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
+  tellGitHub: Effect.promise(() => import("./commands/Orchestrator/TellGitHub.service.ts")),
+  toldRecord: Effect.promise(() => import("./commands/Orchestrator/ToldRecord.service.ts")),
+  threadSend: Effect.promise(() => import("./commands/Orchestrator/ThreadSend.service.ts")),
+  threadStart: Effect.promise(() => import("./commands/Orchestrator/ThreadStart.service.ts"))
+}
+
+/** The layers of the orchestrator's services, once loaded. */
+const orchestratorLayers = (loaded: {
+  readonly [K in keyof typeof orchestratorModules]: Effect.Success<(typeof orchestratorModules)[K]>
+}) =>
+  [
+    loaded.roleStore.RoleStore.layer,
+    loaded.sweepGitHub.SweepGitHubLive,
+    loaded.tellGitHub.TellGitHubLive,
+    loaded.toldRecord.ToldRecord.layer,
+    loaded.threadSend.ThreadSend.layer,
+    loaded.threadStart.ThreadStart.layer
+  ] as const
+
 /** The services `vendor alchemy` runs with: the library's registry over fetch, deflate and the refusing proxy. */
 const alchemyModules = {
   registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
@@ -144,10 +167,7 @@ const whole = (call: Call) =>
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       signals: Effect.promise(() => import("./commands/Check/ProcessSignals.service.ts")),
       worker: Effect.promise(() => import("./commands/Cache/CacheWorker.service.ts")),
-      roleStore: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
-      sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
-      threadSend: Effect.promise(() => import("./commands/Orchestrator/ThreadSend.service.ts")),
-      threadStart: Effect.promise(() => import("./commands/Orchestrator/ThreadStart.service.ts")),
+      ...orchestratorModules,
       guarding,
       caching,
       recording
@@ -164,10 +184,7 @@ const whole = (call: Call) =>
           loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           loaded.signals.ProcessSignals.layer,
-          loaded.roleStore.RoleStore.layer,
-          loaded.sweepGitHub.SweepGitHubLive,
-          loaded.threadSend.ThreadSend.layer,
-          loaded.threadStart.ThreadStart.layer,
+          ...orchestratorLayers(loaded),
           loaded.caching.TurboCache.layer,
           loaded.worker.CacheWorker.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
@@ -441,12 +458,9 @@ const groups = {
       Effect.all(
         {
           orchestrator: Effect.promise(() => import("./commands/Orchestrator/Orchestrator.command.ts")),
-          store: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
+          ...orchestratorModules,
           sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
           mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
-          sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
-          threadSend: Effect.promise(() => import("./commands/Orchestrator/ThreadSend.service.ts")),
-          threadStart: Effect.promise(() => import("./commands/Orchestrator/ThreadStart.service.ts")),
           repo
         },
         { concurrency: 1 }
@@ -454,12 +468,9 @@ const groups = {
       (loaded) =>
         given(
           Layer.mergeAll(
-            loaded.store.RoleStore.layer,
+            ...orchestratorLayers(loaded),
             loaded.sources.SessionSourcesLive,
-            loaded.mergeGitHub.MergeGitHubLive,
-            loaded.sweepGitHub.SweepGitHubLive,
-            loaded.threadSend.ThreadSend.layer,
-            loaded.threadStart.ThreadStart.layer
+            loaded.mergeGitHub.MergeGitHubLive
           ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
         )(alone(loaded.orchestrator.orchestratorCommand)(call))
     ),

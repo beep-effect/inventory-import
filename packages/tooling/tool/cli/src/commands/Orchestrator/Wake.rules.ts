@@ -1,7 +1,7 @@
 /**
  * The rules of the orchestrator's wake, pure over the record, the sweep and the clone: whom a sweep is sent to, the
- * message the holder reads, the lines a delivery prints, the timer's two unit files, and how a file on disk compares
- * with them.
+ * message the holder reads, the lines a delivery prints, the unit files of the sweep's and the tell's timers, and how
+ * a file on disk compares with them.
  *
  * **Details**
  *
@@ -26,6 +26,7 @@ import type { RoleHolder, RoleRecord } from "./Role.schema.ts"
 import { successorLine } from "./Successor.rules.ts"
 import { sweepLines } from "./Sweep.rules.ts"
 import type { OrchestratorSweep } from "./Sweep.schema.ts"
+import { tellService, tellUnit } from "./Tell.schema.ts"
 import type { OrchestratorDelivery, TimerSetting } from "./Wake.schema.ts"
 import { SweepDelivery, SweepTarget, TimerFileState, TimerUnitFile, timerService, timerUnit } from "./Wake.schema.ts"
 
@@ -142,51 +143,89 @@ const quotedValue = (text: string): string =>
   pipe(text, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'), specifierSafe)
 
 /**
- * The timer's two systemd user unit files: the service, which runs `bun run beep orchestrator sweep --deliver` once in
- * the clone, and the timer, which starts it every half hour and catches up a firing missed while the machine was off.
- *
- * **Details**
- *
- * The service's `PATH` starts with mise's shims (`%h` is the home folder), so `bun` is the clone's pinned one, and
- * `T3CODE_CLI_PATH` is carried over when the installing shell had it.
- *
- * @category constructors
+ * What one timer's pair of unit files says: the command its service runs, any more lines of its `[Service]`, and when
+ * its timer starts it.
  */
-export const timerFiles = (setting: TimerSetting): ReadonlyArray<TimerUnitFile> => {
+type UnitPair = {
+  readonly service: string
+  readonly serviceDescription: string
+  readonly serviceLines: ReadonlyArray<string>
+  readonly command: string
+  readonly timer: string
+  readonly timerDescription: string
+  readonly timerLines: ReadonlyArray<string>
+}
+
+/** A service that runs one `bun run beep` command once in the clone, and the timer that starts it. */
+const unitPair = (ask: { readonly setting: TimerSetting; readonly pair: UnitPair }): ReadonlyArray<TimerUnitFile> => {
   const service = A.flatten([
     [
       "[Unit]",
-      "Description=Send the orchestrator sweep to the thread that holds the role",
+      `Description=${ask.pair.serviceDescription}`,
       "",
       "[Service]",
       "Type=oneshot",
-      `WorkingDirectory=${specifierSafe(setting.root)}`,
+      `WorkingDirectory=${specifierSafe(ask.setting.root)}`,
       'Environment="PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"'
     ],
-    setting.t3Cli.pipe(
+    ask.pair.serviceLines,
+    ask.setting.t3Cli.pipe(
       A.fromOption,
       A.map((cli) => `Environment="T3CODE_CLI_PATH=${quotedValue(cli)}"`)
     ),
-    ["ExecStart=/usr/bin/env bun run beep orchestrator sweep --deliver", ""]
+    [`ExecStart=/usr/bin/env bun run beep ${ask.pair.command}`, ""]
   ])
-  const timer = [
-    "[Unit]",
-    "Description=Every half hour, send the orchestrator sweep to the role's holder",
-    "",
-    "[Timer]",
-    "OnCalendar=*:00/30",
-    "Persistent=true",
-    `Unit=${timerService}`,
-    "",
-    "[Install]",
-    "WantedBy=timers.target",
-    ""
-  ]
+  const timer = A.flatten([
+    ["[Unit]", `Description=${ask.pair.timerDescription}`, "", "[Timer]"],
+    ask.pair.timerLines,
+    [`Unit=${ask.pair.service}`, "", "[Install]", "WantedBy=timers.target", ""]
+  ])
   return [
-    TimerUnitFile.make({ name: timerService, text: A.join(service, "\n") }),
-    TimerUnitFile.make({ name: timerUnit, text: A.join(timer, "\n") })
+    TimerUnitFile.make({ name: ask.pair.service, text: A.join(service, "\n") }),
+    TimerUnitFile.make({ name: ask.pair.timer, text: A.join(timer, "\n") })
   ]
 }
+
+/** The sweep's pair: `orchestrator sweep --deliver` every half hour, a firing missed while the machine was off caught up. */
+const sweepPair: UnitPair = {
+  service: timerService,
+  serviceDescription: "Send the orchestrator sweep to the thread that holds the role",
+  serviceLines: A.empty(),
+  command: "orchestrator sweep --deliver",
+  timer: timerUnit,
+  timerDescription: "Every half hour, send the orchestrator sweep to the role's holder",
+  timerLines: ["OnCalendar=*:00/30", "Persistent=true"]
+}
+
+/** The tell's pair: `orchestrator tell` at the top of every minute, to the second, a pass stopped after three minutes. */
+const tellPair: UnitPair = {
+  service: tellService,
+  serviceDescription: "Tell the owners of open pull requests the lines their red jobs refused with",
+  serviceLines: ["TimeoutStartSec=3min"],
+  command: "orchestrator tell",
+  timer: tellUnit,
+  timerDescription: "Every minute, tell the owners of open pull requests of their red jobs",
+  timerLines: ["OnCalendar=*:*:00", "AccuracySec=1s"]
+}
+
+/**
+ * The timers' systemd user unit files, a service and its timer for each: the sweep's, whose service runs
+ * `bun run beep orchestrator sweep --deliver` once in the clone every half hour and catches up a firing missed while
+ * the machine was off, then the tell's, whose service runs `bun run beep orchestrator tell` at the top of every minute.
+ *
+ * **Details**
+ *
+ * Each service's `PATH` starts with mise's shims (`%h` is the home folder), so `bun` is the clone's pinned one, and
+ * `T3CODE_CLI_PATH` is carried over when the installing shell had it. The tell's timer has `AccuracySec=1s`, since
+ * systemd otherwise lets a timer fire up to a minute late; a missed firing is not caught up, since the next minute's
+ * pass reads the same red jobs. Its service has `TimeoutStartSec=3min`, since a oneshot service has no start timeout and
+ * the timer starts no pass while one runs: a pass stuck on a T3 or `gh` call that never returns is stopped, and the
+ * next minute's firing starts a fresh one.
+ *
+ * @category constructors
+ */
+export const timerFiles = (setting: TimerSetting): ReadonlyArray<TimerUnitFile> =>
+  A.flatMap([sweepPair, tellPair], (pair) => unitPair({ setting, pair }))
 
 /**
  * How a unit file on disk compares with the one install would write.

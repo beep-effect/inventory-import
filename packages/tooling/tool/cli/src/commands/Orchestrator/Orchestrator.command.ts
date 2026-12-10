@@ -1,7 +1,8 @@
 /**
- * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register`, `route`, `sweep` and `timer`: the one record
- * of who holds the orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`, the owner of a pull
- * request, the picture of every open pull request, and the timer that sends it to the holder.
+ * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register`, `route`, `sweep`, `tell` and `timer`: the one
+ * record of who holds the orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`, the owner of
+ * a pull request, the picture of every open pull request, the red jobs told to their owners, and the timers that run
+ * the sweep and the tell.
  *
  * @packageDocumentation
  */
@@ -48,6 +49,8 @@ import {
 } from "./Successor.schema.ts"
 import { sweepLines } from "./Sweep.rules.ts"
 import { orchestratorSweep } from "./Sweep.task.ts"
+import { tellLines } from "./Tell.rules.ts"
+import { orchestratorTell } from "./Tell.task.ts"
 import { deliveryLines } from "./Wake.rules.ts"
 import { orchestratorDeliver, orchestratorTimerInstall, orchestratorTimerStatus } from "./Wake.task.ts"
 
@@ -378,6 +381,35 @@ export const orchestratorSweepCommand = Command.make(
 )
 
 /**
+ * `orchestrator tell`.
+ *
+ * @category programs
+ */
+export const orchestratorTellCommand = Command.make(
+  "tell",
+  {
+    dryRun: Flag.Boolean("dry-run").pipe(
+      Flag.withDescription(
+        "Read GitHub as a pass does and print each message with the thread it would go to, and send and record nothing"
+      ),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) => Effect.flatMap(orchestratorTell({ dryRun: flags.dryRun }), (pass) => emit<Line>(identity)(tellLines(pass)))
+).pipe(
+  Command.withShortDescription(
+    "Tell the owner of each open pull request the lines its red jobs refused with, once a job, so the owner need not ask GitHub for them"
+  ),
+  Command.withDescription(
+    "One pass, on the machine the role's holder runs on (elsewhere, or with no holder, it says so and reads nothing): one GraphQL query (6 points a page of twenty-five, no steps asked for) finds the GitHub Actions jobs that ended red at their latest attempt on every open pull request's head, with each pull request's body, whether the job's run has ended or not; the jobs not in the tell's record (`beep/told.ndjson` in the git common dir) that ended in the last hour are new. It reads the core quota (`gh api rate_limit`, which costs no call of it) and at most ten new jobs' logs, never more than half of the quota left and none while fewer than 3,000 core calls are left, since the core quota is what the gates share; the rest wait for the next pass. From each log (`gh api --allow-escape-sequences`, since `gh` refuses a log with colour codes otherwise) it keeps the failing step's output, the step that holds the log's first error, up to that step's last error, without the runner's echo of the command and its environment, time stamps, colours, blank lines or the lines that say something passed, and sends its first sixty lines with a count of the rest. A job of `.github/workflows/hold.yml` (`Not held`, red on purpose while a pull request carries the `hold` label) is never told. The owners are the T3 threads `orchestrator route` finds for the pull request (its provenance footer, else the register), and each gets one message through `t3 thread send <thread> -`: the pull request, each red job with its workflow, run and the lines. A pull request's jobs are recorded once every message reached its thread or none was found, and never told to it again; when the T3 CLI refused any send, it is said on standard error and the pull request's jobs are told again on the next pass. A job whose log could not be read is neither told nor recorded, so a later pass reads it again while it is within the hour. `orchestrator timer install` runs it every minute"
+  ),
+  examples([
+    { does: "Tells the owners of new red jobs, or says why nothing was read" },
+    { words: "--dry-run", does: "Prints the messages a pass would send, and sends and records nothing" }
+  ])
+)
+
+/**
  * `orchestrator timer install`.
  *
  * @category programs
@@ -386,19 +418,19 @@ export const orchestratorTimerInstallCommand = Command.make(
   "install",
   {
     dryRun: Flag.Boolean("dry-run").pipe(
-      Flag.withDescription("Print both unit files and the systemctl commands, and write and run nothing"),
+      Flag.withDescription("Print the unit files and the systemctl commands, and write and run nothing"),
       Flag.withDefault(false)
     )
   },
   (flags) => orchestratorTimerInstall({ dryRun: flags.dryRun }).pipe(Effect.flatMap(emit<Line>(identity)))
 ).pipe(
   Command.withShortDescription(
-    "Install the systemd user timer that sends the sweep to the role's holder every half hour"
+    "Install the systemd user timers that send the sweep to the role's holder every half hour and run the tell every minute"
   ),
   Command.withDescription(
-    "Write beep-orchestrator-sweep.service and beep-orchestrator-sweep.timer into ~/.config/systemd/user: the service runs `bun run beep orchestrator sweep --deliver` once in the root of the clone install is run from, with mise's shims first on PATH and T3CODE_CLI_PATH carried over when set; the timer starts it every half hour and catches up a firing missed while the machine was off. A file whose text is already what install writes is left unchanged. Then `systemctl --user daemon-reload` and `systemctl --user enable --now beep-orchestrator-sweep.timer`. Run it from the clone the timer should use, never from a worktree that will be removed"
+    "Write beep-orchestrator-sweep.service and beep-orchestrator-sweep.timer into ~/.config/systemd/user: the service runs `bun run beep orchestrator sweep --deliver` once in the root of the clone install is run from, with mise's shims first on PATH and T3CODE_CLI_PATH carried over when set; the timer starts it every half hour and catches up a firing missed while the machine was off. Also beep-orchestrator-tell.service, which runs `bun run beep orchestrator tell` the same way, and beep-orchestrator-tell.timer, which starts it at the top of every minute to the second. A file whose text is already what install writes is left unchanged. Then `systemctl --user daemon-reload` and `systemctl --user enable --now` of both timers. Run it from the clone the timers should use, never from a worktree that will be removed"
   ),
-  example({ words: "--dry-run", does: "Prints both unit files and the commands, and writes nothing" })
+  example({ words: "--dry-run", does: "Prints the unit files and the commands, and writes nothing" })
 )
 
 /**
@@ -410,10 +442,10 @@ export const orchestratorTimerStatusCommand = Command.make("status", {}, () =>
   orchestratorTimerStatus().pipe(Effect.flatMap(emit<Line>(identity)))
 ).pipe(
   Command.withShortDescription(
-    "Whether the sweep's timer is installed as install writes it, and when it last and next fires"
+    "Whether the sweep's and the tell's timers are installed as install writes them, and when they last and next fire"
   ),
   Command.withDescription(
-    "Say whether each of the timer's unit files in ~/.config/systemd/user is missing, as install would write it from this clone, or different, then `systemctl --user show` of the timer (ActiveState, LastTriggerUSec, NextElapseUSecRealtime) and of its service (ActiveState, Result, ExecMainStatus, ExecMainExitTimestamp). Writes nothing"
+    "Say whether each of the timers' unit files in ~/.config/systemd/user is missing, as install would write it from this clone, or different, then `systemctl --user show` of each timer (ActiveState, LastTriggerUSec, NextElapseUSecRealtime) and of its service (ActiveState, Result, ExecMainStatus, ExecMainExitTimestamp), the sweep's and then the tell's. Writes nothing"
   ),
   example({ does: "Prints the timer's files and state" })
 )
@@ -424,9 +456,9 @@ export const orchestratorTimerStatusCommand = Command.make("status", {}, () =>
  * @category programs
  */
 export const orchestratorTimerCommand = Command.make("timer").pipe(
-  Command.withShortDescription("The systemd user timer that sends the sweep to the role's holder"),
+  Command.withShortDescription("The systemd user timers that send the sweep to the role's holder and run the tell"),
   Command.withDescription(
-    "The systemd user timer that runs `orchestrator sweep --deliver` every half hour on the machine it is installed on, so the sweep reaches whoever holds the role with nothing rebound at a handover"
+    "The systemd user timers that run `orchestrator sweep --deliver` every half hour and `orchestrator tell` every minute on the machine they are installed on, so the sweep reaches whoever holds the role, and a red job its owner, with nothing rebound at a handover"
   ),
   example({ words: "status", does: "Prints the timer's files and state" }),
   Command.withSubcommands(A.make(orchestratorTimerInstallCommand, orchestratorTimerStatusCommand))
@@ -439,7 +471,7 @@ export const orchestratorTimerCommand = Command.make("timer").pipe(
  */
 export const orchestratorCommand = Command.make("orchestrator").pipe(
   Command.withDescription(
-    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, the owner of a pull request, the sweep of every open pull request, and the timer that sends it to the holder"
+    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, the owner of a pull request, the sweep of every open pull request, the red jobs told to their owners, and the timers that send the sweep to the holder and run the tell"
   ),
   example({ words: "--help", does: "Lists the orchestrator commands" }),
   Command.withSubcommands(
@@ -452,6 +484,7 @@ export const orchestratorCommand = Command.make("orchestrator").pipe(
       orchestratorRegisterCommand,
       orchestratorRouteCommand,
       orchestratorSweepCommand,
+      orchestratorTellCommand,
       orchestratorTimerCommand
     )
   )
