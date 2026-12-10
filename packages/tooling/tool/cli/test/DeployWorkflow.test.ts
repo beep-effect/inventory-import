@@ -229,9 +229,11 @@ layer(here)("the deploy workflow", (it) => {
           A.dedupe(
             A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
               A.flatMap(R.values(settings), (value) =>
-                A.map(
-                  A.fromIterable(Str.matchAll(/\$\{\{ (secrets|vars)\.([A-Z_]+) \}\}/g)(value)),
-                  (found) => `${found[1]}.${found[2]}`
+                A.flatMap(A.fromIterable(Str.matchAll(/\$\{\{([\s\S]*?)\}\}/g)(value)), (expr) =>
+                  A.map(
+                    A.fromIterable(Str.matchAll(/\b(secrets|vars)\.([A-Z_]+)\b/g)(expr[1] ?? "")),
+                    (found) => `${found[1]}.${found[2]}`
+                  )
                 )
               )
             )
@@ -616,7 +618,7 @@ layer(here)("the deploy workflow", (it) => {
           PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "${{ vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}",
           STAGING_DEPLOY_ENABLED: "${{ vars.STAGING_DEPLOY_ENABLED }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",
-          STAGING_AUTH_STORE: "${{ vars.STAGING_AUTH_STORE }}",
+          STAGING_AUTH_STORE: "${{ vars.STAGING_AUTH_STORE || 'D1' }}",
           STAGING_AUTH_NEON_ORG: "${{ vars.STAGING_AUTH_NEON_ORG }}",
           NEON_API_KEY: "${{ secrets.NEON_API_KEY }}",
           ...telemetry,

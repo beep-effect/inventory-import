@@ -101,7 +101,7 @@ const readAs: Readonly<Record<PostgresKind, (value: unknown) => O.Option<unknown
   bool: asBoolean,
   int4: asInteger,
   int8: asInteger,
-  jsonb: (value) => (P.isString(value) ? readJson(value) : O.some(value)),
+  jsonb: (value) => (P.isString(value) ? O.flatMap(readJson(value), writeJson) : writeJson(value)),
   timestamp: (value) => O.map(asInstant(value), DateTime.formatIso)
 }
 
@@ -115,7 +115,7 @@ const postgresValueOf = ({
 }): O.Option<unknown> => (P.isNullish(value) ? O.some(null) : readAs[kind](value))
 
 /**
- * A D1 row as PostgreSQL's `jsonb_populate_recordset` takes it, column by column. Refuses with the table, the column
+ * A D1 row as PostgreSQL's `jsonb_array_elements` copy takes it, column by column. Refuses with the table, the column
  * and the row's id when a value does not read as its column's type; the value itself is never named.
  *
  * @category getters
@@ -147,13 +147,15 @@ const printAs: Readonly<Record<PostgresKind, (value: unknown) => string>> = {
   int4: String,
   int8: String,
   jsonb: (value) =>
-    P.isString(value) ? O.match(readJson(value), { onNone: unreadable, onSome: canonicalJson }) : canonicalJson(value),
+    P.isString(value)
+      ? O.match(readJson(value), { onNone: unreadable, onSome: (parsed) => `json:${canonicalJson(parsed)}` })
+      : unreadable(),
   timestamp: (value) => O.match(asInstant(value), { onNone: unreadable, onSome: DateTime.formatIso })
 }
 
 /** One value, normalised so the same stored meaning prints alike in either store. */
 const normalised = ({ kind, value }: { readonly kind: PostgresKind; readonly value: unknown }): string =>
-  P.isNullish(value) ? "null" : printAs[kind](value)
+  P.isNullish(value) ? "sql:null" : printAs[kind](value)
 
 /** One identifier as text: a string as it is, a number by its digits, any other value as its canonical JSON. */
 const identifierText = (value: unknown): string =>

@@ -50,7 +50,7 @@ export interface AuthStoresShape {
   readonly d1Rows: (table: AuthStoreTable) => Effect.Effect<ReadonlyArray<StoredRow>, CommandFailed>
   /** A PostgreSQL table's columns, from its catalogue. */
   readonly postgresColumns: (table: AuthStoreTable) => Effect.Effect<ReadonlyArray<PostgresColumn>, CommandFailed>
-  /** Every row of a PostgreSQL table, the named columns only, each moment as ISO text in UTC. */
+  /** Every row of a PostgreSQL table, the named columns only, each moment as ISO text in UTC and each jsonb as JSON text. */
   readonly postgresRows: (input: {
     readonly table: AuthStoreTable
     readonly columns: ReadonlyArray<PostgresColumn>
@@ -79,11 +79,19 @@ const encodeRows = UnknownValue.FromJson.encodeUnknownEffect
 
 const quoted = (name: string) => `"${name}"`
 
-/** A column as PostgreSQL's readback selects it: a moment as ISO text in UTC, any other value as stored. */
+/** A column as PostgreSQL's readback selects it: a moment as ISO text in UTC, jsonb as JSON text, any other value as stored. */
 const selected = (column: PostgresColumn) =>
   PostgresKind.is.timestamp(column.kind)
     ? `to_char(${quoted(column.name)}, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${quoted(column.name)}`
-    : quoted(column.name)
+    : PostgresKind.is.jsonb(column.kind)
+      ? `${quoted(column.name)}::text AS ${quoted(column.name)}`
+      : quoted(column.name)
+
+/** A column value extracted from the JSON array element: text as text, other kinds cast cleanly (preserving SQL NULL vs JSON null for jsonb). */
+const insertValue = (column: PostgresColumn) => {
+  const field = `entry->>'${column.name}'`
+  return PostgresKind.is.text(column.kind) ? field : `(${field})::${column.kind}`
+}
 
 const query = Effect.fn("AuthStores.query")(function* (input: {
   readonly client: Pool | PoolClient
@@ -100,12 +108,24 @@ const query = Effect.fn("AuthStores.query")(function* (input: {
   )
 })
 
-/** Refuses when any table already holds a row, then writes them all in turn. Runs inside the open transaction. */
+/** Locks every target table against concurrent writes, refuses when any holds a row, then writes them all in turn. */
 const writeAll = Effect.fn("AuthStores.writeAll")(function* (input: {
   readonly client: PoolClient
   readonly tables: ReadonlyArray<CopiedTable>
 }): Effect.fn.Return<void, CommandFailed> {
   const { client, tables } = input
+  if (A.isReadonlyArrayNonEmpty(tables)) {
+    const locked = A.join(
+      A.map(tables, ({ table }) => quoted(table)),
+      ", "
+    )
+    yield* query({
+      client,
+      sql: `LOCK TABLE ${locked} IN SHARE ROW EXCLUSIVE MODE`,
+      params: [],
+      operation: "lock the authentication tables for the copy"
+    })
+  }
   const held = yield* Effect.forEach(
     tables,
     ({ table }) =>
@@ -129,12 +149,13 @@ const writeAll = Effect.fn("AuthStores.writeAll")(function* (input: {
         A.map(columns, ({ name }) => quoted(name)),
         ","
       )
+      const values = A.join(A.map(columns, insertValue), ",")
       return encodeRows(rows).pipe(
         Effect.mapError(() => failed(`${table}'s rows could not be written as JSON; nothing was copied.`)),
         Effect.flatMap((json) =>
           query({
             client,
-            sql: `INSERT INTO ${quoted(table)} (${names}) SELECT ${names} FROM jsonb_populate_recordset(NULL::${quoted(table)}, $1::jsonb)`,
+            sql: `INSERT INTO ${quoted(table)} (${names}) SELECT ${values} FROM jsonb_array_elements($1::jsonb) AS rows(entry)`,
             params: [json],
             operation: `copy ${table}; nothing was copied`
           })
@@ -200,14 +221,17 @@ export const authStoresOver = (input: { readonly d1: D1Read; readonly pool: Pool
           Effect.andThen(query({ client, sql: "COMMIT", params: [], operation: "commit the copy" }))
         ),
       (client, exit) =>
-        (Exit.isSuccess(exit)
-          ? Effect.void
-          : Effect.ignore(query({ client, sql: "ROLLBACK", params: [], operation: "roll the copy back" }), {
-              log: "Warn",
-              message:
-                "The copy's rollback was not acknowledged; PostgreSQL ends the open transaction when its connection closes"
-            })
-        ).pipe(Effect.andThen(Effect.sync(() => client.release())))
+        Exit.isSuccess(exit)
+          ? Effect.sync(() => client.release())
+          : query({ client, sql: "ROLLBACK", params: [], operation: "roll the copy back" }).pipe(
+              Effect.matchEffect({
+                onSuccess: () => Effect.sync(() => client.release()),
+                onFailure: () =>
+                  Effect.logWarning(
+                    "The copy's rollback was not acknowledged; discarding the pooled connection so PostgreSQL ends the open transaction"
+                  ).pipe(Effect.andThen(Effect.sync(() => client.release(true))))
+              })
+            )
     ).pipe(Effect.asVoid)
   return { d1Columns, d1Rows, postgresColumns, postgresRows, copy }
 }

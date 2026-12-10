@@ -4,9 +4,11 @@
  *
  * **Details**
  *
- * D1 is read once for the copy and never written. The comparison refuses on any difference and names each table
- * that differs, with counts only. What it prints is ids, counts and digests: never an email, a name, a token, a
- * password hash or a key.
+ * D1 is only read table by table over HTTP with no write lock, so a pre-switch readback is a quiet-window
+ * observation rather than an atomic cutover gate; the authoritative gate is `readback --bound` after both Workers
+ * bind PostgreSQL and stop writing to D1, paired with a sign-in check. The comparison refuses on any difference and
+ * names each table that differs, with counts only. What it prints is ids, counts and digests: never an email, a name,
+ * a token, a password hash or a key.
  *
  * @packageDocumentation
  */
@@ -65,7 +67,7 @@ export const readbackOf = Effect.fn("auth.store.readbackOf")(function* (input: {
 })
 
 /**
- * Both stores' readbacks of every table, read table by table in copy order.
+ * Both stores' readbacks of every table, read table by table in copy order without a D1 write lock.
  *
  * @category programs
  */
@@ -83,7 +85,7 @@ export const readBothStores = Effect.gen(function* () {
 }).pipe(Effect.withSpan("auth.store.readBothStores"))
 
 /**
- * Prints both readbacks and refuses on any difference between them.
+ * Prints both readbacks and refuses on any difference between them (save differing values in transient tables).
  *
  * @category programs
  */
@@ -103,12 +105,13 @@ export const compareStores = Effect.gen(function* () {
   }
   const rows = A.reduce(d1, 0, (total, read) => total + read.count)
   yield* Console.log(
-    `Same in both stores: ${d1.length} tables, ${rows} rows, every identifier and every value but the transient ${A.join(AuthStoreTable.transient, ", ")}.`
+    `Same in both stores: ${d1.length} tables, ${rows} rows, every identifier and every value but the transient ${A.join(AuthStoreTable.transient, ", ")} (observed table by table without a D1 write lock).`
   )
 }).pipe(Effect.withSpan("auth.store.compareStores"))
 
 /**
- * Copies every table from D1 into the empty PostgreSQL store in one transaction, then reads both back and compares.
+ * Copies every table from D1 into the empty PostgreSQL store in one transaction, then observes both stores back and
+ * compares; failures after commit keep PostgreSQL populated and tell the operator to retry `readback`.
  *
  * @category programs
  */
@@ -127,5 +130,11 @@ export const copyStore = Effect.gen(function* () {
   yield* Console.log(
     `Copied ${A.reduce(prepared, 0, (total, { rows }) => total + rows.length)} rows of ${prepared.length} tables from D1 into PostgreSQL in one transaction.`
   )
-  yield* compareStores
+  yield* compareStores.pipe(
+    Effect.mapError((error) =>
+      failed(
+        `The copy committed to PostgreSQL, but post-copy verification failed (${error.message}). Keep the stage on D1 and retry \`bun run beep app auth store readback\` rather than rerunning \`copy\`.`
+      )
+    )
+  )
 }).pipe(Effect.withSpan("auth.store.copyStore"))

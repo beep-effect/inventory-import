@@ -37,7 +37,7 @@ session applies it once steps 5–19 have merged, by the commands below.
 | The switch | `packages/infra/src/Inventory.stack.ts` | On `Postgres`: both Workers bind the Hyperdrive as `AUTH_DATABASE`; the site also gets a minted `AUTH_SCIM_TOKEN` (nobody is given it) and `AUTH_TRIAL_ACCESS_ONLY=true` (no sender, so sign-in codes stay off, as on D1). Neon's provider loads for staging only when the phase is not `D1`. The outputs carry the ids the commands read |
 | Deploy settings | `.github/workflows/deploy.yml`, `packages/infra/env/op.env` | The staging job passes `STAGING_AUTH_STORE`, `STAGING_AUTH_NEON_ORG` and `NEON_API_KEY`; a workstation asks 1Password for the last two |
 | The copy | `bun run beep app auth store copy` (`apps/inventory/cli/src/commands/Auth/AuthStore.command.ts`) | Checks that both Workers bind the stage's D1 roster and neither binds PostgreSQL, and that Hyperdrive points at the stage's Neon branch with caching off. Then reads the 23 tables D1 and PostgreSQL share and writes them into the empty PostgreSQL store in one transaction, then compares as `readback` does |
-| The readback | `bun run beep app auth store readback [--bound]` | The same provider checks (`--bound`: both Workers bind PostgreSQL), then prints per table and store its row count, a digest of its identifiers and a digest of every shared value, and each row's ids; refuses on any difference |
+| The readback | `bun run beep app auth store readback [--bound]` | The same provider checks (`--bound`: both Workers bind PostgreSQL), then prints per table and store its row count, a digest of its identifiers and a digest of every shared value, and each row's ids; refuses on any difference except differing values in transient `rateLimit` (its count and ids are still compared) |
 | Staging's password rule on PostgreSQL | `packages/access/host/src/TrialSignIn.route.ts` | The PostgreSQL sign-in now applies `passwordToVerify` as the D1 one does. Without it, staging's seeded accounts would have taken the repository's public password after the switch. The integration stage has no test-account password, so it verifies what was typed, as before |
 
 The copy's rules (`AuthStoreCopy.rules.ts`): a D1 column PostgreSQL has no column for refuses the copy, except
@@ -53,11 +53,11 @@ is printed; the slow test asserts that on its output.
 ## Checked
 
 - `apps/inventory/cli/test/AuthStoreCopy.slow.test.ts`: the app's D1 migrations and staging's two seeds, plus a
-  session, an OAuth client and refresh token, a rate-limit row, an API key and a verification row, copied into a
-  temporary PostgreSQL migrated with every integration migration. The readback reports 23 tables and 25 rows the
-  same in both stores. PostgreSQL holds `false`, a JSON array and the bigint as its own types. A second copy is
-  refused. A session written to D1 after the copy makes the readback refuse with
-  `session: D1 holds 3 rows, PostgreSQL 2.`
+  session, OAuth clients (covering SQL `NULL`, JSON `null` and JSON string `'"123"'`) and a refresh token, a rate-limit
+  row, an API key and a verification row, copied into a temporary PostgreSQL migrated with every integration migration.
+  The readback reports 23 tables and 28 rows the same in both stores. PostgreSQL holds `false`, `SQL NULL`, JSON `null`,
+  a JSON string, a JSON array and the bigint as its own types. A second copy is refused. A session written to D1 after
+  the copy makes the readback refuse with `session: D1 holds 3 rows, PostgreSQL 2.`
 - `apps/inventory/cli/test/AuthStoreCopy.test.ts`: the column rules, the value conversions and their refusals, and
   the readback's differences.
 
@@ -72,8 +72,10 @@ PostgreSQL in a browser.
 Prerequisites: steps 5–19 merged; staging's account cutover done and `STAGING_DEPLOY_ENABLED=true`
 ([releasing](../../../docs/releasing.md#staging)); the staging settings loaded
 ([operations](../../../docs/operations.md#which-account-a-command-reaches)); `NEON_API_KEY` and
-`STAGING_AUTH_NEON_ORG` in `packages/infra/env/op.env.local`. Staging should be quiet from the copy to the readback
-after the switch: a sign-in or a membership change on D1 in between makes the readback refuse, by design.
+`STAGING_AUTH_NEON_ORG` in `packages/infra/env/op.env.local`. Keep staging quiet from the copy until both Workers bind
+PostgreSQL: D1's HTTP query API reads table by table with no write lock, so the pre-switch readback is only a
+quiet-window observation; the authoritative gate is `readback --bound` after both Workers switch to PostgreSQL and
+stop writing to D1, paired with step 5's sign-in check before step 6 persists `Postgres`.
 
 1. Declare the store, Workers still on D1. Review the plan at the prompt: it creates the three `StagingAuth*`
    resources and changes nothing else.
@@ -93,39 +95,34 @@ after the switch: a sign-in or a membership change on D1 in between makes the re
      AUTH_STORE_SITE_WORKER=<authSiteWorker> AUTH_STORE_MODEL_WORKER=<authModelWorker>
    ```
 
-3. Copy and read back before the switch. It ends `Same in both stores: 23 tables, …` or refuses.
+3. Copy and run the quiet-window readback before the switch (loads `NEON_API_KEY` from `packages/infra/env/op.env.local`). It ends `Same in both stores: 23 tables, …` or refuses. If the copy commits and only the readback step fails, keep the stage on `D1` and retry `readback` rather than rerunning `copy`.
 
    ```bash
-   bun run beep app auth store copy
+   op run --env-file packages/infra/env/op.env.local -- bun run beep app auth store copy
    ```
 
-4. Switch both Workers to PostgreSQL, then read back at once:
+4. Switch both Workers to PostgreSQL, wait briefly for any in-flight D1 requests to finish, then run the authoritative post-switch readback:
 
    ```bash
    STAGING_AUTH_STORE=Postgres bunx alchemy deploy --stage staging \
      --retain-protected-resource Database=Cloudflare.D1Database \
      --retain-protected-resource ModelWorker=Cloudflare.Worker
-   bun run beep app auth store readback --bound
+   op run --env-file packages/infra/env/op.env.local -- bun run beep app auth store readback --bound
    ```
 
-5. Only after a clean readback: set the staging environment's variable `STAGING_AUTH_STORE=Postgres` and
-   `STAGING_AUTH_NEON_ORG`, and its secret `NEON_API_KEY`, so the next deploy from `main` keeps the phase. Until then
-   a deploy from `main` names `D1`, and the protected store makes its plan stop before applying anything.
+5. Sign in on staging as a seeded account using staging's test-account password, and see the repository's public test password refused. Record only the account identifier, the credential type tested (staging test-account password vs. repository public password) and the sign-in outcome in a receipt in this folder; never record or store any password value.
 
-6. Sign in on staging as a seeded account with staging's test-account password, and see the repository's password
-   refused. Record what was typed and read in a receipt in this folder.
+6. Only after both `readback --bound` and the sign-in check pass: set the staging environment's variable `STAGING_AUTH_STORE=Postgres` and `STAGING_AUTH_NEON_ORG`, and its secret `NEON_API_KEY`, so the next deploy from `main` keeps the phase. Until then a deploy from `main` defaults to `D1`, and the protected store makes its plan stop before applying anything.
 
 ## Rollback
 
-If the readback after the switch refuses, or sign-in fails, deploy `Standby` again: both Workers drop
-`AUTH_DATABASE` and Better Auth is back on D1, which the copy only read. Then read back without `--bound` to see the
-Workers on D1:
+If the readback after the switch refuses, or sign-in fails: first set GitHub staging's `STAGING_AUTH_STORE` variable back to `Standby` (if it had been set to `Postgres`) and coordinate with (cancel or let drain) any deploy workflow already running so CI cannot rebind Workers to PostgreSQL. Then deploy `Standby` again so both Workers drop `AUTH_DATABASE` and Better Auth returns to D1, which the copy only read, and read back without `--bound` to confirm the Workers are back on D1:
 
 ```bash
 STAGING_AUTH_STORE=Standby bunx alchemy deploy --stage staging \
   --retain-protected-resource Database=Cloudflare.D1Database \
   --retain-protected-resource ModelWorker=Cloudflare.Worker
-bun run beep app auth store readback
+op run --env-file packages/infra/env/op.env.local -- bun run beep app auth store readback
 ```
 
 What PostgreSQL took after the switch is not carried back: sessions started there end (people sign in again), and a

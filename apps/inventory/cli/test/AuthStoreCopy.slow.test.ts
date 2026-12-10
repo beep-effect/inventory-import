@@ -37,7 +37,10 @@ INSERT INTO "session" (id, expiresAt, token, createdAt, updatedAt, ipAddress, us
 VALUES ('ses_dana', '2026-12-31T00:00:00.000Z', 'tok-private-dana', '${at}', '${at}', '203.0.113.9', 'usr_dana', 'org_prairie'),
        ('ses_tom', '2026-12-31T00:00:00.000Z', 'tok-private-tom', '${at}', '${at}', NULL, 'usr_tom', NULL);
 INSERT INTO "oauthClient" (id, clientId, redirectUris, disabled, skipConsent, userId, metadata, createdAt)
-VALUES ('cli_one', 'client_one', '["https://app.example/callback"]', 0, 1, 'usr_dana', '{"b":1,"a":[true]}', '${at}');
+VALUES ('cli_one', 'client_one', '["https://app.example/callback"]', 0, 1, 'usr_dana', '{"b":1,"a":[true]}', '${at}'),
+       ('cli_null', 'client_null', '["https://app.example/callback"]', 0, 1, 'usr_dana', NULL, '${at}'),
+       ('cli_json_null', 'client_json_null', '["https://app.example/callback"]', 0, 1, 'usr_dana', 'null', '${at}'),
+       ('cli_json_string', 'client_json_string', '["https://app.example/callback"]', 0, 1, 'usr_dana', '"123"', '${at}');
 INSERT INTO "oauthRefreshToken" (id, token, clientId, sessionId, userId, expiresAt, createdAt, scopes)
 VALUES ('rft_one', 'refresh-private', 'client_one', 'ses_dana', 'usr_dana', '2026-12-31T00:00:00.000Z', '${at}', '["items:read"]');
 INSERT INTO "rateLimit" (id, key, count, lastRequest) VALUES ('rl_one', '203.0.113.9/sign-in', 3, 1764583200000);
@@ -119,8 +122,8 @@ layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypt
           yield* withStores(copyStore)
           const logged = yield* TestConsole.logLines
           const lines = A.map(logged, String)
-          expect(lines).toContain("Copied 25 rows of 23 tables from D1 into PostgreSQL in one transaction.")
-          expect(O.getOrElse(A.last(lines), () => "")).toMatch(/^Same in both stores: 23 tables, 25 rows/)
+          expect(lines).toContain("Copied 28 rows of 23 tables from D1 into PostgreSQL in one transaction.")
+          expect(O.getOrElse(A.last(lines), () => "")).toMatch(/^Same in both stores: 23 tables, 28 rows/)
           expect(lines).toContain("PostgreSQL member id mem_dana org_prairie usr_dana")
           expect(lines).toContain("PostgreSQL session id ses_tom usr_tom -")
           expect(lines).toContain("PostgreSQL oauthRefreshToken id rft_one client_one ses_dana usr_dana")
@@ -129,14 +132,24 @@ layer(Layer.mergeAll(NodeServices.layer, TestConsole.layer, Digest.layerWebCrypt
             /@|tok-private|refresh-private|otp-private|hashed-private|203\.0\.113/
           )
 
-          // The values arrived as PostgreSQL's own types.
+          // The values arrived as PostgreSQL's own types, keeping SQL NULL, JSON null and JSON string distinct.
           const client = yield* Effect.promise(() =>
             pool.query<{ readonly disabled: boolean; readonly redirectUris: unknown; readonly lastRequest: string }>(
-              `SELECT c.disabled, c."redirectUris", r."lastRequest" FROM "oauthClient" c, "rateLimit" r`
+              `SELECT c.disabled, c."redirectUris", r."lastRequest" FROM "oauthClient" c, "rateLimit" r WHERE c.id = 'cli_one'`
             )
           )
           expect(client.rows).toEqual([
             { disabled: false, redirectUris: ["https://app.example/callback"], lastRequest: "1764583200000" }
+          ])
+          const metadataKinds = yield* Effect.promise(() =>
+            pool.query<{ readonly id: string; readonly is_sql_null: boolean; readonly json_text: string | null }>(
+              `SELECT id, metadata IS NULL AS is_sql_null, metadata::text AS json_text FROM "oauthClient" WHERE id IN ('cli_null', 'cli_json_null', 'cli_json_string') ORDER BY id`
+            )
+          )
+          expect(metadataKinds.rows).toEqual([
+            { id: "cli_json_null", is_sql_null: false, json_text: "null" },
+            { id: "cli_json_string", is_sql_null: false, json_text: '"123"' },
+            { id: "cli_null", is_sql_null: true, json_text: null }
           ])
 
           const again = yield* withStores(copyStore).pipe(Effect.flip, Effect.orDie)

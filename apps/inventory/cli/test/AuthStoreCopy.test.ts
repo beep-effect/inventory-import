@@ -8,10 +8,13 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Digest from "effect/crypto/Digest"
+import * as TestConsole from "effect/testing/TestConsole"
 
+import { CommandFailed } from "../src/Cli.errors.ts"
 import type { StoredRow } from "../src/commands/Auth/AuthStoreCopy.rules.ts"
 import {
   copyColumns,
@@ -21,7 +24,9 @@ import {
 } from "../src/commands/Auth/AuthStoreCopy.rules.ts"
 import type { TableReadback } from "../src/commands/Auth/AuthStoreCopy.schema.ts"
 import { AuthStoreTable, PostgresColumn } from "../src/commands/Auth/AuthStoreCopy.schema.ts"
-import { readbackOf } from "../src/commands/Auth/AuthStoreCopy.task.ts"
+import { copyStore, readbackOf } from "../src/commands/Auth/AuthStoreCopy.task.ts"
+import type { AuthStoresShape } from "../src/commands/Auth/AuthStores.service.ts"
+import { AuthStores } from "../src/commands/Auth/AuthStores.service.ts"
 
 const column = ([name, kind, required = false]: readonly [string, PostgresColumn["kind"], boolean?]) =>
   PostgresColumn.make({ name, kind, required })
@@ -75,11 +80,12 @@ describe("postgresRow", () => {
     column(["id", "text", true]),
     column(["disabled", "bool"]),
     column(["redirectUris", "jsonb", true]),
+    column(["metadata", "jsonb"]),
     column(["createdAt", "timestamp"]),
     column(["pollingInterval", "int4"])
   ]
 
-  it("reads SQLite's numbers as booleans, JSON text as JSON and ISO text as a UTC moment", () => {
+  it("reads SQLite's numbers as booleans, JSON text as canonical JSON text and keeps SQL NULL distinct from JSON null", () => {
     expect(
       postgresRow({
         table: "oauthClient",
@@ -88,6 +94,7 @@ describe("postgresRow", () => {
           id: "cli_1",
           disabled: 0,
           redirectUris: '["https://app.example/callback"]',
+          metadata: null,
           createdAt: "2026-11-13T00:00:00.000Z",
           pollingInterval: null
         }
@@ -96,8 +103,55 @@ describe("postgresRow", () => {
       Result.succeed({
         id: "cli_1",
         disabled: false,
-        redirectUris: ["https://app.example/callback"],
+        redirectUris: '["https://app.example/callback"]',
+        metadata: null,
         createdAt: "2026-11-13T00:00:00.000Z",
+        pollingInterval: null
+      })
+    )
+    expect(
+      postgresRow({
+        table: "oauthClient",
+        columns,
+        row: {
+          id: "cli_null_json",
+          disabled: 1,
+          redirectUris: '["https://app.example/callback"]',
+          metadata: "null",
+          createdAt: null,
+          pollingInterval: null
+        }
+      })
+    ).toEqual(
+      Result.succeed({
+        id: "cli_null_json",
+        disabled: true,
+        redirectUris: '["https://app.example/callback"]',
+        metadata: "null",
+        createdAt: null,
+        pollingInterval: null
+      })
+    )
+    expect(
+      postgresRow({
+        table: "oauthClient",
+        columns,
+        row: {
+          id: "cli_str",
+          disabled: 0,
+          redirectUris: '["https://app.example/callback"]',
+          metadata: '"123"',
+          createdAt: null,
+          pollingInterval: null
+        }
+      })
+    ).toEqual(
+      Result.succeed({
+        id: "cli_str",
+        disabled: false,
+        redirectUris: '["https://app.example/callback"]',
+        metadata: '"123"',
+        createdAt: null,
         pollingInterval: null
       })
     )
@@ -161,9 +215,31 @@ layer(Digest.layerWebCrypto)("readbacks", (it) => {
       const jsonPostgres = yield* readbackOf({
         table: "oauthClient",
         columns: metadataColumns,
-        rows: [{ id: "cli_1", metadata: { a: [true], b: 1 } }]
+        rows: [{ id: "cli_1", metadata: '{"a": [true], "b": 1}' }]
       })
       expect(jsonD1.content).toEqual(jsonPostgres.content)
+      const sqlNull = yield* readbackOf({
+        table: "oauthClient",
+        columns: metadataColumns,
+        rows: [{ id: "cli_1", metadata: null }]
+      })
+      const jsonNull = yield* readbackOf({
+        table: "oauthClient",
+        columns: metadataColumns,
+        rows: [{ id: "cli_1", metadata: "null" }]
+      })
+      expect(sqlNull.content).not.toEqual(jsonNull.content)
+      const jsonString = yield* readbackOf({
+        table: "oauthClient",
+        columns: metadataColumns,
+        rows: [{ id: "cli_1", metadata: '"123"' }]
+      })
+      const jsonNumber = yield* readbackOf({
+        table: "oauthClient",
+        columns: metadataColumns,
+        rows: [{ id: "cli_1", metadata: "123" }]
+      })
+      expect(jsonString.content).not.toEqual(jsonNumber.content)
     })
   )
 
@@ -197,6 +273,27 @@ layer(Digest.layerWebCrypto)("readbacks", (it) => {
       const after = yield* readbackOf({ table: "rateLimit", columns, rows: [{ id: "rl_1", count: 7 }] })
       const blank = yield* blankBut("rateLimit")
       expect(readbackDifferences({ d1: [before, ...blank], postgres: [after, ...blank] })).toEqual([])
+    })
+  )
+})
+
+layer(Layer.mergeAll(TestConsole.layer, Digest.layerWebCrypto))("copyStore", (it) => {
+  it.effect(
+    "tells the operator the copy committed and to retry readback when post-copy verification fails",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
+      const idOnly = [column(["id", "text", true])]
+      const failingStores: AuthStoresShape = {
+        d1Columns: () => Effect.succeed(["id"]),
+        d1Rows: () => Effect.succeed([]),
+        postgresColumns: () => Effect.succeed(idOnly),
+        postgresRows: () => Effect.fail(CommandFailed.make({ message: "PostgreSQL could not read user." })),
+        copy: () => Effect.void
+      }
+      const failure = yield* copyStore.pipe(Effect.provideService(AuthStores, failingStores), Effect.flip, Effect.orDie)
+      expect(failure).toBeInstanceOf(CommandFailed)
+      expect(failure.message).toContain("The copy committed to PostgreSQL, but post-copy verification failed")
+      expect(failure.message).toContain("bun run beep app auth store readback")
+      expect(failure.message).toContain("rather than rerunning `copy`")
     })
   )
 })

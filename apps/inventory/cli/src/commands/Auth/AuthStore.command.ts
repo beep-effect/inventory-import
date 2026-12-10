@@ -180,7 +180,7 @@ const readback = Command.make(
 ).pipe(
   Command.provide(providers),
   Command.withDescription(
-    "Print each table's count, identifiers and digests in D1 and in PostgreSQL, and refuse on any difference."
+    "Print each table's count, identifiers and digests in D1 and in PostgreSQL, and refuse on any difference except differing values in transient rateLimit (its count and identifiers are still compared)."
   ),
   example({ words: "--bound", does: "Compares the two stores after both Workers moved to PostgreSQL" })
 )
@@ -188,7 +188,7 @@ const readback = Command.make(
 /**
  * The `auth store` group.
  *
- * @category commands
+ * @category programs
  */
 export const authStoreCommand = Command.make("store").pipe(
   Command.withDescription("Move a stage's Better Auth tables from D1 to PostgreSQL, and compare the two"),
