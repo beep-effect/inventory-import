@@ -11297,6 +11297,51 @@
       "rationale": "claim decides what a claim writes to the role's record; mergeLeave writes nothing and only decides whether a session that does not own a pull request may merge it, by whether it holds the current generation, and says the owners and holder when it may not. Both read the same record, but one returns a record and the other a leave or a sentence."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:154875067eca78a113ca607f59c21004393a206ff3ebf71822b1f5d667b432e0",
+      "review_key": "similar-code:review:v1:6107fa44043db619bdefb5a7f3c4bf0bd4f7e093624a497b5f59ca1af933e284",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both check the holder and find a unit by id, but retireUnit removes the row from the register while convertUnit rewrites its kind, address, machine, state, wait or orphan plan and resets its last contact; they return different findings."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:29a636cf17e9ede062982d482d090b0c401a374e2ca9beebff6191b0ea7246c4",
+      "review_key": "similar-code:review:v1:9097c760af7ba41f8a3485dc4529a645fbdc36dc3292c83a15fa3539ee775dda",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both pass through heldByMe and rewrite the register, but addUnit refuses a duplicate id and a first row with no orphan plan and appends a row, while retireUnit refuses an unknown id and removes one; the refusals and the record they write differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5ce42cd7b4e81f2ee29db1c78c20c8eb813fbbb5a8361f684d347c3d131b5a93",
+      "review_key": "similar-code:review:v1:194c665f8d4f5de61d401b784a9b7212eda3051139c071e008e7aa052503ad52",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "addUnit appends a new row after refusing a duplicate id or a missing orphan plan; convertUnit changes the fields of an existing row after refusing an unknown id. They share only the holder check and the record rewrite."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8ac53adba17235da54053360e3c7d11ae2fb30dccb5a944aded49dbf0b186ed4",
+      "review_key": "similar-code:review:v1:8d235c48b9ebf5366ede3684cf156de3d8c16e2abb64b66fc6fe6ade7eb8eaec",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "claim takes the role on an empty, released or lapsed record, or refreshes the same session's holding; handover requires the current holder and writes the named successor as holder with the next generation and the old holder as predecessor. Different preconditions and records."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c22bded0ca2398a3a97ef2b42b794b141d1f4b91c6745880ed79dc079e328ac0",
+      "review_key": "similar-code:review:v1:2d39aad0ccc670884b46ebc270329e3b59729fe05e55c849434c30d0999dfcf3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both run the read-decide-write path of the role store, but one applies addUnit to a drafted unit and the other retireUnit to an id; the shared path is already the one writeRole helper, and what is left is the rule each applies."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:d302f05e148c1f4971dfbe27c1d451501248fa36a9041316350d6d8ae461e198",
       "review_key": "similar-code:review:v1:4986330f55638e30eee7166f3045301a849c39b2c965a9810ecd81ab5a365df4",
       "candidate_worthy": true,
