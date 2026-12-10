@@ -8,7 +8,8 @@ describe("SectionParseError optional context", () => {
     Effect.sync(() => {
       const error = SectionParseError.make({ reason: "OrphanedEnd", line: 3 })
       assert.strictEqual(error.message, "End marker closes no open section at line 3")
-      const attributed = SectionParseError.at(error, "file")
+      const { at: withLocation } = SectionParseError
+      const attributed = withLocation(error, "file")
       assert.strictEqual(attributed.message, "End marker closes no open section at file:3")
       assert.strictEqual(attributed.key, undefined)
     })

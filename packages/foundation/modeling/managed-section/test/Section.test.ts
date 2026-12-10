@@ -16,7 +16,7 @@ describe("SectionId", () => {
   })
 
   it("requires a comment style, so a shell marker can never land in a TypeScript file by omission", () => {
-    assert.isTrue(Result.isFailure(S.decodeUnknownResult(SectionId)({ key: "example-tool" })))
+    assert.isTrue(Result.isFailure(SectionId.decodeUnknownResult({ key: "example-tool" })))
   })
 
   describe("key validation", () => {

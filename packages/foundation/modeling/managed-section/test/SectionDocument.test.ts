@@ -401,26 +401,27 @@ describe("SectionDocument review regressions", () => {
     const syncOracle = Data.taggedEnum<SyncOutcome>()
     const checkOracle = Data.taggedEnum<CheckOutcome>()
     const syncPairs = [
-      [SyncOutcome.Created({ section: after }), syncOracle.Created({ section: after })],
-      [SyncOutcome.Updated({ before, after }), syncOracle.Updated({ before, after })],
-      [SyncOutcome.Unchanged({ section: after }), syncOracle.Unchanged({ section: after })]
+      ["Created", SyncOutcome.Created({ section: after }), syncOracle.Created({ section: after })],
+      ["Updated", SyncOutcome.Updated({ before, after }), syncOracle.Updated({ before, after })],
+      ["Unchanged", SyncOutcome.Unchanged({ section: after }), syncOracle.Unchanged({ section: after })]
     ] as const
     const checkPairs = [
-      [CheckOutcome.Absent({ id: before.id }), checkOracle.Absent({ id: before.id })],
-      [CheckOutcome.UpToDate({ section: after }), checkOracle.UpToDate({ section: after })],
+      ["Absent", CheckOutcome.Absent({ id: before.id }), checkOracle.Absent({ id: before.id })],
+      ["UpToDate", CheckOutcome.UpToDate({ section: after }), checkOracle.UpToDate({ section: after })],
       [
+        "Drifted",
         CheckOutcome.Drifted({ onDisk: before, expected: after }),
         checkOracle.Drifted({ onDisk: before, expected: after })
       ]
     ] as const
     assert.isTrue(S.isSchema(SyncOutcome))
     assert.isTrue(S.isSchema(CheckOutcome))
-    for (const [actual, oracle] of syncPairs) {
+    for (const [tag, actual, oracle] of syncPairs) {
       assert.deepStrictEqual(actual, oracle)
       assert.strictEqual(Object.getPrototypeOf(actual), Object.getPrototypeOf(oracle))
       assert.isTrue(Eq.equals(actual, oracle))
       assert.isTrue(S.is(SyncOutcome)(actual))
-      assert.isTrue(SyncOutcome.$is(actual._tag)(actual))
+      assert.isTrue(SyncOutcome.$is(tag)(actual))
       const cases = {
         Created: (value: { readonly section: typeof after }) => value.section,
         Updated: (value: { readonly after: typeof after }) => value.after,
@@ -429,12 +430,12 @@ describe("SectionDocument review regressions", () => {
       assert.strictEqual(SyncOutcome.$match(actual, cases), after)
       assert.strictEqual(SyncOutcome.$match(cases)(actual), after)
     }
-    for (const [actual, oracle] of checkPairs) {
+    for (const [tag, actual, oracle] of checkPairs) {
       assert.deepStrictEqual(actual, oracle)
       assert.strictEqual(Object.getPrototypeOf(actual), Object.getPrototypeOf(oracle))
       assert.isTrue(Eq.equals(actual, oracle))
       assert.isTrue(S.is(CheckOutcome)(actual))
-      assert.isTrue(CheckOutcome.$is(actual._tag)(actual))
+      assert.isTrue(CheckOutcome.$is(tag)(actual))
       const cases = {
         Absent: (value: { readonly id: typeof before.id }) => value.id.key,
         UpToDate: (value: { readonly section: typeof after }) => value.section.key,
@@ -443,8 +444,8 @@ describe("SectionDocument review regressions", () => {
       assert.strictEqual(CheckOutcome.$match(actual, cases), "tool")
       assert.strictEqual(CheckOutcome.$match(cases)(actual), "tool")
     }
-    assert.isFalse(SyncOutcome.$is("Updated")(syncPairs[0][0]))
-    assert.isFalse(CheckOutcome.$is("Drifted")(checkPairs[0][0]))
+    assert.isFalse(SyncOutcome.$is("Updated")(syncPairs[0][1]))
+    assert.isFalse(CheckOutcome.$is("Drifted")(checkPairs[0][1]))
     assert.isFalse(S.is(SyncOutcome)({ ...R.singleton("_tag", "Updated"), before }))
     assert.isFalse(S.is(CheckOutcome)({ ...R.singleton("_tag", "Drifted"), onDisk: before }))
   })

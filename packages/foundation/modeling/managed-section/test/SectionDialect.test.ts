@@ -206,7 +206,7 @@ describe("SectionDialect review regressions", () => {
 
   it.effect(
     "keeps owned matcher state out of the encoded dialect",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const dialect = SectionDialect.make({ phrase: "MANAGED SECTION", styles: [CommentStyle.hash] })
       dialect.matchers()
       const encoded = yield* S.encodeEffect(SectionDialect)(dialect)
@@ -315,7 +315,7 @@ describe("SectionDialect round-2 regressions", () => {
 
   it.effect(
     "bounds adversarial whitespace work and parses each extracted attribute run only once",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const parseRun = vi.spyOn(AttributeParsing, "parseAttributeRun")
       yield* Effect.sync(() => {
         for (const size of [4096, 16384, 65536, 262144]) {

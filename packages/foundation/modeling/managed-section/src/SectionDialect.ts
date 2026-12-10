@@ -111,6 +111,22 @@ export class SectionRenderError extends S.TaggedError<SectionRenderError, { read
   }
 ) {
   /**
+   * Guards whether an unknown value is a {@link SectionRenderError}.
+   *
+   * **Example** (Guard a render error)
+   *
+   * ```ts
+   * import { SectionRenderError } from "@beep/managed-section/SectionDialect"
+   *
+   * const error = SectionRenderError.make({ reason: "DuplicateDeclaration", key: "tool" })
+   * SectionRenderError.is(error) // => true
+   * ```
+   *
+   * @category guards
+   */
+  static readonly is = S.is(SectionRenderError)
+
+  /**
    * Explains why rendering refused the named section.
    *
    * **Example** (Name the invalid attribute)
@@ -876,6 +892,21 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
         Eq.equals(attributes, options.section.attributes)
     )
   }
+
+  /**
+   * Guards whether an unknown value is a {@link SectionDialect}.
+   *
+   * **Example** (Guard a dialect)
+   *
+   * ```ts
+   * import { SectionDialect } from "@beep/managed-section/SectionDialect"
+   *
+   * SectionDialect.is(SectionDialect.default) // => true
+   * ```
+   *
+   * @category guards
+   */
+  static readonly is = S.is(SectionDialect)
 
   private marker(options: {
     readonly edge: "BEGIN" | "END"

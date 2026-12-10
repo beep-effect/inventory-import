@@ -19,7 +19,7 @@ it.effect.prop(
   [Arbitrary.schema(S.String)],
   ([prefix]) =>
     Effect.sync(() => {
-      const decoded = S.decodeResult(CommentStyle)({ prefix })
+      const decoded = CommentStyle.decodeResult({ prefix })
       assert.strictEqual(Result.isSuccess(decoded), /^\P{Cc}+$/u.test(prefix))
     }),
   runs

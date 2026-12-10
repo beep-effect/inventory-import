@@ -163,7 +163,7 @@ describe("marker attributes: BEGIN-marker metadata counted in equality (real dri
     it("refuses an attribute name outside the grammar, naming it", () => {
       for (const name of ["1bad", "bad name", "-x", "_x", ""]) {
         const error = expectRenderFailure(SectionDialect.default.render(id("k").section("x", { [name]: "v" })))
-        assertTrue(S.is(SectionRenderError)(error))
+        assertTrue(SectionRenderError.is(error))
         assert.strictEqual(error.reason, "InvalidAttribute")
         assert.strictEqual(error.key, "k")
         assert.strictEqual(error.attribute, name)
@@ -363,7 +363,7 @@ describe("attribute constraint review regressions", () => {
 
   it.effect(
     "explains an invalid attribute name when decoding",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
       const error = yield* S.decodeEffect(AttributeName)("0name").pipe(Effect.flip)
       assert.strictEqual(
         error.message,
@@ -374,7 +374,7 @@ describe("attribute constraint review regressions", () => {
 
   it.effect(
     "explains every forbidden attribute value character when decoding",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, string> {
       for (const value of ['say "hi"', "one\rtwo", "one\ntwo", "one\r\ntwo"]) {
         const error = yield* S.decodeEffect(AttributeValue)(value).pipe(Effect.flip)
         assert.strictEqual(

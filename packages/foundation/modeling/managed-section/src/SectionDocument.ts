@@ -272,9 +272,10 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
      * **Example** (Parse directly)
      *
      * ```ts
+     * import { SectionDialect } from "@beep/managed-section/SectionDialect"
      * import { SectionDocument } from "@beep/managed-section/SectionDocument"
      *
-     * void SectionDocument.parseResult("# User preamble\n")
+     * void SectionDocument.parseResult("# User preamble\n", SectionDialect.default)
      * ```
      */
     (text: string, dialect?: SectionDialect): Result.Result<SectionDocument, SectionParseError>
@@ -343,9 +344,10 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
      * **Example** (Parse directly)
      *
      * ```ts
+     * import { SectionDialect } from "@beep/managed-section/SectionDialect"
      * import { SectionDocument } from "@beep/managed-section/SectionDocument"
      *
-     * void SectionDocument.parse("# User preamble\n")
+     * void SectionDocument.parse("# User preamble\n", SectionDialect.default)
      * ```
      */
     (text: string, dialect?: SectionDialect): Effect.Effect<SectionDocument, SectionParseError>
@@ -364,10 +366,8 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
     (dialect?: SectionDialect): (text: string) => Effect.Effect<SectionDocument, SectionParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("SectionDocument.parse")(
-      (text: string, dialect?: SectionDialect): Effect.Effect<SectionDocument, SectionParseError> =>
-        Effect.fromResult(SectionDocument.parseResult(text, dialect))
-    )
+    (text: string, dialect?: SectionDialect): Effect.Effect<SectionDocument, SectionParseError> =>
+      Effect.fromResult(SectionDocument.parseResult(text, dialect)).pipe(Effect.withSpan("SectionDocument.parse"))
   )
 
   /**

@@ -25,7 +25,7 @@ describe("SectionDocument schema properties", () => {
 it.effect.prop(
   "reconcile is idempotent and preserves every byte outside the declared span, including BOM",
   [Arbitrary.schema(S.String), Arbitrary.schema(S.String), Arbitrary.schema(S.String), Arbitrary.schema(Eol)],
-  Effect.fnUntraced(function* ([prefix, suffix, value, eol]) {
+  Effect.fnUntraced(function* ([prefix, suffix, value, eol]): Effect.fn.Return<void, unknown> {
     const safe = (text: string) => Str.replace(/\n/g, "\nuser:")(Str.replace(/\r/g, "")(text))
     const before = `\uFEFFuser:${safe(prefix)}${eol}${eol}`
     const after = `${eol}${eol}user:${safe(suffix)}`

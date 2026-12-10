@@ -45,25 +45,6 @@ export declare namespace ScanFailureReason {
   export type Encoded = "UnterminatedSection" | "OrphanedEnd" | "OverlappingSections" | "DuplicateSection"
 }
 
-const SyncCreated = S.TaggedStruct("Created", {
-  section: S.suspend(() => Section).pipe(S.annotateKey({ description: "The section added to the document." }))
-}).pipe($I.annotate("SyncCreated", { description: "The section added to the document." }))
-
-const SyncUpdated = S.TaggedStruct("Updated", {
-  before: S.suspend(() => Section).pipe(S.annotateKey({ description: "The previous section." })),
-  after: S.suspend(() => Section).pipe(S.annotateKey({ description: "The declared replacement." }))
-}).pipe($I.annotate("SyncUpdated", { description: "The section updated in the document." }))
-
-const SyncUnchanged = S.TaggedStruct("Unchanged", {
-  section: S.suspend(() => Section).pipe(
-    S.annotateKey({ description: "The section already matching the declaration." })
-  )
-}).pipe($I.annotate("SyncUnchanged", { description: "The section already matching the declaration." }))
-
-const syncConstructors = Data.taggedEnum<
-  typeof SyncCreated.Type | typeof SyncUpdated.Type | typeof SyncUnchanged.Type
->()
-
 /**
  * What a sync did to one declared section.
  *
@@ -83,16 +64,32 @@ const syncConstructors = Data.taggedEnum<
  *
  * @category models
  */
-export const SyncOutcome = S.Union([SyncCreated, SyncUpdated, SyncUnchanged]).pipe(
+export const SyncOutcome = S.Union([
+  S.TaggedStruct("Created", {
+    section: S.suspend(() => Section).pipe(S.annotateKey({ description: "The section added to the document." }))
+  }).pipe($I.annotate("SyncCreated", { description: "The section added to the document." })),
+  S.TaggedStruct("Updated", {
+    before: S.suspend(() => Section).pipe(S.annotateKey({ description: "The previous section." })),
+    after: S.suspend(() => Section).pipe(S.annotateKey({ description: "The declared replacement." }))
+  }).pipe($I.annotate("SyncUpdated", { description: "The section updated in the document." })),
+  S.TaggedStruct("Unchanged", {
+    section: S.suspend(() => Section).pipe(
+      S.annotateKey({ description: "The section already matching the declaration." })
+    )
+  }).pipe($I.annotate("SyncUnchanged", { description: "The section already matching the declaration." }))
+]).pipe(
   S.toTaggedUnion("_tag"),
   $I.annotate("SyncOutcome", { description: "What a sync did to one declared section." }),
-  withStatics(() => ({
-    Created: syncConstructors.Created,
-    Updated: syncConstructors.Updated,
-    Unchanged: syncConstructors.Unchanged,
-    $is: syncConstructors.$is,
-    $match: syncConstructors.$match
-  }))
+  withStatics(() => {
+    const syncConstructors = Data.taggedEnum<SyncOutcome>()
+    return {
+      Created: syncConstructors.Created,
+      Updated: syncConstructors.Updated,
+      Unchanged: syncConstructors.Unchanged,
+      $is: syncConstructors.$is,
+      $match: syncConstructors.$match
+    }
+  })
 )
 
 export type SyncOutcome = typeof SyncOutcome.Type
@@ -108,25 +105,6 @@ export declare namespace SyncOutcome {
     | { readonly _tag: "Updated"; readonly before: Section.Encoded; readonly after: Section.Encoded }
     | { readonly _tag: "Unchanged"; readonly section: Section.Encoded }
 }
-
-const CheckAbsent = S.TaggedStruct("Absent", {
-  id: S.suspend(() => SectionId).pipe(S.annotateKey({ description: "The absent section identity." }))
-}).pipe($I.annotate("CheckAbsent", { description: "The section is absent from the document." }))
-
-const CheckUpToDate = S.TaggedStruct("UpToDate", {
-  section: S.suspend(() => Section).pipe(
-    S.annotateKey({ description: "The section already matching the declaration." })
-  )
-}).pipe($I.annotate("CheckUpToDate", { description: "The section already matches the declaration." }))
-
-const CheckDrifted = S.TaggedStruct("Drifted", {
-  onDisk: S.suspend(() => Section).pipe(S.annotateKey({ description: "The current section in the document." })),
-  expected: S.suspend(() => Section).pipe(S.annotateKey({ description: "The expected declaration." }))
-}).pipe($I.annotate("CheckDrifted", { description: "The section on disk differs from the declaration." }))
-
-const checkConstructors = Data.taggedEnum<
-  typeof CheckAbsent.Type | typeof CheckUpToDate.Type | typeof CheckDrifted.Type
->()
 
 /**
  * What a check found without changing the document.
@@ -147,16 +125,32 @@ const checkConstructors = Data.taggedEnum<
  *
  * @category models
  */
-export const CheckOutcome = S.Union([CheckAbsent, CheckUpToDate, CheckDrifted]).pipe(
+export const CheckOutcome = S.Union([
+  S.TaggedStruct("Absent", {
+    id: S.suspend(() => SectionId).pipe(S.annotateKey({ description: "The absent section identity." }))
+  }).pipe($I.annotate("CheckAbsent", { description: "The section is absent from the document." })),
+  S.TaggedStruct("UpToDate", {
+    section: S.suspend(() => Section).pipe(
+      S.annotateKey({ description: "The section already matching the declaration." })
+    )
+  }).pipe($I.annotate("CheckUpToDate", { description: "The section already matches the declaration." })),
+  S.TaggedStruct("Drifted", {
+    onDisk: S.suspend(() => Section).pipe(S.annotateKey({ description: "The current section in the document." })),
+    expected: S.suspend(() => Section).pipe(S.annotateKey({ description: "The expected declaration." }))
+  }).pipe($I.annotate("CheckDrifted", { description: "The section on disk differs from the declaration." }))
+]).pipe(
   S.toTaggedUnion("_tag"),
   $I.annotate("CheckOutcome", { description: "What a check found without changing the document." }),
-  withStatics(() => ({
-    Absent: checkConstructors.Absent,
-    UpToDate: checkConstructors.UpToDate,
-    Drifted: checkConstructors.Drifted,
-    $is: checkConstructors.$is,
-    $match: checkConstructors.$match
-  }))
+  withStatics(() => {
+    const checkConstructors = Data.taggedEnum<CheckOutcome>()
+    return {
+      Absent: checkConstructors.Absent,
+      UpToDate: checkConstructors.UpToDate,
+      Drifted: checkConstructors.Drifted,
+      $is: checkConstructors.$is,
+      $match: checkConstructors.$match
+    }
+  })
 )
 
 export type CheckOutcome = typeof CheckOutcome.Type

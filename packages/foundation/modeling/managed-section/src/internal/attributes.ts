@@ -44,16 +44,16 @@ export const ATTRIBUTE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/
  *
  * @category models
  */
-export const AttributeName = S.String.check(
+export const AttributeName = S.String.pipe(
+  $I.annotate("AttributeName", {
+    description: "An attribute name accepted by the existing marker renderer grammar."
+  })
+).check(
   S.isPattern(ATTRIBUTE_NAME_PATTERN, {
     description:
       "An ASCII letter followed by ASCII letters, digits, underscores or hyphens, with JavaScript dollar-anchor semantics.",
     message:
       "Expected an attribute name starting with an ASCII letter, followed by ASCII letters, digits, underscores or hyphens"
-  })
-).pipe(
-  $I.annotate("AttributeName", {
-    description: "An attribute name accepted by the existing marker renderer grammar."
   })
 )
 
@@ -84,15 +84,15 @@ export declare namespace AttributeName {
  *
  * @category models
  */
-export const AttributeValue = S.String.check(
+export const AttributeValue = S.String.pipe(
+  $I.annotate("AttributeValue", {
+    description: "An attribute value that can be rendered verbatim inside double quotes."
+  })
+).check(
   S.isPattern(/^(?![\s\S]*["\r\n])/, {
     description:
       "Text rendered verbatim inside double quotes, excluding double quotes, carriage returns and line feeds.",
     message: "Expected an attribute value without double quotes, carriage returns or line feeds"
-  })
-).pipe(
-  $I.annotate("AttributeValue", {
-    description: "An attribute value that can be rendered verbatim inside double quotes."
   })
 )
 

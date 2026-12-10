@@ -244,6 +244,22 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
   }
 
   /**
+   * Decodes a comment style into a `Result`.
+   *
+   * **Example** (Decode a comment style)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { CommentStyle } from "@beep/managed-section/CommentStyle"
+   *
+   * Result.isSuccess(CommentStyle.decodeResult({ prefix: "#" })) // => true
+   * ```
+   *
+   * @category converting
+   */
+  static readonly decodeResult = S.decodeResult(CommentStyle)
+
+  /**
    * Comment out one line of text in this style.
    *
    * **Details**

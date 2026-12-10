@@ -10,6 +10,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -396,21 +397,21 @@ const closeOpenSection = (options: {
   readonly open: O.Option<MarkerHit>
   readonly hit: MarkerHit
   readonly firstSeenAt: MutableHashMap.MutableHashMap<string, number>
-  readonly sections: Array<PlacedSection>
-}): O.Option<ScanResult> => {
+}): Result.Result<PlacedSection, ScanResult> => {
   if (O.isNone(options.open) || !closesSameKeyAndStyle(options.open.value, options.hit)) {
-    return O.some(
+    return Result.fail(
       failedAt({ reason: "OrphanedEnd", line: lineAt(options.starts, options.hit.start), key: options.hit.key })
     )
   }
   const opened = options.open.value
   const identity = identityOf(opened.key, opened.style)
   if (MutableHashMap.has(options.firstSeenAt, identity)) {
-    return O.some(failedAt({ reason: "DuplicateSection", line: lineAt(options.starts, opened.start), key: opened.key }))
+    return Result.fail(
+      failedAt({ reason: "DuplicateSection", line: lineAt(options.starts, opened.start), key: opened.key })
+    )
   }
   MutableHashMap.set(options.firstSeenAt, identity, opened.start)
-  options.sections.push(placeSection({ text: options.text, starts: options.starts, open: opened, hit: options.hit }))
-  return O.none()
+  return Result.succeed(placeSection({ text: options.text, starts: options.starts, open: opened, hit: options.hit }))
 }
 
 /**
@@ -481,8 +482,9 @@ export const scan: {
       open = O.some(hit)
       continue
     }
-    const failure = closeOpenSection({ text, starts, open, hit, firstSeenAt, sections })
-    if (O.isSome(failure)) return failure.value
+    const placed = closeOpenSection({ text, starts, open, hit, firstSeenAt })
+    if (Result.isFailure(placed)) return placed.failure
+    sections.push(placed.success)
     open = O.none()
   }
 

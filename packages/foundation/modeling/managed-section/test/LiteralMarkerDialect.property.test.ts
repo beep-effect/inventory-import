@@ -82,8 +82,8 @@ describe("LiteralMarkerDialect construction", () => {
 
   it.effect(
     "is a SectionDialect whose spellings enter the wire form",
-    Effect.fnUntraced(function* () {
-      assertTrue(S.is(SectionDialect)(dialect))
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      assertTrue(SectionDialect.is(dialect))
       const encoded = yield* S.encodeEffect(LiteralMarkerDialect)(dialect)
       deepStrictEqual(encoded.markers, [
         { key: "status", begin: "BEGIN GENERATED: STATUS", end: "END GENERATED: STATUS" }
@@ -123,7 +123,7 @@ const styles = [
 it.effect.prop(
   "literal render/parse preserves content and reaches a fixed point",
   [Arbitrary.schema(SectionMarkers), Arbitrary.schema(S.String), Arbitrary.schema(Eol), Arbitrary.schema(StyleIndex)],
-  Effect.fnUntraced(function* ([markers, value, eol, index]) {
+  Effect.fnUntraced(function* ([markers, value, eol, index]): Effect.fn.Return<void, unknown> {
     const literalDialect = LiteralMarkerDialect.make({ phrase: "MANAGED SECTION", styles, markers: [markers] })
     const id = SectionId.make({ key: markers.key, commentStyle: styles[index] })
     const contentNoLineOfWhichCanFormAMarker = `data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}`
@@ -132,7 +132,7 @@ it.effect.prop(
     strictEqual(Str.split(eol)(rendered)[0], styles[index].comment(markers.begin))
     const parsed = yield* SectionDocument.parse(rendered, literalDialect)
     const recovered = yield* Effect.fromOption(parsed.read(id))
-    assertTrue(S.toEquivalence(Section)(recovered, section))
+    assertTrue(Section.equivalence(recovered, section))
     const repeated = yield* Effect.fromResult(parsed.reconcile([section]))
     strictEqual(repeated.text, rendered)
     assertFalse(repeated.changed)

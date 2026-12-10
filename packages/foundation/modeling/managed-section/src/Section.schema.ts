@@ -105,6 +105,22 @@ export class SectionId extends S.Class<SectionId, { readonly brand: unique symbo
   }
 ) {
   /**
+   * Decodes an unknown input into a `SectionId` `Result`.
+   *
+   * **Example** (Decode an unknown section identity)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { SectionId } from "@beep/managed-section/Section"
+   *
+   * Result.isFailure(SectionId.decodeUnknownResult({ key: "tool" })) // => true
+   * ```
+   *
+   * @category converting
+   */
+  static readonly decodeUnknownResult = S.decodeUnknownResult(SectionId)
+
+  /**
    * Pair this identity with the content a tool wants inside it.
    *
    * **Details**
@@ -217,6 +233,24 @@ export class Section extends S.Class<Section, { readonly brand: unique symbol }>
     description: "A managed section: an identity plus the content its owner wants between the markers."
   }
 ) {
+  /**
+   * Structural equivalence over two managed sections.
+   *
+   * **Example** (Compare two sections)
+   *
+   * ```ts
+   * import { CommentStyle } from "@beep/managed-section/CommentStyle"
+   * import { Section } from "@beep/managed-section/Section"
+   *
+   * const a = Section.make({ key: "tool", commentStyle: CommentStyle.hash, content: "echo" })
+   * const b = Section.make({ key: "tool", commentStyle: CommentStyle.hash, content: "echo" })
+   * Section.equivalence(a, b) // => true
+   * ```
+   *
+   * @category predicates
+   */
+  static readonly equivalence = S.toEquivalence(Section)
+
   /**
    * This section's identity, without its content.
    *
