@@ -4,7 +4,9 @@
  * @packageDocumentation
  */
 
+import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
+import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -269,15 +271,16 @@ export declare namespace JsonLdNodeIdentifier {
   export type Encoded = IRIReference.Encoded | JsonLdBlankNodeIdentifier.Encoded
 }
 
-class JsonLdReferenceDecoded extends S.Opaque<JsonLdReferenceDecoded, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("Reference", {
-    "@id": JsonLdNodeIdentifier.pipe(S.toType)
-  }).pipe(
-    $I.annotate("JsonLdReferenceDecoded", {
-      description: "Decoded JSON-LD node reference payload."
-    })
-  )
-) {}
+type JsonLdDecodedValue =
+  | { readonly _tag: "Reference"; readonly "@id": JsonLdNodeIdentifier }
+  | {
+      readonly _tag: "Literal"
+      readonly "@value": string | number | boolean
+      readonly "@type": O.Option<IRIReference>
+      readonly "@language": O.Option<string>
+    }
+
+const JsonLdDecoded = Data.taggedEnum<JsonLdDecodedValue>()
 
 /**
  * JSON-LD node reference value.
@@ -302,10 +305,12 @@ export class JsonLdReferenceValue extends S.Opaque<JsonLdReferenceValue, { reado
     "@id": JsonLdNodeIdentifier
   }).pipe(
     S.decodeTo(
-      JsonLdReferenceDecoded,
+      S.TaggedStruct("Reference", {
+        "@id": JsonLdNodeIdentifier.pipe(S.toType)
+      }),
       SchemaTransformation.transform({
         decode: (wire) =>
-          JsonLdReferenceDecoded.make({
+          JsonLdDecoded.Reference({
             "@id": wire["@id"]
           }),
         encode: (value) => ({
@@ -340,18 +345,6 @@ export declare namespace JsonLdReferenceValue {
   }
 }
 
-class JsonLdLiteralDecoded extends S.Opaque<JsonLdLiteralDecoded, { readonly brand: unique symbol }>()(
-  S.TaggedStruct("Literal", {
-    "@value": JsonLdScalar.pipe(S.toType),
-    "@type": IRIReference.pipe(S.toType, S.Option, S.withConstructorDefault(Effect.succeedNone)),
-    "@language": S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).pipe(
-    $I.annotate("JsonLdLiteralDecoded", {
-      description: "Decoded JSON-LD literal value payload."
-    })
-  )
-) {}
-
 /**
  * JSON-LD literal value object.
  *
@@ -378,10 +371,14 @@ export class JsonLdLiteralValue extends S.Opaque<JsonLdLiteralValue, { readonly 
     "@language": S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
     S.decodeTo(
-      JsonLdLiteralDecoded,
+      S.TaggedStruct("Literal", {
+        "@value": JsonLdScalar.pipe(S.toType),
+        "@type": IRIReference.pipe(S.toType, S.Option, S.withConstructorDefault(Effect.succeedNone)),
+        "@language": S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
+      }),
       SchemaTransformation.transform({
         decode: (wire) =>
-          JsonLdLiteralDecoded.make({
+          JsonLdDecoded.Literal({
             "@value": wire["@value"],
             "@type": wire["@type"],
             "@language": wire["@language"]

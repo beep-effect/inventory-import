@@ -167,8 +167,9 @@ const LiteralFromJson = S.fromJsonString(Literal).pipe(
 )
 
 describe("@beep/rdf URI schemas and helpers", () => {
-  it.effect("publishes a canonical arbitrary for URI values", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "publishes a canonical arbitrary for URI values",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError> {
       const sampleEffect2 = yield* Arbitrary.sampleEffect(Arbitrary.schema(URI), { count: 20, seed: 0x5eed })
       pipe(A.every(sampleEffect2, S.is(URI)), assertTrue)
     })
