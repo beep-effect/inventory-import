@@ -39,7 +39,7 @@ const sourceEventFields = {
  * The thirteen CST visitor events as one tagged union, each case built with `CstVisitorEvent.cases.<Case>.make`
  * and told apart with `CstVisitorEvent.guards`.
  *
- * @category schemas
+ * @category models
  */
 export const CstVisitorEvent = S.TaggedUnion({
   CstDocumentStartEvent: eventFields,

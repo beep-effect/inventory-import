@@ -154,7 +154,7 @@ const chompBlockValue: {
  * scanner.scan() // => "Scalar"
  * ```
  *
- * @category type-level
+ * @category models
  */
 export interface YamlScanner {
   /**

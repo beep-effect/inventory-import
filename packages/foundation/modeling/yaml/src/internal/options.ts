@@ -34,7 +34,7 @@ type OptionsBag<A> = { readonly [K in keyof A]?: A[K] | undefined }
  * options.maxAliasCount // => 10
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class ParseOptionsInput extends S.Opaque<ParseOptionsInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -143,7 +143,7 @@ export declare namespace ParseOptionsInput {
  * options.lineWidth // => 80
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class StringifyOptionsInput extends S.Opaque<StringifyOptionsInput, { readonly brand: unique symbol }>()(
   S.Struct({

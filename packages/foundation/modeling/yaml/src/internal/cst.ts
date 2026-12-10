@@ -100,7 +100,7 @@ const cstNodeFields = {
  * CstNode.is(CstNode.make({ type: "Document", source: "", offset: 0, length: 0, children: [] })) // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class CstNode extends S.Class<CstNode, { readonly brand: unique symbol }>($I.id("CstNode"))(
   {
