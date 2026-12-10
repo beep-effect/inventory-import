@@ -161,6 +161,22 @@ const arrivals = Effect.fnUntraced(function* ({
   return A.fromIterable(found)
 })
 
+/** Where a notice's claim is kept: one key per writer, harness and the receipt or enrollment that began the quiet. */
+const noticeKey = (notice: QuietNotice): string => {
+  const since = DateTime.formatIso(notice.since)
+  const harness = harnessNames[notice.harness]
+  return `notices/${notice.person}/${notice.machine}/${harness}/${notice.hasReceipt ? "receipt" : "enrollment"}-${since}`
+}
+
+/** Whether an earlier claim still holds the notice: it was sent, or its lease has not run out. */
+const claimHeld = ({ prior, now }: { readonly prior: O.Option<R2Object>; readonly now: DateTime.Utc }): boolean =>
+  O.isSome(prior) &&
+  (O.isSome(O.fromUndefinedOr(prior.value.customMetadata?.sentAt)) ||
+    DateTime.isGreaterThan(
+      DateTime.fromDateUnsafe(prior.value.uploaded),
+      DateTime.subtractDuration(now, claimLifetime)
+    ))
+
 // A conditional claim per `QuietNotice` suppresses repeats until a different receipt starts another quiet period.
 // An interrupted send leaves a short lease; the next daily check retries it.
 const notify = Effect.fnUntraced(function* ({
@@ -177,19 +193,11 @@ const notify = Effect.fnUntraced(function* ({
   const since = DateTime.formatIso(notice.since)
   const harness = harnessNames[notice.harness]
   const last = notice.hasReceipt ? `Last receipt: ${since}.` : `No receipt since enrollment at ${since}.`
-  const key = `notices/${notice.person}/${notice.machine}/${harness}/${notice.hasReceipt ? "receipt" : "enrollment"}-${since}`
+  const key = noticeKey(notice)
   const bucket = env.EVIDENCE
   const prior = yield* Effect.tryPromise({ try: () => bucket.head(key), catch: failed }).pipe(Effect.map(O.fromNullOr))
   const now = yield* DateTime.now
-  if (
-    O.isSome(prior) &&
-    (O.isSome(O.fromUndefinedOr(prior.value.customMetadata?.sentAt)) ||
-      DateTime.isGreaterThan(
-        DateTime.fromDateUnsafe(prior.value.uploaded),
-        DateTime.subtractDuration(now, claimLifetime)
-      ))
-  )
-    return
+  if (claimHeld({ prior, now })) return
   const claim = yield* Effect.tryPromise({
     try: () =>
       bucket.put(key, DateTime.formatIso(now), {
