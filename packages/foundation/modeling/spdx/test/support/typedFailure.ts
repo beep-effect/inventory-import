@@ -6,8 +6,8 @@ import type { InvalidSpdxExpressionError } from "@beep/spdx/License"
 type Failure = Cause.Cause<InvalidSpdxExpressionError>
 
 export const typedFailurePreservingTraceAnnotations: {
-  (error: InvalidSpdxExpressionError): (cause: Failure) => Failure
-  (cause: Failure, error: InvalidSpdxExpressionError): Failure
-} = dual(2, (cause: Failure, error: InvalidSpdxExpressionError): Failure =>
-  error.pipe(Cause.fail, Cause.annotate(Cause.annotations(cause)))
+  (failure: InvalidSpdxExpressionError): (cause: Failure) => Failure
+  (cause: Failure, failure: InvalidSpdxExpressionError): Failure
+} = dual(2, (cause: Failure, failure: InvalidSpdxExpressionError): Failure =>
+  failure.pipe(Cause.fail, Cause.annotate(Cause.annotations(cause)))
 )

@@ -40,30 +40,6 @@ const serializeCanonical: (node: InstanceOrEncodedNode) => string = Match.type<I
   })
 )
 
-class SpdxNodeBase extends S.Class<SpdxNodeBase, { readonly brand: unique symbol }>($I.id("SpdxNodeBase"))(
-  {},
-  {
-    description: "Shared base for SPDX expression AST nodes."
-  }
-) {
-  /**
-   * The canonical string form of the SPDX expression node.
-   *
-   * **Example** (Serialize a license expression node)
-   *
-   * ```ts
-   * import { LicenseNode } from "@beep/spdx/SpdxExpression"
-   *
-   * LicenseNode.make({ id: "GPL-2.0", plus: true }).toString() // => "GPL-2.0+"
-   * ```
-   *
-   * @category formatting
-   */
-  override toString(this: SpdxExpression): string {
-    return serializeCanonical(this)
-  }
-}
-
 /**
  * A simple-license leaf of an SPDX expression: a license identifier with the trailing `+` ("or later") marker. This is the expression-level license node, distinct from the catalog License class, which validates and resolves an identifier but does not model the `+` operator.
  *
@@ -78,9 +54,8 @@ class SpdxNodeBase extends S.Class<SpdxNodeBase, { readonly brand: unique symbol
  *
  * @category models
  */
-export class LicenseNode extends SpdxNodeBase.extend<
+export class LicenseNode extends S.Class<
   LicenseNode,
-  {},
   {
     readonly brand: unique symbol
   }
@@ -95,7 +70,25 @@ export class LicenseNode extends SpdxNodeBase.extend<
     description:
       'A simple-license leaf of an SPDX expression: a license identifier with the trailing `+` ("or later") marker. This is the expression-level license node, distinct from the catalog License class, which validates and resolves an identifier but does not model the `+` operator.'
   }
-) {}
+) {
+  /**
+   * The canonical string form: the id, suffixed with `+` when `plus` is set.
+   *
+   * **Example** (Serialize a LicenseNode expression)
+   *
+   * ```ts
+   * import { LicenseNode } from "@beep/spdx/SpdxExpression";
+   *
+   * const node = LicenseNode.make({ id: "GPL-2.0", plus: true });
+   * node.toString() // => "GPL-2.0+"
+   * ```
+   *
+   * @category formatting
+   */
+  override toString(): string {
+    return serializeCanonical(this)
+  }
+}
 
 export declare namespace LicenseNode {
   /**
@@ -124,9 +117,8 @@ export declare namespace LicenseNode {
  *
  * @category models
  */
-export class LicenseRefNode extends SpdxNodeBase.extend<
+export class LicenseRefNode extends S.Class<
   LicenseRefNode,
-  {},
   {
     readonly brand: unique symbol
   }
@@ -145,7 +137,25 @@ export class LicenseRefNode extends SpdxNodeBase.extend<
     description:
       "A `LicenseRef`/`DocumentRef` reference leaf. The `LicenseRef-`/`DocumentRef-` prefixes and the `:` separator are structural and are not stored; only the bare idstrings are kept, so the node round-trips to canonical form without duplicating the grammar."
   }
-) {}
+) {
+  /**
+   * The canonical string form, re-attaching the `DocumentRef-…:` prefix when present.
+   *
+   * **Example** (Serialize a LicenseRefNode expression)
+   *
+   * ```ts
+   * import { LicenseRefNode } from "@beep/spdx/SpdxExpression";
+   *
+   * const node = LicenseRefNode.make({ documentRef: "acme", ref: "custom" });
+   * node.toString() // => "DocumentRef-acme:LicenseRef-custom"
+   * ```
+   *
+   * @category formatting
+   */
+  override toString(): string {
+    return serializeCanonical(this)
+  }
+}
 
 export declare namespace LicenseRefNode {
   /**
@@ -161,10 +171,10 @@ export declare namespace LicenseRefNode {
 }
 
 const SimpleLicenseNode = S.Union([LicenseNode, LicenseRefNode]).pipe(
+  S.toTaggedUnion("_tag"),
   $I.annotate("SimpleLicenseNode", {
     description: "A simple license leaf or license reference to which a WITH exception may bind."
-  }),
-  S.toTaggedUnion("_tag")
+  })
 )
 
 /**
@@ -184,9 +194,8 @@ const SimpleLicenseNode = S.Union([LicenseNode, LicenseRefNode]).pipe(
  *
  * @category models
  */
-export class WithExceptionNode extends SpdxNodeBase.extend<
+export class WithExceptionNode extends S.Class<
   WithExceptionNode,
-  {},
   {
     readonly brand: unique symbol
   }
@@ -212,6 +221,27 @@ export class WithExceptionNode extends SpdxNodeBase.extend<
   }
 ) {
   static readonly is = S.is(this)
+
+  /**
+   * The canonical string form: the license, then `WITH`, then the exception id.
+   *
+   * **Example** (Serialize a WithExceptionNode expression)
+   *
+   * ```ts
+   * import { WithExceptionNode, LicenseNode } from "@beep/spdx/SpdxExpression";
+   *
+   * const node = WithExceptionNode.make({
+   *   license: LicenseNode.make({ id: "GPL-2.0", plus: false }),
+   *   exception: "Bison-exception-2.2",
+   * });
+   * node.toString() // => "GPL-2.0 WITH Bison-exception-2.2"
+   * ```
+   *
+   * @category formatting
+   */
+  override toString(): string {
+    return serializeCanonical(this)
+  }
 }
 export declare namespace WithExceptionNode {
   /**
@@ -249,16 +279,36 @@ const binaryOperands = {
  *
  * @category models
  */
-export class AndNode extends SpdxNodeBase.extend<
+export class AndNode extends S.Class<
   AndNode,
-  {},
   {
     readonly brand: unique symbol
   }
 >($I.id("AndNode"))(S.TaggedStruct("And", binaryOperands).fields, {
   description:
     "The conjunction (`AND`) of two sub-expressions. Recursive: its children are any (SpdxExpression:type), expressed via `Schema.suspend`."
-}) {}
+}) {
+  /**
+   * The canonical, fully-parenthesized string form `(left AND right)`.
+   *
+   * **Example** (Serialize a AndNode expression)
+   *
+   * ```ts
+   * import { AndNode, LicenseNode } from "@beep/spdx/SpdxExpression";
+   *
+   * const node = AndNode.make({
+   *   left: LicenseNode.make({ id: "MIT", plus: false }),
+   *   right: LicenseNode.make({ id: "Apache-2.0", plus: false }),
+   * });
+   * node.toString() // => "(MIT AND Apache-2.0)"
+   * ```
+   *
+   * @category formatting
+   */
+  override toString(): string {
+    return serializeCanonical(this)
+  }
+}
 export declare namespace AndNode {
   /**
    * `AndNode` as it is encoded.
@@ -289,16 +339,36 @@ export declare namespace AndNode {
  *
  * @category models
  */
-export class OrNode extends SpdxNodeBase.extend<
+export class OrNode extends S.Class<
   OrNode,
-  {},
   {
     readonly brand: unique symbol
   }
 >($I.id("OrNode"))(S.TaggedStruct("Or", binaryOperands).fields, {
   description:
     "The disjunction (`OR`) of two sub-expressions. Recursive: its children are any (SpdxExpression:type), expressed via `Schema.suspend`."
-}) {}
+}) {
+  /**
+   * The canonical, fully-parenthesized string form `(left OR right)`.
+   *
+   * **Example** (Serialize a OrNode expression)
+   *
+   * ```ts
+   * import { OrNode, LicenseNode } from "@beep/spdx/SpdxExpression";
+   *
+   * const node = OrNode.make({
+   *   left: LicenseNode.make({ id: "MIT", plus: false }),
+   *   right: LicenseNode.make({ id: "Apache-2.0", plus: false }),
+   * });
+   * node.toString() // => "(MIT OR Apache-2.0)"
+   * ```
+   *
+   * @category formatting
+   */
+  override toString(): string {
+    return serializeCanonical(this)
+  }
+}
 export declare namespace OrNode {
   /**
    * `OrNode` as it is encoded.
@@ -315,11 +385,11 @@ export declare namespace OrNode {
 export type SpdxExpression = LicenseNode | LicenseRefNode | WithExceptionNode | AndNode | OrNode
 
 const SpdxExpressionUnion = S.Union([LicenseNode, LicenseRefNode, WithExceptionNode, AndNode, OrNode]).pipe(
+  S.toTaggedUnion("_tag"),
   $I.annotate("SpdxExpressionUnion", {
     description:
       "The recursive SPDX expression AST: decoded schema-class license, reference, exception, conjunction and disjunction nodes, encoded as structurally equivalent tagged POJOs. Direct AST decoding has no string-parser depth cap. The union is declared after its member classes; AndNode and OrNode defer access through S.suspend so their static initializers never read the union before it is initialized."
-  }),
-  S.toTaggedUnion("_tag")
+  })
 )
 
 function materializeSimple(raw: RawSimpleLicense): LicenseNode | LicenseRefNode {

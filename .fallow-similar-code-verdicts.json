@@ -18009,6 +18009,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "SPDX roundTrips registers an it.effect.prop test suite over a schema, while JSONL roundTrip returns an Effect for one value; different contracts in two separate modeling packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:85b333cb50c144c465555d161f4c7e2fb02bc2f654ca51c8df2edc24ea05337b",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "SPDX AST node classes (LicenseNode, LicenseRefNode, WithExceptionNode, AndNode, OrNode) are distinct S.Class subclasses whose generated schema superclasses define their own toString(), so each leaf overrides toString() to delegate to serializeCanonical(this); one verdict covers their shared review key."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7ec5fda07993e17c8d5b4279679ea2a56601bb1a16538520f3ccb72b27d6791c",
+      "review_key": "similar-code:review:v1:f93284562f56f5e3d3cf9b00ec547c3ee5f8a5e515f8ffcace02e3021ebe743b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "Test-only uniform arbitrary choice helpers in two separate modeling packages (@beep/jsonl and @beep/spdx); package test files cannot import across package boundaries without adding cross-package runtime exports."
     }
   ]
 }

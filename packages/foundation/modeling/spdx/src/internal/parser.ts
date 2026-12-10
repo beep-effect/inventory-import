@@ -55,8 +55,8 @@ declare namespace RawLicenseRef {
 }
 
 const RawSimpleLicense = S.Union([RawLicense, RawLicenseRef]).pipe(
-  $I.annotate("RawSimpleLicense", { description: "A simple SPDX expression to which a WITH clause may bind." }),
-  S.toTaggedUnion("kind")
+  S.toTaggedUnion("kind"),
+  $I.annotate("RawSimpleLicense", { description: "A simple SPDX expression to which a WITH clause may bind." })
 )
 
 class RawWith extends S.Opaque<RawWith, { readonly brand: unique symbol }>()(
@@ -74,7 +74,9 @@ declare namespace RawWith {
   }
 }
 
-const rawExpressionRef = S.suspend((): S.Codec<RawExpression, RawExpression.Encoded> => RawExpression)
+type RawExpressionNode = RawLicense | RawLicenseRef | RawWith | RawAnd | RawOr
+
+const rawExpressionRef = S.suspend((): S.Codec<RawExpressionNode, RawExpression.Encoded> => RawExpression)
 const rawBinaryOperands = {
   left: rawExpressionRef.pipe(S.annotateKey({ description: "The left expression operand." })),
   right: rawExpressionRef.pipe(S.annotateKey({ description: "The right expression operand." }))
@@ -129,8 +131,8 @@ declare namespace RawOr {
  * @category models
  */
 export const RawExpression = S.Union([RawLicense, RawLicenseRef, RawWith, RawAnd, RawOr]).pipe(
-  $I.annotate("RawExpression", { description: "The recursive plain-object expression tree emitted by the parser." }),
   S.toTaggedUnion("kind"),
+  $I.annotate("RawExpression", { description: "The recursive plain-object expression tree emitted by the parser." }),
   withStatics((schema) => ({
     is: S.is(schema),
     decodeEffect: S.decodeEffect(schema)
@@ -179,7 +181,7 @@ export const MAX_NESTING_DEPTH = 256
  */
 export type RawSimpleLicense = RawLicense | RawLicenseRef
 
-export type RawExpression = RawLicense | RawLicenseRef | RawWith | RawAnd | RawOr
+export type RawExpression = typeof RawExpression.Type
 
 export declare namespace RawExpression {
   /**
@@ -301,26 +303,28 @@ function parseOrUndefined(input: string): RawExpression | undefined {
 
   const peek = (): Token | undefined => (pos < tokens.length ? tokens[pos] : undefined)
 
-  function parseOr(depth: number): RawExpression | undefined {
-    if (depth >= MAX_NESTING_DEPTH) return undefined
-    const left = parseAnd(depth + 1)
+  const parseBinary = (step: {
+    readonly depth: number
+    readonly operator: TokenType
+    readonly operand: (depth: number) => RawExpression | undefined
+    readonly build: (pair: { readonly left: RawExpression; readonly right: RawExpression }) => RawExpression
+  }): RawExpression | undefined => {
+    if (step.depth >= MAX_NESTING_DEPTH) return undefined
+    const left = step.operand(step.depth + 1)
     if (P.isUndefined(left)) return undefined
-    if (peek()?.type !== TOKEN_OR) return left
+    if (peek()?.type !== step.operator) return left
     pos++
-    const right = parseOr(depth + 1)
+    const right = parseBinary({ ...step, depth: step.depth + 1 })
     if (P.isUndefined(right)) return undefined
-    return RawOr.make({ left, right })
+    return step.build({ left, right })
+  }
+
+  function parseOr(depth: number): RawExpression | undefined {
+    return parseBinary({ depth, operator: TOKEN_OR, operand: parseAnd, build: RawOr.make })
   }
 
   function parseAnd(depth: number): RawExpression | undefined {
-    if (depth >= MAX_NESTING_DEPTH) return undefined
-    const left = parseAtom(depth + 1)
-    if (P.isUndefined(left)) return undefined
-    if (peek()?.type !== TOKEN_AND) return left
-    pos++
-    const right = parseAnd(depth + 1)
-    if (P.isUndefined(right)) return undefined
-    return RawAnd.make({ left, right })
+    return parseBinary({ depth, operator: TOKEN_AND, operand: parseAtom, build: RawAnd.make })
   }
 
   function parseAtom(depth: number): RawExpression | undefined {
