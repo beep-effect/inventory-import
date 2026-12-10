@@ -51,8 +51,9 @@ export const roundTripsWith = <T, E>(params: {
  * @category combinators
  */
 export const roundTrips: {
-  <T, E>(schema: S.Codec<T, E>): (name: string) => void
   <T, E>(name: string, schema: S.Codec<T, E>): void
+  <T, E>(schema: S.Codec<T, E>): (name: string) => void
 } = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
-  roundTripsWith({ name, schema, generation: schema })
+  const options = { name, schema, generation: schema }
+  roundTripsWith(options)
 })
