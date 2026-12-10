@@ -879,6 +879,70 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     />
   )
 
+  const phone = (
+    <PhoneFrame
+      heading={heading}
+      loading={loading}
+      failure={failureNode}
+      columns={columnsMenu}
+      actions={panels.buttons}
+      filters={filterGroup}
+    >
+      <PhoneQueue undo={undoButton} loading={loading} caption={caption} empty={empty} cellEditor={cellEditor} />
+      <PhoneFooter waits={waits} finished={finished} tally={tally} said={said} action={importButtonNode} />
+    </PhoneFrame>
+  )
+
+  const toolbar = (
+    <ReviewToolbar
+      wide={Layout.is.Wide(layout)}
+      loading={loading}
+      readOnly={readOnly}
+      search={<RegionSearch wide={Layout.is.Wide(layout)} noun={noun} search={search} onSearch={searchRows} />}
+      views={filterGroup}
+      history={undoButton}
+      tableOptions={
+        <>
+          {columnsMenu}
+          <ReviewTableOptionsFacets region={region} table={table} />
+        </>
+      }
+      density={<ReviewTableOptionsDensity />}
+      download={download}
+      panels={panels.buttons}
+      importAction={importButtonNode}
+    />
+  )
+
+  const statusLine = (
+    <div className="flex min-h-8 flex-none items-center gap-3 border-t px-3 py-1 text-sm">
+      <p role="status" className="min-w-0 flex-1 text-muted-foreground tabular-nums">
+        {tally}
+      </p>
+      <span role="status" className="sr-only">
+        {said}
+      </span>
+      <ReviewFiltersNextDecision
+        readOnly={readOnly}
+        loading={loading}
+        remaining={counts.needs}
+        filter={filter}
+        chooseFilter={chooseFilter}
+        next={() => step(false)}
+      />
+    </div>
+  )
+
+  const wide = (
+    <TableFrame heading={heading} loading={loading} failure={failureNode} summary={titleLine}>
+      {toolbar}
+      <TableWithWorkList items={work} active={activeKind} onPick={pickKind} mode={listMode}>
+        {tableNode}
+      </TableWithWorkList>
+      {statusLine}
+    </TableFrame>
+  )
+
   return (
     <section
       ref={region.attach}
@@ -886,59 +950,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       aria-labelledby={titleId}
       className="flex h-full min-h-0 flex-col"
     >
-      {narrow ? (
-        <PhoneFrame
-          heading={heading}
-          loading={loading}
-          failure={failureNode}
-          columns={columnsMenu}
-          actions={panels.buttons}
-          filters={filterGroup}
-        >
-          <PhoneQueue undo={undoButton} loading={loading} caption={caption} empty={empty} cellEditor={cellEditor} />
-          <PhoneFooter waits={waits} finished={finished} tally={tally} said={said} action={importButtonNode} />
-        </PhoneFrame>
-      ) : (
-        <TableFrame heading={heading} loading={loading} failure={failureNode} summary={titleLine}>
-          <ReviewToolbar
-            wide={Layout.is.Wide(layout)}
-            loading={loading}
-            readOnly={readOnly}
-            search={<RegionSearch wide={Layout.is.Wide(layout)} noun={noun} search={search} onSearch={searchRows} />}
-            views={filterGroup}
-            history={undoButton}
-            tableOptions={
-              <>
-                {columnsMenu}
-                <ReviewTableOptionsFacets region={region} table={table} />
-              </>
-            }
-            density={<ReviewTableOptionsDensity />}
-            download={download}
-            panels={panels.buttons}
-            importAction={importButtonNode}
-          />
-          <TableWithWorkList items={work} active={activeKind} onPick={pickKind} mode={listMode}>
-            {tableNode}
-          </TableWithWorkList>
-          <div className="flex min-h-8 flex-none items-center gap-3 border-t px-3 py-1 text-sm">
-            <p role="status" className="min-w-0 flex-1 text-muted-foreground tabular-nums">
-              {tally}
-            </p>
-            <span role="status" className="sr-only">
-              {said}
-            </span>
-            <ReviewFiltersNextDecision
-              readOnly={readOnly}
-              loading={loading}
-              remaining={counts.needs}
-              filter={filter}
-              chooseFilter={chooseFilter}
-              next={() => step(false)}
-            />
-          </div>
-        </TableFrame>
-      )}
+      {narrow ? phone : wide}
       {panels.sheets}
       {confirmStep}
     </section>
