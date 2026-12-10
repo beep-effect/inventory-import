@@ -552,6 +552,16 @@ const messagedOf = (record: string): O.Option<MessagedCommit.Encoded> => {
 export const messagedFormat =
   "--format=%x1e%H%x1f%B%x1f%(trailers:key=Change-Class,valueonly,separator=%x2C)%x1f%(trailers:key=Advances,valueonly,separator=%x2C)%x1f"
 
+/** Encodes one `-z` log record: unit-separated fields followed by NUL-terminated unquoted paths. */
+const encodeZRecord = (input: {
+  readonly fields: ReadonlyArray<string>
+  readonly paths: ReadonlyArray<string>
+}): string =>
+  `${separator}${A.join(input.fields, fieldSeparator)}${fieldSeparator}${pathEnd}\n${A.join(
+    A.map(input.paths, (path) => `${path}${pathEnd}`),
+    ""
+  )}`
+
 /**
  * The commits of a log, each with its message, its trailers and the paths it changed
  *
@@ -566,16 +576,11 @@ export const MessagedCommits = S.String.pipe(
     decode: SchemaGetter.transform((text: string) => A.getSomes(A.map(Str.split(separator)(text), messagedOf))),
     encode: SchemaGetter.transform((commits: ReadonlyArray<MessagedCommit.Encoded>) =>
       A.join(
-        A.map(
-          commits,
-          ({ commit, message, changeClass, advances, paths }) =>
-            `${separator}${A.join(
-              [commit, message, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
-              fieldSeparator
-            )}${fieldSeparator}${pathEnd}\n${A.join(
-              A.map(paths, (path) => `${path}${pathEnd}`),
-              ""
-            )}`
+        A.map(commits, ({ commit, message, changeClass, advances, paths }) =>
+          encodeZRecord({
+            fields: [commit, message, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
+            paths
+          })
         ),
         ""
       )
@@ -734,16 +739,11 @@ export const RecordedCommits = S.String.pipe(
     decode: SchemaGetter.transform((text: string) => A.getSomes(A.map(Str.split(separator)(text), recordedOf))),
     encode: SchemaGetter.transform((commits: ReadonlyArray<RecordedCommit.Encoded>) =>
       A.join(
-        A.map(
-          commits,
-          ({ commit, day, subject, changeClass, advances, paths }) =>
-            `${separator}${A.join(
-              [commit, day, subject, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
-              fieldSeparator
-            )}${fieldSeparator}${pathEnd}\n${A.join(
-              A.map(paths, (path) => `${path}${pathEnd}`),
-              ""
-            )}`
+        A.map(commits, ({ commit, day, subject, changeClass, advances, paths }) =>
+          encodeZRecord({
+            fields: [commit, day, subject, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
+            paths
+          })
         ),
         ""
       )
