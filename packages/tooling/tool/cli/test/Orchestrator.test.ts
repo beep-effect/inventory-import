@@ -16,14 +16,26 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { StaleTip } from "../src/commands/Orchestrator/Role.errors.ts"
-import { claim, isLapsed, lapsesAt, release, renew, whoHolds } from "../src/commands/Orchestrator/Role.rules.ts"
+import {
+  claim,
+  handover,
+  isLapsed,
+  lapsesAt,
+  mergeLeave,
+  ownsPull,
+  release,
+  renew,
+  successor,
+  whoHolds
+} from "../src/commands/Orchestrator/Role.rules.ts"
 import { RoleFinding, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
-import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import { Footer, Session, SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
 import { inTree } from "./support/tree.ts"
 
 const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
@@ -120,6 +132,49 @@ describe("orchestrator role", () => {
   })
 
   it.effect(
+    "on the clock, the lease holds for 59 minutes without a renewal and lapses at 60",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* start.pipe(DateTime.toEpochMillis, TestClock.setTime)
+      const claimedAt = yield* DateTime.now
+      const record = won(claim({ current: O.none(), me: first, now: claimedAt }))
+      yield* TestClock.adjust("59 minutes")
+      const before = yield* DateTime.now
+      expect(
+        RoleFinding.guards.HeldByAnother(refusal(claim({ current: O.some(record), me: second, now: before })))
+      ).toBe(true)
+      yield* TestClock.adjust("1 minute")
+      const after = yield* DateTime.now
+      expect(RoleFinding.guards.Lapsed(whoHolds(O.some(record), after))).toBe(true)
+      expect(won(claim({ current: O.some(record), me: second, now: after })).generation).toBe(2)
+    })
+  )
+
+  it("a handover writes the successor as the next generation, and fences the one who handed over", () => {
+    const record = won(claim({ current: O.none(), me: first, now: start }))
+    const named = successor({ thread: "thread-b", machine: "tbk-worker" })
+    const later = at("2026-12-10T06:20:00Z")
+    const handed = won(handover({ current: O.some(record), me: first, now: later, to: named }))
+    expect(handed.generation).toBe(2)
+    expect(handed.taken).toBe("HandedOver")
+    expect(handed.sweepMinutes).toBe(record.sweepMinutes)
+    expect(O.map(handed.predecessor, (was) => was.machine)).toStrictEqual(O.some("DankStation"))
+    expect(DateTime.formatIso(lapsesAt(handed))).toBe("2026-12-10T07:20:00.000Z")
+    expect(RoleFinding.guards.NotHolder(refusal(renew({ current: O.some(handed), me: first, now: later })))).toBe(true)
+    const taken = won(claim({ current: O.some(handed), me: second, now: at("2026-12-10T06:25:00Z") }))
+    expect(taken.generation).toBe(2)
+    expect(taken.holder.session.threadTitle).toStrictEqual(O.some("Thread thread-b"))
+    expect(DateTime.formatIso(lapsesAt(taken))).toBe("2026-12-10T07:25:00.000Z")
+  })
+
+  it("a session that does not hold the role cannot hand it over", () => {
+    const record = won(claim({ current: O.none(), me: first, now: start }))
+    const named = successor({ thread: "thread-c", machine: "dankserver" })
+    expect(
+      RoleFinding.guards.NotHolder(refusal(handover({ current: O.some(record), me: second, now: start, to: named })))
+    ).toBe(true)
+  })
+
+  it.effect(
     "the record round-trips through its JSON",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const record = won(claim({ current: O.none(), me: first, now: start }))
@@ -173,4 +228,78 @@ describe("orchestrator role store", () => {
       })
     )
   )
+})
+
+/** A pull request's footer that names one session, as the one that opened it. */
+const footerNaming = (owner: RoleHolder): Footer =>
+  Footer.make({
+    pr: O.some(12),
+    branch: O.some("orchestrate/step-9-fence"),
+    workspace: O.some("inventory-import"),
+    packets: [],
+    sessions: [
+      Session.make({
+        threadId: owner.session.threadId,
+        sessionId: owner.session.sessionId,
+        threadTitle: owner.session.threadTitle,
+        sessionName: owner.session.sessionName,
+        harness: owner.session.harness,
+        entrypoint: owner.session.entrypoint,
+        model: owner.session.model,
+        role: "Opened",
+        stampedAt: start
+      })
+    ]
+  })
+
+describe("the merge fence", () => {
+  it("the session a pull request's footer names owns it, and no other does", () => {
+    const footer = O.some(footerNaming(first))
+    expect(ownsPull({ footer, me: first.session })).toBe(true)
+    expect(ownsPull({ footer, me: second.session })).toBe(false)
+    expect(ownsPull({ footer: O.none(), me: first.session })).toBe(false)
+  })
+
+  it("the holder of the current generation may merge another session's pull request", () => {
+    const record = won(claim({ current: O.none(), me: second, now: start }))
+    const leave = mergeLeave({
+      number: 12,
+      footer: O.some(footerNaming(first)),
+      me: second.session,
+      current: O.some(record),
+      now: start
+    })
+    expect(Result.getOrThrow(leave)).toBe(1)
+  })
+
+  it("any other session is refused, naming the owner and the holder", () => {
+    const record = won(claim({ current: O.none(), me: first, now: start }))
+    const leave = mergeLeave({
+      number: 12,
+      footer: O.some(footerNaming(first)),
+      me: second.session,
+      current: O.some(record),
+      now: start
+    })
+    const said = leave.pipe(Result.flip, Result.getOrThrow)
+    expect(Str.includes("neither owns #12")(said)).toBe(true)
+    expect(Str.includes('its footer names "Thread thread-a" thread thread-a')(said)).toBe(true)
+    expect(Str.includes("generation 1 of the orchestrator role is held by")(said)).toBe(true)
+  })
+
+  it("an empty record and a lapsed holder give no leave", () => {
+    const empty = mergeLeave({ number: 12, footer: O.none(), me: second.session, current: O.none(), now: start })
+    expect(Str.includes("no session holds the orchestrator role")(empty.pipe(Result.flip, Result.getOrThrow))).toBe(
+      true
+    )
+    const record = won(claim({ current: O.none(), me: second, now: start }))
+    const lapsed = mergeLeave({
+      number: 12,
+      footer: O.none(),
+      me: second.session,
+      current: O.some(record),
+      now: at("2026-12-10T07:00:00Z")
+    })
+    expect(Str.includes("lease lapsed")(lapsed.pipe(Result.flip, Result.getOrThrow))).toBe(true)
+  })
 })
