@@ -306,7 +306,7 @@ export const ownsPull = (ask: { readonly footer: O.Option<Footer>; readonly me: 
 const stampWords = (me: SessionNamed): string =>
   O.match(idOf(me), {
     onNone: () =>
-      "This session has neither a T3 thread nor a harness session id, so no footer can name it; the holder merges it.",
+      "This session has neither a T3 thread nor a harness session id, so no footer can name it: a gate run in a systemd unit needs the session's `T3CODE_THREAD_ID` and `CLAUDE_CODE_SESSION_ID` (or `CODEX_THREAD_ID`) passed with `systemd-run -E`; otherwise the holder merges it.",
     onSome: () =>
       "A session that opened or pushed it without a stamp runs `bun run beep pr open` on its branch, which adds that session to the footer, then merges again."
   })
