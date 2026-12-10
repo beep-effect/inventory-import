@@ -16652,6 +16652,24 @@
       "rationale": "localRunOf builds one finished run's row from its tasks' facts: its task time and, when every path was kept, what its change could not fail. localRelevanceOf sums those rows into the window's totals and counts the unjudged runs apart. One makes a row, the other aggregates the rows."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:eaca88eaa277af018e376dcd83dfd36f2e867858b1c187e4a439c1d36a6cfb6c",
+      "review_key": "similar-code:review:v1:02e555ea7ceb2400d68d825c2f8097318189ea2279a295d4b13a5ddfbf67298c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "startedFor answers the started jobs (StartedJob) of the partitions a plan allocates; allocatedTo answers the partitions themselves that one matrix job holds. Both walk the allocated ids through the table; one maps each to its started job, the other keeps those of one matrix job, and a partition is in exactly one of the two."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ce42fa2115598ece575de2ad1175b73e2c79c69dd3d4001d0c38bf662b873e79",
+      "review_key": "similar-code:review:v1:f4a3970ca8c5eb626659f7d7cf2db59e7138f0f32216ec0c32947c942ca3b9f4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "jobsFor lists the matrix jobs a plan gives any work, by asking allocatedTo for each; allocatedTo lists one job's allocated partitions. The caller and the function it calls."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:49b082f568a6a9f4b2e3fc9c250ea5c2748545d511b5137df644be7e3cac4ff3",
       "review_key": "similar-code:review:v1:202a29d749adc788f874745237d03fdcd5f4cd9b8cb7f2783bc1419da886e485",
       "candidate_worthy": false,

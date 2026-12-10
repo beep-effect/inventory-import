@@ -865,3 +865,41 @@ export declare namespace QueryFilter {
     readonly type: O.Option<string>
   }
 }
+
+/**
+ * The rolled-up trailers of a commit range or two-parent merge: the union of change classes and Advances references
+ *
+ * @category models
+ */
+export class CommitRecord extends S.Class<CommitRecord, { readonly brand: unique symbol }>($I.id("CommitRecord"))(
+  {
+    classes: S.Array(ChangeClass).pipe(
+      S.annotateKey({ description: "Every change class across the range, in ChangeClass order" })
+    ),
+    advances: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Every distinct Advances trailer value across the range" })
+    )
+  },
+  {
+    description:
+      "The rolled-up trailers of a commit range or two-parent merge: the union of change classes and Advances references"
+  }
+) {
+  static readonly FromJson = S.fromJsonString(CommitRecord).pipe(
+    withStatics((schema) => ({
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
+}
+
+export declare namespace CommitRecord {
+  /**
+   * The encoded form of `CommitRecord`, written as JSON.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly classes: ReadonlyArray<ChangeClass.Encoded>
+    readonly advances: ReadonlyArray<string>
+  }
+}

@@ -16,7 +16,7 @@ writes what it measured in `history/<date>-<lane>.md` and links it from its stat
 | 2 | `beep commits check <range>` with commitlint's parser and the table tests | the check, run by hand | step 1 | done |
 | 3 | The check in CI, report-only on the commits a pull request adds; a week of reports written here | the evidence before it enforces | step 2 | doing |
 | 4 | `beep commits prepare` and lefthook's `prepare-commit-msg` | trailers nobody has to remember | step 2 | done |
-| 5 | The record: `pr open` rolls the trailers into the body; read whether the merge queue's commit keeps them | the merge commit as the record, or Benjamin's choice of another | step 4 | todo |
+| 5 | The record: `pr open` rolls the trailers into the body; read whether the merge queue's commit keeps them | the merge commit as the record, or Benjamin's choice of another | step 4 | done |
 | 6 | `beep commits query` as JSON lines, old history through the same table | the history for the knowledge base | step 1 | done |
 | 7 | The check enforces; `docs/commands.md` and `CLAUDE.md`'s commit rule; the closing note | the goal's proof | steps 3 to 6 | todo |
 
