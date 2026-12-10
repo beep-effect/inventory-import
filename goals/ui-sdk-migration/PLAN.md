@@ -28,14 +28,14 @@ integration branch after step 2, follows [LANE.md](LANE.md), commits and hands b
 | 10 | C1 consumers: `packages/catalog/web` | as LANE.md | 2 | done |
 | 11 | C2 consumers: `packages/access/web` | as LANE.md | 2 | done |
 | 12 | C3 consumers: `packages/review` | as LANE.md | 2 | done |
-| 13 | C4 consumers: `apps/inventory`, `packages/client`, `packages/foundation/ui-system/form`, `packages/tooling` | as LANE.md | 2 | doing |
+| 13 | C4 consumers: `apps/inventory`, `packages/client`, `packages/foundation/ui-system/form`, `packages/tooling` | as LANE.md | 2 | done |
 | 14 | C5 the kit's own pieces outside `components/` (`ui/src/*.component.tsx` and the rest that import a component) | as LANE.md | 2 | done |
 | 15 | L8 laws, tooling and config | as LANE.md | 2 | done |
 | 16 | L9 docs and agent kit | as LANE.md | 2 | done |
 | 17 | Integrate: merge steps 3 to 16 into the integration branch in table order with `git merge --no-ff`; a merge that leaves the check red says so in its message; fix to green in commits of the orchestrator's own | `bun run check` passes on a worker; the lane branches' heads named in a history file | 3–16 | doing |
 | 18 | LZ close: the libraries of SPEC objective 4 out of the catalog, the six `package.json` and `bun.lock`; the exports map's keys renamed and removed as the contract says; the kit's ledgers lowered; `docs/commands.md` regenerated with `bun run beep docs commands --write` | the two `rg` lines of the acceptance print nothing; `bun install --frozen-lockfile` passes | 17 | doing |
-| 19 | Prove: push the integration branch with `bun run beep push`, open the pull request with `bun run beep pr open`; CI green; ui-sdk's agent test on each screen; the QA pass by the `qa` agent on the preview into `docs/qa/QA.md`; the messy sample's five outcomes against `main`; ui-sdk's open issues re-read against the contract, each that touches us named in the body | every Acceptance box but the last two checked | 18 | todo |
-| 20 | Review and merge: review comments answered or fixed until none is unresolved; merged through `bun run beep pr merge <n> --wait --head <sha>` | the merge commit on `main` | 19 | todo |
+| 19 | Prove: push the integration branch with `bun run beep push`, open the pull request with `bun run beep pr open`; CI green; ui-sdk's agent test on each screen; the QA pass by the `qa` agent on the preview into `docs/qa/QA.md`; the messy sample's five outcomes against `main`; ui-sdk's open issues re-read against the contract, each that touches us named in the body | every Acceptance box but the last two checked | 18 | doing |
+| 20 | Review and merge: review comments answered or fixed until none is unresolved; merged through `bun run beep pr merge <n> --wait --head <sha>` | the merge commit on `main` | 19 | doing |
 | 21 | Close: SPEC `status: done`, Acceptance checked, the closing note below, in a Markdown-only pull request; worktrees removed | `bun run beep goals done ui-sdk-migration` prints complete | 20 | todo |
 
 ## Lanes
@@ -64,3 +64,5 @@ Each lane owns the files in its row and no other; two lanes never touch one file
 ## Log
 
 - 2026-12-09. Seeded from the brief, which Benjamin confirmed matches, with twelve decisions answered by dialog.
+- 2026-12-10. Close lane. Step 13 done on the code main holds. Steps 17, 18, 19 and 20 stay doing; step 21 stays todo.
+  [History](history/2026-12-10-close-lane.md).
