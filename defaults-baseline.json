@@ -29,7 +29,6 @@
     "apps/inventory/test/server/AddressLimit.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/stack/Stack.slow.test.ts": [1, 0, 0, 0],
     "apps/inventory/test/web/Shell/session.test.ts": [1, 0, 0, 0],
-    "apps/inventory/test/web/support/page.ts": [1, 0, 0, 0],
     "packages/access/host/src/internal/blankSetting.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/access/host/src/Auth.config.ts"]
@@ -43,7 +42,6 @@
       "held": [2, 0, 0, 0],
       "from": ["packages/access/web/src/Session.atoms.ts"]
     },
-    "packages/access/web/test/Session/Session.storedKeys.test.ts": [2, 0, 0, 0],
     "packages/catalog/contract/src/Import/Press.payload.ts": [1, 0, 0, 0],
     "packages/catalog/contract/src/Import/values/SavedDecisions.value.ts": [1, 0, 0, 0],
     "packages/catalog/contract/src/Staging/values/StagedCell.value.ts": [1, 0, 0, 0],
@@ -108,10 +106,6 @@
       "held": [4, 0, 0, 0],
       "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
     },
-    "packages/catalog/web/src/Items/ItemsPage.screen.tsx": {
-      "held": [1, 0, 0, 0],
-      "from": ["packages/catalog/web/src/ItemsPage.screen.tsx"]
-    },
     "packages/catalog/web/src/Match/MatchStep.screen.tsx": [1, 0, 0, 0],
     "packages/catalog/web/src/Notices/Notices.rules.ts": [3, 0, 0, 0],
     "packages/catalog/web/src/Reading/Reader.browser.ts": {
@@ -131,7 +125,6 @@
     "packages/catalog/web/src/Review/LiveReview.atoms.ts": [3, 0, 0, 0],
     "packages/catalog/web/src/Review/MatchNotices.atoms.ts": [1, 0, 0, 0],
     "packages/catalog/web/src/Upload/Upload.atoms.ts": [1, 0, 0, 0],
-    "packages/catalog/web/src/Upload/UploadStep.screen.tsx": [1, 0, 0, 0],
     "packages/catalog/web/test/Draft/DraftModel.test.ts": [2, 0, 0, 0],
     "packages/catalog/web/test/Match/ModelColumnMatch.test.ts": [1, 0, 0, 0],
     "packages/catalog/web/test/support/reviewModelFold.ts": [3, 0, 0, 0],
@@ -229,7 +222,6 @@
     "packages/review/src/Region/RegionTable.runtime.ts": [1, 0, 0, 0],
     "packages/review/src/Region/ReviewRegion.component.tsx": [2, 0, 0, 0],
     "packages/review/src/Region/ReviewRegion.runtime.ts": [5, 0, 0, 0],
-    "packages/review/src/Region/WorkList.component.tsx": [2, 0, 0, 0],
     "packages/review/src/Region/values/Problem.value.ts": {
       "held": [1, 0, 0, 0],
       "from": ["packages/review/src/ReviewRegion.schema.ts"]

@@ -75,8 +75,47 @@ export interface FrameColumn {
  * @category models
  */
 export interface DataTableLines extends BodyLines {
+  /** Draws one line of the table's body at `index`, with its `rowIndex` for a screen reader when windowed. */
   readonly draw: {
+    /**
+     * Data-last: the screen-reader `rowIndex` first, for a pipe from the line index.
+     *
+     * **Example** (Draw a line data-last)
+     *
+     * ```ts
+     * import { dual, pipe } from "effect/Function"
+     * import type { DataTableLines } from "@inventory/data-table/DataTable.component"
+     *
+     * const lines: DataTableLines = {
+     *   count: 1,
+     *   kindOf: () => "Item",
+     *   keyOf: () => "a",
+     *   openOf: () => false,
+     *   draw: dual(2, (index: number, _rowIndex: number | undefined) => String(index))
+     * }
+     * pipe(0, lines.draw(1)) // => "0"
+     * ```
+     */
     (rowIndex: number | undefined): (index: number) => React.ReactNode
+    /**
+     * Data-first: the line `index` and its screen-reader `rowIndex`.
+     *
+     * **Example** (Draw a line data-first)
+     *
+     * ```ts
+     * import { dual } from "effect/Function"
+     * import type { DataTableLines } from "@inventory/data-table/DataTable.component"
+     *
+     * const lines: DataTableLines = {
+     *   count: 1,
+     *   kindOf: () => "Item",
+     *   keyOf: () => "a",
+     *   openOf: () => false,
+     *   draw: dual(2, (index: number, _rowIndex: number | undefined) => String(index))
+     * }
+     * lines.draw(0, 1) // => "0"
+     * ```
+     */
     (index: number, rowIndex: number | undefined): React.ReactNode
   }
 }
@@ -334,7 +373,51 @@ export interface ColumnResize {
   readonly range: readonly [number, number]
   /** A drag begins at the pointer's `x`, in a frame `frame` pixels wide inside. */
   readonly onStart: {
+    /**
+     * Data-last: the frame's inner width first, for a pipe from the pointer's `x`.
+     *
+     * **Example** (Start a resize drag data-last)
+     *
+     * ```ts
+     * import { dual, pipe } from "effect/Function"
+     * import type { ColumnResize } from "@inventory/data-table/DataTable.component"
+     *
+     * const resize: ColumnResize = {
+     *   label: "Name",
+     *   width: 120,
+     *   range: [80, 320],
+     *   onStart: dual(2, (_x: number, _frame: number) => {}),
+     *   onMove: () => {},
+     *   onStep: () => {},
+     *   onEnd: () => {},
+     *   onReset: () => {}
+     * }
+     * pipe(40, resize.onStart(800))
+     * ```
+     */
     (frame: number): (x: number) => void
+    /**
+     * Data-first: the pointer's `x` and the frame's inner width.
+     *
+     * **Example** (Start a resize drag data-first)
+     *
+     * ```ts
+     * import { dual } from "effect/Function"
+     * import type { ColumnResize } from "@inventory/data-table/DataTable.component"
+     *
+     * const resize: ColumnResize = {
+     *   label: "Name",
+     *   width: 120,
+     *   range: [80, 320],
+     *   onStart: dual(2, (_x: number, _frame: number) => {}),
+     *   onMove: () => {},
+     *   onStep: () => {},
+     *   onEnd: () => {},
+     *   onReset: () => {}
+     * }
+     * resize.onStart(40, 800)
+     * ```
+     */
     (x: number, frame: number): void
   }
   readonly onMove: (x: number) => void
@@ -660,6 +743,8 @@ export interface DataTableGroupToggleProps {
   readonly count: string
   readonly open: boolean
   readonly onToggle: () => void
+  /** Whether Tab reaches the button directly (cards layout) instead of grid focus management. */
+  readonly tabbable?: boolean
 }
 
 /**
@@ -671,8 +756,7 @@ export const DataTableGroupToggle = (props: DataTableGroupToggleProps) => (
   <Button
     variant="ghost"
     size="row"
-    tabIndex={-1}
-    {...{ [gridMarks.target]: "" }}
+    {...(props.tabbable === true ? {} : { tabIndex: -1, [gridMarks.target]: "" })}
     aria-expanded={props.open}
     onClick={props.onToggle}
     // It may shrink, its value truncating, so the title column's subtotal beside it is never cut.

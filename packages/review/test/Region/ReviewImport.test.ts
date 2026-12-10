@@ -19,14 +19,13 @@ import {
 import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
-import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 const h = React.createElement
 const draw = (element: React.ReactElement) => {
   const registry = AtomRegistry.make()
   onTestFinished(() => registry.dispose())
   return ReactDOMServer.renderToStaticMarkup(
-    h(RegistryContext.Provider, { value: registry }, h(ReaderScope.Provider, null, h(TooltipProvider, null, element)))
+    h(RegistryContext.Provider, { value: registry }, h(ReaderScope.Provider, null, element))
   )
 }
 

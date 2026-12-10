@@ -31,6 +31,43 @@ const notDone = AuthStep.match({
 })
 
 /**
+ * The sentence an answer itself decides: too many attempts, a test account the menu could not sign in as, a code the
+ * app has a sentence for, or an address already in use; none when the status and the step decide.
+ */
+const sentenceOfAnswer = ({
+  refused,
+  step
+}: {
+  readonly refused: BetterAuthRefused
+  readonly step: AuthStep
+}): O.Option<string> => {
+  if (O.contains(refused.status, 429)) return O.some(tooManyAttempts)
+  // A test account the menu could not sign in as has its own sentence, whatever the code: the person typed nothing to
+  // check. With no answer at all, the connection is what to check.
+  if (AuthStep.is.SignInAs(step) && O.isSome(refused.status)) return O.some(signInAsRefused)
+  // A code the app has a sentence for; no code, or one it does not know, is said by the status, then by the step.
+  const known = O.flatMap(refused.code, (code) => R.get(byCode, code))
+  if (O.isSome(known)) return known
+  return O.contains(refused.sentence, "Email already in use") ? O.some(addressTaken) : O.none()
+}
+
+/** The sentence the status and the step decide: a session that ended, a closed sign-up, no answer, or not done. */
+const sentenceOfStatus = ({
+  refused,
+  step
+}: {
+  readonly refused: BetterAuthRefused
+  readonly step: AuthStep
+}): string => {
+  if (O.contains(refused.status, 401) && !AuthStep.is.SignIn(step) && !AuthStep.is.SignUp(step)) {
+    return "You are no longer signed in. Reload the page and sign in again."
+  }
+  if (O.contains(refused.status, 403) && AuthStep.is.SignUp(step)) return signUpClosed
+  if (O.isNone(refused.status)) return "The server could not be reached. Check the connection and try again."
+  return notDone(step)
+}
+
+/**
  * The person's sentence for a Better Auth refusal: too many attempts first, then a test account the menu could not
  * sign in as, then the sentence for its code, then a session that ended (outside the sign-in page), a closed sign-up, no answer at all, and last what did not happen.
  *
@@ -56,18 +93,7 @@ export const authSentence = ({
   readonly refused: BetterAuthRefused
   readonly step: AuthStep
 }): string => {
-  if (O.contains(refused.status, 429)) return tooManyAttempts
-  // A test account the menu could not sign in as has its own sentence, whatever the code: the person typed nothing to
-  // check. With no answer at all, the connection is what to check.
-  if (AuthStep.is.SignInAs(step) && O.isSome(refused.status)) return signInAsRefused
-  // A code the app has a sentence for; no code, or one it does not know, is said by the status, then by the step.
-  const known = O.flatMap(refused.code, (code) => R.get(byCode, code))
-  if (O.isSome(known)) return known.value
-  if (O.contains(refused.sentence, "Email already in use")) return addressTaken
-  if (O.contains(refused.status, 401) && !AuthStep.is.SignIn(step) && !AuthStep.is.SignUp(step)) {
-    return "You are no longer signed in. Reload the page and sign in again."
-  }
-  if (O.contains(refused.status, 403) && AuthStep.is.SignUp(step)) return signUpClosed
-  if (O.isNone(refused.status)) return "The server could not be reached. Check the connection and try again."
-  return notDone(step)
+  const answered = sentenceOfAnswer({ refused, step })
+  if (O.isSome(answered)) return answered.value
+  return sentenceOfStatus({ refused, step })
 }

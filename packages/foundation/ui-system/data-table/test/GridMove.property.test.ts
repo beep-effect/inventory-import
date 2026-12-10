@@ -216,6 +216,25 @@ class Span extends S.Opaque<Span, { readonly brand: unique symbol }>()(
   })
 ) {}
 
+/**
+ * Checks one axis of a reveal: a held axis never moves; any other lands the cell inside the room that shows rows, and
+ * moves nothing when the cell already shows there.
+ */
+const expectAxis = (axis: {
+  readonly held: boolean
+  readonly delta: number
+  readonly cell: { readonly start: number; readonly end: number }
+  readonly port: { readonly start: number; readonly end: number }
+}): void => {
+  const { held, delta, cell, port } = axis
+  if (held) {
+    expect(delta).toBe(0)
+    return
+  }
+  expect(cell.start - delta >= port.start && cell.end - delta <= port.end).toBe(true)
+  if (cell.start >= port.start && cell.end <= port.end) expect(delta).toBe(0)
+}
+
 describe("a cell scrolled into view", () => {
   it.prop(
     "lies inside the room that shows rows when it fits, moves nothing when it shows, and never moves a held axis",
@@ -234,22 +253,18 @@ describe("a cell scrolled into view", () => {
         bottom: portY.start + portY.length + 400
       })
       const delta = revealDelta({ cell, port, held: { x: heldX, y: heldY } })
-      const moved = {
-        left: cell.left - delta.x,
-        right: cell.right - delta.x,
-        top: cell.top - delta.y,
-        bottom: cell.bottom - delta.y
-      }
-      if (heldX) expect(delta.x).toBe(0)
-      else {
-        expect(moved.left >= port.left && moved.right <= port.right).toBe(true)
-        if (cell.left >= port.left && cell.right <= port.right) expect(delta.x).toBe(0)
-      }
-      if (heldY) expect(delta.y).toBe(0)
-      else {
-        expect(moved.top >= port.top && moved.bottom <= port.bottom).toBe(true)
-        if (cell.top >= port.top && cell.bottom <= port.bottom) expect(delta.y).toBe(0)
-      }
+      expectAxis({
+        held: heldX,
+        delta: delta.x,
+        cell: { start: cell.left, end: cell.right },
+        port: { start: port.left, end: port.right }
+      })
+      expectAxis({
+        held: heldY,
+        delta: delta.y,
+        cell: { start: cell.top, end: cell.bottom },
+        port: { start: port.top, end: port.bottom }
+      })
     },
     { arbitrary: { runs: 150 } }
   )

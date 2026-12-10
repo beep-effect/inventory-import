@@ -722,10 +722,9 @@ describe("static reference in the publication plan", () => {
         return yield* inTree(
           {
             "package.json": json({ name: "root", workspaces: [], scripts: { beep: "bun profile.ts" } }),
-            // `ci plan` prints the plan; `check profile`, which the hook still asks for the workflows outside the
-            // check, answers that nothing runs.
+            // `ci plan` prints the plan that every step of the hook reads.
             "plan.txt": plan,
-            "profile.ts": `console.log(process.argv.includes("plan") ? await Bun.file("plan.txt").text() : "run=false\\ndocuments=${documents}")`
+            "profile.ts": `console.log(await Bun.file("plan.txt").text())`
           },
           Effect.gen(function* () {
             const repo = yield* Repo

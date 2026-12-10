@@ -114,17 +114,19 @@ function GridRowValueAction(props: {
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="secondary"
-          size="xs"
-          className={props.className}
-          {...(props.isFirst ? { "data-first-action": "" } : {})}
-          onClick={props.onSelect}
-        >
-          <span className="truncate">{props.label}</span>
-          <span className="sr-only">{` ${props.forName}`}</span>
-        </Button>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="secondary"
+            size="xs"
+            className={props.className}
+            {...(props.isFirst ? { "data-first-action": "" } : {})}
+            onClick={props.onSelect}
+          />
+        }
+      >
+        <span className="truncate">{props.label}</span>
+        <span className="sr-only">{` ${props.forName}`}</span>
       </TooltipTrigger>
       <TooltipContent>{props.label}</TooltipContent>
     </Tooltip>
@@ -426,17 +428,19 @@ function usePrimaryAnswer({ props, name, problem }: AnswerContext): O.Option<Rea
         O.match({
           onSome: (only) => (
             <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="xs"
-                  className="min-w-32 shrink"
-                  {...firstAction}
-                  onClick={() => actions.edit(view.row.id, column, only.value)}
-                >
-                  <span className="truncate">{Choice.buttonText(only)}</span>
-                  <span className="sr-only">{` ${say(c.ForName.make({ name }))}`}</span>
-                </Button>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    className="min-w-32 shrink"
+                    {...firstAction}
+                    onClick={() => actions.edit(view.row.id, column, only.value)}
+                  />
+                }
+              >
+                <span className="truncate">{Choice.buttonText(only)}</span>
+                <span className="sr-only">{` ${say(c.ForName.make({ name }))}`}</span>
               </TooltipTrigger>
               <TooltipContent>{Choice.buttonText(only)}</TooltipContent>
             </Tooltip>
@@ -457,7 +461,7 @@ function usePrimaryAnswer({ props, name, problem }: AnswerContext): O.Option<Rea
               {(close) => (
                 // Fifteen units are taller than a laptop's screen below the row: the list scrolls inside the panel, on a
                 // thin bar of its own that takes no room from the choices.
-                <ScrollArea className={choices.length > 7 ? "h-80" : undefined}>
+                <ScrollArea className={cn(choices.length > 7 && "h-80")}>
                   <span className="flex flex-col gap-2 pr-3">
                     {A.map(choices, (pick) => (
                       <Button

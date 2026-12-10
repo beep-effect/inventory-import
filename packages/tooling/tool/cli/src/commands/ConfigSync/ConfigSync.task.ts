@@ -476,6 +476,49 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     })
   })
 
+  /** Writes the list alone, or expands the group when its single line no longer fits. */
+  const catalogGroupDrift = ({
+    config,
+    group,
+    list,
+    members,
+    span,
+    opens,
+    words,
+    items,
+    array
+  }: {
+    readonly config: SyncText
+    readonly group: { readonly start: number; readonly end: number }
+    readonly list: { readonly start: number; readonly end: number }
+    readonly members: ReadonlyArray<{ readonly start: number; readonly end: number }>
+    readonly span: FoundBlock
+    readonly opens: number
+    readonly words: { readonly what: string; readonly found: string; readonly expected: string }
+    readonly items: ReadonlyArray<string>
+    readonly array: string
+  }): Plan => {
+    const text = config.text
+    const onOneLine = !Str.includes("\n")(Str.slice(group.start, opens)(text))
+    if (!onOneLine || !Str.includes("\n")(array)) return blockDrift(config, span, { ...words, text: array })
+    // A group written on one line whose list no longer fits there: the formatter leaves such a group one key a line,
+    // so the whole group is written that way, not a list broken inside a line.
+    const key = '"dependencies": '
+    const inner = `${span.indent}  `
+    const body = A.map(members, (member) =>
+      member.start === list.start
+        ? `${key}${renderArray({ indent: inner, before: inner.length + key.length, after: 1 })(items)}`
+        : Str.slice(member.start, member.end)(text)
+    )
+    return blockDrift(config, group, {
+      ...words,
+      text: `{\n${A.join(
+        A.map(body, (member) => `${inner}${member}`),
+        ",\n"
+      )}\n${span.indent}}`
+    })
+  }
+
   // catalog: syncpack holds every dependency the root's catalog names to `catalog:`, so the group's list is the
   // catalog's names. A name missing from it could be written as a version in one package.json and nothing would say.
   const catalogPlan = Effect.fn("ConfigSync.catalog")(function* (): Effect.fn.Return<Plan, RepoError> {
@@ -524,23 +567,16 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     }
     const items = A.map(expected, quoted)
     const array = renderArray(span)(items)
-    const onOneLine = !Str.includes("\n")(Str.slice(group.value.start, opens)(text))
-    if (!onOneLine || !Str.includes("\n")(array)) return blockDrift(config.value, span, { ...words, text: array })
-    // A group written on one line whose list no longer fits there: the formatter leaves such a group one key a line,
-    // so the whole group is written that way, not a list broken inside a line.
-    const key = '"dependencies": '
-    const inner = `${span.indent}  `
-    const body = A.map(members, (member) =>
-      member.start === list.value.start
-        ? `${key}${renderArray({ indent: inner, before: inner.length + key.length, after: 1 })(items)}`
-        : Str.slice(member.start, member.end)(text)
-    )
-    return blockDrift(config.value, group.value, {
-      ...words,
-      text: `{\n${A.join(
-        A.map(body, (member) => `${inner}${member}`),
-        ",\n"
-      )}\n${span.indent}}`
+    return catalogGroupDrift({
+      config: config.value,
+      group: group.value,
+      list: list.value,
+      members,
+      span,
+      opens,
+      words,
+      items,
+      array
     })
   })
 
@@ -683,6 +719,22 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     )
   })
 
+  /** The remedy depends on whether the path could be rooted at another depth. */
+  const missingPathMessage = ({
+    at,
+    found,
+    what,
+    climbs
+  }: {
+    readonly at: SyncText
+    readonly found: Found
+    readonly what: string
+    readonly climbs: boolean
+  }): string =>
+    climbs
+      ? `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which does not exist here or from the repository's root (run \`bun install\` if it is an installed package's file)`
+      : `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which is not beside it: write the file's new name`
+
   // paths: a `$schema`, an `extends` and a path in a script name a file that exists.
   const repairedPath: {
     (found: Found, what: string): (at: SyncText) => Effect.Effect<Plan, RepoError>
@@ -707,9 +759,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
           problems: [
             Problem.make({
               file: at.file,
-              message: climbs
-                ? `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which does not exist here or from the repository's root (run \`bun install\` if it is an installed package's file)`
-                : `line ${lineAt(at.text)(found.start)}: ${what} names ${found.value}, which is not beside it: write the file's new name`
+              message: missingPathMessage({ at, found, what, climbs })
             })
           ]
         })
@@ -914,39 +964,139 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     ? R.keys((yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)).tasks)
     : []
   const modelsEnabled = A.contains(taskNames, "docs:model")
+  /** Project files requiring their own compiler invocation. */
+  const independentlyChecked = ({
+    hasMain,
+    mainCovered,
+    others
+  }: {
+    readonly hasMain: boolean
+    readonly mainCovered: boolean
+    readonly others: ReadonlyArray<string>
+  }): ReadonlyArray<string> =>
+    A.map(A.appendAll(hasMain && !mainCovered ? ["tsconfig.json"] : [], others), (name) => `tsrs -p ${name}`)
+
+  /** Type-check commands for the projects and ceiling held by one workspace. */
+  const projectScripts = Effect.fn("ConfigSync.projectScripts")(function* (
+    dir: string
+  ): Effect.fn.Return<{ readonly hasMain: boolean; readonly steps: ReadonlyArray<string> }, RepoError> {
+    const has = (name: string) => repo.exists(repo.join(dir, name))
+    const solution = yield* solutionOf(dir)
+    const hasMain = yield* has("tsconfig.json")
+    const others = yield* projectsOf(dir)
+    // The main project needs no program of its own when the test project holds it with the same options.
+    const mainCovered =
+      hasMain && O.isNone(solution) && A.contains(others, testProject) ? yield* mainCoveredIn(dir) : false
+    const typeChecks = O.isSome(solution) ? ["tsrs -b"] : independentlyChecked({ hasMain, mainCovered, others })
+    const hasCeiling = yield* has("strict-ceiling.json")
+    const steps = A.appendAll(typeChecks, hasCeiling ? ["beep-cli quality strict strict-ceiling.json"] : [])
+    return { hasMain, steps }
+  })
+
+  /** Generated type and example scripts are required only when there are check steps. */
+  const generatedScripts = (steps: ReadonlyArray<string>): ReadonlyArray<readonly [string, string]> =>
+    A.isReadonlyArrayEmpty(steps) ? [] : [encodedWriteTask, ["examples:write", examplesWriteScript]]
+
+  /** Whether documentation models are generated for the package. */
+  const modelScripts = (hasMain: boolean): ReadonlyArray<readonly [string, string]> =>
+    hasMain && modelsEnabled ? R.toEntries(docPackageScripts) : []
+
+  /** Scripts turbo expects for the projects and files a workspace holds. */
+  const packageScripts = Effect.fn("ConfigSync.packageScripts")(function* ({
+    dir,
+    hasMain,
+    steps
+  }: {
+    readonly dir: string
+    readonly hasMain: boolean
+    readonly steps: ReadonlyArray<string>
+  }): Effect.fn.Return<ReadonlyArray<readonly [string, string]>, RepoError> {
+    const has = (name: string) => repo.exists(repo.join(dir, name))
+    const hasLintConfig = yield* has(".oxlintrc.json")
+    const isVendored = yield* has("vendor.json")
+    const linted = hasLintConfig || !isVendored
+    const tested = yield* has("vitest.config.ts")
+    const lintFolders = yield* Effect.filter(["src", "test"], has, { concurrency: 1 })
+    return A.flatten([
+      A.isReadonlyArrayEmpty(steps) ? [] : [["check", A.join(steps, " && ")] as const],
+      modelScripts(hasMain),
+      generatedScripts(steps),
+      linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],
+      tested ? [["test", "vitest run"] as const] : []
+    ])
+  })
+
+  /** Corrects documentation scripts that already exist with a different command. */
+  const documentationScriptDrifts = ({
+    at,
+    block,
+    enabled
+  }: {
+    readonly at: SyncText
+    readonly block: FoundBlock
+    readonly enabled: boolean
+  }): ReadonlyArray<Drift> =>
+    enabled
+      ? A.flatMap(R.toEntries(docPackageScripts), ([name, command]) =>
+          A.map(
+            A.filter(stringValues(name)(at.text), (found) => inside(block)(found) && found.value !== command),
+            (found) =>
+              drift(at, found, {
+                what: `the ${name} documentation script`,
+                found: found.value,
+                expected: command,
+                text: command
+              })
+          )
+        )
+      : []
+
+  /** Completes the check command with steps that are not yet written. */
+  const checkScriptDrifts = ({
+    at,
+    block,
+    steps
+  }: {
+    readonly at: SyncText
+    readonly block: FoundBlock
+    readonly steps: ReadonlyArray<string>
+  }): ReadonlyArray<Drift> => {
+    const written = A.findFirst(stringValues("check")(at.text), inside(block))
+    const absent = O.match(written, {
+      onNone: () => A.empty<string>(),
+      onSome: (check) => A.filter(steps, (step) => !Str.includes(step)(check.value))
+    })
+    return O.match(written, {
+      onNone: () => A.empty<Drift>(),
+      onSome: (check) =>
+        A.isReadonlyArrayEmpty(absent)
+          ? A.empty<Drift>()
+          : A.of(
+              drift(
+                at,
+                { start: check.end, end: check.end },
+                {
+                  what: "the `check` script, from the package's projects and ceiling file",
+                  found: `without ${listed(absent)}`,
+                  expected: `with ${listed(absent)}`,
+                  text: A.join(
+                    A.map(absent, (step) => ` && ${step}`),
+                    ""
+                  )
+                }
+              )
+            )
+    })
+  }
+
   // scripts: a package has the scripts turbo runs for what it holds.
   const scripts = yield* Effect.forEach(
     workspaces,
     Effect.fnUntraced(function* (workspace): Effect.fn.Return<Plan, RepoError> {
       const at = yield* read(repo.join(workspace.dir, "package.json"))
       const manifest = yield* decodeJsonc(PackageManifest)(at.file, at.text)
-      const has = (name: string) => repo.exists(repo.join(workspace.dir, name))
-      const solution = yield* solutionOf(workspace.dir)
-      const hasMain = yield* has("tsconfig.json")
-      const others = yield* projectsOf(workspace.dir)
-      // The main project needs no program of its own when the test project holds it with the same options.
-      const mainCovered =
-        hasMain && O.isNone(solution) && A.contains(others, testProject) ? yield* mainCoveredIn(workspace.dir) : false
-      const typeChecks = O.isSome(solution)
-        ? ["tsrs -b"]
-        : A.map(A.appendAll(hasMain && !mainCovered ? ["tsconfig.json"] : [], others), (name) => `tsrs -p ${name}`)
-      const hasCeiling = yield* has("strict-ceiling.json")
-      const steps = A.appendAll(typeChecks, hasCeiling ? ["beep-cli quality strict strict-ceiling.json"] : [])
-      const hasLintConfig = yield* has(".oxlintrc.json")
-      const isVendored = yield* has("vendor.json")
-      const linted = hasLintConfig || !isVendored
-      const tested = yield* has("vitest.config.ts")
-      const lintFolders = yield* Effect.filter(["src", "test"], has, { concurrency: 1 })
-      const wantedScripts: ReadonlyArray<readonly [string, string]> = A.flatten([
-        A.isReadonlyArrayEmpty(steps) ? [] : [["check", A.join(steps, " && ")] as const],
-        // The package's own drift test of its written-out Encoded types, which its check, tests and build wait for.
-        hasMain && modelsEnabled ? R.toEntries(docPackageScripts) : [],
-        A.isReadonlyArrayEmpty(steps) ? [] : [encodedWriteTask],
-        // The package's doc-block examples written out as its tests, which its check and tests wait for too.
-        A.isReadonlyArrayEmpty(steps) ? [] : [["examples:write", examplesWriteScript] as const],
-        linted ? [["lint", `oxlint --quiet ${A.join(lintFolders, " ")}`] as const] : [],
-        tested ? [["test", "vitest run"] as const] : []
-      ])
+      const { hasMain, steps } = yield* projectScripts(workspace.dir)
+      const wantedScripts = yield* packageScripts({ dir: workspace.dir, hasMain, steps })
       const own = manifest.scripts
       const missing = A.filter(wantedScripts, ([name]) => !R.has(own, name))
       const block = objectOf("scripts")(at.text)
@@ -963,21 +1113,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
               ]
         })
       }
-      const docEdits =
-        hasMain && modelsEnabled
-          ? A.flatMap(R.toEntries(docPackageScripts), ([name, command]) =>
-              A.map(
-                A.filter(stringValues(name)(at.text), (found) => inside(block.value)(found) && found.value !== command),
-                (found) =>
-                  drift(at, found, {
-                    what: `the ${name} documentation script`,
-                    found: found.value,
-                    expected: command,
-                    text: command
-                  })
-              )
-            )
-          : []
+      const docEdits = documentationScriptDrifts({ at, block: block.value, enabled: hasMain && modelsEnabled })
       const empty = A.isReadonlyArrayEmpty(R.keys(own))
       const added = A.map(missing, ([name, command]) => `${block.value.indent}  ${quoted(name)}: ${quoted(command)}`)
       const adding = A.isReadonlyArrayEmpty(missing)
@@ -994,32 +1130,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
               }
             )
           )
-      const written = A.findFirst(stringValues("check")(at.text), inside(block.value))
-      const absent = O.match(written, {
-        onNone: () => A.empty<string>(),
-        onSome: (check) => A.filter(steps, (step) => !Str.includes(step)(check.value))
-      })
-      const completing = O.match(written, {
-        onNone: () => A.empty<Drift>(),
-        onSome: (check) =>
-          A.isReadonlyArrayEmpty(absent)
-            ? A.empty<Drift>()
-            : A.of(
-                drift(
-                  at,
-                  { start: check.end, end: check.end },
-                  {
-                    what: "the `check` script, from the package's projects and ceiling file",
-                    found: `without ${listed(absent)}`,
-                    expected: `with ${listed(absent)}`,
-                    text: A.join(
-                      A.map(absent, (step) => ` && ${step}`),
-                      ""
-                    )
-                  }
-                )
-              )
-      })
+      const completing = checkScriptDrifts({ at, block: block.value, steps })
       return Plan.make({
         checked: wantedScripts.length + steps.length,
         drifts: [...adding, ...completing, ...docEdits]

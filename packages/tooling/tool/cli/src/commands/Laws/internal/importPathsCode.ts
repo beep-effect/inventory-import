@@ -5,8 +5,8 @@
  * **Details**
  *
  * - IM-4: a test reaches a file its package exports by the package's name, not by `../src/`;
- * - IM-5: a package's `src` reaches its own files by a relative path, not by its own name (the shadcn components of
- *   `@inventory/ui` keep their aliases);
+ * - IM-5: a package's `src` reaches its own files by a relative path, not by its own name (the vendored components of
+ *   `@inventory/ui` keep their `@inventory/ui/...` imports of each other);
  * - IM-7: `react` and `react-dom` are imported whole, under one name each;
  * - IM-8: in the app's web code, an import that leaves its folder is written from `@/` without its extension, and a
  *   file beside it from `./` with its extension.
@@ -84,7 +84,7 @@ export interface Layout {
   readonly files: HashSet.HashSet<string>
   /** The folder `@/` names, from the root (`apps/inventory/src/web`). */
   readonly web: string
-  /** Folders whose files keep the aliases their generator writes (the shadcn components), each ending in `/`. */
+  /** Folders whose files keep their package-name imports (the kit's vendored components), each ending in `/`. */
   readonly aliased: ReadonlyArray<string>
 }
 
@@ -276,7 +276,7 @@ const testFault: {
     : O.none()
 )
 
-/** IM-5: a package's src by the package's own name, outside the shadcn components' aliased folders. */
+/** IM-5: a package's src by the package's own name, outside the kit's vendored folders. */
 const ownNameFault: {
   (owner: Owner, file: string, specifier: string): (layout: Layout) => PathFault
   (layout: Layout, owner: Owner, file: string, specifier: string): PathFault

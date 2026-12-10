@@ -47,12 +47,10 @@ export function UploadSamples(props: UploadSamplesProps) {
               Use {sample.name}
             </Button>
           )}
-          <Button variant="link" size="sm" asChild>
-            <a href={sample.href} download>
-              Download
-              {/* With no "Use" button beside it, the link has to name its file itself. */}
-              <span className={props.viewOnly ? undefined : "sr-only"}> {sample.name}</span>
-            </a>
+          <Button variant="link" size="sm" render={<a href={sample.href} download />}>
+            Download
+            {/* With no "Use" button beside it, the link has to name its file itself. */}
+            <span className={props.viewOnly ? undefined : "sr-only"}> {sample.name}</span>
           </Button>
         </span>
       ))}

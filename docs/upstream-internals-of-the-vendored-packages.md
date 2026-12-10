@@ -148,9 +148,9 @@ is listed so the count is known.
 
 ## Not beep-effect's
 
-The fifth vendored set here, the shadcn registry components and hooks of `@inventory/ui`, comes from the shadcn
-registry and not from beep-effect. Its 254 imports of the kit by its own name are the aliases `components.json`
-writes, which inventory-import keeps by its own rule. Nothing in it is asked of beep-effect.
+The fifth vendored set here, the components and hooks of `@inventory/ui` (the kit's wrappers on ui-sdk), does not
+come from beep-effect. Its imports of the kit by its own name are kept by inventory-import's own rule
+([imports](standards/imports.md) IM-5). Nothing in it is asked of beep-effect.
 
 ## How it was counted
 

@@ -255,25 +255,34 @@ export const everyTypeKit = Kit.byValueType(floorKit, [
 const tagPool = ["fragile", "heavy", "hazmat", "cold"] as const
 const units = ["mm", "cm", "in"] as const
 
+/** A number below 100 in two digits, with a zero before a single one. */
+const two = (n: number): string => `${n < 10 ? "0" : ""}${n}`
+
 // Row `at`, generated: each field blank on its own rhythm, so every column has blanks on different rows.
 const generated = (at: number): EveryTypeRow.Encoded => {
   const blank = (every: number) => at % every === every - 1
-  const two = (n: number) => `${n < 10 ? "0" : ""}${n}`
+  // The field `make` writes, or none on the rows its rhythm `every` leaves blank.
+  const unlessBlank =
+    (every: number) =>
+    <F extends object>(make: () => F): Partial<F> =>
+      blank(every) ? {} : make()
   return {
     id: `row-${at + 1}`,
     name: blank(13) ? "" : `Sample ${at + 1}`,
-    ...(blank(5) ? {} : { flag: at % 3 === 0 }),
-    ...(blank(6) ? {} : { byte: ((at * 37) % 256) - 128 }),
-    ...(blank(7) ? {} : { short: ((at * 2711) % 65536) - 32768 }),
-    ...(blank(4) ? {} : { integer: at * 125 - 900 }),
-    ...(blank(8) ? {} : { long: BigInt(at) * 1_000_000_007n }),
-    ...(blank(9) ? {} : { float: Math.fround(at * 1.1) }),
-    ...(blank(10) ? {} : { double: Num.round(at / 7, 6) }),
-    ...(blank(11) ? {} : { decimal: BigDecimal.fromStringUnsafe(`${at * 3}.${two((at * 17) % 100)}5`) }),
-    ...(blank(6) ? {} : { day: `2024-${two((at % 12) + 1)}-${two((at % 28) + 1)}` }),
-    ...(blank(7) ? {} : { instant: `2024-${two((at % 12) + 1)}-${two((at % 27) + 1)}T${two(at % 24)}:30:00.000Z` }),
+    ...unlessBlank(5)(() => ({ flag: at % 3 === 0 })),
+    ...unlessBlank(6)(() => ({ byte: ((at * 37) % 256) - 128 })),
+    ...unlessBlank(7)(() => ({ short: ((at * 2711) % 65536) - 32768 })),
+    ...unlessBlank(4)(() => ({ integer: at * 125 - 900 })),
+    ...unlessBlank(8)(() => ({ long: BigInt(at) * 1_000_000_007n })),
+    ...unlessBlank(9)(() => ({ float: Math.fround(at * 1.1) })),
+    ...unlessBlank(10)(() => ({ double: Num.round(at / 7, 6) })),
+    ...unlessBlank(11)(() => ({ decimal: BigDecimal.fromStringUnsafe(`${at * 3}.${two((at * 17) % 100)}5`) })),
+    ...unlessBlank(6)(() => ({ day: `2024-${two((at % 12) + 1)}-${two((at % 28) + 1)}` })),
+    ...unlessBlank(7)(() => ({
+      instant: `2024-${two((at % 12) + 1)}-${two((at % 27) + 1)}T${two(at % 24)}:30:00.000Z`
+    })),
     tags: A.filter(tagPool, (_, index) => (at >> index) % 2 === 1),
-    ...(blank(5) ? {} : { size: { width: (at % 9) * 2.5 + 1, unit: A.headNonEmpty(A.rotate(units, -at)) } })
+    ...unlessBlank(5)(() => ({ size: { width: (at % 9) * 2.5 + 1, unit: A.headNonEmpty(A.rotate(units, -at)) } }))
   }
 }
 

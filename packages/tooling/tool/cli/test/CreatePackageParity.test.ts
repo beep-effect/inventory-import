@@ -124,6 +124,16 @@ const cases: ReadonlyArray<Case> = [
     siblingKeys: {}
   },
   {
+    label: "foundation capability",
+    // No capability package exists yet, so the shell is held to a foundation package that runs on Node: a capability
+    // shell is that same shell in a folder of its own kind.
+    request: { name: "walker", family: "foundation", kind: "capability" },
+    sibling: "packages/foundation/primitive/redaction",
+    siblingFiles: {},
+    shellFiles: {},
+    siblingKeys: {}
+  },
+  {
     label: "foundation modeling",
     request: { name: "money", family: "foundation", kind: "modeling" },
     sibling: "packages/foundation/modeling/csv",

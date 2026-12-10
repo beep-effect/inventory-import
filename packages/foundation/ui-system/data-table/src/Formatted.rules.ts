@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -99,7 +100,13 @@ export const formatInputOf: {
 
 // A sibling's text: a text, or a present option of one; an empty text is none (PF1, in `siblingText`).
 const textOf = (value: unknown): O.Option<string> =>
-  P.isString(value) ? O.liftPredicate(value, Str.isNonEmpty) : O.isOption(value) ? O.flatMap(value, textOf) : O.none()
+  P.isString(value)
+    ? O.liftPredicate(value, Str.isNonEmpty)
+    : Redacted.isRedacted(value)
+      ? value.pipe(Redacted.value, textOf)
+      : O.isOption(value)
+        ? O.flatMap(value, textOf)
+        : O.none()
 
 /**
  * The reader's settings a rule reads besides the row: the reader's formatters (the app's language and the reader's

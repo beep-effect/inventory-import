@@ -9,8 +9,7 @@ import { useAtomValue } from "@effect/atom-react"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
+  AlertDialogClose,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -47,15 +46,13 @@ export function ResultTakeBack(props: ResultTakeBackProps) {
   const disabled = takingBack || !props.ready
   return (
     <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline" disabled={disabled}>
-          {takingBack ? "Taking back" : "Take back this import"}
-        </Button>
+      <AlertDialogTrigger render={<Button variant="outline" disabled={disabled} />}>
+        {takingBack ? "Taking back" : "Take back this import"}
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Take back this import?</AlertDialogTitle>
-          <AlertDialogDescription asChild>
+          <AlertDialogDescription render={<div />}>
             <div className="flex flex-col gap-2">
               <p>
                 This {undoesSentence(props.view)}.
@@ -69,10 +66,18 @@ export function ResultTakeBack(props: ResultTakeBackProps) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep the items</AlertDialogCancel>
-          <AlertDialogAction disabled={disabled} onClick={props.onTakeBack}>
+          <AlertDialogClose value="cancel">Keep the items</AlertDialogClose>
+          <AlertDialogClose
+            value="confirm"
+            variant="default"
+            disabled={disabled}
+            data-agent-confirm="Takes back this import: removes the items it created and puts back the ones it changed"
+            action={() => {
+              props.onTakeBack()
+            }}
+          >
             {restorable === 0 ? `Take back ${items(removable)}` : "Take back this import"}
-          </AlertDialogAction>
+          </AlertDialogClose>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

@@ -11,19 +11,13 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import { LayoutGridIcon } from "lucide-react"
-import { toast } from "sonner"
 
 import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
 import { LoadState, RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
 import { activity } from "@inventory/review/fixtures/fabrication"
 import { Button } from "@inventory/ui/components/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger
-} from "@inventory/ui/components/dropdown-menu"
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@inventory/ui/components/menu"
+import { toast } from "@inventory/ui/components/toast"
 
 import { AppShell } from "@/Shell/AppShell.component"
 
@@ -66,25 +60,24 @@ export default function ReviewGallery() {
       fill
       title="Review gallery"
       actions={
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Gallery state">
-              <LayoutGridIcon aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuRadioGroup
+        <Menu>
+          <MenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Gallery state" />}>
+            <LayoutGridIcon aria-hidden />
+          </MenuTrigger>
+          <MenuContent align="end">
+            <MenuRadioGroup
               value={state}
               onValueChange={(next) => O.map(GalleryState.decodeUnknownOption(next), choose)}
             >
               {A.map(GalleryState.literals, (id) => (
-                <DropdownMenuRadioItem key={id} value={id}>
+                // Choosing a state closes the menu, as it did before: the page behind it changes.
+                <MenuRadioItem key={id} value={id} closeOnSelect>
                   {stateLabel(id)}
-                </DropdownMenuRadioItem>
+                </MenuRadioItem>
               ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            </MenuRadioGroup>
+          </MenuContent>
+        </Menu>
       }
     >
       {GalleryState.matchOrElse(

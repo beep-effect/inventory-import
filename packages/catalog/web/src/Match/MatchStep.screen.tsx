@@ -9,10 +9,7 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
-
-import { toast } from "sonner"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ColumnMatch, matchedColumn } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -31,7 +28,8 @@ import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Button } from "@inventory/ui/components/button"
 import type { RecordColumn } from "@inventory/ui/components/data-table/data-table-records"
 import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
-import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
+import { toast } from "@inventory/ui/components/toast"
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { notImportedColumn } from "../Import/ImportWords.rules.ts"
@@ -41,6 +39,9 @@ import { modelColumnMapping } from "./ColumnMatch.rules.ts"
 import { howWords } from "./MatchStep.data.ts"
 
 type Row = { readonly match: ColumnMatch }
+
+/** The choice that leaves a field without a column: a select cannot be picked back to no value from its list. */
+const noColumn = "none"
 
 /**
  * The file and import to draw, and whether the person may change their matches.
@@ -97,28 +98,39 @@ export function MatchStep(props: MatchStepProps) {
       label: "File column",
       width: 270,
       cell: ({ match: entry }) => (
-        <NativeSelect
-          size="sm"
-          aria-label={`File column for ${fieldLabels[entry.field]}`}
-          value={O.match(matchedColumn(entry), { onNone: () => "", onSome: (column) => `${column.index}` })}
+        <Select
+          value={O.match(matchedColumn(entry), { onNone: () => noColumn, onSome: (column) => `${column.index}` })}
           disabled={!props.canImport || O.isNone(open) || matching}
-          onChange={(event) => {
-            const selected = event.target.value
-            if (Str.isEmpty(selected)) return match({ field: entry.field, column: O.none() })
-            const column = A.findFirst(table.columns, (candidate) => String(candidate.index) === selected)
+          // The choices as data, so the trigger shows the matched column before the list first opens.
+          items={[
+            { value: noColumn, label: "None" },
+            ...A.map(table.columns, (column) => ({
+              value: `${column.index}`,
+              label: `${column.letter}: ${column.label}`
+            }))
+          ]}
+          onValueChange={(selected) => {
+            const chosen = O.filter(O.fromNullOr(selected), (value) => value !== noColumn)
+            if (O.isNone(chosen)) return match({ field: entry.field, column: O.none() })
+            const column = A.findFirst(table.columns, (candidate) => String(candidate.index) === chosen.value)
             O.match(column, {
               onNone: () => toast.error("Choose a column displayed in the list."),
               onSome: (found) => match({ field: entry.field, column: O.some(found.index) })
             })
           }}
         >
-          <NativeSelectOption value="">None</NativeSelectOption>
-          {A.map(table.columns, (column) => (
-            <NativeSelectOption key={column.index} value={`${column.index}`}>
-              {column.letter}: {column.label}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          <SelectTrigger size="sm" aria-label={`File column for ${fieldLabels[entry.field]}`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={noColumn}>None</SelectItem>
+            {A.map(table.columns, (column) => (
+              <SelectItem key={column.index} value={`${column.index}`}>
+                {column.letter}: {column.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )
     },
     {

@@ -16,7 +16,7 @@ import { noProblems } from "@inventory/form/values/Problems.value"
 import { Button } from "@inventory/ui/components/button"
 import { FieldError, FieldLegend, FieldSet } from "@inventory/ui/components/field"
 import { Label } from "@inventory/ui/components/label"
-import { RadioGroup, RadioGroupItem } from "@inventory/ui/components/radio-group"
+import { Radio, RadioGroup } from "@inventory/ui/components/radio"
 
 import { vendorsDraft } from "./CellDrafts.rules.ts"
 import { CellFormActions } from "./CellFormActions.component.tsx"
@@ -33,11 +33,11 @@ import { VendorDraft } from "./values/VendorDraft.value.ts"
  */
 export type VendorsFormProps = { readonly value: string; readonly onSave: (cell: string) => void }
 
-/** The line marked preferred, as the radio group names it: its place, or "" when none is. */
-const preferredOf = (lines: ReadonlyArray<VendorDraft.Encoded>): string =>
+/** The line marked preferred, as the radio group names it: its place, or null when none is. */
+const preferredOf = (lines: ReadonlyArray<VendorDraft.Encoded>): string | null =>
   O.match(
     A.findFirstIndex(lines, (line) => line.preferred),
-    { onNone: () => "", onSome: (at) => `${at}` }
+    { onNone: () => null, onSome: (at) => `${at}` }
   )
 
 /**
@@ -57,7 +57,7 @@ export function VendorsForm(props: VendorsFormProps) {
   })
   const save = vendorsForm.useSave(form)
   const preferred = useAtomValue(formStateOf(form), (state) => preferredOf(state.values.vendors))
-  const choose = (next: string) =>
+  const choose = (next: string | null) =>
     A.forEach(form.state.values.vendors, (_, at) => form.setFieldValue(`vendors[${at}].preferred`, `${at}` === next))
   return (
     <form className="flex flex-col gap-3" onSubmit={save}>
@@ -99,7 +99,7 @@ export function VendorsForm(props: VendorsFormProps) {
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <Label className="min-h-8 max-md:min-h-11">
-                        <RadioGroupItem value={`${at}`} />
+                        <Radio value={`${at}`} />
                         {say(c.Preferred.make({}))}
                       </Label>
                       <Button

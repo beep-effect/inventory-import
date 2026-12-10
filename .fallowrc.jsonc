@@ -12,7 +12,9 @@
     // These first-party Vite build helpers live under Fallow's default build-output exclusion.
     "!apps/inventory/src/build/**",
     "packages/foundation/package.json",
-    "packages/tooling/package.json"
+    "packages/tooling/package.json",
+    // Bombadil specifications run in Bombadil's own browser-page runtime, outside Node/Bun and Effect.
+    "scratchpad/experiments/**/*.bombadil.ts"
   ],
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
   // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it. The agent
@@ -86,7 +88,6 @@
   "typeAware": {
     "projects": [
       ".agents/skills/ontology-foundational-auditor/scripts/tsconfig.json",
-      ".agents/tsconfig.json",
       "apps/inventory/cli/tsconfig.json",
       "apps/inventory/tsconfig.app.json",
       "apps/inventory/tsconfig.node.json",
@@ -129,16 +130,56 @@
       "packages/drivers/duckdb/tsconfig.test.json",
       "packages/drivers/openrouter/tsconfig.json",
       "packages/drivers/openrouter/tsconfig.test.json",
+      "packages/drivers/quickbooks-online/tsconfig.json",
+      "packages/drivers/quickbooks-online/tsconfig.test.json",
       "packages/foundation/browser/browser/tsconfig.json",
       "packages/foundation/browser/browser/tsconfig.test.json",
       "packages/foundation/modeling/agent-record-model/tsconfig.json",
       "packages/foundation/modeling/agent-record-model/tsconfig.test.json",
       "packages/foundation/modeling/csv/tsconfig.json",
       "packages/foundation/modeling/csv/tsconfig.test.json",
+      "packages/foundation/modeling/github-commands/tsconfig.json",
+      "packages/foundation/modeling/github-commands/tsconfig.test.json",
+      "packages/foundation/modeling/github-references/tsconfig.json",
+      "packages/foundation/modeling/github-references/tsconfig.test.json",
+      "packages/foundation/modeling/github-reporting/tsconfig.json",
+      "packages/foundation/modeling/github-reporting/tsconfig.test.json",
+      "packages/foundation/modeling/glob/tsconfig.json",
+      "packages/foundation/modeling/glob/tsconfig.test.json",
       "packages/foundation/modeling/identity/tsconfig.json",
       "packages/foundation/modeling/identity/tsconfig.test.json",
+      "packages/foundation/modeling/iri/tsconfig.json",
+      "packages/foundation/modeling/iri/tsconfig.test.json",
+      "packages/foundation/modeling/jsonc/tsconfig.json",
+      "packages/foundation/modeling/jsonc/tsconfig.test.json",
+      "packages/foundation/modeling/jsonl/tsconfig.json",
+      "packages/foundation/modeling/jsonl/tsconfig.test.json",
+      "packages/foundation/modeling/lockfiles/tsconfig.json",
+      "packages/foundation/modeling/lockfiles/tsconfig.test.json",
+      "packages/foundation/modeling/managed-section/tsconfig.json",
+      "packages/foundation/modeling/managed-section/tsconfig.test.json",
+      "packages/foundation/modeling/markdown/tsconfig.json",
+      "packages/foundation/modeling/markdown/tsconfig.test.json",
+      "packages/foundation/modeling/npm-spec/tsconfig.json",
+      "packages/foundation/modeling/npm-spec/tsconfig.test.json",
+      "packages/foundation/modeling/package-json/tsconfig.json",
+      "packages/foundation/modeling/package-json/tsconfig.test.json",
+      "packages/foundation/modeling/rdf/tsconfig.json",
+      "packages/foundation/modeling/rdf/tsconfig.test.json",
+      "packages/foundation/modeling/sbom/tsconfig.json",
+      "packages/foundation/modeling/sbom/tsconfig.test.json",
       "packages/foundation/modeling/schema/tsconfig.json",
       "packages/foundation/modeling/schema/tsconfig.test.json",
+      "packages/foundation/modeling/semver/tsconfig.json",
+      "packages/foundation/modeling/semver/tsconfig.test.json",
+      "packages/foundation/modeling/spdx/tsconfig.json",
+      "packages/foundation/modeling/spdx/tsconfig.test.json",
+      "packages/foundation/modeling/text/tsconfig.json",
+      "packages/foundation/modeling/text/tsconfig.test.json",
+      "packages/foundation/modeling/toml/tsconfig.json",
+      "packages/foundation/modeling/toml/tsconfig.test.json",
+      "packages/foundation/modeling/tsconfig/tsconfig.json",
+      "packages/foundation/modeling/tsconfig/tsconfig.test.json",
       "packages/foundation/modeling/table-schema/tsconfig.json",
       "packages/foundation/modeling/table-schema/tsconfig.test.json",
       "packages/foundation/modeling/utils/tsconfig.json",
@@ -147,6 +188,8 @@
       "packages/foundation/modeling/vocabulary/tsconfig.test.json",
       "packages/foundation/modeling/xlsx/tsconfig.json",
       "packages/foundation/modeling/xlsx/tsconfig.test.json",
+      "packages/foundation/modeling/yaml/tsconfig.json",
+      "packages/foundation/modeling/yaml/tsconfig.test.json",
       "packages/foundation/primitive/cli-help/tsconfig.json",
       "packages/foundation/primitive/cli-help/tsconfig.test.json",
       "packages/foundation/primitive/locale/tsconfig.json",
@@ -310,5 +353,28 @@
       "dup:e72aa51d:2"
     ]
   },
-  "health": { "maxCyclomatic": 7, "maxCognitive": 10, "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }
+  "health": {
+    "maxCyclomatic": 7,
+    "maxCognitive": 10,
+    "ignore": ["packages/foundation/ui-system/ui/src/components/**"],
+    // Two vendored functions over the per-function limits, byte-identical to beep-effect (modeling/utils/vendor.json,
+    // held to their hashes by `laws vendor`). They cannot be split here without breaking the vendored copy: they are
+    // split upstream and come back with `beep vendor sync` (explorations/fallow/decisions, the 2026-12-05 vendored
+    // ruling; goals/fallow-burndown/history, step 6 exceptions). Each ceiling is its measured value, so any growth or
+    // a new function in either file is still gated.
+    "thresholdOverrides": [
+      {
+        "files": ["packages/foundation/modeling/utils/src/Struct.ts"],
+        "functions": ["deepMerge"],
+        "maxCyclomatic": 8,
+        "reason": "Vendored byte-identical from beep-effect; split upstream (8 cyclomatic, 10 cognitive)"
+      },
+      {
+        "files": ["packages/foundation/modeling/utils/src/Text.ts"],
+        "functions": ["lineBreakWidth"],
+        "maxCyclomatic": 8,
+        "reason": "Vendored byte-identical from beep-effect; split upstream (8 cyclomatic, 8 cognitive)"
+      }
+    ]
+  }
 }

@@ -90,7 +90,14 @@ export function ImportPage() {
   )
 
   return (
-    <Stepper value={step} onValueChange={go} aria-label="Import steps" className="flex h-full flex-col">
+    // Manual activation: arrow keys move between the steps without leaving the one shown; Enter or a click goes.
+    <Stepper
+      value={step}
+      onValueChange={go}
+      activation="manual"
+      aria-label="Import steps"
+      className="flex h-full flex-col"
+    >
       <ImportPageSteps step={step} importId={importId} standing={standing} />
       <StepperContent value="upload" className="min-h-0 flex-1">
         <UploadStep canImport={canImport} viewOnly={O.isSome(actor) && !canImport} />

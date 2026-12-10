@@ -154,6 +154,10 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
     )
   })
 
+  /** A requested, present and non-bare worktree can be checked for a merge. */
+  const usableWorktree = (input: { readonly entry: WorktreeEntry; readonly asked: boolean }): boolean =>
+    input.asked && !input.entry.bare && !input.entry.prunable
+
   /** What git says of one worktree: merged, its changes when merged, and when it was last touched. */
   const seenWorktree = Effect.fnUntraced(function* (input: {
     readonly entry: WorktreeEntry
@@ -161,7 +165,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
     readonly asked: boolean
   }): Effect.fn.Return<SeenWorktree, RepoError> {
     const { entry } = input
-    const usable = input.asked && !entry.bare && !entry.prunable
+    const usable = usableWorktree(input)
     const merged =
       usable && O.isSome(entry.head)
         ? yield* Effect.map(

@@ -55,6 +55,25 @@ One message: the branch and its head, the files changed, the checks run with the
 the ui-sdk bugs met and their workarounds, what you need from L0 or LZ, and under **Needs Benjamin** any product
 question you met (or "Nothing needs Benjamin").
 
+## Machines and worktrees
+
+These limits are the orchestrator's, set 2026-12-09.
+
+- **Where lanes edit.** On DankStation, in `.claude/worktrees/ui-sdk-<lane>` (made with `git worktree add` only).
+  - No `bun install` runs there, and no language server, test, type-check, law, browser or format.
+  - A lane reads ui-sdk's docs and types from the integration worktree's `node_modules`
+    (`.claude/worktrees/ui-sdk-integration/node_modules/@ui-sdk/`).
+  - At most five lanes edit at once. The rest wait.
+- **Where checks run.** On beep-worker, one heavy command at a time, queued by the orchestrator. dankserver is the
+  second machine, used only after asking the portfolio orchestrator. The integration worktree formats.
+- **The worktrees, for exact cleanup.** The integration worktree is `ui-sdk-integration`. The lane worktrees are
+  `ui-sdk-l1`, `ui-sdk-l2`, `ui-sdk-l3`, `ui-sdk-l4`, `ui-sdk-l5a`, `ui-sdk-l5b`, `ui-sdk-l6`, `ui-sdk-c1`,
+  `ui-sdk-c2`, `ui-sdk-c3`, `ui-sdk-c4`, `ui-sdk-c5`, `ui-sdk-l8` and `ui-sdk-l9`, all under `.claude/worktrees/`.
+  Each lane's branch is `ui-sdk-migration/<lane>`.
+- **The waves.** First the kit's core: L1, L2, L3, L4 and L6. Second: L5a, L5b, C5, L8 and L9. Third, the consumers,
+  who then read finished kit files: C1, C2, C3 and C4. C4 also owns the 22 files of
+  `scratchpad/experiments/data-table/` that import the kit (step 0's history), unchecked.
+
 ## The orchestrator's loop
 
 1. Read `~/.local/state/beep/palantiri/account-headroom.json` and route each lane to an approved, ready route (an

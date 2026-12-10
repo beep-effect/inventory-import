@@ -58,6 +58,31 @@ const hasResendSender: {
   )
 })
 
+/** Whether a binding is the marker that sets the trial to password only (`AUTH_TRIAL_ACCESS_ONLY` set to `true`). */
+const isPasswordOnlyMarker = (b: Binding) =>
+  b.type === "plain_text" && b.name === "AUTH_TRIAL_ACCESS_ONLY" && b.text === "true"
+
+/** The problem with the site's sender in a mail trial: the Resend sender when one is configured, else the inbox's. */
+const senderProblem = ({
+  siteBindings,
+  hostname,
+  mailbox,
+  resendFrom
+}: {
+  readonly siteBindings: Bindings
+  readonly hostname: string
+  readonly mailbox: Redacted.Redacted<string>
+  readonly resendFrom: O.Option<Redacted.Redacted<string>>
+}): O.Option<string> => {
+  if (O.isSome(resendFrom))
+    return hasResendSender(siteBindings, resendFrom.value)
+      ? O.none()
+      : O.some("The Resend trial requires its site-only credential, recipient and expected sender.")
+  return hasTrialSender({ bindings: siteBindings, hostname, mailbox }) && !A.some(siteBindings, isResendBinding)
+    ? O.none()
+    : O.some("The send binding differs from the controlled inbox trial.")
+}
+
 /**
  * Reports the first mail or directory binding that would make preparation unsafe. Cloudflare exposes the
  * names and types of secret bindings; the inbox trial verifies the recipient by redeeming the delivered code.
@@ -86,18 +111,9 @@ export const trialMailProblem = ({
 }): O.Option<string> => {
   if (A.some(modelBindings, (b) => isMailBinding(b) || b.name === "AUTH_SCIM_TOKEN"))
     return O.some("The private model has a site-only mail or SCIM binding.")
-  const passwordOnly = A.some(
-    siteBindings,
-    (b) => b.type === "plain_text" && b.name === "AUTH_TRIAL_ACCESS_ONLY" && b.text === "true"
-  )
+  const passwordOnly = A.some(siteBindings, isPasswordOnlyMarker)
   if (passwordOnly !== accessOnly) return O.some("The trial's password-only marker differs from the expected mode.")
   if (accessOnly)
     return A.some(siteBindings, isMailBinding) ? O.some("The access trial must have email disabled.") : O.none()
-  if (O.isSome(resendFrom))
-    return hasResendSender(siteBindings, resendFrom.value)
-      ? O.none()
-      : O.some("The Resend trial requires its site-only credential, recipient and expected sender.")
-  return hasTrialSender({ bindings: siteBindings, hostname, mailbox }) && !A.some(siteBindings, isResendBinding)
-    ? O.none()
-    : O.some("The send binding differs from the controlled inbox trial.")
+  return senderProblem({ siteBindings, hostname, mailbox, resendFrom })
 }

@@ -87,12 +87,12 @@ export interface OptimisticWrite<Input, A, E, R> {
     (
       registry: AtomRegistry.AtomRegistry,
       cause: Cause.Cause<E>
-    ): (input: Input) => { readonly label: string; readonly onClick: () => void } | undefined
+    ): (input: Input) => { readonly label: string; readonly onAction: () => void } | undefined
     (
       input: Input,
       registry: AtomRegistry.AtomRegistry,
       cause: Cause.Cause<E>
-    ): { readonly label: string; readonly onClick: () => void } | undefined
+    ): { readonly label: string; readonly onAction: () => void } | undefined
   }
   readonly settled: O.Option<Reactivity.KeysInput>
   readonly onAnswer?: {

@@ -121,6 +121,19 @@ export class AskVoid extends Domain.Command("AskVoid", {
   rejects: [NotMarked]
 }) {}
 
+/**
+ * What `AskWhole` answers of a part its guard took as whole: marked at and beyond each safe-integer limit and for a
+ * fraction, which the guard should never have taken; refused otherwise.
+ */
+const markOfWhole = (part: number): ReadonlyArray<Marked> | NotMarked => {
+  if (part > 9007199254740991) return [Marked.make({ which: "whole" })]
+  if (part < -9007199254740991) return [Marked.make({ which: "negative" })]
+  if (part === 9007199254740991) return [Marked.make({ which: "maximum" })]
+  if (part === -9007199254740991) return [Marked.make({ which: "minimum" })]
+  if (part > 0 && part < 1) return [Marked.make({ which: "fraction" })]
+  return NotMarked.make({})
+}
+
 /** The last command whose guard marked it, or none. */
 export class Exact extends Domain.Aggregate("Exact", {
   id: S.String,
@@ -164,12 +177,7 @@ export class Exact extends Domain.Aggregate("Exact", {
         )(cmd.part)
       )
         return NotMarked.make({})
-      if (cmd.part > 9007199254740991) return [Marked.make({ which: "whole" })]
-      if (cmd.part < -9007199254740991) return [Marked.make({ which: "negative" })]
-      if (cmd.part === 9007199254740991) return [Marked.make({ which: "maximum" })]
-      if (cmd.part === -9007199254740991) return [Marked.make({ which: "minimum" })]
-      if (cmd.part > 0 && cmd.part < 1) return [Marked.make({ which: "fraction" })]
-      return NotMarked.make({})
+      return markOfWhole(cmd.part)
     },
     AskPair: (_mark, cmd) =>
       S.is(

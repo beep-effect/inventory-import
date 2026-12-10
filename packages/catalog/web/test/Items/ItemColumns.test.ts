@@ -37,7 +37,13 @@ vi.hoisted(() => {
     window: { innerWidth: 1440, addEventListener: () => undefined, removeEventListener: () => undefined }
   })
 })
-vi.mock("sonner", () => ({ toast: Object.assign(() => 0, { dismiss: () => undefined, error: () => 0 }) }))
+const toastModule = vi.hoisted(() => ({
+  toast: Object.assign(() => "1", { dismiss: () => undefined, error: () => "1" }),
+  Toaster: () => null
+}))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 const listed = (values: ReadonlyArray<readonly [string, number]>) =>
   A.map(values, ([value, count]) => ({ value, count }))

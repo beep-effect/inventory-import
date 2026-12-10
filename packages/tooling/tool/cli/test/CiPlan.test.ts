@@ -193,7 +193,7 @@ describe("the partition table", () => {
     const table = A.filter(partitions, (partition) => partition.id !== "slow-app-first")
     const missing = A.filter(partitionFindings({ packages, laws, table }), CiPartitionsFinding.guards.Missing)
     expect(missing).toEqual([
-      CiPartitionsFinding.cases.Missing.make({ unit: "@inventory/app#test:slow", held: ["slow-grid"] })
+      CiPartitionsFinding.cases.Missing.make({ unit: "@inventory/app#test:slow", held: ["slow-others"] })
     ])
     const unknown = A.filter(
       partitionFindings({
@@ -242,13 +242,13 @@ describe("the root laws' partitions", () => {
       partitionFindings({
         packages,
         laws,
-        table: named({ id: "laws-heavy", names: ["@beep/repo-cli#configs:check", "@beep/repo-cli#tags:check"] })
+        table: named({ id: "laws-heavy", names: ["@beep/repo-cli#configs:check", "@beep/repo-cli#scratch:check"] })
       }),
       CiPartitionsFinding.guards.Twice
     )
     expect(twice).toEqual([
       CiPartitionsFinding.cases.Twice.make({
-        unit: "@beep/repo-cli#tags:check",
+        unit: "@beep/repo-cli#scratch:check",
         held: ["laws-scratch", "laws-heavy"]
       })
     ])
@@ -457,9 +457,9 @@ describe("the jobs of the workflow", () => {
   it("packs within a job by weight, heaviest first: at the table's weights no two of a job fit under the ceiling", () => {
     expect(A.map(rowsOf({ plan: all, job: "parts" }), (row) => row.partitions)).toEqual([
       ["rest-docs"],
+      ["slow-others"],
       ["slow-grid"],
       ["web"],
-      ["slow-others"],
       ["rest-others"],
       ["rest-app"],
       ["two-reviewers"],
@@ -475,10 +475,10 @@ describe("the jobs of the workflow", () => {
     ])
     // The root laws' parts, cut so that each is under the ceiling alone, and no two of them fit under it together.
     expect(A.map(rowsOf({ plan: all, job: "laws" }), (row) => row.partitions)).toEqual([
-      ["laws-scratch"],
       ["laws-ledgers"],
-      ["laws-heavy"],
+      ["laws-scratch"],
       ["laws-root"],
+      ["laws-heavy"],
       ["laws-documentation"]
     ])
     const runners = A.flatMap(jobs, (job) => rowsOf({ plan: all, job: job }))

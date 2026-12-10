@@ -8,10 +8,19 @@ import { expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Fiber from "effect/Fiber"
 import { pipe } from "effect/Function"
+import * as Num from "effect/Number"
+import * as Ref from "effect/Ref"
+import * as TestClock from "effect/testing/TestClock"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
-import { confirmTrialRemoval, hasDeletedProject, matchesRemovalRecord } from "../src/commands/Auth/TrialRemoval.task.ts"
+import {
+  confirmDeletedProject,
+  confirmTrialRemoval,
+  hasDeletedProject,
+  matchesRemovalRecord
+} from "../src/commands/Auth/TrialRemoval.task.ts"
 
 it.effect(
   "requires the resource-specific Cloudflare absence and fails closed on generic errors",
@@ -74,3 +83,61 @@ it("binds the retained identifiers to the deployment and both branch identities"
   ])
     expect(matchesRemovalRecord(live, { ...live, ...changed })).toBe(false)
 })
+
+it.effect(
+  "retries Neon's deleted-project listing until the deletion record appears",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const calls = yield* Ref.make(0)
+    const check = yield* confirmDeletedProject({
+      project: expected.project,
+      organization: expected.organization,
+      observedAt: expected.observedAt,
+      list: Ref.updateAndGet(calls, Num.increment).pipe(Effect.map((count) => (count >= 3 ? [deleted] : [])))
+    }).pipe(Effect.result, Effect.forkChild({ startImmediately: true }))
+    yield* TestClock.adjust("10 seconds")
+    yield* TestClock.adjust("10 seconds")
+    const result = yield* Fiber.join(check)
+    assertSuccess(result, undefined)
+    const count = yield* Ref.get(calls)
+    expect(count).toBe(3)
+  })
+)
+
+it.effect(
+  "fails closed after bounded retries when no deletion record appears, and stops on read failure",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const missingCalls = yield* Ref.make(0)
+    const missing = yield* confirmDeletedProject({
+      project: expected.project,
+      organization: expected.organization,
+      observedAt: expected.observedAt,
+      list: Ref.update(missingCalls, Num.increment).pipe(Effect.as([]))
+    }).pipe(Effect.result, Effect.forkChild({ startImmediately: true }))
+    yield* TestClock.adjust("10 seconds").pipe(Effect.repeat({ times: 23 }))
+    const missingResult = yield* Fiber.join(missing)
+    assertFailure(
+      missingResult,
+      CommandFailed.make({
+        message: "Removal unverified: Neon did not return a deletion record for this project in the trial organization."
+      })
+    )
+    const missingCount = yield* Ref.get(missingCalls)
+    expect(missingCount).toBe(25)
+
+    const failedCalls = yield* Ref.make(0)
+    const listFailed = yield* confirmDeletedProject({
+      project: expected.project,
+      organization: expected.organization,
+      observedAt: expected.observedAt,
+      list: Ref.update(failedCalls, Num.increment).pipe(Effect.andThen(Effect.fail({ _tag: "ServiceUnavailable" })))
+    }).pipe(Effect.result)
+    assertFailure(
+      listFailed,
+      CommandFailed.make({
+        message: "Removal unverified: Neon could not list deleted projects in the trial organization."
+      })
+    )
+    const failedCount = yield* Ref.get(failedCalls)
+    expect(failedCount).toBe(1)
+  })
+)

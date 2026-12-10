@@ -4,7 +4,7 @@ title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
 status: active
 stage: shape
-next: "BRIEF.md is written, all seven design documents passed Gemini 4 Neon's five-lens review, and all thirty-two decisions (twenty by Benjamin, twelve by the orchestrator under delegation) are recorded with zero open design questions; ready for hosted CI and draft-release gate."
+next: "BRIEF.md is written and no design question is open; graduation waits for Benjamin to read the brief and confirm it with the twelve delegated choices (decisions/2026-12-10-graduation-waits-for-benjamin-to-read-the-brief.md)."
 ---
 
 # Federated knowledge

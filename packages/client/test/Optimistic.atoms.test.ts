@@ -81,13 +81,13 @@ const toast = vi.hoisted(() =>
       title: string,
       options: {
         readonly description: string
-        readonly action?: { readonly label: string; readonly onClick: () => void }
+        readonly action?: { readonly label: string; readonly onAction: () => void }
       }
     ) => void
   >()
 )
 
-vi.mock("sonner", () => ({ toast: { error: toast } }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: { error: toast } }))
 
 beforeEach(() => {
   toast.mockClear()
@@ -238,7 +238,7 @@ const world = Effect.fnUntraced(function* (
       3,
       (input: Edit, _registry: AtomRegistry.AtomRegistry, _cause: Cause.Cause<NotSentElsewhere | Refused>) => ({
         label: "Edit again",
-        onClick: () => {
+        onAction: () => {
           retried.push(input)
         }
       })
@@ -600,13 +600,13 @@ it.effect(
     expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: false })
     expect(toast).toHaveBeenCalledExactlyOnceWith("That did not work", {
       description: "The item was not saved. This item was changed by someone else.",
-      action: { label: "Edit again", onClick: expect.any(Function) }
+      action: { label: "Edit again", onAction: expect.any(Function) }
     })
     expect(t.retried).toEqual([])
     const call = toast.mock.calls[0]
     assertDefined(call)
     assertDefined(call[1].action)
-    call[1].action.onClick()
+    call[1].action.onAction()
     expect(t.retried).toEqual([rejected])
   })
 )

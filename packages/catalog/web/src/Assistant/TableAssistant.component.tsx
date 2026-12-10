@@ -28,7 +28,7 @@ import { apiNow, press } from "@inventory/client/Api.runtime"
 import { member } from "@inventory/client/Member.atoms"
 import { sayCause } from "@inventory/client/SayError.rules"
 import { Button } from "@inventory/ui/components/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@inventory/ui/components/collapsible"
 import { Input } from "@inventory/ui/components/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
@@ -63,6 +63,120 @@ const bringNewest = (now: LastLine): void => {
   )
 }
 
+/** The words that invite a request: a table the person can search also offers finding items. */
+const hintsOf = (searchable: boolean): { readonly empty: string; readonly placeholder: string } =>
+  searchable
+    ? {
+        empty: "Ask for a view: find items, sort, filter, hide or show columns.",
+        placeholder: "Find brackets, sort by name, only Box"
+      }
+    : { empty: "Ask for a view: sort, filter, hide or show columns.", placeholder: "Sort by name, only Box, hide Note" }
+
+/** What one request of the conversation is drawn from, with the presses that take its changes back. */
+type AssistantEntryItemProps = {
+  readonly entry: Entry
+  /** The request before it, whose note is not said twice. */
+  readonly previous: O.Option<Entry>
+  /** Takes back every change of this request. */
+  readonly onUndo: () => void
+  /** Removes the change at this place in the request's list. */
+  readonly onRemove: (index: number) => void
+}
+
+/** One request of the conversation: what was asked, who answered, why it failed, and the changes it made. */
+function AssistantEntryItem({ entry, previous, onUndo, onRemove }: AssistantEntryItemProps) {
+  return (
+    <li className="flex flex-col gap-1">
+      <p className="text-sm font-medium">{entry.prompt}</p>
+      {O.match(entry.answeredBy, {
+        onNone: () => null,
+        onSome: (by) => <p className="text-xs text-muted-foreground">Answered by {answererName(by)}</p>
+      })}
+      {O.match(entry.reason, {
+        onNone: () => null,
+        onSome: (reason) => <p className="text-sm text-destructive">{reason}</p>
+      })}
+      {O.match(entry.note, {
+        onNone: () => null,
+        onSome: (note) =>
+          O.exists(previous, (previous) => O.contains(previous.note, note)) ? null : (
+            <p className="text-xs text-muted-foreground">{note}</p>
+          )
+      })}
+      {A.isReadonlyArrayEmpty(entry.applied) ? null : (
+        <AssistantAppliedChanges entry={entry} onUndo={onUndo} onRemove={onRemove} />
+      )}
+    </li>
+  )
+}
+
+/** A request whose changes are listed, with the presses that take them back. */
+type AssistantAppliedChangesProps = {
+  readonly entry: Entry
+  /** Takes back every change of this request. */
+  readonly onUndo: () => void
+  /** Removes the change at this place in the request's list. */
+  readonly onRemove: (index: number) => void
+}
+
+/** The changes one request made, with Undo for all of them while any is still in force. */
+function AssistantAppliedChanges({ entry, onUndo, onRemove }: AssistantAppliedChangesProps) {
+  return (
+    <Collapsible defaultOpen>
+      <div className="flex items-center gap-1">
+        <CollapsibleTrigger render={<Button variant="ghost" size="sm" className="group -ml-2" />}>
+          <ChevronRight className="transition-transform group-data-open:rotate-90" />
+          Applied changes
+        </CollapsibleTrigger>
+        {entry.undone || A.every(entry.applied, (applied) => applied.removed) ? (
+          <span className="ml-auto text-xs text-muted-foreground">{entry.undone ? "Undone" : "All removed"}</span>
+        ) : (
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={onUndo}>
+            <Undo2 />
+            Undo
+          </Button>
+        )}
+      </div>
+      <CollapsiblePanel>
+        <ul className="flex flex-col">
+          {A.map(entry.applied, (applied, index) => (
+            <AssistantAppliedChange key={`${entry.id}-${index}`} applied={applied} onRemove={() => onRemove(index)} />
+          ))}
+        </ul>
+      </CollapsiblePanel>
+    </Collapsible>
+  )
+}
+
+/** One change a request made, and the press that removes it. */
+type AssistantAppliedChangeProps = {
+  readonly applied: Applied
+  /** Removes this change. */
+  readonly onRemove: () => void
+}
+
+/** One change a request made: struck through once removed, else with a press that removes it. */
+function AssistantAppliedChange({ applied, onRemove }: AssistantAppliedChangeProps) {
+  return (
+    <li className="flex items-center gap-2 py-0.5 text-sm">
+      <span className={applied.removed ? "flex-1 text-muted-foreground line-through" : "flex-1"}>{applied.label}</span>
+      {applied.removed ? (
+        <span className="text-xs text-muted-foreground">Removed</span>
+      ) : (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`Remove: ${applied.label}`}
+          title="Remove this change"
+          onClick={onRemove}
+        >
+          <X />
+        </Button>
+      )}
+    </li>
+  )
+}
+
 /**
  * What the table assistant is given: the table, its name, what its columns allow, and the view it opens on.
  *
@@ -79,27 +193,35 @@ export type TableAssistantProps = {
 }
 
 /**
+ * The atoms one table's assistant reads and writes: the signed-in person's conversation about it, the panel's own
+ * state, the request on its way, and the registry; mounting it marks this drawing as the one on screen.
+ */
+function useAssistantAtoms(name: string) {
+  const signedIn = useAtomValue(member)
+  const key = O.map(signedIn, (actor) =>
+    conversationKey({ organizationId: actor.organizationId, memberId: actor.id }, name)
+  )
+  const conversationAtom = O.match(key, { onNone: () => noConversation, onSome: conversationOf })
+  const [conversation, save] = useAtom(conversationAtom)
+  const [ui, setUi] = useAtom(assistantOf(name))
+  const [pending, setOut] = useAtom(O.match(key, { onNone: () => noPending, onSome: assistantPendingOf }))
+  const registry = useAtomValue(registryOf)
+  // This drawing of the assistant is the one on screen for as long as it is mounted.
+  useAtomMount(assistantPresentOf(name))
+  // The newest line is brought into view when it arrives.
+  useAtomSubscribe(O.match(key, { onNone: () => noLine, onSome: lastLineOf(name) }), bringNewest)
+  return { conversationAtom, conversation, save, ui, setUi, pending, setOut, registry }
+}
+
+/**
  * The person types what they want to see in a table; the assistant changes the table's sort, filters and columns, and
  * lists what it changed so each change can be taken back.
  *
  * @category constructors
  */
 export function TableAssistant(props: TableAssistantProps) {
-  const signedIn = useAtomValue(member)
-  const key = O.map(signedIn, (actor) =>
-    conversationKey({ organizationId: actor.organizationId, memberId: actor.id }, props.name)
-  )
-  const conversationAtom = O.match(key, { onNone: () => noConversation, onSome: conversationOf })
-  const [conversation, save] = useAtom(conversationAtom)
-  const [ui, setUi] = useAtom(assistantOf(props.name))
+  const { conversationAtom, conversation, save, ui, setUi, pending, setOut, registry } = useAssistantAtoms(props.name)
   const { open, prompt } = ui
-  const [out, setOut] = useAtom(O.match(key, { onNone: () => noPending, onSome: assistantPendingOf }))
-  const pending = out
-  const registry = useAtomValue(registryOf)
-  // This drawing of the assistant is the one on screen for as long as it is mounted.
-  useAtomMount(assistantPresentOf(props.name))
-  // The newest line is brought into view when it arrives.
-  useAtomSubscribe(O.match(key, { onNone: () => noLine, onSome: lastLineOf(props.name) }), bringNewest)
   const setOpen = (next: boolean) => setUi((now) => ({ ...now, open: next }))
   const setPrompt = (next: string) => setUi((now) => ({ ...now, prompt: next }))
   const view = tableView(props.table, props.searchable)
@@ -299,6 +421,7 @@ export function TableAssistant(props: TableAssistantProps) {
     )
 
   const suggestions = suggestionsFor(props.columns)
+  const hints = hintsOf(props.searchable)
   const latest = O.orElse(pending, () => O.map(A.last(conversation.entries), (entry) => entry.prompt))
 
   const submit = (event: React.SubmitEvent) => {
@@ -308,20 +431,19 @@ export function TableAssistant(props: TableAssistantProps) {
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" aria-label="Ask the table assistant" title="Ask the table assistant">
-          <Sparkles />
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button variant="outline" size="icon" aria-label="Ask the table assistant" title="Ask the table assistant" />
+        }
+      >
+        <Sparkles />
       </PopoverTrigger>
       <PopoverContent
         align="end"
         collisionPadding={12}
         // Opening puts the caret in the prompt, not on Close: the person opened it to type.
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          promptField.current?.focus()
-        }}
-        className="flex max-h-(--radix-popover-content-available-height) w-80 flex-col sm:w-96"
+        initialFocus={() => promptField.current}
+        className="flex max-h-(--available-height) w-80 flex-col sm:w-96"
       >
         <div className="flex items-start gap-2 border-b pb-2">
           <div className="min-w-0 flex-1">
@@ -350,80 +472,18 @@ export function TableAssistant(props: TableAssistantProps) {
         <div className="min-h-0 flex-1 overflow-y-auto py-2" aria-live="polite">
           {A.isReadonlyArrayEmpty(conversation.entries) && O.isNone(pending) ? (
             <p className="py-4 text-sm text-muted-foreground">
-              {props.searchable
-                ? "Ask for a view: find items, sort, filter, hide or show columns."
-                : "Ask for a view: sort, filter, hide or show columns."}{" "}
-              It changes only what you see, never the items.
+              {hints.empty} It changes only what you see, never the items.
             </p>
           ) : null}
           <ol className="flex flex-col gap-3">
             {A.map(conversation.entries, (entry, index) => (
-              <li key={entry.id} className="flex flex-col gap-1">
-                <p className="text-sm font-medium">{entry.prompt}</p>
-                {O.match(entry.answeredBy, {
-                  onNone: () => null,
-                  onSome: (by) => <p className="text-xs text-muted-foreground">Answered by {answererName(by)}</p>
-                })}
-                {O.match(entry.reason, {
-                  onNone: () => null,
-                  onSome: (reason) => <p className="text-sm text-destructive">{reason}</p>
-                })}
-                {O.match(entry.note, {
-                  onNone: () => null,
-                  onSome: (note) =>
-                    O.exists(A.get(conversation.entries, index - 1), (previous) =>
-                      O.contains(previous.note, note)
-                    ) ? null : (
-                      <p className="text-xs text-muted-foreground">{note}</p>
-                    )
-                })}
-                {A.isReadonlyArrayEmpty(entry.applied) ? null : (
-                  <Collapsible defaultOpen>
-                    <div className="flex items-center gap-1">
-                      <CollapsibleTrigger asChild>
-                        <Button variant="ghost" size="sm" className="group -ml-2">
-                          <ChevronRight className="transition-transform group-data-[state=open]:rotate-90" />
-                          Applied changes
-                        </Button>
-                      </CollapsibleTrigger>
-                      {entry.undone || A.every(entry.applied, (applied) => applied.removed) ? (
-                        <span className="ml-auto text-xs text-muted-foreground">
-                          {entry.undone ? "Undone" : "All removed"}
-                        </span>
-                      ) : (
-                        <Button variant="ghost" size="sm" className="ml-auto" onClick={() => undo(entry.id)}>
-                          <Undo2 />
-                          Undo
-                        </Button>
-                      )}
-                    </div>
-                    <CollapsibleContent>
-                      <ul className="flex flex-col">
-                        {A.map(entry.applied, (applied, index) => (
-                          <li key={`${entry.id}-${index}`} className="flex items-center gap-2 py-0.5 text-sm">
-                            <span className={applied.removed ? "flex-1 text-muted-foreground line-through" : "flex-1"}>
-                              {applied.label}
-                            </span>
-                            {applied.removed ? (
-                              <span className="text-xs text-muted-foreground">Removed</span>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Remove: ${applied.label}`}
-                                title="Remove this change"
-                                onClick={() => removeChange(entry.id, index)}
-                              >
-                                <X />
-                              </Button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </CollapsibleContent>
-                  </Collapsible>
-                )}
-              </li>
+              <AssistantEntryItem
+                key={entry.id}
+                entry={entry}
+                previous={A.get(conversation.entries, index - 1)}
+                onUndo={() => undo(entry.id)}
+                onRemove={(at) => removeChange(entry.id, at)}
+              />
             ))}
             {O.match(pending, {
               onNone: () => null,
@@ -446,9 +506,7 @@ export function TableAssistant(props: TableAssistantProps) {
             <Input
               ref={promptField}
               aria-label="What do you want to see?"
-              placeholder={
-                props.searchable ? "Find brackets, sort by name, only Box" : "Sort by name, only Box, hide Note"
-              }
+              placeholder={hints.placeholder}
               value={prompt}
               maxLength={maxPrompt}
               onChange={(event) => setPrompt(event.target.value)}

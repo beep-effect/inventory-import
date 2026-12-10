@@ -28,7 +28,7 @@ In a fresh clone, run `bun install --frozen-lockfile` from the repository root b
 | A context's layer | `create-package pricing --family context --layer contract\|domain\|host` | `@inventory/pricing-<layer>` | `packages/pricing/<layer>` |
 | A context's web layer | `create-package pricing --family context --layer web --module Prices` | `@inventory/pricing-web` | `packages/pricing/web` |
 | A driver | `create-package stripe --family drivers` | `@beep/stripe` | `packages/drivers/stripe` |
-| A foundation library | `create-package money --family foundation --kind browser\|modeling\|primitive\|testing\|typing` | `@beep/money` | `packages/foundation/<kind>/money` |
+| A foundation library | `create-package money --family foundation --kind browser\|capability\|modeling\|primitive\|testing\|typing` | `@beep/money` | `packages/foundation/<kind>/money` |
 | A tool | `create-package release-notes --family tooling` | `@beep/release-notes` | `packages/tooling/tool/release-notes` |
 | A review package | `create-package charts --family ui-system --layer review --module Charts` | `@inventory/charts` | `packages/foundation/ui-system/charts` |
 | A design-system library | `create-package gauges --family ui-system --layer library` | `@inventory/gauges` | `packages/foundation/ui-system/gauges` |
@@ -53,10 +53,16 @@ name is written as given. A refused run writes nothing.
   module's name under a name that is an identifier whatever the module is called) and puts the test at
   `test/<Module>/Identity.test.ts`, which also reads `moduleName` from the data file, so fallow's audit reaches the
   file from a test and does not count it as dead code. A package with screens (a context's web layer, every ui-system
-  package) adds `components.json` and `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser
+  package) adds `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser
   and has no screens: its `tsconfig.json` has the DOM's types and no Node's (`"types": []`), so its source cannot reach
   a Node global, its `tsconfig.test.json` adds Node's for the tests, its `.oxlintrc.json` is the client's (the browser
-  lint and the atoms rule), and it is in neither of the app's screen lists. A package that runs on Node has two
+  lint and the atoms rule), and it is in neither of the app's screen lists. A foundation package of the kind
+  `capability` is a technical capability with behaviour at run time, made under `packages/foundation/capability/`
+  with the shell of a package that runs on Node. It may run in any runtime, the Worker included (`@beep/same-origin`
+  is one); one whose code uses Node is never imported by Worker or browser code. No law reads that line: a goal that
+  ports Node capability packages checks it with its acceptance grep
+  ([the decision](../../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)).
+  A package that runs on Node has two
   projects with the same options, so its `check` type-checks `tsconfig.test.json` alone, one program holding the source
   and its tests; `bun run beep laws boundaries` holds what the source's own program proved (nothing under `src`
   reaches `test`, and no test declares a global or a module the source would see). A browser or screens package keeps
@@ -85,7 +91,7 @@ family the command does not offer is a design question for Benjamin, not a copy.
 ## The check
 
 - `bun run --cwd packages/tooling/tool/cli test:slow` runs `test/CreatePackage.slow.test.ts`. It makes one package of
-  every family and layer or kind (thirteen packages) in a temporary repository, through the command's own task, and
+  every family and layer or kind (fourteen packages) in a temporary repository, through the command's own task, and
   runs the 35 laws it lists, the UI grammar's laws among them (`atom-builds`, `atom-names`, `block-files`,
   `component-names`, `event-props`, `module-folders`, `pattern-keys`, `props-types`, `words`; a law of it that lands
   later joins the list), `config-sync --check`, the formatter's check, and each package's `check`, `lint` and `test`

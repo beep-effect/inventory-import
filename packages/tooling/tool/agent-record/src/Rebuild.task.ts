@@ -192,6 +192,67 @@ const receiptNotices = ({
     )
   )
 
+/** A Claude Code problem with one file of a run, named under the run's folder. */
+const unreadIn = (problem: {
+  readonly run: string
+  readonly file: string
+  readonly reason: string
+  readonly evidence: ReadonlyArray<Sha256>
+}): WitnessUnread =>
+  WitnessUnread.make({
+    reason: problem.reason,
+    evidence: problem.evidence,
+    parsedBy: ParserVersion.make("claude-code@1"),
+    harness: "ClaudeCode",
+    file: `${problem.run}/${problem.file}`
+  })
+
+/** Tells the observer about every receipt of a run whose capture was not parsed. */
+const observeUnparsedReceipts = ({
+  receipts,
+  run,
+  observeUnread
+}: {
+  readonly receipts: O.Option<ReadonlyArray<Receipt>>
+  readonly run: string
+  readonly observeUnread: ObserveUnread | undefined
+}): void => {
+  if (observeUnread === undefined) return
+  for (const receipt of O.getOrElse(receipts, () => A.empty<Receipt>())) {
+    if (!Coverage.guards.Unparsed(receipt.coverage)) continue
+    const { repository, harness, root } = receipt.source
+    observeUnread({ repository, source: encodeKey([run, harness, root]) })
+  }
+}
+
+/** The run's files that are there but could not be read: its receipts, its segment folder or its manifest. */
+const runProblems = ({
+  run,
+  names,
+  entries,
+  manifest,
+  receipts,
+  segmentNames
+}: {
+  readonly run: string
+  readonly names: ReadonlyArray<string>
+  readonly entries: ReadonlyArray<string>
+  readonly manifest: O.Option<Manifest>
+  readonly receipts: O.Option<ReadonlyArray<Receipt>>
+  readonly segmentNames: O.Option<ReadonlyArray<string>>
+}): ReadonlyArray<WitnessUnread> =>
+  A.getSomes([
+    A.contains(names, "receipts.json") && O.isNone(receipts)
+      ? O.some(unreadIn({ run, file: "receipts.json", reason: "unreadable or invalid capture receipts", evidence: [] }))
+      : O.none(),
+    O.isNone(segmentNames) && A.contains(names, "segments")
+      ? O.some(unreadIn({ run, file: "segments", reason: "segment directory cannot be read", evidence: [] }))
+      : O.none(),
+    O.isNone(manifest) && expectsManifest({ names, entries, receipts })
+      ? O.some(unreadIn({ run, file: "manifest.json", reason: "missing or invalid capture manifest", evidence: [] }))
+      : O.none()
+  ])
+
 const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   readonly folder: string
   readonly run: string
@@ -205,17 +266,6 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   const fs = yield* FileSystem.FileSystem
   const path = yield* Path.Path
   const { folder, run } = input
-  const unread = (problem: {
-    readonly file: string
-    readonly reason: string
-    readonly evidence: ReadonlyArray<Sha256>
-  }) =>
-    WitnessUnread.make({
-      ...problem,
-      parsedBy: ParserVersion.make("claude-code@1"),
-      harness: "ClaudeCode",
-      file: `${run}/${problem.file}`
-    })
   const names = yield* fs.readDirectory(folder)
   const manifest = yield* fs
     .readFileString(path.join(folder, "manifest.json"))
@@ -223,11 +273,7 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
   const receipts = yield* fs
     .readFileString(path.join(folder, "receipts.json"))
     .pipe(Effect.option, Effect.map(O.flatMap(receiptsJson.decodeOption)))
-  for (const receipt of O.getOrElse(receipts, () => A.empty<Receipt>())) {
-    if (!Coverage.guards.Unparsed(receipt.coverage)) continue
-    const { repository, harness, root } = receipt.source
-    input.observeUnread?.({ repository, source: encodeKey([run, harness, root]) })
-  }
+  observeUnparsedReceipts({ receipts, run, observeUnread: input.observeUnread })
   const receiptRows = receiptNotices({ receipts, run })
   const segmentNames = yield* fs.readDirectory(path.join(folder, "segments")).pipe(Effect.option)
   const entries = O.match(segmentNames, { onNone: () => [], onSome: (values) => A.sort(values, Str.Order) })
@@ -244,21 +290,13 @@ const runEvidence = Effect.fn("agents.runEvidence")(function* (input: {
       }))
   })
   const known = HashSet.fromIterable(A.map(segments, (s) => `${s.segment.sha256}.seg`))
-  const problems = A.getSomes([
-    A.contains(names, "receipts.json") && O.isNone(receipts)
-      ? O.some(unread({ file: "receipts.json", reason: "unreadable or invalid capture receipts", evidence: [] }))
-      : O.none(),
-    O.isNone(segmentNames) && A.contains(names, "segments")
-      ? O.some(unread({ file: "segments", reason: "segment directory cannot be read", evidence: [] }))
-      : O.none(),
-    O.isNone(manifest) && expectsManifest({ names, entries, receipts })
-      ? O.some(unread({ file: "manifest.json", reason: "missing or invalid capture manifest", evidence: [] }))
-      : O.none()
-  ])
+  const problems = runProblems({ run, names, entries, manifest, receipts, segmentNames })
   const unknownSegments = A.flatMap(entries, (name) => {
     if (HashSet.has(known, name)) return []
     const digest = Sha256.decodeOption(Str.replace(/\.seg$/, "")(name))
-    return [unread({ file: `segments/${name}`, reason: "segment has no manifest entry", evidence: O.toArray(digest) })]
+    return [
+      unreadIn({ run, file: `segments/${name}`, reason: "segment has no manifest entry", evidence: O.toArray(digest) })
+    ]
   })
   return {
     segments,
@@ -367,22 +405,26 @@ export const rebuild = Effect.fn("agents.rebuild")(function* (
     const grouped = A.groupBy(batch.rows, (row) => row.kind)
     if (input.repository !== undefined && grouped.unread !== undefined)
       observeUnread?.({ repository: input.repository, source: key })
-    const witnessedHarnesses = A.reduce(
-      A.filter(grouped.session ?? [], WitnessRow.guards.session),
-      input.state.witnessedHarnesses,
-      (harnesses, row) => HashSet.add(harnesses, row.session.harness)
-    )
-    const coverage = A.reduce(
-      A.filter(grouped.unread ?? [], WitnessRow.guards.unread),
-      {
-        witnessedHarnesses,
-        unreadByHarness: input.state.unreadByHarness
-      },
-      (state, row) => ({
-        witnessedHarnesses: HashSet.add(state.witnessedHarnesses, row.harness),
-        unreadByHarness: R.set(state.unreadByHarness, row.harness, state.unreadByHarness[row.harness] + 1)
-      })
-    )
+    /** The harnesses this batch witnessed and its unread rows counted by harness, added to the state's. */
+    const coverageOfBatch = () => {
+      const witnessedHarnesses = A.reduce(
+        A.filter(grouped.session ?? [], WitnessRow.guards.session),
+        input.state.witnessedHarnesses,
+        (harnesses, row) => HashSet.add(harnesses, row.session.harness)
+      )
+      return A.reduce(
+        A.filter(grouped.unread ?? [], WitnessRow.guards.unread),
+        {
+          witnessedHarnesses,
+          unreadByHarness: input.state.unreadByHarness
+        },
+        (state, row) => ({
+          witnessedHarnesses: HashSet.add(state.witnessedHarnesses, row.harness),
+          unreadByHarness: R.set(state.unreadByHarness, row.harness, state.unreadByHarness[row.harness] + 1)
+        })
+      )
+    }
+    const coverage = coverageOfBatch()
     for (const table of WitnessTable.literals) {
       const rows = grouped[table]
       if (rows === undefined) continue

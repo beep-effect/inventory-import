@@ -202,7 +202,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
       ref={escape.ref}
       role="search"
       data-slot="data-grid-search"
-      className="absolute inset-e-4 top-4 z-50 flex animate-in flex-col gap-2 rounded-lg border bg-background p-2 shadow-lg fade-in-0 slide-in-from-top-2"
+      className="absolute inset-e-4 top-4 z-50 flex flex-col gap-2 rounded-lg border bg-background p-2 shadow-lg transition-[opacity,translate] duration-150 starting:-translate-y-2 starting:opacity-0"
     >
       <div className="flex items-center gap-2">
         <Input

@@ -1,6 +1,7 @@
+import type { RenderProp } from "@ui-sdk/react/primitive"
+import { renderElement } from "@ui-sdk/react/primitive"
 import { cn } from "cn"
 import { ChevronRight, MoreHorizontal } from "lucide-react"
-import { Slot } from "radix-ui"
 
 function Breadcrumb({ ...props }: React.ComponentProps<"nav">) {
   return <nav aria-label="breadcrumb" data-slot="breadcrumb" {...props} />
@@ -23,17 +24,18 @@ function BreadcrumbItem({ className, ...props }: React.ComponentProps<"li">) {
   return <li data-slot="breadcrumb-item" className={cn("inline-flex items-center gap-1.5", className)} {...props} />
 }
 
+// An `a`, or the router link `render` gives (`render={<Link to="…" />}`).
 function BreadcrumbLink({
-  asChild,
+  render,
   className,
   ...props
 }: React.ComponentProps<"a"> & {
-  asChild?: boolean
+  readonly render?: RenderProp
 }) {
-  const Comp = asChild === true ? Slot.Root : "a"
-
-  return (
-    <Comp data-slot="breadcrumb-link" className={cn("transition-colors hover:text-foreground", className)} {...props} />
+  return renderElement(
+    "a",
+    { "data-slot": "breadcrumb-link", className: cn("transition-colors hover:text-foreground", className), ...props },
+    render
   )
 }
 
@@ -99,7 +101,7 @@ export {
    */
   BreadcrumbItem,
   /**
-   * Follow a parent location using an anchor or the router link supplied as its child.
+   * Follow a parent location using an anchor or the router link given as `render`.
    *
    * @category constructors
    */
