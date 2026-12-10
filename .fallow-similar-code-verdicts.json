@@ -22347,6 +22347,51 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:07f936ff5b86a0c6d9da16ee42adf3843d5982a00b790b3f003b1d876d1bafed",
+      "review_key": "similar-code:review:v1:e7ffdf0ae8bf61af6eab3c739aeb674549f921a958b8bffdfe97e412a82cf929",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "drawnMarkup in packages/catalog/web/test/Result/ResultTable.test.ts is a local test helper returning empty string for non-Shown Drawn cases, whereas said in scratchpad/experiments/data-table/test/kit/CatalogValueTypes.test.ts belongs to the ungraduated scratchpad experiment and cannot be imported across the package boundary."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:94fb5282cdb29cde5a064b78e5ad49fab230df793fdd9d98ca92814bbf9a1ba8",
+      "review_key": "similar-code:review:v1:91060d60d78086c801615860fbcffa1491501ad8a8bbdfc1167b480e48963f80",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "drawnMarkup in ResultTable.test.ts is a local catalog-web test helper returning empty string for non-Shown cases, whereas markup in packages/foundation/ui-system/data-table/test/Checks.fixture.ts is an unexported internal test fixture of @inventory/data-table."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8267327d85b5acf25e3333ab96cdc5413ab5c41eae284494ad86ca1a8b258844",
+      "review_key": "similar-code:review:v1:0f8908eddc1962dc0a7f0f43276a40826e9743e628152ef7be9cfb2d580914af",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultRowOf in ResultTable.atoms.ts projects a stored RowOutcome into a browser ResultRow for HeldTable, whereas rowOutcomeOf in packages/catalog/domain/src/Draft/ImportResult.rules.ts constructs a domain RowOutcome from draft/confirm state."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:203782dcbe5e714d6c802e83dacf1071a592891089adca6236ba3749db2acade",
+      "review_key": "similar-code:review:v1:d686b652db677f8c2a759ca0934089277f7164f83ed07279196374fc4544a792",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultRowOf in ResultTable.atoms.ts is production UI code projecting RowOutcome to ResultRow, whereas outcome in packages/catalog/domain/test/ImportBatches.test.ts is a domain unit-test factory building RowOutcome fixtures."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed29641776521b5830a9a30fe92670555b43c67360746199d83dd57d33d8d0d7",
+      "review_key": "similar-code:review:v1:72eea4ce1ced404a62814aa0732f09eee6e9cde5b4b4ca09e5369d07c3876917",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultRowOf in ResultTable.atoms.ts projects RowOutcome into a browser ResultRow for HeldTable, whereas outcomeWithPart in packages/catalog/host/src/internal/importRows.ts builds host persistence RowOutcome rows."
     }
   ]
 }
