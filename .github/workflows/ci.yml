@@ -890,14 +890,20 @@ jobs:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
       # fallow's vectors of each function, keyed by its source, kept between runs: a function the base already had
-      # reuses its vector, so only the changed ones go through the model.
+      # reuses its vector, so only the changed ones go through the model. Main's push saves them under its own commit
+      # (fallow.yml, `similar-code-vectors`), the key a group or pull request built on that commit asks for first. A
+      # vectors cache from before a lockfile change is still restored: fallow files each vector under the model's
+      # revision and its source, so a stale one is never read, and without it every group embedded all 7,900
+      # functions again, fifty minutes each.
       - uses: actions/cache/restore@v6
         if: ${{ env.REVIEW == 'true' }}
         id: vectors
         with:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+          restore-keys: |
+            fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+            fallow-similar-code-vectors-
       - name: Similar functions
         if: ${{ env.REVIEW == 'true' }}
         run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code.json"
