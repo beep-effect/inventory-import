@@ -5,9 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Str from "effect/String"
 
 import { useDirection } from "@inventory/ui/components/direction"
 import {
@@ -35,26 +32,11 @@ export interface FieldListProps {
 }
 
 /**
- * Forward a non-empty picked field id from a single-select faceted list.
- *
- * @category combinators
- */
-export const onFieldPicked =
-  (onPick: (columnId: string) => void) =>
-  (picked: string | ReadonlyArray<string> | undefined): void => {
-    O.fromNullishOr(picked).pipe(
-      O.filter(P.isString),
-      O.filter(Str.isNonEmpty),
-      O.match({ onNone: () => undefined, onSome: onPick })
-    )
-  }
-
-/**
  * One group of selectable field items, each showing its label and a check indicator.
  *
  * @category constructors
  */
-export const FieldGroup = (props: {
+export const FieldListGroup = (props: {
   readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
 }) => (
   <FacetedGroup>
@@ -78,7 +60,7 @@ export const FieldList = (props: FieldListProps) => (
     <FacetedInput placeholder={props.searchWords} />
     <FacetedList>
       <FacetedEmpty>{props.noneWords}</FacetedEmpty>
-      <FieldGroup columns={props.columns} />
+      <FieldListGroup columns={props.columns} />
     </FacetedList>
   </FacetedContent>
 )

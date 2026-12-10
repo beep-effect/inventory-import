@@ -30,7 +30,8 @@ import {
 import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@inventory/ui/components/sortable"
 
 import { sortItemListsOf, sortMenuOpenOf, sortMenuShortcutOf, sortMenuTriggerOf } from "./DataTableSortMenu.atoms.ts"
-import { FieldList, onFieldPicked } from "./FieldList.component.tsx"
+import { FieldList } from "./FieldList.component.tsx"
+import { onFieldPicked } from "./FieldList.rules.ts"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { MenuCount, MenuHeading, MenuReset } from "./Menu.component.tsx"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"

@@ -24,7 +24,8 @@ import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@in
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
 import { groupFieldListOf, groupMenuOpenOf } from "./DataTableGroupMenu.atoms.ts"
-import { FieldList, onFieldPicked } from "./FieldList.component.tsx"
+import { FieldList } from "./FieldList.component.tsx"
+import { onFieldPicked } from "./FieldList.rules.ts"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { groupIconAlone } from "./GroupMenu.rules.ts"
 import { groupWords } from "./GroupWords.data.ts"

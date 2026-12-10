@@ -107,6 +107,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
     readonly passkey?: boolean
     readonly authenticator?: boolean
     readonly emailCode?: boolean
+    readonly sso?: boolean
     readonly widgetSiteKey?: string | undefined
   }) =>
     Layer.effect(
@@ -133,6 +134,7 @@ export class Sessions extends Context.Service<Sessions, SessionsShape>()($I.id("
             emailCode: build.emailCode === true ? O.some(true) : O.none(),
             googleClientId: O.map(providers.google, ({ clientId }) => clientId),
             microsoft: O.map(providers.microsoft, () => true),
+            sso: build.sso === true ? O.some(true) : O.none(),
             testAccounts: O.map(accounts, (offered) =>
               TestAccountsOffer.make({ password: testAccountPassword, accounts: offered })
             ),

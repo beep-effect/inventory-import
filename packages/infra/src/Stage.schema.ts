@@ -511,6 +511,45 @@ const fromVariable: {
 export const signUpVariable = "SIGN_UP"
 
 /**
+ * Names the variable that says where staging keeps Better Auth's tables at deploy. Unset, D1.
+ *
+ * **Details**
+ *
+ * Read only by staging's plan. The protected staging environment holds it once the store moves, so a deploy from
+ * GitHub keeps the phase a deploy from a workstation chose.
+ *
+ * @category constants
+ */
+export const stagingAuthStoreVariable = "STAGING_AUTH_STORE"
+
+/**
+ * Where staging keeps Better Auth's tables
+ *
+ * **Details**
+ *
+ * `D1`: as every ordinary stage, no PostgreSQL declared. `Standby`: the Neon branch and its Hyperdrive are declared
+ * and protected, and both Workers stay on D1, so the tables can be copied and read back. `Postgres`: both Workers
+ * also bind the Hyperdrive as `AUTH_DATABASE`, and Better Auth reads and writes there. A rollback deploys `Standby`
+ * again; the store stays, protected.
+ *
+ * @category models
+ */
+export const StagingAuthStore = LiteralKit(["D1", "Standby", "Postgres"]).pipe(
+  $I.annotate("StagingAuthStore", { description: "Where staging keeps Better Auth's tables" })
+)
+
+export type StagingAuthStore = typeof StagingAuthStore.Type
+
+export declare namespace StagingAuthStore {
+  /**
+   * The phase as the deploy variable holds it.
+   *
+   * @category models
+   */
+  export type Encoded = StagingAuthStore
+}
+
+/**
  * Names the preview environment secret that lists the emails allowed to open a preview. The repository stack reads
  * the list from 1Password to keep addresses out of public logs.
  *
@@ -981,6 +1020,10 @@ export class StagingPlan extends S.Opaque<StagingPlan, { readonly brand: unique 
     stage: S.tag("staging").pipe(S.annotateKey({ description: "The stage's name" })),
     ...rehearsal,
     signUp: fromVariable(signUpVariable, "The emails that may sign up, read from this variable at deploy; unset, none"),
+    authStore: fromVariable(
+      stagingAuthStoreVariable,
+      "Where Better Auth's tables are kept, read from this variable at deploy; unset, D1"
+    ),
     telemetry: toTheCollector,
     deployed: S.tag(true)
   }).pipe($I.annotate("StagingPlan", { description: "What staging gets" }))
@@ -1001,6 +1044,8 @@ export declare namespace StagingPlan {
     readonly modelKey: NotGiven.Encoded
     // literal-case: an environment variable name the deploy reads
     readonly signUp: { readonly from: "Environment"; readonly variable: "SIGN_UP" }
+    // literal-case: an environment variable name the deploy reads
+    readonly authStore: { readonly from: "Environment"; readonly variable: "STAGING_AUTH_STORE" }
     readonly access: NotGiven.Encoded
     readonly telemetry: ToCollector.Encoded
     readonly deployed: true

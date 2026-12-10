@@ -55,6 +55,8 @@ import {
   Hostname,
   PlanSource,
   StagePlan,
+  StagingAuthStore,
+  StagingStageName,
   TelemetrySource,
   TestPassword
 } from "./Stage.schema.ts"
@@ -87,6 +89,7 @@ import {
   stagingCloudflareConfigLayer,
   stagingTokenVariable
 } from "./internal/staging.ts"
+import { stagingAuthNeonOrgVariable, stagingAuthStore, stagingAuthStorePhase } from "./internal/stagingAuthStore.ts"
 
 const DocumentationHostname = Hostname.pipe(
   S.check(
@@ -121,6 +124,9 @@ const providerSecretNames = [
   "MICROSOFT_CLIENT_ID",
   "MICROSOFT_CLIENT_SECRET"
 ] as const
+
+/** What staging's PostgreSQL store needs from 1Password on a workstation: Neon's key and the organization. */
+const stagingAuthStoreSecretNames = ["NEON_API_KEY", stagingAuthNeonOrgVariable] as const
 
 const configuredTestPassword = (stage: string) => {
   const source = givenPasswordSource(stage)
@@ -198,6 +204,27 @@ const trialResources = Effect.gen(function* () {
   // The integration stage on workers.dev turns on its own two switches: the Turnstile test keys and the plugin routes.
   const switches = O.isSome(resend)
   return { resend, switches, email, accessOnly, trial }
+})
+
+/**
+ * Staging's PostgreSQL store for Better Auth, by the phase its deploy names: none on D1, declared from `Standby`, and
+ * bound to both Workers on `Postgres` with a directory token minted for it. Every other stage declares none.
+ */
+const standingAuthStore = Effect.gen(function* () {
+  const plan = yield* InfraStage
+  const phase = StagePlan.guards.Staging(plan) ? yield* stagingAuthStorePhase : StagingAuthStore.Enum.D1
+  const store = StagingAuthStore.is.D1(phase) ? O.none() : yield* Effect.asSome(stagingAuthStore)
+  // The site's PostgreSQL composition serves the directory too; nobody is given this token, so it opens nothing.
+  const bound = StagingAuthStore.is.Postgres(phase)
+    ? yield* O.match(store, {
+        onNone: () => Effect.succeedNone,
+        onSome: (declared) =>
+          Alchemy.Random("StagingDirectoryToken", { bytes: 32 }).pipe(
+            Effect.map((token) => O.some({ ...declared, credential: token.text }))
+          )
+      })
+    : O.none()
+  return { phase, store, bound }
 })
 
 /**
@@ -304,6 +331,7 @@ export const inventory = Effect.gen(function* () {
 
   const { resend, switches, email, accessOnly, trial } = yield* trialResources
   const integration = integrationSite(switches)
+  const standing = yield* standingAuthStore
 
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
@@ -420,7 +448,10 @@ export const inventory = Effect.gen(function* () {
         secret: signInSecret,
         secureCookies: site.secureCookies,
         ...O.getSomesStruct({
-          authDatabase: O.map(trial, ({ connection }) => connection),
+          authDatabase: trial.pipe(
+            O.map(({ connection }) => connection),
+            O.orElse(() => O.map(standing.bound, ({ connection }) => connection))
+          ),
           localTelemetry: localCollector
         })
       })
@@ -491,6 +522,15 @@ export const inventory = Effect.gen(function* () {
         })
       }),
       ...(accessOnly ? { AUTH_TRIAL_ACCESS_ONLY: "true" } : {}),
+      // Staging on PostgreSQL runs the site's PostgreSQL composition with no sender: sign-in codes stay off, as on D1.
+      ...O.match(standing.bound, {
+        onNone: () => ({}),
+        onSome: ({ connection, credential }) => ({
+          AUTH_DATABASE: connection,
+          AUTH_SCIM_TOKEN: credential,
+          AUTH_TRIAL_ACCESS_ONLY: "true"
+        })
+      }),
       ...O.match(email, {
         onNone: () => ({}),
         onSome: ({ mail, sender }) => ({ AUTH_EMAIL: mail, AUTH_EMAIL_FROM: sender })
@@ -587,6 +627,19 @@ export const inventory = Effect.gen(function* () {
       onNone: () => ({}),
       onSome: ({ subdomain }) => ({ authSenderId: subdomain.subdomainId, authSenderReady: subdomain.enabled })
     }),
+    // What `auth store copy` and `auth store readback` read as AUTH_STORE_*: ids only.
+    ...O.match(standing.store, {
+      onNone: () => ({}),
+      onSome: ({ project, branch, connection }) => ({
+        authStore: standing.phase,
+        authSiteWorker: website.workerName,
+        authModelWorker: models.workerName,
+        authProjectId: project.projectId,
+        authBranchId: branch.branchId,
+        authHyperdriveId: connection.hyperdriveId,
+        authRosterId: database.databaseId
+      })
+    }),
     model: O.match(modelKey, { onNone: () => "the rules answer", onSome: () => "a model answers" }),
     signUp: O.match(signUp, { onNone: () => "closed", onSome: () => "the named emails" }),
     telemetry: local
@@ -615,12 +668,18 @@ export const inventory = Effect.gen(function* () {
  */
 export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()).pipe(
   Layer.provideMerge(
-    Alchemy.Stage.pipe(
-      Effect.map((stage) =>
-        AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) ? Neon.providers() : Layer.empty
-      ),
-      Layer.unwrap
-    )
+    Effect.gen(function* () {
+      const stage = yield* Alchemy.Stage
+      // Staging asks for Neon only once its deploy names a PostgreSQL phase, so a deploy on D1 needs no Neon key. An
+      // unreadable phase loads Neon too: the stack reads the same variable and stops there, naming it.
+      const declared = yield* stagingAuthStorePhase.pipe(
+        Effect.match({ onFailure: () => true, onSuccess: (phase) => !StagingAuthStore.is.D1(phase) })
+      )
+      const standing = StagingStageName.is(stage) && declared
+      return AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) || standing
+        ? Neon.providers()
+        : Layer.empty
+    }).pipe(Layer.unwrap)
   )
 )
 
@@ -646,6 +705,7 @@ export default Alchemy.Stack(
               ? [
                   ...secretNamesOf(plan),
                   ...providerSecretNames,
+                  ...stagingAuthStoreSecretNames,
                   stagingAccountVariable,
                   stagingTokenVariable,
                   previewAccountVariable,

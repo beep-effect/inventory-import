@@ -130,6 +130,15 @@ jobs:
         env:
           AUTH_INTEGRATION_GOOGLE_MEMBER: ${{ secrets.AUTH_INTEGRATION_GOOGLE_MEMBER }}
           AUTH_INTEGRATION_ENTRA_MEMBER: ${{ secrets.AUTH_INTEGRATION_ENTRA_MEMBER }}
+      - name: Register Prairie's Entra OIDC and SAML providers and read where each sign-in starts (step 13)
+        run: bun run --silent beep app auth trial --sso
+        env:
+          # Held by this step alone; the command prints none of them.
+          AUTH_INTEGRATION_ENTRA_TENANT_ID: ${{ secrets.AUTH_INTEGRATION_ENTRA_TENANT_ID }}
+          AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_ID: ${{ secrets.AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_ID }}
+          AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET: ${{ secrets.AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_SECRET }}
+          AUTH_INTEGRATION_ENTRA_SAML_METADATA_URL: ${{ secrets.AUTH_INTEGRATION_ENTRA_SAML_METADATA_URL }}
+          AUTH_INTEGRATION_ENTRA_DOMAIN: ${{ secrets.AUTH_INTEGRATION_ENTRA_DOMAIN }}
       - name: Run the directory lifecycle and read the roster back (step 14)
         run: bun run --silent beep app auth trial-directory
       - name: Read the reference documents, the refusal languages and the last login mark (step 2)
