@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47b87cceea7f4c73f612695bdb19daca17483c634e5f059659b410940823d881",
+  "review_key": "similar-code:review:v1:7d57c896bc81ed20bcb1ed40214efe5a8d16a81a33036795b95eaae3fdd3b778",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Format-specific dependency edge resolvers for bun lockfile tuples versus npm node_modules path resolution."
+}

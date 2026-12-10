@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e09ffb7c3c1120718567d82580ace7a66b97ec2d0c6de2ac83e81181f28d31fa",
+  "review_key": "similar-code:review:v1:82e7253b8b5bbeb3d6d15eea2f8b973e92890d98220ef7d526dd70a63454c817",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Complementary schema-field builders in statics.ts where rawPeerFields composes rawPeerMetaField alongside peerDependencies."
+}

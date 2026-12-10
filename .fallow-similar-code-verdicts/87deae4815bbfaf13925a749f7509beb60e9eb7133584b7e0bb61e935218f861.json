@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:87deae4815bbfaf13925a749f7509beb60e9eb7133584b7e0bb61e935218f861",
+  "review_key": "similar-code:review:v1:a3409229baaca7284b08e2486170295c3e75fd9b184ffa45f63ac1c51511a1cd",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test-only property helpers in separate modeling packages (lockfiles it.effect.prop wrapper versus github-reporting inner round-trip assertion)."
+}
