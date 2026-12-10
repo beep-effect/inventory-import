@@ -55,7 +55,8 @@ The research is
       he is away ([decision](../../decisions/2026-12-10-a-cut-off-take-back-is-finished-and-said.md)).
 - [ ] A slow test cuts the take-back's request off between the model's write and D1's and reads both stores; it is
       seen failing on the code before this goal and passing after.
-- [ ] The change is seen on screen on a fresh stack after a real import, and the message says what was read.
+- [x] The change is seen on screen on a fresh stack after a real import, and the message says what was read
+      ([history](history/2026-12-10-the-mend-seen-on-screen.md)).
 - [ ] Every pull request of the goal names `goals/take-back-agreement` and is merged through
       `bun run beep pr merge <n> --wait --head <sha>`.
 - [ ] `bun run beep goals done take-back-agreement` prints `goals/take-back-agreement: complete`.
