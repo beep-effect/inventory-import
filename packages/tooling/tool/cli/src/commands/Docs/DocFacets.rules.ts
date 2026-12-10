@@ -434,22 +434,27 @@ const constFacets: FacetReader = (context) => (declaration) => {
   return O.some({ form: callable ? "Function" : "Constant", role })
 }
 
-// The declarations whose syntax alone says their form and role.
-const syntaxFacets: FacetReader = (context) => (declaration) => {
+// A function, an interface and a namespace, whose syntax alone says their form and role.
+const syntaxFacets: FacetReader = () => (declaration) => {
   if (ts.isFunctionDeclaration(declaration)) return O.some({ form: "Function", role: O.none() })
   if (ts.isInterfaceDeclaration(declaration))
     return O.some({
       form: "Interface",
       role: O.some(Str.endsWith("Shape")(declaration.name.text) ? "services" : "models")
     })
+  if (ts.isModuleDeclaration(declaration)) return O.some({ form: "Namespace", role: O.none() })
+  return O.none()
+}
+
+// A type alias, whose role is layers when it names a `Layer.Layer`, and an export assignment of a dual.
+const aliasFacets: FacetReader = (context) => (declaration) => {
   if (ts.isTypeAliasDeclaration(declaration))
     return O.some({ form: "Type", role: isLayerType(context.imports)(declaration.type) ? O.some("layers") : O.none() })
-  if (ts.isModuleDeclaration(declaration)) return O.some({ form: "Namespace", role: O.none() })
   if (!ts.isExportAssignment(declaration)) return O.none()
   return O.map(dualCall(context)(declaration.expression), (): DeclarationFacets => ({ form: "Dual", role: O.none() }))
 }
 
-const facetReaders: ReadonlyArray<FacetReader> = [classFacets, syntaxFacets, constFacets]
+const facetReaders: ReadonlyArray<FacetReader> = [classFacets, syntaxFacets, aliasFacets, constFacets]
 
 /**
  * The form of a declaration and the role it decides: a class by its heritage, an interface and a namespace by their
@@ -629,6 +634,36 @@ const aboutOf = (expression: ts.Expression): O.Option<DocAbout.Encoded> => {
 const propertyName = (name: ts.PropertyName): O.Option<string> =>
   ts.isIdentifier(name) || ts.isStringLiteral(name) ? O.some(name.text) : O.none()
 
+// The examples an array literal lists, each collapsed to one line; none when the value is not an array literal.
+const examplesIn = (value: ts.Expression): O.Option<ReadonlyArray<string>> => {
+  const node = unwrapped(value)
+  return ts.isArrayLiteralExpression(node)
+    ? O.some(
+        A.filter(
+          A.map(node.elements, (element) => collapsed(element.getText())),
+          Str.isNonEmpty
+        )
+      )
+    : O.none()
+}
+
+// A text field written over the record so far when its literal is not empty.
+const withText = (written: Written, name: "identifier" | "title" | "description", value: ts.Expression): Written => {
+  const text = O.filter(literalText(value), Str.isNonEmpty)
+  return O.isSome(text) ? { ...written, [name]: text } : written
+}
+
+// One annotation field, found by its name, written over the record so far; a field the reader does not know is ignored.
+const withField = (written: Written, name: string, value: ts.Expression): Written => {
+  if (name === "identifier" || name === "title" || name === "description") return withText(written, name, value)
+  if (name === "examples") {
+    const examples = examplesIn(value)
+    return O.isSome(examples) ? { ...written, examples } : written
+  }
+  if (name === "default") return { ...written, default: O.some(collapsed(value.getText())) }
+  return written
+}
+
 // The fields an object literal of an annotation writes.
 const writtenIn = (record: ts.ObjectLiteralExpression): Written =>
   A.reduce(record.properties, nothingWritten, (written, property): Written => {
@@ -640,28 +675,7 @@ const writtenIn = (record: ts.ObjectLiteralExpression): Written =>
     const value = property.initializer
     return O.match(propertyName(property.name), {
       onNone: () => written,
-      onSome: (name): Written => {
-        if (name === "identifier" || name === "title" || name === "description") {
-          const text = O.filter(literalText(value), Str.isNonEmpty)
-          return O.isSome(text) ? { ...written, [name]: text } : written
-        }
-        if (name === "examples") {
-          const node = unwrapped(value)
-          return ts.isArrayLiteralExpression(node)
-            ? {
-                ...written,
-                examples: O.some(
-                  A.filter(
-                    A.map(node.elements, (element) => collapsed(element.getText())),
-                    Str.isNonEmpty
-                  )
-                )
-              }
-            : written
-        }
-        if (name === "default") return { ...written, default: O.some(collapsed(value.getText())) }
-        return written
-      }
+      onSome: (name): Written => withField(written, name, value)
     })
   })
 
@@ -748,10 +762,29 @@ interface AnnotatedCall<Callee extends ts.Expression> {
   readonly callee: Callee
 }
 
+// `.annotate(record)`: the record after what the receiver already carries.
+const annotateMethodAnnotations =
+  (imports: Imports) =>
+  ({ node, callee }: AnnotatedCall<ts.PropertyAccessExpression>): ReadonlyArray<Written> => {
+    // `.annotate(key, value)` writes one keyed annotation, not a record of them.
+    const record = node.arguments.length === 1 ? O.map(lastRecord(node), writtenIn) : O.none()
+    return [...annotationsIn(imports)(callee.expression), ...O.toArray(record)]
+  }
+
+// Any other method: a domain kit's argument, a local receiver read through, and nothing from another import.
+const otherMethodAnnotations =
+  (imports: Imports) =>
+  ({ node, callee }: AnnotatedCall<ts.PropertyAccessExpression>): ReadonlyArray<Written> => {
+    const head = importedName(imports)(callee)
+    if (O.exists(head, fromDomainKit)) return O.toArray(argumentAnnotation(domainKitAnnotationPlace)(node))
+    return O.isNone(head) ? annotationsIn(imports)(callee.expression) : A.empty<Written>()
+  }
+
 // A method call's annotations: a pipe's steps, a composer's annotate, `.annotate(record)`, a domain kit's argument.
 const methodAnnotations =
   (imports: Imports) =>
-  ({ node, callee }: AnnotatedCall<ts.PropertyAccessExpression>): ReadonlyArray<Written> => {
+  (call: AnnotatedCall<ts.PropertyAccessExpression>): ReadonlyArray<Written> => {
+    const { node, callee } = call
     const method = callee.name.text
     if (method === "pipe")
       return [
@@ -763,14 +796,8 @@ const methodAnnotations =
         ...A.flatMap(O.toArray(A.head(node.arguments)), annotationsIn(imports)),
         ...O.toArray(stepAnnotation(node))
       ]
-    if (method === "annotate") {
-      // `.annotate(key, value)` writes one keyed annotation, not a record of them.
-      const record = node.arguments.length === 1 ? O.map(lastRecord(node), writtenIn) : O.none()
-      return [...annotationsIn(imports)(callee.expression), ...O.toArray(record)]
-    }
-    const head = importedName(imports)(callee)
-    if (O.exists(head, fromDomainKit)) return O.toArray(argumentAnnotation(domainKitAnnotationPlace)(node))
-    return O.isNone(head) ? annotationsIn(imports)(callee.expression) : A.empty<Written>()
+    if (method === "annotate") return annotateMethodAnnotations(imports)(call)
+    return otherMethodAnnotations(imports)(call)
   }
 
 // The identifier a curried class maker is given first: a literal, or a composer's `id(...)` of one.

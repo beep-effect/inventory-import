@@ -32,47 +32,53 @@ interface Address {
   readonly row: O.Option<string>
 }
 
-const addresses = (input: {
-  readonly graph: DocumentGraph
-  readonly doc: Document
-  readonly source: string
-}): ReadonlyArray<Address> => {
-  const { graph, doc, source } = input
+// The numbered steps of a goal's PLAN.md, each with its row and the state its status cell holds.
+const stepAddresses = (packet: string, doc: Document, source: string): ReadonlyArray<Address> => {
+  const lines = Str.split(source, "\n")
+  const cells = HashMap.fromIterable(A.map(statusCells(source), (one) => [one.line, one.cell] as const))
+  return A.map(R.toEntries(doc.steps), ([number, [line]]) => ({
+    id: packet + "#" + number,
+    kind: "Step",
+    parent: O.some(packet),
+    row: O.fromUndefinedOr(lines[line - 1]),
+    state: cells.pipe(
+      HashMap.get(line),
+      O.filter(holds),
+      O.map((value) => Str.split(value, " ")[0])
+    )
+  }))
+}
+
+// A goal or an exploration itself, with the packet its `from` names and the status its frontmatter writes.
+const packetAddress = (graph: DocumentGraph, doc: Document, packet: string): Address => {
   const path = doc.path
-  const packet = /^(?:goals|explorations)\/[^/]+(?=\/)/.exec(path)?.[0]
-  if (packet === undefined) return []
-  if (O.contains(doc.type, "Plan")) {
-    const lines = Str.split(source, "\n")
-    const cells = HashMap.fromIterable(A.map(statusCells(source), (one) => [one.line, one.cell] as const))
-    return A.map(R.toEntries(doc.steps), ([number, [line]]) => ({
-      id: packet + "#" + number,
-      kind: "Step",
-      parent: O.some(packet),
-      row: O.fromUndefinedOr(lines[line - 1]),
-      state: cells.pipe(
-        HashMap.get(line),
-        O.filter(holds),
-        O.map((value) => Str.split(value, " ")[0])
-      )
-    }))
-  }
   const origin = A.findFirst(
     graph.edges,
     (edge) =>
       Edge.guards.Field(edge) && edge.from === path && edge.field === "from" && FieldTarget.guards.Resolved(edge.target)
   )
   const state = Frontmatter.guards.Mapping(doc.frontmatter) ? doc.frontmatter.fields.status : undefined
-  return [
-    {
-      id: packet,
-      kind: O.contains(doc.type, "Exploration") ? "Exploration" : "Goal",
-      parent: O.flatMap(origin, (edge) =>
-        Edge.guards.Field(edge) && /^(?:goals|explorations)\//.test(edge.written) ? O.some(edge.written) : O.none()
-      ),
-      state: typeof state === "string" && Str.isNonEmpty(state) ? O.some(state) : O.none(),
-      row: O.none()
-    }
-  ]
+  return {
+    id: packet,
+    kind: O.contains(doc.type, "Exploration") ? "Exploration" : "Goal",
+    parent: O.flatMap(origin, (edge) =>
+      Edge.guards.Field(edge) && /^(?:goals|explorations)\//.test(edge.written) ? O.some(edge.written) : O.none()
+    ),
+    state: typeof state === "string" && Str.isNonEmpty(state) ? O.some(state) : O.none(),
+    row: O.none()
+  }
+}
+
+const addresses = (input: {
+  readonly graph: DocumentGraph
+  readonly doc: Document
+  readonly source: string
+}): ReadonlyArray<Address> => {
+  const { graph, doc, source } = input
+  const packet = /^(?:goals|explorations)\/[^/]+(?=\/)/.exec(doc.path)?.[0]
+  if (packet === undefined) return []
+  if (O.contains(doc.type, "Plan")) return stepAddresses(packet, doc, source)
+  return [packetAddress(graph, doc, packet)]
 }
 
 /**
