@@ -86,9 +86,8 @@ Measured at `4ea81404b8e`, the thirty-six hold about 180,000 lines of source and
 - Commands only: nothing is added as a script (`docs/standards/commands-only.md`).
 - Proof is hosted CI or a linked worker, never a local run on DankStation (Benjamin's compute rule of 2026-12-09).
   Use bun only.
-- One pull request, #1509 on `knowledge-substrate-ports/packet`, holds the packet and every wave. It carries no port
-  commit until the modeling-ports porting pull request has merged and `main` is merged into the branch, so it is
-  never stacked on an unmerged branch.
+- The packet merged in #1509. One successor pull request carries every implementation wave. See the
+  [successor decision](../../explorations/ideal-architecture/decisions/2026-12-10-one-successor-for-the-knowledge-substrate-ports.md).
 
 ## Acceptance
 
@@ -111,7 +110,7 @@ Measured at `4ea81404b8e`, the thirty-six hold about 180,000 lines of source and
       Benjamin's answer.
 - [ ] `bun run check:full` and `bun run beep docs check` pass on the pull request's head in hosted CI, with no `tsconfig`
       override and no ledger line added.
-- [ ] The one pull request (#1509) is merged into `main` through
+- [ ] The successor pull request is merged into `main` through
       `bun run beep pr merge <n> --wait --head <sha>`, and `bun run beep goals done knowledge-substrate-ports`
       prints `goals/knowledge-substrate-ports: complete`.
 
