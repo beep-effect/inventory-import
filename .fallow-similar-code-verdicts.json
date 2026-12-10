@@ -14471,7 +14471,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
