@@ -29,6 +29,7 @@ import { entries as entriesOf, nextKind, sections as sectionsOf } from "../Draft
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import { Action } from "../Draft/values/Action.value.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
+import type { HistoryBinding } from "../Draft/values/ReviewHistory.value.ts"
 import { RowView } from "../Draft/values/RowView.value.ts"
 import { Step } from "../Draft/values/Step.value.ts"
 import { AtomContext } from "./AtomContext.rules.ts"
@@ -213,6 +214,20 @@ export type RegionTableInput = {
   readonly table: Table<DataTableFeatures, RowView>
   readonly reader: Atom.Atom<RegionReader>
 }
+
+/** Whether a key press is already handled, or lands in a text field, where the browser's own undo applies. */
+const keyTaken = (event: KeyboardEvent): boolean => event.defaultPrevented || isTyping(event.target)
+
+/** Ctrl or Cmd with Z, and no Alt: an undo, or a redo with Shift. */
+const isUndoChord = (event: KeyboardEvent): boolean =>
+  (event.ctrlKey || event.metaKey) && !event.altKey && ReviewText.word(event.key) === "z"
+
+/** Ctrl with Y and no other modifier: a redo. */
+const isRedoChord = (event: KeyboardEvent): boolean =>
+  event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && ReviewText.word(event.key) === "y"
+
+/** Whether Ctrl, Cmd or Alt is held. */
+const hasModifier = (event: KeyboardEvent): boolean => event.ctrlKey || event.metaKey || event.altKey
 
 /**
  * Makes what a region has once its table exists, in the atom that holds it (`ctx`): the table is given the region's
@@ -414,20 +429,128 @@ export const makeRegionTable: {
   /** The rows a stop stands for: its own, or every row of the kind it folds. */
   const rowsAt = Stop.$match({ Row: ({ rowId }) => [rowId], Folded: ({ among }) => among })
 
+  /** An undo or a redo that the caller's recorded history takes: it is handed the step, and focus follows its row. */
+  const travel = (press: { readonly action: Action; readonly recorded: HistoryBinding }): void => {
+    const { action, recorded } = press
+    const direction = isActionUndo(action) ? "Undo" : "Redo"
+    const stacks = registry.get(recorded.stacks)
+    const step = A.head(direction === "Undo" ? stacks.undo : stacks.redo)
+    if (O.isSome(step)) {
+      registry.set(recorded.onPress, { direction, step: step.value })
+      if (registry.get(regionLayout) !== "Narrow") {
+        want(O.some(Wanted.Row({ rowId: A.head(step.value.rows), toGroup: false, waited: 0 })))
+      }
+    }
+  }
+
+  /** Where focus goes after a press, and the folded kind it opens to get there. */
+  type Moved = { readonly move: O.Option<Wanted>; readonly unfold: O.Option<string> }
+
+  /**
+   * The next place on screen that still needs a decision after this press, in the order the table shows them (a
+   * folded kind is opened to reach its rows); failing that, the row itself when it still needs one.
+   */
+  const nextPlace = (press: { readonly changed: ReadonlyArray<string>; readonly from: O.Option<string> }): Moved => {
+    const { from } = press
+    const changed = MutableHashSet.fromIterable(press.changed)
+    const left = (rowId: string): boolean => !MutableHashSet.has(changed, rowId)
+    const origin = O.orElse(from, () => A.head(press.changed))
+    const places = registry.get(stops)
+    const at = A.findFirstIndex(places, (stop) => O.exists(origin, (origin) => A.contains(rowsAt(stop), origin)))
+    const ahead = O.match(at, {
+      onNone: () => places,
+      onSome: (at) => [...A.drop(places, at + 1), ...A.take(places, Math.max(0, at))]
+    })
+    const next = A.findFirst(ahead, (stop) => A.some(rowsAt(stop), left))
+    const stays = O.filter(from, left)
+    // Read before the decision is written: advancing follows the kind the person was on.
+    const onScreen = registry.get(region.activeKind)
+    let unfold: O.Option<string> = O.none()
+    const move = next.pipe(
+      O.match({
+        onNone: () =>
+          O.match(stays, {
+            onNone: () =>
+              O.match(onScreen, {
+                onNone: () => Wanted.Row({ rowId: O.none(), toGroup: true, waited: 0 }),
+                onSome: (from) => Wanted.Advance({ from: O.some(from) })
+              }),
+            onSome: (rowId) => Wanted.Row({ rowId: O.some(rowId), toGroup: true, waited: 0 })
+          }),
+        onSome: (next) =>
+          Stop.$match(next, {
+            Row: ({ rowId }): Wanted => Wanted.Row({ rowId: O.some(rowId), toGroup: true, waited: 0 }),
+            Folded: ({ among, kindId }): Wanted => {
+              const ids = A.filter(among, left)
+              unfold = O.some(kindId)
+              return Wanted.Among({ rowId: A.head(ids), ids, last: false })
+            }
+          })
+      }),
+      O.some
+    )
+    return { move, unfold }
+  }
+
+  /** Where focus goes after a press: an undo or a redo returns to the row it names, any other press moves on. */
+  const moveAfter = (press: {
+    readonly outcome: Outcome
+    readonly changed: ReadonlyArray<string>
+    readonly from: O.Option<string>
+    readonly history: boolean
+    readonly narrow: boolean
+  }): Moved => {
+    // On a phone the queue moves focus to the card that takes the decided one's place.
+    if (press.narrow) return { move: O.none(), unfold: O.none() }
+    if (press.history) {
+      return {
+        move: O.some(Wanted.Row({ rowId: focusOf(press.outcome), toGroup: false, waited: 0 })),
+        unfold: O.none()
+      }
+    }
+    return nextPlace(press)
+  }
+
+  /**
+   * A step that settled several rows at once can be taken back from where the eye is: a toast with Undo. It takes
+   * back that step only, and only while it is still the last one.
+   */
+  const offerUndo = (press: {
+    readonly outcome: Outcome
+    readonly changed: ReadonlyArray<string>
+    readonly announcement: string
+    readonly actStep: O.Option<Step>
+    readonly history: boolean
+    readonly narrow: boolean
+  }): void => {
+    const { announcement, actStep } = press
+    if (press.history || press.changed.length <= 1 || press.narrow) return
+    const recorded = region.input.history
+    const lastStep = A.last(press.outcome.state.undo)
+    if (O.isNone(recorded) ? O.isNone(lastStep) : O.isNone(actStep)) return
+    const say = registry.get(input.reader).words.say(regionControls)
+    const shown = toast(announcement, {
+      action: {
+        label: say(RegionControl.cases.Undo.make({})),
+        onClick: () => {
+          const isLast = O.isNone(recorded)
+            ? O.exists(A.last(registry.get(region.input.decisions).undo), (step) =>
+                O.exists(lastStep, (last) => last === step)
+              )
+            : O.exists(A.head(registry.get(recorded.value.stacks).undo), (step) => O.contains(actStep, step.step))
+          if (isLast) run(Action.cases.Undo.make({}), O.none())
+        }
+      }
+    })
+    registry.update(region.toasts, (before) => [...before, shown])
+  }
+
   const run: RegionTable["run"] = dual(2, (action: Action, from: O.Option<string>): void => {
     if (!onPage()) return
     const history = isActionUndo(action) || isActionRedo(action)
     const recorded = region.input.history
     if (history && O.isSome(recorded)) {
-      const direction = isActionUndo(action) ? "Undo" : "Redo"
-      const stacks = registry.get(recorded.value.stacks)
-      const step = A.head(direction === "Undo" ? stacks.undo : stacks.redo)
-      if (O.isSome(step)) {
-        registry.set(recorded.value.onPress, { direction, step: step.value })
-        if (registry.get(regionLayout) !== "Narrow") {
-          want(O.some(Wanted.Row({ rowId: A.head(step.value.rows), toGroup: false, waited: 0 })))
-        }
-      }
+      travel({ action, recorded: recorded.value })
       return
     }
     const outcome = act({
@@ -453,51 +576,8 @@ export const makeRegionTable: {
         })
     })
     const narrow = Layout.is.Narrow(registry.get(regionLayout))
-    let unfold: O.Option<string> = O.none()
-    // On a phone the queue moves focus to the card that takes the decided one's place.
-    let move: O.Option<Wanted> = O.none()
-    if (narrow) move = O.none()
-    else if (history) move = O.some(Wanted.Row({ rowId: focusOf(outcome), toGroup: false, waited: 0 }))
-    else {
-      // The next place on screen that still needs a decision after this one, in the order the table shows them
-      // (a folded kind is opened to reach its rows); failing that, the row itself when it still needs one.
-      const changed = MutableHashSet.fromIterable(outcome.changed)
-      const left = (rowId: string): boolean => !MutableHashSet.has(changed, rowId)
-      const origin = O.orElse(from, () => A.head(outcome.changed))
-      const places = registry.get(stops)
-      const at = A.findFirstIndex(places, (stop) => O.exists(origin, (origin) => A.contains(rowsAt(stop), origin)))
-      const ahead = O.match(at, {
-        onNone: () => places,
-        onSome: (at) => [...A.drop(places, at + 1), ...A.take(places, Math.max(0, at))]
-      })
-      const next = A.findFirst(ahead, (stop) => A.some(rowsAt(stop), left))
-      const stays = O.filter(from, left)
-      // Read before the decision is written: advancing follows the kind the person was on.
-      const onScreen = registry.get(region.activeKind)
-      move = next.pipe(
-        O.match({
-          onNone: () =>
-            O.match(stays, {
-              onNone: () =>
-                O.match(onScreen, {
-                  onNone: () => Wanted.Row({ rowId: O.none(), toGroup: true, waited: 0 }),
-                  onSome: (from) => Wanted.Advance({ from: O.some(from) })
-                }),
-              onSome: (rowId) => Wanted.Row({ rowId: O.some(rowId), toGroup: true, waited: 0 })
-            }),
-          onSome: (next) =>
-            Stop.$match(next, {
-              Row: ({ rowId }): Wanted => Wanted.Row({ rowId: O.some(rowId), toGroup: true, waited: 0 }),
-              Folded: ({ among, kindId }): Wanted => {
-                const ids = A.filter(among, left)
-                unfold = O.some(kindId)
-                return Wanted.Among({ rowId: A.head(ids), ids, last: false })
-              }
-            })
-        }),
-        O.some
-      )
-    }
+    const { changed } = outcome
+    const { move, unfold } = moveAfter({ outcome, changed, from, history, narrow })
     const actStep = A.isReadonlyArrayNonEmpty(writtenOf(outcome))
       ? O.some(Step.make(SecureRandom.uuidV4Unsafe()))
       : O.none()
@@ -514,25 +594,7 @@ export const makeRegionTable: {
         for (const one of actsOf({ action, outcome, step: actStep.value })) registry.set(region.input.keepAct, one)
       }
     })
-    // A step that settled several rows at once can be taken back from where the eye is: a toast with Undo. It takes
-    // back that step only, and only while it is still the last one.
-    if (history || outcome.changed.length <= 1 || narrow) return
-    const lastStep = A.last(outcome.state.undo)
-    if (O.isNone(recorded) ? O.isNone(lastStep) : O.isNone(actStep)) return
-    const shown = toast(announcement, {
-      action: {
-        label: say(c.Undo.make({})),
-        onClick: () => {
-          const isLast = O.isNone(recorded)
-            ? O.exists(A.last(registry.get(region.input.decisions).undo), (step) =>
-                O.exists(lastStep, (last) => last === step)
-              )
-            : O.exists(A.head(registry.get(recorded.value.stacks).undo), (step) => O.contains(actStep, step.step))
-          if (isLast) run(Action.cases.Undo.make({}), O.none())
-        }
-      }
-    })
-    registry.update(region.toasts, (before) => [...before, shown])
+    offerUndo({ outcome, changed, announcement, actStep, history, narrow })
   })
 
   const step = (back: boolean) => {
@@ -669,26 +731,30 @@ export const makeRegionTable: {
   }
   const plainActions: RowActions = { ...actions, reject: O.none() }
 
+  /** J steps to the next place and K to the one before, unmodified and off a phone. */
+  const stepByKey = (event: KeyboardEvent): void => {
+    if (hasModifier(event) || Layout.is.Narrow(registry.get(regionLayout))) return
+    if (event.key === "j" || event.key === "J") step(false)
+    else if (event.key === "k" || event.key === "K") step(true)
+  }
+
   // Let go the moment nothing mounts it: a region that has gone must not hear a key meant for the one after it.
   const keys = Atom.setIdleTTL(
     Atom.readable((get) => {
       const onKey = (event: KeyboardEvent) => {
         // Inside a text field the browser's own undo applies.
-        if (!onPage() || event.defaultPrevented || isTyping(event.target)) return
-        const key = ReviewText.word(event.key)
-        if ((event.ctrlKey || event.metaKey) && !event.altKey && key === "z") {
+        if (!onPage() || keyTaken(event)) return
+        if (isUndoChord(event)) {
           event.preventDefault()
           run(event.shiftKey ? Action.cases.Redo.make({}) : Action.cases.Undo.make({}), O.none())
           return
         }
-        if (event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && key === "y") {
+        if (isRedoChord(event)) {
           event.preventDefault()
           run(Action.cases.Redo.make({}), O.none())
           return
         }
-        if (event.ctrlKey || event.metaKey || event.altKey || Layout.is.Narrow(registry.get(regionLayout))) return
-        if (event.key === "j" || event.key === "J") step(false)
-        else if (event.key === "k" || event.key === "K") step(true)
+        stepByKey(event)
       }
       document.addEventListener("keydown", onKey)
       get.addFinalizer(() => document.removeEventListener("keydown", onKey))
