@@ -93,3 +93,58 @@ requires case-specific evidence for each.
 | `NobodyUndoesAnotherPersonsGroup` | `packages/catalog/domain/src/Review/UndoingGroup.transition.ts` | 8 / 4 | The same |
 
 No other function in the workspace is over 7 cyclomatic or 10 cognitive. The 19 CRAP-only functions are step 7's.
+
+## The full similar-code scan
+
+Benjamin chose to [run the full scan in slices and name what fallow cannot lift](../../../explorations/fallow/decisions/2026-12-10-the-full-similar-code-scan-runs-in-slices-and-names-what-fallow-cannot-lift.md).
+#1569 made the nightly workflow do that: `beep ci similar-code-full` cuts the source files into slices of 48 and
+halves any slice that reaches fallow's 1,000,000 comparisons. `beep ci similar-code` then reviews every slice's
+candidates against `.fallow-similar-code-verdicts.json`.
+
+### On main
+
+On `243c19a9dc` ([run 48491203253](https://github.com/beep-effect/inventory-import/actions/runs/48491203253)), the
+scan read 4,809 source files in 101 slices, which halving made 130 discoveries. It found 374 review keys with no
+verdict: the earlier nightly scans listed only fallow's top 100 candidates and compared about one function in five.
+Five lanes, split by the left function's path, read each pair and recorded a verdict for each:
+
+| Lane | Paths | Review keys | Related but distinct | Unrelated | Intentional duplication | Same responsibility, consolidated |
+| --- | --- | --- | --- | --- | --- | --- |
+| v1 | the CLI's laws | 82 | 69 | 11 | 0 | 2 |
+| v2 | the rest of the CLI's source | 89 | 84 | 4 | 0 | 1 |
+| v3 | the CLI's tests and the other tools | 48 | 28 | 2 | 3 | 15 |
+| v4 | foundation, drivers and the scratchpad | 74 | 60 | 3 | 11 | 0 |
+| v5 | the apps, access, catalog, review and ontology | 81 | 70 | 4 | 2 | 5 |
+| | | 374 | 311 | 24 | 16 | 23 |
+
+The consolidations:
+
+- `calledAs`: one export in `Laws/internal/tryCode.ts`, in place of the private copies in `loopLawsCode.ts` and
+  `atomNamesCode.ts`. `fixReads.ts`'s `edgesOf` now reads a node's children through `keyedChildren`.
+- `counted`: one copy in the CLI's `internal/reportFormatting.ts`, in place of those in `Changes.rules.ts` and
+  `Conflicts.rules.ts`.
+- `refusedAt` in the CLI's `test/support/fixes.ts`: the six fix tests' `refused` and `refusedIn` helpers (15 pairs)
+  call it.
+- Test helpers copied between two test files of one package moved to that package's test support: `draw` (review),
+  `readJson` and Ana's `membership` and `refusal` (access host), `noTools` (the app's CLI).
+
+The intentional duplications name their reason: vendored or shadcn parts, a test fixture kept to its own test, or two
+packages whose tests share no support module. One of them, the `stage` helper of the app's server tests and of
+catalog-web's tests, could be one copy only if catalog-web exported a test file, which takes an exception to the
+pattern-keys law that is Benjamin's to give.
+
+### On the branch with every verdict
+
+On `daaa034b84` ([run 48502925253](https://github.com/beep-effect/inventory-import/actions/runs/48502925253)), the
+scan read 4,811 source files, 129 discoveries, 2,229 candidates under 2,213 review keys. Every review key has a
+verdict. What fallow cannot lift, with its counts:
+
+| What | Count | Why |
+| --- | --- | --- |
+| Candidates whose review key another candidate carries | 21 | The same two function texts in another place, under a review key that already has its verdict (the `SpdxExpression` nodes' `toString`, the data grid's `getHasKeys`, the shadcn `useRoot`s, `getIsEditableTarget`, two test `column`s). fallow matches a verdict by its review key only when one candidate carries that key, and refuses a second verdict with the same key, so each of these stays listed as having none |
+| Functions truncated at the model's 1,024 tokens | 129 | Embedded from their first 1,024 tokens only |
+| Function forms outside fallow's extraction | 77,471 | Forms fallow does not extract (`unsupported-function`) |
+| Functions under the minimum of 3 lines | 3,636 | Below fallow's `min_lines` |
+| Neighbours past the 20-neighbour cap | 6 | One slice; every other slice's comparison phase completed |
+
+So the scan leaves no candidate open but those 21, each of which repeats a reviewed pair.

@@ -37,11 +37,12 @@ Product changes, production telemetry, and changes to package ownership fall out
 - [x] `fallow dupes` prints zero clone groups on merged main. Each traced exception is a reasoned entry under
       `duplicates.ignore`, and traces and behavior tests cover each shared implementation.
       [0 groups on `39ca0fe91`](history/2026-12-09-clone-and-similar-code-gate.md#zero-clone-groups-on-merged-main)
-- [ ] A full `fallow similar-code` scan, run in slices of source files so that no slice stops at fallow's comparison
+- [x] A full `fallow similar-code` scan, run in slices of source files so that no slice stops at fallow's comparison
       limit ([decision](../../explorations/fallow/decisions/2026-12-10-the-full-similar-code-scan-runs-in-slices-and-names-what-fallow-cannot-lift.md)),
       leaves no candidate open: each one is consolidated or recorded as reviewed with its reason. What fallow cannot
       lift (functions truncated at the model's token limit, the 20-neighbour cap, extraction skips) is named with its
       counts in the history.
+      [374 verdicts, 21 repeated pairs named, on `daaa034b84`](history/2026-12-10-batch-complexity-and-similar-code.md#the-full-similar-code-scan)
 - [x] A pull request that adds a clone group or an unreviewed similar-code candidate fails its checks.
       [The gate](history/2026-12-09-clone-and-similar-code-gate.md)
 - [x] `fallow health --complexity` at the agreed limits accounts for every in-scope exceedance of either maximum.

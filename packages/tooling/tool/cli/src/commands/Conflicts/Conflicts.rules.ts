@@ -10,9 +10,9 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { counted } from "../../internal/reportFormatting.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { counted } from "../../internal/reportFormatting.ts"
 import type { ReplayedMerge } from "./Conflicts.schema.ts"
 import { ConflictKind } from "./Conflicts.schema.ts"
 
