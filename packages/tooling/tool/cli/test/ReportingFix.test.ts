@@ -22,7 +22,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { reportingSpec } from "../src/commands/Laws/Failures.check.ts"
 import { reportingRewrites } from "../src/commands/Laws/internal/reportingFix.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPoint, fixedFile, fixedTestFile, withFixes } from "./support/fixes.ts"
+import { expectFixedPoint, fixedFile, fixedTestFile, refusedAt, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** The imports of a file that already reads both names, and `S`. */
@@ -36,13 +36,7 @@ const fixedText = (source: string): string =>
   fixedPoint(FixSubject.make({ file: fixedFile, source, hashedKit: [] }), [reportingSpec]).text
 
 /** The offsets of `source`, read as `fixedFile`, that the reporting law refuses; none for a text that does not parse. */
-const refused = (source: string): ReadonlyArray<number> => {
-  const parsed = parsedAs({ file: fixedFile, source })
-  return O.match(parsed.program, {
-    onNone: () => A.empty(),
-    onSome: (program) => reportingSpec.offsets(program, { file: fixedFile, source, comments: parsed.comments })
-  })
-}
+const refused = (source: string): ReadonlyArray<number> => refusedAt(reportingSpec, { file: fixedFile, source })
 
 describe("the reporting fix", () => {
   it.each([
