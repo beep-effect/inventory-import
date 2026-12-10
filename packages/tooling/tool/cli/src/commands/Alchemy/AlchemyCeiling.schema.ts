@@ -1,6 +1,6 @@
 /**
- * What `vendor alchemy ceiling` reads and says: the blocks of Alchemy the code imports, the release of a package npm
- * serves, and each block missing from that release.
+ * What `vendor alchemy ceiling` reads and says: the blocks of Alchemy the code imports, the release installed in
+ * `node_modules`, and each block missing from that release.
  *
  * @packageDocumentation
  */
@@ -8,7 +8,6 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -49,102 +48,11 @@ export declare namespace AlchemyBlock {
 }
 
 /**
- * Where npm serves one version's tarball, and its hash
- *
- * **Details**
- *
- * What one version of a package on npm says of its tarball.
- *
- * @category models
- */
-export class NpmDist extends S.Class<NpmDist, { readonly brand: unique symbol }>($I.id("NpmDist"))(
-  {
-    tarball: text("The address of the version's tarball"),
-    integrity: text("The tarball's hash, `sha512-` and its base64")
-  },
-  { description: "Where npm serves one version's tarball, and its hash" }
-) {}
-
-export declare namespace NpmDist {
-  /**
-   * `NpmDist` as it is written.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly tarball: string
-    readonly integrity: string
-  }
-}
-
-/**
- * One version of a package, as npm lists it
- *
- * **Details**
- *
- * One version of a package as npm lists it, the part read.
- *
- * @category models
- */
-export class NpmVersion extends S.Class<NpmVersion, { readonly brand: unique symbol }>($I.id("NpmVersion"))(
-  { dist: NpmDist.pipe(S.annotateKey({ description: "Its tarball" })) },
-  { description: "One version of a package, as npm lists it" }
-) {}
-
-export declare namespace NpmVersion {
-  /**
-   * `NpmVersion` as it is written.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly dist: NpmDist.Encoded
-  }
-}
-
-/**
- * A package as npm's registry lists it
- *
- * **Details**
- *
- * A package as npm's registry answers for it (its packument), the part read: its tags and versions.
- *
- * @category models
- */
-export class NpmPackument extends S.Class<NpmPackument, { readonly brand: unique symbol }>($I.id("NpmPackument"))(
-  {
-    "dist-tags": S.Record(S.String, S.String).pipe(
-      S.annotateKey({ description: "Each tag and the version it names; `latest` is the newest release" })
-    ),
-    versions: S.Record(S.String, NpmVersion).pipe(S.annotateKey({ description: "Every version published" }))
-  },
-  { description: "A package as npm's registry lists it" }
-) {
-  static readonly FromJson = S.fromJsonString(NpmPackument).pipe(
-    withStatics((codec) => ({
-      decodeEffect: S.decodeEffect(codec)
-    }))
-  )
-}
-
-export declare namespace NpmPackument {
-  /**
-   * `NpmPackument` as it is written.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly "dist-tags": { readonly [tag: string]: string }
-    readonly versions: { readonly [version: string]: NpmVersion.Encoded }
-  }
-}
-
-/**
  * One release of an Alchemy package the code's blocks are read against
  *
  * **Details**
  *
- * One release of a package the ceiling is read against: npm's newest, or the build kept in `vendor/alchemy`.
+ * One release of a package the ceiling is read against: the copy installed in the root's `node_modules`.
  *
  * @category models
  */
@@ -152,7 +60,7 @@ export class AlchemyRelease extends S.Class<AlchemyRelease, { readonly brand: un
   {
     name: text("The package's name"),
     version: text("The version read"),
-    from: text("Where it was read: npm's address, or the file kept")
+    from: text("Where it was read: the installed package's folder")
   },
   { description: "One release of an Alchemy package the code's blocks are read against" }
 ) {}

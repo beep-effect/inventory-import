@@ -12,8 +12,7 @@ carriedFrom: goals/reference-grade
 Opened from [reference-grade](../reference-grade/SPEC.md), step 12, by
 [Benjamin's decision](../reference-grade/decisions/2026-12-03-the-way-out-of-the-alchemy-pin-is-a-goal-run-after-reference-grade.md):
 on 2026-12-03 `bun run beep vendor alchemy ceiling` found that npm's `2.0.0-beta.88` holds all 182 blocks of Alchemy
-the code imports. It runs after reference-grade's open steps. [PLAN.md](PLAN.md) has the steps, which are the five of
-`vendor/alchemy/README.md`, "The way out".
+the code imports. It runs after reference-grade's open steps. [PLAN.md](PLAN.md) has the five steps of the way out.
 
 ## Objective
 
@@ -39,13 +38,13 @@ Every Alchemy package the repository uses comes from npm by its version, as any 
 ## Acceptance
 
 - [ ] **The release holds every block**: `bun run beep vendor alchemy ceiling` passes on the version taken.
-- [ ] **Each workspace asks for the release by version**: no `overrides` line in the root `package.json` names an
+- [x] **Each workspace asks for the release by version**: no `overrides` line in the root `package.json` names an
       Alchemy or `@distilled.cloud` package, and `rg 'vendor/alchemy|pkg.alchemy.run' bun.lock package.json` finds
       nothing.
 - [ ] **The patches hold on the release**: `bun run beep patches check` and `bun run beep patches prove` pass, each
       Alchemy patch registered as `<name>@<version>` in `patchedDependencies` or dropped with its reason in the plan.
 - [ ] **Everything passes again**: `bun run check:full -- --force`, nothing replayed.
-- [ ] **The pin is gone**: `vendor/alchemy`, `sources.json`, `alchemy:check`, `alchemy:repin` and `beep vendor alchemy
+- [x] **The pin is gone**: `vendor/alchemy`, `sources.json`, `alchemy:check`, `alchemy:repin` and `beep vendor alchemy
       check` and `repin` are removed, and the ceiling command reads the installed release; `docs/patches.md` says the
       patches apply to npm's releases.
 

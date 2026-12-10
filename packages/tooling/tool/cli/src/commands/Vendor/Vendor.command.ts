@@ -1,6 +1,7 @@
 /**
  * `vendor`: the kit packages copied from beep-effect, and the proof that they still are what was copied; and
- * `vendor alchemy`, the Alchemy packages kept as files (`../Alchemy/Alchemy.command.ts`).
+ * `vendor alchemy`, whether the installed Alchemy release holds every block the code imports
+ * (`../Alchemy/Alchemy.command.ts`).
  *
  * @packageDocumentation
  */
@@ -62,7 +63,9 @@ export const vendorSyncCommand = Command.make("sync", { from, commit }, (flags) 
  * @category programs
  */
 export const vendorCommand = Command.make("vendor").pipe(
-  Command.withDescription("The kit packages vendored from beep-effect, and the Alchemy packages kept as files"),
+  Command.withDescription(
+    "The kit packages vendored from beep-effect, and whether the installed Alchemy release holds every block the code imports"
+  ),
   example({ words: "--help", does: "Lists the vendored packages' commands" }),
   Command.withSubcommands([vendorCheckCommand, vendorSyncCommand, alchemyCommand])
 )

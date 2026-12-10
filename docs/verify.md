@@ -171,7 +171,7 @@ bun run --cwd packages/catalog/domain verify
 
 The whole model runs every proof again, then searches three-command sequences and longer walks. `bun run check:full` runs it as the `verify`
 task. Turbo replays both until something a result depends on changes: a rule file, a decision, the kernel files they
-import, the pinned library, a patch to it (`packages/patches`), or the version of Effect or of the solver that
+import, the Alchemy release the lockfile resolves, a patch to it (`packages/patches`), or the version of Effect or of the solver that
 `bun.lock` resolves.
 
 One file alone:
@@ -452,7 +452,7 @@ it, named as ours"): "no hand-written assertions" means no hand-written list of 
 `docs/building.md`, "The model's blocks: what Verify reads", has the rules the code is written to: that a block is built with `.make`,
 how a case is told and a state built so that the prover reads them, why a rule is one comparison, why the rules about
 who may change a row or a group are stated on each decision, and the 4,096 paths past which nothing is proved. The
-library itself is pinned to one commit and kept as files (`vendor/alchemy/`), with the repository's patches to it
+library itself is the npm release each workspace asks for, with the repository's patches to it
 applied at every install (`packages/patches`, [Patching a dependency](patches.md)).
 
 ### A check on a field of the state

@@ -42,10 +42,9 @@ where it is.
   version. `deps:update` and `deps:outdated` read
   and move the catalog's entry, and a held dependency stays held there. `bun run beep vendor sync` gives a vendored
   package `"catalog:"` for a dependency the catalog names.
-- **What is not in it.** The Alchemy packages (`alchemy`, `@alchemy.run/*`, `@distilled.cloud/*`): the root's
-  `overrides` point each at a kept file and a patch is keyed by that file (`patchedDependencies`), so their versions
-  stay written in each package.json, where `alchemy:repin` and `version-sync` keep them. `xlsx` is an address, and the
-  scratchpad is no workspace.
+- **What is not in it.** The Alchemy packages (`alchemy`, `@alchemy.run/*`, `@distilled.cloud/*`) stay written as
+  versions in each package.json. `version-sync` keeps every `@alchemy.run/*` dependency at the `alchemy` version those
+  files state. `xlsx` is an address, and the scratchpad is no workspace.
 - **The lockfile.** `bun.lock` records the catalog. Moving a dependency into it changes no installed version: check
   with `git diff bun.lock`, where only the `catalog` block and the `"catalog:"` references may differ.
 
@@ -89,13 +88,12 @@ where it is.
 | --- | --- |
 | `@effect/tsgo` | A new Effect language service adds diagnostics the profile in `tsconfig.base.json` must name (every diagnostic is an error there), and it patches only the typescript, tsrs and oxlint versions it lists. It moves by hand, with them |
 | `typescript`, `tsrs`, `oxlint`, `oxlint-tsgolint` | `@effect/tsgo` patches them at install (the root's `prepare` script) and stops on a version it does not list. They move only with it |
-| `alchemy`, `@alchemy.run/*`, `@distilled.cloud/*` | A beta pinned as one set to one commit of its library and kept as files (`vendor/alchemy`). `bun run beep vendor alchemy repin main` moves the pin (a commit in place of `main` for that commit), and `deps:update` prints that command beside them |
+| `alchemy`, `@alchemy.run/*`, `@distilled.cloud/*` | One npm release, moved together. Write the new version in every `package.json` that names one of them, then `bun install` and `bun run check:full`. `version-sync` keeps every `@alchemy.run/*` package at the `alchemy` those files state |
 | `@types/node` | Held at the Node that CI runs and `engines.node` names (22), so a type for an API the runner does not have fails the type-check. `version-sync` names an `@types/node` of another major, and the workflows |
 | `better-auth` | Its tables are a migration written by hand ([Sign-in](auth.md)), and a new version can want a table or a column they do not make. `bun run check` fails then (`apps/inventory/test/server/AuthSchema.slow.test.ts`); `bun run beep app auth schema` prints the migration to add |
 | `@better-auth/drizzle-adapter`, `@better-auth/core` | The adapter and the core `better-auth` itself depends on, each held at its exact version and moved with it, never alone. access-host's `AuthTables.test.ts` reads the core's `diffSchema` ([decision](../explorations/ideal-architecture/decisions/2026-12-03-better-auth-core-is-pinned-for-its-own-schema-diff.md)) |
 | `drizzle-orm`, `drizzle-kit` | A release candidate pinned exactly at 1.0.0-rc.6, moved by hand as one pair after reading what changed: drizzle-kit writes the migrations and snapshot that drizzle-orm's tables are compared with ([Tables](standards/tables.md), TB-1). `config-sync:check`, in `bun run check`, refuses either written as a range whatever `.syncpackrc.json` says, the two at different versions, `drizzle-kit` in the catalog without `drizzle-orm`, either declared by a package while the catalog does not name it, and the adapter or the core at another version than `better-auth` |
 | `cloudflare` | The Cloudflare SDK that wrangler pins (5.2.0), named by `@inventory/patches` so its patch is tested on the build wrangler installs. It moves when wrangler asks for another version, with its patch re-made or dropped ([Patching a dependency](patches.md)) |
-| `pako`, `@types/pako` | The Alchemy re-pin deflates with pako 2.1.0 so its archives equal zlib 1.x's byte for byte and a re-pin to the same commit changes no hash. pako 3 writes other bytes (`AlchemyRules.test.ts` fails on it); a new version moves only if that test passes |
 | `xlsx` | SheetJS publishes at its own address, and the registry's `xlsx` stopped at 0.18.5. It is written as an address and moved by hand |
 
 To hold another dependency, add a group to `updateGroups` with its reason as the `label`, ending ` To move: ` and
@@ -110,7 +108,7 @@ what moves it; to release one, remove the group.
 | A dependency of the catalog | its entry in the root's `catalog` | every `package.json` that asks for it: `"catalog:"`, never a version of its own |
 | Effect | the `effect` every `package.json` states (the root's `catalog`, when there is one) | every `@effect/*` package released with it; "Effect 4.2" and "effect 4.2.1" in the documents; the versions `vendor sync` writes into a vendored package |
 | `@effect/tsgo`, TypeScript, Better Auth | the one version the `package.json` files state | their name followed by a version in the documents |
-| Alchemy | `alchemy` in the `package.json` files; `vendor/alchemy/sources.json` once the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
+| Alchemy | `alchemy` in the `package.json` files | every `@alchemy.run/*` dependency |
 | The Cloudflare compatibility date | `apps/inventory/wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibilityDate` in a `cloudflare.config.ts`; `compatibility: { date }` in a package that declares `alchemy` |
 | A GitHub action's version | `.github/workflows/ci.yml` | the same action in every other workflow |
 | The CLI's version | its `package.json` | `version` in its `src/bin.main.ts` |

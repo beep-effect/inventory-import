@@ -77,8 +77,7 @@ import { checkedPromises } from "./internal/promiseTypes.ts"
 
 /**
  * What is not read, each from the root, a folder with its closing slash or one file: the agent skills, copied as
- * published and run by nothing; the Alchemy packages kept as files, held byte for byte to their source by
- * `bun run beep vendor alchemy check` (`vendor/`); and the app map's Playwright Test files, written in the runner's
+ * published and run by nothing; tarballs under `vendor/`; and the app map's Playwright Test files, written in the runner's
  * own language: its configurations (the one `map test` runs, and the slow test's unchecked one), whose default export
  * Playwright Test imports without awaiting, so each awaits its run at the top, and the specs, whose async tests the
  * spec check (`checkSpec`) holds to the fixture's names and Playwright's page methods.

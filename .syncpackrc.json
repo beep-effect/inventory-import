@@ -29,12 +29,12 @@
       "isIgnored": true
     },
     {
-      "label": "Alchemy's test harness, the one package of the library taken from npm: the library's registry never builds it (its pkg.yml leaves packages/alchemy-test out), so it cannot be kept as files with the rest (goals/alchemy-uptake, step 4). Held at the npm release whose version the kept set carries. To move: after a re-pin, `bun info @alchemy.run/test versions`; write in apps/inventory/package.json the one whose version matches the kept `alchemy` (vendor/alchemy/sources.json), `bun install`, then `bun run check:full`, which runs the stack test",
+      "label": "Alchemy's test harness is the same npm release as alchemy. version-sync keeps every @alchemy.run package at the alchemy the package.json files state. To move: write that version in every package.json that names alchemy or an @alchemy.run package, `bun install`, then `bun run check:full`, which runs the stack test",
       "dependencies": ["@alchemy.run/test"],
       "isIgnored": true
     },
     {
-      "label": "A beta pinned as one set to one commit of its library and kept as files (vendor/alchemy). Re-pinned together, never one package at a time from the registry. To move: `bun run beep vendor alchemy repin main` moves the pin to the head of the library's main (a commit's first seven characters in place of main for that commit): it replaces the files, the overrides and the version each package.json asks for, installs, checks the pin and runs the full check, and commits nothing. `bun run beep vendor alchemy check` checks the pin as it is",
+      "label": "Alchemy and Distilled are one npm release, moved together, never one package at a time. To move: write the new version in every package.json that names alchemy, an @alchemy.run package or an @distilled.cloud package, `bun install`, then `bun run check:full`. version-sync keeps every @alchemy.run package at the alchemy those files state",
       "dependencies": ["alchemy", "@alchemy.run/**", "@distilled.cloud/**"],
       "isIgnored": true
     },
@@ -74,23 +74,12 @@
       "isIgnored": true
     },
     {
-      "label": "The Alchemy re-pin (`beep vendor alchemy repin`) deflates with pako so the archives it writes equal zlib 1.x's, byte for byte, and a re-pin to the same commit changes no hash (explorations/ideal-architecture/decisions/2026-11-29-commands-only-repin-deflates-with-pako.md). pako 3 deflates to other bytes: AlchemyRules.test.ts fails on it (10068 bytes for 10215). To move: write the new pako (and @types/pako, or drop it if pako ships its own types) in packages/tooling/tool/cli/package.json, `bun install`, and move only if `bun run --cwd packages/tooling/tool/cli test` passes; otherwise it stays",
-      "dependencies": ["pako", "@types/pako"],
-      "isIgnored": true
-    },
-    {
       "label": "SheetJS publishes at its own address, and the registry's xlsx stopped at 0.18.5. Written as an address and moved by hand. To move: change the address in packages/foundation/modeling/xlsx/package.json to the new file on cdn.sheetjs.com, then `bun install`",
       "dependencies": ["xlsx"],
       "isIgnored": true
     }
   ],
   "versionGroups": [
-    {
-      "label": "An override names a kept package's file, not a version: version-sync holds each to vendor/alchemy/sources.json",
-      "dependencies": ["alchemy", "@alchemy.run/**", "@distilled.cloud/**"],
-      "dependencyTypes": ["overrides"],
-      "isIgnored": true
-    },
     {
       "label": "A dependency the root's catalog names is asked for as `catalog:` in every package.json, so its version is written once, in the root's package.json. `bun run config-sync` writes this list from the catalog",
       "policy": "catalog",

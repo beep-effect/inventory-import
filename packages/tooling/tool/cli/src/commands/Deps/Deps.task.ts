@@ -72,11 +72,11 @@ import { versionSyncPlan } from "../VersionSync/VersionSync.task.ts"
  * import * as O from "effect/Option"
  * import { heldBecause } from "./Deps.task.ts"
  *
- * const held = heldBecause("Pinned as one set. To move: bun run beep vendor alchemy repin main")
+ * const held = heldBecause("Pinned as one set. To move: write the new version, then bun install")
  * held.reason
  * // => "Pinned as one set."
  * O.getOrNull(held.move)
- * // => "bun run beep vendor alchemy repin main"
+ * // => "write the new version, then bun install"
  * ```
  *
  * @category getters

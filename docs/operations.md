@@ -27,8 +27,8 @@ Verify the account before any live operation.
 | Which resources a stage's state holds | `bunx alchemy state list inventory/<name> --read-only --profile <profile>` or the isolated command below | No |
 
 Not verified: none of these was run against an account when this page was written (2026-11-26). The flags, the
-exit codes and what each prints are read from the CLI's source at the commit `vendor/alchemy` holds, and the plan's
-lines from a run of its own formatter.
+exit codes and what each prints were read on 2026-11-26 from the Alchemy CLI that was then kept as files. The
+packages now come from npm at the version each workspace asks for. The plan's lines are from a run of its own formatter.
 
 ## Which account a command reaches
 
@@ -70,7 +70,7 @@ data export and the hard stops still require Benjamin. See the [standing deploy 
 Seen on 2026-11-26: `cf` 1.0.0-rc.4 held one profile, `default`; Alchemy held `default`, `inventory-preview` and
 `inventory-production`; the dashboard under Benjamin's login answered for the previews' account that it "does not
 belong to the authenticated user". `cf`'s order is from its documentation ("Credential order"), Alchemy's from its
-source at the commit `vendor/alchemy` holds; neither was run against an account.
+source as it stood on 2026-11-26; neither was run against an account.
 
 ## The plan
 

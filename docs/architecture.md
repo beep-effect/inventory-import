@@ -426,9 +426,8 @@ packages/infra/          @beep/infra: what is deployed, per stage. The stage pla
 alchemy.run.ts          The app's stack, re-exported for `bunx alchemy deploy --stage <name>`. Agents deploy
                         outside production and use Alchemy or the API first. A production release, a production
                         data export and deletion of a resource that holds data require Benjamin. See docs/operations.md.
-vendor/alchemy/         The Alchemy packages as files, one commit of the library's main, with every sibling address
-                        inside them rewritten so an install needs the library's registry for nothing. Its README says
-                        why, and how the pin moves. Never edit a file there: `bun run beep vendor alchemy check`, part of `bun run check`, fails on a change.
+vendor/distilled/        A tarball of `@distilled.cloud/resend` from before that package was taken from npm. Nothing
+                        asks for it. Alchemy itself comes from npm.
 packages/patches/        @inventory/patches: the repository's patches to its dependencies, applied by bun at every
                         install. One file a defect (alchemy-domain/01-computed-instance-id.patch) with a header that
                         says what it applies to, where the defect is reported, why we need it and when it goes; the

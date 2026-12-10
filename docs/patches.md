@@ -107,7 +107,7 @@ packages/patches/
   another, in the order of their names. The two digits in a name are that order: a later patch is a diff of the
   package with the earlier ones applied. `bun run beep patches build` writes the file.
 - **The root's `package.json`** names the file under `patchedDependencies`, by the package and its resolution:
-  `"@alchemy.run/domain@vendor/alchemy/alchemy.run-domain-32b476f.tgz": "packages/patches/alchemy-domain.patch"`.
+  `"@alchemy.run/domain@2.0.0-beta.88": "packages/patches/alchemy-domain.patch"`.
 - **The workspace depends on each patched package**, so the tests run in `bun run check` like any package's.
 
 ## The header
@@ -118,7 +118,7 @@ field above it.
 | Field | What it says |
 | --- | --- |
 | `Package` | The dependency's name |
-| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`4.1.5`), the kept file for a package kept as a file (`vendor/alchemy/alchemy.run-domain-449ba5c.tgz`, whose name carries the commit) |
+| `Applies-to` | Its resolution, as `bun.lock` writes it after the `@`: an exact version for a package from a registry (`2.0.0-beta.88`, `4.1.5`) |
 | `Upstream` | The address of the issue or pull request, whole (`https://`, a host and a path), or `not yet reported` |
 | `Why` | What goes wrong without it, for us |
 | `Remove-when` | What has to be true for the patch to be dropped |
@@ -272,18 +272,8 @@ which package. So an edit to the root's `package.json` runs every task again.
 
 ## When a patched dependency moves
 
-**A package kept as a file** (`vendor/alchemy`). `bun run beep vendor alchemy repin <commit>` gives it another file, whose
-name carries the new commit, so every patch made for the old file would be for something nothing installs. The
-re-pin therefore:
-
-1. tries each patch on the new file, in order. One that does not apply stops the move and is named, and every file
-   goes back as it was;
-2. carries the patches that apply: each header's `Applies-to`, the file bun reads and the line in
-   `patchedDependencies` name the new file;
-3. after the install, runs `patches check` and `patches prove`. A patch whose test now passes without it stops the
-   move too: the library fixed the defect.
-
-After a stop, on the old pin: re-make the patch for the new code, or drop it, and move the pin again.
+Alchemy's patches apply to the npm release each workspace asks for, registered as `<name>@<version>` (for example
+`alchemy@2.0.0-beta.88`). A new release is taken the same way as any other package from a registry.
 
 **A package from a registry.** `bun run beep deps update` stops before it moves anything when a patched package has a
 newer version, and names the folder of its patches. It stops the same way on a folder whose headers do not say
@@ -302,17 +292,15 @@ When its `Remove-when` is true, or `patches prove` says its test passes without 
    `patchedDependencies` and the package from `packages/patches/package.json`;
 3. `bun install`, then `bun run check`.
 
-## Why bun's patches, and not the kept file rebuilt
+## Why bun's patches
 
-Both were tried for the packages kept as files. bun applies a patch on top of a kept file from a clean install with
-a frozen lockfile, refreshes the installed package when a patch's content changes, and fails the install on a patch
-that no longer applies. Rebuilding the kept file with the fix inside also installs, but the fix is then inside an
-archive nobody can read in a diff, re-making it needs the registry's own bytes, which the library's registry deletes
-a week after its `main` moves on, and a package from npm would need bun's patches anyway.
+bun applies a patch on top of the package from a clean install with a frozen lockfile, refreshes the installed
+package when a patch's content changes, and fails the install on a patch that no longer applies. The fix stays in a
+diff a person can read.
 
 The one thing bun does not do is fail on a patch whose package has moved to another resolution: it warns and
-installs the package unpatched. That is what `patches check`, `patches installed`, the re-pin's step and the stop in
-`deps:update` are for.
+installs the package unpatched. That is what `patches check`, `patches installed` and the stop in `deps:update` are
+for.
 
 The layout follows beep-effect's (`patches/`, bun's `patchedDependencies`, a regression test for each patch that
 must fail on the unpatched package before the patch is retired). What differs: there a patch has no header and its

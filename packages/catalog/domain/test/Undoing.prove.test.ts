@@ -2,7 +2,7 @@
  * Proves `Undoing`, the decision behind the undo of one row's act, for every state of the import and the row and
  * every input: its own 28 rules, and every rule of the two aggregates it records on. A rule that is no longer proved
  * fails here by name, with the state and the command the solver found. The longest proof of the model, about twenty
- * seconds; it runs in `prove`, which turbo replays until the model's files or the pinned library change.
+ * seconds; it runs in `prove`, which turbo replays until the model's files or the Alchemy release the lockfile resolves change.
  *
  * @packageDocumentation
  */

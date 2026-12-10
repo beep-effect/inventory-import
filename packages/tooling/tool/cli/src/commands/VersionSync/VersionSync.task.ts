@@ -10,7 +10,7 @@
  * | Node | `engines.node` of the root's package.json (its major) | the major of the exact version `.tool-versions` pins, which the workflows and a version manager run; a `node-version:` in a workflow; "Node 22 or newer" in the documents; the major of every `@types/node` (a problem, since only the registry knows the newest of a major) |
  * | Effect | the `effect` every package.json states (the root's `catalog` when there is one) | every `@effect/*` package that is released with it; "Effect 4.1" and "effect 4.1.4" in the documents; the versions `vendor sync` writes into a vendored package |
  * | `@effect/tsgo`, TypeScript, Better Auth | the one version the package.json files state | their name followed by a version in the documents |
- * | Alchemy | `alchemy` in the package.json files; `vendor/alchemy/sources.json` when the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
+ * | Alchemy | `alchemy` in the package.json files | every `@alchemy.run/*` dependency |
  * | the Cloudflare compatibility date | the app's `wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibilityDate` in a `cloudflare.config.ts`; `compatibility: { date }` in a package that declares `alchemy` |
  * | a GitHub action's version | `.github/workflows/ci.yml` | the same action in every other workflow |
  * | the CLI's version | its package.json | `version` in its `src/bin.main.ts` |
@@ -207,41 +207,6 @@ export declare namespace VersionedPackage {
     readonly devDependencies?: { readonly [key: string]: string }
     readonly peerDependencies?: { readonly [key: string]: string }
     readonly optionalDependencies?: { readonly [key: string]: string }
-  }
-}
-
-/**
- * The commit and files the Alchemy packages are pinned to
- *
- * **Details**
- *
- * The record of the Alchemy packages kept as files: the commit they were built from, and each package's version and
- * file.
- *
- * @category models
- */
-export class KeptPackages extends S.Class<KeptPackages, { readonly brand: unique symbol }>($I.id("KeptPackages"))(
-  {
-    commit: S.String.pipe(S.annotateKey({ description: "The commit of the library the files were built from" })),
-    packages: S.Array(
-      S.Struct({
-        package: S.String.pipe(S.annotateKey({ description: "The package's name" })),
-        version: S.String.pipe(S.annotateKey({ description: "The version its own package.json states" })),
-        file: S.String.pipe(S.annotateKey({ description: "Its file, beside the record" }))
-      })
-    ).pipe(S.annotateKey({ description: "The packages kept as files" }))
-  },
-  { description: "The commit and files the Alchemy packages are pinned to" }
-) {}
-export declare namespace KeptPackages {
-  /**
-   * `KeptPackages` on the wire.
-   *
-   * @category models
-   */
-  export interface Encoded {
-    readonly commit: string
-    readonly packages: ReadonlyArray<{ readonly package: string; readonly version: string; readonly file: string }>
   }
 }
 
@@ -710,58 +675,17 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
     )
   })
 
-  // Alchemy: one version for its packages, or the commit and files they are kept at.
+  // Alchemy: one version, the `alchemy` the package.json files state.
   const alchemyPlan = Effect.fn("VersionSync.alchemy")(function* (): Effect.fn.Return<Plan, RepoError> {
-    const record = yield* readIfThere(repo.join(repo.root, "vendor", "alchemy", "sources.json"))
     const family = A.filter(dependencyNames, Str.startsWith("@alchemy.run/"))
-    if (O.isNone(record)) {
-      const source = stated("alchemy")
-      if (!Stated.$is("Agreed")(source)) return unstatedPlan(source)
-      const spec = source.spec
-      return mergePlans(
-        A.append(
-          A.map(family, (name) => following(name, spec, "an Alchemy package's version, from `alchemy`")),
-          inDocuments("Alchemy", ["Alchemy", "alchemy"], numbered(spec), "the `alchemy` the package.json files state")
-        )
-      )
-    }
-    const kept = yield* decodeJsonc(KeptPackages)(record.value.file, record.value.text)
-    const overrides = objectOf("overrides")(rootPackage.text)
+    const source = stated("alchemy")
+    if (!Stated.$is("Agreed")(source)) return unstatedPlan(source)
+    const spec = source.spec
     return mergePlans(
-      A.flatMap(kept.packages, (one) => {
-        const pinned = following(
-          one.package,
-          `${one.version}-${kept.commit}`,
-          "a kept package's version and commit, from vendor/alchemy/sources.json"
-        )
-        const file = `file:vendor/alchemy/${one.file}`
-        const overridden = O.match(overrides, {
-          onNone: () => A.empty<Found>(),
-          onSome: (block) => A.filter(stringValues(one.package)(rootPackage.text), inside(block))
-        })
-        return [
-          pinned,
-          Plan.make({
-            checked: overridden.length,
-            drifts: A.flatMap(overridden, (found) =>
-              found.value === file
-                ? []
-                : [
-                    Drift.make({
-                      file: rootPackage.file,
-                      line: lineAt(rootPackage.text)(found.start),
-                      what: "a kept package's override, from vendor/alchemy/sources.json",
-                      found: found.value,
-                      expected: file,
-                      start: found.start,
-                      end: found.end,
-                      text: file
-                    })
-                  ]
-            )
-          })
-        ]
-      })
+      A.append(
+        A.map(family, (name) => following(name, spec, "an Alchemy package's version, from `alchemy`")),
+        inDocuments("Alchemy", ["Alchemy", "alchemy"], numbered(spec), "the `alchemy` the package.json files state")
+      )
     )
   })
 
