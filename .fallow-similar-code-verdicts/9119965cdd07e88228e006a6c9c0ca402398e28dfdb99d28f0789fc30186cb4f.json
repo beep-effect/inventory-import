@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9119965cdd07e88228e006a6c9c0ca402398e28dfdb99d28f0789fc30186cb4f",
+  "review_key": "similar-code:review:v1:f951d08631923827c7c0cf9cf106456d2d26b1bd7b69cef88fbb59df0c8f7e60",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Dialog (dialog.tsx) renders `dialog` as <DialogPrimitive.Root>; AlertDialog (alert-dialog.tsx) renders `alert-dialog` as <AlertDialogPrimitive.Root>. The same Root wrapper over two different primitives (DialogPrimitive.Root, AlertDialogPrimitive.Root), kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc0b0b054b2e77da2523f1af61b88d8856f4f2705ded5c4b85070f227b65c52f",
+  "review_key": "similar-code:review:v1:3eff6605910a654aaab544dc35003f04a297471bf7e200a54f30dd767c73f9ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "offService fails generateObject with ModelUnavailable for a switched-off model; dyingModel dies with the given defect while keeping the off model's status. Typed failure vs defect, by design of each test."
+}

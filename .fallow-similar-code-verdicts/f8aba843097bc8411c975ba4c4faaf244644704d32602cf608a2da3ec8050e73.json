@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f8aba843097bc8411c975ba4c4faaf244644704d32602cf608a2da3ec8050e73",
+  "review_key": "similar-code:review:v1:0ee4c24f5bb0c18cf1e9e9511f8c7e82944dbd7cba00548f6f655ab9c2b7f81b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TableHeader draws the thead with its held variant; TableHead draws one th with its place, focus and size variants. Two parts of one vendored table component, alike only in the variant shape every part has."
+}

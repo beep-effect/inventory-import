@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9642d82281a63275a82c6c3ed3120a5fc11ec1c6c503cd623c5b8278a0815c35",
+  "review_key": "similar-code:review:v1:b27d73c4f764cf5fb9f093a67494c2d666428d51f897785a18e886649548d28c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "answerOf supplies the column's gone problem and stored value to saveAnswerOf. Caller and callee."
+}

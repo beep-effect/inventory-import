@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c4b656ecd02e3e94e94c38d67938fb6206689665c363ebe36e16bb09a40f6a2",
+  "review_key": "similar-code:review:v1:34982bb906e3fe0457fd29a5572c142d640d4c56ec7d936f921cc3eb23b4ee39",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jsonl roundTrip returns a composable decoded value T for reuse by errorRoundTrip, whereas assertCodecRoundTrip asserts round-trip and re-encode idempotence for Void property checks."
+}

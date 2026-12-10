@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e492b9bedec29f7fcb81de618f97a2e09372868a74c89f37482780f0f11c5e0",
+  "review_key": "similar-code:review:v1:cbff21f32fdc52eb47fd6e29add70ace5e4c37cb1117919056ebb7990fcdd8a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFootCell renders a foot cell aligned to the bottom; DataTableCell renders a body cell with refused colouring. Different cells."
+}

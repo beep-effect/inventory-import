@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53f539e2a3e3663c7c8a9116b18a310646cfdecb05c324d683fa4487b8a1b222",
+  "review_key": "similar-code:review:v1:bdc3a194e0c5cc67655df847c7a34dc5271947352e0776e4bc2d6e5d92670e99",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortItem is one sort key with its field and direction lists; GroupItem is one grouped column with its field list only. Each reports to its own menu."
+}

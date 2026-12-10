@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aab2cdab8d3dcc13432b69e380c8bd9fed532be17ad95ee43732c7d18ca38382",
+  "review_key": "similar-code:review:v1:7fecf52c44461a77cf41beb01370cba9320476a2c4069643879180e3c1256059",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentsCode parsedComment reads any comment with its block flag, while literalCaseCode lineComment keeps only `//` line comments."
+}

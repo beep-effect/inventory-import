@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bcf3e8c98faff067a1340466de1ff5a1a5656a7b0ebbc9f057225897c0a3ed02",
+  "review_key": "similar-code:review:v1:3370ac2f299b05640179d18daf657eb89ac1a1de2712ce96a022e3a7d2c28555",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reviewModelFold groupPresses lists presses on several rows (bulk leave-out, group accepts and undos); rowPresses lists one row's own answers. Different action sets of the oracle."
+}

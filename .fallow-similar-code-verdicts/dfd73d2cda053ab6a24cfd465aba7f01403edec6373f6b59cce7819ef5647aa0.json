@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dfd73d2cda053ab6a24cfd465aba7f01403edec6373f6b59cce7819ef5647aa0",
+  "review_key": "similar-code:review:v1:01a1a522c35dd10388da1f83e9f336698395d10a0e6be817de8a9978f44e54e9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CellRefused shows a refusal reason and text; CellMismatch shows the expected-type sentence. Different messages."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6756f649c1fff3cdb0ba9b03510fb787aad6c66a4831ff69333a912abc45680",
+  "review_key": "similar-code:review:v1:a57c5e0f2b9a4c236b1b040ea2edb11a93d2a5e4cf17aa65ab35a18924156ba8",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tsconfig roundTrips registers an it.effect.prop suite with optional canonicalization, whereas assertCodecRoundTrip is an internal single-sample Effect assertion helper."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:90c08ff6eaae2d39f5ea3aaa5f87c2603da5baef31a4ef3cf8ce0d7772403012",
+  "review_key": "similar-code:review:v1:4139618ed5e67fbea4b28c7bd4ec4f8035c9fb6c62c8d4f7000386af02130101",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openedBy returns the flattened string targets of the most specific matching export (refusing a pattern subpath for exact lookup), while resolveExport returns the raw export value, substituting the capture only into a string target."
+}

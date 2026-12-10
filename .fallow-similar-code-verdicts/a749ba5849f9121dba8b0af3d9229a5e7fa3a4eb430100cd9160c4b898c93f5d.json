@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a749ba5849f9121dba8b0af3d9229a5e7fa3a4eb430100cd9160c4b898c93f5d",
+  "review_key": "similar-code:review:v1:cb7a9f6416ef03b0a02c69ba7aebe79024a023fd4860d9b4d27af7b34adf458c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportResult rowOutcomeOf maps a BatchOutcome, splitting its part; catalog-host outcomeWithPart maps a stored OutcomeRow, building DecidedBy from stored kind and name columns. Both feed outcomeOf from different sources."
+}

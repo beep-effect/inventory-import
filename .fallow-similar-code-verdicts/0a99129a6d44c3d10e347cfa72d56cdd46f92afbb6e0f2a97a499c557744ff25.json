@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a99129a6d44c3d10e347cfa72d56cdd46f92afbb6e0f2a97a499c557744ff25",
+  "review_key": "similar-code:review:v1:bb277a4e1f90907bb25e561c728bce34f816c2184fd33bb552be85e17ccc5668",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverClose (popover.tsx) renders <PopoverClosePart>; DrawerClose (drawer.tsx) renders <DrawerClosePart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

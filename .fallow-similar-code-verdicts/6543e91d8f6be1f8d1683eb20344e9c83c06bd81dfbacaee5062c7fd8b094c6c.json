@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6543e91d8f6be1f8d1683eb20344e9c83c06bd81dfbacaee5062c7fd8b094c6c",
+  "review_key": "similar-code:review:v1:4eec6221adf7d825a3c51ea4393997cd0de0a807463643bd3ec55469e1c1e387",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sayOr in CreatePackage.rules joins choices with 'or' and says 'nothing' for none; listed in Laws ledger.ts joins names with 'and' and returns empty text for none."
+}

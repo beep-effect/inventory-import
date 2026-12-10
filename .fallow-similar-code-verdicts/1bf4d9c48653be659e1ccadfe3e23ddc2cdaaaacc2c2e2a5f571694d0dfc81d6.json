@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1bf4d9c48653be659e1ccadfe3e23ddc2cdaaaacc2c2e2a5f571694d0dfc81d6",
+  "review_key": "similar-code:review:v1:c936e790bd753d1725deff15a4b62cdd2bed8db88bf6ae0b62a59a2eec67ac38",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readDimensions reads a dimensions cell and calls missingMeasurements to name what a cell without a measurement lacks. Caller and callee."
+}

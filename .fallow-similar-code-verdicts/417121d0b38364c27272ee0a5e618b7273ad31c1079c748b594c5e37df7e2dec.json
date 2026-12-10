@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:417121d0b38364c27272ee0a5e618b7273ad31c1079c748b594c5e37df7e2dec",
+  "review_key": "similar-code:review:v1:3df32fb9a5ce44ecb29dafcf8cb5b1e71c01fe93be563ae57a0eeb56e2462ec4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "removeRefusedTags rewrites a JSDoc block's text without its refused tags; readScopedBlock reads a block into content, fences and tags for checking. Editing versus reading."
+}

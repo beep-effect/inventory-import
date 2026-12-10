@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b366d7092e7088b7e7f6f03069287cb070ace2aba4672bfdff898db5472ca2fe",
+  "review_key": "similar-code:review:v1:be1e5227bfb856ba9d09e2c431407cc38b1fcaa9fc5d11508391d54eb8926307",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c14 reports category-parent findings; classParents lists parents for traversal. Different results."
+}

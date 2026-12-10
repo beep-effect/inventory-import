@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d5857c7471349c54231bc08dc74b6a44feb65f36271a468d16d5fa717694c61f",
+  "review_key": "similar-code:review:v1:ce04ab6955d45292b72eda79047f3b02ba93781404833585a652442245187fdb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "cellEditKit makes a table's editing atoms and steps once for the page; EditableCell is one body cell that reads them and draws its editor by state. One uses what the other makes."
+}

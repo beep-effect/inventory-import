@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:537763dbb6c21df966b8950dbc542697593775c09fb2cc7d3eea5bb63d1ea171",
+  "review_key": "similar-code:review:v1:2a36c4810aac4f2349c41b4440a1c7ef86ee3f69d9bd695bd87200bb7da96de1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode writtenKey reads a member expression's property (computed string or number literals included), while eventPropsCode memberName reads an object or type member's key and returns '' for computed keys."
+}

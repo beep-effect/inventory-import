@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:65b6e6d72282d89f7dc8eb4cc4a7e77b51d779961129066326ba5668132b7728",
+  "review_key": "similar-code:review:v1:dbb8ce640893b19222e156910106f92c153eb37a930ce4275efd6dd21c54c964",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "after annotates the current span with attributes derived from the success value; before annotates it with fixed attributes before running. Different timing and input."
+}

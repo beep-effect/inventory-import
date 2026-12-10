@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ebd62128fb4df94b9da7a12b98af562770c223861600161706b890f4537f0df3",
+  "review_key": "similar-code:review:v1:784058ebcf61d1902c7fe9a9b3c3fc44509db697efe302ac701e40d38254ba2d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rematch changedComparisons finds moved comparison columns; withoutStaleDecisions drops stale parts of saved decisions. Different stages of a rematch."
+}

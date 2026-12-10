@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50776f209063c4865921749aef86d97ade38c0acf006ca25410f423165f30432",
+  "review_key": "similar-code:review:v1:dbc712d6c8523f95b6a143250e0504f9b9611819d5bb77b874a9c31f66f08af3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importConfirm fromJson builds SQL json_extract expressions per key; fieldsFromJson aliases each of them as its column. One wraps the other."
+}

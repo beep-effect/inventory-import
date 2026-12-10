@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69432192dec081bbc6fdbf50ff1e43324a704e61f3927fb4e2027c7ffa0dc9b2",
+  "review_key": "similar-code:review:v1:2ed0120e5084f18066f10c96ce45815eeea5dafa45fe7b6dea7a75c97c93c578",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AttachmentTitle and AttachmentDescription are two parts of attachment.tsx: AttachmentTitle renders <span> (slot `attachment-title`) with \"block max-w-full min-w-0 truncate font-medium group-data-[status=processing]/attachment:shimmer ...\"; AttachmentDescription renders <span> (slot `attachment-description`) with \"mt-0.5 block min-w-0 truncate text-xs text-muted-foreground ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

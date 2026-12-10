@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8581016d3b21bbca6a77113629a9036c12d9816deb7dd12cfaee88320528c78e",
+  "review_key": "similar-code:review:v1:cae3aba2faeb90fdf28b30f14fc214f631793e561a8455fa79a2676802e55b81",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode bindingsOf maps an import's non-type namespace and named specifiers to the block kinds its module offers, while effectImportsCode specifiersOf turns every specifier into a BoundName case with its type flag."
+}

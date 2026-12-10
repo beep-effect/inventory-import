@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2cbf227f30a38dc47dc0e8367e4c51d055c3b812a0cbaaa285a3e1c6a884cc9c",
+  "review_key": "similar-code:review:v1:902c2acd95772163190dc35d76130d37d3a62174f1dca998e9f13b4a0863d991",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxEmpty and ComboboxItemIcon are two parts of combobox.tsx: ComboboxEmpty renders <ComboboxEmptyPart> with \"hidden w-full justify-center py-2 text-center text-sm ...\"; ComboboxItemIcon renders <ComboboxItemIconPart> with \"flex shrink-0 items-center justify-center\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

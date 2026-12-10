@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fc55009d52be5d779dd0ae6a6b48ebf36642b4e77bd6e3f5c9d352db024d05f",
+  "review_key": "similar-code:review:v1:7095932fb8c786cfa01505c19f57b3025299753c6105171787f1a51254e45656",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalCaseCode keyOf returns a property key with its position and none when computed; eventPropsCode memberName returns a member's name as text, the empty string when computed or missing. Different results and failure answers."
+}

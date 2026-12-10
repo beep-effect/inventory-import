@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a2ffd5de585fe53a8448f15a6448759a1db5ea47184bb1a45930e08e286c99d",
+  "review_key": "similar-code:review:v1:ddced143cf68f7835630942b174dce31804f93ccd8b3e60097fee185bb35bb97",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "judgeHttp is the step before httpWrite: it refuses an ambiguous endpoint or a socket, passes a read and refuses an unsupported write, then calls httpWrite, which matches the listed rule and judges its body. One calls the other."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd2696ba6e6b5d4d6d3c00e7ff83e62f2d9f4727c4fd8004902e62bc0be15d94",
+  "review_key": "similar-code:review:v1:e454f935e4a61aca3d88ebc008c23c16ee5b2264e39dba4dbe0637691ff32530",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reviewModelFold patchesFor works out the rows and patches a press writes; rowPresses lists which presses one row offers. Different steps of the oracle."
+}

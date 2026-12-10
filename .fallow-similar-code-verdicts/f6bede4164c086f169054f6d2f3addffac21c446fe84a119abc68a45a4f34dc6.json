@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6bede4164c086f169054f6d2f3addffac21c446fe84a119abc68a45a4f34dc6",
+  "review_key": "similar-code:review:v1:a2d9dedec36187a4d071b36ac3bcc85f1150f2e30fff23d1c98a47cfad6e0014",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "getInputValue in the scratchpad's DataTableRangeFilter.component.tsx and getInputValue in vendored data-table-range-filter.tsx keep a blank or numeric draft and blank anything else; the vendored one is module-private in a file never edited, so the experiment's copy cannot import it."
+}

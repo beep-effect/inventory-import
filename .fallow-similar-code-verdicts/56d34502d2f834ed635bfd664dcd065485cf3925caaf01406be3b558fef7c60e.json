@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:56d34502d2f834ed635bfd664dcd065485cf3925caaf01406be3b558fef7c60e",
+  "review_key": "similar-code:review:v1:ed291d233f794eb1f0ce1486f18ad9701400c91ce4399f82167c9404e69f8bf5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and standing at 0; DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed). Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

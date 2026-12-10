@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c58f6c8b0ab9823375056117ce2ff12a96a76abf44040fc98a0ea3eb10f04c49",
+  "review_key": "similar-code:review:v1:757dc2e7e454e014734bb7a2030d6b942d3a3ab7a9d3c89d9da983693757876e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ButtonGroupSeparator (button-group.tsx) renders `button-group-separator` as <Separator> with \"relative m-0! self-stretch bg-input\"; Separator (separator.tsx) renders `separator` as <SeparatorPrimitive.Root> with \"shrink-0 bg-border data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full\". ButtonGroupSeparator composes Separator with button-group stretch and input colour; Separator is the base Radix separator. Wrapper over the base, vendored."
+}

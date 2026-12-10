@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67eed38143825f2999793f622b20e82cab1cb1d285ef895e43ed44bc0ee379fe",
+  "review_key": "similar-code:review:v1:23418b57025385b1b52c140eae459759b9e535ffa90a17ceb206e97c4e15c5d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getFilterColumnOrder (hooks/use-data-table.ts) keys the deduped order of filtered column ids; getColumnFiltersKey (vendored data-table-parsers.ts) keys the sorted id and serialized value of every filter, so it changes when a value changes and ignores order."
+}

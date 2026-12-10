@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d17d66a7d769542fa8441c17d7f4e27123e3a8e5d5be9fc2dcdd93425040bf9",
+  "review_key": "similar-code:review:v1:673327614e53cb628a6f90c07383d14c45499cb97dbdfc7e36854936b3785dea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "signIn builds the D1 Better Auth layer; trialSignIn builds the trial's PostgreSQL-backed auth that picks the directory or browser driver per request. Different stores and handling."
+}

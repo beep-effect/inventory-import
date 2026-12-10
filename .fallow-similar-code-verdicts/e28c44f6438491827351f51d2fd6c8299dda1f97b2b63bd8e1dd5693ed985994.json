@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e28c44f6438491827351f51d2fd6c8299dda1f97b2b63bd8e1dd5693ed985994",
+  "review_key": "similar-code:review:v1:9f26a3a2adb3e8972aefa48e4250f202639e40326182db1909f574575b214bf6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local test helpers across separate modeling packages; github-reporting tests do not import private test support modules from @beep/markdown."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05f25cb377f7e1af30f626e2852d5ece61926aff4d326f2a897a092ba3bc9d88",
+  "review_key": "similar-code:review:v1:332aef40ad1b36a786af12999eeacc78e3b6a1aacd3db32144a0584a0ce32dea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Endpoints.test request is the catalog domain's non-searchable request over its own test columns; Assistant.slow.test searchable flips searchable to true on the app's items request. Different packages' tests and different search cases."
+}

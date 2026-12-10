@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f127cee2e28f9ce7f0c72e4fe2d2fa2c6e1f6d83256a4989e1bc34b979005092",
+  "review_key": "similar-code:review:v1:f2b9417ace06299b2786adf01dfcf34a3bb4b286667c69b59b53d0dd1c71a87b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Endpoints.test request builds a non-searchable ViewRequest; Assistant.slow.test searchable re-makes its own request's payload with searchable: true."
+}

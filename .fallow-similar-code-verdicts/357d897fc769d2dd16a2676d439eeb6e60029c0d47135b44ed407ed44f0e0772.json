@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:357d897fc769d2dd16a2676d439eeb6e60029c0d47135b44ed407ed44f0e0772",
+  "review_key": "similar-code:review:v1:acb0e802f0f6fc34984b5a425cb68128cf4f9df00868e862b5cd8e2d59eb64c4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "cannotUndoSentence says a save over a value its column cannot hold and that it cannot be undone; undoneSentence says an undo, the value put back. Two different sentences of the edit line, alike only in starting with the record and the column."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:afa010642579f6a9f301a0d8abecd2bb24353507da2ed0fc240359d1810f3941",
+  "review_key": "similar-code:review:v1:3b6395f006401918473c5efa8b96a8c05b19a830e68a087b992343f888a96834",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "asPressed sends a write only as the member who pressed it; asPageMember retries a read as the page member after a session change. Different policies."
+}

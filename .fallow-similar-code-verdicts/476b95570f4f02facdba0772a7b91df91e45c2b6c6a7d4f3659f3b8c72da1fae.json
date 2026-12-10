@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:476b95570f4f02facdba0772a7b91df91e45c2b6c6a7d4f3659f3b8c72da1fae",
+  "review_key": "similar-code:review:v1:5ad2618bd950b95b6b5e3e5274b156375ba124e7764c2c6d75b3e692cbe6010b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced and its removed+kept to equal inForce. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0b0d428c0fbc0f73020151abac3328e5dc006885ee6fd1f6ef8b835b57495cc7",
+  "review_key": "similar-code:review:v1:517600739c55db3b07030af2dee7c3a69e7b90e7b1d58cb1b848aa60bb209b30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "median in RowWindow.rules returns the upper middle element; median in CheckHistory.schema averages the two middle elements for an even count."
+}

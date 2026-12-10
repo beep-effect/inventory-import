@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2b4e6d82052e016929df26460f54f80e14171344a8f72c4f8fdac29014e8011",
+  "review_key": "similar-code:review:v1:4b9fa3a6a1cbfea53690c7aa51741a11c4e93d455c6fd4efe29f7755222f538d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literal in Manchester.ts writes a string as JSON text and anything else as String(value). jsonText in Lake.ts writes every value as JSON text, or \"null\" when it cannot. A Manchester literal and a JSON cell."
+}

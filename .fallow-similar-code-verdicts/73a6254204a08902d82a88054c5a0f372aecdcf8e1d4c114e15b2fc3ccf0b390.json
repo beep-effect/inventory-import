@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73a6254204a08902d82a88054c5a0f372aecdcf8e1d4c114e15b2fc3ccf0b390",
+  "review_key": "similar-code:review:v1:0d31f392c0d52943a2fb406f2def24e6e6d91cfffaeeaf26525c7903003193be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "changedComparisons reviews the rows under their old and new columns to find which answers would compare otherwise; answeredAcrossTries merges those findings with the earlier tries' answers. One computes the change, the other keeps it across tries."
+}

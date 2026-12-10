@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03419a1d7ddbdb0a9b180d053b6067db23bfeebbc858f98993111d0e27ebd50d",
+  "review_key": "similar-code:review:v1:83066354d2a83ec596f6a24369e2a3a3ec39733e66d2b4d6ee12549bc793dd74",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The two census commands, each already a call of the shared censusRun with its own take, JSON encoder and lines; what is left is each command's own wiring."
+}

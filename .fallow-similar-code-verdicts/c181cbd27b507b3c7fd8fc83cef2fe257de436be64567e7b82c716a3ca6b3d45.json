@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c181cbd27b507b3c7fd8fc83cef2fe257de436be64567e7b82c716a3ca6b3d45",
+  "review_key": "similar-code:review:v1:c722c38f8e24df5ddd47bb860463b654eb34f1de2bd1447ec6de63f87b7344db",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog-contract isoDate narrows a calendar day to the IsoDate brand via calendarDayFromParts; foundation calendarDayFromParts formats and decodes the parts. One calls the other already."
+}

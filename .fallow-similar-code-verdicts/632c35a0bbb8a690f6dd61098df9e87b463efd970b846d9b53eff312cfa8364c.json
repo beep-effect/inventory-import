@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:632c35a0bbb8a690f6dd61098df9e87b463efd970b846d9b53eff312cfa8364c",
+  "review_key": "similar-code:review:v1:a3efcff4092a74aeec835c6f1010ca4d0a7aab23d29f4bc8d3f77e0d73d6d211",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "filesStop validates the environment files as a whole; stagingReferencesStop is one of its checks, for missing staging or preview references."
+}

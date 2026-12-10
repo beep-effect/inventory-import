@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f349d992bffd80f90a03f1848d6ef09add4801cf0e99793df9d093c9245d1288",
+  "review_key": "similar-code:review:v1:f9406badbab96ca0b7a209aae596edb7b2f534416eee3c040c46ec7bb2b66826",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reordered returns a Drawn with object entries reversed; valueOf returns the plain JS value. Different outputs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eec01aa195e15e3257c9ba9bc6b56622c57c6387f33baf3184d291e65b04e089",
+  "review_key": "similar-code:review:v1:3c833563ad65a6dc436acb8f6cd6ebfea1c45fbfa748c4ec0033e27d1912f545",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DocModel allLinks flattens every module and api link for the model's own use, while docLinks reports unresolved links (including @see links) and link diagnostics as law places."
+}

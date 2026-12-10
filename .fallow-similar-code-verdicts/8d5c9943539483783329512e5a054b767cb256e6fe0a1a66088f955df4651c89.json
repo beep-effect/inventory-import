@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d5c9943539483783329512e5a054b767cb256e6fe0a1a66088f955df4651c89",
+  "review_key": "similar-code:review:v1:a04849da94936b82e074ea0d142d30d98c406b71d369ffb3e01213c895e59589",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "versionedOf answers a lead and version only when specOf classifies the spec as Versioned (references and uncomparable specs give none); writtenAs splits any spec into its ^/~ lead and parsed version without that classification."
+}

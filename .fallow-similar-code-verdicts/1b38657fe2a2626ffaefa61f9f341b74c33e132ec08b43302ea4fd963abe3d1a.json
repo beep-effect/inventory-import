@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b38657fe2a2626ffaefa61f9f341b74c33e132ec08b43302ea4fd963abe3d1a",
+  "review_key": "similar-code:review:v1:4f0202261d9a61c7728c2d2fabb27ac0b1aa9809407af29c3518082577a30378",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relabelBlank unconditionally constructs a relabeled BlankNode; relabelGraph checks BlankNode.is on a GraphTerm and delegates to relabelBlank only for blank nodes."
+}

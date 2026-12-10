@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d994628bf4881f76a7c17ae3f0549a79a018ff8dcbdfa9a99faf6ffe2a1ba23f",
+  "review_key": "similar-code:review:v1:ea385cdabb6ed83bd9e3ec52131ab9dd5657bb1b7cd1478206566bc789c23398",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LeftOutNote says \"Not shown\" and why each field was left out of a working table; UntypedNote says \"Could not type\" in place of a table that could not be made. Each already passes its heading and sentence to the shared FieldsNote."
+}

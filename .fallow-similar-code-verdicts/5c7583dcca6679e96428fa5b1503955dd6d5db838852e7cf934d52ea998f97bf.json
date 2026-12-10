@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5c7583dcca6679e96428fa5b1503955dd6d5db838852e7cf934d52ea998f97bf",
+  "review_key": "similar-code:review:v1:0b067fdcc35918c4cca999e24f6ad6ac4d675273dfbc9262449c38625200e9c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DataTableFilterMenu is the whole filter popover over the query's conditions; vendored DataTableFilterMenuContent is the whole popover over a TanStack table's column filters. Same role, different models."
+}

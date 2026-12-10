@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e22cd6343690f066cbd190d71adc5d8f2bd82731824157e5133dc46883b4a4fa",
+  "review_key": "similar-code:review:v1:5642b0958318e7e6e18a98453ef7ef8bdb0f217bfdb59760c45ad3947c83a651",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are one React.useContext read of each file's own RootContext: the tour's TourScope versus the stepper's RootScope or the file upload's RootScope (those two read alike, so one review key covers both pairs)."
+}

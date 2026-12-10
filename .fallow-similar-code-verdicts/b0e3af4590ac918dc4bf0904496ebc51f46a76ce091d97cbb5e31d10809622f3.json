@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0e3af4590ac918dc4bf0904496ebc51f46a76ce091d97cbb5e31d10809622f3",
+  "review_key": "similar-code:review:v1:9109ded23806249d2e251f54d5f06cd022f665723bd06e72e640728659fddd24",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "takeEnded reads and removes the ended-session note for the member; rememberEnded writes it. Read and write."
+}

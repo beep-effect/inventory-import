@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2c8f59103f8e5e1380e6201dfd78839a5cdb2c99a18a84c3d29399f6875e4819",
+  "review_key": "similar-code:review:v1:510e8891b530558a288765c10c130bbaaf6ce221d97da140767416204e80808f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Base class SectionDialect.literalMatchers returns an empty array; subclass override LiteralMarkerDialect.literalMatchers compiles and memoizes literal-marker regex scanners."
+}

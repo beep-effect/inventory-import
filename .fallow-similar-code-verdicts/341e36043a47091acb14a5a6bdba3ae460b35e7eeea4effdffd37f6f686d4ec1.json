@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:341e36043a47091acb14a5a6bdba3ae460b35e7eeea4effdffd37f6f686d4ec1",
+  "review_key": "similar-code:review:v1:c049c8b0ff14c032fc9d0c7272ddb88d353b7c555ab8ddac3e0c1651e9146870",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ColumnMatch choicesFor rebuilds the person's choices at the current matching; modelColumnMapping decodes the state's columns and matches columns with those choices."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d68d43a4f87753fa19d16eaed51d2327812f5eff9e42c652fff95112ba178a39",
+  "review_key": "similar-code:review:v1:1e08c34f93b2962ce64c6d51f7c9601b5073bba1729ba5f8f6d23e377c8ff190",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnTheRowToo requires the decided row's change to equal the import's last change; Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

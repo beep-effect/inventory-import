@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b357215fbdb5b750101f9f54d87af16e03a9840afbb5c41d78be0df8519792e5",
+  "review_key": "similar-code:review:v1:3aa3801646b8b3b078fc097b4dbe8936ebed596d7166a8dbbb481c4d19547386",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "chainLink steps one link of a chain; chainRoot returns the root's names. Different results."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1bf8a512ae959d76d17077ed8cdfa3ba6f10609c3c12140c0379fee7ddba84cf",
+  "review_key": "similar-code:review:v1:6debfd454cf0c9980be7cd665dfba9b3ab66b9ab86fd293a3558a8e07fc8d1e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyDescription and EmptyTitle are two parts of empty.tsx: EmptyDescription renders <div> (slot `empty-description`) with \"text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary\"; EmptyTitle renders <div> (slot `empty-title`) with \"text-lg font-medium tracking-tight\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

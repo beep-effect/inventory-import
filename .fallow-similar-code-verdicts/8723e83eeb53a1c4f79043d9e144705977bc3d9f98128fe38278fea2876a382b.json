@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8723e83eeb53a1c4f79043d9e144705977bc3d9f98128fe38278fea2876a382b",
+  "review_key": "similar-code:review:v1:b2315ed7617d9b05be4f221953c3e3cc8a5f1dbc6139befedeb346f871e6d7a5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

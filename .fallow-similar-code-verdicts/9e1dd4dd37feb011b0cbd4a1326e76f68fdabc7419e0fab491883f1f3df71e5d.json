@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9e1dd4dd37feb011b0cbd4a1326e76f68fdabc7419e0fab491883f1f3df71e5d",
+  "review_key": "similar-code:review:v1:c0981dfd12165e49c50da47d15928e0af1d02480bcccc0d53caa5dcb15bb35f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uiComponentsCode uiComponentsIn parses a file into UiComponent records at a chosen depth; uiHoldsCode uiExportsIn parses into UiExport records. Same readParsed frame, different extractors and result types."
+}

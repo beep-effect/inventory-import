@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd28fee8cf9e7b814ac9d0e782b246ef3238ce8b68309faac4bb743a5589d70f",
+  "review_key": "similar-code:review:v1:71fdc36c44b8a2ca387fff1e220b4451e3015bdf9528da29e2d90581750ce659",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandStatus and CommandEmpty are two parts of command.tsx: CommandStatus renders <CommandStatusPart> with \"py-6 text-center text-sm text-muted-foreground\"; CommandEmpty renders <CommandEmptyPart> with \"py-6 text-center text-sm\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

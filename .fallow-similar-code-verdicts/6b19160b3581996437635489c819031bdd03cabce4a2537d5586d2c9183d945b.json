@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6b19160b3581996437635489c819031bdd03cabce4a2537d5586d2c9183d945b",
+  "review_key": "similar-code:review:v1:c544ae802d2e8e2852fe4d50dc99195f8fd272a1c6fcbb2c130a370673c8bfe2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "judging (model Session test) judges the given member at time 0; sessionsOverSite asks the deployed site's session endpoint and remembers members. Different session sources."
+}
