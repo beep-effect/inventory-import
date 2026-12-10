@@ -16,6 +16,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 import * as TestConsole from "effect/testing/TestConsole"
@@ -45,6 +46,7 @@ import { signIn } from "@inventory/access-host/SignIn"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import {
   directoryAdapterOptions,
+  postgresDatabaseOver,
   trialAdapterOptions,
   trialBrowserDatabase,
   trialDatabase
@@ -241,8 +243,11 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
         production: false
       })
       const browserAuth = BetterAuth.layer(authSettings, (resolved) =>
-        trialSite({ database: adapter, secret: resolved.secret, baseURL: resolved.baseURL })
-      )
+        Struct.omit(trialSite({ database: adapter, secret: resolved.secret, baseURL: resolved.baseURL }), [
+          "database",
+          "secret"
+        ])
+      ).pipe(Layer.provide(postgresDatabaseOver(adapter)))
       const directoryAuth = BetterAuth.layer(authSettings, (resolved) => {
         const site = trialOptions({
           database: directoryDatabase,
@@ -259,8 +264,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
             ]
           }
         })
-        return { ...site, plugins: [...site.plugins, directoryRecords] }
-      })
+        return Struct.omit({ ...site, plugins: [...site.plugins, directoryRecords] }, ["database", "secret"])
+      }).pipe(Layer.provide(postgresDatabaseOver(directoryDatabase)))
       const newAuth = Layer.effect(
         BetterAuth,
         Effect.gen(function* () {
@@ -276,7 +281,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
             driverFor(request).handle(request)
           )
           const endpoint: BetterAuthShape["endpoint"] = (request) => driverFor(request).endpoint(request)
-          return BetterAuth.of({ publicOrigin, session, handle, endpoint })
+          const api: BetterAuthShape["api"] = browser.api
+          return BetterAuth.of({ publicOrigin, session, handle, endpoint, api })
         })
       )
       const newSite = yield* Effect.acquireRelease(
