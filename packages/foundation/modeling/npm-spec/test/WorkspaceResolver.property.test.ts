@@ -48,8 +48,9 @@ describe("WorkspaceResolver property floor", () => {
     "legacy wire errors default to Mechanism and keep the specifier and structured cause",
     [Arbitrary.schema(S.String), Arbitrary.schema(S.Json)],
     Effect.fnUntraced(function* ([specifier, cause]): Effect.fn.Return<void, S.SchemaError> {
-      const jsonWire = S.fromJsonString(S.Json)
-      const normalizedCause = yield* S.encodeEffect(jsonWire)(cause).pipe(Effect.flatMap(S.decodeEffect(jsonWire)))
+      const normalizedCause = yield* S.encodeEffect(S.fromJsonString(S.Json))(cause).pipe(
+        Effect.flatMap(S.decodeEffect(S.fromJsonString(S.Json)))
+      )
       const encoded = yield* DependencyResolutionError.encodeEffect(
         DependencyResolutionError.make({ specifier, cause })
       )
