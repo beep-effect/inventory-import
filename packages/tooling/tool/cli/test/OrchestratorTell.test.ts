@@ -23,6 +23,7 @@ import { RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Ro
 import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import {
+  TELL_CORE_FLOOR,
   TELL_LINES,
   TELL_LOG_READS,
   newJobs,
@@ -163,11 +164,12 @@ describe("orchestrator tell's rules", () => {
     expect(A.map(newJobs({ pulls, told, now }), (job) => job.jobId)).toStrictEqual([2, 1])
   })
 
-  it("reads at most its cap of logs, and never more than half the quota left", () => {
+  it("reads at most its cap of logs, and none while the core quota is under its floor", () => {
     const quota = (remaining: number) => CoreQuota.make({ limit: 5000, remaining, resetsAt: now })
     expect(readsAllowed({ wanted: 3, quota: quota(4000) })).toBe(3)
     expect(readsAllowed({ wanted: 40, quota: quota(4000) })).toBe(TELL_LOG_READS)
-    expect(readsAllowed({ wanted: 40, quota: quota(9) })).toBe(4)
+    expect(readsAllowed({ wanted: 40, quota: quota(TELL_CORE_FLOOR) })).toBe(TELL_LOG_READS)
+    expect(readsAllowed({ wanted: 40, quota: quota(TELL_CORE_FLOOR - 1) })).toBe(0)
     expect(readsAllowed({ wanted: 40, quota: quota(0) })).toBe(0)
   })
 

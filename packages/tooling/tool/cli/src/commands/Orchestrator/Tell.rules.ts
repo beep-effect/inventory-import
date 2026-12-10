@@ -176,13 +176,23 @@ export const newJobs = (ask: {
 }
 
 /**
- * How many logs a pass may read: the new jobs, at most `TELL_LOG_READS`, and never more than half of the core quota
- * left, as the census's guard allows.
+ * The core REST calls that must be left before a pass reads any log: the core quota is shared by every gate on the
+ * account, so the per-minute tell reads no log below it, and its one GraphQL query costs none of it.
+ *
+ * @category constants
+ */
+export const TELL_CORE_FLOOR = 3000
+
+/**
+ * How many logs a pass may read: none while the core quota left is under `TELL_CORE_FLOOR`; otherwise the new jobs, at
+ * most `TELL_LOG_READS`, and never more than half of the core quota left, as the census's guard allows.
  *
  * @category getters
  */
 export const readsAllowed = (ask: { readonly wanted: number; readonly quota: CoreQuota }): number =>
-  Num.max(0, Num.min(Num.min(ask.wanted, TELL_LOG_READS), Math.floor(ask.quota.remaining / 2)))
+  ask.quota.remaining < TELL_CORE_FLOOR
+    ? 0
+    : Num.max(0, Num.min(Num.min(ask.wanted, TELL_LOG_READS), Math.floor(ask.quota.remaining / 2)))
 
 /**
  * The T3 threads a route found, each once, in the order found.
@@ -324,7 +334,7 @@ export const tellLines = (pass: OrchestratorTell): ReadonlyArray<Line> =>
         ran.waiting > 0
           ? A.of(
               out(
-                `${ran.waiting} red jobs wait for the next pass, over its ${TELL_LOG_READS} reads of logs or half the quota left.`
+                `${ran.waiting} red jobs wait for the next pass, over its ${TELL_LOG_READS} reads of logs, half the core quota left, or the core quota under ${TELL_CORE_FLOOR}.`
               )
             )
           : A.empty()
