@@ -60,7 +60,7 @@ const readField = <A>(input: {
   const decoded = S.decodeUnknownOption(input.schema)(input.value)
   return input.patch
     ? O.match(decoded, { onNone: () => [], onSome: (one) => patchPaths(input.read(one)) })
-    : onePath(O.map(decoded, input.read))
+    : onePath(decoded.pipe(O.map(input.read)))
 }
 
 /**
