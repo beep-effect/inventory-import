@@ -11,9 +11,7 @@ import * as S from "effect/Schema"
  *
  * @category constructors
  */
-export const fcRuns = (runs: number): Arbitrary.CheckOptions & { readonly runs: number } => ({
-  runs
-})
+export const fcRuns = (runs: number): Arbitrary.CheckOptions & { readonly runs: number } => ({ runs })
 
 /**
  * Default fast-check options shared across property suites.
