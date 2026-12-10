@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:27f10cddc193803e78fb5a9d9d7fc3cf4035af0e3312eff8776cfef096dc8e74",
+  "review_key": "similar-code:review:v1:3d6c673b8f3311b2c0f736dd3b010d2b36cc855fd76529e1e4d5fdfcb5a9b66f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "draw in review's ReviewImport and ReviewFilters tests was the same function: a static render inside a fresh atom registry and the reader's scope. It moved to packages/review/test/support/Markup.ts as draw, and both tests import it."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f29dd083a6fe73af870a24f54485e8d3497e65a9617bf507872856fed380b6ce",
+  "review_key": "similar-code:review:v1:49972908d42fd73bab92826bca8e70ff5efda7c84798329343565a1b2379b71d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unwrapped in shapesCode strips TSSatisfies/TSAs/Parenthesized over raw ESTree-like objects (unknown nodes from the oxc parser); unwrapped in Catalog.task strips them over ts-morph Node with getExpression. Different parsers and node models."
+}

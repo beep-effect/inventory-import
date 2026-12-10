@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3d951be39ac109331747113006414571ee242dba12db7d46822c64e254ea7bc2",
+  "review_key": "similar-code:review:v1:ed711543102298bdaf499502af9bfff451ec48759baf15748ac5da3baa9a7b4f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Menubar (menubar.tsx) renders `menubar` as <MenubarPrimitive.Root> with \"flex h-9 items-center gap-1\"; MenubarMenu (menubar.tsx) renders `menubar-menu` as <MenubarPrimitive.Menu>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

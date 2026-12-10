@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da0e29bfd2e83a65b08d4bd5a4e4a155f57a64d7373b21bf653cec07d70b7ccb",
+  "review_key": "similar-code:review:v1:be030431d44a4ef8f9d9619c097aacbfbcf95c857821d16db01c4eaaaf719a37",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "overloadsOf in DocFacets.rules extracts a dual's overload docs for the model; memberOverloads in the DocOverloads law reports diagnostics about documenting members' overloads. Extraction versus checking."
+}

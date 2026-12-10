@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:52366582290d2cff781804e099b20086ec20fde70a310abc67005b70954367ce",
+  "review_key": "similar-code:review:v1:5b6db41eff8fbc8f42f4db421468d81fa30ffc49b8046180edeac91028a87e1c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hasInspectableObjectShape checks that reflection over an object does not throw, while the TOML isPlainObject checks for a non-array, non-function object with a plain prototype."
+}

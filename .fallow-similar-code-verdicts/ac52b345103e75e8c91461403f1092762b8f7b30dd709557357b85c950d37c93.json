@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac52b345103e75e8c91461403f1092762b8f7b30dd709557357b85c950d37c93",
+  "review_key": "similar-code:review:v1:44271f89fc94cd1effdde0bebd21806e21860eb8c71db2e8cf92aaaf47d7ceab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnItsMatching requires the decided row to hold the command's madeOn; Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2989b58abdef35264168f113de8a77871b6a463b6ba31c30f28c91727a769e2f",
+  "review_key": "similar-code:review:v1:1b2a9a568775f8988fe3a2ce8cda589bb1db08b86162fdd34e87a84ab936795d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIndexExtract statementExportNames returns names exported by a ts-morph statement; shapesCode declaredAt returns function declarations and variable declarators of an oxc statement, exported or not."
+}

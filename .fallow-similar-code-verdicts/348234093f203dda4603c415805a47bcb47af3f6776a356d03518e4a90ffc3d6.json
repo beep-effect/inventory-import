@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:348234093f203dda4603c415805a47bcb47af3f6776a356d03518e4a90ffc3d6",
+  "review_key": "similar-code:review:v1:db7b6b972b0cb1d71695334c4617093cec34e94d66003f3630b609d0f85ca88c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LawsByFile.test matched writes a source with a count of O.match places for a law to refuse, or a clean file at zero. diagnostics directives writes a source with a count of diagnostic-off directives. Different sources for different checks."
+}

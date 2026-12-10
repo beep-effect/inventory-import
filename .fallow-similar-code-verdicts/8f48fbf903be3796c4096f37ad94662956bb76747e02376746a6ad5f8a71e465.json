@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8f48fbf903be3796c4096f37ad94662956bb76747e02376746a6ad5f8a71e465",
+  "review_key": "similar-code:review:v1:95fa82e8ab33a07405c4af616bb2e45c4e3edab926678193c35ec6835b254a4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuTrigger and MenuGroup are two parts of menu.tsx: MenuTrigger renders <MenuTriggerPart>; MenuGroup renders <MenuGroupPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

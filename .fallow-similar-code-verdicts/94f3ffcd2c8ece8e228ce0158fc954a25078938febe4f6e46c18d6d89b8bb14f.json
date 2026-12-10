@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94f3ffcd2c8ece8e228ce0158fc954a25078938febe4f6e46c18d6d89b8bb14f",
+  "review_key": "similar-code:review:v1:69a99f16b2381db08de5a9b270fe6cfb04ee06ef96134546d1db2f6102e8e896",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "basicGitAnswer replies to repository discovery commands, including rev-parse and ls-files; ledgerGitAnswer replies to commands reading the ledger tree or contents. Their command sets and produced replies are distinct."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a1b617326649f56886adddea458a389d0468d57bb0c63b2dfc729ab914204a6",
+  "review_key": "similar-code:review:v1:037657281ab33f636b22cf1f4d4cc6ac7fffcc44a7024eb63836838796d0591d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SavedProgress restoredReview converts stored steps then calls fromDraft; DraftStart fromDraft converts a ReviewDraft. One calls the other."
+}

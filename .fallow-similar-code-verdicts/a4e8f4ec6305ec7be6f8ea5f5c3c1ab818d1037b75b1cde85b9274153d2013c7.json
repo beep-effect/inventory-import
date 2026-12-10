@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a4e8f4ec6305ec7be6f8ea5f5c3c1ab818d1037b75b1cde85b9274153d2013c7",
+  "review_key": "similar-code:review:v1:c2ae3e0d82e2a820dc79fb10cf7747115f416c2f07004e2f3053e2e805859c88",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FilterFieldSelector lists the columns a row may filter and resets the row to a picked column; SelectFilterValue lists one column's values and writes the ones ticked. Different lists for different choices."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd60eec0d6bed4ffb722c95b7c0acdc01a5d3f73a6e6461ff731e8fc7f92c512",
+  "review_key": "similar-code:review:v1:52cc8154d6bdf15b6a88c6ad83105400838cc214ae64a5ec861b4241ed711313",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "categoryBeforeClose places a tag at the end of a normally closed block; categoryBeforeOpenFence places it before an unclosed fence."
+}

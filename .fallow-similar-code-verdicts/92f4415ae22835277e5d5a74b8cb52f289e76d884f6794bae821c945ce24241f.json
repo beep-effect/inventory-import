@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92f4415ae22835277e5d5a74b8cb52f289e76d884f6794bae821c945ce24241f",
+  "review_key": "similar-code:review:v1:5233a1808c4bf061016729f99b589b6e55cb466520d9fb89af36f844861afd8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "eventPropsCode atomNamesOf reads, per atom-types module, both the namespace aliases and the picked named imports with the names each brings, while tryCode namespaceImports lists only the namespace aliases of every import with no module filter."
+}

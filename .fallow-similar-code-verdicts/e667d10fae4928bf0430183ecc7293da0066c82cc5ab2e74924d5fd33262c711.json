@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e667d10fae4928bf0430183ecc7293da0066c82cc5ab2e74924d5fd33262c711",
+  "review_key": "similar-code:review:v1:b3c4281137eb2af925de1cf10b995e4c82588eef8aa62110090730ba481601a4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

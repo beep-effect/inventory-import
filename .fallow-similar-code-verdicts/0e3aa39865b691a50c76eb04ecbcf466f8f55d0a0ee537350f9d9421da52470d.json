@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e3aa39865b691a50c76eb04ecbcf466f8f55d0a0ee537350f9d9421da52470d",
+  "review_key": "similar-code:review:v1:fd5ed10e04cfa5acd58f6e45580ca6abe83836775fc74723844b0aae1a5b495c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "glossaryDescription is the ontology experiment's optional text field with a fixed description. optionalDefectMessage is the schema package's optional non-empty message, with its description passed in. Both are optional keys read as Option with a None default; the value's rule differs."
+}

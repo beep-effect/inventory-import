@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4dd87e75b9dc89d5d95b545c14dc52bc6c3a2194f1489ff85d634cc4c20118fc",
+  "review_key": "similar-code:review:v1:be99671e6f0461c8b4bd05d3fb0cc429424d517878cc614bc44d77114931568e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test undo makes an UndoRowStep with opening, next and below from its undoStart; Group.story.test undo pins opening 0, next noLevel and below empty. Each story's own defaults."
+}

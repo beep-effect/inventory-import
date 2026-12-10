@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:59be99101b6769c1d167ba7e3ab21af503de06606ee1ecc5036791a21ab10962",
+  "review_key": "similar-code:review:v1:0da53988d89baac7223644e62abb16d3e629db28d1925afbbc86be4053a66f57",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rowsAgainst compares one table's rows by key outside the status column and reports RowRemoved/RowChanged, while planAgainstMain compares whole tables by heading, reports TableRemoved/TableAdded and delegates rows to rowsAgainst and prose to proseAgainst."
+}

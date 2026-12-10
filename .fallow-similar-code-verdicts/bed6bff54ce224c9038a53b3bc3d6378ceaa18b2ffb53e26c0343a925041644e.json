@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bed6bff54ce224c9038a53b3bc3d6378ceaa18b2ffb53e26c0343a925041644e",
+  "review_key": "similar-code:review:v1:e49c2406cd73ba98da5ed02a53e17c5854e70c536d1ec2294ee25bf5893f800d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toCodePointsOverWellFormedPrefix converts a Position into UnicodeCodePoint units; positionRange validates a non-empty WebAnnotationTextPositionSelector and converts from UnicodeCodePoint to Utf16CodeUnit."
+}

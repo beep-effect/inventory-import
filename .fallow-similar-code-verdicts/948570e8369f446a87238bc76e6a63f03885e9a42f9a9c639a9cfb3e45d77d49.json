@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:948570e8369f446a87238bc76e6a63f03885e9a42f9a9c639a9cfb3e45d77d49",
+  "review_key": "similar-code:review:v1:b28d898cd9cc7a8ef406337f19fffd6d0abcaefd2ad8eeaa62b119ccda843568",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

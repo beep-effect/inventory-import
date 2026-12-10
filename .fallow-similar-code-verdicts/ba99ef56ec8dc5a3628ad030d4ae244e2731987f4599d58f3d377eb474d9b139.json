@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ba99ef56ec8dc5a3628ad030d4ae244e2731987f4599d58f3d377eb474d9b139",
+  "review_key": "similar-code:review:v1:b28aef47a823c6b5198b38ff67afd45d5e0a2ab616a6e878adc952a9bfb4fe5c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode namesOf renders each import/export specifier as its displayed name with a typed flag (including ExportSpecifier), while effectImportsCode specifiersOf builds BoundName cases for import specifiers only."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e983ab8247f0b5a98640dae80631b3cbe89aa638110dbea4ae1fd3f415be844",
+  "review_key": "similar-code:review:v1:0270cc48e0271c9c9c2fcd688028e5be5f6d3578a517a57ecb9fc03db3171e8e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "registerMetaAnchor already delegates to registerAnchor and only adds the check that the metadata carries a non-empty anchor, while registerAnchor records the anchor and warns on duplicates."
+}

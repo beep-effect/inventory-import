@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b9a792ad46d6685a5205623393970567c8574ce2742516f75d0bc8ce1d52654",
+  "review_key": "similar-code:review:v1:4c660413c8accad7e95afce187ba88f265ec200a92a928a74842a6ca7587a877",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isolatedFlowColonStart prepends a document start for a collection root from flow source with an isolated colon, while foldedTrailingBlanksDrop removes the document start before a folded scalar root with several trailing blanks."
+}

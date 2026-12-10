@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ac517a48e9c2a90df7209f447c9ac1438e83425c23837277f92bf5f0e264e1ab",
+  "review_key": "similar-code:review:v1:fac08a028405037df717a2d9c030c516030befafc65f15da379d378fdd85a8d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unquoted in Text.schema strips quotes and unescapes a value read back; argument in Schedule.command wraps and escapes a value for a systemd unit, including % and $ specifiers."
+}

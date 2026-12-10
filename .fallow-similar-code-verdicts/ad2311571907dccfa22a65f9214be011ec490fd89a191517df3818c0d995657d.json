@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad2311571907dccfa22a65f9214be011ec490fd89a191517df3818c0d995657d",
+  "review_key": "similar-code:review:v1:bf75821be419e4490f89554de1e53e2cde73bf424e94e03bea2e8f87e9ed4a7d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "starDotExtTestNocase rejects dot-files before the case-insensitive extension check, while starDotExtTestNocaseDot accepts them; they are minimatch's dot and no-dot fast paths."
+}

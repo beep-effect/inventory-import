@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:08794021650472a6e80fc15809c1ea9d36af813452559e942b3ad449a5319e9c",
+  "review_key": "similar-code:review:v1:54507807661473cf6020cfcf30e58cd3cb8db843ec2137776a60dbe7b34a4b2c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterMenu renders the menu; DataTableFilterItem renders one filter. Container and row."
+}

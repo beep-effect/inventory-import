@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04406e23cca5928b5c2123239e432595081d255b06e76bf17d3da08b8077f9df",
+  "review_key": "similar-code:review:v1:aa69383f9a5f2595c7b970320f126ddae12f3eec5907da19632a46dabfcf77e1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "Group.AGroupTakenBackStaysTakenBack requires an undone group's standing to keep its undo change; Allowance.WithinADayTheCountRisesByOne requires an allowance's taken count to rise by one within the same day (usage domain). Only the boolean-implication shape of a transition rule is shared, across two aggregates in two packages."
+}

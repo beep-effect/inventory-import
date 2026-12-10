@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d8ff8f651a759678a3c33da48f1ab53cdb6a03feecfc00fcf44c1703f59027a",
+  "review_key": "similar-code:review:v1:7d8ce70dca27af10bd3b6ab08f25abfcc1065a9d894767fb887fb77701fb4f42",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "promiseTypes returnedFrom finds the function a node is returned from (arrow body or return statement) and calls returningFunction, which walks parents up to the nearest inline function; caller and helper, not two copies."
+}

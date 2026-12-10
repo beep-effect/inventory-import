@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a905df1ee053840916d891bce4b6b4b25c74f6c97687dbc3cba691fecf69805",
+  "review_key": "similar-code:review:v1:4b971c0709e8abf1dd560128375e4d38535b9e3b6ac84aab4b2a52494fd690bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "atomBuildsRead reads every non-test, non-.d.ts UI source, while componentNamesRead reads only files whose names carry a component ending (namedFileOf) and does not exclude .d.ts."
+}

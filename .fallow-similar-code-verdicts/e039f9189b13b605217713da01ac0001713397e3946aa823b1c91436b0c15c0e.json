@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e039f9189b13b605217713da01ac0001713397e3946aa823b1c91436b0c15c0e",
+  "review_key": "similar-code:review:v1:09a165c6fcbf5cf8ea1979ca38fc87339a6ca7256202a5f3452ca85e02605c6b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeUsage encodes a PROV Usage record (activity -> entity with PROV_USAGE, PROV_QUALIFIED_USAGE, PROV_USED) while encodeGeneration encodes a PROV Generation record (entity -> activity with PROV_GENERATION, PROV_QUALIFIED_GENERATION, PROV_WAS_GENERATED_BY)."
+}

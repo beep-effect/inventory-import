@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ae24f27c48921199a4f5df7d7c586be1b9baa6d81ca84264deaf41c0ec395866",
+  "review_key": "similar-code:review:v1:b34fdab255ec8954561fd99765a2d845d504faeb4888bbc0ba487136852917e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The docs law's pastSpace skips spaces and tabs and crosses at most one line break; the Markdown parser's skipSpaceChars skips every re2c spacechar with no line-break limit. Different stopping rules for different grammars."
+}

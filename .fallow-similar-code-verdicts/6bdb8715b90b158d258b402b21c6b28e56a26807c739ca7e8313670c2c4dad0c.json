@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6bdb8715b90b158d258b402b21c6b28e56a26807c739ca7e8313670c2c4dad0c",
+  "review_key": "similar-code:review:v1:0d352d7cd0ecf013c575073e0312aef2d157a16b2876348607a8b806216ebc28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EditedTable waits for the clock and draws the skeleton, the derived table with no editing, or EditingTable. EditingTable reads the edit kit and who may edit, then draws the derived table with them. One renders the other."
+}

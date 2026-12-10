@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c1e98098c66acfaf6b44bd96142c2203c9810b973543c57feb0fd9e512c0a30",
+  "review_key": "similar-code:review:v1:0df7927f98f82b50045e4e448a3d669c1e01d03244d625cb23fa6fb5db8d9317",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each predicate queries the deprecated entries of its own SPDX catalog. License and exception deprecation are independent."
+}

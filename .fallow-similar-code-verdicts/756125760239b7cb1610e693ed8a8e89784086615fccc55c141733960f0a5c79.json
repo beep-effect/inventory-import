@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:756125760239b7cb1610e693ed8a8e89784086615fccc55c141733960f0a5c79",
+  "review_key": "similar-code:review:v1:a97f9863889fdaf1f5965b00400bdf4fe70ae9dfeb66b75fa36c3fba7e7f4dc0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "exampleNode builds on sourceCode: it calls sourceCode for the example's title, body and code and then overrides programmingLanguage from the example's language; sourceCode is the general JSON-LD SoftwareSourceCode node."
+}

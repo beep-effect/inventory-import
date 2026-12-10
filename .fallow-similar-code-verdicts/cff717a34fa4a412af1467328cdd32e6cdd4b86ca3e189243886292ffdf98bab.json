@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cff717a34fa4a412af1467328cdd32e6cdd4b86ca3e189243886292ffdf98bab",
+  "review_key": "similar-code:review:v1:9a59eae3d02e85044b6bb5604c1bc2316d96a6c9eb43821e9d3fbaf9d4212aba",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode namedStructs flags variables initialised with Schema.Struct or TaggedStruct chains; plainHelpersNotDual flags top-level two-value function helpers that are not dual. Only the per-declarator offset scan is alike."
+}

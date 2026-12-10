@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:616b91de1ffd09855a2ed664e2271af29e41ff7f18ead50fa103dc2dc4a44e63",
+  "review_key": "similar-code:review:v1:3b62104c88ef1c538f08debb1f56970d4845c28969060af2d0b8e7394794fe2d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders `popover-trigger` as <PopoverPrimitive.Trigger>; HoverCardTrigger (hover-card.tsx) renders `hover-card-trigger` as <HoverCardPrimitive.Trigger>. The same Trigger wrapper over two different primitives (PopoverPrimitive.Trigger, HoverCardPrimitive.Trigger), kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60b54112cdde5e97e79d7977d0dd0ace0ea1d5110b34f69238a78e7a8fdc75e4",
+  "review_key": "similar-code:review:v1:f40d24f7fe94a5a0cecda3de37886e9e1a9b15f9e3e0641c8356037d038124b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "partsOf converts a serial to date parts; roundedParts rounds parts to the second and may call partsOf for the next day. Caller and callee."
+}

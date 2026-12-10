@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f60515f9fca96f3ce95f7c3ef945ac51a9bf3f9790d70973b937abc2e54ade05",
+  "review_key": "similar-code:review:v1:f9d2d1c16cbe82595e18749e24beefe5062ed32f08650ef466396860897700cd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTitle and PopoverHeader are two parts of popover.tsx: PopoverTitle renders <PopoverTitlePart> with \"font-medium\"; PopoverHeader renders <div> (slot `popover-header`) with \"flex flex-col gap-1 text-sm\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

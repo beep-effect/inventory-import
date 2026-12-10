@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0223520aef3a70a2eb4e760298ceb310aff88118084f0a3472929b60047c72f8",
+  "review_key": "similar-code:review:v1:fde1e7146c2e52002bb3dd64a78dbcc80b9ac748357a3700ddd50acb17714902",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints schemaAliases returns the namespace aliases of value imports of effect/Schema only; promiseCode importedNames returns every imported local name from every module."
+}

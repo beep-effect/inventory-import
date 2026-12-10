@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fead3834eb0e98a60d3554e27ff04ce15f0763e18dac6d9144e4ada499126088",
+  "review_key": "similar-code:review:v1:a58508a4a54e0cf8904c1f1f939ea711ff4f80bc0193dd1df5b81770039115a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isEncodedMake asks for make on a toEncoded call; calls asks whether a callee is a given name. Different questions."
+}

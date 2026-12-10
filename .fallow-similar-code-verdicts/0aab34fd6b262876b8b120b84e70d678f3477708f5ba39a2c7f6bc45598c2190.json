@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0aab34fd6b262876b8b120b84e70d678f3477708f5ba39a2c7f6bc45598c2190",
+  "review_key": "similar-code:review:v1:c4631f44a466a995027d0200f63c52958cc05d128961ee0baba585dd61797c77",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "answers in Telemetry.command takes a prepared request and counts only 2xx as an answer; answers in Lighthouse.command takes a URL, issues a GET and accepts any status below 400 (redirects count)."
+}

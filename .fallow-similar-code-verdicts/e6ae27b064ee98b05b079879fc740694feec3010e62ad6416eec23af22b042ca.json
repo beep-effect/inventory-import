@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e6ae27b064ee98b05b079879fc740694feec3010e62ad6416eec23af22b042ca",
+  "review_key": "similar-code:review:v1:db71c829dc52cfd701712cbeb0e094658ffff932ebe7946d503d8f21e2d1f44d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "In the scratchpad's filter menu, DataTableFilterItem draws one query row and DataTableFilterMenu is the whole popover with its rows, add and reset. One row versus the menu."
+}

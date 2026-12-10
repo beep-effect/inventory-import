@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53ff8d342854aa9d97cc85f5610cb56aad8b12d8f13a2a1cdfe87f573239d760",
+  "review_key": "similar-code:review:v1:a6d7497a83215d1f9f7f8b8d35ff84744d1c36f015e6a561f6cf47431e30de2d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "newLinesAndIndent renders the kept line breaks plus the current indent; finalGap calls it when a break is kept and otherwise emits the final newline option, so it is a caller."
+}

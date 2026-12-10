@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8e9f4349b2833cba97e9be3b396524ab327d216fcb1859972c5648a4369e010a",
+  "review_key": "similar-code:review:v1:179a7837a566a784f1803bbdd4098642b90ba308dbe9a88fdccd193f84286c45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SidebarSeparator (sidebar.tsx) renders `sidebar-separator` as <Separator> with \"mx-2 w-auto bg-sidebar-border\"; MenubarSeparator (menubar.tsx) renders `menubar-separator` as <MenubarPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\". The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

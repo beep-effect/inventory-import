@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:827cbb4a3655938e24d936c9f5e3c02eec3b82307dca71f7be3c9e3ef442546e",
+  "review_key": "similar-code:review:v1:ffe478a905cc2bf1759f7999564f63b8f8de72dc443d13bdf33fcc545e0ed670",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

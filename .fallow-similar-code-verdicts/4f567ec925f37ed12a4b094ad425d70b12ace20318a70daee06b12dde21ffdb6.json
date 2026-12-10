@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f567ec925f37ed12a4b094ad425d70b12ace20318a70daee06b12dde21ffdb6",
+  "review_key": "similar-code:review:v1:9de4f213b161507d5e7baf1f0e62e2127181f5b5a83b03a82f58d1d191272938",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "createdNode decodes a GraphQL reply data.createRecord.id; createdId decodes a REST reply whose top level is {id}. Different reply shapes in Rules.slow.test."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40ee52687ce6d2f16970ecb1b581ce902e5eb682263f1088bc4c25b28f7bc30b",
+  "review_key": "similar-code:review:v1:be59ded52e3b91bde9581b38b5a97983b4d09606a42ee7a0af3d6da105163a87",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ANewDayStartsAtOne checks a new day's count; AnAllowanceNeverChangesOrganization checks the organization. Different invariants."
+}

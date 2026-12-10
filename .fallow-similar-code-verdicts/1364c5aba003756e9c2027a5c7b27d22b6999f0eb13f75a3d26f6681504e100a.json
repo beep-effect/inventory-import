@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1364c5aba003756e9c2027a5c7b27d22b6999f0eb13f75a3d26f6681504e100a",
+  "review_key": "similar-code:review:v1:c563bda40f1480c3eedc140310c65e227773b3bb1f6b61b4c40d67c6b77904b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Command and CommandStatus are two parts of command.tsx: Command renders <CommandPart> with \"flex h-full w-full flex-col overflow-hidden rounded-md ...\"; CommandStatus renders <CommandStatusPart> with \"py-6 text-center text-sm text-muted-foreground\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

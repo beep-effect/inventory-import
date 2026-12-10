@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d48103fa93ef76f664d7a380aa39337ed968813e3d25221e495c166cd89562cb",
+  "review_key": "similar-code:review:v1:f1b34b2f387ca2ddcc6a6ca6751a5fb4536244f96220c741dcde632e4524ed6c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode plainHelpersNotDual reports two-argument helpers not written as dual, while failuresCode stringDies reports Effect.die calls with a string argument; unrelated rules."
+}

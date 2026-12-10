@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb2a806f77590e02c9560c06604f19d04008490b29e0d92833c9b53462642632",
+  "review_key": "similar-code:review:v1:d7c0add2d56ee7cc6a1afb75813e4db96b73863f33a810c70552a5d0fdcd589e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "written renders a canonical sorted text or none for odd values; reordered returns a reordered Drawn. Different outputs."
+}

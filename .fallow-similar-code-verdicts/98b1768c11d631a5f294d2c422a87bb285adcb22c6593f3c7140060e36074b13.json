@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98b1768c11d631a5f294d2c422a87bb285adcb22c6593f3c7140060e36074b13",
+  "review_key": "similar-code:review:v1:f0624c699847daa39a50516da5e7e7b8e36807dbee7f509162df3758f3f387c4",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "tryCode readProgram calls readParsed and turns a missing program into a Stopped; layered helper and caller, not two copies."
+}

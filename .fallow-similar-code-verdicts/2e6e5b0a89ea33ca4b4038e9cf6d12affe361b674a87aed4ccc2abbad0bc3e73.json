@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e6e5b0a89ea33ca4b4038e9cf6d12affe361b674a87aed4ccc2abbad0bc3e73",
+  "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "getHasKeys in vendored data-grid-row.tsx and getHasKeys in vendored data-grid-select-column.tsx are the same own-key test, module-private in two registry files that are never edited."
+}

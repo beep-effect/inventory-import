@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0a9484f3d62be6e218b9b9b6318f38daf01555b3896877732e10b1e62e927f8",
+  "review_key": "similar-code:review:v1:91a8d1ed2f170fd6d9180d8eb14735f327a7c5fef67a24875ec4fda803ff1699",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "packageNameOf answers the package name of a Package specifier; relativePathOf answers the path of a Relative specifier. Two different cases of ModuleSpecifierParts, each its own public reading."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:738efeab617263ba276d9871aa2eddbfa3834ed3eb705a71ce0646893acb26b1",
+  "review_key": "similar-code:review:v1:9656ed3afe17c41590ff14700f4e144a38dd2b57439634b645e2f0b194a3cbcd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LaunchDisplay.test headed runs launchDisplay for a headed browser and reports the display it launched on. InspectorDisplay.test inspector runs inspectorDisplay and reports the environment it gives. Different functions under test."
+}

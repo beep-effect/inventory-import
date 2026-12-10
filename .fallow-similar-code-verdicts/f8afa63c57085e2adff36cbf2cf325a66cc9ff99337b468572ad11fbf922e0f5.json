@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f8afa63c57085e2adff36cbf2cf325a66cc9ff99337b468572ad11fbf922e0f5",
+  "review_key": "similar-code:review:v1:5260875c42187d38b927857cc426a3c0641a560893c90fdfb59f694308372e10",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Dialog (dialog.tsx) renders `dialog` as <DialogPrimitive.Root>; DialogPortal (dialog.tsx) renders `dialog-portal` as <DialogPrimitive.Portal>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

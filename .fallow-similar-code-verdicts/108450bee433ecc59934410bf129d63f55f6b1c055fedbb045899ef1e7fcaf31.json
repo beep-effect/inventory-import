@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:108450bee433ecc59934410bf129d63f55f6b1c055fedbb045899ef1e7fcaf31",
+  "review_key": "similar-code:review:v1:ef3788ccc71cb896f96d722da528c94e99210eedfec71856e4c767ac6def7e19",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isValidBracketedHostPort checks an IP literal inside brackets and an optional port, while isValidPlainHostPort splits on the last colon and checks an IPv4 address or registered name; they cover the two host forms."
+}

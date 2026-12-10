@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f51246174961f7722106d08662cde5fb9debc2e89b919b7331e8027bf1396bd9",
+  "review_key": "similar-code:review:v1:0b50f63a4254e12aabe1b22453ba81ac1fd198a231aa4caeabf938f47b5121de",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "destination returns the effective destination, falling back to the source and omitting HEAD; sides retains the source and literal optional target separately."
+}

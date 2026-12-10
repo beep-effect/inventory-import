@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fa0fd6ca6f6d4f197bd20cd0f8d80361ae7c3ef94e8dab297172b511f8a63e57",
+  "review_key": "similar-code:review:v1:20ef93ec74eea46a56e81964716c0147bc1dec7d747f8b6d25de0ef0b1098b47",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

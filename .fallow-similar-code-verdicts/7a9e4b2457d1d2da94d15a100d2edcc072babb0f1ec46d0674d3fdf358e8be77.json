@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a9e4b2457d1d2da94d15a100d2edcc072babb0f1ec46d0674d3fdf358e8be77",
+  "review_key": "similar-code:review:v1:7d491565030d0ded757d9ae9c088f1762a8f3ee332ea564bf98322d3496ae68c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "notSetLast builds on bucketOrder and puts not-set buckets last. Caller and callee."
+}

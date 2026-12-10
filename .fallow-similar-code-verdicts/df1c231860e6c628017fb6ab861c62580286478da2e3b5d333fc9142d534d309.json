@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df1c231860e6c628017fb6ab861c62580286478da2e3b5d333fc9142d534d309",
+  "review_key": "similar-code:review:v1:d198dd01ca7ea0d6738c622f314e6f8caf4358205fb0e57485f9e00037d5c748",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "composerCallNamed checks a $I call's name argument; annotatedAsSchema asks whether a chain is annotated. Different laws."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6947cd3598382b2efc73eb68ea237c98a6acef502b397cb2d218397451a2608b",
+  "review_key": "similar-code:review:v1:32a61d4d747f9d5c29d29f8c55e6145dab6baccaf5243d271be6b108c12e325e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "access-host readRefused and catalog-host storageRefused both map SqlError/D1Error/SchemaError to StorageUnavailable or an Invariant defect, but they differ. readRefused is always during Read and names an Encode/Decode defect by the driver's own failure.message. storageRefused takes during (Read or Write), names Encode and Decode with fixed sentences, and also dies on NoSuchElementError (a count with no row); its error type is catalog's StorageFailure union. There is also no shared home: the kernel, which owns StorageUnavailable and storageUnreachable, may depend only on foundation, so it cannot import @beep/d1's D1Stage and D1Error, and a drivers package may not import the kernel."
+}

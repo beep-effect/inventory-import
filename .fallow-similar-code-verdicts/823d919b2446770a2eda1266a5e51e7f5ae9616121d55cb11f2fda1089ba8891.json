@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:823d919b2446770a2eda1266a5e51e7f5ae9616121d55cb11f2fda1089ba8891",
+  "review_key": "similar-code:review:v1:574cece6d46127779ca9001cec5f786bc5d09fe1caa1e961dd91191e9454cc6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportReview.api.test told reads ImportNotFound's encoded reason and maps ConsistencyTimeout; ImportStatus.api.test told reads the decoded reason and has no timeout case."
+}

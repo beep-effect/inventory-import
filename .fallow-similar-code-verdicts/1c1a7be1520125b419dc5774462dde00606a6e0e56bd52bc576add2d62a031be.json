@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c1a7be1520125b419dc5774462dde00606a6e0e56bd52bc576add2d62a031be",
+  "review_key": "similar-code:review:v1:5a77c423a259e9f695898c85297fca6bee2c3174d8e1c5105f7bc74ab72e7941",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryPostOp posts one query as a body and returns one page. genericQueryStreamOp pages a query through the query string. A POST page and a GET stream."
+}

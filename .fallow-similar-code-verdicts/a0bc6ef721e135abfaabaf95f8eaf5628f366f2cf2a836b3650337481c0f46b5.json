@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0bc6ef721e135abfaabaf95f8eaf5628f366f2cf2a836b3650337481c0f46b5",
+  "review_key": "similar-code:review:v1:9f1cf58b93746264dddc9ded2f42ca8de03bbb06770a90321ae56f14486a374b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test level makes a Level labelled 'Decide'; reviewModelFold levelOf (the test oracle) makes one labelled 'act'. The label and its size differ."
+}

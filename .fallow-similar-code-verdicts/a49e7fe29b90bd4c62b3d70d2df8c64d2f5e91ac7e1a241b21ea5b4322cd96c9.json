@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a49e7fe29b90bd4c62b3d70d2df8c64d2f5e91ac7e1a241b21ea5b4322cd96c9",
+  "review_key": "similar-code:review:v1:8fe6dcdb26654b2cbd0b6a9b0a2a6b06efee42b1ef30b36cadff581b12b218d7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "basicGitAnswer dispatches several git discovery commands; revParseAnswer implements only the rev-parse branch and distinguishes shallow status, the broken tip reference and the main tip. They are a caller and its case handler."
+}

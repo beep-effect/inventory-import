@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:10f4dc6312282814bbe3d678f1f2e23b2177219d214d3d5653f659b3bc3bada6",
+  "review_key": "similar-code:review:v1:358c6eb00b020ce833e0fd4405222ca49ef72a2a9be9b12bfdbe7435212e054d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

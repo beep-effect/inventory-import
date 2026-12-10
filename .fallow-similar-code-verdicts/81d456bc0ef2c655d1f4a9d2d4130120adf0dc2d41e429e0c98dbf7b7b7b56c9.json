@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:81d456bc0ef2c655d1f4a9d2d4130120adf0dc2d41e429e0c98dbf7b7b7b56c9",
+  "review_key": "similar-code:review:v1:4bf6a1e628f9c7b09a4305ac0e8d733067a10e9c90404433f8472c82b8239a2b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryPostOp posts the caller's query as the body of invokeQuery. queryNoArgOp runs a fixed query operation with no query and no body. One page either way, two different requests."
+}

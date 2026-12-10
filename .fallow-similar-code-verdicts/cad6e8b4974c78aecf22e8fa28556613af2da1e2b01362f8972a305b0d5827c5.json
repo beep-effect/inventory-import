@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cad6e8b4974c78aecf22e8fa28556613af2da1e2b01362f8972a305b0d5827c5",
+  "review_key": "similar-code:review:v1:4cbedcb7acdc57931cb013d7d323e5c37aab45f937771d1bf13aa96a562f6340",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "serialDay handles Excel's fictitious 1900-02-29 and day 0 before calling gregorianSerialDay. Caller and callee."
+}

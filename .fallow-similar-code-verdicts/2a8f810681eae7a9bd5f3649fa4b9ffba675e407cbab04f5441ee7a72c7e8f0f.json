@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a8f810681eae7a9bd5f3649fa4b9ffba675e407cbab04f5441ee7a72c7e8f0f",
+  "review_key": "similar-code:review:v1:143f9a7547eb990398631ec422ae3e9054341aa39494d73f1afb7dccdc3721d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableResult renders the bound table's states; BoundTable handles a binding that could not be built and renders DataTableResult. Caller and callee."
+}

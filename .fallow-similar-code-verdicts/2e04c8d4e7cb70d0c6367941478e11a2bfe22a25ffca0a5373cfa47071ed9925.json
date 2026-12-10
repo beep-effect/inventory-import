@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e04c8d4e7cb70d0c6367941478e11a2bfe22a25ffca0a5373cfa47071ed9925",
+  "review_key": "similar-code:review:v1:4bf29798dea6c36735418e560b96807217d4811516208554ad3869964aa285ac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

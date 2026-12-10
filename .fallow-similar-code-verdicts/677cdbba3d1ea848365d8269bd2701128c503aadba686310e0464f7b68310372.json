@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:677cdbba3d1ea848365d8269bd2701128c503aadba686310e0464f7b68310372",
+  "review_key": "similar-code:review:v1:b6f7470f84464d411e6d4cea456bdbbce19cdb3e4e4f81ac9c810256282c64e4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "presetOf (FormatChoice matrix test) and presetOf (ValueFormat policy) both read a date or timestamp rule's localized preset; the test keeps its own copy as the oracle it checks the policy against."
+}
