@@ -32,9 +32,13 @@ import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
 
+import { DefinedRole } from "@inventory/access-contract/People/values/DefinedRole.value"
+import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
+import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import {
   AddPersonWrite,
   PeopleStore,
@@ -47,12 +51,14 @@ import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirector
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { withActingHeaders } from "@inventory/access-host/AccessTest"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
+import { GroupStoreD1 } from "@inventory/access-host/GroupStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -91,12 +97,28 @@ const unreadSessions = Layer.effect(
     const base = yield* BetterAuth.memoryApi
     const addMember: BetterAuthDriverApi["addMember"] = failingEndpoint
     const updateMemberRole: BetterAuthDriverApi["updateMemberRole"] = failingEndpoint
-    const api: BetterAuthShape["api"] = { ...base, addMember, updateMemberRole }
+    const createTeam: BetterAuthDriverApi["createTeam"] = failingEndpoint
+    const updateTeam: BetterAuthDriverApi["updateTeam"] = failingEndpoint
+    const removeTeam: BetterAuthDriverApi["removeTeam"] = failingEndpoint
+    const addTeamMember: BetterAuthDriverApi["addTeamMember"] = failingEndpoint
+    const removeTeamMember: BetterAuthDriverApi["removeTeamMember"] = failingEndpoint
+    const createOrgRole: BetterAuthDriverApi["createOrgRole"] = failingEndpoint
+    const api: BetterAuthShape["api"] = {
+      ...base,
+      addMember,
+      updateMemberRole,
+      createTeam,
+      updateTeam,
+      removeTeam,
+      addTeamMember,
+      removeTeamMember,
+      createOrgRole
+    }
     return BetterAuth.of({ handle, endpoint, session, api, publicOrigin })
   })
 )
 
-const stores = Layer.mergeAll(PeopleStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(
+const stores = Layer.mergeAll(PeopleStoreD1, GroupStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(
   Layer.provide(Layer.mergeAll(failing, failingD1, unreadSessions))
 )
 
@@ -122,8 +144,13 @@ const audit = Activity.make({
 layer(stores)("the access stores when the database cannot be reached", (it) => {
   it.effect(
     "every read refuses as a read",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, PeopleStore | MemberDirectory | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      void,
+      PeopleStore | GroupStore | MemberDirectory | AuditTrailStore
+    > {
       const people = yield* PeopleStore
+      const groups = yield* GroupStore
       const directory = yield* MemberDirectory
       const activity = yield* AuditTrailStore
       const user = SignedInUser.make({
@@ -136,6 +163,9 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
           refusal(people.list(prairie)),
           refusal(people.find({ organization: prairie, member: dana })),
           refusal(people.accountByEmail(Result.getOrThrow(AccountEmail.decodeResult("dana@example-works.test")))),
+          refusal(groups.listTeams(prairie)),
+          refusal(groups.listRoles(prairie)),
+          refusal(groups.listGrants(prairie)),
           refusal(directory.byId(dana)),
           refusal(directory.stillIn({ id: dana, organizationId: prairie })),
           refusal(directory.actorFor(user)),
@@ -147,14 +177,23 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
         ],
         { concurrency: 1 }
       )
-      expect(refusals).toEqual(A.makeBy(11, () => read))
+      expect(refusals).toEqual(A.makeBy(14, () => read))
     })
   )
 
   it.effect(
     "every batch refuses as a write, so the person reads that nothing was saved",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, PeopleStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, PeopleStore | GroupStore> {
       const people = yield* PeopleStore
+      const groups = yield* GroupStore
+      const acting = withActingHeaders(new globalThis.Headers())
+      const teamId = TeamId.make("team_floor")
+      const teamFact = ActivityFact.cases.TeamCreated.make({ team: "Floor" })
+      const teamRole = DefinedRole.make({
+        name: "floor-lead",
+        base: "admin",
+        permissions: adminPluginPermissions
+      })
       const refusals = yield* Effect.all(
         [
           refusal(
@@ -176,13 +215,45 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
                   lines: [RoleLine.make({ from: "admin", audit: audit })]
                 })
               )
-              .pipe(withActingHeaders(new globalThis.Headers()))
+              .pipe(acting)
           ),
-          refusal(people.remove(RemovePersonWrite.make({ member: dana, audit })))
+          refusal(people.remove(RemovePersonWrite.make({ member: dana, audit }))),
+          refusal(
+            groups.createTeam({
+              organization: prairie,
+              id: teamId,
+              name: DisplayName.make("Floor"),
+              line: audit,
+              fact: teamFact
+            })
+          ),
+          refusal(
+            groups
+              .renameTeam({
+                organization: prairie,
+                id: teamId,
+                name: DisplayName.make("Warehouse"),
+                line: audit,
+                fact: teamFact
+              })
+              .pipe(acting)
+          ),
+          refusal(groups.deleteTeam({ organization: prairie, id: teamId, line: audit, fact: teamFact })),
+          refusal(
+            groups
+              .addMember({ organization: prairie, id: teamId, member: dana, line: audit, fact: teamFact })
+              .pipe(acting)
+          ),
+          refusal(
+            groups
+              .removeMember({ organization: prairie, id: teamId, member: dana, line: audit, fact: teamFact })
+              .pipe(acting)
+          ),
+          refusal(groups.defineRole({ organization: prairie, id: "role_floor", role: teamRole }).pipe(acting))
         ],
         { concurrency: 1 }
       )
-      expect(refusals).toEqual([write, write, write])
+      expect(refusals).toEqual(A.makeBy(9, () => write))
     })
   )
 })

@@ -36,3 +36,21 @@ export interface OrganizationAuditHooksShape {
 export class OrganizationAuditHooks extends Context.Service<OrganizationAuditHooks, OrganizationAuditHooksShape>()(
   $I.id("OrganizationAuditHooks")
 ) {}
+
+/**
+ * Audit callback run inside Better Auth's team after-hooks.
+ *
+ * @category services
+ */
+export interface TeamAuditHooksShape {
+  readonly onTeamChange: (
+    kind: "Created" | "Updated" | "Deleted" | "MemberAdded" | "MemberRemoved"
+  ) => Effect.Effect<void, HookRefused>
+}
+
+/**
+ * Request-scoped callback that writes our team audit line inside Better Auth's team after-hooks.
+ *
+ * @category services
+ */
+export class TeamAuditHooks extends Context.Service<TeamAuditHooks, TeamAuditHooksShape>()($I.id("TeamAuditHooks")) {}

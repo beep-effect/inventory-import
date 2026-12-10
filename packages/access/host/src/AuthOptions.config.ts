@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -32,11 +33,13 @@ import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthMiddleware } from "better-auth/api"
 import { verifyPassword } from "better-auth/crypto"
 import { lastLoginMethod } from "better-auth/plugins"
+import type { Statements } from "better-auth/plugins/access"
+import { createAccessControl } from "better-auth/plugins/access"
 import { emailOTP } from "better-auth/plugins/email-otp"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import type { OrganizationOptions } from "better-auth/plugins/organization"
 import { organization } from "better-auth/plugins/organization"
-import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
+import { defaultStatements, memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
 import { LoginMethod, lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
@@ -69,8 +72,7 @@ import { socialAuthOptions } from "./SocialSignIn.config.ts"
 import { ssoSession } from "./SsoSession.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
-import type { OrganizationAuditHooksShape } from "./internal/organizationHooks.ts"
-import { OrganizationAuditHooks } from "./internal/organizationHooks.ts"
+import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
 
 /**
  * The configured sign-in address is invalid
@@ -235,10 +237,14 @@ const earliestOrganization = Effect.fnUntraced(function* (
   return O.none()
 })
 
-const runOrganizationAuditHook = (
-  run: (hooks: OrganizationAuditHooksShape) => Effect.Effect<void, HookRefused>
-): Effect.Effect<void, HookRefused> =>
-  OrganizationAuditHooks.pipe(Effect.serviceOption, Effect.flatMap(O.match({ onNone: () => Effect.void, onSome: run })))
+const organizationStatements: Statements = defaultStatements
+const organizationAc = createAccessControl(organizationStatements)
+
+const runAuditHook = <Id, Hooks>(options: {
+  readonly tag: Context.Service<Id, Hooks>
+  readonly run: (hooks: Hooks) => Effect.Effect<void, HookRefused>
+}): Effect.Effect<void, HookRefused> =>
+  options.tag.pipe(Effect.serviceOption, Effect.flatMap(O.match({ onNone: () => Effect.void, onSome: options.run })))
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so
@@ -654,11 +660,12 @@ export const authRules = (input: AuthRulesInput) => {
         customPasswordCompromisedMessage: pwnedPasswordMessage
       }),
       organization({
+        ac: organizationAc,
         roles: organizationRoles,
         creatorRole: "admin",
         allowUserToCreateOrganization: true,
         organizationLimit: 5,
-        teams: { enabled: true },
+        teams: { enabled: true, allowRemovingAllTeams: true },
         dynamicAccessControl: { enabled: true },
         schema: {
           organization: {
@@ -691,9 +698,24 @@ export const authRules = (input: AuthRulesInput) => {
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } })),
           afterAddMember: ({ member, user }) =>
-            hook(runOrganizationAuditHook((hooks) => hooks.onMemberAdded({ member, user }))),
+            hook(runAuditHook({ tag: OrganizationAuditHooks, run: (hooks) => hooks.onMemberAdded({ member, user }) })),
           afterUpdateMemberRole: ({ member, previousRole, user }) =>
-            hook(runOrganizationAuditHook((hooks) => hooks.onMemberRoleUpdated({ member, previousRole, user })))
+            hook(
+              runAuditHook({
+                tag: OrganizationAuditHooks,
+                run: (hooks) => hooks.onMemberRoleUpdated({ member, previousRole, user })
+              })
+            ),
+          afterCreateTeam: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Created") })),
+          afterUpdateTeam: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Updated") })),
+          afterDeleteTeam: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Deleted") })),
+          afterAddTeamMember: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("MemberAdded") })),
+          afterRemoveTeamMember: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("MemberRemoved") }))
         },
         ...invitationSender(O.fromUndefinedOr(settings.outbound).pipe(O.flatten))
       }),
