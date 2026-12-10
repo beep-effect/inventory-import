@@ -21,7 +21,9 @@ export class ThreadSendFailed extends S.TaggedError<ThreadSendFailed, { readonly
     said: S.String.annotateKey({ description: "What the T3 CLI said, or why it could not be started, on one line" })
   },
   { description: "The T3 CLI could not deliver a message to a thread" }
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(ThreadSendFailed)
+}
 
 export declare namespace ThreadSendFailed {
   /**
