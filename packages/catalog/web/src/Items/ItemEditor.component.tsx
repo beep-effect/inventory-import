@@ -165,6 +165,34 @@ function ItemEditorDialog({ base, initial, problems, notice }: ItemEditorState.S
   )
 }
 
+/** The item a trigger opens, and whether its save is on its way. */
+type EditTriggerInput = { readonly item: StoredItem; readonly saving: boolean }
+
+/** The phone card's Edit button, which reads Saving while the item's save is on its way. */
+const editButton = ({ item, saving }: EditTriggerInput) => (
+  <Button variant="outline" size="touch" disabled={saving} data-edit-item={item.id}>
+    {saving ? "Saving" : "Edit"}
+    <span className="sr-only"> {item.name}</span>
+  </Button>
+)
+
+/** The row's pencil, which reads Saving while the item's save is on its way. */
+const pencilButton = ({ item, saving }: EditTriggerInput) => (
+  <Button
+    variant="ghost"
+    size="icon-xs"
+    title={`${saving ? "Saving" : "Edit"} ${item.name}`}
+    disabled={saving}
+    data-edit-item={item.id}
+  >
+    {saving ? <span className="text-xs">Saving</span> : <PencilIcon aria-hidden />}
+    <span className="sr-only">{saving ? ` ${item.name}` : `Edit ${item.name}`}</span>
+  </Button>
+)
+
+/** The button that opens the editor, by the trigger a place asks for. */
+const editTrigger = { Button: editButton, Icon: pencilButton }
+
 /**
  * Changes an item from a pencil in its row or an Edit button on its phone card.
  *
@@ -192,25 +220,7 @@ export function ItemEditor(props: ItemEditorProps) {
         else setEditor(ItemEditorState.Message.cases.Closed.make({}))
       }}
     >
-      <DialogTrigger asChild>
-        {props.trigger === "Button" ? (
-          <Button variant="outline" size="touch" disabled={saving} data-edit-item={itemId}>
-            {saving ? "Saving" : "Edit"}
-            <span className="sr-only"> {props.item.name}</span>
-          </Button>
-        ) : (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            title={`${saving ? "Saving" : "Edit"} ${props.item.name}`}
-            disabled={saving}
-            data-edit-item={itemId}
-          >
-            {saving ? <span className="text-xs">Saving</span> : <PencilIcon aria-hidden />}
-            <span className="sr-only">{saving ? ` ${props.item.name}` : `Edit ${props.item.name}`}</span>
-          </Button>
-        )}
-      </DialogTrigger>
+      <DialogTrigger asChild>{editTrigger[props.trigger]({ item: props.item, saving })}</DialogTrigger>
       {ItemEditorState.State.match(editor, {
         Closed: () => null,
         Open: (open) => (

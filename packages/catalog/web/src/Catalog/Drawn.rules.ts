@@ -67,12 +67,14 @@ export const openedOf = <A, E>(input: {
 }): Opened<A> => {
   const { read } = input
   const held = AsyncResult.value(read)
-  const failed = AsyncResult.isFailure(read) ? failureOf(read.cause) : O.none<unknown>()
+  const failed = O.flatMap(O.liftPredicate(read, AsyncResult.isFailure), (failure) => failureOf(failure.cause))
   const gone = O.exists(failed, input.isGone)
+  // What is drawn: what was read before, unless the server said it is gone.
+  const data = gone ? O.none<A>() : held
   return {
-    data: gone ? O.none() : held,
-    refused: gone || (O.isNone(held) && !read.waiting) ? failed : O.none(),
+    data,
+    refused: O.filter(failed, () => gone || (O.isNone(held) && !read.waiting)),
     gone,
-    behind: gone || O.isNone(held) ? O.none() : failed
+    behind: O.filter(failed, () => O.isSome(data))
   }
 }

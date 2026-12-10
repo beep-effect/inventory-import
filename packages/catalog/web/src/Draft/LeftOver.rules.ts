@@ -185,6 +185,25 @@ const refusedSentence: {
 })
 
 /**
+ * The presses a row's line offers: none while this tab's decision of the row is on its way, else its picks, else one
+ * press that keeps what the server holds, under the `fallback` label.
+ */
+const offeredActions = ({
+  going,
+  picks,
+  fallback
+}: {
+  readonly going: O.Option<unknown>
+  readonly picks: ReadonlyArray<LineAction>
+  readonly fallback: string
+}): ReadonlyArray<LineAction> =>
+  O.isSome(going)
+    ? []
+    : A.isReadonlyArrayNonEmpty(picks)
+      ? picks
+      : [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: fallback })]
+
+/**
  * One row's line above the review as it is said, with the presses it offers: every answer of the row that is alive, and
  * what the server holds where that is none of them: said as decided since by someone else or another tab only where
  * this tab cannot take it for an earlier decision of the person's (`LineShown.since`), and otherwise as what is saved
@@ -213,9 +232,7 @@ export const lineSentence = (input: {
   if (refused.length === sides.length) {
     return {
       text: `${row}:${refusedSentence(refused, words)}${waits}`,
-      actions: O.isSome(going)
-        ? []
-        : [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: say(c.Dismiss.make({})) })]
+      actions: offeredActions({ going, picks: [], fallback: say(c.Dismiss.make({})) })
     }
   }
   const here = A.findFirst(sides, (side) => side.here)
@@ -284,11 +301,7 @@ export const lineSentence = (input: {
   return {
     text: `${row}:${saved}${own}${A.join(others, "")}${waits}`,
     // What is saved stays: a view-only member, who can send nothing, is never left without a way on.
-    actions: O.isSome(going)
-      ? []
-      : A.isReadonlyArrayNonEmpty(picks)
-        ? picks
-        : [LineAction.make({ keep: Keep.cases.Theirs.make({}), label: say(c.KeepSaved.make({})) })]
+    actions: offeredActions({ going, picks, fallback: say(c.KeepSaved.make({})) })
   }
 }
 
