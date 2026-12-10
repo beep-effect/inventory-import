@@ -78,23 +78,15 @@ function MenuContextTrigger({ ...props }: React.ComponentProps<typeof MenuContex
   return <MenuContextTriggerPart {...props} />
 }
 
-// Local addition: `close="hold"` keeps a closing menu's last frame until it is gone, so it does not flash back.
-const menuContentVariants = cva("", {
-  variants: { close: { default: "", hold: "data-closed:fill-mode-forwards" } },
-  defaultVariants: { close: "default" }
-})
-
 function MenuContent({
   className,
   sideOffset = 4,
-  close = "default",
   ...props
-}: Omit<React.ComponentProps<typeof MenuContentPart>, "className"> &
-  VariantProps<typeof menuContentVariants> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof MenuContentPart>, "className"> & { readonly className?: string }) {
   return (
     <MenuContentPart
       sideOffset={sideOffset}
-      className={cn("max-h-(--available-height) shadow-md", contentClasses, menuContentVariants({ close }), className)}
+      className={cn("max-h-(--available-height) shadow-md", contentClasses, className)}
       {...props}
     />
   )

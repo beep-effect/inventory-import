@@ -10,8 +10,6 @@
 import { useAtom } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Str from "effect/String"
 
 import { cn } from "cn"
 import { ChevronsUpDown, GripVertical, ListTree, Trash2 } from "lucide-react"
@@ -26,7 +24,7 @@ import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@in
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
 import { groupFieldListOf, groupMenuOpenOf } from "./DataTableGroupMenu.atoms.ts"
-import { FieldList } from "./FieldList.component.tsx"
+import { FieldList, onFieldPicked } from "./FieldList.component.tsx"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { groupIconAlone } from "./GroupMenu.rules.ts"
 import { groupWords } from "./GroupWords.data.ts"
@@ -43,7 +41,7 @@ export interface DataTableGroupMenuProps {
   readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
   /** The columns grouping the rows, outermost first. */
   readonly keys: ReadonlyArray<string>
-  readonly align?: "start" | "center" | "end"
+  readonly align: "start" | "center" | "end"
   /** The columns as the menu lists them next (added, changed, dragged or removed). */
   readonly onChange: (keys: ReadonlyArray<string>) => void
 }
@@ -150,7 +148,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
           aria-describedby={descriptionId}
           size="menu"
           className="flex w-full max-w-(--available-width) flex-col sm:min-w-80"
-          {...(props.align === undefined ? {} : { align: props.align })}
+          align={props.align}
           collisionPadding={16}
           id={contentId}
         >
@@ -163,7 +161,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
             </p>
           </div>
           {grouped && (
-            <SortableContent render={<div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1" />}>
+            <SortableContent layout="list" render={<div role="list" />}>
               {A.map(props.keys, (key) => (
                 <GroupItem
                   key={key}
@@ -212,11 +210,11 @@ const GroupItem = (props: GroupItemProps) => {
     <SortableItem
       id={props.itemId}
       value={props.id}
+      layout="row"
       render={
         <div
           role="listitem"
           tabIndex={-1}
-          className="flex items-center gap-2"
           onKeyDown={(event) => {
             if (getIsEditableTarget(event.target) || open) return
             if (getIsRemoveKey(event)) {
@@ -230,19 +228,10 @@ const GroupItem = (props: GroupItemProps) => {
       <Faceted
         open={open}
         onOpenChange={setOpen}
-        onValueChange={(picked) =>
-          O.fromNullishOr(picked).pipe(
-            O.filter(P.isString),
-            O.filter(Str.isNonEmpty),
-            O.match({
-              onNone: () => undefined,
-              onSome: (columnId) => {
-                setOpen(false)
-                props.onChange(columnId)
-              }
-            })
-          )
-        }
+        onValueChange={onFieldPicked((columnId) => {
+          setOpen(false)
+          props.onChange(columnId)
+        })}
       >
         <FacetedTrigger
           render={

@@ -353,7 +353,7 @@ const DataTableColumnHeaderEntries = (props: {
   readonly entries: ReadonlyArray<HeadingEntry>
   readonly labels: { readonly ascending: string; readonly descending: string; readonly hide: string }
 }) => (
-  <MenuContent align="start" sideOffset={0} close="hold" className="w-36 min-w-(--anchor-width)">
+  <MenuContent align="start" sideOffset={0} className="w-36 min-w-(--anchor-width)">
     {A.contains(props.entries, "Sort") && <DataTableColumnHeaderSort heading={props.heading} labels={props.labels} />}
     {A.contains(props.entries, "Hide") && (
       <MenuCheckboxItem

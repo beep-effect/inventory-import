@@ -22,6 +22,7 @@ import * as O from "effect/Option"
 import type { ChangeDetails, ReorderDraft, ReorderOrientation, ReorderReason } from "@ui-sdk/core"
 import { createChange, createReorder, definePrimitive } from "@ui-sdk/core"
 import { createParts } from "@ui-sdk/react/primitive"
+import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 import * as React from "react"
 
@@ -189,24 +190,52 @@ function Sortable<T>(props: SortableProps<T>) {
   )
 }
 
+const sortableContentVariants = cva("", {
+  variants: {
+    layout: {
+      default: "",
+      list: "flex max-h-75 flex-col gap-2 overflow-y-auto p-1",
+      filterGrid:
+        "grid max-h-75 grid-cols-filter-row gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-filter-list max-md:grid-cols-filter-row-narrow max-md:gap-y-4"
+    }
+  },
+  defaultVariants: { layout: "default" }
+})
+
 function SortableContent({
   className,
+  layout = "default",
   ...props
-}: Omit<React.ComponentProps<typeof ContentPart>, "className"> & { readonly className?: string }) {
-  return <ContentPart className={cn(className)} {...props} />
+}: Omit<React.ComponentProps<typeof ContentPart>, "className"> &
+  VariantProps<typeof sortableContentVariants> & { readonly className?: string }) {
+  return <ContentPart className={cn(sortableContentVariants({ layout }), className)} {...props} />
 }
+
+const sortableItemVariants = cva("", {
+  variants: {
+    layout: {
+      default: "",
+      row: "flex items-center gap-2",
+      filterRow: "col-span-full grid grid-cols-subgrid items-center gap-y-2"
+    }
+  },
+  defaultVariants: { layout: "default" }
+})
 
 function SortableItem({
   className,
+  layout = "default",
   asHandle = false,
   ...props
-}: Omit<React.ComponentProps<typeof ItemPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof ItemPart>, "className"> &
+  VariantProps<typeof sortableItemVariants> & { readonly className?: string }) {
   return (
     <ItemPart
       asHandle={asHandle}
       className={cn(
         "focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden data-dragging:opacity-50 data-disabled:pointer-events-none data-disabled:opacity-50",
         asHandle && "cursor-grab touch-none select-none data-dragging:cursor-grabbing",
+        sortableItemVariants({ layout }),
         className
       )}
       {...props}

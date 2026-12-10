@@ -11,8 +11,6 @@ import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Str from "effect/String"
 
 import { ArrowDownUp, ChevronsUpDown, GripVertical, Trash2 } from "lucide-react"
 import * as React from "react"
@@ -32,7 +30,7 @@ import {
 import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@inventory/ui/components/sortable"
 
 import { sortItemListsOf, sortMenuOpenOf, sortMenuShortcutOf, sortMenuTriggerOf } from "./DataTableSortMenu.atoms.ts"
-import { FieldList } from "./FieldList.component.tsx"
+import { FieldList, onFieldPicked } from "./FieldList.component.tsx"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { MenuCount, MenuHeading, MenuReset } from "./Menu.component.tsx"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
@@ -224,7 +222,7 @@ interface SortMenuKeysProps {
 function SortMenuKeys({ sorting, menuId, columns, labelOf, onSortUpdate, onSortRemove }: SortMenuKeysProps) {
   if (A.isReadonlyArrayEmpty(sorting)) return null
   return (
-    <SortableContent render={<div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1" />}>
+    <SortableContent layout="list" render={<div role="list" />}>
       {A.map(sorting, (sort) => (
         <DataTableSortItem
           key={sort.id}
@@ -277,21 +275,13 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
     <SortableItem
       id={sortItemId}
       value={sort.id}
-      render={<div role="listitem" tabIndex={-1} className="flex items-center gap-2" onKeyDown={onItemKeyDown} />}
+      layout="row"
+      render={<div role="listitem" tabIndex={-1} onKeyDown={onItemKeyDown} />}
     >
       <Faceted
         open={showFieldSelector}
         onOpenChange={setShowFieldSelector}
-        onValueChange={(picked) =>
-          O.fromNullishOr(picked).pipe(
-            O.filter(P.isString),
-            O.filter(Str.isNonEmpty),
-            O.match({
-              onNone: () => undefined,
-              onSome: (columnId) => onSortUpdate(sort.id, { id: columnId })
-            })
-          )
-        }
+        onValueChange={onFieldPicked((columnId) => onSortUpdate(sort.id, { id: columnId }))}
       >
         <FacetedTrigger
           render={

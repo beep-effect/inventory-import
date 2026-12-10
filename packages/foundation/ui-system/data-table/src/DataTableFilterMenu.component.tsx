@@ -232,14 +232,7 @@ function FilterMenuRows({
 }: FilterMenuRowsProps) {
   if (A.isReadonlyArrayEmpty(filters)) return null
   return (
-    <SortableContent
-      render={
-        <div
-          role="list"
-          className="grid max-h-75 grid-cols-filter-row gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-filter-list max-md:grid-cols-filter-row-narrow max-md:gap-y-4"
-        />
-      }
-    >
+    <SortableContent layout="filterGrid" render={<div role="list" />}>
       {A.map(filters, (filter, index) => (
         <DataTableFilterItem
           key={filter.key}
@@ -325,14 +318,8 @@ function DataTableFilterItem({
     <SortableItem
       id={filterItemId}
       value={filter.key}
-      render={
-        <div
-          role="listitem"
-          tabIndex={-1}
-          className="col-span-full grid grid-cols-subgrid items-center gap-y-2"
-          onKeyDown={onItemKeyDown}
-        />
-      }
+      layout="filterRow"
+      render={<div role="listitem" tabIndex={-1} onKeyDown={onItemKeyDown} />}
     >
       {joinCell}
       <span className="col-span-3 text-sm text-muted-foreground max-md:col-span-1">
@@ -363,14 +350,8 @@ function DataTableFilterItem({
       <SortableItem
         id={filterItemId}
         value={filter.key}
-        render={
-          <div
-            role="listitem"
-            tabIndex={-1}
-            className="col-span-full grid grid-cols-subgrid items-center gap-y-2"
-            onKeyDown={onItemKeyDown}
-          />
-        }
+        layout="filterRow"
+        render={<div role="listitem" tabIndex={-1} onKeyDown={onItemKeyDown} />}
       >
         {joinCell}
         <FilterFieldSelector

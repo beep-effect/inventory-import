@@ -20349,6 +20349,216 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "The kit's DataTableSortItem drives TanStack Table; @inventory/data-table's DataTableSortMenu drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6db44e82810f2a27c3f3834c336832bb71e326774817bc050f9758720ebc2357",
+      "review_key": "similar-code:review:v1:2827db110b855f0b47b73fd6df90c060af5d4a9dadf7932889bc7c4a13c3eaed",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bcae7d6415bcc77f1e641c07eace5c13c755d571a75a7ff0b4ff12b5046594d4",
+      "review_key": "similar-code:review:v1:752b33dbe19ccd8e03f3019a2290b3d464f2bb93b977f9c294e527f5422db806",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fa33c1fd6643ad873caf8c1076ca695e268d13db2d631ed1fb6dcc32c2d75555",
+      "review_key": "similar-code:review:v1:5a85170fc1e66821f4594ebdf009b2ed85ed907e9669bb69036efee7176afc98",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a990378ed52932dab825ad64df16218079ebef60b13a1367b3a12f9ae86d2207",
+      "review_key": "similar-code:review:v1:e326eeca50b311e7bfeb2fd9a3b480502b0b0ae907f6831e4651fef4f1d3d64c",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ca565a0b37c729307d5f26b5d48918bb0017655991402dcd6a1d5a90c6e50bcf",
+      "review_key": "similar-code:review:v1:0ca8ff17ba4a871f88352adc7b41cce0c7f6e89a91b8ab27e61d832b9b02a105",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cd85b0dfdb1d574bcf534ac65f67294a640a271e8f483b038aa5cd2bf9d49c6b",
+      "review_key": "similar-code:review:v1:3310a7e4b449a61c4a2f19f516eea3cf02180d1bcbda461cdd3c6f3b11bc49d4",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0605c0f7d505e828c5eba834cef18c3d1112f730da0b7448a2ca2136ea83da3b",
+      "review_key": "similar-code:review:v1:1d646c0cd36f62c5309383d9916fc05ad796175c57d261bdb7afd9ab26b603e8",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fe1dddf9e745ec374f91618e56db8e9a9d4f5b98af450e82cdc51a98e53b3407",
+      "review_key": "similar-code:review:v1:303945cadd3f139163c83ad1e8fc5235c9f794b622cc0081cdabe86fae56ff6f",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:06b48d75d32d29e6a53e290cd034e295548cb643336f4ea38158b7f9c51acef1",
+      "review_key": "similar-code:review:v1:5d089765228dbec7e4b8d8a97a22cb48d03fc8163722274e883111f0fd64f2a0",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:08d3a34ec01d6563318e9042ed0b8be05f98f68f9d78171e3b2684d21cfaaf6e",
+      "review_key": "similar-code:review:v1:e17850473711b19006cd1744cbfa83ba07a84eb5767afefa5df5034f741bcf23",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e46dc56d0652664e96502227b59579f9bee7d0142fd0fc6e34a373b9d966c9a1",
+      "review_key": "similar-code:review:v1:2b8e525ccf3bfc687b7398acdbcaf2cf702cc77d9547fe91e4720f64bdcaf586",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:db68d387bb155237a600e74f106630e623ee4d0c7deef3bfc0a0e7aa2401b43a",
+      "review_key": "similar-code:review:v1:2a000cbb8cb7952d304d3b6555c2c24377bd2ef8f31f9c4b07788d832fd291da",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:253c4aa085b22d6639e91d6de9abedfff2d6474d5aed4def66972754bf17aea3",
+      "review_key": "similar-code:review:v1:b511b2d46e810419f64fd5043af1da09b54a47892215afe0b1213ac427e4840e",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "DataTableFacetedFilter (packages/foundation/ui-system/data-table/src/DataTableFacetedFilter.component.tsx) and SelectFilterValue (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0d9dae28334b7f93d1498e40795f2257b7a24278346697d98e29ccf28317c98d",
+      "review_key": "similar-code:review:v1:2422c4aab57d3dc2381e0ffea8ba2348f206f5131b449d68a4ee8b1be2d61508",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6e9bd8a6cfe57c982e672136ccdf9ea4a917ddbadea5f5d62101f26a9ee37b0f",
+      "review_key": "similar-code:review:v1:1a0162b752a5fbca844470ef1d1e433de67920be3ba91a6c82266a62f83dd2f2",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "ChoiceEditor and BoxEditor are distinct cell editors/presentations in EditableCell with different input controls, commit semantics, and keyboard handling."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:deb303871f31e82adb76348a4101f7532f0758177a0401032bcc981af50b1d50",
+      "review_key": "similar-code:review:v1:28825a21a79e1422bb12d8f653d94ec9b762f37bf2bc8d6cf61c39d4bf22fb68",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "DateFilterValue (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) and DataTableDateFilter (packages/foundation/ui-system/data-table/src/DataTableDateFilter.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0b0675e5d7c7a2622f796db00bf2d0a90efbdfa87c7efaa3e189bfd6401ac08e",
+      "review_key": "similar-code:review:v1:9421c02ce2af7f7fa5a930ed3103bbbd6cad4757ab67a05ca9806fe360d0dfec",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "AnsweredCell and ChoiceEditor are distinct cell editors/presentations in EditableCell with different input controls, commit semantics, and keyboard handling."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b1da40017a82781ca99d5e2767d7817ff60df50ff3c689db14715a8b08e4b973",
+      "review_key": "similar-code:review:v1:66d4bdb7b594d202510804fdf66e16ef55717715e11fa0c5a86b9dc96b1379cb",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "GroupItem (packages/foundation/ui-system/data-table/src/DataTableGroupMenu.component.tsx) and DataTableSortItem (packages/foundation/ui-system/data-table/src/DataTableSortMenu.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4b4cbd161fd4a8120325e18d0fa652e46f19c243d441b0a4f6604e3ec1132fdb",
+      "review_key": "similar-code:review:v1:a4305e00beddd81f9d3a26a901d6d4534a9b91114a08930bbc562332dec253a3",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "AnsweredCell and BoxEditor are distinct cell editors/presentations in EditableCell with different input controls, commit semantics, and keyboard handling."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0d483b7abf81cee8ec5b6d335c3663144ec63550e3a096cf4450ad468b164a11",
+      "review_key": "similar-code:review:v1:e7be2647387cc92528d92c9a84e1993ff76e0f3971b81f07006adc906ecc7410",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "FilterFieldSelector (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) and SelectFilterValue (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b092f35179c85012ca976dde9d303cf0d115dc758fe9fe350552063cdc83ca24",
+      "review_key": "similar-code:review:v1:10ccd57c1cb35034c04ae8e4a34b1faf5f183cc0313007ad8d9d424d317aea94",
+      "verdict": "related-but-distinct",
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "reviewed_by": "agent",
+      "reviewed_at": "2026-12-10T03:15:00Z",
+      "reason": "DataTableFilterMenu (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) and DataTableFilterItem (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
     }
   ]
 }
