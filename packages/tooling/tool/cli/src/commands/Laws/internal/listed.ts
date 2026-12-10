@@ -1123,8 +1123,20 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
   return yield* committedFiles((file) => readsFileOf(spec, { file, hashedKit: hashed }))
 })
 
-/** The files a run reads: the ones named, when the caller named any, else every file listed. */
-const namedIn = ({
+/**
+ * Keeps the listed files the caller requested, in listing order. An empty request selects the full list.
+ *
+ * **Example** (Select the requested files that exist)
+ *
+ * ```ts
+ * import { namedIn } from "./listed.ts"
+ *
+ * namedIn({ asked: ["c.ts", "a.ts"], listed: ["a.ts", "b.ts"] }) // => ["a.ts"]
+ * ```
+ *
+ * @category filtering
+ */
+export const namedIn = ({
   asked,
   listed
 }: {

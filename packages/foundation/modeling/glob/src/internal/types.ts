@@ -18,6 +18,7 @@
 
 import * as S from "effect/Schema"
 
+import type { GlobPatternOptions } from "../GlobPattern.schema.ts"
 import { Platform } from "../Platform.schema.ts"
 import { $I } from "./identity.ts"
 
@@ -102,28 +103,7 @@ export declare namespace EngineOptions {
    *
    * @category models
    */
-  export interface Encoded {
-    readonly nobrace?: boolean
-    readonly nocomment?: boolean
-    readonly nonegate?: boolean
-    readonly noglobstar?: boolean
-    readonly noext?: boolean
-    readonly dot?: boolean
-    readonly nocase?: boolean
-    readonly nocaseMagicOnly?: boolean
-    readonly magicalBraces?: boolean
-    readonly matchBase?: boolean
-    readonly flipNegate?: boolean
-    readonly partial?: boolean
-    readonly preserveMultipleSlashes?: boolean
-    readonly windowsPathsNoEscape?: boolean
-    readonly windowsNoMagicRoot?: boolean
-    readonly optimizationLevel?: number
-    readonly platform?: Platform.Encoded
-    readonly braceExpandMax?: number
-    readonly maxGlobstarRecursion?: number
-    readonly maxExtglobRecursion?: number
-  }
+  export type Encoded = GlobPatternOptions.Encoded
 }
 
 /**

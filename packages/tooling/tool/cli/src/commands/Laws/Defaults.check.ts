@@ -78,7 +78,7 @@ import type { DefaultsPlace } from "./internal/defaultsCode.ts"
 import { DefaultsRead, defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
-import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
+import { listedWithVendor, namedIn, ownListedFiles } from "./internal/listed.ts"
 import { isVendoredUi, vendoredPathspecs } from "./internal/uiPackages.ts"
 
 /**
@@ -1242,16 +1242,6 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   return A.flatten([missing, A.flatten(compared), unnamed, overCredit])
 })
 
-/** The files a run reads: the ones named, when the caller named any, else every file the law reads. */
-const askedOf = ({
-  asked,
-  present
-}: {
-  readonly asked: ReadonlyArray<string>
-  readonly present: ReadonlyArray<string>
-}): ReadonlyArray<string> =>
-  A.isReadonlyArrayNonEmpty(asked) ? A.filter(present, (file) => A.contains(asked, file)) : present
-
 /** Where this branch left main, read only when a baseline is kept. */
 const baseOf = ({
   kept,
@@ -1451,7 +1441,7 @@ export const defaults: {
     // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
     const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
     const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
-    const files = askedOf({ asked, present })
+    const files = namedIn({ asked, listed: present })
     const baselinePath = repo.join(repo.root, baselineFile)
     const kept = yield* repo.exists(baselinePath)
     const stored = kept ? yield* Effect.asSome(repo.json(DefaultsBaseline)(baselinePath)) : O.none()
