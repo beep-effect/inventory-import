@@ -5,7 +5,10 @@
  */
 
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 
+import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
+import { Database } from "@alchemy.run/better-auth/Database"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
 import type { DBAdapterInstance, DBTransactionAdapter } from "better-auth"
@@ -93,3 +96,16 @@ export const trialBrowserDatabase =
       transaction: (run) => primary.transaction((transaction) => run(reads(transaction)))
     }
   }
+
+/**
+ * Alchemy's Better Auth database over a PostgreSQL adapter factory (native transactions or the trial's D1-roster
+ * browser adapter). No migration is offered, so none can run.
+ *
+ * @category layers
+ */
+export const postgresDatabaseOver = (adapter: DBAdapterInstance): Layer.Layer<Database> =>
+  Layer.sync(Database, () => {
+    const provider: DatabaseShape["provider"] = "postgres"
+    const runtime: DatabaseShape["runtime"] = Effect.succeed(adapter)
+    return Database.of({ provider, runtime })
+  })

@@ -7346,13 +7346,31 @@
       "rationale": "blocksCode exportedBy returns only exported names including local `export { }` specifiers, while commentsCode declaredBy returns the names any top-level statement declares, plus 'default' for a default export."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:6c2b11163f8611f140737b5842a6d9c1ee2289c402d4c0d88061cfde8b25d71d",
-      "review_key": "similar-code:review:v1:d314734300da07173b83c4bdc35e1a74642eee5cd89e1dede2f4ccfa3f1a6540",
+      "candidate_id": "similar-code:candidate:v1:2cf1a65fd76825842fde309be53a997671f274e7efd86f3bc00fb7492cf85de2",
+      "review_key": "similar-code:review:v1:16117a6def5d8ff63f0b16696b6a48ef19f8bc33a34b2077688f3cc2071a5a21",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e73fb1df838ad49c4c5ec48d1232b8ad8cad0275016bb9e09d75230fdd718653",
+      "review_key": "similar-code:review:v1:a29084baf219dcb5e6605aa11980b8357d9ae35244c2a82f4cae2673ffb4a802",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readPackage resolves a package's tsconfigs, preloads compiled programs, and maps pkg.files over readPackageFile; readPackageFile searches those programs for one file and either marks it unread or extracts its APIs and diagnostics."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fc8079855055658c3e838a716548feda4c4c5267075ac8eb97db572096d81360",
+      "review_key": "similar-code:review:v1:1f4e5f54cd009da9ded654e46898ec98d9211f62d8ac51960b533b27aec1a80c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeCompilerSession builds the workspace session's shared DocumentRegistry, in-memory bundled library Project, and cached SessionFs once per pass; compileConfig parses one tsconfig, creates a CompilerHost delegating to session.fs, builds its ts.Program, and records every read source text."
     },
     {
       "candidate_id": "similar-code:candidate:v1:6c4ddee7243bedf13884231136d116871dfdba05e7c481975c4b942275f2fafe",
@@ -14921,7 +14939,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -22356,6 +22374,33 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "worktreeLeftovers filters snapshot.worktrees for non-primary, non-bare, non-prunable merged linked worktrees and maps them via worktreeLeftover; orphanFolderLeftovers filters snapshot.folders for manifest-free folders not nested inside another orphan in the same worktree and maps them via orphanFolderLeftover. Two distinct leftover kinds sharing only the filter-and-map shape."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:818ee8b691cfe815aa26787521d4cd5f9b48e754cd47277259a05b20d5249a2c",
+      "review_key": "similar-code:review:v1:a1ade8cc6dbcb7e7bf6286d96fa1aff0d7360bcc85fe7db80e42f404590dc737",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "markDispatchedLaunch wraps Playwright's server dispatcher launch method to toggle dispatchingLaunch around client-dispatched launches; refuseUndispatchedLaunch wraps the server browser-type launch method via gatedMethod to reject launches called while dispatchingLaunch is false. They are complementary halves of the launch gate, not duplicates."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b12702e906237f572bb70d64de499fb2df264d0d293f5299a3295610c014c7df",
+      "review_key": "similar-code:review:v1:863b0b5dbcfe1bad1d467fc245078c6b72f0947e70cc1dd65e4712d44f580e3c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes, the integration stage's plugin routes and the stage password rule. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed7c1095bf66ff5c80578faad05f82a8da441f0295e97da80471be6eb6e0deb9",
+      "review_key": "similar-code:review:v1:ad89b4787d0b25998b73062202065818d727f23d553aa4a9f42c1b4b8fcfdce5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
     }
   ]
 }

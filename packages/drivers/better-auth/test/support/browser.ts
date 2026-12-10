@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Cookies from "effect/http/Cookies"
 
 import { betterAuth } from "better-auth"
@@ -29,6 +30,9 @@ export const authServerOptions = () => ({
   logger: { disabled: true },
   plugins: [organization()]
 })
+
+/** Fresh options without database or secret, for `BetterAuth.layer` over an injected Database Layer. */
+export const authLayerOptions = () => Struct.omit(authServerOptions(), ["database", "secret"])
 
 export const authServer = () => betterAuth(authServerOptions())
 

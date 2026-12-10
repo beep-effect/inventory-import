@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Exit from "effect/Exit"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -419,14 +420,48 @@ const serverOf = (client: object): unknown => {
   return O.isSome(toImpl) ? toImpl.value(client) : undefined
 }
 
+const field = (input: { readonly value: unknown; readonly key: string }): unknown =>
+  P.isObject(input.value) ? Reflect.get(input.value, input.key) : undefined
+
+const serverBrowserOf = (owner: Browser | BrowserContext): unknown => {
+  const server = serverOf(owner)
+  return field({ value: server, key: "_browser" }) ?? server
+}
+
 // The browser's own DevTools connection: a server browser holds it, a server context holds its browser.
 const browserConnectionOf = (owner: Browser | BrowserContext): Effect.Effect<object, string> => {
-  const server = serverOf(owner)
-  const browser: unknown = P.isObject(server) ? (Reflect.get(server, "_browser") ?? server) : undefined
-  const connection: unknown = P.isObject(browser) ? Reflect.get(browser, "_connection") : undefined
+  const connection = field({ value: serverBrowserOf(owner), key: "_connection" })
   return P.isObject(connection) && isCdpSession(Reflect.get(connection, "rootSession"))
     ? Effect.succeed(connection)
     : Effect.fail("The browser's DevTools connection cannot be reached; the browser-wide guard cannot be installed")
+}
+
+// Playwright's server-side force kill for a locally launched browser: terminates the browser process group at once so
+// no renderer keeps sending while a graceful `Browser.close` tears down DevTools sessions and clears offline emulation.
+const browserKillOf = (owner: Browser | BrowserContext): O.Option<() => unknown> => {
+  const options = field({ value: serverBrowserOf(owner), key: "options" })
+  const browserProcess = field({ value: options, key: "browserProcess" })
+  const kill = field({ value: browserProcess, key: "kill" })
+  return P.isFunction(kill) ? O.some(() => Reflect.apply(kill, browserProcess, [])) : O.none()
+}
+
+const killProcess = (kill: () => unknown): Effect.Effect<void, string> =>
+  Effect.try({ try: kill, catch: () => "kill failed" }).pipe(
+    Effect.flatMap((reply) =>
+      P.isPromiseLike(reply) ? Effect.tryPromise({ try: () => reply, catch: () => "kill failed" }) : Effect.void
+    ),
+    Effect.asVoid
+  )
+
+const closeBrowserOf = (input: {
+  readonly owner: Browser | BrowserContext
+  readonly root: object
+}): Effect.Effect<void> => {
+  const graceful = send({ session: input.root, method: "Browser.close" }).pipe(Effect.asVoid)
+  return O.match(browserKillOf(input.owner), {
+    onNone: () => graceful,
+    onSome: (kill) => killProcess(kill).pipe(Effect.catch(() => graceful))
+  }).pipe(Effect.ignore({ log: "Debug", message: "The browser was already closed" }))
 }
 
 const decodeAttached = S.decodeUnknownOption(TargetAttached)
@@ -705,6 +740,14 @@ const contextIdsOf = Effect.fnUntraced(function* ({
   )
 })
 
+// Give a completed install its judge when it has none yet, handing the judge any refusals held before it came.
+const attachJudge = ({ install, judge }: { readonly install: Install; readonly judge: O.Option<Judge> }): void => {
+  if (install.judge.pipe(MutableRef.get, O.isSome) || O.isNone(judge)) return
+  MutableRef.set(install.judge, judge)
+  const early = MutableRef.getAndSet(install.early, [])
+  for (const refused of early) judge.value.onRefusal(refused)
+}
+
 // Join an install already running: once it holds the browser, admit these contexts too, and give it the judge if it
 // has none, handing the judge the refusals made before it came.
 const joinInstall = Effect.fnUntraced(function* (input: {
@@ -716,14 +759,11 @@ const joinInstall = Effect.fnUntraced(function* (input: {
   // The waited install admits these contexts only once it holds the browser; until then they stay offline.
   yield* Deferred.await(install.done)
   MutableRef.update(install.allowed, (admitted) => A.appendAll(admitted, input.allowed))
-  if (install.judge.pipe(MutableRef.get, O.isSome) || O.isNone(judge)) return
-  MutableRef.set(install.judge, judge)
-  const early = MutableRef.getAndSet(install.early, [])
-  for (const refused of early) judge.value.onRefusal(refused)
+  attachJudge({ install, judge })
 })
 
-// Start the browser's one install. Fail closed: an install that fails for any reason closes the browser before
-// anything goes online, and a call waiting on it fails too.
+// Start the browser's one install. Fail closed: every request is refused with no judge while the install runs, and an
+// install that fails for any reason closes the browser before anything goes online, failing every caller waiting on it.
 const startInstall = Effect.fnUntraced(function* (input: {
   readonly connection: object
   readonly judge: O.Option<Judge>
@@ -736,7 +776,7 @@ const startInstall = Effect.fnUntraced(function* (input: {
   const install: Install = {
     connection: input.connection,
     done: yield* Deferred.make<void, string>(),
-    judge: MutableRef.make(input.judge),
+    judge: MutableRef.make(O.none()),
     early: MutableRef.make<ReadonlyArray<Refused>>([]),
     allowed: MutableRef.make(input.allowed)
   }
@@ -744,6 +784,7 @@ const startInstall = Effect.fnUntraced(function* (input: {
   const installed = yield* Effect.exit(
     installHold({ install, root, contexts, closeBrowser }).pipe(Effect.tapError(() => closeBrowser))
   )
+  if (Exit.isSuccess(installed)) attachJudge({ install, judge: input.judge })
   yield* Deferred.done(install.done, installed)
   yield* installed
 })
@@ -759,9 +800,7 @@ const holdWith = Effect.fnUntraced(function* (input: {
   const contexts = "contexts" in owner ? owner.contexts() : [owner]
   const root: unknown = Reflect.get(connection, "rootSession")
   if (!isCdpSession(root)) return yield* Effect.fail("The browser has no DevTools root session")
-  const closeBrowser = send({ session: root, method: "Browser.close" }).pipe(
-    Effect.ignore({ log: "Debug", message: "The browser was already closed" })
-  )
+  const closeBrowser = closeBrowserOf({ owner, root })
   // No window: the guard never takes an online browser offline, whose pages could send while that round trip runs. A
   // context that has been online, or was asked to be, refuses the install, and the browser is closed.
   const refuseOnline = Effect.gen(function* () {
@@ -932,6 +971,14 @@ const replaceStartupPage = Effect.fnUntraced(function* (input: {
   )
 })
 
+const ranBeforeMessage = (ranBefore: ReadonlyArray<string>): string =>
+  "A target ran before the guard (" + A.join(ranBefore, ", ") + "); the browser was closed"
+
+const holdError = (ranBefore: ReadonlyArray<string>): string =>
+  A.isReadonlyArrayNonEmpty(ranBefore)
+    ? ranBeforeMessage(ranBefore)
+    : "Could not hold the browser's requests and targets; the browser was closed"
+
 const installHold = Effect.fnUntraced(function* (input: {
   readonly install: Install
   readonly root: object
@@ -962,23 +1009,6 @@ const installHold = Effect.fnUntraced(function* (input: {
         onSome: (judge) => judge.handle(request)
       })
     )
-  const running = yield* send({ session: root, method: "Target.getTargets" }).pipe(
-    Effect.flatMap(S.decodeUnknownEffect(TargetList)),
-    Effect.mapError(() => "Could not list the browser's targets")
-  )
-  // The named startup page, if it is still a blank page that never navigated: the one target the guard replaces.
-  const named = A.findFirst(startupPages, (entry) => A.some(contexts, (context) => context === entry.context))
-  startupPages = A.filter(startupPages, (entry) => !A.some(contexts, (context) => context === entry.context))
-  const candidate = O.flatMap(named, (entry) =>
-    A.findFirst(
-      running.targetInfos,
-      (info) => info.targetId === entry.targetId && isPage(info.type) && info.url === "about:blank"
-    )
-  )
-  // Its history is read over the guard's own session once it exists: one attached from Playwright's root session
-  // would reach Playwright as a second page of the same target.
-  const startup = candidate
-  yield* refuseEarlyTargets({ running: running.targetInfos, startup })
   const { sessionId } = yield* send({ session: root, method: "Target.attachToBrowserTarget" }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(BrowserSession)),
     Effect.mapError(() => "Could not attach to the browser")
@@ -1088,13 +1118,13 @@ const installHold = Effect.fnUntraced(function* (input: {
   let session: object | undefined
   // A document or worker that ran while the guard installed: the browser is closed, and the install fails.
   let ranBefore: ReadonlyArray<string> = []
-  const startupId = O.map(startup, (page) => page.targetId)
+  const startupId = MutableRef.make<O.Option<string>>(O.none())
   // A target attached to the guard: a held kind that ran before it closes the browser, the startup page waits to be
   // replaced, one of a context the guard was not given is closed, and every other is set up on its own child session.
   const onAttached = (input: { readonly self: object; readonly browser: object; readonly event: TargetAttached }) => {
     const { self, browser, event } = input
     const { targetId, type, url } = event.targetInfo
-    const replaced = isStartupReplacement({ target: event.targetInfo, startup: startupId })
+    const replaced = isStartupReplacement({ target: event.targetInfo, startup: MutableRef.get(startupId) })
     if (ranUnheld({ waitingForDebugger: event.waitingForDebugger, type, replaced })) {
       ranBefore = A.append(ranBefore, type + " " + url)
       onRefusal({ method: "TARGET", url, reason: "A " + type + " ran before the guard; the browser was closed" })
@@ -1130,7 +1160,6 @@ const installHold = Effect.fnUntraced(function* (input: {
   const created = call({ session: root, method: "createChildSession", args: [sessionId, listen(() => session)] })
   if (!isCdpSession(created)) return yield* Effect.fail("Could not open the browser-wide session")
   session = created
-  yield* refuseUsedStartup({ session: created, startup, closeBrowser })
   // The guard's session ending would leave the browser unguarded: the browser goes with it.
   listenTo({
     session: root,
@@ -1139,25 +1168,46 @@ const installHold = Effect.fnUntraced(function* (input: {
       if (O.exists(decodeDetached(params), (event) => event.sessionId === sessionId)) runFork(closeBrowser)
     }
   })
+  // Hold every request browser-wide (with no judge yet, so every request is refused) before listing or inspecting
+  // targets, so nothing can leave the browser during the install checks.
   listenTo({ session: created, event: "Fetch.requestPaused", listener: onPaused(created) })
   yield* send({
     session: created,
     method: "Fetch.enable",
     params: { patterns: [{ urlPattern: "*", requestStage: "Request" }] }
   }).pipe(
-    Effect.andThen(
-      send({
-        session: created,
-        method: "Target.setAutoAttach",
-        params: { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }
-      })
-    ),
     Effect.tapError(() => closeBrowser),
-    Effect.mapError(() => "Could not hold the browser's requests and targets")
+    Effect.mapError(() => holdError(ranBefore))
+  )
+  const running = yield* send({ session: root, method: "Target.getTargets" }).pipe(
+    Effect.flatMap(S.decodeUnknownEffect(TargetList)),
+    Effect.mapError(() => "Could not list the browser's targets")
+  )
+  // The named startup page, if it is still a blank page that never navigated: the one target the guard replaces.
+  const named = A.findFirst(startupPages, (entry) => A.some(contexts, (context) => context === entry.context))
+  startupPages = A.filter(startupPages, (entry) => !A.some(contexts, (context) => context === entry.context))
+  const startup = O.flatMap(named, (entry) =>
+    A.findFirst(
+      running.targetInfos,
+      (info) => info.targetId === entry.targetId && isPage(info.type) && info.url === "about:blank"
+    )
+  )
+  MutableRef.set(
+    startupId,
+    O.map(startup, (page) => page.targetId)
+  )
+  yield* refuseEarlyTargets({ running: running.targetInfos, startup })
+  yield* refuseUsedStartup({ session: created, startup, closeBrowser })
+  yield* send({
+    session: created,
+    method: "Target.setAutoAttach",
+    params: { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }
+  }).pipe(
+    Effect.tapError(() => closeBrowser),
+    Effect.mapError(() => holdError(ranBefore))
   )
   // Chrome reports the targets already running before it answers `setAutoAttach`.
-  if (A.isReadonlyArrayNonEmpty(ranBefore))
-    return yield* Effect.fail("A target ran before the guard (" + A.join(ranBefore, ", ") + "); the browser was closed")
+  if (A.isReadonlyArrayNonEmpty(ranBefore)) return yield* Effect.fail(ranBeforeMessage(ranBefore))
   if (O.isSome(startup)) yield* replaceStartupPage({ session: created, startup: startup.value, contexts, closeBrowser })
 })
 
