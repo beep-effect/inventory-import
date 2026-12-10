@@ -12,19 +12,20 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import type { Facet } from "@beep/table-schema/Facet"
+import { FacetRequest } from "@beep/table-schema/Facet"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
+import { QueryRefused } from "@beep/table-schema/QueryRefused"
+import type { TableQuery } from "@beep/table-schema/TableQuery"
+import type { SummaryRequest, TableSummary } from "@beep/table-schema/Totals"
+
 import { todayOf } from "./DayOnInstant.rules.ts"
 import { facetBounds, facetValues } from "./Facet.rules.ts"
-import type { Facet } from "./Facet.ts"
-import { FacetRequest } from "./Facet.ts"
 import type { HeldOptions, TableRows } from "./Interpret.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
 import type { Metadata } from "./Metadata.ts"
-import { QueryRefused } from "./QueryRefused.ts"
 import { resolveWithin, withinFilter } from "./RelativeRange.rules.ts"
 import { summarize } from "./Summary.rules.ts"
-import type { TableQuery } from "./TableQuery.ts"
-import type { SummaryRequest, TableSummary } from "./Totals.ts"
 
 /**
  * A table's source of rows: the rows a query leaves, in its order, and the facets of its columns, or every reason the

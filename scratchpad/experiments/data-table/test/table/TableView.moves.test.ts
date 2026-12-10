@@ -4,9 +4,11 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { TableView } from "@beep/table-schema/TableView"
+
 import { itemsAround, itemsLayout } from "../../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout } from "../../EveryType.data.tsx"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import {
   drawnEdge,
   groupByPin,
@@ -32,7 +34,6 @@ import {
   widthForEdge,
   widthRange
 } from "../../table/TableView.rules.ts"
-import type { TableView } from "../../table/TableView.ts"
 
 const name = PropertyApiName.make
 const wide = 1440

@@ -13,10 +13,11 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import type * as React from "react"
 
+import type { TableQuery } from "@beep/table-schema/TableQuery"
+
 import type { BoxScope } from "@inventory/ui/TableSearch.atoms"
 
 import { setSearch } from "../table/QueryEdit.rules.ts"
-import type { TableQuery } from "../table/TableQuery.ts"
 
 /**
  * The part of a table the design system's search box works with, as its scope takes it.

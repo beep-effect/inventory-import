@@ -16,15 +16,17 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
-import * as Filter from "../core/Filter/index.ts"
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyType } from "../core/Property/Property.model.ts"
-import { ConditionOperator } from "./Condition.ts"
+import { ConditionOperator } from "@beep/table-schema/Condition"
+import * as FilterModel from "@beep/table-schema/Filter"
+import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyType } from "@beep/table-schema/Property"
+
 import type { RowDraft } from "./FilterMenu.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import { filterPropertyName } from "./Readers.rules.ts"
 
-type ObjectFilter = Filter.ObjectFilter
+type ObjectFilter = FilterModel.ObjectFilter
 
 const dayPattern = /^(\d{4})-(\d{2})-(\d{2})$/
 
@@ -115,7 +117,7 @@ export const betweenInstants: {
   (span: InstantSpan): (property: PropertyApiName) => ObjectFilter
   (property: PropertyApiName, span: InstantSpan): ObjectFilter
 } = dual(2, (property: PropertyApiName, span: InstantSpan): ObjectFilter =>
-  Filter.every([Filter.gte(property, iso(span.start)), Filter.lte(property, iso(span.end))])
+  FilterBehavior.every([FilterBehavior.gte(property, iso(span.start)), FilterBehavior.lte(property, iso(span.end))])
 )
 
 /**
@@ -132,7 +134,7 @@ export const instantFilterOfDays: {
   (property: PropertyApiName, operator: ConditionOperator, days: ReadonlyArray<string>): O.Option<ObjectFilter> => {
     const first = O.filter(A.get(days, 0), Str.isNonEmpty)
     const isDay = (start: DateTime.Utc) => (next: DateTime.Utc) =>
-      Filter.every([Filter.gte(property, iso(start)), Filter.lt(property, iso(next))])
+      FilterBehavior.every([FilterBehavior.gte(property, iso(start)), FilterBehavior.lt(property, iso(next))])
     const on = (day: string) => O.zipWith(startOf(day), nextStartOf(day), (start, next) => isDay(start)(next))
     const bound: {
       (
@@ -157,11 +159,11 @@ export const instantFilterOfDays: {
       operator,
       {
         Is: () => O.flatMap(first, on),
-        IsNot: () => first.pipe(O.flatMap(on), O.map(Filter.not)),
-        Lt: () => bound(startOf, Filter.lt),
-        Gte: () => bound(startOf, Filter.gte),
-        Lte: () => bound(endOf, Filter.lte),
-        Gt: () => bound(endOf, Filter.gt),
+        IsNot: () => first.pipe(O.flatMap(on), O.map(FilterBehavior.not)),
+        Lt: () => bound(startOf, FilterBehavior.lt),
+        Gte: () => bound(startOf, FilterBehavior.gte),
+        Lte: () => bound(endOf, FilterBehavior.lte),
+        Gt: () => bound(endOf, FilterBehavior.gt),
         Between: () =>
           O.all([first, O.filter(A.get(days, 1), Str.isNonEmpty)]).pipe(
             O.flatMap(([from, to]) => instantsOfDays(from, to)),
@@ -201,19 +203,19 @@ const endsDay = boundsDay(endOf)
 export const daysOfInstantFilter = (filter: ObjectFilter): O.Option<RowDraft> => {
   const leaf: {
     (
-      found: Filter.PropertyFilter & { readonly value: unknown },
+      found: FilterModel.PropertyFilter & { readonly value: unknown },
       day: (value: unknown) => O.Option<string>
     ): (operator: ConditionOperator) => O.Option<RowDraft>
     (
       operator: ConditionOperator,
-      found: Filter.PropertyFilter & { readonly value: unknown },
+      found: FilterModel.PropertyFilter & { readonly value: unknown },
       day: (value: unknown) => O.Option<string>
     ): O.Option<RowDraft>
   } = dual(
     3,
     (
       operator: ConditionOperator,
-      found: Filter.PropertyFilter & { readonly value: unknown },
+      found: FilterModel.PropertyFilter & { readonly value: unknown },
       day: (value: unknown) => O.Option<string>
     ): O.Option<RowDraft> =>
       O.flatMap(filterPropertyName(found), (property) =>
@@ -226,12 +228,12 @@ export const daysOfInstantFilter = (filter: ObjectFilter): O.Option<RowDraft> =>
     const pair = O.all([A.head(filters), A.get(filters, 1)])
     if (O.isNone(pair)) return O.none()
     const [low, high] = pair.value
-    if (!Filter.ObjectFilter.guards.Gte(low)) return O.none()
-    const onLow = (property: PropertyApiName) => (other: Filter.PropertyFilter) =>
+    if (!FilterModel.ObjectFilter.guards.Gte(low)) return O.none()
+    const onLow = (property: PropertyApiName) => (other: FilterModel.PropertyFilter) =>
       O.contains(filterPropertyName(other), property)
     return O.flatMap(filterPropertyName(low), (property) =>
       O.flatMap(startsDay(low.value), (from) => {
-        if (Filter.ObjectFilter.guards.Lt(high) && onLow(property)(high)) {
+        if (FilterModel.ObjectFilter.guards.Lt(high) && onLow(property)(high)) {
           return O.flatMap(startsDay(high.value), (next) =>
             O.flatMap(nextStartOf(from), (expected) =>
               startOf(next).pipe(
@@ -241,14 +243,14 @@ export const daysOfInstantFilter = (filter: ObjectFilter): O.Option<RowDraft> =>
             )
           )
         }
-        if (Filter.ObjectFilter.guards.Lte(high) && onLow(property)(high)) {
+        if (FilterModel.ObjectFilter.guards.Lte(high) && onLow(property)(high)) {
           return O.map(endsDay(high.value), (to): RowDraft => ({ property, operator: "Between", texts: [from, to] }))
         }
         return O.none()
       })
     )
   }
-  return Filter.ObjectFilter.matchOrElse(
+  return FilterModel.ObjectFilter.matchOrElse(
     filter,
     {
       Lt: (found) => leaf("Lt", found, startsDay),
@@ -257,7 +259,7 @@ export const daysOfInstantFilter = (filter: ObjectFilter): O.Option<RowDraft> =>
       Gt: (found) => leaf("Gt", found, endsDay),
       And: ({ filters }) => range(filters),
       Not: ({ filter: inner }) =>
-        Filter.ObjectFilter.guards.And(inner)
+        FilterModel.ObjectFilter.guards.And(inner)
           ? range(inner.filters).pipe(
               O.filter((read) => ConditionOperator.is.Is(read.operator)),
               O.map((read): RowDraft => ({ ...read, operator: "IsNot" }))

@@ -2,6 +2,105 @@
   "schema_version": "1",
   "verdicts": [
     {
+      "candidate_id": "similar-code:candidate:v1:3ea6dfba058583456a5ad0f14067e420862a65f4419b87e596af5088097b6bb2",
+      "review_key": "similar-code:review:v1:88f743c9621aa8552afe963345bd5e26ca891564b20a9a19052c557759a5ba52",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "Both read the localized preset of a Date or Timestamp rule. The package's copy is private to ValueFormatPolicy and serves its own policy; the experiment's test reads the same field to list what a Format menu reaches. Exporting the package helper only for a test would widen its public surface for a two-line read."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8ab644f9f07963e7f109e4157ac03bc700b2ed10d7c504e696c3dddd7a28f7f1",
+      "review_key": "similar-code:review:v1:bf049cc1476595420dd5e1bc7fff5dc21f038bbcb1aa78315092c38d8caabe9f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderEntries renders the content of a heading's menu, the entries the rule lists. DataTableColumnHeader chooses between the plain label and the whole menu (its trigger and these entries). One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a6d795b036592a79a831ccba61a76f801c2e324937a9c336db90bbb578b9e5b4",
+      "review_key": "similar-code:review:v1:9a7095b4e05d63d96d0509c7cf6e72088514b892af15e59e66b69f330e888590",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "atLeast states only the shortest length; exactly states both ends as one length, through between. Named constructors of one schema that make different constraints."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f406ed2d04d9acfd6de9308e05ef383d426346f3aa8acc8137a548ac8d8f633a",
+      "review_key": "similar-code:review:v1:59ab2d455115c73a5189e1ffaa867924226ed209cbe897a882799351d700495d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LengthConstraint.between bounds a value's length with whole numbers; ValueRangeConstraint.between bounds the value itself with scalars of its base type, under other field names and another tag. Each makes its own schema's record."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f87a64e844b912db91f264b8793c0b65b11031533356017ac885b622cb0d4c30",
+      "review_key": "similar-code:review:v1:07eb5ab0f2f08e0b32fdcc31f9881e0a73a5acc69e79575010bfbcaeb9047fe6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderTrigger is the button that opens a heading's menu: the label, its type icon and the sort's mark. DataTableColumnHeaderEntries is the menu that button opens. Two parts of one dropdown."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:778bdb5891296ab5b2bd95ee6d29793ca6f42ab7af8254306cdfed8e3ba1213d",
+      "review_key": "similar-code:review:v1:4773c0bb1f5d8d5e9a533d8922ac5a03318c1909becb9441e495fe61240169a0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderSort renders the Asc and Desc items, each ticked while the column sorts that way. DataTableColumnHeaderEntries places it among the menu's other entries. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:62344717f23260a6b1d9e7a19a3c0a02e94d6b2e9e1a5e6769d1cb268e63410e",
+      "review_key": "similar-code:review:v1:acdb6b82827a7bb0b69832234ff39bb8e4398f0724261be639499893a19a0582",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "exactly takes one length and calls between with it as both ends; between takes two. One is already written in terms of the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:447db3c5071d379b99ce11943084e89c61ba5b075694b6499f4c5aea1d56d07a",
+      "review_key": "similar-code:review:v1:ec5415f5fc7c7eda9cc76358f58911c4cf8c49da76771982a80d377928e66e77",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "atLeast states only the shortest length; between states the shortest and the longest. Named constructors of one schema that make different constraints."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3de038a241ea70cbdfc139f157fb0eb186b0c7fb0dfcc111e83f746a48f9be74",
+      "review_key": "similar-code:review:v1:bbcf04a14eaecb6f4aeecabfcd4390a8ec2c1c7b08455778dad54d670e270ebd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalsOf reads one schema node, a literal or a union of them, and keeps any primitive (text, number or boolean) to pick an XSD datatype. stringLiterals reads a list of union members and refuses the list unless every member is a text literal. Different inputs and a different answer for a number, in two separate experiments."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:52073d397b6d8f5fbb8cb2d042fc2d2fe534e3ddf63064dcf9640fe04fd8a1b5",
+      "review_key": "similar-code:review:v1:ad3d50d840084068e38d5045923a0339bdbee3a33f2e269924f166bf91890081",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderTrigger is the button that opens a heading's menu. DataTableColumnHeader chooses between the plain label and the menu, and renders this trigger inside it. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:62cfd570699352e8c708c3cb4acc3ad5d5d4c579ca7eaf06864446281879785b",
+      "review_key": "similar-code:review:v1:a24f2499489c02568b4ca0bc8b3aed543c0f523283fd0abff7c644151d04b87e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ReorderedColumns lists the columns in runs, each with a grip to drag them. DataTableViewOptionsColumns chooses between the plain ticked list and ReorderedColumns by whether the columns can be reordered. One renders the other."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:0005b49010b0cb029331d66590f85b472fa86befb5ad3f2efc4153b9b177e7b9",
       "review_key": "similar-code:review:v1:a558e3b8a09edff798abc321e10935f53ceb9a3f5d7056fb1b83ca81c71ee221",
       "candidate_worthy": true,
@@ -16020,6 +16119,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Two test fixtures. ResultParts' resultOf builds a result from stored (outcome, reason, decided-by) tuples and counts it with RowOutcome.Collection.countOutcomes, so the parts tests vary the stored reason and who decided. ResultSentences' resultOf takes outcome kinds only, gives every row one fixed reason and nobody, and counts by hand. Different inputs and counting, each local to its test."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:55b4cc44d9c2698c101911032373dc8a40f76f0ed0dff1afcb184e0e2b102649",
+      "review_key": "similar-code:review:v1:9d0e1a1088a191e9ab4f35ddfa63aa101b550ee85baf70b6f41adf66f069e250",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both match one AsyncResult with AsyncResult.match and show FailureLine on a failure. clientLine in the consent step shows a skeleton while the client's name loads and then names the client; decisionLine in the device step shows nothing until the decision is saved and then its sentence. Their Initial and waiting branches, value types and words differ; only the matcher's shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d782cd9f6d38bef8b259b85c58dc28ebd9408920221ac87bfb6a78c50a95a815",
+      "review_key": "similar-code:review:v1:de8de52abd62f023e50bc0c875a8c9d111d5021de3f2a6474087d7526bbf61dc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "GrantControl is the select that grants a named role: it reads the roles and people, decodes the chosen value and grants it. GrantOption is one option of that select, a person and role pair. One contains the other; neither repeats the other's work."
     },
     {
       "candidate_id": "similar-code:candidate:v1:eaca88eaa277af018e376dcd83dfd36f2e867858b1c187e4a439c1d36a6cfb6c",

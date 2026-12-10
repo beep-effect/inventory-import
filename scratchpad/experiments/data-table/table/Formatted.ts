@@ -20,18 +20,14 @@ import * as React from "react"
 
 import { pageRuntime } from "@beep/browser/PageRuntime"
 import * as Formatters from "@beep/locale/Formatters"
+import { readerTags } from "@beep/locale/LocaleTag"
+import { Reader } from "@beep/locale/Reader"
+import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { Day } from "@beep/table-schema/Value"
+import { NumberFormat, NumberFormatOptions, ValueFormat } from "@beep/table-schema/ValueFormat"
+import type { FormatContext } from "@beep/table-schema/ValueFormatBehavior"
+import { FormatInput, FormatRefused, formatValue } from "@beep/table-schema/ValueFormatBehavior"
 
-import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { Day } from "../core/Value/Value.model.ts"
-import type { FormatContext } from "../core/ValueFormat/index.ts"
-import {
-  FormatInput,
-  FormatRefused,
-  NumberFormat,
-  NumberFormatOptions,
-  ValueFormat,
-  formatValue
-} from "../core/ValueFormat/index.ts"
 import { shortestFloat } from "../primitives/CellFormat.rules.ts"
 import { Drawn } from "./Kit.ts"
 
@@ -73,27 +69,31 @@ const textOf = (value: unknown): O.Option<string> =>
   P.isString(value) ? O.liftPredicate(value, Str.isNonEmpty) : O.isOption(value) ? O.flatMap(value, textOf) : O.none()
 
 /**
- * The reader's settings a rule reads besides the row: the app's locale, the reader's zone, and now.
+ * The reader's settings a rule reads besides the row: the reader's formatters (the app's language and the reader's
+ * zone), and now.
  *
  * @category models
  */
 export interface ReaderSettings {
-  readonly locale: string
-  readonly zone: string
+  readonly formatters: Formatters.Formatters
   readonly now: DateTime.Utc
 }
 
 const readerZone = DateTime.zoneMakeLocal().id
 
+// The formatters of whoever reads the screen: English, as every cell of the app is written, in the browser's zone.
+const readerFormatters = Formatters.make(
+  Reader.make({ tag: readerTags.english, zone: DateTime.zoneMakeNamedUnsafe(readerZone) })
+)
+
 /**
- * The settings of whoever reads the screen: en-US, as every cell of the app is written, the browser's zone, and the
+ * The settings of whoever reads the screen: English, as every cell of the app is written, the browser's zone, and the
  * moment of drawing.
  *
  * @category constructors
  */
 export const readerSettings = (now?: DateTime.Utc): ReaderSettings => ({
-  locale: Formatters.englishUnitedStates,
-  zone: readerZone,
+  formatters: readerFormatters,
   now: P.isUndefined(now) ? pageRuntime().runSync(DateTime.now) : now
 })
 

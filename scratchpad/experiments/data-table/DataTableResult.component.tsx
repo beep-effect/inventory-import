@@ -25,6 +25,18 @@ import type * as Atom from "effect/reactivity/Atom"
 import { ArrowDownUp, CirclePlus, ListFilter, ListTree, Settings2 } from "lucide-react"
 import * as React from "react"
 
+import { ColumnAccess } from "@beep/table-schema/Edit"
+import { Facet } from "@beep/table-schema/Facet"
+import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+import type { GroupPath } from "@beep/table-schema/Group"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { QueryRefused } from "@beep/table-schema/QueryRefused"
+import type { TableQuery } from "@beep/table-schema/TableQuery"
+import type { ColumnPin, TableView } from "@beep/table-schema/TableView"
+import type { Calculation, GroupNode, TableSummary } from "@beep/table-schema/Totals"
+import { TotalValue } from "@beep/table-schema/Totals"
+
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { loadChunk } from "@inventory/client/Chunk.browser"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
@@ -37,8 +49,6 @@ import { TableCell, TableRow } from "@inventory/ui/components/table"
 import { HarnessRole, harnessRole, itemsMeddle } from "./DataTable.atoms.ts"
 import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
 import { HeadingMode } from "./DerivedTable.binding.ts"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "./core/Ordering/Ordering.model.ts"
 import * as Cell from "./primitives/Cell.component.tsx"
 import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
 import { CellEditorCell, CellEditorLineBar } from "./primitives/CellEditor.component.tsx"
@@ -83,12 +93,8 @@ import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
 import { SearchScope } from "./primitives/Search.atoms.ts"
 import { totalsWords } from "./primitives/TotalsWords.data.ts"
 import { typeIcon } from "./primitives/TypeIcon.rules.ts"
-import { ColumnAccess } from "./table/Edit.ts"
-import { Facet } from "./table/Facet.ts"
 import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
-import { FormatChoiceId } from "./table/FormatChoice.ts"
 import { groups, pathOf } from "./table/Group.rules.ts"
-import type { GroupPath } from "./table/Group.ts"
 import { drawKey } from "./table/GroupHeading.rules.ts"
 import type { Held } from "./table/HoldInPlace.rules.ts"
 import { heldMove, heldMoveSentence, holdInPlace } from "./table/HoldInPlace.rules.ts"
@@ -104,10 +110,8 @@ import {
   tickedChoice,
   withOrderShown
 } from "./table/QueryEdit.rules.ts"
-import { QueryRefused } from "./table/QueryRefused.ts"
 import type { ResolvedColumn } from "./table/Resolve.ts"
 import { Said, saidOf } from "./table/Said.ts"
-import type { TableQuery } from "./table/TableQuery.ts"
 import {
   chooseFormat,
   chooseTotal,
@@ -139,11 +143,8 @@ import {
   widthRange,
   widthStep
 } from "./table/TableView.rules.ts"
-import type { ColumnPin, TableView } from "./table/TableView.ts"
 import { titleAt } from "./table/TitleColumn.rules.ts"
 import { calculationsOf, offers } from "./table/TotalChoice.rules.ts"
-import type { Calculation, GroupNode, TableSummary } from "./table/Totals.ts"
-import { TotalValue } from "./table/Totals.ts"
 
 const isRefused = S.is(QueryRefused)
 

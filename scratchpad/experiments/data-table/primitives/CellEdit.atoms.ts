@@ -25,11 +25,7 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { perKey } from "@beep/browser/PerKey"
-
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyType } from "../core/Property/Property.model.ts"
-import { EditorKind, editorOf } from "../table/Edit.policy.ts"
-import type { Revision } from "../table/Edit.ts"
+import type { Revision } from "@beep/table-schema/Edit"
 import {
   CellAt,
   CellEdit,
@@ -41,7 +37,11 @@ import {
   RecordKey,
   SentEdit,
   UndoRefused
-} from "../table/Edit.ts"
+} from "@beep/table-schema/Edit"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyType } from "@beep/table-schema/Property"
+
+import { EditorKind, editorOf } from "../table/Edit.policy.ts"
 import {
   afterSent,
   cannotUndoSentence,

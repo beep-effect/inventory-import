@@ -12,12 +12,13 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import { UnknownProperty } from "../core/Filter/Filter.policy.ts"
-import type * as Filter from "../core/Filter/index.ts"
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyByName, PropertySelector } from "../core/Property/Property.model.ts"
+import type * as Filter from "@beep/table-schema/Filter"
+import { UnknownProperty } from "@beep/table-schema/FilterPolicy"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyByName, PropertySelector } from "@beep/table-schema/Property"
+import type { Refusal } from "@beep/table-schema/QueryRefused"
+
 import type { Metadata, PropertyReader } from "./Metadata.ts"
-import type { Refusal } from "./QueryRefused.ts"
 
 /**
  * The reader of the property named `name`, or none when the row has no such property.

@@ -17,11 +17,12 @@ import type * as SchemaAST from "effect/SchemaAST"
 
 import * as React from "react"
 
+import { CellName } from "@beep/table-schema/TableDefinition"
+import { UntypedField } from "@beep/table-schema/UntypedField.schema"
+
 import { $I } from "../internal/identity.ts"
 import type { CellProps, Component } from "./Kit.ts"
 import type { PropertyDescription } from "./Metadata.ts"
-import { CellName } from "./TableDefinition.ts"
-import { UntypedField } from "./UntypedField.schema.ts"
 
 /**
  * What a named cell that reads other fields receives: its value, its property, and those fields of the row, typed by

@@ -15,35 +15,32 @@ import * as Str from "effect/String"
 
 import * as React from "react"
 
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { PropertyDefinition } from "../core/Property/Property.model.ts"
-import { PropertyType } from "../core/Property/Property.model.ts"
-import type { DatetimePreset } from "../core/ValueFormat/index.ts"
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import type { FormatParameters } from "@beep/table-schema/FormatChoice"
+import { FormatChoice, FormatChoiceId } from "@beep/table-schema/FormatChoice"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { PropertyDefinition } from "@beep/table-schema/Property"
+import { PropertyType } from "@beep/table-schema/Property"
+import type { TableView } from "@beep/table-schema/TableView"
 import {
   DatetimeFormat,
   DatetimeTimezone,
   DurationFormatStyle,
-  FormatInput,
   NumberFormat,
   NumberFormatOptions,
-  NumberRatio,
-  NumberScale,
   PropertyOrConstant,
-  ValueFormat,
-  allowedDatetimePresets,
-  checkFormat,
-  formatValue,
-  siblingsOf
-} from "../core/ValueFormat/index.ts"
+  ValueFormat
+} from "@beep/table-schema/ValueFormat"
+import { FormatInput, formatValue } from "@beep/table-schema/ValueFormatBehavior"
+import { allowedDatetimePresets, checkFormat, siblingsOf } from "@beep/table-schema/ValueFormatPolicy"
+import type { DatetimePreset } from "@beep/table-schema/ValueFormatValues"
+import { NumberRatio, NumberScale } from "@beep/table-schema/ValueFormatValues"
+
 import { formatWords } from "../primitives/FormatWords.data.ts"
-import type { FormatParameters } from "./FormatChoice.ts"
-import { FormatChoice, FormatChoiceId } from "./FormatChoice.ts"
 import { readerSettings } from "./Formatted.ts"
 import { Drawn } from "./Kit.ts"
 import type { PropertyDescription } from "./Metadata.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
-import type { TableView } from "./TableView.ts"
 import { unitSiblingOf } from "./TotalChoice.rules.ts"
 
 const choice: {

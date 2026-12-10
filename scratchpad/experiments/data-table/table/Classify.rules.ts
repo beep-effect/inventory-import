@@ -17,23 +17,18 @@ import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 
 import { CalendarDay } from "@beep/schema/LocalDate"
+import { DecimalType } from "@beep/table-schema/DataType"
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { SharedValueKind } from "@beep/table-schema/DataTypeValues"
+import type { HeldRepresentation } from "@beep/table-schema/HeldRepresentation"
+import { StructFieldApiName, ValueTypeApiName } from "@beep/table-schema/Identifier"
+import type { Presence, PropertyType } from "@beep/table-schema/Property"
+import { ArrayType, PropertyType as PropertyTypes, StructFieldType, StructType } from "@beep/table-schema/Property"
+import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
+import { UntypedField, UntypedReason } from "@beep/table-schema/UntypedField.schema"
+import { DateValue, Day } from "@beep/table-schema/Value"
+import type { ValueFormat } from "@beep/table-schema/ValueFormat"
 
-import { DecimalType } from "../core/DataType/DataType.model.ts"
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { SharedValueKind } from "../core/DataType/DataType.values.ts"
-import { StructFieldApiName, ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
-import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
-import type { Presence, PropertyType } from "../core/Property/Property.model.ts"
-import {
-  ArrayType,
-  PropertyType as PropertyTypes,
-  StructFieldType,
-  StructType
-} from "../core/Property/Property.model.ts"
-import { DateValue, Day } from "../core/Value/Value.model.ts"
-import type { ValueFormat } from "../core/ValueFormat/ValueFormat.model.ts"
-import type { HeldRepresentation } from "./HeldRepresentation.ts"
-import { UntypedField, UntypedReason } from "./UntypedField.schema.ts"
 import type { ValueType, ValueTypes } from "./ValueType.ts"
 
 /**

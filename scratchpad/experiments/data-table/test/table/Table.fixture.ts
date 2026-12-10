@@ -10,9 +10,9 @@ import * as DateTime from "effect/DateTime"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type { Day } from "@beep/table-schema/Value"
+import { Day as DaySchema } from "@beep/table-schema/Value"
 
-import type { Day } from "../../core/Value/Value.model.ts"
-import { Day as DaySchema } from "../../core/Value/Value.model.ts"
 import { $I } from "../../internal/identity.ts"
 import type { CellProps } from "../../table/Kit.ts"
 import { Kit } from "../../table/Kit.ts"
