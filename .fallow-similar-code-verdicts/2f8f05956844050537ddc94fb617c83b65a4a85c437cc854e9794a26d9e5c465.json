@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f8f05956844050537ddc94fb617c83b65a4a85c437cc854e9794a26d9e5c465",
+  "review_key": "similar-code:review:v1:0b4b93f1026ad27230d56fd3e0f777165fda30ff0519c0ac61cfbf49b70d18b0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertCodecRoundTrip is an internal single-sample Effect assertion helper in @beep/github-reporting, whereas roundTripsWith registers an it.effect.prop suite with a separate generation schema in @beep/npm-spec."
+}
