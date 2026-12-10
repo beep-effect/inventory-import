@@ -98,7 +98,6 @@ const listTreeAnswer = ({ input, args, said, failed }: GitFixtureCall): GitReply
 
 /** Replies to git commands that read the stored ledger. */
 const ledgerGitAnswer = ({ input, args, said, failed }: GitFixtureCall): GitReply | undefined => {
-  if (args[0] === "diff") return said(input.renamed ?? "")
   const part = `${packageA}/${input.shard}`
   if (args[0] === "ls-tree" && args[1] === "-r") return listTreeAnswer({ input, args, said, failed })
   if (args[0] === "show" && Str.endsWith(`:${part}`)(args[1] ?? "")) return said(input.before)
@@ -111,6 +110,7 @@ const gitTree = (input: GitTreeInput) =>
       Effect.succeed(toolAnswer({ code: 0, stdout, stderr: "", bytes: new TextEncoder().encode(stdout) }))
     const failed = (code: number) =>
       Effect.succeed(toolAnswer({ code, stdout: "", stderr: "", bytes: new Uint8Array() }))
+    if (args[0] === "diff") return said(input.renamed ?? "")
     return basicGitAnswer({ input, args, said, failed }) ?? ledgerGitAnswer({ input, args, said, failed }) ?? said("")
   })
 

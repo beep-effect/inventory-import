@@ -201,13 +201,13 @@ const opFailureReply = ({
   readonly self: string
 }): Answer | undefined => {
   if (self === "op" && O.exists(w.current.opDown, (part) => Str.includes(part)(asked))) {
-    return { stdout: "", stderr: `${opDownSaid}\n`, code: 1 }
+    return workstationAnswer({ stdout: "", stderr: `${opDownSaid}\n`, code: 1 })
   }
   if (self === "op" && O.exists(w.current.opRefuses, (part) => Str.includes(part)(asked))) {
-    return { stdout: "", stderr: `${opRefusedSaid}\n`, code: 1 }
+    return workstationAnswer({ stdout: "", stderr: `${opRefusedSaid}\n`, code: 1 })
   }
   if (self === "op" && O.exists(w.current.opHeld, (part) => Str.includes(part)(asked))) {
-    return { stdout: "", stderr: `${opHeldSaid}\n`, code: 1 }
+    return workstationAnswer({ stdout: "", stderr: `${opHeldSaid}\n`, code: 1 })
   }
   return undefined
 }
@@ -252,7 +252,8 @@ const cloudflareZoneReply = ({
   readonly asked: string
 }): Answer | undefined => {
   if (asked === "cf zones list --name beep-effect.com --status active") {
-    if (O.isSome(w.current.zoneFails)) return { stdout: "", stderr: w.current.zoneFails.value, code: 1 }
+    if (O.isSome(w.current.zoneFails))
+      return workstationAnswer({ stdout: "", stderr: w.current.zoneFails.value, code: 1 })
     const zones = w.current.zone.pipe(
       A.fromOption,
       A.map((id) => ({
@@ -391,7 +392,8 @@ const vaultAndGitHubReply = ({
   readonly asked: string
 }): Answer | undefined => {
   if (asked === "op vault list --format json") {
-    if (O.isSome(w.current.vaultsFail)) return { stdout: "", stderr: w.current.vaultsFail.value, code: 1 }
+    if (O.isSome(w.current.vaultsFail))
+      return workstationAnswer({ stdout: "", stderr: w.current.vaultsFail.value, code: 1 })
     return answer(json(w.current.vaults), {})
   }
   if (Str.startsWith("op item list ")(asked)) return answer(json(w.current.items), {})
@@ -434,6 +436,35 @@ const profileReply = ({
 /** The tool's provider label when a profile is edited. */
 const profileProviderText = ({ provider, handed }: { readonly provider: string; readonly handed: string }): string =>
   `${provider} (${provider === "GitHub" ? "gh-cli" : provider === "1Password" ? "desktop" : Str.includes("--method stored")(handed) ? "stored" : "oauth"})`
+
+/** Updates the profile fixture after a successful edit command. */
+const applyProfileEdit = ({
+  w,
+  handed
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly handed: string
+}): void => {
+  const edited = Str.match(/bunx alchemy profile edit --profile (\S+) (.*)$/)(handed)
+  if (O.isSome(edited)) {
+    const name = `${edited.value[1]}`
+    const added = A.map(
+      A.filter(
+        Str.split(" ")(`${edited.value[2]}`),
+        (word) => word === "Cloudflare" || word === "GitHub" || word === "1Password"
+      ),
+      (provider) => profileProviderText({ provider, handed })
+    )
+    const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
+    w.current = {
+      ...w.current,
+      profiles: {
+        ...w.current.profiles,
+        [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
+      }
+    }
+  }
+}
 
 /** The stand-in workstation: tools that read and change `w`, and a log of everything in order. */
 const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
@@ -501,25 +532,7 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
         if (code !== 0) return code
         if (handed === "cf auth login") w.current = { ...w.current, cloudflare: true }
         if (handed === "gh auth login") w.current = { ...w.current, github: O.some("octo-owner") }
-        const edited = Str.match(/bunx alchemy profile edit --profile (\S+) (.*)$/)(handed)
-        if (O.isSome(edited)) {
-          const name = `${edited.value[1]}`
-          const added = A.map(
-            A.filter(
-              Str.split(" ")(`${edited.value[2]}`),
-              (word) => word === "Cloudflare" || word === "GitHub" || word === "1Password"
-            ),
-            (provider) => profileProviderText({ provider, handed })
-          )
-          const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
-          w.current = {
-            ...w.current,
-            profiles: {
-              ...w.current.profiles,
-              [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
-            }
-          }
-        }
+        applyProfileEdit({ w, handed })
         return 0
       })
   )
