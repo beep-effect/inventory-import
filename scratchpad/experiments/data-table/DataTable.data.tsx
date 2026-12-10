@@ -13,7 +13,6 @@ import * as Result from "effect/Result"
 import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
 
 import { aroundTable, labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
-import { alignsRight } from "@inventory/data-table/CellFormat.rules"
 import { readByDerived } from "@inventory/data-table/Derived.rules"
 import { Metadata } from "@inventory/data-table/Metadata.rules"
 import type { CodeWords } from "@inventory/data-table/Order.rules"
@@ -22,7 +21,6 @@ import type { SearchColumn } from "@inventory/data-table/Search.rules"
 import { searchColumnsOf } from "@inventory/data-table/Search.rules"
 import { Table, withDefinition } from "@inventory/data-table/Table.rules"
 import { layoutOf } from "@inventory/data-table/TableOpening.rules"
-import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
@@ -162,21 +160,6 @@ export const leftOut: ReadonlyArray<UntypedField> = A.filter(
   refusedFields,
   (field) => !readByDerived(itemsDerived, field.path)
 )
-
-/**
- * The skeleton's columns while rows load: the items table's headings, numbers on the right.
- *
- * @category data
- */
-export const skeletonColumns: TableSkeletonProps["columns"] = Result.match(itemsTable, {
-  onFailure: (): TableSkeletonProps["columns"] => [],
-  onSuccess: (table) =>
-    A.map(table.columns, (column) =>
-      alignsRight(column.property.definition.dataType)
-        ? { label: O.some(column.label), align: "right" }
-        : { label: O.some(column.label) }
-    )
-})
 
 /**
  * The columns the items table's search box reads: the name, the SKU, the category in the catalog's words, the unit and

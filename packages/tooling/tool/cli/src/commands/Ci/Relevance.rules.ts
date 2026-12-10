@@ -33,7 +33,7 @@ import { ChangeRead } from "../Check/CheckProfile.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
 import { planFor } from "../Check/CiPlan.rules.ts"
 import { WholeTreeLaw } from "../Check/WholeTreeLaws.schema.ts"
-import { requiredNames } from "./Census.rules.ts"
+import { requiredNames, secondText } from "./Census.rules.ts"
 import type { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CiEvent } from "./Census.schema.ts"
 import { billedMinutes, classOf, pullRequestOf } from "./CensusPulls.rules.ts"
@@ -249,7 +249,7 @@ export const forcedJob = (input: {
  *
  * @category getters
  */
-export const allocatedFor = (input: {
+export const allocatedForPull = (input: {
   readonly pull: PullRequestRead
   readonly packages: ReadonlyArray<ProfilePackage>
   readonly taskReads: ReadonlyArray<TaskRead>
@@ -690,14 +690,6 @@ export const minutesCell = (value: number): string => `${Num.round(value, 1)}`
  */
 export const percentCell = (share: O.Option<number>): string =>
   O.match(share, { onNone: () => "-", onSome: (some) => `${Num.round(some * 100, 1)}%` })
-
-/**
- * An instant to the second.
- *
- * @category formatting
- */
-export const secondText = (at: DateTime.Utc): string =>
-  at.pipe(DateTime.startOf("second"), DateTime.formatIso, Str.replace(/\.\d{3}Z$/, "Z"))
 
 /** A class of change as the table names it. */
 const classWord = PullChangeClass.match({ Code: () => "code", Documents: () => "documents", Unread: () => "unread" })

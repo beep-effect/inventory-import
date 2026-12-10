@@ -14,7 +14,6 @@
  */
 
 import * as A from "effect/Array"
-import type * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
@@ -41,7 +40,7 @@ import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
 import { LoginMethod, lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
-import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import { HookRefused, hook, hookBackgroundTask, hookSync } from "@beep/better-auth/Hooks"
 import type { Translation } from "@beep/locale/Catalog"
 import * as Formatters from "@beep/locale/Formatters"
 import type { Translated } from "@beep/locale/LocaleTag"
@@ -457,8 +456,6 @@ type AuthOptionsInput = {
   readonly rateLimit: boolean
   /** Where email codes and organization invitations go. None sends neither. */
   readonly outbound?: O.Option<SignInCodeDeliveryShape> | undefined
-  /** The host runtime for the SDK’s bounded diagnostics. */
-  readonly logContext: Context.Context<never>
   /**
    * Google and Microsoft, each only when its client id and secret are both set. Absent: neither provider is
    * registered, which is how staging and tests run.
@@ -510,7 +507,7 @@ export const authRules = (input: AuthRulesInput) => {
     }))
   })
   const backgroundOptions: Pick<NonNullable<BetterAuthOptions["advanced"]>, "backgroundTasks"> = R.getSomes({
-    backgroundTasks: O.map(settings.backgroundTasks, (handler) => ({ handler }))
+    backgroundTasks: O.map(settings.backgroundTasks, (defer) => ({ handler: hookBackgroundTask(defer) }))
   })
   const window = Duration.toSeconds(sharedRateLimit.window)
   return {
@@ -518,10 +515,7 @@ export const authRules = (input: AuthRulesInput) => {
     // SDK messages can embed an email, and their arguments can hold raw driver errors.
     logger: {
       level: "warn",
-      log: (level) =>
-        Effect.runSyncWith(settings.logContext)(
-          Effect.logWithLevel(authLevels[level])("Better Auth reported a diagnostic")
-        )
+      log: (level) => hookSync(Effect.logWithLevel(authLevels[level])("Better Auth reported a diagnostic"))
     },
     // Let our driver handle unexpected failures. Better Call otherwise prints the entire error.
     onAPIError: { throw: true },
@@ -1001,14 +995,13 @@ export const withSignInCodes: {
    *
    * ```ts
    * import * as A from "effect/Array"
-   * import * as Context from "effect/Context"
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import { authRules, withSignInCodes } from "./AuthOptions.config.ts"
    *
    * const rules = authRules({
    *   baseURL: O.none(), secureCookies: true, pwnedPasswordCheck: false,
-   *   mayCreateAccount: O.none(), passwordToVerify: O.none(), backgroundTasks: O.none(), rateLimit: true, logContext: Context.empty()
+   *   mayCreateAccount: O.none(), passwordToVerify: O.none(), backgroundTasks: O.none(), rateLimit: true
    * })
    * const configured = withSignInCodes(rules, { deliver: () => Effect.void, deliverInvitation: () => Effect.void })
    * A.some(configured.plugins, (plugin) => plugin.id === "email-otp")

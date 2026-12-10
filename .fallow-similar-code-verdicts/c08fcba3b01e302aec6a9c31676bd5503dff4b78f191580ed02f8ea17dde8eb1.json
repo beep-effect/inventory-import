@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c08fcba3b01e302aec6a9c31676bd5503dff4b78f191580ed02f8ea17dde8eb1",
+  "review_key": "similar-code:review:v1:ddd6bbe52c4d297bda08901da1a313d2da567b9fa6f257eb3d1566a9cca7587d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "recording(target) wraps a caller-supplied NativeSpan array in a Tracer Layer for layer()-scoped suites in BetterAuth.layer.test.ts; makeSpanRecorder() creates a per-test {spans, tracerLayer} fixture for isolated tests in BetterAuthHooks.test.ts. Two concise test helpers with distinct APIs."
+}
