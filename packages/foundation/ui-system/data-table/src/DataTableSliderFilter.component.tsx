@@ -58,7 +58,10 @@ const invalidMark: {
 const readableEnds =
   (readable: (value: number) => boolean) =>
   (ends: readonly [O.Option<number>, O.Option<number>]): boolean =>
-    !A.some(ends, O.exists((bound) => !readable(bound)))
+    !A.some(
+      ends,
+      O.exists((bound) => !readable(bound))
+    )
 
 interface RangeBoxProps {
   readonly id: string

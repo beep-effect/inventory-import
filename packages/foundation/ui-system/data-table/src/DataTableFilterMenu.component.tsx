@@ -226,8 +226,10 @@ export const DataTableFilterMenu = ({
 }
 
 // What the rows read of the menu's props: the columns, the join, the reader's language and the edits a row makes.
-interface FilterMenuRowsProps
-  extends Pick<DataTableFilterMenuProps, "columns" | "join" | "locale" | "onJoin" | "onChange"> {
+interface FilterMenuRowsProps extends Pick<
+  DataTableFilterMenuProps,
+  "columns" | "join" | "locale" | "onJoin" | "onChange"
+> {
   readonly filters: ReadonlyArray<FilterMenuRow>
   readonly menuId: string
   readonly onFilterRemove: (key: string) => void
