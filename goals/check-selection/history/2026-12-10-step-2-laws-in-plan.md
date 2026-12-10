@@ -48,6 +48,18 @@ Asked by dialog on 2026-12-10, recorded in `explorations/check-selection/decisio
   and `.fallow-similar-code-verdicts.json` (two `related-but-distinct` verdicts for `planLines`/`planSummaryMarkdown`
   and `planMarks`/`planLines`).
 
+## Follow-up refinements
+
+- **Narrowed `runsLawsInPlan` to documents-only PRs (`#1663`, merged as `009e083a6b` at 2026-12-10 16:26 UTC):**
+  recorded in [the delegated decision](../../../explorations/check-selection/decisions/2026-12-10-narrow-runs-laws-in-plan-to-documents-only-prs.md).
+  Code PRs hit cold law caches inside `plan`'s 15-minute timeout, so every code PR returned to the 5-runner `laws`
+  matrix while documents-only PRs keep running laws inline in `plan`.
+- **Narrowed code-only law partitions on documents-only PRs (`#1655`, merged as `dc62fb1872` at 2026-12-10 17:54 UTC):**
+  recorded in [the delegated decision](../../../explorations/check-selection/decisions/2026-12-10-narrow-code-only-law-partitions-on-documents-only-prs.md).
+  `laws-ledgers`, `laws-scratch`, `laws-heavy`, and `laws-documentation` moved from `Every` to `profiled("rest")` on
+  `pull_request` (while `merge_group`, `push`, `schedule`, and `workflow_dispatch` still run all five law partitions in
+  full), leaving `laws-root` alone for documents-only PRs.
+
 ## Live observations
 
 - On `#1609` run `48492911499` (before `runsLawsInPlan` routed CLI/`lane:full` edits to the 5-runner `laws` matrix):
@@ -56,4 +68,5 @@ Asked by dialog on 2026-12-10, recorded in `explorations/check-selection/decisio
   red.
 - On `#1609` run `48528435287` (`a58e1970e0`): all 28 checks passed (including `Fallow similar code review`) and merged
   cleanly through the queue.
-- The `< 3 minutes` `goals/` pull-request timing check is measured on this documentation pull request.
+- The `< 3 minutes` single-file `goals/` pull-request timing check is measured on this pull request with `#1663` and
+  `#1655` in `main`.
