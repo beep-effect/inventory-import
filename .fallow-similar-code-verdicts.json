@@ -5852,6 +5852,87 @@
       "rationale": "llmsTxt (scratchpad documentation-site experiment) lists one package's modules and APIs as links; rootLlms (apps/docs) lists the packages of the whole reference with absolute llms.txt links under an origin. Different documents from different reference shapes."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:98503d1d1e6c8860fcb218ffb03c2db5e675aa5bfb1e4ae8bfbefadb148ede96",
+      "review_key": "similar-code:review:v1:eb07b49efc8baacdafe2cfa5d2b42ea22498806883298a9142df42809a6f72d2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "slowTests and packageChecks are distinct named RunnerSettings presets in CiPartitions.data.ts (25m/2-worker/Full vs 15m/1-worker/ShortWhileNoCache); merging them would recreate RunnerSettings.make."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0d9476a1a2bf1be25a86aa5844f20f1054f78703124498fb1d026abf902c7c4b",
+      "review_key": "similar-code:review:v1:9d236a9bc0929e3def9552a841c4a6b5bb6587ca303516e9fb8198cf7c8837b6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "laws and slowTests are distinct named RunnerSettings presets in CiPartitions.data.ts (15m/readsRuns/fail-fast/variable-concurrency vs 25m/2-worker/continueOnFailure)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a2809ed717150f23ec389f437f119934066dd4bb1eb4c301f436b9e8597899cb",
+      "review_key": "similar-code:review:v1:805233399f8995c0172ff9969d4167ac29b3e43b099469fa5cf4d837a46bd573",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "laws and packageChecks are distinct named RunnerSettings presets in CiPartitions.data.ts (readsRuns/fail-fast/Full/variable-concurrency vs continueOnFailure/ShortWhileNoCache/concurrency-2)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f68c1976134fec935fda1fd1c8eec25737dac2c3127f14ae6b0a7bc621f54d15",
+      "review_key": "similar-code:review:v1:e754cab8e6265e1939d28a2b50ed6a4e9190a601f1a2f229b906a3e951035455",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "modelPart and slowTests are distinct named RunnerSettings presets in CiPartitions.data.ts (60m/unforced/no-vitestWorkers/variable-propertyRuns vs 25m/forced/2-workers/continueOnFailure)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7030da50397af5404cba1d9bcb6785ce74d6a27424e930c1dd55a08bbc0b9dda",
+      "review_key": "similar-code:review:v1:b32a969fc88beef27bc6b1a303c581b618413e8bb13f21b9194c2da3e3326f29",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "modelPart and packageChecks are distinct named RunnerSettings presets in CiPartitions.data.ts (60m/unforced/fail-fast/no-vitestWorkers vs 15m/forced/continueOnFailure/1-worker)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c186602af7ee9dd8e919e47a83372fe1dce0486b210bea472dfde86c56a49e6c",
+      "review_key": "similar-code:review:v1:8eb46bb3d68c476afd33a8a0c1985bfbbd88d5f8b94d8430947ae95bc0d0b855",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plain and packageChecks are distinct named RunnerSettings presets in CiPartitions.data.ts (no-turbo/no-shared-cache/no-times vs 15m/forced/sharedCache/times)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9a457f1f424b7348bc53762bfd58176cf6fd2c1ed3230506ceb3ccd240244438",
+      "review_key": "similar-code:review:v1:eedf4edaaf63e67c4d2ebe09c2704fab27240a068bc011dda46577c20cf8b1b9",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plain and slowTests are distinct named RunnerSettings presets in CiPartitions.data.ts (no-turbo/no-shared-cache/variable-timeout vs 25m/forced/2-workers/sharedCache/times)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0ce9eb24eef8dee89a13ffd9ebdeb19a5c12a44ffd1d24e264dee8693fa89049",
+      "review_key": "similar-code:review:v1:f49ab8ef5c685bcd0e7dced49dcb22067af47f42b8b67b709a75f425659e2860",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plain and laws are distinct named RunnerSettings presets in CiPartitions.data.ts (no-turbo/no-shared-cache/readsRuns-false vs 15m/forced/sharedCache/readsRuns-true/times)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6e9927fa82b747b5c744b03d0cf043738c55907f49bfe80fa498fc9b58dbed82",
+      "review_key": "similar-code:review:v1:9f7950cb5f6ffdc07907910a78fd23b98268b4b919caaf47f8db13583d4fb82a",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plain and modelPart are distinct named RunnerSettings presets in CiPartitions.data.ts (no-turbo/no-shared-cache/variable-timeout vs 60m/concurrency-2/sharedCache/times)."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:525c5326b3204e2cd9c4f3d68538036bad880745ac097f5d0cf652d5b149f1f8",
       "review_key": "similar-code:review:v1:7c34cbe143ccd00bbe15adbe62877495f4bcdc36e27b4212fbdf5049feacb7cf",
       "candidate_worthy": true,
