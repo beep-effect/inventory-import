@@ -1,5 +1,5 @@
 /**
- * A refusal as back-pressure measures it: which check, at which stage, in which harness, and the three times between
+ * A refusal as the report measures it: which check, at which stage, in which harness, and the three times between
  * the mistake being written and the agent reading the refusal.
  *
  * **Details**

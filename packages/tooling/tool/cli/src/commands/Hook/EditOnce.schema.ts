@@ -341,6 +341,7 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
   static readonly FromJson = S.fromJsonString(EditRecord).pipe(
     withStatics((codec) => ({
       decodeEffect: S.decodeEffect(codec),
+      decodeOption: S.decodeOption(codec),
       encodeEffect: S.encodeEffect(codec)
     }))
   )
