@@ -220,7 +220,7 @@ export const headerLineSentence = (input: { readonly view: ImportView; readonly 
  * **Details**
  *
  * The import's last take-back, when it was finished late (`finishedLate`), in one sentence with the counts the
- * history reads ("The take-back of items_messy.csv was cut off and has now finished: removed 155 items."); none for a
+ * history reads ("The take-back of items_messy.csv was interrupted and has now finished: removed 155 items."); none for a
  * take-back its own press finished, and none once the import is open again.
  *
  * @category formatting
@@ -230,7 +230,7 @@ export const finishedLateSentence = (view: ImportView): O.Option<string> =>
     O.filter((event) => event.finishedLate && ImportStatus.is.TakenBack(view.status)),
     O.map(
       (event) =>
-        `The take-back of ${view.fileName} was cut off and has now finished: removed ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}.`
+        `The take-back of ${view.fileName} was interrupted and has now finished: removed ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}.`
     )
   )
 

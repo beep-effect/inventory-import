@@ -66,7 +66,7 @@ const activityWords: Readonly<Record<string, string>> = {
   RemovedPerson: "Removed a person",
   ImportedItems: "Imported items",
   TookBackAnImport: "Took back an import",
-  FinishedACutOffTakeBack: "Finished a take-back that was cut off",
+  FinishedACutOffTakeBack: "Finished a take-back that was interrupted",
   ReopenedAnImport: "Reopened an import",
   RemovedAnImport: "Removed an import",
   MatchedAColumn: "Matched a column",
