@@ -65,18 +65,27 @@ when `/proc/self/status` gives one. `jq -c . "$(git rev-parse
 --git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries. `bun run beep check pressure`
 reads the record and `ci.yml`'s runs and prints each refusal.
 
-Codex, Cursor, Junie and the Grok terminal run that same command after an edit. Codex is
-[`.codex/hooks.json`](../.codex/hooks.json) (`PostToolUse` on Edit, Write and `apply_patch`); a machine trusts the file
-with `/hooks` or `--dangerously-bypass-hook-trust`. Cursor and the Grok Agents Window are
-[`.cursor/hooks.json`](../.cursor/hooks.json) (`afterFileEdit`); project hooks run from the checkout root with no
-separate trust step. Junie is [`.junie/config.json`](../.junie/config.json), and a machine passes
-`--config-location` to that file, because Junie skips hooks written in the project's own config. The Grok terminal is
-[`.grok/hooks/edit.json`](../.grok/hooks/edit.json) (`PostToolUse` on Edit and Write); a machine trusts the checkout
-with `/hooks-trust` or `--trust`. That terminal also loads the Claude and Cursor hook files, and those two commands
-exit at once when `GROK_HOOK_EVENT` is set, so one edit is recorded once, as `grok`. An Agents Window edit is recorded
-as `cursor`, and while third-party configs are on the Claude hook records it again as `claude-code`. Codex and Cursor
-hand exit 2 to the model and cannot undo the edit. Junie sends exit 2 as feedback after the tool has run. Whether the
-Grok terminal gives a passive exit 2 to the model is not confirmed; the hook still prints the refusal and exits 2.
+Codex, Cursor, Junie and the Grok terminal run that same command after an edit. The hook starts only in a checkout
+whose dependencies are installed (`bun install`); in one without them it fails before it judges and writes no line.
+
+- **Codex** is [`.codex/hooks.json`](../.codex/hooks.json) (`PostToolUse` on Edit, Write and `apply_patch`). Codex
+  reads project hooks from the trusted project's root, and for a linked worktree that root is the main clone's
+  working tree: the main clone must hold the file, so it must be at a commit of `main` that has it. A machine also
+  trusts the hook with `/hooks`, or a run passes `--dangerously-bypass-hook-trust`. Exit 2 reaches the model.
+- **Cursor** is [`.cursor/hooks.json`](../.cursor/hooks.json) (`postToolUse` on its `Write` tool, which is every file
+  edit); a project hook runs from the checkout root with no trust step. Cursor gives the model nothing of standard
+  error, so with `BEEP_EDIT_HARNESS=cursor` the hook says its words as the JSON `{"additional_context": ...}` on
+  standard output and exits 0. Cursor also runs Claude's `.claude/settings.json` hooks; the Claude command exits at
+  once when `CURSOR_PROJECT_DIR` is set, so one edit is recorded once, as `cursor`.
+- **Junie** is [`.junie/config.json`](../.junie/config.json), and a run passes `--config-location` to that file:
+  Junie does not run the project's own `PostToolUse` hooks, even with `--trust-project`. Exit 2 is feedback after the
+  tool has run. Its ACP host does not fire `PostToolUse`.
+- **The Grok terminal** is [`.grok/hooks/edit.json`](../.grok/hooks/edit.json) (`PostToolUse` on Edit and Write); a
+  machine trusts the checkout with `/hooks-trust` or `--trust`. Its passive exit 2 reaches the model. That terminal
+  also loads the Claude and Cursor hook files, and those two commands exit at once when `GROK_HOOK_EVENT` is set, so
+  one edit is recorded once, as `grok`.
+
+No harness can undo an edit from this hook: each hears the refusal after the file is written.
 
 ## Query local telemetry from an agent
 
