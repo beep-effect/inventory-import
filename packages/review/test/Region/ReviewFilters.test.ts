@@ -1,23 +1,14 @@
-import { RegistryContext } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
-import * as ReactDOMServer from "react-dom/server"
-import { expect, it, onTestFinished, vi } from "vitest"
+import { expect, it, vi } from "vitest"
 
-import { ReaderScope } from "@inventory/review/Region/RegionReader.atoms"
 import { ReviewFiltersEmpty, ReviewFiltersTabs } from "@inventory/review/Region/ReviewFilters.component"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 
+import { draw } from "../support/Markup.ts"
+
 const h = React.createElement
-const draw = (element: React.ReactElement) => {
-  const registry = AtomRegistry.make()
-  onTestFinished(() => registry.dispose())
-  return ReactDOMServer.renderToStaticMarkup(
-    h(RegistryContext.Provider, { value: registry }, h(ReaderScope.Provider, null, element))
-  )
-}
 
 it.each([true, false])("keeps the selected empty view and the populated optional views (narrow=%s)", (narrow) => {
   const body = draw(

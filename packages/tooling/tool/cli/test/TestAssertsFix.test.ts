@@ -25,7 +25,7 @@ import { testAssertsSpec } from "../src/commands/Laws/LoopLaws.check.ts"
 import { readsOf, within } from "../src/commands/Laws/internal/fixReads.ts"
 import { testAssertsRewrites } from "../src/commands/Laws/internal/testAssertsFix.ts"
 import { child, nameOf, nodes, parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPointAt, fixedFile, fixedTestFile, withFixes } from "./support/fixes.ts"
+import { expectFixedPointAt, fixedFile, fixedTestFile, refusedAt, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** Imports that every row reads elsewhere too, so a row's rewrite changes no import. */
@@ -48,14 +48,8 @@ const fixedText = (source: string): string =>
   fixedPoint(FixSubject.make({ file: fixedTestFile, source, hashedKit: [] }), [testAssertsSpec]).text
 
 /** The offsets of `source`, read as `file`, that the test-asserts law refuses; none for a text that does not parse. */
-const refusedIn = (at: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
-  const parsed = parsedAs(at)
-  return O.match(parsed.program, {
-    onNone: () => A.empty(),
-    onSome: (program) =>
-      testAssertsSpec.offsets(program, { file: at.file, source: at.source, comments: parsed.comments })
-  })
-}
+const refusedIn = (at: { readonly file: string; readonly source: string }): ReadonlyArray<number> =>
+  refusedAt(testAssertsSpec, at)
 
 /** The offsets of `source`, read as `fixedTestFile`, that the test-asserts law refuses. */
 const refused = (source: string): ReadonlyArray<number> => refusedIn({ file: fixedTestFile, source })
