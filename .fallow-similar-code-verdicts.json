@@ -2,6 +2,33 @@
   "schema_version": "1",
   "verdicts": [
     {
+      "candidate_id": "similar-code:candidate:v1:b4fa601f5f06ad36f2cad463b69606d0b82be3bdb26b1e80fa3dbfcb971c28f3",
+      "review_key": "similar-code:review:v1:03b71610c502edf8f9271f4c5ebde21d069cb5f8a8e55d678f0dd4f9c1a49d04",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFacetedFilter in @inventory/data-table takes the selected values and onChange for the schema-driven table. DataTableFacetedFilterContent in the kit reads and writes a TanStack column filter, and names its trigger with the column's filter phrase. Same chip shape, two state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9fb20c602f9186308a6745215bd826543de795bcc28bb18d6b7f98034af72567",
+      "review_key": "similar-code:review:v1:78efda014d755cd622f58ddaf817ea5e0ebd223f6b518e82104efceee5fd0291",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SelectFilterValue in the kit's filter menu writes one filter row's option value through onFilterUpdate. DataTableFacetedFilterContent is the toolbar chip that writes the whole column filter and shows counts and Clear. Different controls."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2c02a93a1b8e3c647450dab35c4966b4e2ff06d3b45cfb5bb3c2f97e07968bcc",
+      "review_key": "similar-code:review:v1:d61001b2047e39c909f5bc5a70272d963bff8ea5e09b0e23f118622dd7877d9f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFacetedFilterContent writes a TanStack column filter from the toolbar. SelectFilterValue in @inventory/data-table writes one filter-menu row draft from that package's column options. Different packages, places and writes."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:1f66d2a4b9224262644b9063d36d62e0590bd30641751b5d025c77cf8f5e400f",
       "review_key": "similar-code:review:v1:6eca8a66b14d85bd81fec4acfb4f608b8c2143bd1ae9a2873128c884d8e6a053",
       "candidate_worthy": true,
@@ -22358,31 +22385,13 @@
       "rationale": "worktreeLeftovers filters snapshot.worktrees for non-primary, non-bare, non-prunable merged linked worktrees and maps them via worktreeLeftover; orphanFolderLeftovers filters snapshot.folders for manifest-free folders not nested inside another orphan in the same worktree and maps them via orphanFolderLeftover. Two distinct leftover kinds sharing only the filter-and-map shape."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:b4fa601f5f06ad36f2cad463b69606d0b82be3bdb26b1e80fa3dbfcb971c28f3",
-      "review_key": "similar-code:review:v1:03b71610c502edf8f9271f4c5ebde21d069cb5f8a8e55d678f0dd4f9c1a49d04",
+      "candidate_id": "similar-code:candidate:v1:818ee8b691cfe815aa26787521d4cd5f9b48e754cd47277259a05b20d5249a2c",
+      "review_key": "similar-code:review:v1:a1ade8cc6dbcb7e7bf6286d96fa1aff0d7360bcc85fe7db80e42f404590dc737",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "DataTableFacetedFilter in @inventory/data-table takes the selected values and onChange for the schema-driven table. DataTableFacetedFilterContent in the kit reads and writes a TanStack column filter, and names its trigger with the column's filter phrase. Same chip shape, two state models."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:9fb20c602f9186308a6745215bd826543de795bcc28bb18d6b7f98034af72567",
-      "review_key": "similar-code:review:v1:78efda014d755cd622f58ddaf817ea5e0ebd223f6b518e82104efceee5fd0291",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "SelectFilterValue in the kit's filter menu writes one filter row's option value through onFilterUpdate. DataTableFacetedFilterContent is the toolbar chip that writes the whole column filter and shows counts and Clear. Different controls."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:2c02a93a1b8e3c647450dab35c4966b4e2ff06d3b45cfb5bb3c2f97e07968bcc",
-      "review_key": "similar-code:review:v1:d61001b2047e39c909f5bc5a70272d963bff8ea5e09b0e23f118622dd7877d9f",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "The kit's DataTableFacetedFilterContent writes a TanStack column filter from the toolbar. SelectFilterValue in @inventory/data-table writes one filter-menu row draft from that package's column options. Different packages, places and writes."
+      "rationale": "markDispatchedLaunch wraps Playwright's server dispatcher launch method to toggle dispatchingLaunch around client-dispatched launches; refuseUndispatchedLaunch wraps the server browser-type launch method via gatedMethod to reject launches called while dispatchingLaunch is false. They are complementary halves of the launch gate, not duplicates."
     }
   ]
 }
