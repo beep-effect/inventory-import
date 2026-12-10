@@ -337,7 +337,8 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
         const storedBriefing = yield* Effect.promise(() => bucket.get(objectKey.value.key))
         assertTrue(storedBriefing !== null)
         if (storedBriefing === null) return O.none()
-        return O.some(yield* Effect.promise(() => storedBriefing.text()))
+        const text = yield* Effect.promise(() => storedBriefing.text())
+        return O.some(text)
       })
       const storedBody = yield* storedBriefingBody()
       if (O.isNone(storedBody)) return
