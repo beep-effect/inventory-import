@@ -420,8 +420,7 @@ const markable = (text: string): Result.Result<Markable, string> => {
 const restates = (marking: {
   readonly whole: boolean
   readonly fields: { readonly [key: string]: unknown }
-}): boolean =>
-  marking.whole && !O.exists(stateOf(marking.fields), DecisionState.is.superseded)
+}): boolean => marking.whole && !O.exists(stateOf(marking.fields), DecisionState.is.superseded)
 
 /** The lines with the one of `state:` set to `superseded`, or unchanged when there is no such line. */
 const supersededState = (input: {
