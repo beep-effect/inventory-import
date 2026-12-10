@@ -14939,7 +14939,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -22383,6 +22383,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "markDispatchedLaunch wraps Playwright's server dispatcher launch method to toggle dispatchingLaunch around client-dispatched launches; refuseUndispatchedLaunch wraps the server browser-type launch method via gatedMethod to reject launches called while dispatchingLaunch is false. They are complementary halves of the launch gate, not duplicates."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b12702e906237f572bb70d64de499fb2df264d0d293f5299a3295610c014c7df",
+      "review_key": "similar-code:review:v1:863b0b5dbcfe1bad1d467fc245078c6b72f0947e70cc1dd65e4712d44f580e3c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes, the integration stage's plugin routes and the stage password rule. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed7c1095bf66ff5c80578faad05f82a8da441f0295e97da80471be6eb6e0deb9",
+      "review_key": "similar-code:review:v1:ad89b4787d0b25998b73062202065818d727f23d553aa4a9f42c1b4b8fcfdce5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
     }
   ]
 }
