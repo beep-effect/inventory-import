@@ -209,28 +209,7 @@ Two more tasks hold the model, both in `bun run check:full`:
   runs them in a job of their own (`usage-mutants`). `turbo run mutants:sample` with no filter, as CI's `model` job and
   `bun run beep check proofs` call it, runs both packages' samples.
 
-In CI these four have a job of their own (`proofs` in `.github/workflows/ci.yml`, which runs the tasks of
-`bun run beep check proofs` through turbo itself), which restores turbo's results from the last run on `main` and so runs
-nothing unless one of those changed. They run again every night with nothing replayed and every mutant
-(`.github/workflows/proofs-nightly.yml`, which also calls turbo itself), and a fifth task with them: `explore`
-(`test/Catalog.explore.test.ts`, `bun run --cwd packages/catalog/domain explore`), which searches the rules over every
-import, row and group at once again at three commands deep and then on 5,000 walks, from a seed taken from the day
-and printed, so a failing night is run again with `EXPLORE_SEED=<that number>`. A rule a walk breaks fails it with the
-sequence as a story's steps, to paste into a story file as the regression (its `new X(...)` written `X.make(...)`).
-It is still a search: more short orderings each night, never a proof, and no deeper than three commands for an act a
-random input rarely gets accepted (a walk here is five commands on average). It took 364 s on the workstation, and is
-never replayed. `bun run beep check proofs --nightly` is the same five
-tasks by hand, with `--force`, so it replays nothing either, with two differences. By hand turbo starts the five
-tasks at once on the one machine, so the first mutants share it with the proofs, Verify's search, the fold and the
-walks; the nightly runs the first three in one job, and the walks and the mutants on runners of their own. And by hand every mutant runs in the
-one task, two at a time, and `row-open` keeps the proof's own 50 minutes beside another mutant, where the nightly
-runs it alone with 100. It took 1,544 s on the workstation; on a slower machine run it as the nightly does
-(`packages/catalog/domain/mutants/README.md`). `bun run beep check run --tier ci` is `check:full` without them and
-without the slow tests, for CI's check. In `ci.yml` the four run as three jobs that start at once (the proofs, the
-search, and the fold beside the sample), and the job named "Proofs and search of the model" waits for them. The
-rule on `main` names that job and the check's as required (`packages/infra/src/GitHub.stack.ts`); it holds once
-the repository's stack is deployed again (`goals/infra/PLAN.md`, step 14), and until then a red proofs job stops no
-merge.
+In CI these four are partitions of `ci.yml`'s `model` matrix (`prove`, `verify`, `fold`, `mutants`), allocated by `The plan of this run` only when a pull request's change reaches them (and skipped with no runner on documents-only or unrelated pull requests), after `plan` passes its first-stage laws. Each replays turbo's results from the shared cache on pull requests and pushes to `main`; every night at 03:17 UTC `ci.yml`'s forced nightly run on `main` forces all four as the backstop for pull-request skips (and a red night blocks merges at `bun run beep pr merge`). They also run every night with nothing replayed and every mutant (`.github/workflows/proofs-nightly.yml`, which also calls turbo itself), and a fifth task with them: `explore` (`test/Catalog.explore.test.ts`, `bun run --cwd packages/catalog/domain explore`), which searches the rules over every import, row and group at once again at three commands deep and then on 5,000 walks, from a seed taken from the day and printed, so a failing night is run again with `EXPLORE_SEED=<that number>`. A rule a walk breaks fails it with the sequence as a story's steps, to paste into a story file as the regression (its `new X(...)` written `X.make(...)`). It is still a search: more short orderings each night, never a proof, and no deeper than three commands for an act a random input rarely gets accepted (a walk here is five commands on average). It took 364 s on the workstation, and is never replayed. `bun run beep check proofs --nightly` is the same five tasks by hand, with `--force`, so it replays nothing either, with two differences. By hand turbo starts the five tasks at once on the one machine, so the first mutants share it with the proofs, Verify's search, the fold and the walks; the nightly runs the first three in one job, and the walks and the mutants on runners of their own. And by hand every mutant runs in the one task, two at a time, and `row-open` keeps the proof's own 50 minutes beside another mutant, where the nightly runs it alone with 100. It took 1,544 s on the workstation; on a slower machine run it as the nightly does (`packages/catalog/domain/mutants/README.md`). `bun run beep check run --tier ci` is `check:full` without them and without the slow tests, for CI's check. In `ci.yml` the required check "Proofs and search of the model" waits for `plan` and `model`, passes a `model` job skipped by the plan, and fails if `plan` failed or any planned model partition failed or never reported.
 
 ## Three rules to break
 

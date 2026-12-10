@@ -85,7 +85,7 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
 - [ ] `bun run check:changed` and the pre-push hook run what the first stage runs: a documents push and a code push
       each timed on a host, written in PLAN.
 - [ ] The "after" week meets the numbers of the objective, written in PLAN beside the "before" week.
-- [ ] `docs/commands.md`, `docs/publication.md`, `docs/verify.md` and `docs/standards/engineering.md` say what a
+- [x] `docs/commands.md`, `docs/publication.md`, `docs/verify.md` and `docs/standards/engineering.md` say what a
       change now runs.
 
 ## Decisions
