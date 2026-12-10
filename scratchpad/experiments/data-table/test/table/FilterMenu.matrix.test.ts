@@ -37,10 +37,11 @@ import { orderable } from "@beep/table-schema/OrderingPolicy"
 import type { PropertyType } from "@beep/table-schema/Property"
 import { ArrayType, PropertyDefinition, StructFieldType, StructType } from "@beep/table-schema/Property"
 
+import { floorKit } from "@inventory/data-table/FloorKit.data"
+import { operatorsFor, toFilter } from "@inventory/data-table/QueryEdit.rules"
+
 import { itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeTable } from "../../EveryType.data.tsx"
-import { floorKit } from "../../kit/ExperimentKit.data.ts"
-import { operatorsFor, toFilter } from "../../table/QueryEdit.rules.ts"
 
 const property = PropertyApiName.make("field")
 

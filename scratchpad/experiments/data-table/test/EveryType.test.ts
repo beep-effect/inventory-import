@@ -13,13 +13,14 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { TableKeep } from "@beep/table-schema/TableAddress"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 
+import { addCondition } from "@inventory/data-table/QueryEdit.rules"
+import { keptQuery, keptView } from "@inventory/data-table/TableKeep.atoms"
+import { facetRequestsOf } from "@inventory/data-table/TableOpening.rules"
+import { hideColumn, initialView } from "@inventory/data-table/TableView.rules"
+
 import { openingOf } from "../DerivedTable.binding.ts"
 import { everyTypeFacets, everyTypeKeep } from "../EveryType.atoms.ts"
 import { everyTypeAround, everyTypeLayout, everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
-import { addCondition } from "../table/QueryEdit.rules.ts"
-import { keptQuery, keptView } from "../table/TableKeep.atoms.ts"
-import { facetRequestsOf } from "../table/TableOpening.rules.ts"
-import { hideColumn, initialView } from "../table/TableView.rules.ts"
 
 describe("the Every type table", () => {
   it("uses the definition's Local default and opens with its own controls, title and pin", () => {

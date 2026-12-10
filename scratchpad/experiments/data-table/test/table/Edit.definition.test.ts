@@ -11,12 +11,13 @@ import { ColumnAccess } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { DefinitionProblem } from "@beep/table-schema/TableDefinition"
 
+import { decodeDefinition } from "@inventory/data-table/Definition.rules"
+import { Table } from "@inventory/data-table/Table.rules"
+
 import { itemsDefinitionJson } from "../../../../../packages/foundation/modeling/table-schema/test/TableDefinition.fixture.ts"
 import { itemsMetadata, itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeTable } from "../../EveryType.data.tsx"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
-import { decodeDefinition } from "../../table/Definition.rules.ts"
-import { Table } from "../../table/Table.ts"
 
 const items = Result.getOrThrow(itemsTable)
 const metadata = Result.getOrThrow(itemsMetadata)

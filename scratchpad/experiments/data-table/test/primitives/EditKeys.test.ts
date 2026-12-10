@@ -15,19 +15,32 @@ import * as TestSchema from "effect/testing/TestSchema"
 import { CellAt, EditProblem, EditValue, RecordKey } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
+import { initial } from "@inventory/data-table/CellEdit.data"
+import { update } from "@inventory/data-table/CellEdit.rules"
+import type { KeyPress } from "@inventory/data-table/EditKeys.rules"
+import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "@inventory/data-table/EditKeys.rules"
+import { editorOf } from "@inventory/data-table/EditPolicy.rules"
+import { readingOf } from "@inventory/data-table/EditReading.rules"
+import { headingLine, totalsLine } from "@inventory/data-table/GridMove.data"
+import { gridIntent, itemLine, rowKeyOfLine, settle } from "@inventory/data-table/GridMove.rules"
+import type { EditableElement } from "@inventory/data-table/MenuKeys.rules"
+import { isEditableElement } from "@inventory/data-table/MenuKeys.rules"
+import { DraftReading } from "@inventory/data-table/values/DraftReading.value"
+import { EditAccess, EditIntent, EditKey, EditorKey } from "@inventory/data-table/values/EditorKey.value"
+import type { EditorKind } from "@inventory/data-table/values/EditorKind.value"
+import {
+  GridAt,
+  GridFocus,
+  GridIntent,
+  GridKey,
+  GridLine,
+  GridOutline
+} from "@inventory/data-table/values/GridState.value"
+import { Intent } from "@inventory/data-table/values/Intent.value"
+import { Message } from "@inventory/data-table/values/Message.value"
+
 import { itemsTable } from "../../DataTable.data.tsx"
-import { DraftReading, Intent, Message, initial, update } from "../../primitives/CellEdit.state.ts"
-import type { KeyPress } from "../../primitives/EditKeys.rules.ts"
-import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "../../primitives/EditKeys.rules.ts"
-import { EditAccess, EditIntent, EditKey, EditorKey } from "../../primitives/EditKeys.ts"
-import { gridIntent, headingLine, itemLine, rowKeyOfLine, settle, totalsLine } from "../../primitives/GridMove.rules.ts"
-import { GridAt, GridFocus, GridIntent, GridKey, GridLine, GridOutline } from "../../primitives/GridMove.ts"
-import type { EditableElement } from "../../primitives/MenuKeys.rules.ts"
-import { isEditableElement } from "../../primitives/MenuKeys.rules.ts"
 import { itemReadingOf } from "../../source/ItemReadings.data.ts"
-import type { EditorKind } from "../../table/Edit.policy.ts"
-import { editorOf } from "../../table/Edit.policy.ts"
-import { readingOf } from "../../table/EditReading.rules.ts"
 
 // A key pressed alone; a press with modifiers spreads this one and sets them.
 const press = (key: string): KeyPress => ({

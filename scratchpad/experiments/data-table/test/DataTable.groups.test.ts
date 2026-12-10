@@ -30,13 +30,14 @@ import { ColumnView, TableView } from "@beep/table-schema/TableView"
 import type { Calculation, GroupNode, TableSummary } from "@beep/table-schema/Totals"
 import { SummaryRequest, TotalValue } from "@beep/table-schema/Totals"
 
+import { groupedValueText } from "@inventory/data-table/Group.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
+import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
+
 import { itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
-import { groupedValueText } from "../table/Group.rules.ts"
-import { TableSource } from "../table/TableSource.ts"
-import { summaryRequestOf } from "../table/TotalChoice.rules.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)

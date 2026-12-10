@@ -13,11 +13,19 @@ import * as Result from "effect/Result"
 import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
 
 import { aroundTable, labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
+import { alignsRight } from "@inventory/data-table/CellFormat.rules"
+import { readByDerived } from "@inventory/data-table/Derived.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import type { CodeWords } from "@inventory/data-table/Order.rules"
+import { codeWordsOf } from "@inventory/data-table/Order.rules"
+import type { SearchColumn } from "@inventory/data-table/Search.rules"
+import { searchColumnsOf } from "@inventory/data-table/Search.rules"
+import { Table, withDefinition } from "@inventory/data-table/Table.rules"
+import { layoutOf } from "@inventory/data-table/TableOpening.rules"
 import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
 import { itemsDerived } from "./ItemsDerived.data.ts"
 import { experimentKit } from "./kit/ExperimentKit.data.ts"
-import { alignsRight } from "./primitives/CellFormat.rules.ts"
 import {
   inDollars,
   inItsUnit,
@@ -31,14 +39,6 @@ import {
 import type { ItemRow } from "./source/ItemsSource.service.ts"
 import { longCopies } from "./source/LongSample.rules.ts"
 import { ItemSample, ScratchItems } from "./source/ScratchItems.query.ts"
-import { readByDerived } from "./table/Derived.ts"
-import { Metadata } from "./table/Metadata.ts"
-import type { CodeWords } from "./table/Order.rules.ts"
-import { codeWordsOf } from "./table/Order.rules.ts"
-import type { SearchColumn } from "./table/Search.rules.ts"
-import { searchColumnsOf } from "./table/Search.rules.ts"
-import { Table, withDefinition } from "./table/Table.ts"
-import { layoutOf } from "./table/TableOpening.rules.ts"
 
 export { headingArrowWidth, inUom } from "./source/ItemTableSettings.data.ts"
 
