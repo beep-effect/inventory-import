@@ -23,9 +23,11 @@ import * as Headers from "effect/http/Headers"
 import type { HttpClientError } from "effect/http/HttpClientError"
 import * as HttpServer from "effect/http/HttpServer"
 
-import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { APIError } from "better-auth"
+
+import type { BetterAuthDriverApi, BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { BetterAuthApiError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
@@ -43,6 +45,7 @@ import {
 import { Account } from "@inventory/access-domain/People/values/Account.value"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
+import { withActingHeaders } from "@inventory/access-host/AccessTest"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
@@ -73,8 +76,28 @@ const failingD1 = Layer.sync(D1, () => {
   return D1.of({ run, batch })
 })
 
+const failingEndpoint = () =>
+  Effect.fail(BetterAuthApiError.fromAPIError(new APIError("INTERNAL_SERVER_ERROR", { message: down.message })))
+
+/** A Better Auth that cannot read the session's row or write organization memberships. */
+const unreadSessions = Layer.effect(
+  BetterAuth,
+  Effect.gen(function* () {
+    const fails = BetterAuthError.make({ operation: "Session", cause: down })
+    const handle: BetterAuthShape["handle"] = () => Effect.fail(fails)
+    const session: BetterAuthShape["session"] = () => Effect.fail(fails)
+    const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
+    const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+    const base = yield* BetterAuth.memoryApi
+    const addMember: BetterAuthDriverApi["addMember"] = failingEndpoint
+    const updateMemberRole: BetterAuthDriverApi["updateMemberRole"] = failingEndpoint
+    const api: BetterAuthShape["api"] = { ...base, addMember, updateMemberRole }
+    return BetterAuth.of({ handle, endpoint, session, api, publicOrigin })
+  })
+)
+
 const stores = Layer.mergeAll(PeopleStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(
-  Layer.provide(Layer.merge(failing, failingD1))
+  Layer.provide(Layer.mergeAll(failing, failingD1, unreadSessions))
 )
 
 const prairie = OrganizationId.make("org_prairie")
@@ -145,13 +168,15 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
             )
           ),
           refusal(
-            people.setRole(
-              SetRoleWrite.make({
-                member: dana,
-                role: "editor",
-                lines: [RoleLine.make({ from: "admin", audit: audit })]
-              })
-            )
+            people
+              .setRole(
+                SetRoleWrite.make({
+                  member: dana,
+                  role: "editor",
+                  lines: [RoleLine.make({ from: "admin", audit: audit })]
+                })
+              )
+              .pipe(withActingHeaders(new globalThis.Headers()))
           ),
           refusal(people.remove(RemovePersonWrite.make({ member: dana, audit })))
         ],
@@ -161,20 +186,6 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
     })
   )
 })
-
-/** A Better Auth that cannot read the session's row. */
-const unreadSessions = Layer.effect(
-  BetterAuth,
-  Effect.gen(function* () {
-    const fails = BetterAuthError.make({ operation: "Session", cause: down })
-    const handle: BetterAuthShape["handle"] = () => Effect.fail(fails)
-    const session: BetterAuthShape["session"] = () => Effect.fail(fails)
-    const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
-    const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
-    const api: BetterAuthShape["api"] = yield* BetterAuth.memoryApi
-    return BetterAuth.of({ handle, endpoint, session, api, publicOrigin })
-  })
-)
 
 /** One endpoint behind `Identity`, as every `/api/v1` endpoint is. */
 class ProbeApi extends HttpApi.make("probe").add(

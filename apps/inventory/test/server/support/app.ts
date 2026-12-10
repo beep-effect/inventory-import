@@ -30,6 +30,7 @@ import * as DevTools from "effect/devtools/DevTools"
 import type * as HttpApiClient from "effect/http-api/HttpApiClient"
 import * as HttpApiMiddleware from "effect/http-api/HttpApiMiddleware"
 import type * as HttpApiTest from "effect/http-api/HttpApiTest"
+import * as Cookies from "effect/http/Cookies"
 import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientError from "effect/http/HttpClientError"
 import type * as HttpClientRequest from "effect/http/HttpClientRequest"
@@ -41,6 +42,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 
 import * as InMemoryPlatform from "@alchemy.run/domain/InMemory"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import type { D1 } from "@beep/d1/D1"
 import { D1Binding } from "@beep/d1/D1"
@@ -389,16 +391,18 @@ export const as =
 type StoreNeeds = ImportStore | D1 | D1Client.D1Client | SqlClient.SqlClient
 
 /** What the handlers are built with: the model service, a stand-in around the import store, and the app's models. */
-interface HandlersOptions<E, R, ME, MR> {
+interface HandlersOptions<E, R, ME, MR, AE, AR> {
   readonly ai: Layer.Layer<OpenRouter, E, R>
   /** The real import store, or a stand-in around it or built of its own on the test database. */
   readonly around: O.Option<Layer.Layer<ImportStore, never, StoreNeeds>>
   /** Where the app's models run: `ModelsInMemory` unless a test hosts them on a platform or stores of its own. */
   readonly models: Layer.Layer<Models, ME, MR>
+  /** Better Auth provided to access adapters and handlers. */
+  readonly auth: Layer.Layer<BetterAuth, AE, AR>
 }
 
 /** The handlers on a fresh test database, with the real services, the given model and the given models. */
-const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, ME, MR>) => {
+const handlersOn = <E, R, ME, MR, AE, AR>({ ai, around, auth, models }: HandlersOptions<E, R, ME, MR, AE, AR>) => {
   // The usage model in memory reads its session the way the header identity does: whoever `as` named last.
   const services = servicesWith({
     access: AccessLive,
@@ -416,7 +420,7 @@ const handlersOn = <E, R, ME, MR>({ ai, around, models }: HandlersOptions<E, R, 
         onSome: (around) => around.pipe(Layer.provideMerge(services))
       })
     ),
-    Layer.provide(SignedOutAuth),
+    Layer.provideMerge(auth),
     Layer.provideMerge(TestDatabase),
     Layer.provideMerge(HttpServer.layerServices),
     Layer.provide(settingsLayer(testSettings))
@@ -432,17 +436,28 @@ const noAi = OpenRouterTest.off("NoKey", ModelId.make(testSettings.AI_MODEL))
  * `*.slow.test.ts`.
  */
 export const testAppWith = <E, R>(ai: Layer.Layer<OpenRouter, E, R>) =>
-  handlersOn({ ai, around: O.none(), models: ModelsInMemory })
+  handlersOn({ ai, around: O.none(), auth: SignedOutAuth, models: ModelsInMemory })
 
 /** The typed-client app with no AI key: the state the app must be complete in. */
 export const TypedApp = testAppWith(noAi)
+
+/**
+ * The typed-client app backed by real Better Auth (`TestAuth`) on the shared test database so session-scoped access
+ * writes (`people.setRole`) run against real signed-in sessions. Slow: name the file `*.slow.test.ts`.
+ */
+export const SignedInTypedApp = handlersOn({
+  ai: noAi,
+  around: O.none(),
+  auth: TestAuth(authStart),
+  models: ModelsInMemory
+})
 
 /**
  * `TypedApp` with the app's models on a platform or stores a test gives: a memory host whose deliveries the test
  * holds (`heldDeliveries`), or a store that fails when the test says. Slow: name the file `*.slow.test.ts`.
  */
 export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
-  handlersOn({ ai: noAi, around: O.none(), models })
+  handlersOn({ ai: noAi, around: O.none(), auth: SignedOutAuth, models })
 
 /** `testAppOn` with a model `ai` stands for: a feature that asks one, over models a test gives. Slow, as `testAppOn`. */
 export const testAppWithOn = <E, R, ME, MR>({
@@ -451,7 +466,7 @@ export const testAppWithOn = <E, R, ME, MR>({
 }: {
   readonly ai: Layer.Layer<OpenRouter, E, R>
   readonly models: Layer.Layer<Models, ME, MR>
-}) => handlersOn({ ai, around: O.none(), models })
+}) => handlersOn({ ai, around: O.none(), auth: SignedOutAuth, models })
 
 /**
  * `TypedApp` with a stand-in around the real import store, or a store of its own built on the test database (the real
@@ -460,7 +475,7 @@ export const testAppWithOn = <E, R, ME, MR>({
  * `*.slow.test.ts`.
  */
 export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds>) =>
-  handlersOn({ ai: noAi, around: O.some(around), models: ModelsInMemory })
+  handlersOn({ ai: noAi, around: O.some(around), auth: SignedOutAuth, models: ModelsInMemory })
 
 /**
  * The app's models on the fixture's D1 and clock, with two of their projections' writes behind gates the test shuts
@@ -825,3 +840,27 @@ export const browser = (address: string) => {
       })
   }
 }
+
+/** Signs in a seeded test account over `BetterAuth.handle` and returns request headers carrying its session cookie. */
+export const signInHeaders = Effect.fn("test.signInHeaders")(function* (
+  email: string
+): Effect.fn.Return<Headers, never, BetterAuth> {
+  const auth = yield* BetterAuth
+  const body = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect({ email, password: testAccountPassword }))
+  const response = yield* Effect.orDie(
+    auth.handle(
+      new Request("http://localhost/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost" },
+        body
+      })
+    )
+  )
+  if (response.status !== 200) {
+    return yield* Effect.die(
+      Invariant.make({ message: `signInHeaders: expected status 200, received ${response.status}` })
+    )
+  }
+  const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))
+  return new Headers({ cookie, origin: "http://localhost" })
+})

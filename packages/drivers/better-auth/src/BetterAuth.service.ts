@@ -47,6 +47,7 @@ import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import type { Auth, InferAPI } from "better-auth"
 import { organization } from "better-auth/plugins/organization"
+import { defaultRoles } from "better-auth/plugins/organization/access"
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
@@ -489,7 +490,9 @@ export const oauthConsentStands: {
   })
 )
 
-const makeMemoryOrg = () => organization({ teams: { enabled: true }, dynamicAccessControl: { enabled: true } })
+const memoryRoles: Readonly<Record<string, (typeof defaultRoles)[keyof typeof defaultRoles]>> = defaultRoles
+const makeMemoryOrg = () =>
+  organization({ roles: memoryRoles, teams: { enabled: true }, dynamicAccessControl: { enabled: true } })
 type CoreAuthApi = BetterAuthApi<LayerAuth["api"]>
 type OrganizationPluginApi = BetterAuthApi<InferAPI<ReturnType<typeof makeMemoryOrg>["endpoints"]>>
 type ApiKeyPluginApi = BetterAuthApi<InferAPI<ReturnType<typeof apiKey>["endpoints"]>>

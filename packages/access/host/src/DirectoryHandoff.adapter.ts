@@ -5,15 +5,17 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
-import type * as SecureRandom from "effect/crypto/SecureRandom"
+import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type {
   SCIMIdentityResolution,
@@ -32,21 +34,23 @@ import type { Pool } from "pg"
 import { hook } from "@beep/better-auth/Hooks"
 import { D1Binding } from "@beep/d1/D1"
 
-import { ChangeRole } from "@inventory/access-contract/People/People.payload"
-import type { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
+import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/People.rejection"
 import { accessHandlers } from "@inventory/access-domain/Access.handlers"
+import { lastAdminSentence, personNotFoundSentence } from "@inventory/access-domain/People/LastAdmin.rules"
 import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
 import type { MemberDirectoryShape } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
-import { CurrentActor } from "@inventory/kernel/Actor"
+import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName } from "@inventory/kernel/Text"
 
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { PluginStores } from "./AuthComposition.config.ts"
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * The operator-approved link, its desired role and the last revision applied to D1.
@@ -354,9 +358,89 @@ const closeMembership = Effect.fn("Access.closeMembership")(function* (input: {
   yield* accessHandlers.removePerson(member).pipe(Effect.provideService(CurrentActor, input.actor))
 })
 
+class DirectoryTargetName extends S.Opaque<DirectoryTargetName, { readonly brand: unique symbol }>()(
+  S.Struct({
+    name: DisplayName.pipe(S.annotateKey({ description: "The member's stored display name" }))
+  }).pipe(
+    $I.annotate("DirectoryTargetName", { description: "A current member's display name read by directory handoff" })
+  )
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
+
+/**
+ * Grant `"viewer"` through a named directory-actor write on D1 alongside `relinkRemoved`. The SCIM directory actor
+ * (`mem_directory`) has `userId IS NULL` and no Better Auth session, while the split-store trial also keeps `member`
+ * on D1.
+ * decision: 2026-12-10-directory-handoff-role-grant-stays-ours
+ */
+const grantDirectoryViewer = Effect.fn("Access.grantDirectoryViewer")(function* (input: {
+  readonly organizationId: string
+  readonly memberId: string
+  readonly actor: Member
+}): Effect.fn.Return<void, StorageUnavailable | PersonNotFound | LastAdmin, D1Binding | SecureRandom.SecureRandom> {
+  const source = yield* D1Binding
+  const random = yield* SecureRandom.SecureRandom
+  const id = yield* random.uuidV4()
+  const now = yield* DateTime.now
+  const createdAt = DateTime.formatIso(now)
+  const anotherLinkedAdmin = `EXISTS (
+    SELECT 1 FROM member other
+    WHERE other.organizationId = ? AND other.role = 'admin'
+      AND other.id != ? AND other.userId IS NOT NULL AND other.removedAt IS NULL
+  )`
+  const writeFailed = () => StorageUnavailable.make({ during: "Write" })
+  const results = yield* Effect.tryPromise({
+    try: () =>
+      source.batch([
+        source
+          .prepare(
+            `INSERT INTO activity (id, organizationId, actorId, actorName, action, detail, operator, createdAt, fact)
+             SELECT ?, ?, ?, ?, 'RoleChanged', '', NULL, ?,
+               json_object('_tag', 'RoleChanged', 'name', member.name, 'from', member.role, 'to', 'viewer')
+             FROM member
+             WHERE organizationId = ? AND id = ? AND removedAt IS NULL AND role != 'viewer'
+               AND (role != 'admin' OR ${anotherLinkedAdmin})`
+          )
+          .bind(
+            id,
+            input.organizationId,
+            input.actor.id,
+            input.actor.name,
+            createdAt,
+            input.organizationId,
+            input.memberId,
+            input.organizationId,
+            input.memberId
+          ),
+        source
+          .prepare(
+            `UPDATE member SET role = 'viewer'
+             WHERE organizationId = ? AND id = ? AND removedAt IS NULL
+               AND (role != 'admin' OR ${anotherLinkedAdmin})
+             RETURNING id`
+          )
+          .bind(input.organizationId, input.memberId, input.organizationId, input.memberId),
+        source
+          .prepare(`SELECT name FROM member WHERE organizationId = ? AND id = ? AND removedAt IS NULL`)
+          .bind(input.organizationId, input.memberId)
+      ]),
+    catch: writeFailed
+  })
+  const updated = A.get(results, 1)
+  if (O.exists(updated, (read) => A.isReadonlyArrayNonEmpty(read.results))) return
+  const existingRow = O.flatMap(A.get(results, 2), (read) => A.head(read.results))
+  const target = O.flatMap(existingRow, DirectoryTargetName.decodeUnknownOption)
+  if (O.isNone(target)) return yield* PersonNotFound.make({ reason: personNotFoundSentence })
+  return yield* LastAdmin.make({
+    reason: lastAdminSentence({ person: target.value.name, organization: input.actor.organizationName })
+  })
+})
+
 /**
  * A directory that marks the person active again links the same membership. The viewer grant, when the directory
- * still asserts it, is the ordinary role change. No grant leaves the stored role and withholds access until one arrives.
+ * still asserts it, runs as a named directory-actor write keeping the last-admin guard and `RoleChanged` activity line.
+ * No grant leaves the stored role and withholds access until one arrives.
  */
 const openMembership = Effect.fn("Access.openMembership")(function* (input: {
   readonly row: Link
@@ -365,16 +449,18 @@ const openMembership = Effect.fn("Access.openMembership")(function* (input: {
 }): Effect.fn.Return<
   void,
   APIError | StorageUnavailable | Forbidden | PersonNotFound | LastAdmin,
-  D1Binding | PeopleStore | SecureRandom.SecureRandom
+  D1Binding | SecureRandom.SecureRandom
 > {
   if (input.removed) yield* relinkRemoved(input.row)
   const desiredRole = O.fromNullOr(input.row.desiredRole)
   if (O.isNone(desiredRole)) return
   if (desiredRole.value !== "viewer") return yield* Effect.fail(notBound())
-  const member = MemberId.make(input.row.memberId)
-  yield* accessHandlers
-    .changeRole({ member, command: ChangeRole.make({ role: "viewer" }) })
-    .pipe(Effect.provideService(CurrentActor, input.actor))
+  yield* requireRole("admin").pipe(Effect.provideService(CurrentActor, input.actor))
+  yield* grantDirectoryViewer({
+    organizationId: input.row.organizationId,
+    memberId: input.row.memberId,
+    actor: input.actor
+  })
 })
 
 /**
