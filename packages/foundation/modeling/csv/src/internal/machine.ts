@@ -566,7 +566,6 @@ class Run {
     else this.checkField()
   }
 
-  /** Finishes the current record's last field and emits the record with how it ended. */
   /** Remembers the first line ending and reports a later mixed terminator once. */
   private readonly rememberEnd = (input: { readonly end: CsvRecordEnd; readonly span: CsvTextSpan }): void => {
     const { end, span } = input
@@ -634,6 +633,7 @@ class Run {
     if (!Mode.is.FieldStart(this.mode.current) || this.cells.length === 0 || this.content.current) this.endField()
   }
 
+  /** Finishes the current record's last field and emits the record with how it ended. */
   endRecord(end: CsvRecordEnd): void {
     this.finishLastField()
     if (this.stopped.current) return
