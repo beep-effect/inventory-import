@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c84ef7538818a87671eecdaeb59ad8a980c3c9ca9abc6051efad2caa60045332",
+  "review_key": "similar-code:review:v1:4a9ea354d372e51de8cf8cff80948ca1d6952bb5fe7a1784e242d37f3abfae79",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SwitchThumb (switch.tsx) renders <SwitchThumbPart> with \"pointer-events-none block rounded-full bg-background ring-0 transition-transform ...\"; SliderThumb (slider.tsx) renders <SliderThumbPart> with \"block size-4 shrink-0 rounded-full border border-primary ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

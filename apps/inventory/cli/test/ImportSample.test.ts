@@ -13,8 +13,7 @@ import * as Result from "effect/Result"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
-import type { AppShape, ToolRun } from "../src/App.service.ts"
-import { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
+import { CommandFailed } from "../src/Cli.errors.ts"
 import type { Seen } from "../src/commands/Journey/ImportSample.rules.ts"
 import {
   countOf,
@@ -25,7 +24,7 @@ import {
 } from "../src/commands/Journey/ImportSample.rules.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
-import { built, cliOf, ranIn } from "./support/folder.ts"
+import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
 /** What the journey reads on the messy sample against a fresh Dev stack. */
 const seen: Seen = {
@@ -80,16 +79,6 @@ describe("how import-sample judges the import", () => {
 })
 
 const journey = cliOf(journeyCommand)
-
-/** Every tool the journey would start, refused: this case must stop before any is asked. */
-const noTools = (_root: string): Effect.Effect<Partial<AppShape>> => {
-  const asked = (tool: ToolRun) =>
-    Effect.fail(ToolUnstarted.make({ tool: tool.command, reason: "a case here starts no tool" }))
-  const attach: AppShape["attach"] = asked
-  const capture: AppShape["capture"] = asked
-  const running: AppShape["running"] = asked
-  return Effect.succeed({ attach, capture, running })
-}
 
 describe("import-sample, run through its command line", () => {
   it.effect(

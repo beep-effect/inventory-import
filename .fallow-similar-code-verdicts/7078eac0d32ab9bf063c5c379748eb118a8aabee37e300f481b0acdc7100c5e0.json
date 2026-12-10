@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7078eac0d32ab9bf063c5c379748eb118a8aabee37e300f481b0acdc7100c5e0",
+  "review_key": "similar-code:review:v1:545075493b81be28830ffbc9274519f23af4b7648ce222326a621fcf7dc6a923",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "processExitsCode writtenMembers collects the member expressions an assignment target writes. patternNames collects the identifier names a binding pattern declares. Written members against bound names."
+}

@@ -16,8 +16,8 @@ export default defineConfig({
     compatibilityDate: "2026-11-01",
     compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
     entrypoint: "./src/server/worker.main.ts",
-    // The Worker answers /api/*. Everything else is the built React app.
-    assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*"] },
+    // The Worker answers /api/*, /.well-known/*, and /mcp. Everything else is the built React app.
+    assets: { notFoundHandling: "single-page-application", runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp"] },
     env: {
       // Local dev and the tests ignore this id. Wrangler's configuration file names the same database for
       // `wrangler d1`.

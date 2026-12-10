@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0da1c80d7661ac82363d7c4622620c51be870687139571acfc0753c85a58c2d5",
+  "review_key": "similar-code:review:v1:4008f17e6a36f149f3b913a0f1f0eaeaee78cd1f070d24410d8fbdbc00ae7398",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FacetedLoading (faceted.tsx) renders <SelectStatusPart> with \"py-6 text-center text-sm text-muted-foreground\"; SelectStatus (select.tsx) renders <SelectStatusPart> with \"px-2 py-1.5 text-xs text-muted-foreground empty:hidden\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

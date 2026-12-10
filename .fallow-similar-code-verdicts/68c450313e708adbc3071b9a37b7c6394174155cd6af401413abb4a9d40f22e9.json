@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:68c450313e708adbc3071b9a37b7c6394174155cd6af401413abb4a9d40f22e9",
+  "review_key": "similar-code:review:v1:471969c46ece72cbdbc4ba467945df8b9acb6efd13826965ea9655aa2640ffbb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "tryCode keyedChildren and fixReads edgesOf both listed a node's child nodes with the field each stands in, its parent left out, in the same order. edgesOf now maps keyedChildren's pairs to its edges instead of walking the node's entries itself."
+}

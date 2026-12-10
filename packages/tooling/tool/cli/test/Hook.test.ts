@@ -287,8 +287,10 @@ layer(NodeServices.layer)("the project's settings", (it) => {
       const commands = A.flatMap(settings.hooks.PostToolUse, (entry) => A.map(entry.hooks, (hook) => hook.command))
       const cli =
         'PATH="$HOME/.local/share/mise/shims:$PATH" bun "$CLAUDE_PROJECT_DIR"/packages/tooling/tool/cli/src/bin.main.ts'
-      expect(A.filter(commands, Str.startsWith(`${cli} hook `))).toEqual([
-        `${cli} hook edit`,
+      const edit =
+        'if [ -n "$GROK_HOOK_EVENT" ]; then exit 0; fi; PATH="$HOME/.local/share/mise/shims:$PATH" BEEP_EDIT_HARNESS=claude-code bun "$CLAUDE_PROJECT_DIR"/packages/tooling/tool/cli/src/bin.main.ts hook edit'
+      expect(A.filter(commands, Str.includes("bin.main.ts hook "))).toEqual([
+        edit,
         `${cli} hook schema-idiom`,
         `${cli} hook redact`
       ])

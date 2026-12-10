@@ -125,7 +125,11 @@ export const installReadGuard = Effect.fn("Map.installReadGuard")(function* (inp
 }): Effect.fn.Return<void, string> {
   const { context, target, onRefusal } = input
   const judge = yield* makeReadJudge(target)
-  // The sockets first, then the browser-wide hold, which installs only on a browser with no page or worker yet.
-  yield* installSocketGuard({ context, onRefusal })
-  yield* interceptBrowser({ owner: context, judge, onRefusal })
+  // Hold the browser's requests first, install the socket guard while offline before any page opens, then go online.
+  yield* interceptBrowser({
+    owner: context,
+    judge,
+    onRefusal,
+    beforeOnline: installSocketGuard({ context, onRefusal })
+  })
 })

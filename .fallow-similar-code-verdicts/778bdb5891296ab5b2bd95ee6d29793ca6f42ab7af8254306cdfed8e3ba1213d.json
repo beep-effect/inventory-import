@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:778bdb5891296ab5b2bd95ee6d29793ca6f42ab7af8254306cdfed8e3ba1213d",
+  "review_key": "similar-code:review:v1:4773c0bb1f5d8d5e9a533d8922ac5a03318c1909becb9441e495fe61240169a0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderSort renders the Asc and Desc items, each ticked while the column sorts that way. DataTableColumnHeaderEntries places it among the menu's other entries. One renders the other."
+}

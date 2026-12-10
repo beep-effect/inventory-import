@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:129659d2b6eec088b1588696ff40fb03eb07cf94d920d9466da71492ad31f190",
+  "review_key": "similar-code:review:v1:47eeef708ea2f3bb7e01a24e508c63da4f80a1bdc55da35033782226266f182d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PageHeader (PageHeader.component.tsx) is the wrapping flex row with page gutters; PageHeaderContent is the min-w-0 flex-1 basis-60 column that holds the title and its line. Different slots and layout of one compound."
+}

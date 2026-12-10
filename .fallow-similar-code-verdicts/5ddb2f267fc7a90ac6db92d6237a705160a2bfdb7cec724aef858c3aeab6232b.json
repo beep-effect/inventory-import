@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5ddb2f267fc7a90ac6db92d6237a705160a2bfdb7cec724aef858c3aeab6232b",
+  "review_key": "similar-code:review:v1:9d848cbec683d68552cdc49dbd729b7617a45e4e9c703cc625f07c5881044910",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importTakeBack inForce selects batches not taken back; importRemoving removable checks draft status, no items and no replacement in force."
+}

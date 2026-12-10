@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05b714006cc2d416600438f919d8afe854a9c7b86c90570a5521ddf1a628ca35",
+  "review_key": "similar-code:review:v1:1511b1775ac24dddf5c01cdc4654ad0fb9b2d81ad1dff259219ba87591537835",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AvatarGroupCount (avatar.tsx) renders `avatar-group-count` as <div> with \"relative flex size-8 shrink-0\"; AvatarGroup (avatar.tsx) renders `avatar-group` as <div> with \"group/avatar-group flex -space-x-2 *:data-[slot=avatar]:ring-2\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

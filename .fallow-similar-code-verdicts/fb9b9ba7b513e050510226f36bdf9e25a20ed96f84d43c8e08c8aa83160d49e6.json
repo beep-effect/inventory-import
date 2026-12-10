@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fb9b9ba7b513e050510226f36bdf9e25a20ed96f84d43c8e08c8aa83160d49e6",
+  "review_key": "similar-code:review:v1:366dca052341041190c5dbe7afcc90e90ff99adf2cd3a5a11103648281394dc6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ui PageHeader.test drawOnAPhone stubs a 390px window around the render and restores 1440px; review ReviewFilters.test draw renders inside a ReaderScope with no window stub."
+}

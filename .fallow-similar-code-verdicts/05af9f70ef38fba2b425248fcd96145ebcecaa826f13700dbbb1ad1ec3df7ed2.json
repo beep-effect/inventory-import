@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05af9f70ef38fba2b425248fcd96145ebcecaa826f13700dbbb1ad1ec3df7ed2",
+  "review_key": "similar-code:review:v1:0ef8f71aded9f7c701bca96818e3a0c9372e48c4a9c044f5c30ff45984797682",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

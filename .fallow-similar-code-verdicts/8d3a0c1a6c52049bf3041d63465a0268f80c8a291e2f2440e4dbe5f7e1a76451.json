@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d3a0c1a6c52049bf3041d63465a0268f80c8a291e2f2440e4dbe5f7e1a76451",
+  "review_key": "similar-code:review:v1:574c2f132eac81b3167d1841fa034ccbe01fc30568855af6ebba8dbd1d6722a8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog-web importRefusalFor words only DraftMoved, ImportNotFound and StillWriting as a titled refusal; client SayError reasonOf words any access reason or missing-import reason as a sentence."
+}

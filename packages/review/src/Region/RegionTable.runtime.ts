@@ -29,7 +29,7 @@ import { entries as entriesOf, nextKind, sections as sectionsOf } from "../Draft
 import { ReviewText } from "../Draft/ReviewText.rules.ts"
 import { Action } from "../Draft/values/Action.value.ts"
 import { Entry } from "../Draft/values/Entry.value.ts"
-import type { HistoryBinding } from "../Draft/values/ReviewHistory.value.ts"
+import type { HistoryBinding, ReviewHistory } from "../Draft/values/ReviewHistory.value.ts"
 import { RowView } from "../Draft/values/RowView.value.ts"
 import { Step } from "../Draft/values/Step.value.ts"
 import { AtomContext } from "./AtomContext.rules.ts"
@@ -513,7 +513,9 @@ export const makeRegionTable: {
 
   /**
    * A step that settled several rows at once can be taken back from where the eye is: a toast with Undo. It takes
-   * back that step only, and only while it is still the last one.
+   * back that step only, and only while it is still the last one. The same undo as the toolbar: a press before the
+   * caller's history has recorded the step waits until that step is the last one, and a press once a newer step is
+   * in force does nothing.
    */
   const offerUndo = (press: {
     readonly outcome: Outcome
@@ -529,16 +531,74 @@ export const makeRegionTable: {
     const lastStep = A.last(press.outcome.state.undo)
     if (O.isNone(recorded) ? O.isNone(lastStep) : O.isNone(actStep)) return
     const say = registry.get(input.reader).words.say(regionControls)
+    const named = (step: { readonly step: string }): boolean => O.contains(actStep, step.step)
+    const isHead = (undo: ReadonlyArray<{ readonly step: string }>): boolean => O.exists(A.head(undo), named)
+    const onEitherStack = (stacks: ReviewHistory): boolean => A.some(stacks.undo, named) || A.some(stacks.redo, named)
+    const undoNow = (): void => {
+      run(Action.cases.Undo.make({}), O.none())
+    }
+    // No recorded history: this step is the last local one, or the press is dropped.
+    const undoLocal = (): void => {
+      const isLast = O.exists(A.last(registry.get(region.input.decisions).undo), (step) =>
+        O.exists(lastStep, (last) => last === step)
+      )
+      if (isLast) undoNow()
+    }
+    let waiting = false
+    // The step is still being saved. The toolbar's undo, once this step is the last one.
+    const waitUntilHead = (binding: HistoryBinding): void => {
+      waiting = true
+      let stopStacks = (): void => undefined
+      let stopPresent = (): void => undefined
+      const stop = (): void => {
+        const endStacks = stopStacks
+        const endPresent = stopPresent
+        stopStacks = () => undefined
+        stopPresent = () => undefined
+        endStacks()
+        endPresent()
+      }
+      stopStacks = registry.subscribe(
+        binding.stacks,
+        (next) => {
+          if (!onPage()) {
+            stop()
+            return
+          }
+          if (isHead(next.undo)) {
+            stop()
+            undoNow()
+            return
+          }
+          if (onEitherStack(next)) stop()
+        },
+        { immediate: false }
+      )
+      stopPresent = registry.subscribe(
+        region.present,
+        (here) => {
+          if (!here) stop()
+        },
+        { immediate: false }
+      )
+    }
     const shown = toast(announcement, {
       action: {
         label: say(RegionControl.cases.Undo.make({})),
         onAction: () => {
-          const isLast = O.isNone(recorded)
-            ? O.exists(A.last(registry.get(region.input.decisions).undo), (step) =>
-                O.exists(lastStep, (last) => last === step)
-              )
-            : O.exists(A.head(registry.get(recorded.value.stacks).undo), (step) => O.contains(actStep, step.step))
-          if (isLast) run(Action.cases.Undo.make({}), O.none())
+          if (!onPage()) return
+          if (O.isNone(recorded)) {
+            undoLocal()
+            return
+          }
+          const stacks = registry.get(recorded.value.stacks)
+          if (isHead(stacks.undo)) {
+            undoNow()
+            return
+          }
+          // On a stack already: a newer decision is in force. A step still saving is on neither stack.
+          if (waiting || onEitherStack(stacks)) return
+          waitUntilHead(recorded.value)
         }
       }
     })

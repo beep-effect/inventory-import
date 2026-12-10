@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a26949279d09af4454d7fde08acf7274e0848e8789632f8b78ffaeb3248a16d0",
+  "review_key": "similar-code:review:v1:9e03bc0b3b24fe4b96dd495741226adea369ffe84eec54566c88adda43b3af31",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "ItemRows.projection writeOf folds a stored ItemEvent into an ItemRowWrite; HeldItems.slow.test itemOf is a test fixture of dual builders that fabricate ItemRowWrites with fixed members and versions. Production fold vs test data, alike only in the cases they make."
+}

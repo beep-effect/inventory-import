@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:708b2b7943983c9bb1845c99154dd654f7b875baa33b68bde62f70718f82ca62",
+  "review_key": "similar-code:review:v1:3b008c5f9b24de9bfc9f645a1a073812754d12f64679d3099bc6a9a2de7aae1d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relabelBlank constructs a relabeled BlankNode directly; relabelSubject guards a Subject union and calls relabelBlank only when the term is a BlankNode."
+}

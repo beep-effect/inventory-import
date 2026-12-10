@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f41430ae1119fd5ae76c54ccecd9e1a002c78db3375a72dd610d62efa5a9d419",
+  "review_key": "similar-code:review:v1:1a5bf60f8ae6663ed30172df56737df48b82ca9f9d8a577bf302118c8c90b702",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\"; FieldTitle (field.tsx) renders `field-label` as <div> with \"flex w-fit items-center gap-2 text-sm leading-snug font-medium\". The same Title part in two vendored components with different classes, kept as shadcn ships them."
+}

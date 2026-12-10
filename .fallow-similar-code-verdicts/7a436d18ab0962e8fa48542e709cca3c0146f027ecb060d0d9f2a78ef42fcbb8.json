@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a436d18ab0962e8fa48542e709cca3c0146f027ecb060d0d9f2a78ef42fcbb8",
+  "review_key": "similar-code:review:v1:987cdf4945cba1b22197429293cbf6c90aa82a836c0d59ce38f6d78621b69204",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "loadNodePath lazily loads node:path; loadNodeUrl lazily loads node:url, the same cache-on-first-use loader for a different builtin. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

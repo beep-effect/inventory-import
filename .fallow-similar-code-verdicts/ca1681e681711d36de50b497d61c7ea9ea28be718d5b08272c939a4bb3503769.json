@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ca1681e681711d36de50b497d61c7ea9ea28be718d5b08272c939a4bb3503769",
+  "review_key": "similar-code:review:v1:0c30fce0525a00194e01effb90f38d57c67bfecb88422bcd75aa0f45000bf828",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pinsOf lists pinned columns with their side; hiddenOf lists hidden columns. Different fields."
+}

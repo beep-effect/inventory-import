@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:25d12ecea2f93f4cf235dab556d83a3b130d6035c35dde207f2ab220da21726a",
+  "review_key": "similar-code:review:v1:34d348d1f7f19bb22d3d389b88c3d6c364080b6d546b98f64b28467a9c6e66d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "send fetches from the page and reports only \"sent\" with the status or \"blocked\". sendReading waits for the response body and returns its status and text. One reads the body, the other does not."
+}

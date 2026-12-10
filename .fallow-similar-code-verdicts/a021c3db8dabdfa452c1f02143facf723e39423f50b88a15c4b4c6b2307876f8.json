@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a021c3db8dabdfa452c1f02143facf723e39423f50b88a15c4b4c6b2307876f8",
+  "review_key": "similar-code:review:v1:c9814ef31e8cdf2c765ac7878d62c641602595a2c1d18621148a5eec794e873e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "failuresCode stringDies finds Effect.die called with a string. shapesCode plainHelpersNotDual finds plain helpers of two values not written dual. Only the scan shape is shared."
+}

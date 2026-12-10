@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9cb44699f2a16e1a0658bb2f42686f399459f8352af5565af96844f3e13bfac",
+  "review_key": "similar-code:review:v1:1597eac497a1789f07d88b5cba16aae14150e9c318433e615dd33f87b90d8716",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nextSteps tells a person what remains after package creation; filesOf supplies the actual scaffold files."
+}

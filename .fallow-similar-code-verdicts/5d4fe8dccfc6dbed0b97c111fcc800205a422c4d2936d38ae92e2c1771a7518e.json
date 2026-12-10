@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d4fe8dccfc6dbed0b97c111fcc800205a422c4d2936d38ae92e2c1771a7518e",
+  "review_key": "similar-code:review:v1:a611ee62d4f1bcdd05fcc53d605700878091c2d367b68d63a40a64cdc2e78353",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode ownDeclaration gives a statement's declaration, unwrapping an export. processExitsCode lexicalDeclarations also unwraps type wrappers and keeps only block-scoped declarations. Any declaration against lexical ones."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3a59c67db498a388f6db9e7d23e004ccccb566b21a435b1f23470fa8f33e8600",
+  "review_key": "similar-code:review:v1:d36448d284900b545cf51bd9b521d57be708bb76a84677ee71307a99420f26bc",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "dirOf in importPathsCode takes the folder part of a path; fromRoot in DocSource.rules strips a root prefix from a path. Only the slice-a-string shape is alike."
+}

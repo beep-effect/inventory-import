@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d40a10cbe158aceb3986a060c676d6d2a381ba62d8fd18a9bbe643179335bf12",
+  "review_key": "similar-code:review:v1:56e005930fe199a99fa47c9ac2d38ff54cf7a76a6aa7ba744d892f59296dc110",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageHeader (message.tsx) renders `message-header` as <div> with \"flex max-w-full min-w-0 items-center\"; DialogHeader (dialog.tsx) renders `dialog-header` as <div> with \"flex flex-col gap-2 text-center\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

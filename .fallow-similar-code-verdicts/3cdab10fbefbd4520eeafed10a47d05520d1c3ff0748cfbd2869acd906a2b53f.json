@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3cdab10fbefbd4520eeafed10a47d05520d1c3ff0748cfbd2869acd906a2b53f",
+  "review_key": "similar-code:review:v1:7215d5aae997a4ad969e943104b4ccbc6e3f6eef315a60e387b2c535c70965c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode folderBreaks reports internal folders a pattern export key can reach without a null deny key, while keyBreaks reports missing exports, exported internal paths and index keys; different package.json rules."
+}

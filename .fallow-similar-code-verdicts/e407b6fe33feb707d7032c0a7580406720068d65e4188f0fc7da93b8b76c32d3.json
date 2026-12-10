@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e407b6fe33feb707d7032c0a7580406720068d65e4188f0fc7da93b8b76c32d3",
+  "review_key": "similar-code:review:v1:42cbb5ba1f42a66c26b832283eb6229cdedb51ee95fecb193a295311b0b3c886",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "loopLawsCode thunkedGenerators reports arrow functions passed to it/test that return a generator, while handNarrowings reports assertTrue/expect(...).toBe(boolean) checks of a guard; two test laws sharing nodesIn and callOf."
+}

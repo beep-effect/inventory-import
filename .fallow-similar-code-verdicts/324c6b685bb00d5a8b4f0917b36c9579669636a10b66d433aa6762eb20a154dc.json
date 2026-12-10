@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:324c6b685bb00d5a8b4f0917b36c9579669636a10b66d433aa6762eb20a154dc",
+  "review_key": "similar-code:review:v1:d1cb6d99a0873aef22941cd9bedc5ca4cc86b4982b2f17e615e2aae689967080",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PaginationEllipsis (pagination.tsx) renders `pagination-ellipsis` as <span> with \"flex size-9 items-center justify-center\"; BreadcrumbEllipsis (breadcrumb.tsx) renders `breadcrumb-ellipsis` as <span> with \"flex size-9 items-center justify-center\". The same Ellipsis part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

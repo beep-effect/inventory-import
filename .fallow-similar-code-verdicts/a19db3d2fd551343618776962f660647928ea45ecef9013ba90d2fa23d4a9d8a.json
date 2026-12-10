@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a19db3d2fd551343618776962f660647928ea45ecef9013ba90d2fa23d4a9d8a",
+  "review_key": "similar-code:review:v1:84dd757343a9b99cde9abb2cf071f96562d26a757387ae93928e22aef47dd52c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AttachmentDescription and AttachmentContent are two parts of attachment.tsx: AttachmentDescription renders <span> (slot `attachment-description`) with \"mt-0.5 block min-w-0 truncate text-xs text-muted-foreground ...\"; AttachmentContent renders <div> (slot `attachment-content`) with \"max-w-full min-w-0 flex-1 leading-tight group-data-[orientation=vertical]/attachment:px-1\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:18a24ec0b0714d0b55efb1769b9b3d8f9a6c46dfb0330891b0156f6934fb49c7",
+  "review_key": "similar-code:review:v1:df2990f870e67374f43f6178236929a4b2b78389a3a88f4628a3280002fddd7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "logging builds ModelLogging from settings; loggingOn builds modelAuth over ModelLogging at a given level. Different layers under test."
+}

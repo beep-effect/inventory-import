@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:76f2ce2964f6d66128be4ded318450cdd9391eefa06e9b3247d19e1b35f2c8bf",
+  "review_key": "similar-code:review:v1:a9abe61ae0272e452b40b9ef1b2ac94cf84bda40bd224697bb2432659cb0c98c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review HeldCsv heldCsv stringifies held lines as CSV; DraftWords heldLines builds those lines. One calls the other."
+}

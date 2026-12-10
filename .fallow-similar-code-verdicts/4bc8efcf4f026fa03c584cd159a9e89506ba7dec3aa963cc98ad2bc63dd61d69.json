@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4bc8efcf4f026fa03c584cd159a9e89506ba7dec3aa963cc98ad2bc63dd61d69",
+  "review_key": "similar-code:review:v1:bc6eeeea1ef0e457f11fb668de219d9e9364444cd313b6580c5b9735a8c1c27f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogOverlay (alert-dialog.tsx) renders `alert-dialog-overlay` as <AlertDialogPrimitive.Overlay> with \"fixed inset-0 z-50 bg-black/50\"; DialogOverlay (dialog.tsx) renders `dialog-overlay` as <DialogPrimitive.Overlay> with \"fixed inset-0 z-50 bg-black/50\". The same Overlay wrapper over two different primitives (AlertDialogPrimitive.Overlay, DialogPrimitive.Overlay), kept as shadcn ships them."
+}

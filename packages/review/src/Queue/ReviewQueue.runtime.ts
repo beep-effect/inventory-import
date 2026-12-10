@@ -57,6 +57,23 @@ export const makeQueue = (region: Region): Queue => {
   const decisions = Atom.readable((get) =>
     queue({ views: get(region.views), split: get(split), blocked: FilterId.is.Cannot(get(region.filter)) })
   )
+  // A tab is another list. While the card is on screen, opening one starts at its first card. The plain list keeps
+  // how many rows it draws. The reset waits for the next change, so the first read leaves a card the person moved to.
+  const fromFirst = Atom.readable((get) => {
+    let current = get.once(region.filter)
+    get.subscribe(
+      region.filter,
+      (next) => {
+        if (next === current) return
+        current = next
+        const now = get.once(place)
+        if (now.at === 0) return
+        get.set(place, Place.make({ at: 0, shown: now.shown }))
+      },
+      { immediate: false }
+    )
+    return current
+  })
   return {
     place,
     decisions,
@@ -64,6 +81,7 @@ export const makeQueue = (region: Region): Queue => {
       HashMap.fromIterable(A.map(columns, (column) => [column.id, column.label] as const))
     ),
     card: Atom.readable((get): Card => {
+      get(fromFirst)
       const list = get(decisions)
       const lastIndex = Math.max(0, list.length - 1)
       const shown = A.get(list, Math.min(get(place).at, lastIndex))

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eddbf463533ff3fb37f0515189a5c0c6e23af8941576ffef88e0963bde48735a",
+  "review_key": "similar-code:review:v1:0b3cf2a74cc369c4b9f4eaa5aa32f281c11ce14a7838b1834bf865b1ea4cf2c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "grewFindingFields describes a file, its growth flag and an explanation. placeAtCase describes a single source location. These schemas encode different law findings."
+}

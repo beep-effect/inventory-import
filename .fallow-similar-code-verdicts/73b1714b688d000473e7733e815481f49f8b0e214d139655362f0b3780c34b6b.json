@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73b1714b688d000473e7733e815481f49f8b0e214d139655362f0b3780c34b6b",
+  "review_key": "similar-code:review:v1:060221fc13b98aa4c93880f006c7c943a6116db8f8e6beaa916b27f4cdaef27e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FacetedClear (faceted.tsx) renders <SelectClearPart> with \"relative mt-1 flex w-full cursor-default items-center ...\"; SelectClear (select.tsx) renders <SelectClearPart> with \"inline-flex size-4 shrink-0 items-center justify-center rounded-xs ...\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

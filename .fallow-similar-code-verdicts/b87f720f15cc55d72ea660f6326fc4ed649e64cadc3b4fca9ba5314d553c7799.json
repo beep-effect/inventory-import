@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b87f720f15cc55d72ea660f6326fc4ed649e64cadc3b4fca9ba5314d553c7799",
+  "review_key": "similar-code:review:v1:de4f0e21c71d78d37394fdcc93e952838dd2e69af4e1ede9773b3d77d7ec7f25",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerClose (drawer.tsx) renders `drawer-close` as <DrawerPrimitive.Close>; DialogClose (dialog.tsx) renders `dialog-close` as <DialogPrimitive.Close>. The same Close wrapper over two different primitives (DrawerPrimitive.Close, DialogPrimitive.Close), kept as shadcn ships them."
+}

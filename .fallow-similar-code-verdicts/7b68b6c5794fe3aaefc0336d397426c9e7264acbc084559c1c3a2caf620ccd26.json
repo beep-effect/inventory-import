@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b68b6c5794fe3aaefc0336d397426c9e7264acbc084559c1c3a2caf620ccd26",
+  "review_key": "similar-code:review:v1:7d90ba53110d00a2a1938c166b74c29f4f4358481940d14e99d68134aa2d244b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders `popover-trigger` as <PopoverPrimitive.Trigger>; TooltipTrigger (tooltip.tsx) renders `tooltip-trigger` as <TooltipPrimitive.Trigger>. The same Trigger wrapper over two different primitives (PopoverPrimitive.Trigger, TooltipPrimitive.Trigger), kept as shadcn ships them."
+}

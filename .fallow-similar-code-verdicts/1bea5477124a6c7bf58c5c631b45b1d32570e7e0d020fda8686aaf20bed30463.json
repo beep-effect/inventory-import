@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1bea5477124a6c7bf58c5c631b45b1d32570e7e0d020fda8686aaf20bed30463",
+  "review_key": "similar-code:review:v1:eabe77eb5b2588dd194224d798344fac83ac7ec7f356bf1c2a0f72e6fb51ec9d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67482d5dd83790d27a643dfc7534acd41565bea1d92133183b2a823d24c5bf28",
+  "review_key": "similar-code:review:v1:a089a9a70baf8d687f61472b41e15b7b5293fb0e5ea5789b040c264b24888eb1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "atomNamesCode isMemberOf matches `obj.prop` for a given set of identifier objects and one property, while orDieCode isOrDie matches only `Effect.<orDie member>` with the object unwrapped first; different objects and names."
+}

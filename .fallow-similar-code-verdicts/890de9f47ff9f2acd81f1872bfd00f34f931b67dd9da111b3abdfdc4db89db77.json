@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:890de9f47ff9f2acd81f1872bfd00f34f931b67dd9da111b3abdfdc4db89db77",
+  "review_key": "similar-code:review:v1:cfeaa9f398c7935bf95dfd9707abc8dc1da05c150df66f2f7d232cee7513a769",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RadioGroup (radio-group.tsx) renders `radio-group` as <RadioGroupPrimitive.Root> with \"grid gap-3\"; RadioGroupItem (radio-group.tsx) renders `radio-group-item` as <RadioGroupPrimitive.Item> with \"aspect-square size-4 shrink-0 rounded-full\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

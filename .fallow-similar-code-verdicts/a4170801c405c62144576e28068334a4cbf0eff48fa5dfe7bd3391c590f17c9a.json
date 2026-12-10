@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a4170801c405c62144576e28068334a4cbf0eff48fa5dfe7bd3391c590f17c9a",
+  "review_key": "similar-code:review:v1:f8a444cea062d5d76ea947a418e4b9a2dd78ccc4676bec0f7dc93cf2fe5874ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "cannotUndoSentence says a save over a value its column cannot hold, naming the column twice with the old value and that it cannot be undone. savedSentence says an ordinary save as the old value to the new. Two different sentences of the edit line, alike only in starting with the record and the column."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92fb0abdaf98b51ce8c63949bb6d771ea16c8185a7b7b9f69af93efc5ef5297d",
+  "review_key": "similar-code:review:v1:00c3257db5ed167b9875dae2907375a1633fef184bb75ec42fa3ebd357c91958",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsSchemaOperations reads every JS/TS file outside build, vendor and agent folders, while defaultsReads reads only .ts/.tsx under apps and packages src/test and scratchpad, excluding tooling and vendored UI; different scopes."
+}

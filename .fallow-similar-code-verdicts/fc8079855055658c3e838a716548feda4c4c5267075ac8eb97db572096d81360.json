@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fc8079855055658c3e838a716548feda4c4c5267075ac8eb97db572096d81360",
+  "review_key": "similar-code:review:v1:1f4e5f54cd009da9ded654e46898ec98d9211f62d8ac51960b533b27aec1a80c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeCompilerSession builds the workspace session's shared DocumentRegistry, in-memory bundled library Project, and cached SessionFs once per pass; compileConfig parses one tsconfig, creates a CompilerHost delegating to session.fs, builds its ts.Program, and records every read source text."
+}

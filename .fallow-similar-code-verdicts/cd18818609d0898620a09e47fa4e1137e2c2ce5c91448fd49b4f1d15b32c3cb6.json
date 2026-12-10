@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd18818609d0898620a09e47fa4e1137e2c2ce5c91448fd49b4f1d15b32c3cb6",
+  "review_key": "similar-code:review:v1:07eb266f3558bed0e5dfe947af18df7d667256ba38d01356bb33675f98ce99e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "docsCommandsCommand is the 'docs commands' command that checks or writes docs/commands.md, while pageAndHelp checks the page without writing and also reports help findings for 'docs check'; different flags and extra help check."
+}

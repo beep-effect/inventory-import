@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9461f7ffd00fe955af9aed3e7578a29c106096d916c199bc7b8ce0f219903673",
+  "review_key": "similar-code:review:v1:5918bc56a2289fa748eee16b0988a16c107319a4fc762c9a23a990c7896e1e5c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CatalogApis.api.test told words NotPermitted, ImportNotFound and NotSignedIn; CatalogApi.api.test told also words ItemNotFound. Each test maps only the refusals it expects and leaves any other refusal whole so a surprise shows in full."
+}

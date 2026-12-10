@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:99ef662a872fd7ff136d34a39413e1a7e5c0260dc4293499c617b38a279aab62",
+  "review_key": "similar-code:review:v1:904300bc2b976c9e8e2eecb128efa7cdbdbedeea354ee1525a66a6079e9d65f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "membership in the OauthMcp and DeviceGrant tests was the same function: Ana's editor seat in one organization. It moved with ana to packages/access/host/test/support/ana.ts, and both tests import it."
+}

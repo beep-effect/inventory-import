@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:16b00bcb869b12483642e68eb7b0a83208b5809bed93827f171a2897439e2161",
+  "review_key": "similar-code:review:v1:121cf71e346778907d53f7932db6453c4e57727ae20968667c7aa09f32d0107d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandSeparator (command.tsx) renders <CommandSeparatorPart> with \"-mx-1 h-px bg-border\"; SelectSeparator (select.tsx) renders <SelectSeparatorPart> with \"pointer-events-none -mx-1 my-1 h-px bg-border\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

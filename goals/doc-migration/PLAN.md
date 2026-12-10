@@ -11,7 +11,7 @@ Status is `todo`, `doing`, `done` or `dropped`. The table tracks verification on
 
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
-| 1 | The fixers over every package: refused tags out, categories generated, twins folded, annotation leads written | `doc-standard` | doing [first sweep](history/2026-12-04-first-sweep.md) |
+| 1 | The fixers over every package: refused tags out, categories generated, twins folded, annotation leads written | `doc-standard` | doing [category twins](history/2026-12-10-category-twins.md) |
 | 2 | Provenance and paths rewritten; decisions given their pointer and `governs` | 1 | doing |
 | 3 | `@example` tags rewritten as run fences or deleted | 1 | done [the last four fences](history/2026-12-10-example-fences.md) |
 | 4 | Overload blocks written on every dual | 1 | doing |
@@ -33,6 +33,7 @@ The table records which integration pull requests changed source in each package
 | None: vendored | `@beep/types`: copied from beep-effect and checked by `bun run beep vendor check`, which the goal's non-goals leave out |
 | [#1016](https://github.com/beep-effect/inventory-import/pull/1016), [#1087](https://github.com/beep-effect/inventory-import/pull/1087) | `@inventory/catalog-domain` |
 | [#1087](https://github.com/beep-effect/inventory-import/pull/1087), [#1167](https://github.com/beep-effect/inventory-import/pull/1167) | `@inventory/ui` |
+| [#1638](https://github.com/beep-effect/inventory-import/pull/1638) | `@beep/infra`, `@inventory/access-domain`, `@inventory/model-app`: the last category-fixer twin blocks |
 
 ## Blockers
 

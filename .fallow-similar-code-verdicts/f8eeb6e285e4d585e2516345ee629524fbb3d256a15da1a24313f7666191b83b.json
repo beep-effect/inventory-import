@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f8eeb6e285e4d585e2516345ee629524fbb3d256a15da1a24313f7666191b83b",
+  "review_key": "similar-code:review:v1:b45b6e31c2314756ebaa6dd23b463dfbb4a254087a7e05c1dd7ea20fb5aebdf1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "packetPaths collects one goal's files, cited frozen logs and deciding decisions, while productCitations finds root decisions that cite goal folders; different inputs (one goal vs whole graph) and outputs."
+}

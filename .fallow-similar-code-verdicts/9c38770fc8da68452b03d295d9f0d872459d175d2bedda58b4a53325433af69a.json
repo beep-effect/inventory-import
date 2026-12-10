@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c38770fc8da68452b03d295d9f0d872459d175d2bedda58b4a53325433af69a",
+  "review_key": "similar-code:review:v1:11fbc559f8e8f66d9803825239822dbab1089ae482eff75b26ce60e894e8d2eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarMenuButton is a menu row's main button with variants, sizes, an active state and a tooltip when collapsed; SidebarMenuAction is the small action beside it, shown on hover when asked."
+}

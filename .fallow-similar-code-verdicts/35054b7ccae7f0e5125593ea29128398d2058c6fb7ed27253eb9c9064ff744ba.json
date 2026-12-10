@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:35054b7ccae7f0e5125593ea29128398d2058c6fb7ed27253eb9c9064ff744ba",
+  "review_key": "similar-code:review:v1:55121a01f96eae7a08a448c1e240e21da41c5b67e70cc91870509755a20fc71c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "onIdentity asks whether a member is on $I; calls asks whether a callee is a given name or property. Different questions."
+}

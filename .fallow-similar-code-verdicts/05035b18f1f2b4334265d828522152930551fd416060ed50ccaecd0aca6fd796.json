@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05035b18f1f2b4334265d828522152930551fd416060ed50ccaecd0aca6fd796",
+  "review_key": "similar-code:review:v1:9a58afad511f2bb8d2edfba3f3e873dd669116f5908725609bcb64817d834711",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Deciding.OnTheRowToo requires the decided row's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

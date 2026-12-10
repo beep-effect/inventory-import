@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6b2e83d26284f472f2872b95715175dd949c9a0cd6280ef085d8c0ba78d1e2d9",
+  "review_key": "similar-code:review:v1:d0f8eb65fdeb8b2ca3901c077ac634241437d082e27d26abad281f0f901c562e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectLabel (select.tsx) renders `select-label` as <SelectPrimitive.Label> with \"px-2 py-1.5 text-xs text-muted-foreground\"; Label (label.tsx) renders `label` as <LabelPrimitive.Root> with \"flex items-center gap-2 text-sm\". SelectLabel is a muted group heading inside a Select list; Label is the base form label. Different roles over different Radix primitives, vendored."
+}

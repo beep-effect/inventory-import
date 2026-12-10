@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a106d6823203e8289e5710984854668437bfb2c6b6e7a6c98345f44dc5347839",
+  "review_key": "similar-code:review:v1:a3bdb7f0e3004690010db4c7cbf542a41b5967ed529f8d6b0270a5b3b82b5f19",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogTitle (alert-dialog.tsx) wraps the AlertDialog title primitive with \"text-lg font-semibold\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". The same Title part in two vendored components with different primitives and classes, kept as shadcn ships them."
+}
