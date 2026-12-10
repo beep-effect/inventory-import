@@ -114,6 +114,12 @@ jobs:
       # The emails that may make a real account on staging, from the staging environment's secret; unset, none. A
       # secret, not a variable: this repository's logs are public, and a variable's value is printed in them.
       SIGN_UP: ${{ secrets.SIGN_UP }}
+      # Where staging keeps Better Auth's tables: unset or D1, Standby (the Neon store declared, the Workers on D1) or
+      # Postgres (both Workers bind it). Set in the staging environment once the store moves, so this deploy keeps
+      # the phase; Neon's key and organization are read only when the phase is not D1 (goals/better-auth-plugins).
+      STAGING_AUTH_STORE: ${{ vars.STAGING_AUTH_STORE || 'D1' }}
+      STAGING_AUTH_NEON_ORG: ${{ vars.STAGING_AUTH_NEON_ORG }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
       # Where Cloudflare's own traces and logs of the Worker are sent: a collector's https address (a variable) and
       # the authorization header it asks for (a secret). Both unset, the stack declares no destination.
       TELEMETRY_TRACE_SAMPLING_RATE: ${{ vars.TELEMETRY_TRACE_SAMPLING_RATE }}

@@ -728,6 +728,9 @@ Sign-in's tables
 | Command | What it does |
 | --- | --- |
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
+| `bun run beep app auth store` | Move a stage's Better Auth tables from D1 to PostgreSQL, and compare the two |
+| `bun run beep app auth store copy` | Copy the stage's Better Auth tables from D1 into its empty PostgreSQL store in one transaction, then read both back and compare. |
+| `bun run beep app auth store readback` | Print each table's count, identifiers and digests in D1 and in PostgreSQL, and refuse on any difference except differing values in transient rateLimit (its count and identifiers are still compared). |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
 | `bun run beep app auth trial-available` | Verify that the authentication trial can reserve its own Alchemy stage |
 | `bun run beep app auth trial-challenge` | Verify the Turnstile challenge, the closed account routes and HIBP on the integration stage |
