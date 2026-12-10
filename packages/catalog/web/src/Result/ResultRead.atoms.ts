@@ -32,7 +32,7 @@ import { failureOf } from "@inventory/client/SayError.rules"
 import { catalogKeys } from "../Catalog.data.ts"
 import { catalogModel } from "../Catalog.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
-import { atLeastShown } from "../Import/Imports.atoms.ts"
+import { atLeastShown, importMatching } from "../Import/Imports.atoms.ts"
 
 type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 type CountsError = Effect.Error<ReturnType<MemberClient["ImportResultCounts"]>>
@@ -179,6 +179,9 @@ const writingAskedAgainOf = perKey((id: ImportId) =>
 export const resultAnswerOf = perKey((id: ImportId) =>
   Atom.readable((get): AsyncResult.AsyncResult<ResultAnswer, ModelReadError | ViewReadError> => {
     const read = modelAnswerOf(id)
+    // The import's status watch, kept open while the step is: its position is what the model's read waits for, so a
+    // reload or a take-back is never answered from counts older than the status the page already holds.
+    get.mount(importMatching.shown(id))
     get.mount(read.back)
     get.mount(writingAskedAgainOf(id))
     const model = get(read)
