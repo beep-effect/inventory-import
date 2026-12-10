@@ -1,7 +1,7 @@
 ---
 type: Research
 title: "Trial 3: a generated verify skill"
-description: A generated verify-import skill following pstack's contract plus a new `import-sample` journey command: catches a planted Result-count break in 48 s, passes the restored app in 34–38 s, and is faster and more reliable than ad-hoc browser checks. Worth keeping as-is; no separate goal needed.
+description: "A generated verify-import skill following pstack's contract plus a new import-sample journey command: catches a planted Result-count break in 48 s, passes the restored app in 34–38 s, and is faster and more reliable than ad-hoc browser checks. Worth keeping as-is; no separate goal needed."
 ---
 
 # Trial 3: a generated verify skill
