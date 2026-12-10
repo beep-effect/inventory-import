@@ -266,7 +266,7 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
    * import * as Result from "effect/Result"
    * import { SectionDocument } from "@beep/managed-section/SectionDocument"
    *
-   * SectionDocument.is(Result.getOrThrow(SectionDocument.parseResult(""))) // => true
+   * SectionDocument.parseResult("").pipe(Result.getOrThrow, SectionDocument.is) // => true
    * ```
    *
    * @category predicates

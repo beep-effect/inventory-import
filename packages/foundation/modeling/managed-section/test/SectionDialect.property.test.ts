@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -10,6 +11,7 @@ import * as Str from "effect/String"
 import { CommentStyle } from "@beep/managed-section/CommentStyle"
 import { Section, SectionId, SectionKey } from "@beep/managed-section/Section"
 import { Eol, SectionDialect, SectionRenderError } from "@beep/managed-section/SectionDialect"
+import type { SectionParseError } from "@beep/managed-section/SectionDocument"
 import { SectionDocument } from "@beep/managed-section/SectionDocument"
 import { CheckOutcome } from "@beep/managed-section/SectionOutcome"
 
@@ -36,7 +38,10 @@ const styles = [
 it.effect.prop(
   "render/parse preserves content, attributes and markers and reaches a formatting fixed point",
   [Arbitrary.schema(SectionKey), Arbitrary.schema(S.String), Arbitrary.schema(Eol), Arbitrary.schema(StyleIndex)],
-  Effect.fnUntraced(function* ([key, value, eol, index]): Effect.fn.Return<void, unknown> {
+  Effect.fnUntraced(function* ([key, value, eol, index]): Effect.fn.Return<
+    void,
+    SectionRenderError | SectionParseError | Cause.NoSuchElementError
+  > {
     const id = SectionId.make({ key, commentStyle: styles[index] })
     const contentNoLineOfWhichCanFormAMarker = `data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}`
     const section = id.section(contentNoLineOfWhichCanFormAMarker, { origin: "property", key })
@@ -60,7 +65,10 @@ it.effect.prop(
 it.effect.prop(
   "trailing bare CR refuses LF rendering and preserves full fidelity with CRLF",
   [Arbitrary.schema(SectionKey), Arbitrary.schema(S.String), Arbitrary.schema(StyleIndex)],
-  Effect.fnUntraced(function* ([key, value, index]): Effect.fn.Return<void, unknown> {
+  Effect.fnUntraced(function* ([key, value, index]): Effect.fn.Return<
+    void,
+    SectionRenderError | SectionParseError | Cause.NoSuchElementError
+  > {
     const id = SectionId.make({ key, commentStyle: styles[index] })
     const content = `data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}\r`
     const section = id.section(content, { origin: "property", key })

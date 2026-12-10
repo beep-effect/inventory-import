@@ -4,6 +4,7 @@ import * as Effect from "effect/Effect"
 
 import { CommentStyle } from "@beep/managed-section/CommentStyle"
 import { SectionId } from "@beep/managed-section/Section"
+import type { SectionRenderError } from "@beep/managed-section/SectionDialect"
 import { SectionDialect } from "@beep/managed-section/SectionDialect"
 import { SyncOutcome } from "@beep/managed-section/SectionOutcome"
 
@@ -11,8 +12,9 @@ import { ReconcileInput, reconcile } from "../../src/internal/reconcile.ts"
 import { scan } from "../../src/internal/scan.ts"
 
 describe("reconciliation cached render invariants", () => {
-  it.effect("inserts missing siblings on either side of a present slot using their pre-rendered blocks", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "inserts missing siblings on either side of a present slot using their pre-rendered blocks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SectionRenderError> {
       const a = SectionId.make({ key: "a", commentStyle: CommentStyle.hash }).section("first")
       const b = SectionId.make({ key: "b", commentStyle: CommentStyle.hash }).section("middle")
       const c = SectionId.make({ key: "c", commentStyle: CommentStyle.hash }).section("last")

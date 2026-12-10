@@ -9,6 +9,7 @@ import * as Str from "effect/String"
 
 import { CommentStyle } from "@beep/managed-section/CommentStyle"
 import { Section } from "@beep/managed-section/Section"
+import type { SectionRenderError } from "@beep/managed-section/SectionDialect"
 import { SectionDialect } from "@beep/managed-section/SectionDialect"
 
 import { ScanFailure, ScanFailureReason, ScanResult, detectEol, normalizeEol, scan } from "../../src/internal/scan.ts"
@@ -49,29 +50,28 @@ const EolFixture = S.Literals(["\n", "\r\n"])
 it.effect.prop(
   "scan/render fidelity retains content, attributes and identity with either EOL",
   [content, Arbitrary.schema(EolFixture)],
-  ([body, eol]) =>
-    Effect.gen(function* () {
-      const section = Section.make({
-        key: "tool",
-        commentStyle: CommentStyle.hash,
-        content: normalizeEol(body),
-        attributes: { origin: "ci", mode: "strict" }
-      })
-      const rendered = yield* Effect.fromResult(SectionDialect.default.render(section, eol))
-      const parsed = scan(rendered, SectionDialect.default)
-      assert.strictEqual(parsed.ok, true)
-      if (parsed.ok) {
-        assert.strictEqual(parsed.sections.length, 1)
-        for (const placed of parsed.sections) {
-          assertTrue(Eq.equals(placed.section, section))
-          assert.strictEqual(Str.slice(placed.start, placed.end)(rendered), rendered)
-          const formatted = yield* Effect.fromResult(SectionDialect.default.render(placed.section, eol))
-          assert.strictEqual(formatted, rendered)
-          const reparsed = scan(formatted, SectionDialect.default)
-          assert.strictEqual(reparsed.ok, true)
-          if (reparsed.ok) assertTrue(Eq.equals(reparsed.sections[0]?.section, placed.section))
-        }
+  Effect.fnUntraced(function* ([body, eol]): Effect.fn.Return<void, SectionRenderError> {
+    const section = Section.make({
+      key: "tool",
+      commentStyle: CommentStyle.hash,
+      content: normalizeEol(body),
+      attributes: { origin: "ci", mode: "strict" }
+    })
+    const rendered = yield* Effect.fromResult(SectionDialect.default.render(section, eol))
+    const parsed = scan(rendered, SectionDialect.default)
+    assert.strictEqual(parsed.ok, true)
+    if (parsed.ok) {
+      assert.strictEqual(parsed.sections.length, 1)
+      for (const placed of parsed.sections) {
+        assertTrue(Eq.equals(placed.section, section))
+        assert.strictEqual(Str.slice(placed.start, placed.end)(rendered), rendered)
+        const formatted = yield* Effect.fromResult(SectionDialect.default.render(placed.section, eol))
+        assert.strictEqual(formatted, rendered)
+        const reparsed = scan(formatted, SectionDialect.default)
+        assert.strictEqual(reparsed.ok, true)
+        if (reparsed.ok) assertTrue(Eq.equals(reparsed.sections[0]?.section, placed.section))
       }
-    }),
+    }
+  }),
   runs
 )

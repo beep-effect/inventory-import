@@ -2,6 +2,7 @@ import { describe, it } from "@effect/vitest"
 import { assertFalse, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Result from "effect/Result"
@@ -10,7 +11,9 @@ import * as Str from "effect/String"
 
 import { CommentStyle } from "@beep/managed-section/CommentStyle"
 import { Section, SectionId } from "@beep/managed-section/Section"
+import type { SectionRenderError } from "@beep/managed-section/SectionDialect"
 import { Eol, LiteralMarkerDialect, SectionDialect, SectionMarkers } from "@beep/managed-section/SectionDialect"
+import type { SectionParseError } from "@beep/managed-section/SectionDocument"
 import { SectionDocument } from "@beep/managed-section/SectionDocument"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -123,7 +126,10 @@ const styles = [
 it.effect.prop(
   "literal render/parse preserves content and reaches a fixed point",
   [Arbitrary.schema(SectionMarkers), Arbitrary.schema(S.String), Arbitrary.schema(Eol), Arbitrary.schema(StyleIndex)],
-  Effect.fnUntraced(function* ([markers, value, eol, index]): Effect.fn.Return<void, unknown> {
+  Effect.fnUntraced(function* ([markers, value, eol, index]): Effect.fn.Return<
+    void,
+    SectionRenderError | SectionParseError | Cause.NoSuchElementError
+  > {
     const literalDialect = LiteralMarkerDialect.make({ phrase: "MANAGED SECTION", styles, markers: [markers] })
     const id = SectionId.make({ key: markers.key, commentStyle: styles[index] })
     const contentNoLineOfWhichCanFormAMarker = `data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}`

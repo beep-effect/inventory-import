@@ -162,16 +162,18 @@ describe("SectionDocument.parseResult", () => {
   })
 
   describe("parse — the Effect twin", () => {
-    it.effect("succeeds with the same document the primitive returns", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "succeeds with the same document the primitive returns",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SectionParseError> {
         const text = lines(block("example-tool", "body"), "")
         const viaEffect = yield* SectionDocument.parse(text)
         assert.isTrue(Eq.equals(viaEffect, parse(text)))
       })
     )
 
-    it.effect("fails through the typed channel, never as a defect", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "fails through the typed channel, never as a defect",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, SectionDocument> {
         const error = yield* Effect.flip(SectionDocument.parse(begin("example-tool")))
         assertTrue(SectionParseError.is(error))
         assert.strictEqual(error.reason, "UnterminatedSection")
@@ -298,8 +300,9 @@ describe("SectionDocument review regressions", () => {
     }
   })
 
-  it.effect("parses a BOM-prefixed section through the Effect primitive", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "parses a BOM-prefixed section through the Effect primitive",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SectionParseError> {
       const doc = yield* SectionDocument.parse(`\uFEFF${block("tool", "body")}`)
       assert.strictEqual(O.getOrThrow(doc.read(id("tool"))).content, "body")
       assertTrue(CheckOutcome.$is("UpToDate")(doc.check(section("tool", "body"))))
