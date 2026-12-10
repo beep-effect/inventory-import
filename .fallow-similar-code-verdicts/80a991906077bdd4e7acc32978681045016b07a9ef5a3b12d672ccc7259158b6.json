@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:80a991906077bdd4e7acc32978681045016b07a9ef5a3b12d672ccc7259158b6",
+  "review_key": "similar-code:review:v1:c480a737752509d10aa4cd6c27d420b3616150a1651dedf5acacae4049875460",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before; DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed). Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

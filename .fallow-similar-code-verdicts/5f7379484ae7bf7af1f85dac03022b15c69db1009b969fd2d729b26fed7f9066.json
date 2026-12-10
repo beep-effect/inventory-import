@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5f7379484ae7bf7af1f85dac03022b15c69db1009b969fd2d729b26fed7f9066",
+  "review_key": "similar-code:review:v1:6e826cd4d5e948831024da1217b9315c0a9506f2e5455eaf5db85c2ec8c414f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "NavigationMenuLinkIcon and NavigationMenuItem are two parts of navigation-menu.tsx: NavigationMenuLinkIcon renders <NavigationMenuLinkIconPart> with \"flex shrink-0 items-center\"; NavigationMenuItem renders <NavigationMenuItemPart> with \"relative\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

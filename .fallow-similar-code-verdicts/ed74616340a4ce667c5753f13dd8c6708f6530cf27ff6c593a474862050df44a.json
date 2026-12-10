@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed74616340a4ce667c5753f13dd8c6708f6530cf27ff6c593a474862050df44a",
+  "review_key": "similar-code:review:v1:d0542ed25d4e421748e39c52b7164a2c51be8ccc05419f7b78740e5147623f32",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerTrigger and DrawerClose are two parts of drawer.tsx: DrawerTrigger renders <DrawerTriggerPart>; DrawerClose renders <DrawerClosePart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

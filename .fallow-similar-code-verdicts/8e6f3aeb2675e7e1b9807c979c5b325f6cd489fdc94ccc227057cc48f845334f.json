@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8e6f3aeb2675e7e1b9807c979c5b325f6cd489fdc94ccc227057cc48f845334f",
+  "review_key": "similar-code:review:v1:a45a5c6c9e873300b983cefbe9a1d852298d0aa00d9c40f45e829a6ab5a850e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "everyTaskOf answers a task only for the Every case and none otherwise; taskNameOf answers a name for every case (Root, InPackage, Every) and the key when it does not decode."
+}

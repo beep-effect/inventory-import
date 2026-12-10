@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cdb508e2755f919317a9c58f64604850abda408022de3866cb23f98c37a12809",
+  "review_key": "similar-code:review:v1:b5ec40aa54a762263e059b22ff0091473b2d69a75baa51adbd7ce6f11ae93655",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import; Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:394f56e8b3a0b218e573735a5379397ec24c9cdb8d633e1e59e6ab899488c650",
+  "review_key": "similar-code:review:v1:c80f68731fd0ac19971b3b5f6a453c73bfbe4622a21ceeece2086c5b3f66fb47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandShortcut (command.tsx) renders <CommandShortcutPart> with \"ml-auto text-xs tracking-widest text-muted-foreground\"; MenuShortcut (menu.tsx) renders <MenuShortcutPart> with \"ml-auto text-xs tracking-widest text-muted-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

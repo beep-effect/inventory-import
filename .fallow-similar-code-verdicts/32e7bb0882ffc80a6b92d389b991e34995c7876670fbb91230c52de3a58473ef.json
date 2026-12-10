@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:32e7bb0882ffc80a6b92d389b991e34995c7876670fbb91230c52de3a58473ef",
+  "review_key": "similar-code:review:v1:93c9436e516d08bd53ac5626728fd8118c0101254b7956c665d5deb8c5cd135d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "everyTypeSummaryOf summarises the every-type table from its source; summaryOf summarises the items table through ItemsSource with an equality-guarded request. Different tables and wiring."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed18cf17bea0883dd221cc5f6fca39ebf4c896743ca212da47c197099e2da945",
+  "review_key": "similar-code:review:v1:11fe5bcca166393108bac3a1782aef882663f13725fe5f75f63dd0ffe0560039",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectGroupLabel (select.tsx) renders <SelectGroupLabelPart> with \"px-2 py-1.5 text-xs text-muted-foreground\"; ComboboxLabel (combobox.tsx) renders <ComboboxLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

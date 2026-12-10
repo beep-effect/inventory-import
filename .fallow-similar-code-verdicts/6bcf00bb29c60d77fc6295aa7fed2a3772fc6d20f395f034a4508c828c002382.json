@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6bcf00bb29c60d77fc6295aa7fed2a3772fc6d20f395f034a4508c828c002382",
+  "review_key": "similar-code:review:v1:16117a6def5d8ff63f0b16696b6a48ef19f8bc33a34b2077688f3cc2071a5a21",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelOf assembles extracted documentation and resolves written links with diagnostics; keepModelRules repairs arbitrary models generated for tests, including relocating records and redirecting links."
+}

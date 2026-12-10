@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d1c3858e1dba1fd2433816d9489ab0558e094bc0c101920e3f7c44c54dfba1b1",
+  "review_key": "similar-code:review:v1:eed9225b827a40b6cce5aa6d0b46a60d39ae2cee80d1e9fb248c1fa65a8122dc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CarouselNext (carousel.tsx) renders `carousel-next` as <Button> with \"absolute size-8 rounded-full\"; CarouselPrevious (carousel.tsx) renders `carousel-previous` as <Button> with \"absolute size-8 rounded-full\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

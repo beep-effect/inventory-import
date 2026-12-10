@@ -6,19 +6,186 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
+import * as S from "effect/Schema"
+import * as Activity from "effect/workflow/Activity"
+import * as Workflow from "effect/workflow/Workflow"
+import * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
+import type { CatalogName } from "./CatalogName.schema.ts"
 import { step } from "./Step.rules.ts"
 import { StepOutcome } from "./StepOutcome.schema.ts"
 import { CatalogMiss, DefinitionNotFound, EventRejected, RunNotFound } from "./Workflow.errors.ts"
 import { WorkflowCatalog } from "./WorkflowCatalog.ts"
+import type { WorkflowEvent } from "./WorkflowDefinition.schema.ts"
 import { WorkflowDefinitions } from "./WorkflowDefinitions.ts"
 import { WorkflowSnapshot } from "./WorkflowSnapshot.schema.ts"
 import { $I } from "./internal/identity.ts"
+
+/**
+ * One step of a customer's run, executed on the saga engine. Each catalogue action of that step is an activity.
+ *
+ * **When to use**
+ *
+ * A test polls or resumes the execution `WorkflowRunner.layerEngine` registers. A caller of the runner uses `send`.
+ *
+ * **Details**
+ *
+ * The idempotency key is the run, the step index and the event, so offering one event at one step is one execution.
+ *
+ * **Gotchas**
+ *
+ * A failed activity is stored. Resume replays that stored exit and does not run the action again, so the run stays
+ * failed.
+ *
+ * @category models
+ */
+export const CustomerRun = Workflow.make("CustomerRun", {
+  payload: {
+    run: S.NonEmptyString,
+    event: S.NonEmptyString,
+    payload: S.Unknown,
+    step: S.Int
+  },
+  success: StepOutcome,
+  error: S.Union([RunNotFound, EventRejected, CatalogMiss]),
+  idempotencyKey: (payload) => `${payload.run}/${payload.step}/${payload.event}`
+})
+
+const ActivityFailure = S.Union([CatalogMiss, S.String])
+
+/** The runs a runner keeps, and the next id it will give out. */
+const openRuns = (): {
+  readonly runs: MutableHashMap.MutableHashMap<string, WorkflowSnapshot>
+  readonly ids: MutableRef.MutableRef<number>
+  readonly read: (run: string) => Effect.Effect<WorkflowSnapshot, RunNotFound>
+} => {
+  const runs = MutableHashMap.empty<string, WorkflowSnapshot>()
+  const ids = MutableRef.make(1)
+  const read = (run: string): Effect.Effect<WorkflowSnapshot, RunNotFound> =>
+    Effect.fromOption(MutableHashMap.get(runs, run), () => RunNotFound.make({ run }))
+  return { runs, ids, read }
+}
+
+/** Start pins the stored definition. Later saves of the same id do not move this run. */
+const pin = Effect.fnUntraced(function* (options: {
+  readonly runs: MutableHashMap.MutableHashMap<string, WorkflowSnapshot>
+  readonly ids: MutableRef.MutableRef<number>
+  readonly definitions: WorkflowDefinitions["Service"]
+  readonly id: string
+  readonly version: number
+}): Effect.fn.Return<string, DefinitionNotFound> {
+  const definition = yield* options.definitions.read(options.id, options.version)
+  const snapshot = WorkflowSnapshot.make({ definition, state: definition.initial })
+  const run = String(MutableRef.getAndIncrement(options.ids))
+  MutableHashMap.set(options.runs, run, snapshot)
+  return run
+})
+
+/** Write the snapshot a taken step produced. A refusal leaves the stored snapshot as it was. */
+const remember = (options: {
+  readonly runs: MutableHashMap.MutableHashMap<string, WorkflowSnapshot>
+  readonly run: string
+  readonly outcome: StepOutcome
+}): Effect.Effect<void> =>
+  StepOutcome.match(options.outcome, {
+    Refused: () => Effect.void,
+    Moved: (moved) => Effect.sync(() => MutableHashMap.set(options.runs, options.run, moved.snapshot)),
+    Finished: (done) => Effect.sync(() => MutableHashMap.set(options.runs, options.run, done.snapshot))
+  })
+
+/**
+ * Decode the event, ask the guards, and step. `runActions` does the catalogue work for a step that was taken.
+ */
+const offer = Effect.fnUntraced(function* <R>(options: {
+  readonly catalog: WorkflowCatalog["Service"]
+  readonly snapshot: WorkflowSnapshot
+  readonly name: string
+  readonly payload: unknown
+  readonly runActions: (taken: {
+    readonly actions: ReadonlyArray<CatalogName>
+    readonly event: WorkflowEvent
+  }) => Effect.Effect<void, CatalogMiss, R>
+}): Effect.fn.Return<StepOutcome, EventRejected | CatalogMiss, R> {
+  const event = yield* options.catalog.decodeEvent(options.name, options.payload)
+  const matches = A.filter(
+    options.snapshot.definition.transitions,
+    (transition) => transition.from === options.snapshot.state && transition.event === event.name
+  )
+  const guards = A.match(matches, {
+    onEmpty: () => [],
+    onNonEmpty: (found) => (A.isReadonlyArrayNonEmpty(A.tailNonEmpty(found)) ? [] : A.headNonEmpty(found).guards)
+  })
+  const answers = yield* Effect.forEach(
+    guards,
+    (guard) => options.catalog.runGuard(guard, event).pipe(Effect.map((passed) => ({ name: guard, passed }))),
+    { concurrency: 1 }
+  )
+  const outcome = step(options.snapshot, event, answers)
+  yield* StepOutcome.match(outcome, {
+    Refused: () => Effect.void,
+    Moved: (moved) => options.runActions({ actions: moved.actions, event }),
+    Finished: (done) => options.runActions({ actions: done.actions, event })
+  })
+  return outcome
+})
+
+/**
+ * Each catalogue action is one activity. A defect is stored as text and then fails the step. A missing action stays a
+ * `CatalogMiss`.
+ */
+const runActivities = (options: {
+  readonly catalog: WorkflowCatalog["Service"]
+  readonly event: WorkflowEvent
+  readonly stepIndex: number
+  readonly actions: ReadonlyArray<CatalogName>
+}): Effect.Effect<void, CatalogMiss, WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance> => {
+  let index = 0
+  return Effect.forEach(
+    options.actions,
+    (action) => {
+      const at = index
+      index = index + 1
+      return Activity.make({
+        name: `${action}/${options.stepIndex}/${at}`,
+        success: S.Void,
+        error: ActivityFailure,
+        execute: options.catalog
+          .runAction(action, options.event)
+          .pipe(Effect.catchDefect((defect) => Effect.fail(Cause.die(defect).pipe(Cause.pretty))))
+      }).pipe(Effect.catch((failure) => (typeof failure === "string" ? Effect.die(failure) : Effect.fail(failure))))
+    },
+    { concurrency: 1 }
+  )
+}
+
+/** The run, the event and the payload a send is given. */
+interface SendRequest {
+  readonly self: string
+  readonly name: string
+  readonly payload: unknown
+}
+
+/** One `send` for both runners. `deliver` does the step; the dual stays here. */
+const sendWith = (
+  deliver: (asked: SendRequest) => Effect.Effect<StepOutcome, RunNotFound | EventRejected | CatalogMiss>
+): WorkflowRunnerShape["send"] =>
+  dual(
+    3,
+    Effect.fn("WorkflowRunner.send")(function* (
+      self: string,
+      name: string,
+      payload: unknown
+    ): Effect.fn.Return<StepOutcome, RunNotFound | EventRejected | CatalogMiss> {
+      return yield* deliver({ self, name, payload })
+    })
+  )
 
 /**
  * What a runner can be asked.
@@ -287,45 +454,100 @@ export class WorkflowRunner extends Context.Service<WorkflowRunner, WorkflowRunn
           return run
         })
       )
-      const send: WorkflowRunnerShape["send"] = dual(
-        3,
-        Effect.fn("WorkflowRunner.send")(function* (
-          self: string,
-          name: string,
-          payload: unknown
+      const send: WorkflowRunnerShape["send"] = sendWith(
+        Effect.fnUntraced(function* (
+          asked: SendRequest
         ): Effect.fn.Return<StepOutcome, RunNotFound | EventRejected | CatalogMiss> {
-          const snapshot = yield* readRun(self)
-          const event = yield* catalog.decodeEvent(name, payload)
-          const matches = A.filter(
-            snapshot.definition.transitions,
-            (transition) => transition.from === snapshot.state && transition.event === event.name
-          )
-          const guards = A.match(matches, {
-            onEmpty: () => [],
-            onNonEmpty: (found) =>
-              A.isReadonlyArrayNonEmpty(A.tailNonEmpty(found)) ? [] : A.headNonEmpty(found).guards
+          const snapshot = yield* readRun(asked.self)
+          const outcome = yield* offer({
+            catalog,
+            snapshot,
+            name: asked.name,
+            payload: asked.payload,
+            runActions: (taken) =>
+              Effect.forEach(taken.actions, (action) => catalog.runAction(action, taken.event), { concurrency: 1 })
           })
-          const answers = yield* Effect.forEach(
-            guards,
-            (guard) => catalog.runGuard(guard, event).pipe(Effect.map((passed) => ({ name: guard, passed }))),
-            { concurrency: 1 }
-          )
-          const outcome = step(snapshot, event, answers)
-          yield* StepOutcome.match(outcome, {
-            Refused: () => Effect.void,
-            Moved: (moved) =>
-              Effect.forEach(moved.actions, (action) => catalog.runAction(action, event), { concurrency: 1 }).pipe(
-                Effect.andThen(Effect.sync(() => MutableHashMap.set(runs, self, moved.snapshot)))
-              ),
-            Finished: (done) =>
-              Effect.forEach(done.actions, (action) => catalog.runAction(action, event), { concurrency: 1 }).pipe(
-                Effect.andThen(Effect.sync(() => MutableHashMap.set(runs, self, done.snapshot)))
-              )
-          })
+          yield* remember({ runs, run: asked.self, outcome })
           return outcome
         })
       )
       const read: WorkflowRunnerShape["read"] = readRun
+      return WorkflowRunner.of({ start, send, read })
+    })
+  )
+
+  /**
+   * The runner on the saga engine. Starting and reading stay in memory. Each catalogue action of a step is an activity.
+   *
+   * **Gotchas**
+   *
+   * A failed activity is stored. Resume replays that exit and does not run the action again, so the run stays failed.
+   *
+   * @category layers
+   */
+  static readonly layerEngine: Layer.Layer<
+    WorkflowRunner,
+    never,
+    WorkflowEngine.WorkflowEngine | WorkflowCatalog | WorkflowDefinitions
+  > = Layer.effect(
+    WorkflowRunner,
+    Effect.gen(function* () {
+      const catalog = yield* WorkflowCatalog
+      const definitions = yield* WorkflowDefinitions
+      const engine = yield* WorkflowEngine.WorkflowEngine
+      const opened = openRuns()
+      yield* engine.register(
+        CustomerRun,
+        Effect.fnUntraced(function* (
+          payload,
+          _executionId: string
+        ): Effect.fn.Return<
+          StepOutcome,
+          RunNotFound | EventRejected | CatalogMiss,
+          WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance
+        > {
+          void _executionId
+          const snapshot = yield* opened.read(payload.run)
+          const outcome = yield* offer({
+            catalog,
+            snapshot,
+            name: payload.event,
+            payload: payload.payload,
+            runActions: (taken) =>
+              runActivities({
+                catalog,
+                event: taken.event,
+                stepIndex: payload.step,
+                actions: taken.actions
+              })
+          })
+          yield* remember({ runs: opened.runs, run: payload.run, outcome })
+          return outcome
+        })
+      )
+      const start: WorkflowRunnerShape["start"] = dual(2, (self: string, version: number) =>
+        pin({
+          runs: opened.runs,
+          ids: opened.ids,
+          definitions,
+          id: self,
+          version
+        })
+      )
+      const send: WorkflowRunnerShape["send"] = sendWith(
+        Effect.fnUntraced(function* (
+          asked: SendRequest
+        ): Effect.fn.Return<StepOutcome, RunNotFound | EventRejected | CatalogMiss> {
+          const snapshot = yield* opened.read(asked.self)
+          return yield* CustomerRun.execute({
+            run: asked.self,
+            event: asked.name,
+            payload: asked.payload,
+            step: snapshot.steps.length
+          }).pipe(Effect.provideService(WorkflowEngine.WorkflowEngine, engine))
+        })
+      )
+      const read: WorkflowRunnerShape["read"] = opened.read
       return WorkflowRunner.of({ start, send, read })
     })
   )

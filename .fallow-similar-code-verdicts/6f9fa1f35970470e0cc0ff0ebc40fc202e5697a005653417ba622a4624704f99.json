@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f9fa1f35970470e0cc0ff0ebc40fc202e5697a005653417ba622a4624704f99",
+  "review_key": "similar-code:review:v1:ade56daa655f87197d48b03f4280f4b31f35e04fa717d7cd205e9d22c6ca39f4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyDescription (empty.tsx) renders `empty-description` as <div> with \"text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4\"; PopoverDescription (popover.tsx) renders `popover-description` as <p>. The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

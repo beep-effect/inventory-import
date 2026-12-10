@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b09e083748f9fab339595d04d562b4e972bd3c76a08998ee90c2e6cac014ddbf",
+  "review_key": "similar-code:review:v1:cf669b4f8f275ad7d54016fc1ac1429f56a24bf68861d7c5819dcf7981ef683d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "resetAllMeta clears a block-map scan's metadata and newline flag, while mergeSeqOuterMeta merges a sequence scan's outer metadata into its pending metadata."
+}

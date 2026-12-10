@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fec99a75854ecd5ba532a3a35627ac6b347890184d33258519c1147d10e12e6c",
+  "review_key": "similar-code:review:v1:a34e9ef9deb5a9af4672a937ab7ba48795022b9bdacdbf46d13b98676a0764f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandShortcut and Command are two parts of command.tsx: CommandShortcut renders <CommandShortcutPart> with \"ml-auto text-xs tracking-widest text-muted-foreground\"; Command renders <CommandPart> with \"flex h-full w-full flex-col overflow-hidden rounded-md ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

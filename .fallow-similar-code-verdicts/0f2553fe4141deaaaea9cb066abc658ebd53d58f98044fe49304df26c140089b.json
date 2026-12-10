@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f2553fe4141deaaaea9cb066abc658ebd53d58f98044fe49304df26c140089b",
+  "review_key": "similar-code:review:v1:9d3e814c42d8f8ca8de59b4bde1f8620ced9335c31d9fd1fd644686a3292a9da",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerTitle and DrawerDescription are two parts of drawer.tsx: DrawerTitle renders <DrawerTitlePart> with \"font-semibold text-foreground\"; DrawerDescription renders <DrawerDescriptionPart> with \"text-sm text-muted-foreground\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

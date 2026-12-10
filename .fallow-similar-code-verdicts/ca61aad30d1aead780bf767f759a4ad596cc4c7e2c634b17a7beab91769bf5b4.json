@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ca61aad30d1aead780bf767f759a4ad596cc4c7e2c634b17a7beab91769bf5b4",
+  "review_key": "similar-code:review:v1:18412a9d2a4c32f5bd925da22d52e545100aa165e90473fdceb5e2da1364c2fc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

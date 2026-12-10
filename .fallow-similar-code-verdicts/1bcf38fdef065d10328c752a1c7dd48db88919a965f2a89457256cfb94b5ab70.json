@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1bcf38fdef065d10328c752a1c7dd48db88919a965f2a89457256cfb94b5ab70",
+  "review_key": "similar-code:review:v1:586651da1ed3f621705cf803536bd181d4ba1f1f5f8025fe545d076c6393854f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 checks parent existence and cycles; c7 checks identity criteria by tag. Different rules."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:31b4a976e3807ddaf2d9d3a3d2a0890c794f79d26375deba8cd5baa3ee517473",
+  "review_key": "similar-code:review:v1:58739dba97c00e0d05767cdfa104d71cbd49baaf931d207f6d4963221ee50924",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CatalogCellsCommaList joins strings; CatalogCellsVendorNames joins vendor names and marks the preferred one. Different values."
+}

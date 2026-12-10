@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f651f57e7b2e57fcbcc372f381cad51a5320fa52225daff0ce82531472a34911",
+  "review_key": "similar-code:review:v1:2743c703b47e4208ea06cc49d9774d84012dd48eb971c364142e94397e38a919",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test counted makes a decision's ActCounted holding its change; undone makes an undo's ActCounted holding an earlier change or none."
+}

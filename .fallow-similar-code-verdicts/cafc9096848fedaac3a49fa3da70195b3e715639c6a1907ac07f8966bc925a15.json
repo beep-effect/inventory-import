@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cafc9096848fedaac3a49fa3da70195b3e715639c6a1907ac07f8966bc925a15",
+  "review_key": "similar-code:review:v1:32fe6de00a8113c8615418457cf07e06380c9c829c9996610996b098d8b29c42",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle (dialog.tsx) renders <DialogTitlePart> with \"text-lg leading-none font-semibold\"; TourTitle (tour.tsx) renders <PopoverTitlePart> with \"text-base leading-snug font-semibold tracking-tight\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b86a242dfebf0eb68fb18fc078c68be77b6e99b4d68d9ff8452a95bbbe555c8a",
+  "review_key": "similar-code:review:v1:fc460b58feb3ead3957153923ef887b948f2fb2556ad24b0a69e9d420da72859",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "oneDecimal produces a one-decimal Python-style rounded value; generalDigits formats spreadsheet General numbers according to magnitude and width."
+}

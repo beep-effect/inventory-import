@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ece59cc26fca565fb345e9bc5db816e8aa30dded42fdb0796acd02e956ccf047",
+  "review_key": "similar-code:review:v1:4b4cc60e4bbf19c65ebcae68415d34acab859b6399c68fcb09cdb3523aad18bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints declaredConsts returns const name and initializer pairs from typed oxc statements, while commentsCode declaredBy returns the names any statement declares plus 'default'."
+}

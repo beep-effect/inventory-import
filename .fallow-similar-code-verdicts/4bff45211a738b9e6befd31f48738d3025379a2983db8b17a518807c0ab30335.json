@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4bff45211a738b9e6befd31f48738d3025379a2983db8b17a518807c0ab30335",
+  "review_key": "similar-code:review:v1:24a996f8514c250a3861a57a4e1209dfa4bc26c27808589dca025b379221d19a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored DataTableSliderFilterContent is a toolbar slider chip on a TanStack column; the scratchpad's DataTableRangeFilter is the filter menu row's two number boxes with 'to' between them."
+}

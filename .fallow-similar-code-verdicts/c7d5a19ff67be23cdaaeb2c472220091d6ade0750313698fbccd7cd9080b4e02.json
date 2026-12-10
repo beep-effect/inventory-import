@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c7d5a19ff67be23cdaaeb2c472220091d6ade0750313698fbccd7cd9080b4e02",
+  "review_key": "similar-code:review:v1:801739223e374ca896801cd8bc5c5018a6df51f259cdfa676e846802d23ac1ad",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TomlDocument.schema encodes by plain stringify, while YamlDocument.schema takes parse options and its encode can fail; each is its package's public document codec."
+}

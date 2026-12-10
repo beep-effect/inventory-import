@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:22926d9a8b8dc0651ff0bf5c120e7940c0458ca3700d77cdc01bf8126144560a",
+  "review_key": "similar-code:review:v1:ff28c621f3e71af87eae5776858288a779c5ec0c10c12797b1c5710298f10554",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memberOf (Receipts test) varies the member id; memberOf (Optimistic test) varies the organization. Different axes of the fixture."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a9c138eb8d8e689592b8e5c975d5f4f6e5cb1a4d40d8e2bdce10566683edf0e",
+  "review_key": "similar-code:review:v1:c2734dfec9cbf5a8d4462a6c84064f685462c97fac9a3f0e042bbfec2d30adff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Undoing.TheImportsEventSaysWhichDecisionTheRowHolds requires each ActCounted event's holds to name the row's decision, or none when undecided; UndoingGroup.TheImportsEventSaysHowManyRows requires each GroupCounted event's rows to equal the group's count. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

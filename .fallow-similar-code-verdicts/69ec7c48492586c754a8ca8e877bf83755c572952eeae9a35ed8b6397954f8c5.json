@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69ec7c48492586c754a8ca8e877bf83755c572952eeae9a35ed8b6397954f8c5",
+  "review_key": "similar-code:review:v1:36635f4c18c651fa08d9c43187f1dbff86a5991a8a5b82890d5b9241b67472ac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PopoverTitle (popover.tsx) renders `popover-title` as <div>; PopoverDescription (popover.tsx) renders `popover-description` as <p>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

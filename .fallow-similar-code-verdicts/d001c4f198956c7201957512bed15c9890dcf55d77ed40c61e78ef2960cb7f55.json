@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d001c4f198956c7201957512bed15c9890dcf55d77ed40c61e78ef2960cb7f55",
+  "review_key": "similar-code:review:v1:f7a15740509de39b41a200b073e2f714ea9248846012a13a4285e1d9b1f2acf0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SidebarFooter (sidebar.tsx) renders `sidebar-footer` as <div> with \"flex flex-col gap-2 p-2\"; AlertDialogFooter (alert-dialog.tsx) renders `alert-dialog-footer` as <div> with \"flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

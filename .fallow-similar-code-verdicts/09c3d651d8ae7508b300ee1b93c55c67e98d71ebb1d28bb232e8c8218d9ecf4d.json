@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09c3d651d8ae7508b300ee1b93c55c67e98d71ebb1d28bb232e8c8218d9ecf4d",
+  "review_key": "similar-code:review:v1:8ad5aa72411fb5caf52d52f00f668e0bce8f7f0c6ba5b7ec2d3abf5b616b0ac6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryGetOp sends the caller's query as a query-string parameter. queryNoArgOp runs a fixed query operation with no query at all. Both return one page from invokeQuery."
+}

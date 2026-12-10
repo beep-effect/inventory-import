@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:931c0bec3d8efe973ea3e312e7afa2ef79c961eedf1223d538f932d988be2f8a",
+  "review_key": "similar-code:review:v1:ecf6a123e8a6d2636eceffc198bdf5f6c973024cd871b2e677ab5f5f024649ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCard (hover-card.tsx) renders <HoverCardPart>; Popover (popover.tsx) renders <PopoverPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

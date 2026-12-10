@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c278487717fc8697c7b83f21e45595882e2cfdb834f4cfa5c5aa22eae8e3ef8",
+  "review_key": "similar-code:review:v1:533f9e4f804b0fc323d2016024423d2b7746cc1b09b63e30995c7ec339abba3d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "indentCodeBlock indents Markdown code block lines by four spaces, while scratchpad Manchester.ts frame formats OWL Manchester syntax key-value sections; unrelated domains."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ede42f622ea9bad662d670829687fbbf5b0d4f3d3623735da5d328f3cc8425b3",
+  "review_key": "similar-code:review:v1:141a4b6017e3a05a653614c99e2afe7546465ad3bc4974987536bfa36a83b86e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TourPrev moves the tour back by index (instance.go(value - 1)) and draws its own Back words when it has no children; StepperPrev selects the previous step value through the stepper's controller. Different scopes and step models."
+}

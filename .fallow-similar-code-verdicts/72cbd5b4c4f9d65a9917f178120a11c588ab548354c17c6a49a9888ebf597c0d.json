@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72cbd5b4c4f9d65a9917f178120a11c588ab548354c17c6a49a9888ebf597c0d",
+  "review_key": "similar-code:review:v1:5fdfd8644affad05473861508e219eac4f9d2bd36b8fcda53a4f7a8fb223926b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isValidH16 accepts one to four hex digits of an IPv6 piece, while isValidIPv4Octet accepts one to three decimal digits without a leading zero and at most 255."
+}

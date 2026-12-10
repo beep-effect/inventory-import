@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3fc08211068c6e76a0edfeb874533f0e633e8e97ce41e744249d25cefb91df7c",
+  "review_key": "similar-code:review:v1:1bd6846e80f4ab2a7886182926b806efc1498ba10a83fda16bd60ada3d38c5bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DataTableFilterItem draws one row of the query's filter drafts (FilterMenuRow, keyed by filterKey); vendored DataTableFilterItem draws a row of a TanStack ColumnFilterItem and finds its column among table leaf columns."
+}

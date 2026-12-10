@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9184aa87df118d05df5ba5b73e26fcc93771046b1c964b9692dbce07313f9edd",
+  "review_key": "similar-code:review:v1:4eaa47451a2213c1200e71458fcd8537cc7f71b5e408bdeef4e3298ac00ccf5d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuItemIndicator (menu.tsx) renders <MenuItemIndicatorPart> with \"flex items-center justify-center\"; RadioIndicator (radio.tsx) renders <RadioIndicatorPart> with \"relative flex items-center justify-center\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

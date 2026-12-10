@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ee02a0de94d8b7fcde40b2cb3c9808306b8e28772c6d23fa82e44c5662830b9e",
+  "review_key": "similar-code:review:v1:136d86ddc7d3f90b120991f8b6a3fbb074438d30ecf4893dac6ed47cb40461ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "httpReason extracts an HTTP reason; metOf uses it and also classifies RPC reasons. Caller and callee."
+}

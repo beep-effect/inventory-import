@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c031e1276c30eab34f5436e463e7cf9061b1f3eefa38947f5dfdde51d717331",
+  "review_key": "similar-code:review:v1:2325af363d4db0e2458603979800280c344208f0e77fc286c7c6f447d4009345",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two field sets of different finding cases: a place with the reason a law stopped reading, and a place alone; their only shared key is the place."
+}

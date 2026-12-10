@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:267cbbd06b2c65b1da648315fcdbaf149e947202564e0af6ae26324334c15b6f",
+  "review_key": "similar-code:review:v1:f85bb8c5c8c0564df28a92e8331c3774c8265546285390c5beaa6f6760e0935c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerClose (drawer.tsx) renders <DrawerClosePart>; DialogClose (dialog.tsx) renders <DialogClosePart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1dd8bc6554c8591da9c9741fe413a34d7f8be988c510e7e8f773768642365778",
+  "review_key": "similar-code:review:v1:1a0bfe355b8f9014158a7c4f4e32ea401ba363ad3e812adf0942618c9f31d4a2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isAsciiUnreserved is the ASCII unreserved set, while isIfragmentCodePoint accepts the full iunreserved set plus sub-delims and : @ / ?; they are different IRI character classes."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:432ea359be3cd0b29628b7926c6dae03f846b8bd78c8e0afefd86189bea5f0a7",
+  "review_key": "similar-code:review:v1:20fee70a239f6e5c984ff36e80469ff7a56f5256e40de90e0ddbd6053e3f72bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCardContent (hover-card.tsx) renders <HoverCardContentPart> with \"w-64 origin-(--transform-origin) rounded-md border bg-popover p-4 ...\"; PopoverContent (popover.tsx) renders <PopoverContentPart> with \"w-72 origin-(--transform-origin) rounded-md border bg-popover p-4 ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

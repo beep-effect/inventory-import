@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:588ff3e26af61415336a4759da280e5296626aace5b451d0d2f2fb20216d9066",
+  "review_key": "similar-code:review:v1:6266c97fe83d51b5f0d51fb9138f495ffa08fb54c9965a6e9ad379b269c8aa3a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DerivedToolbar draws the table's toolbar: search, filters, view and reset. DerivedTable is the whole held table and renders DerivedToolbar above its header. One renders the other."
+}

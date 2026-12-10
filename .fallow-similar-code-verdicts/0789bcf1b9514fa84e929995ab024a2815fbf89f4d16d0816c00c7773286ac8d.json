@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0789bcf1b9514fa84e929995ab024a2815fbf89f4d16d0816c00c7773286ac8d",
+  "review_key": "similar-code:review:v1:50e443ff3f88b498a9fb3e5f3f68822b32f8f8fbc54d11433a675cf4dfc8f7dc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isWordsRead reads files under each UI package's `${dir}src/`, while atomBuildsRead reads under sourceRootOf, which is the package folder itself for an app layer; they select different files of an app."
+}

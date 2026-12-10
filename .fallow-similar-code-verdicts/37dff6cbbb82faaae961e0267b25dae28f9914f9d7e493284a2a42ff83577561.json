@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:37dff6cbbb82faaae961e0267b25dae28f9914f9d7e493284a2a42ff83577561",
+  "review_key": "similar-code:review:v1:fc061553dfa372664378dfcd73d0221042f89e82788040f7737f18e90d469216",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PopoverTitle (popover.tsx) renders `popover-title` as <div>; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

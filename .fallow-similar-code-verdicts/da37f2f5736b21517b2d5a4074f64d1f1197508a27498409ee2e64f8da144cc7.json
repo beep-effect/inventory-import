@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da37f2f5736b21517b2d5a4074f64d1f1197508a27498409ee2e64f8da144cc7",
+  "review_key": "similar-code:review:v1:9622f11127052d86bea80873886b610aa472ede46994ea70fdc40d865b691992",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityQueryOp asks one page of SELECT * FROM its entity, or the caller's query when one was passed. queryNoArgOp runs a fixed query operation and passes no query. Both return one page from invokeQuery."
+}

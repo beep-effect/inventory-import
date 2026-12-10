@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7da391c26727e8fb6e3035d2d1ba589af3e7ea49efa5f7cc65c8539e37e0df53",
+  "review_key": "similar-code:review:v1:6c30ab62ad9f36bcd33c1b77003daae851e497aab86c1fd8e3967b01c9af55ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reviewModelFold memberFrom turns an Actor into a Member named by its id; kernel Kernel.test person makes a fixed Dana member with a given role."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:52593253d13b3a493164ba83f5ec012dbe274abbcc3bc2f22fac9e633589dd88",
+  "review_key": "similar-code:review:v1:60a3f8c37230f4d65f187f19156d805034cd6b259e9ca648715bbacb52fde226",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entitySparseUpdateOp writes a sparse body for an entity. readNoIdOp reads a singleton and sends no body. Both go through invokeEntity; only the update changes a record."
+}

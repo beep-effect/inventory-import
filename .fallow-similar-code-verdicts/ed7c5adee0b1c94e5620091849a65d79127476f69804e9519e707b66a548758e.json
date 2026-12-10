@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed7c5adee0b1c94e5620091849a65d79127476f69804e9519e707b66a548758e",
+  "review_key": "similar-code:review:v1:17f6ccd9549a5261dcd7b00ea079494276a5fa10f85f28fdc356d0cd7ceab95b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixReads uncommented asks whether no comment starts inside a span. quiet asks the same but spares the part of the span a rewrite keeps. A strict test and a looser one, used by different rewrites."
+}

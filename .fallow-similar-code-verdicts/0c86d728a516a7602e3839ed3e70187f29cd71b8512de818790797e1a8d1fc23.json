@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c86d728a516a7602e3839ed3e70187f29cd71b8512de818790797e1a8d1fc23",
+  "review_key": "similar-code:review:v1:d8c80efb8b237a4bf76eac48e058801872b7fd772172bdaf1a98789fb4899db4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterMenu is the menu: its trigger, heading, Add filter and Reset. DataTableFilterItem is one row inside it, with its join, field, operator and value. The menu renders the rows."
+}

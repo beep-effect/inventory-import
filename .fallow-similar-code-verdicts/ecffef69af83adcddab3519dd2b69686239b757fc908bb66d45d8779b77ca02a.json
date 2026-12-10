@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ecffef69af83adcddab3519dd2b69686239b757fc908bb66d45d8779b77ca02a",
+  "review_key": "similar-code:review:v1:36ea1a4da94f369a370b378c0d0d07fbe1ff58fb1306f1fbd2f3edc43a50e5f9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Pagination (pagination.tsx) renders `pagination` as <nav> with \"mx-auto flex w-full justify-center\"; PaginationContent (pagination.tsx) renders `pagination-content` as <ul> with \"flex flex-row items-center gap-1\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

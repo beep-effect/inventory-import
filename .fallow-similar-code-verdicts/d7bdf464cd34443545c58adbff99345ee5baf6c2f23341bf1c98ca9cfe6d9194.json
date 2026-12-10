@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7bdf464cd34443545c58adbff99345ee5baf6c2f23341bf1c98ca9cfe6d9194",
+  "review_key": "similar-code:review:v1:0d159e8c429b1c475843f72fca2a0e6a1b66b23bc6e6b585bc6f58d9e355ca31",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Accordion (accordion.tsx) renders <AccordionPart>; Collapsible (collapsible.tsx) renders <CollapsiblePart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

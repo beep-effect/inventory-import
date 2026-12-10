@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b26b8627cef6c5c77de47d0b5448cabe93d0f68ccaac4a80087baad5a0e1b8c",
+  "review_key": "similar-code:review:v1:e50888366ed8926e233c1ba50c896aa6c4b9d248e5e1b47dfe40fd8c51d7026c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "calleeName returns a string, empty by default, and accepts computed members; calledName returns an option and refuses computed members. Not equivalent."
+}

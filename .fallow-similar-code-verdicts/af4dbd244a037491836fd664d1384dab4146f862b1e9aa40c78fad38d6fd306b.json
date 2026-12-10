@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af4dbd244a037491836fd664d1384dab4146f862b1e9aa40c78fad38d6fd306b",
+  "review_key": "similar-code:review:v1:22448eafdec0cc5749268fb8930f1d4fb4f8c153b64f0efcdcaf566f1e9fff53",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relabelBlank applies a canonicalization label function to an existing BlankNode's value; makeBlankNode validates a raw label string against BlankNodeLabel schema and constructs a BlankNode."
+}

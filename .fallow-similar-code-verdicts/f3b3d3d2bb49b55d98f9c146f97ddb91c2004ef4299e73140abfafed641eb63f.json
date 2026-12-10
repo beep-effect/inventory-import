@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3b3d3d2bb49b55d98f9c146f97ddb91c2004ef4299e73140abfafed641eb63f",
+  "review_key": "similar-code:review:v1:75575096ca594b2ed7cfa0f79d4c494ab12f1cda6e641639f161ed52434358f4",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "referenceLabel parses full/collapsed/shortcut reference label syntax and updates cursor position, while matchReference calls referenceLabel and resolves the normalized key in scanner.refmap."
+}

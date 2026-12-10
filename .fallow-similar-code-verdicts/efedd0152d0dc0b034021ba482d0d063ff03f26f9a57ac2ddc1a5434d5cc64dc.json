@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:efedd0152d0dc0b034021ba482d0d063ff03f26f9a57ac2ddc1a5434d5cc64dc",
+  "review_key": "similar-code:review:v1:1282a341f1c001a1dc45d4fc4aca48f2104c6cd01dc4f17ce04f1883582f51a9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryPostOp sends the caller's query as the POST body of invokeQuery. genericQueryGetOp sends that query as a query-string parameter. Same page and options, different request."
+}

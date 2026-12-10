@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c8f38141edac80ac3f0a3e02870cb181076e4a887d4dc81c2bd467962608de3e",
+  "review_key": "similar-code:review:v1:09f3afd96249e239a099312b84ff4c54efbc9175da978e0d17dfce15014c0639",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "totalsOf lists columns' totals; formatsOf lists columns' formats. Different fields."
+}

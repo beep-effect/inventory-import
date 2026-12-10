@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94fb5282cdb29cde5a064b78e5ad49fab230df793fdd9d98ca92814bbf9a1ba8",
+  "review_key": "similar-code:review:v1:91060d60d78086c801615860fbcffa1491501ad8a8bbdfc1167b480e48963f80",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "drawnMarkup in ResultTable.test.ts is a local catalog-web test helper returning empty string for non-Shown cases, whereas markup in packages/foundation/ui-system/data-table/test/Checks.fixture.ts is an unexported internal test fixture of @inventory/data-table."
+}

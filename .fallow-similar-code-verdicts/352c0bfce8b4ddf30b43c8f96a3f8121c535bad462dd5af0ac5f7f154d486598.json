@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:352c0bfce8b4ddf30b43c8f96a3f8121c535bad462dd5af0ac5f7f154d486598",
+  "review_key": "similar-code:review:v1:20180e502d46a16819ab0765fc51be2d4cfce35ad0db2155c7d01986ebf31b56",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CardContent (card.tsx) renders `card-content` as <div> with \"px-6\"; CardFooter (card.tsx) renders `card-footer` as <div> with \"flex items-center px-6 [.border-t]:pt-6\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

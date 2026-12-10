@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a8482b12178fab5de604abbe02efabb2d4d3a84655208137c1f45b17ddb522ec",
+  "review_key": "similar-code:review:v1:1320dee636d469c561446aaa912d0e160e33166037c8cebf66079b8110d08d9d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "referenceOf (web Failures layer) decodes the parent span's trace id into a TraceId option; traceOf (observability Logging) returns trace_id and span_id log fields as an object. Different results for different consumers."
+}

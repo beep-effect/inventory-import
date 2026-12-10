@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a86b8dcae6916cb6dd17a1e4d2707439a4cc6d1e07685b0003a9ed309f4dfff",
+  "review_key": "similar-code:review:v1:beb0d3601539bd0c843483321f8b8c9ef11cd134a8287a124b139c05d53061d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "levelOf reads any heading's level with the heading regex, while ruleOf matches only numbered rule headings with ruleHeading and returns the rule id with its level."
+}

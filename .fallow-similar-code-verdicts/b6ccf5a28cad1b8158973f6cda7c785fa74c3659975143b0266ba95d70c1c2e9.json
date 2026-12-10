@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b6ccf5a28cad1b8158973f6cda7c785fa74c3659975143b0266ba95d70c1c2e9",
+  "review_key": "similar-code:review:v1:a776c803ef7ab998653077c0a7026b3f9aa58121eec82aec4da4735c2887a95c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importReads readsOf builds the import store's read statements (drafts, batches, changes); importColumns columnsOf builds its column-matching reads and writes. Different parts of the store."
+}

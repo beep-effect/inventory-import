@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98b9bf37245d1d7e2c1f9b6fbf0d358c686c33bab5f452f6e73b23362727e144",
+  "review_key": "similar-code:review:v1:00e79ad09888fdd5a20a6ccdf845702ea7352a0de2237492534e96f6ccec8561",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CatalogApis.api.test told maps NotPermitted, ImportNotFound and NotSignedIn; ImportStatus.api.test told maps only ImportNotFound and NotSignedIn. A shared mapper would hide refusals a test does not expect."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f923fce9343e0e163b43c0641668586ee65d6f5bdc8c8e7014a8b74145ac4bbb",
+  "review_key": "similar-code:review:v1:a0c6e0915256b17b872812b197e84eeb8a33d037040515e8ab1837df0783b466",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are one React.useContext read of each file's own RootContext: the action bar's BarScope versus the tour's TourScope."
+}
