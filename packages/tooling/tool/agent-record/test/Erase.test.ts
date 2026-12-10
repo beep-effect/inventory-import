@@ -16,7 +16,6 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -32,12 +31,12 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import { ErasedSession, EvidenceSender, Manifest, Segment, Tombstone } from "@beep/agent-record-model/Evidence"
 import { RunName } from "@beep/agent-record-model/Ingest"
-import { RebuildStopped, TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { eraseCommand } from "../src/Erase.command.ts"
 import type { SessionEraseChanges } from "../src/Erase.rules.ts"
 import { eraseSession, sessionErasePlan } from "../src/Erase.rules.ts"
+import { saidFailure } from "./support/Processes.fixture.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
 const segment = (file: string) => (sha256: string) =>
@@ -173,12 +172,13 @@ describe("sender-scoped erase transaction", () => {
 const runErase = (input: { readonly args: ReadonlyArray<string>; readonly config: Readonly<Record<string, string>> }) =>
   Command.runWith(eraseCommand, { version: "0.0.0" })(input.args).pipe(
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(input.config)),
-    Effect.result
+    Effect.result,
+    Effect.map(saidFailure)
   )
 
-const stopped = (reason: string) => RebuildStopped.make({ reason })
+const stopped = (reason: string) => ({ _tag: "RebuildStopped", reason })
 const fingerprint = Str.repeat("a", 64)
-const notHttps = TransferStopped.make({ reason: "Give the Worker HTTPS origin with --worker or in the enrollment." })
+const notHttps = { _tag: "TransferStopped", reason: "Give the Worker HTTPS origin with --worker or in the enrollment." }
 
 type Needs =
   | Command.Environment
@@ -361,7 +361,10 @@ layer(services)("the erase command", (it) => {
 
       yield* Effect.promise(() => bucket.put("fixture/fail-publish", "once"))
       const interrupted = yield* runErase({ args: chosen, config })
-      assertTrue(Result.isFailure(interrupted))
+      assertFailure(
+        interrupted,
+        stopped("Could not confirm publication of the Witness generation. Check the Worker and retry.")
+      )
       const pending = yield* keys("erase/tombstones/")
       strictEqual(pending.length, 1)
 

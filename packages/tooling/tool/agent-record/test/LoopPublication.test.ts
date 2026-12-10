@@ -8,12 +8,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { layer } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
-import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
-import * as O from "effect/Option"
 import type * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import type * as S from "effect/Schema"
@@ -25,7 +23,7 @@ import { LoopProposal } from "@beep/agent-record-model/LoopProposal"
 import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 
 import { publishLoopProposal } from "../src/LoopPublication.task.ts"
-import { printed, scriptedSpawner } from "./support/Processes.fixture.ts"
+import { answerOf, scriptedSpawner } from "./support/Processes.fixture.ts"
 
 const head = Str.repeat("a", 40)
 const parent = Str.repeat("b", 40)
@@ -43,23 +41,28 @@ const prepared = {
 }
 
 /** git, gh and beep-cli as the publication reads them, with the prepared commit as given. */
-const script =
-  (commit: typeof prepared) => (command: { readonly program: string; readonly args: ReadonlyArray<string> }) => {
-    const words = A.join(command.args, " ")
-    if (command.program === "beep-cli") return printed("")
-    if (command.program === "gh" && Str.startsWith("api ")(words)) return printed("")
-    if (command.program === "gh") return printed(Str.includes("--label")(words) ? confirmed : "[]")
-    if (command.program !== "git") return O.none()
-    if (words === "rev-parse --verify HEAD") return printed(head)
-    if (words === "symbolic-ref --short HEAD") return printed(branch)
-    if (Str.startsWith("ls-remote ")(words)) return printed(commit.main)
-    if (words === `show -s --format=%P ${head}`) return printed(parent)
-    if (Str.startsWith("diff-tree ")(words)) return printed(commit.raw)
-    if (Str.startsWith("diff --no-textconv --numstat ")(words)) return printed(commit.numstat)
-    if (words === `show -s --format=%B ${head}`) return printed("docs: name the missed validation")
-    if (Str.startsWith("diff --no-ext-diff ")(words)) return printed(commit.added)
-    return O.none()
-  }
+const script = (commit: typeof prepared) =>
+  answerOf({
+    exact: {
+      "git rev-parse --verify HEAD": head,
+      "git symbolic-ref --short HEAD": branch,
+      [`git show -s --format=%P ${head}`]: parent,
+      [`git show -s --format=%B ${head}`]: "docs: name the missed validation"
+    },
+    prefixes: [
+      ["beep-cli ", ""],
+      ["gh api ", ""],
+      [
+        "gh pr list --repo beep-effect/inventory-import --limit 1000 --json headRefName,labels,url --state open --head ",
+        confirmed
+      ],
+      ["gh ", "[]"],
+      ["git ls-remote ", commit.main],
+      ["git diff-tree ", commit.raw],
+      ["git diff --no-textconv --numstat ", commit.numstat],
+      ["git diff --no-ext-diff ", commit.added]
+    ]
+  })
 
 /** Publish the fixture's proposal from a fresh home folder, with git, gh and beep-cli answering as `commit` reads. */
 const publish = Effect.fnUntraced(function* (

@@ -39,13 +39,12 @@ import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { ReplayCandidate, candidateKey } from "@beep/agent-record-model/ReplayCandidate"
 import { WitnessSession } from "@beep/agent-record-model/Witness"
 import type { RebuildStopped } from "@beep/agent-record/AgentRecordTool"
-import { TransferStopped } from "@beep/agent-record/AgentRecordTool"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { agentsCommand } from "../src/Agents.command.ts"
 import { workerStore } from "../src/LoopStore.service.ts"
 import { openParquet, writePartition } from "../src/Parquet.task.ts"
-import { effectfulSpawner, printed, scriptedSpawner } from "./support/Processes.fixture.ts"
+import { answerOf, effectfulSpawner, printed, saidFailure, scriptedSpawner } from "./support/Processes.fixture.ts"
 import { workerScript } from "./support/Worker.fixture.ts"
 
 const repository = "beep-effect/inventory-import"
@@ -84,25 +83,41 @@ const assessmentText = (input: { readonly keys: ReadonlyArray<string>; readonly 
  * git, gh, beep-cli and the review session as the loop reads them: one merge on main with no pull request, the open
  * pull requests given, a prepared commit that is not on its proposal branch, and a review that writes nothing.
  */
-const loopScript = (input: { readonly program: string; readonly words: string; readonly openPulls: string }) => {
-  const { program, words } = input
-  if (program === "gh") return printed(input.openPulls)
-  if (program === "beep-cli" && Str.startsWith("pr opener-claims ")(words)) return printed("[]")
-  if (program === "claude") return printed("")
-  if (program !== "git") return O.none()
-  if (words === "config --get remote.origin.url") return printed(`https://github.com/${repository}.git`)
-  if (words === "rev-parse --is-shallow-repository") return printed("false")
-  if (words === "rev-parse refs/remotes/origin/main") return printed(tip)
-  if (words === "rev-parse --verify HEAD") return printed(head)
-  if (words === "symbolic-ref --short HEAD") return printed("main")
-  if (Str.startsWith("log -z ")(words)) return printed("")
-  if (Str.startsWith("log ")(words)) return printed(`${tip} 2031-01-05T00:00:00Z`)
-  return printed("")
-}
+const loopScript = (openPulls: string) =>
+  answerOf({
+    exact: {
+      "git config --get remote.origin.url": `https://github.com/${repository}.git`,
+      "git rev-parse --is-shallow-repository": "false",
+      "git rev-parse refs/remotes/origin/main": tip,
+      "git rev-parse --verify HEAD": head,
+      "git symbolic-ref --short HEAD": "main"
+    },
+    prefixes: [
+      ["gh ", openPulls],
+      ["beep-cli pr opener-claims ", "[]"],
+      ["claude ", ""],
+      ["git log -z ", ""],
+      ["git log ", `${tip} 2031-01-05T00:00:00Z`],
+      ["git ", ""]
+    ]
+  })
 
 /** Publication's processes, with `openPulls` as GitHub's open pull requests. */
-const publication = (openPulls: string) =>
-  scriptedSpawner((command) => loopScript({ program: command.program, words: A.join(command.args, " "), openPulls }))
+const publication = (openPulls: string) => scriptedSpawner(loopScript(openPulls))
+
+/** Run `effect`, and give what it returned with the lines it printed. */
+const withLines = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  TestConsole.logLines.pipe(
+    Effect.flatMap((before) =>
+      effect.pipe(
+        Effect.flatMap((value) =>
+          TestConsole.logLines.pipe(
+            Effect.map((after) => ({ value, lines: after.pipe(A.drop(before.length), A.filter(P.isString)) }))
+          )
+        )
+      )
+    )
+  )
 
 /** Run `bun run beep agents …` in process, as the person in `home` with the loop credential given. */
 const runAgents = (input: {
@@ -117,14 +132,12 @@ const runAgents = (input: {
       ConfigProvider.ConfigProvider,
       ConfigProvider.fromUnknown({ HOME: input.home, AGENT_LOOP: input.credential })
     ),
-    Effect.result
+    Effect.result,
+    withLines
   )
 
-/** Whether any line the commands printed so far contains `fragment`. */
-const said = (fragment: string) =>
-  TestConsole.logLines.pipe(
-    Effect.map((lines) => A.some(lines, (line) => P.isString(line) && Str.includes(fragment)(line)))
-  )
+/** Whether one of `lines` contains `fragment`. */
+const heard = (lines: ReadonlyArray<string>) => (fragment: string) => A.some(lines, Str.includes(fragment))
 
 /**
  * A local Worker holding six invented replay candidates of one repository, five reverted and one reworked, the Witness
@@ -186,7 +199,7 @@ const world = Effect.fnUntraced(function* (): Effect.fn.Return<
   const sessions = yield* Effect.forEach(
     digits,
     (digit, index) =>
-      S.decodeUnknownEffect(WitnessSession)({
+      S.decodeEffect(WitnessSession)({
         kind: "session",
         session: { harness: "ClaudeCode", sessionId: `loop-session-${digit}` },
         writer: { person: "octocat", machine: "invented", account: unknown },
@@ -270,24 +283,25 @@ layer(services)("the loop's commands", (it) => {
         })
 
       const counted = yield* proposal({ assessment, publish: false, openPulls: "[]" })
-      assertSuccess(counted, undefined)
-      assertTrue(yield* said("Pattern: 1 reworked, 5 reverted, 14 days. Sessions not judged: 0."))
-      assertTrue(yield* said("The proposal clears the evidence bar. This run opens none."))
+      assertSuccess(counted.value, undefined)
+      const countedSaid = heard(counted.lines)
+      assertTrue(countedSaid("Pattern: 1 reworked, 5 reverted, 14 days. Sessions not judged: 0."))
+      assertTrue(countedSaid("The proposal clears the evidence bar. This run opens none."))
 
       const unmatched = path.join(home, "unmatched.json")
       const elsewhere = yield* assessmentText({ keys, cases: "Another failure." })
       yield* fs.writeFileString(unmatched, elsewhere)
       const short = yield* proposal({ assessment: unmatched, publish: false, openPulls: "[]" })
-      assertSuccess(short, undefined)
-      assertTrue(yield* said("No valid proposal meets the evidence bar. This run opens none."))
+      assertSuccess(short.value, undefined)
+      assertTrue(heard(short.lines)("No valid proposal meets the evidence bar. This run opens none."))
 
-      assertTrue(!(yield* said(occupied)))
       const blocked = yield* proposal({ assessment, publish: true, openPulls: openLoopPull })
-      assertSuccess(blocked, undefined)
-      assertTrue(yield* said(occupied))
+      assertSuccess(blocked.value, undefined)
+      assertTrue(heard(blocked.lines)(occupied))
+      assertTrue(!heard(blocked.lines)("The proposal clears the evidence bar."))
 
       const handed = yield* proposal({ assessment, publish: true, openPulls: "[]" })
-      assertFailure(handed, TransferStopped.make({ reason: unchecked }))
+      assertFailure(saidFailure(handed.value), { _tag: "TransferStopped", reason: unchecked })
     }),
     60_000
   )
@@ -315,9 +329,7 @@ layer(services)("the loop's commands", (it) => {
                 Effect.orDie,
                 Effect.as(printed(""))
               )
-            : Effect.succeed(
-                loopScript({ program: command.program, words: A.join(command.args, " "), openPulls: input.openPulls })
-              )
+            : Effect.succeed(loopScript(input.openPulls)(command))
         )
       const run = (input: { readonly credential: string; readonly openPulls: string; readonly writes: boolean }) =>
         runAgents({
@@ -329,27 +341,29 @@ layer(services)("the loop's commands", (it) => {
 
       yield* TestClock.setTime(at("2031-01-10T00:00:00Z"))
       const early = yield* run({ credential: loop, openPulls: "[]", writes: false })
-      assertSuccess(early, undefined)
-      assertTrue(
-        yield* said("Read 6 sessions. Linked merges: 0 judged, 0 could not be judged; 0 reworked or reverted.")
-      )
-      assertTrue(yield* said("Usable replay cases: 1 over 0 days. This run opens none."))
+      assertSuccess(early.value, undefined)
+      const earlySaid = heard(early.lines)
+      assertTrue(earlySaid("Read 6 sessions. Linked merges: 0 judged, 0 could not be judged; 0 reworked or reverted."))
+      assertTrue(earlySaid("Usable replay cases: 1 over 0 days. This run opens none."))
 
       yield* TestClock.setTime(at("2031-01-20T00:00:00Z"))
-      assertTrue(!(yield* said(occupied)))
       const blocked = yield* run({ credential: loop, openPulls: openLoopPull, writes: false })
-      assertSuccess(blocked, undefined)
-      assertTrue(yield* said(occupied))
+      assertSuccess(blocked.value, undefined)
+      assertTrue(heard(blocked.lines)(occupied))
+      assertTrue(!heard(blocked.lines)("Read 6 sessions."))
 
       const refused = yield* run({ credential: "not-the-loop-credential", openPulls: "[]", writes: false })
-      assertFailure(refused, TransferStopped.make({ reason: "The Worker did not verify the loop credential." }))
+      assertFailure(saidFailure(refused.value), {
+        _tag: "TransferStopped",
+        reason: "The Worker did not verify the loop credential."
+      })
 
       const reviewed = yield* run({ credential: loop, openPulls: "[]", writes: false })
-      assertSuccess(reviewed, undefined)
-      assertTrue(yield* said("The private review prepared no proposal."))
+      assertSuccess(reviewed.value, undefined)
+      assertTrue(heard(reviewed.lines)("The private review prepared no proposal."))
 
       const prepared = yield* run({ credential: loop, openPulls: "[]", writes: true })
-      assertFailure(prepared, TransferStopped.make({ reason: unchecked }))
+      assertFailure(saidFailure(prepared.value), { _tag: "TransferStopped", reason: unchecked })
     }),
     60_000
   )

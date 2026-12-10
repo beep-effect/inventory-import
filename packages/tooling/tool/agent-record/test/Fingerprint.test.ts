@@ -23,14 +23,15 @@ const bytesOf = (text: string) => new TextEncoder().encode(text)
 const target = Effect.gen(function* () {
   const digest = yield* Digest.Digest
   const bytes = bytesOf(secret)
-  const fingerprint = Sha256.make(yield* digest.digestHex(Digest.sha256, bytes))
+  const hex = yield* digest.digestHex(Digest.sha256, bytes)
+  const fingerprint = Sha256.make(hex)
   return { fingerprint, byteLength: bytes.length }
 })
 
 const found = (input: {
   readonly target: Fingerprint
   readonly chunks: ReadonlyArray<{ readonly bytes: Uint8Array; readonly key: string }>
-}) => scanChunks(input).pipe(Effect.map((matches) => A.sort(A.fromIterable(matches), Str.Order)))
+}) => scanChunks(input).pipe(Effect.map((matches) => matches.pipe(A.fromIterable, A.sort(Str.Order))))
 
 layer(Digest.layerWebCrypto)("the erase fingerprint matcher", (it) => {
   it.effect(

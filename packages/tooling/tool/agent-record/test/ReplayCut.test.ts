@@ -27,10 +27,10 @@ import type { CandidateStoreFailed } from "@beep/agent-record-model/AgentRecord"
 import { CandidateStore, layerMemory } from "@beep/agent-record-model/CandidateStore"
 import { RepositoryName } from "@beep/agent-record-model/Common"
 import { WitnessSession } from "@beep/agent-record-model/Witness"
+import type { RebuildStopped, TransferStopped, ViewStopped } from "@beep/agent-record/AgentRecordTool"
 import { LocalEnrollment } from "@beep/agent-record/LocalEnrollment"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import type { RebuildStopped, TransferStopped, ViewStopped } from "../src/AgentRecordTool.errors.ts"
 import { openParquet, writePartition } from "../src/Parquet.task.ts"
 import {
   CutSummary,
@@ -40,7 +40,7 @@ import {
   localSegments,
   replayCandidates
 } from "../src/ReplayCut.task.ts"
-import { printed, scriptedSpawner } from "./support/Processes.fixture.ts"
+import { answerOf, scriptedSpawner } from "./support/Processes.fixture.ts"
 
 const marker = "PLANTED-MARKER-c41e"
 const unknown = { kind: "Unknown" } as const
@@ -187,7 +187,7 @@ layer(services)("the replay cut", (it) => {
       const witnessed = yield* Effect.forEach(
         A.zip(digits, evidence),
         ([digit, sha256]) =>
-          S.decodeUnknownEffect(WitnessSession)({
+          S.decodeEffect(WitnessSession)({
             kind: "session",
             session: { harness: "ClaudeCode", sessionId: `s-${digit}` },
             writer: { person: "octocat", machine: "invented", account: unknown },
@@ -240,32 +240,32 @@ layer(services)("the replay cut", (it) => {
         [commit("5")]: yield* reading({ merge: commit("1"), mark: "Reworked", lines: [4] }),
         [commit("7")]: yield* reading({ merge: commit("7"), mark: "Reworked", lines: [] })
       }
-      const answer = (command: { readonly program: string; readonly args: ReadonlyArray<string> }) => {
-        const words = A.join(command.args, " ")
-        if (command.program === "beep-cli" && Str.startsWith("pr opener-claims ")(words)) return printed(pulls)
-        if (command.program === "beep-cli")
-          return O.flatMap(
-            R.get(
-              readings,
-              O.getOrElse(A.last(command.args), () => "")
-            ),
-            printed
+      const answer = answerOf({
+        exact: {
+          "git config --get remote.origin.url": `https://github.com/${repository}.git`,
+          "git rev-parse --is-shallow-repository": "false",
+          "git rev-parse refs/remotes/origin/main": commit("f"),
+          ...R.fromEntries(
+            A.map(
+              R.toEntries(readings),
+              ([merge, text]) =>
+                [`beep-cli docs rework ${repository} --enrollment ${file} --merge ${merge}`, text] as const
+            )
           )
-        if (command.program !== "git") return O.none()
-        if (words === "config --get remote.origin.url") return printed(`https://github.com/${repository}.git`)
-        if (words === "rev-parse --is-shallow-repository") return printed("false")
-        if (Str.startsWith("fetch ")(words)) return printed("")
-        if (words === "rev-parse refs/remotes/origin/main") return printed(commit("f"))
-        if (Str.startsWith("log -z ")(words)) return printed(`${reverter}\nThis reverts commit ${commit("1")}.\n`)
-        if (Str.startsWith("log ")(words))
-          return printed(
+        },
+        prefixes: [
+          ["beep-cli pr opener-claims ", pulls],
+          ["git fetch ", ""],
+          ["git log -z ", `${reverter}\nThis reverts commit ${commit("1")}.\n`],
+          [
+            "git log ",
             A.join(
               A.map(digits, (digit) => `${commit(digit)} 2031-01-05T00:00:00Z`),
               "\n"
             )
-          )
-        return O.none()
-      }
+          ]
+        ]
+      })
       const enrollment = yield* LocalEnrollment.decodeUnknownEffect({
         person: "octocat",
         machine: "invented",
