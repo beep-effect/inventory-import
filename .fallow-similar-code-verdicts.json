@@ -14249,6 +14249,168 @@
       "rationale": "listText in the scratchpad's TableAddress.rules.ts and joinListValue in vendored data-table-parsers.ts quote list items with comma, quote or untrimmed spaces and join with ','; joinListValue is module-private in a vendored file never edited, so the experiment keeps its copy."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:ed72eab64e31e69ea933d3f614a73cd07782af78a38e6bf9925ed3e352f776b8",
+      "review_key": "similar-code:review:v1:3c9b42538cfff25f585b4f574351b7d9b80d2e4fbec392769cebe165b539c337",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Inverse test assertion helpers: expectRender asserts a Result succeeded and returns the rendered string; expectRenderFailure asserts it failed and returns the SectionRenderError."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a7080091859773a8c136ff82cd568ad6913fd475142e98588ef6200195baf52d",
+      "review_key": "similar-code:review:v1:bf739607c028f3f9f52d4aaa21841dd224ed872a3c016445f18369884c202262",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ruleEndBeforeSuffix locates the marker gap end before a comment suffix and delegates to literalSuffixGap when the suffix has non-empty content; one calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f201770069845c10a8d4cc516bfecd4695519453f2e5a47471a70953df3e68bf",
+      "review_key": "similar-code:review:v1:a10075b308f71a8fd627de956c941a9cdd2622a96257e185c51949b6525980c0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Base class method SectionDialect.spellings returns an empty array for ruled dialects; subclass override LiteralMarkerDialect.spellings returns its configured literal markers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2c8f59103f8e5e1380e6201dfd78839a5cdb2c99a18a84c3d29399f6875e4819",
+      "review_key": "similar-code:review:v1:510e8891b530558a288765c10c130bbaaf6ce221d97da140767416204e80808f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Base class SectionDialect.literalMatchers returns an empty array; subclass override LiteralMarkerDialect.literalMatchers compiles and memoizes literal-marker regex scanners."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:08a4124dc6cf0f9d2a3709cd80aa9375bd19203c1316e18bf633e439e1569828",
+      "review_key": "similar-code:review:v1:5cdf378b2681215a096a0c0ab242fceac24d813857570d2bacc34b2041da4d18",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SectionDialect.literalMatchers returns empty on the base class for literal markers; SectionDialect.matchers returns memoized ruled-marker matchers compiled via compileMatchers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1546d7dc26ee0d2aea6968c0460d0e16425dd69a031b0fe869b43232b4f387af",
+      "review_key": "similar-code:review:v1:095e10932bd46ae89e161b12bfee5704a4deab15aa22a4574750104feff2950d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "managed-section scan.ts lineStarts splits only on LF without memoization; yaml composer state.ts getLineStarts handles CR, CRLF, and LF with single-entry caching across an independent package."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4c942c7aad0c2cf8cf532c4da732c4c5b218d24983ffeebd9a95c4d0717b8f00",
+      "review_key": "similar-code:review:v1:f9370f2511fd945ccca235d7bd9a198b05d386011fc438c6e8907deddc872df5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Distinct attribute-scanner cursor functions: nonTrailingSeparatorEnd skips horizontal separator runs and rejects trailing whitespace; closingQuoteRefusingLineBreaks scans for a closing double quote while refusing line breaks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6ef3df821354e4e3566db8c51eed8681813026383147d37e00398d8bc9dc5d95",
+      "review_key": "similar-code:review:v1:1f9579acda87a8f93b9dd3ae57cebd902922eb7eb25f90b6611f4fdc324840c0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readNextPair consumes a required inter-attribute separator and then delegates to readPair, which parses a single name=\"value\" pair into the attributes record."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:00831f7ab55f24c8ff68779607c31a28a4c3ded33673ec604a1a237ee32dddb9",
+      "review_key": "similar-code:review:v1:2bc5cd825e5e0cf092806813bd948ebb3f8ea93ad1c10bf8fde9f15b0f28abae",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "nonTrailingSeparatorEnd advances past separator characters and refuses end-of-run; nameEnd validates an ASCII name start character and advances past valid attribute name characters."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1f529e6fd41c336b5a7d4c93302f959d9e0e63c29c1de16a34b5e1cd582ed26d",
+      "review_key": "similar-code:review:v1:9ee824695ea7d8035d91d1107a4bff95a5d87ed95bcf509f7feea03608849b1b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "skipWhile is a generic predicate-advancing loop; closingQuoteRefusingLineBreaks specifically distinguishes a closing double quote (returning its index) from a line break or EOF (returning REFUSED_INDEX)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5b1119f45da2f9b834da97a6374f69b5b8f11616db4d45186692b0ab809301a3",
+      "review_key": "similar-code:review:v1:04611641b09e65cc8f8bbdd22b5e1c9225c9d61277a431c11fb21d5ed20b1c44",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Distinct state-transition helpers in managed-section scan.ts: closeOpenSection finalizes an open section when its matching end marker is seen; placeSection records a completed section span into the document state."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:36b5bc756f3832131e8e2d537ed429fd729c4a4cbc44c8d318ec3c283b034dea",
+      "review_key": "similar-code:review:v1:88534ce46f561dac6f8d31d40b82de003b49dc07c33220b5c7f16d5c354cdaa6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "xlsx ooxml.ts attribute extracts an XML attribute from an OOXML tag; managed-section SectionDialect.ts invalidAttribute validates a Record of section attributes and returns the first invalid attribute name."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b26be4027f8a8c9650e5fc5a599af25e8aafa47828fb2cf56d1dac2159f09e3c",
+      "review_key": "similar-code:review:v1:af1925b96c5701381707019ca8fa5eb7d0828629067f9604a2b29bf107f44d7b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "managed-section multilineBoundariesAndCrLfBreaks collects regex line-ending and CR/LF offsets including U+2028/U+2029; jsonl Line.split slices a string into UTF-8 byte-measured LineSlice objects."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e21f531f6188a0d13f0e1ee7d30bd97713200227a28e8206825806441f039ba2",
+      "review_key": "similar-code:review:v1:8d0b9e5d31ae28ef0f29cbec2475dca855c8d8ed0eefb5dccaf858f87936ce8a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LiteralMarkerDialect.literalMatchers memoizes compiled literal-marker scanners; SectionDialect.matchers memoizes ruled-marker scanners from compileMatchers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:679d2624e8060070a60262b3e38ad214d6c90a874848c6f8d3baeec248d3addb",
+      "review_key": "similar-code:review:v1:8cd8b9d161bdc203e4791fa14ead2840170a7df724db7f971ef5391f2b8b1f35",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalMatches yields matches for fixed literal begin/end marker pairs via capturing group indices; styleMatches yields matches for ruled comment-style markers using boundary cursors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:098dd5776617226855b2417cc839fc28db3c24c5a925ba5707db86a1c5433167",
+      "review_key": "similar-code:review:v1:e555594d398653f71f52fb49036760df751c6d963a13d646c28175212f68761e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "scan.ts lineStarts returns LF-based line start offsets for diagnostic line numbers; SectionDialect.ts multilineBoundariesAndCrLfBreaks computes JS RegExp multiline $ boundaries (including U+2028/U+2029) alongside CR/LF break offsets."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:351d9acaa2805c02befb0d4e8bb56a9542a9a5cffe4c9bec24235e7ed57ba4da",
+      "review_key": "similar-code:review:v1:fd4d9a9724a0e8d1824a301b2388c81214636ea8577b1b3731e7a47f2464c96f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assignSlots maps existing on-disk sections onto their declared target slots; placeMissing determines insertion positions for declared sections absent from disk using nearest existing anchors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:56bffcbcb8e8ac176555455b5172b9f3bc43494be1be330e38930ec5b598b77a",
+      "review_key": "similar-code:review:v1:17bb0f0dccffdb9b4912a38ce61e5994fe1c75949cf73890cc87bee0f56e88a2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parse asserts SectionDocument.parseResult succeeded and returns the parsed SectionDocument, while parseFailure asserts the opposite outcome and returns SectionParseError; they have opposite assertion polarity and return types."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:a6abd764a3e460531177c10c0aead01dd8da1c4b21b2445c87ce08b3d9b1c4be",
       "review_key": "similar-code:review:v1:29deacb6f3507081e9152736ebf6cdbe6f615e5b66b63a7cebed7a031d6944f6",
       "candidate_worthy": true,
