@@ -1,6 +1,6 @@
 /**
- * `orchestrator who`, `claim`, `renew`, `release` and `handover`: the one record of who holds the orchestrator role, on the ref
- * `roleRef` of `origin`.
+ * `orchestrator who`, `claim`, `renew`, `release`, `handover` and `register`: the one record of who holds the
+ * orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`.
  *
  * @packageDocumentation
  */
@@ -16,12 +16,23 @@ import { SessionKey } from "../Pr/Provenance.schema.ts"
 import {
   orchestratorClaim,
   orchestratorHandover,
+  orchestratorRegisterAdd,
+  orchestratorRegisterConvert,
+  orchestratorRegisterList,
+  orchestratorRegisterRetire,
   orchestratorRelease,
   orchestratorRenew,
   orchestratorWho
 } from "./Orchestrator.task.ts"
 import { roleSentence } from "./Role.rules.ts"
-import { MachineName } from "./Role.schema.ts"
+import {
+  MachineName,
+  RegisterAddress,
+  RegisterKind,
+  RegisterState,
+  RegisterText,
+  RegisterUnitId
+} from "./Role.schema.ts"
 
 const say = emit(roleSentence)
 
@@ -103,13 +114,187 @@ export const orchestratorHandoverCommand = Command.make(
   example({ words: "--to <thread> --machine <machine>", does: "Hands the role to that thread" })
 )
 
+const unitIdFlag = Flag.String("id").pipe(
+  Flag.withDescription("The unit's name in the register: letters, digits, ., _ and -"),
+  Flag.withSchema(RegisterUnitId)
+)
+
+const kindFlag = Flag.Literals("kind", RegisterKind.literals).pipe(
+  Flag.withDescription(
+    "What the unit is: thread (a T3 thread, a lane before its pull request), child-task, background-job, timer or scheduled-task"
+  )
+)
+
+const addressFlag = Flag.String("address").pipe(
+  Flag.withDescription(
+    "Where the unit is reached: a T3 thread id, a task id, a systemd unit or a scheduled task's id; never an environment id or a host address"
+  ),
+  Flag.withSchema(RegisterAddress)
+)
+
+const unitMachineFlag = Flag.String("machine").pipe(
+  Flag.withDescription("The machine the unit runs on, as uname -n prints it"),
+  Flag.withSchema(MachineName)
+)
+
+const stateFlag = Flag.Literals("state", RegisterState.literals).pipe(
+  Flag.withDescription("Where the unit stands: running, waiting or stopped")
+)
+
+const waitsOnFlag = Flag.String("waits-on").pipe(
+  Flag.withDescription("What the unit waits on, in one public line"),
+  Flag.withSchema(RegisterText),
+  Flag.optional
+)
+
+const orphanPlanFlag = Flag.String("orphan-plan").pipe(
+  Flag.withDescription("What to do when nobody can reach the unit, in one public line"),
+  Flag.withSchema(RegisterText),
+  Flag.optional
+)
+
+/**
+ * `orchestrator register add`.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterAddCommand = Command.make(
+  "add",
+  {
+    id: unitIdFlag,
+    kind: kindFlag,
+    address: addressFlag,
+    machine: unitMachineFlag,
+    owns: Flag.String("owns").pipe(
+      Flag.withDescription("What the unit owns, in one public line"),
+      Flag.withSchema(RegisterText)
+    ),
+    state: stateFlag.pipe(Flag.withDefault("running")),
+    waitsOn: waitsOnFlag,
+    orphanPlan: orphanPlanFlag
+  },
+  (flags) =>
+    Effect.flatMap(
+      orchestratorRegisterAdd({
+        id: flags.id,
+        kind: flags.kind,
+        address: flags.address,
+        machine: flags.machine,
+        owns: flags.owns,
+        state: flags.state,
+        waitsOn: flags.waitsOn,
+        orphanPlan: flags.orphanPlan
+      }),
+      say
+    )
+).pipe(
+  Command.withShortDescription("Add a unit no pull request names to the register; the holder only"),
+  Command.withDescription(
+    "Add a unit the orchestrator coordinates that no pull request names (a lane before its pull request, a child task, a background job, a timer, a scheduled wake) to the register in the role's record, as one commit on the tip read. Its last contact is now. Refused without --orphan-plan, since a unit's first row says what to do when nobody can reach it; refused when the register already has a unit of that name; refused, naming the holder, when this session does not hold the current generation. The record is public: no free text may hold a web address, a host address or a token"
+  ),
+  example({
+    words: '--id <name> --kind thread --address <thread> --machine <machine> --owns "<what>" --orphan-plan "<plan>"',
+    does: "Adds the unit to the register"
+  })
+)
+
+/**
+ * `orchestrator register list`.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterListCommand = Command.make("list", {}, () =>
+  Effect.flatMap(orchestratorRegisterList(), say)
+).pipe(
+  Command.withShortDescription("List the units in the register, one line each"),
+  Command.withDescription(
+    "Read the role's record from origin and print each unit in its register: its name, kind, address and machine, where it stands, what it owns and waits on, when it was last heard from, and its orphan plan. Writes nothing"
+  ),
+  example({ does: "Lists the register" })
+)
+
+/**
+ * `orchestrator register retire`.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterRetireCommand = Command.make("retire", { id: unitIdFlag }, (flags) =>
+  Effect.flatMap(orchestratorRegisterRetire(flags.id), say)
+).pipe(
+  Command.withShortDescription("Take a unit that ended out of the register; the holder only"),
+  Command.withDescription(
+    "Take the unit named by --id out of the register, as one commit on the tip read; the ref's history keeps its row. Refused when the register has no such unit, and refused, naming the holder, when this session does not hold the current generation"
+  ),
+  example({ words: "--id <name>", does: "Retires the unit" })
+)
+
+/**
+ * `orchestrator register convert`.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterConvertCommand = Command.make(
+  "convert",
+  {
+    id: unitIdFlag,
+    kind: kindFlag.pipe(Flag.optional),
+    address: addressFlag.pipe(Flag.optional),
+    machine: unitMachineFlag.pipe(Flag.optional),
+    state: stateFlag.pipe(Flag.optional),
+    waitsOn: waitsOnFlag,
+    orphanPlan: orphanPlanFlag
+  },
+  (flags) =>
+    Effect.flatMap(
+      orchestratorRegisterConvert({
+        id: flags.id,
+        kind: flags.kind,
+        address: flags.address,
+        machine: flags.machine,
+        state: flags.state,
+        waitsOn: flags.waitsOn,
+        orphanPlan: flags.orphanPlan
+      }),
+      say
+    )
+).pipe(
+  Command.withShortDescription("Change where a unit is reached or where it stands; the holder only"),
+  Command.withDescription(
+    "Change the unit named by --id: the flags given replace its kind, address, machine, state, what it waits on or its orphan plan, the rest stay, and its last contact is now; one commit on the tip read. Convert a unit that would die with this session (a native sub-agent, a background shell) to a thread of its own before a handover. Refused when the register has no such unit, and refused, naming the holder, when this session does not hold the current generation"
+  ),
+  example({ words: "--id <name> --kind thread --address <thread>", does: "Moves the unit to a thread" })
+)
+
+/**
+ * The `orchestrator register` group.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterCommand = Command.make("register").pipe(
+  Command.withShortDescription("The units the orchestrator coordinates that no pull request names"),
+  Command.withDescription(
+    "The register in the role's record: the units no pull request names (a lane before its pull request, a child task, a background job, a timer, a scheduled wake), each with where it is reached, what it owns, where it stands and its orphan plan. It moves with the role at a handover and a lapsed claim"
+  ),
+  example({ words: "list", does: "Lists the register" }),
+  Command.withSubcommands(
+    A.make(
+      orchestratorRegisterAddCommand,
+      orchestratorRegisterListCommand,
+      orchestratorRegisterRetireCommand,
+      orchestratorRegisterConvertCommand
+    )
+  )
+)
+
 /**
  * The `orchestrator` group.
  *
  * @category programs
  */
 export const orchestratorCommand = Command.make("orchestrator").pipe(
-  Command.withDescription("The one record of who holds the orchestrator role, on a ref of origin"),
+  Command.withDescription(
+    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin"
+  ),
   example({ words: "--help", does: "Lists the orchestrator commands" }),
   Command.withSubcommands(
     A.make(
@@ -117,7 +302,8 @@ export const orchestratorCommand = Command.make("orchestrator").pipe(
       orchestratorClaimCommand,
       orchestratorRenewCommand,
       orchestratorReleaseCommand,
-      orchestratorHandoverCommand
+      orchestratorHandoverCommand,
+      orchestratorRegisterCommand
     )
   )
 )
