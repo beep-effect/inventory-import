@@ -185,7 +185,7 @@ export declare namespace UnitConversionRefused {
   /**
    * Wire shape of a {@link UnitConversionRefused} error.
    *
-   * @category errors
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "UnitConversionRefused"
