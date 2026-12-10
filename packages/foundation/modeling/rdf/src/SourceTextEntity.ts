@@ -209,7 +209,6 @@ const keptValue =
  * **Example** (Project an identity)
  *
  * ```ts
- * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
  * import * as HashSet from "effect/HashSet"
  * import * as S from "effect/Schema"
@@ -228,8 +227,8 @@ const keptValue =
  *     normalizationVersion: "1"
  *   })
  *   const dataset = yield* toDataset(identity)
- *   yield* Effect.log(HashSet.size(dataset.quads))
- * }).pipe(Effect.provide(Digest.layerWebCrypto))
+ *   yield* dataset.quads.pipe(HashSet.size, Effect.log)
+ * })
  * void program
  * ```
  *
@@ -262,7 +261,6 @@ export const toDataset = Effect.fn("SourceTextEntity.toDataset")(function* (
  * **Example** (Round-trip an identity)
  *
  * ```ts
- * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import * as Str from "effect/String"
@@ -281,7 +279,7 @@ export const toDataset = Effect.fn("SourceTextEntity.toDataset")(function* (
  *   })
  *   const decoded = yield* toDataset(identity).pipe(Effect.flatMap(fromDataset("matter:example")))
  *   yield* Effect.log(decoded.sourceRef)
- * }).pipe(Effect.provide(Digest.layerWebCrypto))
+ * })
  * void program
  * ```
  *

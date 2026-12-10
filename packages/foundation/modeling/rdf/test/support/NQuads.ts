@@ -43,15 +43,13 @@ const optionText = (value: O.Option<string>): string => value.pipe(A.fromOption,
 const unescape: (text: string) => string = replaceAllWith(
   /\\(?:u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8})|(.))/gu,
   (_match, ...groups) => {
-    const [short, long, single] = A.map(A.take(groups, 3), (group) => (P.isString(group) ? O.some(group) : O.none()))
-    return A.get([short, long], 0).pipe(
-      O.flatten,
-      O.orElse(() => A.get([short, long], 1).pipe(O.flatten)),
+    const groupOption = (index: number): O.Option<string> => A.get(groups, index).pipe(O.filter(P.isString))
+    return groupOption(0).pipe(
+      O.orElse(() => groupOption(1)),
       O.match({
         onSome: (hex) => String.fromCodePoint(Number.parseInt(hex, 16)),
         onNone: () =>
-          A.get([short, long, single], 2).pipe(
-            O.flatten,
+          groupOption(2).pipe(
             O.flatMap((key) => R.get(echar, key)),
             optionText
           )

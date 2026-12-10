@@ -153,7 +153,7 @@ const isStrictlyAscendingByPrefix = (pins: ReadonlyArray<NamespacePin>): boolean
  * import { NamespacePinRows } from "@beep/rdf/Vocab/generated/NamespacePins.data"
  *
  * const [first] = NamespacePinRows
- * Result.isFailure(S.decodeUnknownResult(NamespacePins)([first, first])) // => true
+ * Result.isFailure(S.decodeResult(NamespacePins)([first, first])) // => true
  * ```
  *
  * @category models

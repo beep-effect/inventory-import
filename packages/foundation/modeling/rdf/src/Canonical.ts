@@ -216,7 +216,6 @@ const encoder = new TextEncoder()
  * **Example** (Canonicalize one blank-node statement)
  *
  * ```ts
- * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
  * import { canonicalize } from "@beep/rdf/Canonical"
  * import { makeBlankNode, makeDataset, makeLiteral, makeNamedNode, makeQuad } from "@beep/rdf/Rdf"
@@ -225,10 +224,7 @@ const encoder = new TextEncoder()
  *   makeQuad(makeBlankNode("x"), makeNamedNode("https://example.test/p"), makeLiteral("v"))
  * ])
  *
- * const program = canonicalize(dataset).pipe(
- *   Effect.flatMap((form) => Effect.log(form.nquads)),
- *   Effect.provide(Digest.layerWebCrypto)
- * )
+ * const program = canonicalize(dataset).pipe(Effect.flatMap((form) => Effect.log(form.nquads)))
  * void program
  * ```
  *
@@ -257,7 +253,6 @@ export const canonicalize = Effect.fn("Canonical.canonicalize")(function* (
  * **Example** (Digest two labellings of one dataset)
  *
  * ```ts
- * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
  * import { canonicalDigest } from "@beep/rdf/Canonical"
  * import { makeBlankNode, makeDataset, makeLiteral, makeNamedNode, makeQuad } from "@beep/rdf/Rdf"
@@ -266,8 +261,7 @@ export const canonicalize = Effect.fn("Canonical.canonicalize")(function* (
  *   makeDataset([makeQuad(makeBlankNode(label), makeNamedNode("https://example.test/p"), makeLiteral("v"))])
  *
  * const program = Effect.all([canonicalDigest(labelled("a")), canonicalDigest(labelled("b"))], { concurrency: 1 }).pipe(
- *   Effect.flatMap(([a, b]) => Effect.log(a === b)),
- *   Effect.provide(Digest.layerWebCrypto)
+ *   Effect.flatMap(([a, b]) => Effect.log(a === b))
  * )
  * void program
  * ```
@@ -300,7 +294,6 @@ export const isIsomorphic: {
    * **Example** (Compare two labellings in a pipe)
    *
    * ```ts
-   * import * as Digest from "effect/crypto/Digest"
    * import * as Effect from "effect/Effect"
    * import { pipe } from "effect/Function"
    * import { isIsomorphic } from "@beep/rdf/Canonical"
@@ -309,12 +302,7 @@ export const isIsomorphic: {
    * const labelled = (label: string) =>
    *   makeDataset([makeQuad(makeBlankNode(label), makeNamedNode("https://example.test/p"), makeLiteral("v"))])
    *
-   * const program = pipe(
-   *   labelled("a"),
-   *   isIsomorphic(labelled("b")),
-   *   Effect.flatMap(Effect.log),
-   *   Effect.provide(Digest.layerWebCrypto)
-   * )
+   * const program = pipe(labelled("a"), isIsomorphic(labelled("b")), Effect.flatMap(Effect.log))
    * void program
    * ```
    */
@@ -325,7 +313,6 @@ export const isIsomorphic: {
    * **Example** (Compare two labellings)
    *
    * ```ts
-   * import * as Digest from "effect/crypto/Digest"
    * import * as Effect from "effect/Effect"
    * import { isIsomorphic } from "@beep/rdf/Canonical"
    * import { makeBlankNode, makeDataset, makeLiteral, makeNamedNode, makeQuad } from "@beep/rdf/Rdf"
@@ -333,10 +320,7 @@ export const isIsomorphic: {
    * const labelled = (label: string) =>
    *   makeDataset([makeQuad(makeBlankNode(label), makeNamedNode("https://example.test/p"), makeLiteral("v"))])
    *
-   * const program = isIsomorphic(labelled("a"), labelled("b")).pipe(
-   *   Effect.flatMap(Effect.log),
-   *   Effect.provide(Digest.layerWebCrypto)
-   * )
+   * const program = isIsomorphic(labelled("a"), labelled("b")).pipe(Effect.flatMap(Effect.log))
    * void program
    * ```
    */

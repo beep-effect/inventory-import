@@ -221,10 +221,12 @@ describe("semantic schema conformance", () => {
   })
 
   it("returns a schema failure when a Suspend thunk throws during metadata traversal", () => {
-    class BrokenThunkError extends S.TaggedErrorClass<BrokenThunkError>()("BrokenThunkError", {
+    class BrokenThunkError extends S.TaggedError<BrokenThunkError, { readonly brand: unique symbol }>(
+      "BrokenThunkError"
+    )("BrokenThunkError", {
       message: S.String
     }) {}
-    const Broken = S.suspend((): S.Codec<string> => defect(new BrokenThunkError({ message: "boom" })))
+    const Broken = S.suspend((): S.Codec<string> => defect(BrokenThunkError.make({ message: "boom" })))
 
     const result = collectSemanticSchemaMetadataResult(Broken)
 
