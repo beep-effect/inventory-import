@@ -14966,7 +14966,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -22455,6 +22455,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0667bf53c79673f5d690441799aca1756439146706181bcba57864758f3b4953",
+      "review_key": "similar-code:review:v1:fad564888e1890851a44987280d9ba747fe20c0047137465d28c012cc1185e1e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tsconfig's roundTrips registers an it.effect.prop test suite supporting an optional canonicalize transform, whereas jsonl's roundTrip returns a composable Effect helper returning the decoded value T."
     }
   ]
 }
