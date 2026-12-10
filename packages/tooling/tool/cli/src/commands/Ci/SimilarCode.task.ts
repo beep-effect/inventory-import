@@ -31,6 +31,7 @@ import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { gitListed } from "../Alchemy/AlchemyCheck.check.ts"
 
 /**
  * The committed verdicts file, from the root.
@@ -607,12 +608,12 @@ const discover = (input: { readonly base: string; readonly file: string }) => [
 ]
 
 const scanOnce = Effect.fn("Ci.similarCodeScanOnce")(function* (input: {
-  readonly base: string
+  readonly args: ReadonlyArray<string>
   readonly file: string
   readonly attempt: number
 }): Effect.fn.Return<number, RepoError, Repo> {
   const repo = yield* Repo
-  const answer = yield* repo.run("bunx", discover(input))
+  const answer = yield* repo.run("bunx", input.args)
   if (answer.code !== 0) {
     return yield* RepoError.make({
       path: input.file,
@@ -630,7 +631,7 @@ const scanOnce = Effect.fn("Ci.similarCodeScanOnce")(function* (input: {
 })
 
 const scanFrom = (input: {
-  readonly base: string
+  readonly args: ReadonlyArray<string>
   readonly file: string
   readonly attempt: number
 }): Effect.Effect<number, RepoError, Repo> =>
@@ -652,5 +653,130 @@ export const similarCodeScanStep = Effect.fn("Ci.similarCodeScan")(function* (in
   readonly base: string
   readonly file: string
 }): Effect.fn.Return<number, RepoError, Repo> {
-  return yield* scanFrom({ ...input, attempt: 1 })
+  return yield* scanFrom({ args: discover(input), file: input.file, attempt: 1 })
+})
+
+/**
+ * How many source files one slice of a full scan starts with: about 80 functions, whose pairs with every other function
+ * stay under fallow's 1,000,000 comparisons. A slice that still reaches the limit is halved.
+ *
+ * @category constants
+ */
+export const sliceFiles = 48
+
+/**
+ * The most candidates fallow lists in one discovery (its `max_candidates`): a slice's discovery lists all it found.
+ *
+ * @category constants
+ */
+export const sliceCandidates = 4096
+
+// literal-case: fallow writes its skip reasons in kebab case.
+const ComparisonStop = LiteralKit(["comparison-limit"]).pipe(
+  $I.annotate("ComparisonStop", {
+    description: "Why the comparison phase left pairs uncompared: fallow's fixed limit of comparisons in one run"
+  })
+)
+
+const isComparisonStop = S.is(ComparisonStop)
+
+/**
+ * Whether a discovery left pairs uncompared at fallow's comparison limit: its slice holds too many functions for one
+ * run.
+ *
+ * @category predicates
+ */
+export const comparisonCapped = (discovery: SimilarCodeDiscovery): boolean =>
+  A.some(discovery.completion.skips, (skip) => skip.phase === "comparison" && isComparisonStop(skip.reason))
+
+/**
+ * Every source file a full scan slices, from git: TypeScript and JavaScript, not declarations.
+ *
+ * @category constants
+ */
+export const sourcePathspecs = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", ":(exclude)*.d.ts"]
+
+/**
+ * The argv of fallow's discovery of every pair touching one slice's files, all its candidates listed, into `file`.
+ *
+ * @category constructors
+ */
+export const sliceDiscovery = (input: {
+  readonly files: ReadonlyArray<string>
+  readonly file: string
+}): ReadonlyArray<string> => [
+  "fallow",
+  "similar-code",
+  ...A.flatMap(input.files, (path) => ["--file", path]),
+  "--top",
+  `${sliceCandidates}`,
+  "--format",
+  "json",
+  "--quiet",
+  "--output-file",
+  input.file
+]
+
+/**
+ * One slice's files in two halves, the first the larger.
+ *
+ * @category combinators
+ */
+export const halves = (files: ReadonlyArray<string>): readonly [ReadonlyArray<string>, ReadonlyArray<string>] =>
+  A.splitAt(files, Math.ceil(files.length / 2))
+
+interface Slice {
+  readonly dir: string
+  readonly name: string
+  readonly files: ReadonlyArray<string>
+}
+
+const halvedSlices = (slice: Slice): ReadonlyArray<Slice> => {
+  const [first, second] = halves(slice.files)
+  return [
+    { dir: slice.dir, name: `${slice.name}a`, files: first },
+    { dir: slice.dir, name: `${slice.name}b`, files: second }
+  ]
+}
+
+/**
+ * One slice scanned, resumed while functions lack a vector, and halved while it reaches the comparison limit; a single
+ * file that still reaches it is kept, its discovery partial. Answers the discovery files kept.
+ */
+const scanSlice: (slice: Slice) => Effect.Effect<ReadonlyArray<string>, RepoError, Repo> = Effect.fn(
+  "Ci.similarCodeSlice"
+)(function* (slice: Slice): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const file = repo.join(slice.dir, `${slice.name}.json`)
+  yield* scanFrom({ args: sliceDiscovery({ files: slice.files, file }), file, attempt: 1 })
+  const discovery = yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file))
+  if (!comparisonCapped(discovery) || slice.files.length < 2) return [file]
+  yield* repo.remove(repo.resolve(repo.root, file))
+  yield* Console.log(`similar-code slice ${slice.name}: comparison limit reached; halving its ${slice.files.length} files`)
+  const kept = yield* Effect.forEach(halvedSlices(slice), scanSlice, { concurrency: 1 })
+  return A.flatten(kept)
+})
+
+/**
+ * `ci similar-code-full <dir>`: fallow's similar-code discovery of the whole repository, in slices of source files, so
+ * every pair of functions is compared under fallow's fixed comparison limit. Each slice's discovery is a JSON file in
+ * `dir`, for `ci similar-code` to review; a pair across two slices is listed by both.
+ *
+ * @category programs
+ */
+export const similarCodeFullStep = Effect.fn("Ci.similarCodeFull")(function* (
+  dir: string
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const files = yield* gitListed(sourcePathspecs)
+  const slices = A.map(A.chunksOf(files, sliceFiles), (chunk, index) => ({
+    dir,
+    name: `slice-${Str.padStart(3, "0")(`${index}`)}`,
+    files: chunk
+  }))
+  const repo = yield* Repo
+  yield* repo.write(repo.resolve(repo.root, repo.join(dir, "sources.txt")), `${A.join(files, "\n")}\n`)
+  yield* Console.log(`similar-code full scan: ${files.length} source files in ${slices.length} slices`)
+  const kept = A.flatten(yield* Effect.forEach(slices, scanSlice, { concurrency: 1 }))
+  yield* Console.log(`similar-code full scan: ${kept.length} discoveries in ${dir}`)
+  return kept
 })

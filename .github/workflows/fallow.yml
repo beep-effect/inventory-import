@@ -6,7 +6,8 @@ name: Fallow
 # too, so a change that reaches no code takes no runner for them. A push to main writes the health badge to the `badges`
 # branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on request, fallow's
 # mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate) and similar-code
-# discovery runs over the repository (decision 6). Both keep their JSON as an artifact and never fail. The fallow
+# discovery runs over the whole repository in slices, every pair compared (decision 6). Both keep their JSON as an
+# artifact and never fail. The fallow
 # version is the one the root's catalog pins, for the Action and for `bunx` alike. Telemetry is off everywhere.
 on:
   push:
@@ -107,7 +108,7 @@ jobs:
     name: Fallow similar code
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -137,9 +138,15 @@ jobs:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
           restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
-      - name: Similar functions
+      # The whole repository in slices of source files, so every pair of functions is compared under fallow's fixed
+      # limit of 1,000,000 comparisons a run (Benjamin's decision of 2026-12-10, explorations/fallow), then a verdict
+      # asked for every candidate. Neither fails the night; the artifact keeps each slice's discovery and its review.
+      - name: Similar functions, in slices
         continue-on-error: true
-        run: bunx fallow similar-code --format json --quiet > "$RUNNER_TEMP/similar-code.json"
+        run: bun run beep ci similar-code-full "$RUNNER_TEMP/similar-code"
+      - name: A verdict for every candidate
+        continue-on-error: true
+        run: bun run beep ci similar-code "$RUNNER_TEMP"/similar-code/slice-*.json
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() }}
         with:
@@ -149,5 +156,5 @@ jobs:
         if: always()
         with:
           name: fallow-similar-code
-          path: ${{ runner.temp }}/similar-code.json
+          path: ${{ runner.temp }}/similar-code
           if-no-files-found: warn

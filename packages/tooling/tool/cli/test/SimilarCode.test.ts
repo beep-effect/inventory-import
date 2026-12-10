@@ -10,9 +10,13 @@ import {
   SimilarCodeFinding,
   SimilarCodeVerdicts,
   answerFindings,
+  comparisonCapped,
+  halves,
   joinedFindings,
   partialFindings,
   similarCodeSentence,
+  sliceCandidates,
+  sliceDiscovery,
   unembedded,
   verdictsOf
 } from "../src/commands/Ci/SimilarCode.task.ts"
@@ -208,5 +212,42 @@ describe("ci similar-code", () => {
     const kept = verdictsOf({ verdicts, discovery: listed })
     expect(A.map(kept.verdicts, (one) => one.candidate_id)).toEqual(["sc_1", "sc_moved"])
     expect(kept.schema_version).toBe("1")
+  })
+
+  it("halves a slice only when its discovery left pairs at fallow's comparison limit", () => {
+    const capped = discovery({
+      status: "partial",
+      phases: [{ phase: "comparison", status: "partial", processed: 998991, total: null }],
+      skips: [
+        { phase: "extraction", reason: "unsupported-function", count: 66923 },
+        { phase: "comparison", reason: "comparison-limit", count: 21718179 }
+      ]
+    })
+    const truncated = discovery({
+      status: "partial",
+      phases: [{ phase: "embedding", status: "partial", processed: 6741, total: 6741 }],
+      skips: [{ phase: "embedding", reason: "token-truncation", count: 23 }]
+    })
+    assertTrue(comparisonCapped(capped))
+    expect(comparisonCapped(truncated)).toBe(false)
+    expect(halves(["a.ts", "b.ts", "c.ts"])).toEqual([["a.ts", "b.ts"], ["c.ts"]])
+  })
+
+  it("asks fallow for every pair touching a slice's files, all its candidates, into the slice's file", () => {
+    expect(sliceDiscovery({ files: ["a.ts", "b.tsx"], file: "out/slice-000.json" })).toEqual([
+      "fallow",
+      "similar-code",
+      "--file",
+      "a.ts",
+      "--file",
+      "b.tsx",
+      "--top",
+      `${sliceCandidates}`,
+      "--format",
+      "json",
+      "--quiet",
+      "--output-file",
+      "out/slice-000.json"
+    ])
   })
 })

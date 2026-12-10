@@ -19,6 +19,8 @@
  *   comment.
  * - `ci similar-code-scan <base> <file>` (ci.yml, `similar-code-review`): fallow's similar-code
  *   discovery, run again while its run limit left functions without a vector.
+ * - `ci similar-code-full <dir>` (fallow.yml, `similar-code`): fallow's similar-code discovery of the whole repository,
+ *   in slices of source files, so every pair is compared under fallow's comparison limit.
  * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review`): complete similar-code discoveries, each of
  *   their candidates with a verdict.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
@@ -74,7 +76,14 @@ import { prePush, preflight } from "./PrePush.task.ts"
 import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { ciRelevanceCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
-import { scanAttempts, similarCodeScanStep, similarCodeStep, verdictsFile } from "./SimilarCode.task.ts"
+import {
+  scanAttempts,
+  sliceFiles,
+  similarCodeFullStep,
+  similarCodeScanStep,
+  similarCodeStep,
+  verdictsFile
+} from "./SimilarCode.task.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
 
@@ -274,6 +283,30 @@ export const ciSimilarCodeScanCommand = Command.make(
 )
 
 /**
+ * `ci similar-code-full <dir>`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeFullCommand = Command.make(
+  "similar-code-full",
+  {
+    dir: Argument.String("dir").pipe(Argument.withDescription("The folder each slice's discovery JSON is written to"))
+  },
+  ({ dir }) => similarCodeFullStep(dir)
+).pipe(
+  Command.withShortDescription(
+    "fallow's similar-code discovery of the whole repository, in slices of source files, every pair compared"
+  ),
+  Command.withDescription(
+    `\`fallow.yml\`, job \`similar-code\`: lists every tracked TypeScript and JavaScript source file but declarations (\`sources.txt\` in <dir>), cuts them into slices of ${sliceFiles} files in git's order, and runs \`fallow similar-code --file <each file of the slice> --top 4096 --format json\` for each into <dir>/slice-NNN.json. fallow compares the pairs touching a slice's files, so a slice stays under the 1,000,000 comparisons fallow fixes for one run; a slice that still reaches that limit is halved until it does not, or is one file. Each run resumes, as \`similar-code-scan\` does, while functions lack a vector. A pair across two slices is listed by both. \`ci similar-code <dir>/slice-*.json\` then reviews every candidate.`
+  ),
+  example({
+    words: '"$RUNNER_TEMP/similar-code"',
+    does: "Writes one discovery for each slice of the repository's source files, every pair of functions compared"
+  })
+)
+
+/**
  * `ci similar-code <candidates>...`.
  *
  * @category programs
@@ -440,6 +473,7 @@ export const ciSteps = A.make(
   ciSecurityCommand,
   ciFallowTestsCommand,
   ciSimilarCodeScanCommand,
+  ciSimilarCodeFullCommand,
   ciSimilarCodeCommand,
   ciNightlyFailedCommand,
   ciNightRedCommand,
