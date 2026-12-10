@@ -423,23 +423,20 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
         )
     })
 
-    const keepsLinkedAdmin = Effect.fnUntraced(function* (input: {
-      readonly org: OrganizationId
-      readonly write: SetRoleWrite
-    }): Effect.fn.Return<O.Option<RoleWrite>, StorageUnavailable> {
-      const scope = Scope.make({ org: input.org, id: input.write.member })
-      const currentRole = yield* findActiveRole(scope).pipe(
-        readRefused("People.setRole"),
-        Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
-      )
-      if (O.isNone(currentRole)) return O.some(RoleWrite.cases.Missing.make({}))
-      if (currentRole.value.role !== "admin" || input.write.role === "admin") return O.none()
-      const counted = yield* countOtherAdmins(scope).pipe(
-        readRefused("People.setRole"),
-        Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
-      )
-      return O.exists(counted, ({ n }) => n > 0) ? O.none() : O.some(RoleWrite.cases.LastAdmin.make({}))
-    })
+    const keepsLinkedAdmin = Effect.fnUntraced(
+      function* (input: {
+        readonly org: OrganizationId
+        readonly write: SetRoleWrite
+      }): Effect.fn.Return<O.Option<RoleWrite>, StorageUnavailable> {
+        const scope = Scope.make({ org: input.org, id: input.write.member })
+        const currentRole = yield* findActiveRole(scope).pipe(readRefused("People.setRole"))
+        if (O.isNone(currentRole)) return O.some(RoleWrite.cases.Missing.make({}))
+        if (currentRole.value.role !== "admin" || input.write.role === "admin") return O.none()
+        const counted = yield* countOtherAdmins(scope).pipe(readRefused("People.setRole"))
+        return O.exists(counted, ({ n }) => n > 0) ? O.none() : O.some(RoleWrite.cases.LastAdmin.make({}))
+      },
+      Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
+    )
 
     const handleSetRoleFailure = (failure: BetterAuthApiError): Effect.Effect<RoleWrite, StorageUnavailable> => {
       const code = refusalCodeOf(failure)
