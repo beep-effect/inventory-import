@@ -206,6 +206,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep mutants` | Run a domain package's mutants, from its `mutants/mutants.json`, each one change to its source in a copy, against its proof and the stories: `--all`, `--sample`, `--list` (nothing run), `--only <keys>`, `--except <keys>`, `--jobs <n>`, `--keep`, and the flags below. Inside a domain package, its `mutants` and `mutants:sample` scripts run `beep-cli mutants . --all` and `--sample` (`packages/catalog/domain/mutants/README.md` says how a run works) |
 | `bun run beep map` | Run the app mapping tools with a target file. |
 | `bun run beep ontology` | The ontology's own CLI (packages/ontology) from the root: writing and reasoning over the vocabulary; every word after `ontology` is handed to it: `bun run beep ontology write`, `bun run beep ontology --help` for its commands. |
+| `bun run beep orchestrator` | The one record of who holds the orchestrator role, on a ref of origin |
 | `bun run beep patches` | The repository's patches to its dependencies |
 | `bun run beep pr` | Pull requests with a provenance footer naming the session that owns them |
 | `bun run beep purge` | Remove ignored dist and dist-ssr builds, Turbo caches, installed node_modules, documentation models, generated workspace tests and the taxonomy app’s generated data. Keeps local databases, environment files outside build outputs, and bun.lock. Pass --lock to remove bun.lock too. Run bun install to restore dependencies. |
@@ -542,6 +543,17 @@ Run a domain package's mutants, from its `mutants/mutants.json`, each one change
 | Command | What it does |
 | --- | --- |
 | `bun run beep mutants patches` | Run each mutation registered in a dependency patch's `mutants.json` against that patch's tests in a copy of the installed package. Use `--list` to see the available keys or `--only <keys>` to select mutations. Exit 1 means a mutation passed the tests. Exit 2 means the unchanged copy failed. See `docs/patches.md`. |
+
+### `bun run beep orchestrator`
+
+The one record of who holds the orchestrator role, on a ref of origin
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep orchestrator who` | Read the role's record from `refs/beep/orchestrator` on origin and print who holds the orchestrator role: the session's title, its T3 thread, its harness session, its model, its machine and when its lease lapses; or that the record is empty, released or lapsed, and that any session may claim. A session reports to the thread this prints, never to one it remembers (goals/orchestrate). Writes nothing |
+| `bun run beep orchestrator claim` | Claim the orchestrator role for this session, found as the provenance footer finds it. A claim wins on an empty record, a released one, or a lease that lapsed (no renewal for twice the sweep's interval, 60 minutes), and writes the next generation as one commit on the tip it read, pushed without force; it is refused with the holder's name otherwise, and refused when another session wrote first. The holder's own claim renews its lease |
+| `bun run beep orchestrator renew` | Renew this session's lease on the orchestrator role, at each sweep. Refused, naming the holder, when this session does not hold the current generation: a holder whose lease lapsed and was claimed by another is fenced |
+| `bun run beep orchestrator release` | Release the orchestrator role held by this session, so any session may claim the next generation at once. Refused, naming the holder, when this session does not hold the current generation |
 
 ### `bun run beep patches`
 

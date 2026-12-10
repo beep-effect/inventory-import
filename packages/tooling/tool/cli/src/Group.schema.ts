@@ -45,6 +45,7 @@ export const Group = LiteralKit([
   "map",
   "mutants",
   "ontology",
+  "orchestrator",
   "patches",
   "pr",
   "purge",

@@ -142,6 +142,7 @@ const whole = (call: Call) =>
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       signals: Effect.promise(() => import("./commands/Check/ProcessSignals.service.ts")),
       worker: Effect.promise(() => import("./commands/Cache/CacheWorker.service.ts")),
+      roleStore: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
       guarding,
       caching,
       recording
@@ -158,6 +159,7 @@ const whole = (call: Call) =>
           loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           loaded.signals.ProcessSignals.layer,
+          loaded.roleStore.RoleStore.layer,
           loaded.caching.TurboCache.layer,
           loaded.worker.CacheWorker.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
@@ -426,6 +428,24 @@ const groups = {
         )
     ),
   ontology: forwarded("ontology"),
+  orchestrator: (call: Call) =>
+    Effect.flatMap(
+      Effect.all(
+        {
+          orchestrator: Effect.promise(() => import("./commands/Orchestrator/Orchestrator.command.ts")),
+          store: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
+          sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
+          repo
+        },
+        { concurrency: 1 }
+      ),
+      (loaded) =>
+        given(
+          Layer.mergeAll(loaded.store.RoleStore.layer, loaded.sources.SessionSourcesLive).pipe(
+            Layer.provideMerge(loaded.repo.Repo.layer())
+          )
+        )(alone(loaded.orchestrator.orchestratorCommand)(call))
+    ),
   patches: (call: Call) =>
     Effect.promise(() => import("./commands/Patches/Patches.command.ts")).pipe(
       Effect.flatMap(({ patchesCommand }) => alone(patchesCommand)(call)),
