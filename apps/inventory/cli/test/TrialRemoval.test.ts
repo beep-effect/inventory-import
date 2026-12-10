@@ -98,7 +98,8 @@ it.effect(
     yield* TestClock.adjust("10 seconds")
     const result = yield* Fiber.join(check)
     assertSuccess(result, undefined)
-    expect(yield* Ref.get(calls)).toBe(3)
+    const count = yield* Ref.get(calls)
+    expect(count).toBe(3)
   })
 )
 
@@ -120,7 +121,8 @@ it.effect(
         message: "Removal unverified: Neon did not return a deletion record for this project in the trial organization."
       })
     )
-    expect(yield* Ref.get(missingCalls)).toBe(25)
+    const missingCount = yield* Ref.get(missingCalls)
+    expect(missingCount).toBe(25)
 
     const failedCalls = yield* Ref.make(0)
     const listFailed = yield* confirmDeletedProject({
@@ -135,6 +137,7 @@ it.effect(
         message: "Removal unverified: Neon could not list deleted projects in the trial organization."
       })
     )
-    expect(yield* Ref.get(failedCalls)).toBe(1)
+    const failedCount = yield* Ref.get(failedCalls)
+    expect(failedCount).toBe(1)
   })
 )
