@@ -410,14 +410,11 @@ const datesFitSystem = S.makeFilter<{
 }>(
   (workbook) => {
     const last = XlsxDateSystem.maxSerial(workbook.dateSystem)
-    for (const sheet of workbook.sheets) {
-      for (const row of sheet.rows) {
-        for (const cell of row.cells) {
-          if (XlsxValue.guards.Date(cell.value) && cell.value.serial > last) return false
-        }
-      }
-    }
-    return true
+    return A.every(workbook.sheets, (sheet) =>
+      A.every(sheet.rows, (row) =>
+        A.every(row.cells, (cell) => !(XlsxValue.guards.Date(cell.value) && cell.value.serial > last))
+      )
+    )
   },
   {
     title: "Dates its date system shows",
