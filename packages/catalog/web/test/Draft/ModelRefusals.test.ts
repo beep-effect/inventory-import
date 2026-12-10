@@ -42,7 +42,7 @@ const wordlessOf = Effect.fnUntraced(function* (
 ): Effect.fn.Return<ReadonlyArray<string>, Arbitrary.SampleError> {
   const refusals = A.dedupeWith(
     A.flatMap(commands, (command): ReadonlyArray<Refusal> => command.rejects),
-    (one, other) => one.tag === other.tag
+    (one: Refusal, other: Refusal) => one.tag === other.tag
   )
   const said = yield* Effect.forEach(
     refusals,
