@@ -300,12 +300,18 @@ const operand: {
   Result.getSuccess(operandOf(column, String(value)))
 )
 
-// The slider on a column of numbers: its bounds from the facets, its range from the query.
-const RangeSlider = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
+// The shared query, column property and locale read by both range filters (slider and calendar).
+const useRangeColumn = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
   const query = useAtomValue(props.table.query)
   const setQuery = useAtomSet(props.table.query)
   const property = PropertyApiName.make(props.column.property.name)
   const locale = useAtomValue(props.table.locale)
+  return { query, setQuery, property, locale }
+}
+
+// The slider on a column of numbers: its bounds from the facets, its range from the query.
+const RangeSlider = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
+  const { query, setQuery, property, locale } = useRangeColumn(props)
   const bounds = facetOf(useAtomValue(props.table.facets), property).pipe(
     O.filter(Facet.guards.Bounds),
     O.flatMap((facet) => O.flatMap(facet.min, (min) => O.map(facet.max, (max) => [Number(min), Number(max)] as const)))
@@ -328,12 +334,9 @@ const RangeSlider = (props: { readonly table: MenuBinding; readonly column: Menu
 
 // The calendar on a column of days or instants, with the quick choices of a relative range.
 const RangeCalendar = (props: { readonly table: MenuBinding; readonly column: MenuColumn }) => {
-  const query = useAtomValue(props.table.query)
-  const setQuery = useAtomSet(props.table.query)
-  const property = PropertyApiName.make(props.column.property.name)
+  const { query, setQuery, property, locale } = useRangeColumn(props)
   // A column of instants takes its days as the filter menu writes them there: from a day's start to the next's.
   const instants = holdsInstants(props.column)
-  const locale = useAtomValue(props.table.locale)
   return (
     <DataTableDateFilter
       title={props.column.label}

@@ -13,7 +13,6 @@ import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -25,6 +24,7 @@ import { PropertyType } from "@beep/table-schema/Property"
 import { isValueOf } from "@beep/table-schema/PropertyBehavior"
 import { Calculation, TotalScalar, TotalValue } from "@beep/table-schema/Totals"
 
+import { presentValue } from "./Metadata.rules.ts"
 import { isBlankFor, sortable } from "./Order.rules.ts"
 
 /**
@@ -444,9 +444,7 @@ const fieldOf: {
   (group: object, name: string): O.Option<unknown>
 } = dual(2, (group: object, name: string): O.Option<unknown> => {
   const raw: unknown = P.hasProperty(group, name) ? group[name] : undefined
-  return O.map(O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw), (item) =>
-    Redacted.isRedacted(item) ? Redacted.value(item) : item
-  )
+  return presentValue(raw)
 })
 
 // Whether two values of a type are the same: a scalar by its data type's equality (1.5 and 1.50 are one decimal, two

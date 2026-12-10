@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -250,14 +250,18 @@ const QuickFacet = <Row,>(props: { readonly binding: HeldTableBinding<Row>; read
 }
 
 // A drawn value as a cell says it: what it shows, or why not.
-const drawnContent = (drawn: Drawn): React.ReactNode =>
+const drawnContent: {
+  (blank: React.ReactNode): (drawn: Drawn) => React.ReactNode
+  (drawn: Drawn, blank: React.ReactNode): React.ReactNode
+} = dual(2, (drawn: Drawn, blank: React.ReactNode): React.ReactNode =>
   Drawn.$match(drawn, {
-    Blank: () => null,
+    Blank: () => blank,
     Missing: () => <CellMissing />,
     Shown: ({ element }) => element,
     Mismatch: ({ expected }) => <CellMismatch expected={expected} />,
     Refused: ({ reason, text }) => <CellRefused reason={reason} text={text} />
   })
+)
 
 // What a cell holds at the clock's moment: numbers at the end in figures that line up, the title in semibold with the
 // whole title on hover. A title drawn by its value type is said as plain text, since its own cell would say it on hover
@@ -270,13 +274,7 @@ const cellContent = <Row,>(input: {
 }): React.ReactNode => {
   const { binding, column, row, reading } = input
   const drawn = column.draw(row, reading)
-  const inner = Drawn.$match(drawn, {
-    Blank: () => <CellBlank />,
-    Missing: () => <CellMissing />,
-    Shown: ({ element }) => element,
-    Mismatch: ({ expected }) => <CellMismatch expected={expected} />,
-    Refused: ({ reason, text }) => <CellRefused reason={reason} text={text} />
-  })
+  const inner = drawnContent(drawn, <CellBlank />)
   return alignsRight(column.property.definition.dataType) ? (
     <div className="text-end tabular-nums">{inner}</div>
   ) : column.property.name === binding.metadata.objectType.titleProperty ? (
@@ -303,7 +301,7 @@ const totalContent = <Row,>(input: {
         onSome: (rows) =>
           `${formatCount(count, reading.formatters)} ${totalsWords.of} ${formatCount(rows, reading.formatters)}`
       }),
-    Value: ({ value, as, unit }) => drawnContent(column.drawTotal(value, as, O.none(), unit, reading)),
+    Value: ({ value, as, unit }) => drawnContent(column.drawTotal(value, as, O.none(), unit, reading), null),
     NotSet: () => <span className="text-muted-foreground">{totalsWords.notSet}</span>,
     MixedUnits: ({ units }) => (
       <span className="text-muted-foreground" title={A.join(units, ", ")}>
@@ -422,44 +420,20 @@ const BoundSkeleton = <Row,>(props: { readonly binding: HeldTableBinding<Row> })
   )
 }
 
-// The table over its rows, or on a phone its cards.
-const DerivedTable = <Row,>(props: {
-  readonly binding: HeldTableBinding<Row>
-  readonly rows: ReadonlyArray<Row>
-  readonly held: number
-  /** Editing in the cells, and who may: none draws every cell as it reads. */
-  readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
-  /** The reader's settings every cell is drawn in: their language, and the clock's moment. */
-  readonly reading: ReaderSettings
+// A heading's resize handle: a drag sets the width that puts the column's drawn edge under the pointer, an arrow key
+// a step; both are drawn as they go and written once, when they end, unless the width came back to where it was.
+const useResizeOf = <Row,>(input: {
+  readonly id: string
+  readonly view: TableView
+  readonly setView: (next: TableView) => void
+  readonly opened: TableView
+  readonly slots: ReadonlyArray<Placed<Row>>
+  readonly frameRoom: number
 }) => {
-  const binding = props.binding
-  const reading = props.reading
-  const query = useAtomValue(binding.query)
-  const setQuery = useAtomSet(binding.query)
-  const hold = useAtomValue(binding.hold)
-  const setHold = useAtomSet(binding.hold)
-  const all = AsyncResult.value(useAtomValue(binding.all))
-  const view = useAtomValue(binding.view)
-  const setView = useAtomSet(binding.view)
-  const opened = useAtomValue(binding.opened)
-  const narrow = useAtomValue(isNarrow)
-  const slots = useSlots(binding)
-  // The room the view's columns have in the frame: what a held column must leave for the others (`leavesRoom`).
-  const frameRoom = roomOf(binding, useAtomValue(contentWidth))
-  // The columns in the view's order, so the Sort, Filter and Group menus list them as the table draws them.
-  const ordered = inViewOrder(binding.columns, view, (column) => column.property.name)
-  // What says a column's values outside its cells (the quick filters, the filter menu) reads them in the format the
-  // view chose, as the cells, the cards and a group's heading do.
-  const said: HeldTableBinding<Row> = { ...binding, columns: withFormats(ordered, view) }
-  // A heading's Move left, Move right, Pin to start and Unpin, each where its column can take it.
-  const act = (next: O.Option<TableView>) => O.map(next, (found) => () => setView(found))
-  // A heading's resize handle: a drag sets the width that puts the column's drawn edge under the pointer, an arrow
-  // key a step; both are drawn as they go and written once, when they end, unless the width came back to where it was.
-  const draft = useAtomValue(resizeDraftOf(binding.id))
-  const setDraft = useAtomSet(resizeDraftOf(binding.id))
-  const resizeOf = (slot: Placed<Row>): ColumnResize => {
+  const { id, view, setView, opened, slots, frameRoom } = input
+  const [draft, setDraft] = useAtom(resizeDraftOf(id))
+  return (slot: Placed<Row>): ColumnResize => {
     const name = PropertyApiName.make(slot.id)
-    // The handle sizes the column as drawn, its icon room with it; the view keeps the column's own width.
     const added = iconRoom(view)
     const [least, most] = widthRange(view, name, frameRoom)
     const range = [least + added, most + added] as const
@@ -517,6 +491,37 @@ const DerivedTable = <Row,>(props: {
       }
     }
   }
+}
+
+// The table over its rows, or on a phone its cards.
+const DerivedTable = <Row,>(props: {
+  readonly binding: HeldTableBinding<Row>
+  readonly rows: ReadonlyArray<Row>
+  readonly held: number
+  /** Editing in the cells, and who may: none draws every cell as it reads. */
+  readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
+  /** The reader's settings every cell is drawn in: their language, and the clock's moment. */
+  readonly reading: ReaderSettings
+}) => {
+  const binding = props.binding
+  const reading = props.reading
+  const [query, setQuery] = useAtom(binding.query)
+  const [hold, setHold] = useAtom(binding.hold)
+  const all = AsyncResult.value(useAtomValue(binding.all))
+  const [view, setView] = useAtom(binding.view)
+  const opened = useAtomValue(binding.opened)
+  const narrow = useAtomValue(isNarrow)
+  const slots = useSlots(binding)
+  // The room the view's columns have in the frame: what a held column must leave for the others (`leavesRoom`).
+  const frameRoom = roomOf(binding, useAtomValue(contentWidth))
+  // The columns in the view's order, so the Sort, Filter and Group menus list them as the table draws them.
+  const ordered = inViewOrder(binding.columns, view, (column) => column.property.name)
+  // What says a column's values outside its cells (the quick filters, the filter menu) reads them in the format the
+  // view chose, as the cells, the cards and a group's heading do.
+  const said: HeldTableBinding<Row> = { ...binding, columns: withFormats(ordered, view) }
+  // A heading's Move left, Move right, Pin to start and Unpin, each where its column can take it.
+  const act = (next: O.Option<TableView>) => O.map(next, (found) => () => setView(found))
+  const resizeOf = useResizeOf({ id: binding.id, view, setView, opened, slots, frameRoom })
   const movesOf = (name: PropertyApiName) => ({
     left: act(moveColumn(view, opened, name, "Left")),
     right: act(moveColumn(view, opened, name, "Right")),
@@ -948,7 +953,7 @@ const DerivedTable = <Row,>(props: {
       onNone: () => null,
       onSome: (found) => {
         const drawnKey = drawKey(found, group.node.key, reading)
-        return Drawn.$is("Blank")(drawnKey) ? queryWords.notSet : drawnContent(drawnKey)
+        return Drawn.$is("Blank")(drawnKey) ? queryWords.notSet : drawnContent(drawnKey, null)
       }
     })
     return (

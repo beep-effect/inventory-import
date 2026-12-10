@@ -225,7 +225,12 @@ const keyAnnotations = (signature: SchemaAST.PropertySignature) => {
   return { displayName: text("title"), description: text("description") }
 }
 
-const present = (raw: unknown): O.Option<unknown> =>
+/**
+ * Reads a raw field value as an `Option`, unwrapping `Option` and opening `Redacted` in the browser.
+ *
+ * @category getters
+ */
+export const presentValue = (raw: unknown): O.Option<unknown> =>
   O.map(O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw), (value) =>
     Redacted.isRedacted(value) ? Redacted.value(value) : value
   )
@@ -319,7 +324,7 @@ export class Metadata<Row> {
     ): Metadata<Row> => {
       const read = readingOf(valueTypes)
       const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
-        const get = (row: Row) => present(P.hasProperty(row, name) ? row[name] : undefined)
+        const get = (row: Row) => presentValue(P.hasProperty(row, name) ? row[name] : undefined)
         const reading = read(definition)
         // A property its value type does not read keeps its values as held.
         const value = (row: Row) =>
