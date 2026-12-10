@@ -249,6 +249,28 @@ const answerVerified = Effect.fn("mcp.verified")(function* ({
   return yield* dispatch({ call: call.value, bearer, claims: decoded.value })
 })
 
+const webOf = (request: HttpServerRequest.HttpServerRequest) =>
+  HttpServerRequest.toWeb(request).pipe(
+    Effect.catch(() => Effect.die(Invariant.make({ message: "An MCP request was not a web request" })))
+  )
+
+const metadataPaths = [
+  "/.well-known/oauth-authorization-server",
+  "/.well-known/oauth-protected-resource",
+  "/.well-known/oauth-protected-resource/mcp"
+] as const
+
+const answerMetadata = (auth: BetterAuthShape) =>
+  Effect.fn("Mcp.metadata")(function* (
+    request: HttpServerRequest.HttpServerRequest
+  ): Effect.fn.Return<HttpServerResponse.HttpServerResponse> {
+    const web = yield* webOf(request)
+    return yield* auth.handle(web).pipe(
+      Effect.map(HttpServerResponse.fromWeb),
+      Effect.catchTag("BetterAuthError", () => Effect.succeed(HttpServerResponse.empty({ status: 503 })))
+    )
+  })
+
 const answerMcp = (auth: BetterAuthShape) =>
   Effect.fn("Mcp.call")(function* (
     request: HttpServerRequest.HttpServerRequest
@@ -256,9 +278,7 @@ const answerMcp = (auth: BetterAuthShape) =>
     const served = O.fromUndefinedOr(auth.mcpBearer)
     if (O.isNone(served)) return json({ error: "not_found" }, 404)
     const bearer = served.value
-    const web = yield* HttpServerRequest.toWeb(request).pipe(
-      Effect.catch(() => Effect.die(Invariant.make({ message: "An MCP request was not a web request" })))
-    )
+    const web = yield* webOf(request)
     const issuer = bearer.issuer
     const verdict = yield* bearer
       .verify(web, { issuer, audience: mcpResourceOf(issuer), scope: itemsReadScope })
@@ -268,7 +288,7 @@ const answerMcp = (auth: BetterAuthShape) =>
   })
 
 /**
- * `POST /mcp`. One tool, `list_items`, for the organization named on the token.
+ * `POST /mcp` and the OAuth/MCP `/.well-known/*` discovery documents. One tool, `list_items`, for the organization named on the token.
  *
  * @category layers
  */
@@ -280,12 +300,17 @@ export const McpRoute = HttpRouter.use(
     const directory = yield* MemberDirectory
     const items = yield* McpItemSource
     const handle = answerMcp(auth)
+    const metadata = answerMetadata(auth)
     yield* router.add("POST", "/mcp", (request) =>
       handle(request).pipe(
         Effect.provideService(MemberDirectory, directory),
         Effect.provideService(McpItemSource, items)
       )
     )
+    yield* Effect.forEach(metadataPaths, (path) => router.add("GET", path, metadata), {
+      concurrency: 1,
+      discard: true
+    })
   })
 )
 
