@@ -7,7 +7,7 @@
 import * as A from "effect/Array"
 import type * as Brand from "effect/Brand"
 import * as Effect from "effect/Effect"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -76,7 +76,7 @@ export declare namespace InvalidDependencySpecifierError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "InvalidDependencySpecifierError"
     readonly input: string
   }
@@ -299,20 +299,18 @@ const PROTOCOL_PROBES: ReadonlyArray<readonly [DependencyProtocol, (value: strin
   ["Tag", isBareTag]
 ]
 
-const protocolOf = (value: string): DependencyProtocol =>
-  A.findFirst(PROTOCOL_PROBES, ([, matches]) => matches(value)).pipe(
-    O.map(([protocol]) => protocol),
-    O.match({
-      onNone: (): DependencyProtocol => "Unknown",
-      onSome: identity
-    })
-  )
+const protocolOf = (value: string): DependencyProtocol => {
+  for (const [protocol, matches] of PROTOCOL_PROBES) {
+    if (matches(value)) return protocol
+  }
+  return "Unknown"
+}
 
 const isTag = (value: string): boolean => TagString.is(value)
 
 const catalogNameOf = (specifier: string): O.Option<string> => {
   if (!isCatalog(specifier)) return O.none()
-  const rest = Str.trim(Str.slice(CATALOG_PREFIX.length)(specifier))
+  const rest = Str.replace(/^\s+|\s+$/g, "")(Str.slice(CATALOG_PREFIX.length)(specifier))
   return Str.isEmpty(rest) ? O.none() : O.some(rest)
 }
 
@@ -323,12 +321,14 @@ const projectRangeModifier: {
   range === "*" || Str.isEmpty(range) ? version : range === "~" ? `~${version}` : range === "^" ? `^${version}` : range
 )
 
-const splitWorkspaceRest = (rest: string): { readonly target: O.Option<string>; readonly range: string } => {
-  const lastAt = O.match(Str.lastIndexOf("@")(rest), { onNone: () => -1, onSome: identity })
-  return lastAt > 0
-    ? { target: O.some(Str.slice(0, lastAt)(rest)), range: Str.slice(lastAt + 1)(rest) }
-    : { target: O.none(), range: rest }
-}
+const splitWorkspaceRest = (rest: string): { readonly target: O.Option<string>; readonly range: string } =>
+  O.match(
+    O.filter(Str.lastIndexOf("@")(rest), (index) => index > 0),
+    {
+      onNone: () => ({ target: O.none(), range: rest }),
+      onSome: (lastAt) => ({ target: O.some(Str.slice(0, lastAt)(rest)), range: Str.slice(lastAt + 1)(rest) })
+    }
+  )
 
 const projectWorkspaceRange: {
   (rest: string, version: string): string
@@ -445,7 +445,7 @@ export declare namespace CatalogSpecifier {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "Catalog"
     readonly raw: string
     readonly name: O.Option<string>
@@ -466,11 +466,11 @@ export declare namespace CatalogSpecifier {
  *
  * @category models
  */
-export class WorkspaceSpecifier extends S.TaggedClass<WorkspaceSpecifier, { readonly brand: unique symbol }>(
+export class WorkspaceSpecifier extends S.Class<WorkspaceSpecifier, { readonly brand: unique symbol }>(
   $I.id("WorkspaceSpecifier")
 )(
-  "Workspace",
   {
+    _tag: S.tag("Workspace"),
     /** The original specifier string. */
     raw: S.String.pipe(S.annotateKey({ description: "The original specifier string." })),
     /** The part after `workspace:` (e.g. `*`, `^1.2.3`, or an alias form). */
@@ -523,7 +523,7 @@ export declare namespace WorkspaceSpecifier {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "Workspace"
     readonly raw: string
     readonly range: string
@@ -575,7 +575,7 @@ export declare namespace RangeSpecifier {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "Range"
     readonly raw: string
   }
@@ -622,7 +622,7 @@ export declare namespace DistTagSpecifier {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "DistTag"
     readonly raw: string
   }
@@ -673,7 +673,7 @@ export declare namespace RawSpecifier {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "Raw"
     readonly raw: string
   }
@@ -756,7 +756,7 @@ const brandedSpecifier = S.String.pipe(
     })
   ),
   S.brand("DependencySpecifier"),
-  $I.annotate("DependencySpecifier", {
+  $I.annotate("BrandedSpecifier", {
     description: "A branded dependency specifier accepted by the shared protocol taxonomy."
   })
 )

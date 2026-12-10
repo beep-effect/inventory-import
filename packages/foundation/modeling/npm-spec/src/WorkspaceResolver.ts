@@ -33,7 +33,7 @@ import { $I } from "./internal/identity.ts"
  *   return yield* resolver.versionOf("@x/private-tool")
  * }).pipe(
  *   Effect.catchTag("DependencyResolutionError", (error: DependencyResolutionError) =>
- *     error.reason === "NoVersion" ? Effect.succeed(undefined) : Effect.fail(error)
+ *     error.reason === "NoVersion" ? Effect.undefined : Effect.fail(error)
  *   )
  * )
  * void program
@@ -158,7 +158,7 @@ export class DependencyResolutionError extends S.TaggedError<
    * ```ts
    * import { DependencyResolutionError } from "@beep/npm-spec/WorkspaceResolver"
    *
-   * const error = new DependencyResolutionError({
+   * const error = DependencyResolutionError.make({
    *   specifier: "workspace:*",
    *   reason: "NoVersion",
    *   cause: undefined
@@ -181,7 +181,7 @@ export declare namespace DependencyResolutionError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "DependencyResolutionError"
     readonly specifier: string
     readonly reason?: "Mechanism" | "NoVersion"
@@ -201,9 +201,6 @@ export interface WorkspaceResolverShape {
   readonly versionOf: (packageName: string) => Effect.Effect<O.Option<string>, DependencyResolutionError>
 }
 
-const noopVersionOf: WorkspaceResolverShape["versionOf"] = () =>
-  Effect.succeedNone.pipe(Effect.withSpan("WorkspaceResolver.versionOf"))
-
 /**
  * Contract for resolving pnpm `workspace:` dependency specifiers to concrete versions.
  *
@@ -222,7 +219,7 @@ const noopVersionOf: WorkspaceResolverShape["versionOf"] = () =>
  *   const resolver = yield* WorkspaceResolver
  *   return yield* resolver.versionOf("@beep/semver")
  * })
- * void Effect.provide(program, WorkspaceResolver.noop)
+ * void program
  * ```
  *
  * @category services
@@ -239,16 +236,18 @@ export class WorkspaceResolver extends Context.Service<WorkspaceResolver, Worksp
    * import * as Effect from "effect/Effect"
    * import { WorkspaceResolver } from "@beep/npm-spec/WorkspaceResolver"
    *
-   * const program = Effect.flatMap(WorkspaceResolver.asEffect(), (resolver) => resolver.versionOf("@scope/pkg"))
-   * void Effect.provide(program, WorkspaceResolver.noop)
+   * const program = Effect.gen(function* () {
+   *   const resolver = yield* WorkspaceResolver
+   *   return yield* resolver.versionOf("@scope/pkg")
+   * })
+   * void [program, WorkspaceResolver.noop]
    * ```
    *
    * @category layers
    */
-  static readonly noop: Layer.Layer<WorkspaceResolver> = Layer.succeed(
-    WorkspaceResolver,
-    WorkspaceResolver.of({
-      versionOf: noopVersionOf
-    })
-  )
+  static readonly noop: Layer.Layer<WorkspaceResolver> = Layer.sync(WorkspaceResolver, () => {
+    const versionOf: WorkspaceResolverShape["versionOf"] = () =>
+      Effect.succeedNone.pipe(Effect.withSpan("WorkspaceResolver.versionOf"))
+    return WorkspaceResolver.of({ versionOf })
+  })
 }

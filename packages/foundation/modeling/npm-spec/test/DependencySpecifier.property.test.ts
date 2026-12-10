@@ -20,7 +20,7 @@ import {
   WorkspaceSpecifier
 } from "@beep/npm-spec/DependencySpecifier"
 
-import { defaultRuns, roundTrips } from "./support/fcRuns.ts"
+import { defaultRuns, roundTrips, roundTripsWith } from "./support/fcRuns.ts"
 
 const SpecifierText = S.String.check(
   S.isPattern(/^(?:catalog:|workspace:|file:|link:|portal:|npm:|https:\/\/|git\+https:\/\/)[a-zA-Z0-9._@/~^*:-]*$/)
@@ -49,12 +49,16 @@ describe("DependencySpecifier property floor", () => {
   roundTrips("RangeSpecifier", RangeSpecifier)
   roundTrips("DistTagSpecifier", DistTagSpecifier)
   roundTrips("RawSpecifier", RawSpecifier)
-  roundTrips("DependencySpecifier", DependencySpecifier, GeneratableSpecifier)
-  roundTrips(
-    "DependencySpecifier.FromString",
-    DependencySpecifier.FromString,
-    ClassifiedParsedFromWireStringsNotHandBuiltPairs
-  )
+  roundTripsWith({
+    name: "DependencySpecifier",
+    schema: DependencySpecifier,
+    generation: GeneratableSpecifier
+  })
+  roundTripsWith({
+    name: "DependencySpecifier.FromString",
+    schema: DependencySpecifier.FromString,
+    generation: ClassifiedParsedFromWireStringsNotHandBuiltPairs
+  })
 })
 
 it.effect.prop(
@@ -69,7 +73,8 @@ it.effect.prop(
     assert.strictEqual(formatted, text)
     const reparsed = yield* DependencySpecifier.FromString.decodeEffect(formatted)
     assertTrue(DependencySpecifier.FromString.equivalence(reparsed, parsed))
-    assert.strictEqual(yield* DependencySpecifier.FromString.encodeEffect(reparsed), formatted)
+    const reencoded = yield* DependencySpecifier.FromString.encodeEffect(reparsed)
+    assert.strictEqual(reencoded, formatted)
   }),
   defaultRuns
 )

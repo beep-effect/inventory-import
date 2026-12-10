@@ -1,5 +1,5 @@
 import { assert, describe, it, layer } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
@@ -9,8 +9,6 @@ import * as Struct from "effect/Struct"
 
 import type { WorkspaceResolverShape } from "@beep/npm-spec/WorkspaceResolver"
 import { DependencyResolutionError, WorkspaceResolver } from "@beep/npm-spec/WorkspaceResolver"
-
-import { deliberatelyInvalid } from "./support/deliberatelyInvalid.ts"
 
 describe("WorkspaceResolver", () => {
   layer(WorkspaceResolver.noop, { timeout: "30 seconds" })("no-op default layer", (it) => {
@@ -27,7 +25,7 @@ describe("WorkspaceResolver", () => {
   describe("a stub over a fixed workspace map proves the contract implementable and threads packageName", () => {
     const versions = HashMap.make(["@effected/semver", "0.1.0"], ["@effected/jsonc", "0.2.0"])
     const versionOf: WorkspaceResolverShape["versionOf"] = (packageName) =>
-      Effect.succeed(HashMap.get(versions, packageName)).pipe(Effect.withSpan("WorkspaceResolver.versionOf"))
+      versions.pipe(HashMap.get(packageName), Effect.succeed, Effect.withSpan("WorkspaceResolver.versionOf"))
     const StubWorkspaceResolver = Layer.succeed(WorkspaceResolver, WorkspaceResolver.of({ versionOf }))
 
     layer(StubWorkspaceResolver)((it) => {
@@ -69,7 +67,7 @@ describe("WorkspaceResolver", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const cause = new Error("catalog not found")
         const stack = cause.stack
-        if (stack === undefined) assert.fail("expected the originating Error stack")
+        assertDefined(stack)
         const encoded = yield* DependencyResolutionError.encodeEffect(
           DependencyResolutionError.make({ specifier: "catalog:", cause })
         )
@@ -121,11 +119,9 @@ describe("WorkspaceResolver", () => {
 
     it("rejects a reason outside the literal union", () => {
       assert.throws(() =>
-        DependencyResolutionError.make({
-          specifier: "workspace:x",
-          reason: deliberatelyInvalid<"Mechanism" | "NoVersion">("bogus"),
-          cause: undefined
-        })
+        Reflect.apply(DependencyResolutionError.make, DependencyResolutionError, [
+          { specifier: "workspace:x", reason: "bogus", cause: undefined }
+        ])
       )
     })
 

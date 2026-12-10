@@ -6,10 +6,9 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
@@ -92,7 +91,7 @@ export declare namespace ManifestDecodeError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "ManifestDecodeError"
     readonly cause: S.Json
   }
@@ -176,7 +175,7 @@ export declare namespace UnresolvedDependencyError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "UnresolvedDependencyError"
     readonly field: DependencyField.Encoded
     readonly dependency: string
@@ -212,11 +211,7 @@ const makeOpenRecordWireCodec = (
         },
         encode: (encoded: Record<string, unknown> & { readonly rest?: Record<string, unknown> }) => {
           const { rest, ...known } = encoded
-          const restRecord = O.match(O.fromUndefinedOr(rest), {
-            onNone: (): Record<string, unknown> => ({}),
-            onSome: identity
-          })
-          return { ...restRecord, ...known }
+          return P.isUndefined(rest) ? { ...known } : { ...rest, ...known }
         }
       })
     )
@@ -404,7 +399,12 @@ export class Manifest extends S.Class<Manifest, { readonly brand: unique symbol 
    * @category converting
    */
   toRecord(): Record<string, unknown> {
-    return Result.getOrThrow(Manifest.schema.encodeUnknownResult(this))
+    const out: Record<string, unknown> = P.isUndefined(this.rest) ? {} : { ...this.rest }
+    for (const field of DependencyField.literals) {
+      const section = this[field]
+      if (!P.isUndefined(section)) out[field] = section
+    }
+    return out
   }
 }
 
@@ -414,7 +414,7 @@ export declare namespace Manifest {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly dependencies?: { readonly [x: string]: string }
     readonly devDependencies?: { readonly [x: string]: string }
     readonly peerDependencies?: { readonly [x: string]: string }
@@ -455,10 +455,8 @@ const resolveManifest = Effect.fn("Manifest.resolve")(function* (
           return [dependency, range.value] as const
         }
         if (DependencySpecifier.isWorkspace(specifier)) {
-          const target = O.match(DependencySpecifier.workspaceTargetOf(specifier), {
-            onNone: () => dependency,
-            onSome: identity
-          })
+          const targetOption = DependencySpecifier.workspaceTargetOf(specifier)
+          const target = O.isSome(targetOption) ? targetOption.value : dependency
           const version = yield* workspaces.versionOf(target)
           if (O.isNone(version)) {
             return yield* UnresolvedDependencyError.make({

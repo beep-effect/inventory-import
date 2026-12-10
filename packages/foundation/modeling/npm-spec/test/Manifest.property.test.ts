@@ -9,7 +9,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { Manifest, ManifestDecodeError, UnresolvedDependencyError } from "@beep/npm-spec/Manifest"
 
-import { defaultRuns, roundTrips } from "./support/fcRuns.ts"
+import { defaultRuns, roundTrips, roundTripsWith } from "./support/fcRuns.ts"
 
 class ManifestWire extends S.Opaque<ManifestWire, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -30,7 +30,7 @@ const DecodedWireValuesBecauseTheCodecCanonicalizesHandBuiltModels = S.declare(M
       ManifestWire,
       SchemaTransformation.transformEffect({
         decode: (value: ManifestWire) =>
-          Manifest.schema.decodeEffect(value).pipe(Effect.mapError((error) => error.issue)),
+          Manifest.schema.decodeUnknownEffect(value).pipe(Effect.mapError((error) => error.issue)),
         encode: (value) =>
           Manifest.schema.encodeEffect(value).pipe(
             Effect.flatMap(ManifestWire.decodeUnknownEffect),
@@ -44,7 +44,11 @@ describe("Manifest property floor", () => {
   roundTrips("ManifestDecodeError", ManifestDecodeError)
   roundTrips("UnresolvedDependencyError", UnresolvedDependencyError)
   roundTrips("Manifest", Manifest)
-  roundTrips("Manifest.schema", Manifest.schema, DecodedWireValuesBecauseTheCodecCanonicalizesHandBuiltModels)
+  roundTripsWith({
+    name: "Manifest.schema",
+    schema: Manifest.schema,
+    generation: DecodedWireValuesBecauseTheCodecCanonicalizesHandBuiltModels
+  })
 })
 
 it.effect.prop(
@@ -53,7 +57,7 @@ it.effect.prop(
   Effect.fnUntraced(function* ([wire]): Effect.fn.Return<void, ManifestDecodeError> {
     const parsed = yield* Manifest.decode(wire)
     const formatted = parsed.toRecord()
-    assert.deepStrictEqual(formatted, wire)
+    assert.deepStrictEqual<unknown>(formatted, wire)
     const reparsed = yield* Manifest.decode(formatted)
     assertTrue(Manifest.equivalence(reparsed, parsed))
     assert.deepStrictEqual(reparsed.toRecord(), formatted)
@@ -72,7 +76,7 @@ it.effect.prop(
     ])
     const parsed = yield* Manifest.decode(wire)
     const formatted = parsed.toRecord()
-    assert.deepStrictEqual(formatted, wire)
+    assert.deepStrictEqual<unknown>(formatted, wire)
     assert.deepStrictEqual(R.get(formatted, "__proto__"), O.some(prototypeValue))
     const reparsed = yield* Manifest.decode(formatted)
     assertTrue(Manifest.equivalence(reparsed, parsed))

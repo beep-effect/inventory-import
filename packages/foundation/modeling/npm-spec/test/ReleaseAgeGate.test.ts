@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { PartialReleaseAgeGate, ReleaseAgeGate } from "@beep/npm-spec/ReleaseAgeGate"
@@ -235,9 +236,11 @@ describe("ReleaseAgeGate.combine properties", () => {
     ([partial]) =>
       Effect.sync(() => {
         const gate = ReleaseAgeGate.combine(partial)
-        assert.strictEqual(gate.ageMinutes, Math.max(0, partial.ageMinutes ?? 0))
+        const expectedAge = P.isUndefined(partial.ageMinutes) ? 0 : partial.ageMinutes
+        const expectedExclude = P.isUndefined(partial.exclude) ? [] : partial.exclude
+        assert.strictEqual(gate.ageMinutes, Math.max(0, expectedAge))
         assert.deepStrictEqual(gate.exclude, ReleaseAgeGate.combine(partial, partial).exclude)
-        assert.isTrue(A.every(gate.exclude, (pattern) => A.contains(partial.exclude ?? [], pattern)))
+        assert.isTrue(A.every(gate.exclude, (pattern) => A.contains(expectedExclude, pattern)))
       })
   )
 })

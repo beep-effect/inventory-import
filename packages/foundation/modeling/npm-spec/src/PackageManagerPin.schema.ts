@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -89,7 +88,7 @@ export declare namespace InvalidPackageManagerPinError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "InvalidPackageManagerPinError"
     readonly input: string
     readonly reason: "Format" | "Name" | "Version" | "Integrity"
@@ -260,28 +259,32 @@ export class PackageManagerPin extends S.Class<PackageManagerPin, { readonly bra
    * @category converting
    */
   static parseResult(input: string): Result.Result<PackageManagerPin, InvalidPackageManagerPinError> {
-    const at = O.match(Str.indexOf("@")(input), { onNone: () => -1, onSome: identity })
-    if (at === -1) {
+    const atOption = Str.indexOf("@")(input)
+    if (O.isNone(atOption)) {
       return Result.fail(InvalidPackageManagerPinError.make({ input, reason: "Format" }))
     }
-    const name = Str.slice(0, at)(input)
+    const name = Str.slice(0, atOption.value)(input)
     if (!PackageManagerPinName.is(name)) {
       return Result.fail(InvalidPackageManagerPinError.make({ input, reason: "Name" }))
     }
-    const rest = Str.slice(at + 1)(input)
-    const firstPlus = O.match(Str.indexOf("+")(rest), { onNone: () => -1, onSome: identity })
-    const candidate = firstPlus === -1 ? rest : Str.slice(0, firstPlus)(rest)
+    const rest = Str.slice(atOption.value + 1)(input)
+    const plusOption = Str.indexOf("+")(rest)
+    const candidate = O.match(plusOption, {
+      onNone: () => rest,
+      onSome: (firstPlus) => Str.slice(0, firstPlus)(rest)
+    })
     const version = SemVer.parseResult(candidate)
     if (Result.isFailure(version) || !SemVer.isPinnable(candidate)) {
       return Result.fail(InvalidPackageManagerPinError.make({ input, reason: "Version" }))
     }
-    if (firstPlus === -1) {
-      return Result.succeed(PackageManagerPin.make({ name, version: version.success }))
-    }
-    const integrity = CorepackIntegrityHash.decodeResult(Str.slice(firstPlus + 1)(rest))
-    return Result.match(integrity, {
-      onFailure: () => Result.fail(InvalidPackageManagerPinError.make({ input, reason: "Integrity" })),
-      onSuccess: (hash) => Result.succeed(PackageManagerPin.make({ name, version: version.success, integrity: hash }))
+    return O.match(plusOption, {
+      onNone: () => Result.succeed(PackageManagerPin.make({ name, version: version.success })),
+      onSome: (firstPlus) =>
+        Result.match(CorepackIntegrityHash.decodeResult(Str.slice(firstPlus + 1)(rest)), {
+          onFailure: () => Result.fail(InvalidPackageManagerPinError.make({ input, reason: "Integrity" })),
+          onSuccess: (hash) =>
+            Result.succeed(PackageManagerPin.make({ name, version: version.success, integrity: hash }))
+        })
     })
   }
 
@@ -349,7 +352,7 @@ export declare namespace PackageManagerPin {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly name: PackageManagerPinName.Encoded
     readonly version: SemVer.Encoded
     readonly integrity?: CorepackIntegrityHash.Encoded

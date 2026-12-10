@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 

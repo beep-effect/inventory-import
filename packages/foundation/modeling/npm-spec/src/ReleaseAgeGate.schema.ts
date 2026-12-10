@@ -6,7 +6,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import { constVoid, dual, identity } from "effect/Function"
+import { constVoid, dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -97,7 +97,7 @@ export declare namespace PartialReleaseAgeGate {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly ageMinutes?: number
     readonly exclude?: ReadonlyArray<string>
   }
@@ -243,19 +243,9 @@ export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: un
       return Result.fromOption(P.isNumber(age) && Number.isFinite(age) ? O.some(age) : O.none(), constVoid)
     })
     const ageMinutes = A.isReadonlyArrayNonEmpty(ages) ? Math.max(0, ...ages) : 0
-    const exclude = A.sort(
-      A.fromIterable(
-        HashSet.fromIterable(
-          A.flatMap(contributions, (contribution) =>
-            O.match(O.fromUndefinedOr(contribution.exclude), {
-              onNone: () => [],
-              onSome: identity
-            })
-          )
-        )
-      ),
-      Str.Order
-    )
+    const exclude = A.flatMap(contributions, (contribution) =>
+      P.isUndefined(contribution.exclude) ? [] : contribution.exclude
+    ).pipe(HashSet.fromIterable, A.fromIterable, A.sort(Str.Order))
     return ReleaseAgeGate.make({ ageMinutes, exclude })
   }
 
@@ -338,23 +328,77 @@ export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: un
    *
    * @category combinators
    */
-  filterVersions(
-    versions: ReadonlyArray<string>,
-    times: Readonly<Record<string, string>>,
-    name: string,
-    now: number
-  ): ReadonlyArray<string> {
-    if (this.ageMinutes <= 0 || this.isExcluded(name)) return versions
-    const cutoff = now - this.ageMinutes * MS_PER_MINUTE
-    return A.filter(versions, (version) =>
-      O.match(O.fromUndefinedOr(times[version]), {
-        onNone: () => false,
-        onSome: (time) =>
-          O.exists(
-            O.flatMap(decodePublishDateNativelyIncludingZonelessLocalTime(time), DateTime.make),
-            (published) => DateTime.toEpochMillis(published) <= cutoff
-          )
-      })
+  get filterVersions(): {
+    /**
+     * Data-last: bind publish times, package name, and timestamp for a pipe.
+     *
+     * **Example** (Filter candidate versions in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { ReleaseAgeGate } from "@beep/npm-spec/ReleaseAgeGate"
+     *
+     * const gate = ReleaseAgeGate.combine({ ageMinutes: 60 })
+     * pipe(
+     *   ["1.0.0", "1.0.1"],
+     *   gate.filterVersions(
+     *     { "1.0.0": "2026-01-01T00:00:00Z", "1.0.1": "2026-01-01T01:30:00Z" },
+     *     "example",
+     *     Date.parse("2026-01-01T02:00:00Z")
+     *   )
+     * )
+     * ```
+     */
+    (
+      times: Readonly<Record<string, string>>,
+      name: string,
+      now: number
+    ): (versions: ReadonlyArray<string>) => ReadonlyArray<string>
+    /**
+     * Data-first: filter candidate versions against publish times and the gate's cutoff.
+     *
+     * **Example** (Drop unknown and recent publication times)
+     *
+     * ```ts
+     * import { ReleaseAgeGate } from "@beep/npm-spec/ReleaseAgeGate"
+     *
+     * const gate = ReleaseAgeGate.combine({ ageMinutes: 60 })
+     * gate.filterVersions(
+     *   ["1.0.0", "1.0.1", "1.0.2"],
+     *   { "1.0.0": "2026-01-01T00:00:00Z", "1.0.1": "2026-01-01T01:30:00Z" },
+     *   "example",
+     *   Date.parse("2026-01-01T02:00:00Z")
+     * )
+     * ```
+     */
+    (
+      versions: ReadonlyArray<string>,
+      times: Readonly<Record<string, string>>,
+      name: string,
+      now: number
+    ): ReadonlyArray<string>
+  } {
+    return dual(
+      4,
+      (
+        versions: ReadonlyArray<string>,
+        times: Readonly<Record<string, string>>,
+        name: string,
+        now: number
+      ): ReadonlyArray<string> => {
+        if (this.ageMinutes <= 0 || this.isExcluded(name)) return versions
+        const cutoff = now - this.ageMinutes * MS_PER_MINUTE
+        return A.filter(versions, (version) =>
+          O.match(O.fromUndefinedOr(times[version]), {
+            onNone: () => false,
+            onSome: (time) =>
+              decodePublishDateNativelyIncludingZonelessLocalTime(time).pipe(
+                O.flatMap(DateTime.make),
+                O.exists((published) => DateTime.toEpochMillis(published) <= cutoff)
+              )
+          })
+        )
+      }
     )
   }
 }
@@ -365,7 +409,7 @@ export declare namespace ReleaseAgeGate {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly ageMinutes: number
     readonly exclude: ReadonlyArray<string>
   }

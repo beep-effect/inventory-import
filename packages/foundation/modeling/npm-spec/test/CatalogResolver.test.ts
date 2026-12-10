@@ -45,23 +45,24 @@ describe("CatalogResolver", () => {
       ["default", HashMap.make(["effect", "^4.0.0"])],
       ["build", HashMap.make(["typescript", "^5.9.0"])]
     )
-    const rangeOf: CatalogResolverShape["rangeOf"] = dual(
-      2,
-      (
-        packageName: string,
-        catalog: O.Option<string>
-      ): Effect.Effect<O.Option<string>, CatalogAssemblyError | DependencyResolutionError> =>
-        Effect.succeed(
-          O.flatMap(
-            HashMap.get(
-              catalogs,
-              O.getOrElse(catalog, () => "default")
-            ),
-            HashMap.get(packageName)
+    const StubCatalogResolver = Layer.sync(CatalogResolver, () => {
+      const rangeOf: CatalogResolverShape["rangeOf"] = dual(
+        2,
+        (
+          self: string,
+          catalog: O.Option<string>
+        ): Effect.Effect<O.Option<string>, CatalogAssemblyError | DependencyResolutionError> => {
+          const name = O.isSome(catalog) ? catalog.value : "default"
+          return catalogs.pipe(
+            HashMap.get(name),
+            O.flatMap(HashMap.get(self)),
+            Effect.succeed,
+            Effect.withSpan("CatalogResolver.rangeOf")
           )
-        ).pipe(Effect.withSpan("CatalogResolver.rangeOf"))
-    )
-    const StubCatalogResolver = Layer.succeed(CatalogResolver, CatalogResolver.of({ rangeOf }))
+        }
+      )
+      return CatalogResolver.of({ rangeOf })
+    })
 
     layer(StubCatalogResolver)((it) => {
       it.effect(

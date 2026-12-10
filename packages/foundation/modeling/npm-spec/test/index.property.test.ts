@@ -5,11 +5,11 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { Default } from "@beep/npm-spec"
 import type { CatalogAssemblyError } from "@beep/npm-spec/CatalogAssemblyError"
 import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
 import type { DependencyResolutionError } from "@beep/npm-spec/WorkspaceResolver"
 import { WorkspaceResolver } from "@beep/npm-spec/WorkspaceResolver"
-import { Default } from "@beep/npm-spec/index"
 
 import { defaultRuns } from "./support/fcRuns.ts"
 

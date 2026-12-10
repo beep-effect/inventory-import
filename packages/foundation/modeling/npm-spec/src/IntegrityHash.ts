@@ -8,7 +8,6 @@
 import * as A from "effect/Array"
 import type * as Brand from "effect/Brand"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
@@ -175,7 +174,7 @@ export declare namespace InvalidIntegrityHashError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "InvalidIntegrityHashError"
     readonly input: string
   }
@@ -199,7 +198,7 @@ const IntegrityHashCheck = S.makeFilter<string>(
 const brandedIntegrity = S.String.pipe(
   S.check(IntegrityHashCheck),
   S.brand("IntegrityHash"),
-  $I.annotate("IntegrityHash", {
+  $I.annotate("BrandedIntegrity", {
     description: "A branded integrity string in SRI, corepack or Yarn checksum form."
   })
 )
@@ -377,7 +376,7 @@ const corepackRestricted = S.String.pipe(
     })
   ),
   S.brand("IntegrityHash"),
-  $I.annotate("CorepackIntegrityHash", {
+  $I.annotate("CorepackRestricted", {
     description: "An IntegrityHash restricted to the corepack algorithm and hexadecimal digest form."
   })
 )
@@ -391,7 +390,7 @@ const sriRestricted = S.String.pipe(
     })
   ),
   S.brand("IntegrityHash"),
-  $I.annotate("SriIntegrityHash", {
+  $I.annotate("SriRestricted", {
     description: "An IntegrityHash restricted to the SRI algorithm and base64-shaped digest form."
   })
 )
@@ -414,6 +413,9 @@ const sriRestricted = S.String.pipe(
  * @category models
  */
 export const SriIntegrityHash = sriRestricted.pipe(
+  $I.annotate("SriIntegrityHash", {
+    description: "An IntegrityHash restricted to the SRI algorithm and base64-shaped digest form."
+  }),
   withStatics((schema) => ({
     decodeExit: S.decodeExit(schema),
     decodeResult: S.decodeResult(schema),
@@ -437,12 +439,10 @@ const SEXTET_BY_BASE64_CHAR: Readonly<Record<string, number>> = R.fromEntries(
 )
 
 const canonicalUnpaddedBody = (value: string): O.Option<string> => {
-  const firstPad = O.match(Str.indexOf("=")(value), {
-    onNone: () => value.length,
-    onSome: identity
+  const [body, padding] = O.match(Str.indexOf("=")(value), {
+    onNone: () => [value, ""] as const,
+    onSome: (firstPad) => [Str.slice(0, firstPad)(value), Str.slice(firstPad)(value)] as const
   })
-  const body = Str.slice(0, firstPad)(value)
-  const padding = Str.slice(firstPad)(value)
   const remainder = body.length % 4
   const expectedPadding = Str.slice(0, (4 - remainder) % 4)("==")
   const lengthSomeBase64OutputHas = remainder !== 1
@@ -477,11 +477,11 @@ const encodeBase64 = (bytes: ReadonlyArray<number>): string => {
   let out = ""
   for (let index = 0; index < bytes.length; index += 3) {
     const b0 = A.getUnsafe(bytes, index)
-    const b1 = O.fromUndefinedOr(bytes[index + 1])
-    const b2 = O.fromUndefinedOr(bytes[index + 2])
-    const b1Val = O.match(b1, { onNone: () => 0, onSome: identity })
-    const b2Val = O.match(b2, { onNone: () => 0, onSome: identity })
-    const buffer = (b0 << 16) | (b1Val << 8) | b2Val
+    const b1 = A.get(bytes, index + 1)
+    const b2 = A.get(bytes, index + 2)
+    const mid = O.isSome(b1) ? b1.value << 8 : 0
+    const low = O.isSome(b2) ? b2.value : 0
+    const buffer = (b0 << 16) | mid | low
     out += Str.slice((buffer >>> 18) & 0x3f, ((buffer >>> 18) & 0x3f) + 1)(BASE64_ALPHABET)
     out += Str.slice((buffer >>> 12) & 0x3f, ((buffer >>> 12) & 0x3f) + 1)(BASE64_ALPHABET)
     out += O.match(b1, {
@@ -546,35 +546,33 @@ const corepackFromSri = S.String.pipe(
     S.suspend(() => CorepackIntegrityHash),
     SchemaTransformation.transformEffect<string, string>({
       decode: (input) =>
-        O.match(corepackOfSri(input), {
-          onNone: () =>
-            Effect.fail(
+        Effect.fromOption(corepackOfSri(input)).pipe(
+          Effect.mapError(
+            () =>
               new SchemaIssue.InvalidValue(
                 { message: `Expected an SRI sha512-<base64> integrity hash carrying a 64-byte digest, got "${input}"` },
                 input
               )
-            ),
-          onSome: Effect.succeed
-        }),
+          )
+        ),
       encode: (value) =>
-        O.match(sriOfCorepack(value), {
-          onNone: () =>
-            Effect.fail(
+        Effect.fromOption(sriOfCorepack(value)).pipe(
+          Effect.mapError(
+            () =>
               new SchemaIssue.InvalidValue(
                 { message: `Expected a corepack sha512.<128-hex-digit> integrity hash, got "${value}"` },
                 value
               )
-            ),
-          onSome: Effect.succeed
-        })
+          )
+        )
     })
   ),
   withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    decodeResult: S.decodeResult(schema),
-    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    encodeUnknownEffect: S.encodeUnknownEffect(schema),
     encodeEffect: S.encodeEffect(schema),
-    encodeUnknownEffect: S.encodeUnknownEffect(schema)
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    decodeResult: S.decodeResult(schema),
+    decodeEffect: S.decodeEffect(schema)
   }))
 )
 
@@ -633,7 +631,7 @@ export declare namespace InvalidSriIntegrityHashError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "InvalidSriIntegrityHashError"
     readonly input: string
   }

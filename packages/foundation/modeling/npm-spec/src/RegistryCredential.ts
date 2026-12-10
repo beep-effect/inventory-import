@@ -4,6 +4,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Redacted from "effect/Redacted"
@@ -44,7 +45,7 @@ export declare namespace InvalidBasicAuthUsernameError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "InvalidBasicAuthUsernameError"
     readonly message: string
   }
@@ -84,7 +85,7 @@ export declare namespace TokenCredential {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly kind: "Token"
     readonly token: Redacted.Redacted<string>
   }
@@ -124,7 +125,7 @@ export declare namespace BasicCredential {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly kind: "Basic"
     readonly encoded: Redacted.Redacted<string>
   }
@@ -220,7 +221,7 @@ export const basicCredentialFromPair: {
       return Effect.succeed(
         BasicCredential.make({
           kind: "Basic",
-          encoded: Redacted.make(Base64.encode(`${username}:${Redacted.value(password)}`))
+          encoded: Redacted.make(Base64.encode(A.join([username, Redacted.value(password)], ":")))
         })
       )
     }).pipe(Effect.withSpan("RegistryCredential.basicCredentialFromPair"))

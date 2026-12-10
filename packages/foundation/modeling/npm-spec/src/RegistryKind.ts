@@ -64,7 +64,7 @@ const parseUrl = O.liftThrowable((value: string): URL => new URL(value))
 const lowerCasedHostnameRetryingABareHostWithAScheme = (registry: string): O.Option<string> =>
   parseUrl(registry).pipe(
     O.orElse(() => parseUrl(`https://${registry}`)),
-    O.map((url) => Str.toLowerCase(url.hostname))
+    O.map((url) => url.hostname)
   )
 
 const isDomainOrADotGuardedSubdomain: {
@@ -140,13 +140,10 @@ const beforeFirstSlashScannedNotRegexMatched = (value: string): string =>
  * @category formatting
  */
 export const registryHost = (registry: string): string =>
-  parseUrl(registry).pipe(
-    O.map((url) => url.host),
-    O.match({
-      onNone: () => beforeFirstSlashScannedNotRegexMatched(withoutScheme(registry)),
-      onSome: (host) => host
-    })
-  )
+  O.match(parseUrl(registry), {
+    onNone: () => beforeFirstSlashScannedNotRegexMatched(withoutScheme(registry)),
+    onSome: (url) => url.host
+  })
 
 /**
  * A compact label for a registry: `npm`, `github`, `jsr`, or the host.

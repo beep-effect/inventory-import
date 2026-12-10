@@ -3,7 +3,6 @@ import * as NodeBuffer from "node:buffer"
 import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
-import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -28,12 +27,18 @@ describe("IntegrityHash schema", () => {
   it.effect(
     "accepts all three textual forms",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      assert.strictEqual(yield* IntegrityHash.decodeEffect(sri), sri)
-      assert.strictEqual(yield* IntegrityHash.decodeEffect(corepack), corepack)
-      assert.strictEqual(yield* IntegrityHash.decodeEffect(yarn), yarn)
-      assert.strictEqual(yield* IntegrityHash.decodeEffect("sha1-abcd"), "sha1-abcd")
-      assert.strictEqual(yield* IntegrityHash.decodeEffect("sha256.deadbeef"), "sha256.deadbeef")
-      assert.strictEqual(yield* IntegrityHash.decodeEffect("9c0/deadbeef"), "9c0/deadbeef")
+      const decodedSri = yield* IntegrityHash.decodeEffect(sri)
+      assert.strictEqual(decodedSri, sri)
+      const decodedCorepack = yield* IntegrityHash.decodeEffect(corepack)
+      assert.strictEqual(decodedCorepack, corepack)
+      const decodedYarn = yield* IntegrityHash.decodeEffect(yarn)
+      assert.strictEqual(decodedYarn, yarn)
+      const decodedSha1 = yield* IntegrityHash.decodeEffect("sha1-abcd")
+      assert.strictEqual(decodedSha1, "sha1-abcd")
+      const decodedSha256 = yield* IntegrityHash.decodeEffect("sha256.deadbeef")
+      assert.strictEqual(decodedSha256, "sha256.deadbeef")
+      const decodedShortYarn = yield* IntegrityHash.decodeEffect("9c0/deadbeef")
+      assert.strictEqual(decodedShortYarn, "9c0/deadbeef")
     })
   )
 
@@ -217,7 +222,8 @@ describe('CorepackIntegrityHash.FromSri on both spellings of the sha512 digest o
       assert.strictEqual(converted, corepack)
       assert.strictEqual(converted, `sha512.${NodeBuffer.Buffer.from(sriBase64, "base64").toString("hex")}`)
       assert.isTrue(IntegrityHash.isCorepack(converted))
-      assert.strictEqual(yield* CorepackIntegrityHash.decodeEffect(converted), converted)
+      const checked = yield* CorepackIntegrityHash.decodeEffect(converted)
+      assert.strictEqual(checked, converted)
     })
   )
 
@@ -284,8 +290,10 @@ describe('CorepackIntegrityHash.FromSri on both spellings of the sha512 digest o
   it.effect(
     "fromSri is the Effect convenience: same conversion, typed error",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidSriIntegrityHashError | IntegrityHashBrand> {
-      assert.strictEqual(yield* CorepackIntegrityHash.fromSri(sri), corepack)
-      assert.strictEqual(yield* CorepackIntegrityHash.fromSri(`"${sri}"`), corepack)
+      const bare = yield* CorepackIntegrityHash.fromSri(sri)
+      assert.strictEqual(bare, corepack)
+      const quoted = yield* CorepackIntegrityHash.fromSri(`"${sri}"`)
+      assert.strictEqual(quoted, corepack)
       const error = yield* Effect.flip(CorepackIntegrityHash.fromSri(`sha256-${sriBase64}`))
       assert.instanceOf(error, InvalidSriIntegrityHashError)
       assert.strictEqual(error.input, `sha256-${sriBase64}`)
@@ -319,10 +327,10 @@ describe('CorepackIntegrityHash.FromSri on both spellings of the sha512 digest o
 describe("SriIntegrityHash validates shape, not the digest", () => {
   it.effect(
     "accepts a digest CorepackIntegrityHash.fromSri then rejects",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, IntegrityHashBrand> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | IntegrityHashBrand> {
       const value = "sha512-oldHash=="
-      const decoded = SriIntegrityHash.decodeExit(value)
-      assertTrue(Exit.isSuccess(decoded))
+      const parsed = yield* SriIntegrityHash.decodeExit(value)
+      assert.strictEqual(parsed, value)
       const converted = yield* Effect.flip(CorepackIntegrityHash.fromSri(value))
       assert.instanceOf(converted, InvalidSriIntegrityHashError)
     })

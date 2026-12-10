@@ -1,4 +1,5 @@
 import { assert, describe, it, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -94,7 +95,7 @@ describe("Manifest.decode and the wire codec", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const cause = new Error("invalid dependency field")
       const stack = cause.stack
-      if (stack === undefined) assert.fail("expected the originating Error stack")
+      assertDefined(stack)
       const encoded = yield* ManifestDecodeError.encodeEffect(ManifestDecodeError.make({ cause }))
       assert.deepStrictEqual(encoded.cause, { name: cause.name, message: cause.message, stack })
     })
@@ -172,32 +173,33 @@ const versions = HashMap.make(
   ["@x/d", "4.5.6"],
   ["charts", "5.0.0"]
 )
-const fixedCatalogRangeOf = makeCatalogRangeOf((packageName, catalog) =>
-  Effect.succeed(
-    O.flatMap(
-      HashMap.get(
-        catalogs,
-        O.getOrElse(catalog, () => "default")
-      ),
-      HashMap.get(packageName)
-    )
-  )
-)
-const fixedWorkspaceVersionOf = makeWorkspaceVersionOf((packageName) =>
-  Effect.succeed(HashMap.get(versions, packageName))
-)
 const StubResolversOverFixedMaps = Layer.mergeAll(
-  Layer.succeed(CatalogResolver, CatalogResolver.of({ rangeOf: fixedCatalogRangeOf })),
-  Layer.succeed(WorkspaceResolver, WorkspaceResolver.of({ versionOf: fixedWorkspaceVersionOf }))
+  Layer.sync(CatalogResolver, () => {
+    const rangeOf: CatalogResolverShape["rangeOf"] = makeCatalogRangeOf((self, catalog) => {
+      const name = O.isSome(catalog) ? catalog.value : "default"
+      return catalogs.pipe(HashMap.get(name), O.flatMap(HashMap.get(self)), Effect.succeed)
+    })
+    return CatalogResolver.of({ rangeOf })
+  }),
+  Layer.sync(WorkspaceResolver, () => {
+    const versionOf: WorkspaceResolverShape["versionOf"] = makeWorkspaceVersionOf((packageName) =>
+      versions.pipe(HashMap.get(packageName), Effect.succeed)
+    )
+    return WorkspaceResolver.of({ versionOf })
+  })
 )
 
 describe("Manifest.resolve", () => {
-  const constantCatalogRangeOf = makeCatalogRangeOf(() => Effect.succeedSome("^4.0.0"))
-  const constantWorkspaceVersionOf = makeWorkspaceVersionOf(() => Effect.succeedSome("1.2.3"))
   layer(
     Layer.mergeAll(
-      Layer.succeed(CatalogResolver, CatalogResolver.of({ rangeOf: constantCatalogRangeOf })),
-      Layer.succeed(WorkspaceResolver, WorkspaceResolver.of({ versionOf: constantWorkspaceVersionOf }))
+      Layer.sync(CatalogResolver, () => {
+        const rangeOf: CatalogResolverShape["rangeOf"] = makeCatalogRangeOf(() => Effect.succeedSome("^4.0.0"))
+        return CatalogResolver.of({ rangeOf })
+      }),
+      Layer.sync(WorkspaceResolver, () => {
+        const versionOf: WorkspaceResolverShape["versionOf"] = makeWorkspaceVersionOf(() => Effect.succeedSome("1.2.3"))
+        return WorkspaceResolver.of({ versionOf })
+      })
     )
   )((it) => {
     for (const [specifier, expected] of [
@@ -216,8 +218,7 @@ describe("Manifest.resolve", () => {
             assert.deepStrictEqual(manifest[field], section)
             const resolved = yield* manifest.resolve()
             const output = resolved[field]
-            assert.isDefined(output)
-            if (output === undefined) return
+            assertDefined(output)
             assert.deepStrictEqual(R.keys(output), ["__proto__", "constructor", "toString", "p"])
             assert.deepStrictEqual(R.get(output, "__proto__"), O.some(expected))
             assert.deepStrictEqual(output, {
@@ -352,13 +353,17 @@ describe("Manifest.resolve", () => {
     path: "pnpm-workspace.yaml",
     cause: new Error("unreadable")
   })
-  const failingCatalogRangeOf = makeCatalogRangeOf(() => Effect.fail(assemblyFailure))
-  const failingWorkspaceVersionOf = makeWorkspaceVersionOf(() =>
-    Effect.fail(DependencyResolutionError.make({ specifier: "workspace:*", cause: "broken" }))
-  )
   const FailingResolvers = Layer.mergeAll(
-    Layer.succeed(CatalogResolver, CatalogResolver.of({ rangeOf: failingCatalogRangeOf })),
-    Layer.succeed(WorkspaceResolver, WorkspaceResolver.of({ versionOf: failingWorkspaceVersionOf }))
+    Layer.sync(CatalogResolver, () => {
+      const rangeOf: CatalogResolverShape["rangeOf"] = makeCatalogRangeOf(() => Effect.fail(assemblyFailure))
+      return CatalogResolver.of({ rangeOf })
+    }),
+    Layer.sync(WorkspaceResolver, () => {
+      const versionOf: WorkspaceResolverShape["versionOf"] = makeWorkspaceVersionOf(() =>
+        Effect.fail(DependencyResolutionError.make({ specifier: "workspace:*", cause: "broken" }))
+      )
+      return WorkspaceResolver.of({ versionOf })
+    })
   )
 
   layer(FailingResolvers)((it) => {

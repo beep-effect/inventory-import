@@ -71,8 +71,10 @@ describe("WorkspaceResolver property floor", () => {
         WorkspaceResolver
       > {
         const resolver = yield* WorkspaceResolver
-        assertNone(yield* resolver.versionOf(packageName))
-        assertNone(yield* resolver.versionOf(packageName))
+        const first = yield* resolver.versionOf(packageName)
+        const second = yield* resolver.versionOf(packageName)
+        assertNone(first)
+        assertNone(second)
       }),
       defaultRuns
     )

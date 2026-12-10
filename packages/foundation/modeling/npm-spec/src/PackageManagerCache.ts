@@ -103,7 +103,7 @@ export declare namespace DefaultCacheDirectoryOptions {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly platform: string
     readonly home: string
   }

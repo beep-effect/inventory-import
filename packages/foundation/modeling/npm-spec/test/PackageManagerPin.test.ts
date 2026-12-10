@@ -1,7 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -10,10 +11,7 @@ import { InvalidPackageManagerPinError, PackageManagerPin } from "@beep/npm-spec
 import { UnknownValue } from "@beep/schema/Wire"
 import { SemVer } from "@beep/semver/SemVer"
 
-const quoteInput = flow(
-  UnknownValue.FromJson.encodeResult,
-  Result.getOrElse((error) => assert.fail(`Rejection name JSON encoding failed: ${error.message}`))
-)
+const quoteInput = flow(UnknownValue.FromJson.encodeResult, Result.getOrThrow)
 
 const flipParse = (input: string) => Effect.flip(PackageManagerPin.parse(input))
 
@@ -100,43 +98,47 @@ describe("the +-split rule", () => {
 })
 
 describe("PackageManagerPin rejection matrix", () => {
-  const rejects = (input: string, reason: "Format" | "Name" | "Version" | "Integrity", because = "") =>
+  const rejects = (params: {
+    readonly input: string
+    readonly reason: "Format" | "Name" | "Version" | "Integrity"
+    readonly because?: string
+  }) =>
     it.effect(
-      `rejects ${quoteInput(input)} with reason "${reason}"${because === "" ? "" : `: ${because}`}`,
+      `rejects ${quoteInput(params.input)} with reason "${params.reason}"${P.isString(params.because) && Str.isNonEmpty(params.because) ? `: ${params.because}` : ""}`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageManagerPin> {
-        const error = yield* flipParse(input)
+        const error = yield* flipParse(params.input)
         assert.instanceOf(error, InvalidPackageManagerPinError)
-        assert.strictEqual(error.reason, reason)
-        const resultTwin = PackageManagerPin.parseResult(input)
+        assert.strictEqual(error.reason, params.reason)
+        const resultTwin = PackageManagerPin.parseResult(params.input)
         assertFailure(resultTwin, resultTwin.pipe(Result.flip, Result.getOrThrow))
       })
     )
 
   const rangesAreNotPinnable = "ranges are not pinnable"
-  rejects("pnpm@^9.0.0", "Version", rangesAreNotPinnable)
-  rejects("pnpm@~9.0.0", "Version", rangesAreNotPinnable)
-  rejects("pnpm@>=9", "Version", rangesAreNotPinnable)
+  rejects({ input: "pnpm@^9.0.0", reason: "Version", because: rangesAreNotPinnable })
+  rejects({ input: "pnpm@~9.0.0", reason: "Version", because: rangesAreNotPinnable })
+  rejects({ input: "pnpm@>=9", reason: "Version", because: rangesAreNotPinnable })
   const partialVersionsAreNotExact = "partial versions are not exact versions"
-  rejects("pnpm@9", "Version", partialVersionsAreNotExact)
-  rejects("pnpm@9.1", "Version", partialVersionsAreNotExact)
+  rejects({ input: "pnpm@9", reason: "Version", because: partialVersionsAreNotExact })
+  rejects({ input: "pnpm@9.1", reason: "Version", because: partialVersionsAreNotExact })
   const distTagsAreNotVersions = "dist-tags are not versions"
-  rejects("yarn@berry", "Version", distTagsAreNotVersions)
-  rejects("pnpm@latest", "Version", distTagsAreNotVersions)
-  rejects("pnpm@v1.2.3", "Version")
-  rejects("pnpm@", "Version")
+  rejects({ input: "yarn@berry", reason: "Version", because: distTagsAreNotVersions })
+  rejects({ input: "pnpm@latest", reason: "Version", because: distTagsAreNotVersions })
+  rejects({ input: "pnpm@v1.2.3", reason: "Version" })
+  rejects({ input: "pnpm@", reason: "Version" })
   const paddedNotPinnable = "SemVer.isPinnable rejects padding"
-  rejects("pnpm@ 11.17.0", "Version", paddedNotPinnable)
-  rejects("pnpm@11.17.0 ", "Version", paddedNotPinnable)
-  rejects("pnpm@ 11.17.0 +sha512.deadbeef", "Version", paddedNotPinnable)
-  rejects("cargo@1.0.0", "Name")
-  rejects("PNPM@1.0.0", "Name")
-  rejects("@1.0.0", "Name")
-  rejects("pnpm", "Format")
-  rejects("", "Format")
-  rejects("pnpm@11.17.0+", "Integrity")
-  rejects("pnpm@11.17.0+sha512-YWJjZGVm", "Integrity")
-  rejects("pnpm@11.17.0+sha512.DEADBEEF", "Integrity")
-  rejects("pnpm@11.17.0+md5.deadbeef", "Integrity")
+  rejects({ input: "pnpm@ 11.17.0", reason: "Version", because: paddedNotPinnable })
+  rejects({ input: "pnpm@11.17.0 ", reason: "Version", because: paddedNotPinnable })
+  rejects({ input: "pnpm@ 11.17.0 +sha512.deadbeef", reason: "Version", because: paddedNotPinnable })
+  rejects({ input: "cargo@1.0.0", reason: "Name" })
+  rejects({ input: "PNPM@1.0.0", reason: "Name" })
+  rejects({ input: "@1.0.0", reason: "Name" })
+  rejects({ input: "pnpm", reason: "Format" })
+  rejects({ input: "", reason: "Format" })
+  rejects({ input: "pnpm@11.17.0+", reason: "Integrity" })
+  rejects({ input: "pnpm@11.17.0+sha512-YWJjZGVm", reason: "Integrity" })
+  rejects({ input: "pnpm@11.17.0+sha512.DEADBEEF", reason: "Integrity" })
+  rejects({ input: "pnpm@11.17.0+md5.deadbeef", reason: "Integrity" })
 })
 
 describe("PackageManagerPin.FromString", () => {
@@ -163,48 +165,35 @@ describe("PackageManagerPin.FromString", () => {
 
   it.effect(
     "encodes a constructed pin without integrity to the bare form",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const parsed = PackageManagerPin.parseResult("bun@1.3.0")
-      assertSuccess(parsed, Result.getOrThrow(parsed))
-      if (Result.isSuccess(parsed)) {
-        const encoded = yield* PackageManagerPin.FromString.encodeUnknownEffect(parsed.success)
-        assert.strictEqual(encoded, "bun@1.3.0")
-      }
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | InvalidPackageManagerPinError> {
+      const pin = yield* Effect.fromResult(PackageManagerPin.parseResult("bun@1.3.0"))
+      const encoded = yield* PackageManagerPin.FromString.encodeUnknownEffect(pin)
+      assert.strictEqual(encoded, "bun@1.3.0")
     })
   )
 })
 
 describe("PackageManagerPin.parseResult", () => {
   it("is the sync primitive: success carries the pin, failure the typed error", () => {
-    const ok = PackageManagerPin.parseResult("pnpm@11.17.0+sha512.abc")
-    assertSuccess(ok, Result.getOrThrow(ok))
-    if (Result.isSuccess(ok)) {
-      assert.strictEqual(ok.success.name, "pnpm")
-      assert.strictEqual(ok.success.integrity, "sha512.abc")
-    }
+    const ok = Result.getOrThrow(PackageManagerPin.parseResult("pnpm@11.17.0+sha512.abc"))
+    assert.strictEqual(ok.name, "pnpm")
+    assert.strictEqual(ok.integrity, "sha512.abc")
 
-    const bad = PackageManagerPin.parseResult("pnpm@11")
-    assertFailure(bad, bad.pipe(Result.flip, Result.getOrThrow))
-    if (Result.isFailure(bad)) {
-      assert.instanceOf(bad.failure, InvalidPackageManagerPinError)
-      assert.strictEqual(bad.failure.reason, "Version")
-      assert.strictEqual(bad.failure.input, "pnpm@11")
-      assert.include(bad.failure.message, "pnpm@11")
-    }
+    const bad = PackageManagerPin.parseResult("pnpm@11").pipe(Result.flip, Result.getOrThrow)
+    assert.instanceOf(bad, InvalidPackageManagerPinError)
+    assert.strictEqual(bad.reason, "Version")
+    assert.strictEqual(bad.input, "pnpm@11")
+    assert.include(bad.message, "pnpm@11")
   })
 })
 
 describe("PackageManagerPin.bare", () => {
   it("renders name@version without the integrity, and equals toString for a bare pin", () => {
-    const hashed = PackageManagerPin.parseResult(`pnpm@12.6.0+sha512.${Str.repeat(64)("ab")}`)
-    const plain = PackageManagerPin.parseResult("pnpm@12.6.0")
-    assertSuccess(hashed, Result.getOrThrow(hashed))
-    assertSuccess(plain, Result.getOrThrow(plain))
-    if (Result.isSuccess(hashed) && Result.isSuccess(plain)) {
-      assert.strictEqual(hashed.success.bare, "pnpm@12.6.0")
-      assert.notStrictEqual(hashed.success.toString(), hashed.success.bare)
-      assert.strictEqual(plain.success.bare, plain.success.toString())
-    }
+    const hashed = Result.getOrThrow(PackageManagerPin.parseResult(`pnpm@12.6.0+sha512.${Str.repeat(64)("ab")}`))
+    const plain = Result.getOrThrow(PackageManagerPin.parseResult("pnpm@12.6.0"))
+    assert.strictEqual(hashed.bare, "pnpm@12.6.0")
+    assert.notStrictEqual(hashed.toString(), hashed.bare)
+    assert.strictEqual(plain.bare, plain.toString())
   })
 })
 

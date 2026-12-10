@@ -4,21 +4,17 @@
  * @packageDocumentation
  */
 
-import { flow } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
-import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
 const nonBlankCauseMessage = (cause: unknown): O.Option<string> => {
   const text = cause instanceof Error ? O.some(cause.message) : P.isString(cause) ? O.some(cause) : O.none()
-  return O.filter(text, (value) => Str.isNonEmpty(Str.trim(value)))
+  return O.filter(text, (value) => /\S/.test(value))
 }
 
 const CatalogAssemblySource = LiteralKit(["Manifest", "Catalog", "Hooks"]).pipe(
@@ -57,55 +53,6 @@ const catalogAssemblyErrorFields = {
   )
 }
 
-const CatalogAssemblyFailure = CatalogAssemblySource.mapMembers(
-  ([manifest, catalog, hooks]) =>
-    [
-      S.Struct({
-        source: manifest.pipe(
-          S.annotateKey({
-            description: "A catalog declaration file or its top-level shape failed."
-          })
-        ),
-        path: catalogAssemblyErrorFields.path,
-        cause: catalogAssemblyErrorFields.cause
-      }).pipe(
-        $I.annotate("CatalogManifestFailure", {
-          description: "A catalog declaration file or its top-level shape failed."
-        })
-      ),
-      S.Struct({
-        source: catalog.pipe(
-          S.annotateKey({
-            description: "A catalog block or duplicated default catalog failed."
-          })
-        ),
-        path: catalogAssemblyErrorFields.path,
-        cause: catalogAssemblyErrorFields.cause
-      }).pipe(
-        $I.annotate("CatalogBlockFailure", { description: "A catalog block or duplicated default catalog failed." })
-      ),
-      S.Struct({
-        source: hooks.pipe(
-          S.annotateKey({
-            description: "A config dependency could not be resolved, loaded, or replayed."
-          })
-        ),
-        path: catalogAssemblyErrorFields.path,
-        cause: catalogAssemblyErrorFields.cause,
-        reason: catalogAssemblyErrorFields.reason
-      }).pipe(
-        $I.annotate("CatalogHooksFailure", {
-          description: "A config dependency could not be resolved, loaded, or replayed."
-        })
-      )
-    ] as const
-).pipe(
-  $I.annotate("CatalogAssemblyFailure", {
-    description: "Source-specific catalog assembly failures; only hooks have a resolution reason."
-  }),
-  S.toTaggedUnion("source")
-)
-
 type CatalogAssemblyFailureValue =
   | { readonly source: "Manifest"; readonly path: string; readonly cause: unknown }
   | { readonly source: "Catalog"; readonly path: string; readonly cause: unknown }
@@ -115,19 +62,6 @@ type CatalogAssemblyFailureValue =
       readonly cause: unknown
       readonly reason?: "NotInstalled" | "Ambiguous" | "FetchFailed" | "IntegrityMismatch" | "IntegrityUnavailable"
     }
-
-const CatalogAssemblyFailureFromPayload = S.Struct(catalogAssemblyErrorFields).pipe(
-  S.toType,
-  S.decodeTo(CatalogAssemblyFailure.pipe(S.toType)),
-  $I.annotate("CatalogAssemblyFailureFromPayload", {
-    description: "Project the compatible payload into its source-specific case without encoding its cause."
-  }),
-  withStatics((schema) => ({
-    decodeUnknownResult: S.decodeUnknownResult(schema)
-  }))
-)
-
-const catalogAssemblyFailure = flow(CatalogAssemblyFailureFromPayload.decodeUnknownResult, Result.getOrThrow)
 
 /**
  * Raised when a workspace's catalogs cannot be assembled.
@@ -231,7 +165,14 @@ export class CatalogAssemblyError extends S.TaggedError<CatalogAssemblyError, { 
    * @category getters
    */
   get failure(): CatalogAssemblyFailureValue {
-    return catalogAssemblyFailure(this)
+    return CatalogAssemblySource.match(this.source, {
+      Manifest: () => ({ source: "Manifest", path: this.path, cause: this.cause }),
+      Catalog: () => ({ source: "Catalog", path: this.path, cause: this.cause }),
+      Hooks: () =>
+        P.isUndefined(this.reason)
+          ? { source: "Hooks", path: this.path, cause: this.cause }
+          : { source: "Hooks", path: this.path, cause: this.cause, reason: this.reason }
+    })
   }
 
   /**
@@ -259,7 +200,7 @@ export class CatalogAssemblyError extends S.TaggedError<CatalogAssemblyError, { 
   override get message(): string {
     const failure = this.failure
     if (CatalogAssemblyError.is(failure.cause)) return failure.cause.message
-    const summary = `Failed to assemble catalogs from ${Str.toLowerCase(failure.source)} ${failure.path}`
+    const summary = `Failed to assemble catalogs from ${failure.source} ${failure.path}`
     return O.match(nonBlankCauseMessage(failure.cause), {
       onNone: () => summary,
       onSome: (detail) => `${summary}: ${detail}`
@@ -273,7 +214,7 @@ export declare namespace CatalogAssemblyError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "CatalogAssemblyError"
     readonly source: "Manifest" | "Catalog" | "Hooks"
     readonly path: string

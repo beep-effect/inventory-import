@@ -1,8 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { CatalogAssemblyError } from "@beep/npm-spec/CatalogAssemblyError"
 
@@ -90,7 +89,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const cause = new Error("unreadable catalog")
     const stack = cause.stack
-    if (stack === undefined) assert.fail("expected the originating Error stack")
+    assertDefined(stack)
     const encoded = yield* CatalogAssemblyError.encodeEffect(
       CatalogAssemblyError.make({ source: "Manifest", path: "pnpm-workspace.yaml", cause })
     )
@@ -174,7 +173,7 @@ describe("CatalogAssemblyError.message properties", () => {
       Effect.sync(() => {
         const error = CatalogAssemblyError.make({ source, path, cause })
         const summary = `Failed to assemble catalogs from ${source} ${path}`
-        assert.strictEqual(error.message, Str.trim(cause) === "" ? summary : `${summary}: ${cause}`)
+        assert.strictEqual(error.message, !/\S/.test(cause) ? summary : `${summary}: ${cause}`)
       })
   )
 })

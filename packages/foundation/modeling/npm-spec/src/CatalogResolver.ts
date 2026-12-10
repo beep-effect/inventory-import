@@ -35,15 +35,16 @@ export interface CatalogResolverShape {
      * import * as O from "effect/Option"
      * import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
      *
-     * const program = Effect.flatMap(CatalogResolver.asEffect(), (resolver) =>
-     *   pipe("effect", resolver.rangeOf(O.some("build")))
-     * )
-     * void Effect.provide(program, CatalogResolver.noop)
+     * const program = Effect.gen(function* () {
+     *   const resolver = yield* CatalogResolver
+     *   return yield* pipe("effect", resolver.rangeOf(O.some("build")))
+     * })
+     * void program
      * ```
      */
     (
       catalog: O.Option<string>
-    ): (packageName: string) => Effect.Effect<O.Option<string>, CatalogAssemblyError | DependencyResolutionError>
+    ): (self: string) => Effect.Effect<O.Option<string>, CatalogAssemblyError | DependencyResolutionError>
     /**
      * Data-first: resolve a package name against an optional catalog name.
      *
@@ -54,25 +55,19 @@ export interface CatalogResolverShape {
      * import * as O from "effect/Option"
      * import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
      *
-     * const program = Effect.flatMap(CatalogResolver.asEffect(), (resolver) => resolver.rangeOf("effect", O.none()))
-     * void Effect.provide(program, CatalogResolver.noop)
+     * const program = Effect.gen(function* () {
+     *   const resolver = yield* CatalogResolver
+     *   return yield* resolver.rangeOf("effect", O.none())
+     * })
+     * void program
      * ```
      */
     (
-      packageName: string,
+      self: string,
       catalog: O.Option<string>
     ): Effect.Effect<O.Option<string>, CatalogAssemblyError | DependencyResolutionError>
   }
 }
-
-const noopRangeOf: CatalogResolverShape["rangeOf"] = dual(
-  2,
-  (
-    _packageName: string,
-    _catalog: O.Option<string>
-  ): Effect.Effect<O.Option<string>, CatalogAssemblyError | DependencyResolutionError> =>
-    Effect.succeedNone.pipe(Effect.withSpan("CatalogResolver.rangeOf"))
-)
 
 /**
  * Contract for resolving pnpm `catalog:` dependency specifiers to concrete version ranges.
@@ -93,7 +88,7 @@ const noopRangeOf: CatalogResolverShape["rangeOf"] = dual(
  *   const resolver = yield* CatalogResolver
  *   return yield* resolver.rangeOf("effect", O.none())
  * })
- * void Effect.provide(program, CatalogResolver.noop)
+ * void program
  * ```
  *
  * @category services
@@ -111,18 +106,24 @@ export class CatalogResolver extends Context.Service<CatalogResolver, CatalogRes
    * import * as O from "effect/Option"
    * import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
    *
-   * const program = Effect.flatMap(CatalogResolver.asEffect(), (resolver) =>
-   *   resolver.rangeOf("effect", O.some("build"))
-   * )
-   * void Effect.provide(program, CatalogResolver.noop)
+   * const program = Effect.gen(function* () {
+   *   const resolver = yield* CatalogResolver
+   *   return yield* resolver.rangeOf("effect", O.some("build"))
+   * })
+   * void [program, CatalogResolver.noop]
    * ```
    *
    * @category layers
    */
-  static readonly noop: Layer.Layer<CatalogResolver> = Layer.succeed(
-    CatalogResolver,
-    CatalogResolver.of({
-      rangeOf: noopRangeOf
-    })
-  )
+  static readonly noop: Layer.Layer<CatalogResolver> = Layer.sync(CatalogResolver, () => {
+    const rangeOf: CatalogResolverShape["rangeOf"] = dual(
+      2,
+      (
+        _self: string,
+        _catalog: O.Option<string>
+      ): Effect.Effect<O.Option<string>, CatalogAssemblyError | DependencyResolutionError> =>
+        Effect.succeedNone.pipe(Effect.withSpan("CatalogResolver.rangeOf"))
+    )
+    return CatalogResolver.of({ rangeOf })
+  })
 }
