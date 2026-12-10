@@ -38,8 +38,10 @@ import { RowView } from "../Draft/values/RowView.value.ts"
 import { RegionControl } from "../Region/RegionControls.catalog.ts"
 import { useControls } from "../Region/RegionReader.hook.ts"
 import { TableScope } from "../Region/RegionTable.atoms.ts"
+import type { RegionTable } from "../Region/RegionTable.runtime.ts"
 import { RegionScope } from "../Region/ReviewRegion.atoms.ts"
 import type { ReviewRegionProps } from "../Region/ReviewRegion.component.tsx"
+import type { Region } from "../Region/ReviewRegion.runtime.ts"
 import { TanStackTable } from "../Region/TanStackTable.rules.ts"
 import { ColumnMatch } from "../Region/values/ColumnMatch.value.ts"
 import { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
@@ -50,6 +52,7 @@ import { GridRow } from "./GridRow.component.tsx"
 import { GridScope } from "./ReviewGrid.atoms.ts"
 import { reasonColumn } from "./ReviewGrid.data.ts"
 import { lineMatch } from "./ReviewGrid.rules.ts"
+import type { Grid } from "./ReviewGrid.runtime.ts"
 import { TanStackVirtual } from "./TanStackVirtual.rules.ts"
 
 // Each enum's own guard, made once: these run for every row and every cell.
@@ -268,25 +271,45 @@ type ReviewGridRowProps = {
   readonly cellEditor: ReviewGridProps["cellEditor"]
 }
 
-/** One row of the file, under the headings it sits under: its kind's, and the nearest group above it that lists it. */
-function ReviewGridRow(props: ReviewGridRowProps) {
+/** The scopes a line of the grid is drawn in, and the region's columns, left-out rows and whether it is read only. */
+function useGridScopes() {
   const region = useAtomValue(RegionScope.use())
   const regionTable = useAtomValue(TableScope.use())
   const grid = useAtomValue(GridScope.use())
   const allColumns = useAtomValue(region.input.columns)
   const excluded = useAtomValue(region.excluded)
-  const density = useAtomValue(keptDensity)
   const readOnly = useAtomValue(region.input.readOnly)
+  return { region, regionTable, grid, allColumns, excluded, readOnly }
+}
+
+/** What a row reads from its region: the kept density, the row's own action, the words, the kinds and its actions. */
+function useRowRegion(input: { readonly region: Region; readonly regionTable: RegionTable }) {
+  const { region, regionTable } = input
+  const density = useAtomValue(keptDensity)
   const rowAction = useAtomValue(region.input.rowAction)
+  const words = useAtomValue(region.words)
+  const kinds = useAtomValue(region.kinds)
+  const actions = useAtomValue(region.rejects) ? regionTable.actions : regionTable.plainActions
+  return { density, rowAction, words, kinds, actions }
+}
+
+/** What a row reads from its grid: the status column, the parts, the open details, the headings, labels and bands. */
+function useRowGrid(grid: Grid) {
   const showStatus = useAtomValue(grid.showStatus)
-  const { columns, under, folded } = useAtomValue(grid.parts)
+  const parts = useAtomValue(grid.parts)
   const expanded = useAtomValue(grid.expanded)
   const headings = useAtomValue(grid.headings)
   const labels = useAtomValue(grid.labels)
   const banding = useAtomValue(grid.banding)
-  const words = useAtomValue(region.words)
-  const kinds = useAtomValue(region.kinds)
-  const actions = useAtomValue(region.rejects) ? regionTable.actions : regionTable.plainActions
+  return { showStatus, parts, expanded, headings, labels, banding }
+}
+
+/** One row of the file, under the headings it sits under: its kind's, and the nearest group above it that lists it. */
+function ReviewGridRow(props: ReviewGridRowProps) {
+  const { region, regionTable, grid, allColumns, excluded, readOnly } = useGridScopes()
+  const { density, rowAction, words, kinds, actions } = useRowRegion({ region, regionTable })
+  const { showStatus, parts, expanded, headings, labels, banding } = useRowGrid(grid)
+  const { columns, under, folded } = parts
   const { view, index } = props
   const above = O.flatten(A.get(headings, index))
   const group = above.pipe(
@@ -332,12 +355,7 @@ type ReviewGridLinesProps = {
 function ReviewGridLines(props: ReviewGridLinesProps) {
   const say = useControls()
   const c = RegionControl.cases
-  const region = useAtomValue(RegionScope.use())
-  const regionTable = useAtomValue(TableScope.use())
-  const grid = useAtomValue(GridScope.use())
-  const allColumns = useAtomValue(region.input.columns)
-  const excluded = useAtomValue(region.excluded)
-  const readOnly = useAtomValue(region.input.readOnly)
+  const { regionTable, grid, allColumns, excluded, readOnly } = useGridScopes()
   const actionsWidth = useAtomValue(grid.actionsWidth)
   const { folded } = useAtomValue(grid.parts)
   const entries = useAtomValue(grid.entries)
@@ -414,6 +432,61 @@ function ReviewGridLines(props: ReviewGridLinesProps) {
   )
 }
 
+/** Keeps the grid in step with its lines and region: measured again, back to the top, or a row brought into view. */
+function useGridFollows(grid: Grid) {
+  const region = useAtomValue(RegionScope.use())
+  // When the lines change shape the sizes are measured again, and another list starts at its first line.
+  useAtomSubscribe(grid.measured, grid.remeasure)
+  useAtomSubscribe(grid.top, grid.toTop)
+  // The region asks for a row to be in view before it puts the focus there.
+  useAtomSubscribe(region.reveal, grid.bring)
+}
+
+/** What `useGridWidths` works from: the grid, its column plan and the columns drawn. */
+type GridWidthsInput = {
+  readonly grid: Grid
+  readonly plan: ReturnType<typeof planColumns>
+  readonly columns: ReadonlyArray<ReviewColumn>
+}
+
+/** How many cells a band spans, with the status column when it is shown, and every column's width. */
+function useGridWidths(input: GridWidthsInput) {
+  const { grid, plan, columns } = input
+  const showStatus = useAtomValue(grid.showStatus)
+  const statusWidth = useAtomValue(grid.statusWidth)
+  const actionsWidth = useAtomValue(grid.actionsWidth)
+  const span = columns.length + (showStatus ? 2 : 1)
+  const widths = columnWidths({ plan, columns, showStatus, statusWidth, actionsWidth })
+  return { span, widths }
+}
+
+/** What `ReviewGridBody` draws from: the band's span, whether rows are loading, the empty words and the cell form. */
+type ReviewGridBodyProps = {
+  readonly span: number
+  readonly loading: ReviewGridProps["loading"]
+  readonly empty: ReviewGridProps["empty"]
+  readonly cellEditor: ReviewGridProps["cellEditor"]
+}
+
+/** The table's body: a skeleton while loading, the empty words with no lines, else the lines between their pads. */
+function ReviewGridBody(props: ReviewGridBodyProps) {
+  const { span } = props
+  const grid = useAtomValue(GridScope.use())
+  const entries = useAtomValue(grid.entries)
+  // The virtual list is the grid's, given its lines' number where the lines are worked out: the draw only reads it.
+  const { items, total } = useAtomValue(grid.drawn)
+  if (props.loading) return <ReviewGridSkeleton span={span} />
+  if (A.isReadonlyArrayEmpty(entries)) return <StickyTableFill span={span}>{props.empty}</StickyTableFill>
+  const { top: padTop, bottom: padBottom } = TanStackVirtual.padding(items, total)
+  return (
+    <>
+      {padTop > 0 ? <StickyTableFill span={span} height={padTop} /> : null}
+      <ReviewGridLines span={span} cellEditor={props.cellEditor} />
+      {padBottom > 0 ? <StickyTableFill span={span} height={padBottom} /> : null}
+    </>
+  )
+}
+
 /**
  * The rows as a native table that scrolls inside its own frame: sticky header, the name column frozen on the left
  * and the row's actions on the right. Only the lines near the viewport are in the document. It reads the region it
@@ -423,27 +496,13 @@ function ReviewGridLines(props: ReviewGridLinesProps) {
  */
 export function ReviewGrid(props: ReviewGridProps) {
   const say = useControls()
-  const region = useAtomValue(RegionScope.use())
   const grid = useAtomValue(GridScope.use())
-  const showStatus = useAtomValue(grid.showStatus)
-  const statusWidth = useAtomValue(grid.statusWidth)
-  const actionsWidth = useAtomValue(grid.actionsWidth)
   const plan = useAtomValue(grid.plan)
   const { columns } = useAtomValue(grid.parts)
   const entries = useAtomValue(grid.entries)
   const height = useAtomValue(grid.rowSize)
-
-  // The virtual list is the grid's, given its lines' number where the lines are worked out: the draw only reads it.
-  const { items, total } = useAtomValue(grid.drawn)
-  // When the lines change shape the sizes are measured again, and another list starts at its first line.
-  useAtomSubscribe(grid.measured, grid.remeasure)
-  useAtomSubscribe(grid.top, grid.toTop)
-  // The region asks for a row to be in view before it puts the focus there.
-  useAtomSubscribe(region.reveal, grid.bring)
-
-  const { top: padTop, bottom: padBottom } = TanStackVirtual.padding(items, total)
-  const span = columns.length + (showStatus ? 2 : 1)
-  const widths = columnWidths({ plan, columns, showStatus, statusWidth, actionsWidth })
+  useGridFollows(grid)
+  const { span, widths } = useGridWidths({ grid, plan, columns })
   return (
     <StickyTableFrame ref={grid.frame} label={props.caption} framed={props.framed === true}>
       <StickyTable
@@ -468,17 +527,7 @@ export function ReviewGrid(props: ReviewGridProps) {
           </StickyTableRow>
         </StickyTableHeader>
         <StickyTableBody>
-          {props.loading ? (
-            <ReviewGridSkeleton span={span} />
-          ) : A.isReadonlyArrayEmpty(entries) ? (
-            <StickyTableFill span={span}>{props.empty}</StickyTableFill>
-          ) : (
-            <>
-              {padTop > 0 ? <StickyTableFill span={span} height={padTop} /> : null}
-              <ReviewGridLines span={span} cellEditor={props.cellEditor} />
-              {padBottom > 0 ? <StickyTableFill span={span} height={padBottom} /> : null}
-            </>
-          )}
+          <ReviewGridBody span={span} loading={props.loading} empty={props.empty} cellEditor={props.cellEditor} />
         </StickyTableBody>
       </StickyTable>
     </StickyTableFrame>

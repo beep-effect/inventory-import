@@ -193,27 +193,35 @@ export type TableAssistantProps = {
 }
 
 /**
+ * The atoms one table's assistant reads and writes: the signed-in person's conversation about it, the panel's own
+ * state, the request on its way, and the registry; mounting it marks this drawing as the one on screen.
+ */
+function useAssistantAtoms(name: string) {
+  const signedIn = useAtomValue(member)
+  const key = O.map(signedIn, (actor) =>
+    conversationKey({ organizationId: actor.organizationId, memberId: actor.id }, name)
+  )
+  const conversationAtom = O.match(key, { onNone: () => noConversation, onSome: conversationOf })
+  const [conversation, save] = useAtom(conversationAtom)
+  const [ui, setUi] = useAtom(assistantOf(name))
+  const [pending, setOut] = useAtom(O.match(key, { onNone: () => noPending, onSome: assistantPendingOf }))
+  const registry = useAtomValue(registryOf)
+  // This drawing of the assistant is the one on screen for as long as it is mounted.
+  useAtomMount(assistantPresentOf(name))
+  // The newest line is brought into view when it arrives.
+  useAtomSubscribe(O.match(key, { onNone: () => noLine, onSome: lastLineOf(name) }), bringNewest)
+  return { conversationAtom, conversation, save, ui, setUi, pending, setOut, registry }
+}
+
+/**
  * The person types what they want to see in a table; the assistant changes the table's sort, filters and columns, and
  * lists what it changed so each change can be taken back.
  *
  * @category constructors
  */
 export function TableAssistant(props: TableAssistantProps) {
-  const signedIn = useAtomValue(member)
-  const key = O.map(signedIn, (actor) =>
-    conversationKey({ organizationId: actor.organizationId, memberId: actor.id }, props.name)
-  )
-  const conversationAtom = O.match(key, { onNone: () => noConversation, onSome: conversationOf })
-  const [conversation, save] = useAtom(conversationAtom)
-  const [ui, setUi] = useAtom(assistantOf(props.name))
+  const { conversationAtom, conversation, save, ui, setUi, pending, setOut, registry } = useAssistantAtoms(props.name)
   const { open, prompt } = ui
-  const [out, setOut] = useAtom(O.match(key, { onNone: () => noPending, onSome: assistantPendingOf }))
-  const pending = out
-  const registry = useAtomValue(registryOf)
-  // This drawing of the assistant is the one on screen for as long as it is mounted.
-  useAtomMount(assistantPresentOf(props.name))
-  // The newest line is brought into view when it arrives.
-  useAtomSubscribe(O.match(key, { onNone: () => noLine, onSome: lastLineOf(props.name) }), bringNewest)
   const setOpen = (next: boolean) => setUi((now) => ({ ...now, open: next }))
   const setPrompt = (next: string) => setUi((now) => ({ ...now, prompt: next }))
   const view = tableView(props.table, props.searchable)

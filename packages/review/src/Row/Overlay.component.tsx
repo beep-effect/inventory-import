@@ -152,6 +152,34 @@ function OverlayTitle(props: OverlayTitleProps) {
   )
 }
 
+/** How the popover's trigger takes the overlay's: an element is drawn as itself, anything else is put inside it. */
+function triggerProps(trigger: React.ReactNode) {
+  return React.isValidElement(trigger) ? { render: trigger } : { children: trigger }
+}
+
+/** What the popover's look depends on: whether it is a card, whether a hover opened it, and the caller's class. */
+type ContentLookInput = {
+  readonly card: boolean
+  readonly byHover: boolean
+  readonly className: string | undefined
+}
+
+/**
+ * The popover's offset, focus and class: a card sits closer to its trigger, an opening by hover leaves the focus
+ * where it was, and the caller's class is passed only when there is one.
+ */
+function contentLook(look: ContentLookInput): {
+  readonly sideOffset: number
+  readonly initialFocus: "none" | "auto"
+  readonly className?: string
+} {
+  return {
+    sideOffset: look.card ? 4 : 6,
+    initialFocus: look.byHover ? "none" : "auto",
+    ...(P.isString(look.className) ? { className: look.className } : {})
+  }
+}
+
 function OverlayBody(props: OverlayProps) {
   const layout = useAtomValue(regionLayout)
   const [held, setHeld] = useAtom(OverlayScope.use())
@@ -205,7 +233,7 @@ function OverlayBody(props: OverlayProps) {
       }}
     >
       <PopoverTrigger
-        {...(React.isValidElement(props.trigger) ? { render: props.trigger } : { children: props.trigger })}
+        {...triggerProps(props.trigger)}
         ref={hoverTrigger}
         onPointerEnter={(event) => {
           if (mouse(event) && !open) later(true, Duration.millis(450))
@@ -227,15 +255,13 @@ function OverlayBody(props: OverlayProps) {
       <PopoverContent
         align={align}
         side={side}
-        sideOffset={props.card === true ? 4 : 6}
-        initialFocus={byHover ? "none" : "auto"}
+        {...contentLook({ card: props.card === true, byHover, className: props.className })}
         onPointerEnter={(event) => {
           if (mouse(event) && byHover) stopTimer()
         }}
         onPointerLeave={(event) => {
           if (mouse(event) && byHover) later(false, Duration.millis(200))
         }}
-        {...(props.className === undefined ? {} : { className: props.className })}
       >
         <div className="flex flex-col gap-3 text-sm">
           <OverlayTitle title={props.title} card={props.card === true} />
