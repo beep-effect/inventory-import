@@ -7,7 +7,20 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./BunExtension": "./src/BunExtension.schema.ts",
+    "./ConfigDependencyLock": "./src/ConfigDependencyLock.schema.ts",
+    "./ImporterDependency": "./src/ImporterDependency.schema.ts",
+    "./Lockfile": "./src/Lockfile.ts",
+    "./LockfileFormat": "./src/LockfileFormat.ts",
+    "./LockfileImporter": "./src/LockfileImporter.schema.ts",
+    "./LockfileIntegrity": "./src/LockfileIntegrity.schema.ts",
+    "./PackageManagerLock": "./src/PackageManagerLock.schema.ts",
+    "./PnpmEnvLockfile": "./src/PnpmEnvLockfile.ts",
+    "./PnpmExtension": "./src/PnpmExtension.schema.ts",
+    "./ResolvedPackage": "./src/ResolvedPackage.schema.ts",
+    "./UnsupportedLockfileVersion": "./src/UnsupportedLockfileVersion.ts",
+    "./WorkspaceDependency": "./src/WorkspaceDependency.schema.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,6 +34,12 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/jsonc": "workspace:*",
+    "@beep/npm-spec": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/semver": "workspace:*",
+    "@beep/utils": "workspace:*",
+    "@beep/yaml": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
