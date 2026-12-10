@@ -30,6 +30,6 @@ feature here.
 | --- | --- |
 | [Import the sample file](import-sample.md) | `import-sample`, on the skill's stack |
 | [Settle a row in the Review](settle-in-review.md) | `two-reviewers`, which starts its own stack |
-| [Take back an import](take-back.md) | None |
+| [Take back an import](take-back.md) | `take-back`, on the skill's stack (it imports the sample itself) |
 | [Edit an item](item-editor.md) | `item-editor`, on a stack with `items_clean.csv` imported |
 | [Sign in and switch accounts](sign-in.md) | `browser-accounts`, `username`, `browser-handoff`, each starting its own stack |
