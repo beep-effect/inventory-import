@@ -22347,6 +22347,744 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bcc36b7dfb08664f8208569b793eca0c0f9438d7105df5a54ff46017076fabf8",
+      "review_key": "similar-code:review:v1:0148348ab70adff430e6f43b3084aa76daa81dd30454ee66f8ff259e89ea22c1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "effectImportsCode boundNames lists every top-level name a file binds outside its Effect imports, so the law can tell when a module's own name is taken. processExitsCode importMeanings classifies each specifier of one import as the process module, its exit, or something else. Names in scope against the meaning of one import."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6e6f1c163b7a89c7d24e0e019ed3bbfb54a3e4736fb2cdd804f14d84a95a5feb",
+      "review_key": "similar-code:review:v1:06840bcffb5e920aeecc8a23ce18411af84a959be1a42213b08fcd24357f5f24",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tryCode memberProperty names the property of a member expression (x.then, x[\"then\"]). processExitsCode keyName names the key of an object property or pattern property, and also accepts a literal key written without brackets. Different nodes and different fields."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5482853b8168476d359664b42b23df29579be8c85a72d7c79e8e1bd344b40757",
+      "review_key": "similar-code:review:v1:0b251722cfbed28f79b4aa124cd8358fbc29d3a4b2d76d2cb261b97426387ca3",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "idiomsCode readsLength asks whether an expression reads .length or calls a length function. componentNamesCode isWrapperCall asks whether a call is memo or forwardRef. Only the unwrap-then-test shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5d36e313805e0f6acfa44ef06abcd107f5ae723fcad538c012054c39de4d5040",
+      "review_key": "similar-code:review:v1:0e7f5b8b6275cbcb668a5b87b4fe179d9984f5d999108f54066451d736287a86",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lines linesOf builds a lookup from an offset to its line number by binary search over the line ends. fixReads lineEnd gives the offset where the line holding an offset ends, before its line break. A line number against a line end."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4b7021cc1c6a33746a1f85b63e92241a9b9c1a9e4ce3b196b261a41c8d2d6e37",
+      "review_key": "similar-code:review:v1:13b043fc6cb9e29ac18370856060663db265b2fee8120d3e9f2c4554854b517e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fixImports importChangeEdits turns one import change into edits, grouping removals and the addition by declaration; additionOf builds that addition, into an existing declaration or a new one after an anchor. A caller and its helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:af57619eb576aaaeecec96063e0fb7b2d2b5c8e25067b15dbde22509d77c83be",
+      "review_key": "similar-code:review:v1:17f6ccd9549a5261dcd7b00ea079494276a5fa10f85f28fdc356d0cd7ceab95b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fixReads uncommented asks whether no comment starts inside a span. quiet asks the same but spares the part of the span a rewrite keeps. A strict test and a looser one, used by different rewrites."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:69193d23774ed5b690ec8c1fbb4f5626b8213270b685285f4cd126ac66351e57",
+      "review_key": "similar-code:review:v1:1838b6c1cc40501ff4ec7c4779ebd1dd152c39a2b482290ae4737eff24a5a29b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "moduleHeadersFix startsLine asks whether a comment starts at column 0, right after a line break or the file start. propsTypesFix startsLine allows indentation before the comment. A module header sits at column 0; a props type comment may be indented, so the two answer differently for an indented comment."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:df1e5e3930ecab2ec4b1ba1bd04b0b11288db151cabd87bc8a8953f0a1786fb6",
+      "review_key": "similar-code:review:v1:183d2cd5f30cdfd7a2567a5ddc28ef5f115af8cdb3834c54ce7c34cd623e441a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "refCallbacksCode writtenKey names the property of a member expression, reading only a string or number literal when computed. processExitsCode keyName names the key of an object property, reading a literal or plain template. Member property against object key."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c0eb6d6741f23d2f7806a307b14140e981551bf0cbc0f112a9012f45310de07b",
+      "review_key": "similar-code:review:v1:1afae50f7638abf57d225d38e82c7349ab4a9f36976c605d5dd6692e7d552e62",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Assertions.check callsHelper asks whether a callee is a named helper or a namespace member that names an unsafe assertion. failuresCode callOf asks whether a node is a call of one object's listed members. Different callee tests for different laws."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:26786077ffe1a649678d8eaf45ea236633692a6fab2702fee023727627880cb3",
+      "review_key": "similar-code:review:v1:1bdf5fd7f0f0621ed2cd988af0872440d27b75164a7575a8d73c5d513815bab8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fixImports emptiedEdit replaces a declaration that lost every specifier with the declarations appended to it, or removes it with its line break. appendedEdit inserts the appended declarations after the declaration's line. Replace against insert."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:739e75aba756741214e42de6cd2f59f94b8390ae94cac94c43607ba4bb802e90",
+      "review_key": "similar-code:review:v1:1d1be16bb11b3bf76a3bea5fa58f81851a54317ac316d9898ac9b0c578e32c4d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "processExitsCode patternNames gives the names a binding pattern declares, unwrapping type wrappers and reading parameter properties. wordsCode boundIn gives each bound name with its start offset for the words law. Names against named offsets, and different pattern coverage."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2fb1c2b0ef18ef800b3226803ba95e345f5de72bf2d0775322fafac9200f6115",
+      "review_key": "similar-code:review:v1:2175f98da71e902c9a4a389af96ed7cb545bac5354dbae25c115edd1ed1eb262",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "propsTypesFix touching asks whether only blanks and at most one line break lie between a comment's end and a place. moduleHeadersFix adjacent asks whether the second comment of a pair is a line comment on the very next line. Different pairs and different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:34c16e56309cf270101ed3a5424926fa0ca55e5285dde2d446aefde66bca9e49",
+      "review_key": "similar-code:review:v1:26a6338a9ee4209743133951d1daa94225c4b4ef2f6414a75f7e4be33389bd7c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fixReads importOf finds the one import specifier a rewrite may read for a wanted name, and calls importsFrom to list the declarations from its module. A caller and its helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:99da62321c0aed491703b557f95404bf6b878f0c21d128b83e647c9802142fca",
+      "review_key": "similar-code:review:v1:31ebd1abf2c1947a5dbb5050fa74246dc6ff213cf29e54b25ad99922566887a9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "propsTypesRewrites drafts the rewrites that move a component's props type, and reportingRewrites drafts the getters for undeclared reporting refusals. Each is its own fix's entry point; only the gather-facts-then-draft shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b3b480fbef96d3ee584159996f33d8d0b16d8200837a0b6f08bc7d76bc8a9d2b",
+      "review_key": "similar-code:review:v1:3bb7897395ea023e375f17a84bc7241960518ec780bc8d1123f38cba31003125",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "blocksCode exportedBy names what an export statement exports, including its specifiers. processExitsCode lexicalDeclarations gives the declaration node of a statement when it is block-scoped. Exported names against lexical declaration nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1e3b2b4104c691d357eccc7205f31871d58f3d4475a4bdd8c650adf8be680f36",
+      "review_key": "similar-code:review:v1:3e549462c7e33a562c97546d5aee15bb767a09b3daad9fad3a9aff8d91b46b03",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "promiseCode importedNames lists the local name of every import specifier in a file. fixReads declarationsFrom returns the import declarations from one module, value imports only unless types are asked for. Every local name against the declarations of one module."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9bfb8e58d278630d4fa5c9df185f4a347fb0a447785dfa0b69187c8e3ca24606",
+      "review_key": "similar-code:review:v1:426da6c0681fd674fa89cbae02585eac8acf48934665e6bd38a45c500fbd7d75",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "commentsCode hazardOffsets gives the offset of each refused hazard comment for the check, and hazardRewrites drafts a rewrite for each one for the fix. Both read refusedHazards; one reports, the other repairs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fdafc11a0b969dfca1e9663b1132ce7a0c3dc6ed179319bebfd02cc9adc1b5c3",
+      "review_key": "similar-code:review:v1:43f8d4645d474dc5e0a7761080b398c630ce380207b6e887a854362445a9eaf8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "testAssertsRewrites drafts the rewrites of hand-written guard assertions to the test helpers, and reportingRewrites drafts the getters for undeclared reporting refusals. Each is its own fix's entry point; only the shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:68c450313e708adbc3071b9a37b7c6394174155cd6af401413abb4a9d40f22e9",
+      "review_key": "similar-code:review:v1:471969c46ece72cbdbc4ba467945df8b9acb6efd13826965ea9655aa2640ffbb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "tryCode keyedChildren and fixReads edgesOf both listed a node's child nodes with the field each stands in, its parent left out, in the same order. edgesOf now maps keyedChildren's pairs to its edges instead of walking the node's entries itself."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:30db88038f75e9fcd00287f21dd093ae222f291188ad26a11bcefc90f91a1177",
+      "review_key": "similar-code:review:v1:477ef0b3d992591ae661c01a2939b31a1fbf853e96c21100c63e8742fc6e29e3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "optionIdentityFix handlerOf reads an O.match onSome handler as an identity import, an owner's member import, or a plain arrow. testAssertsFix importFor finds the import of the test helper a node names. Different questions about different rewrites."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e46d3ff06126791341ac7e3b051ac82ea1bf99f6981618628618e1714239bda1",
+      "review_key": "similar-code:review:v1:4f16066cf85fbc6ad9a9f02586bb398ca0a1f69221f1b81381e8ea31d14b526e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "promiseCode importedNames lists the local name of every import specifier. processExitsCode importMeanings classifies each specifier of one import as the process module, its exit, or something else. Names against meanings."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ea3dfffc1a1935929b06549d4a9566ed56422a3adb527300f6d1cfe266af5b12",
+      "review_key": "similar-code:review:v1:5030d8ccf4fc4c57ba88eae3c15f4e782af15609f050837a682fe2f32e222d34",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "testAssertsFix utilsWhole asks whether the test utils module is imported whole, as a default or namespace. failuresCode importsEffectScope asks whether any import is of effect/Scope. Different modules and different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:071a16a6b45a6724ab5510f7b4ce3b2a51dd87cfe3d8e06b07e441bdd8648122",
+      "review_key": "similar-code:review:v1:5100fa685bd8cacf22176679303a45639ca7163419069941eb712808c2a30fd6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ledger isShardOf asks whether a file is a law's ledger shard at the root or in one of its packages. LawsByFile.rules isLedgerPart asks whether a path is a shard or its reads marker anywhere. Package-scoped shard against shard or marker."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7078eac0d32ab9bf063c5c379748eb118a8aabee37e300f481b0acdc7100c5e0",
+      "review_key": "similar-code:review:v1:545075493b81be28830ffbc9274519f23af4b7648ce222326a621fcf7dc6a923",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "processExitsCode writtenMembers collects the member expressions an assignment target writes. patternNames collects the identifier names a binding pattern declares. Written members against bound names."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3815ab6df613a682a763195b9cafdceb1c6988885803edc268d610650137e280",
+      "review_key": "similar-code:review:v1:5766c7de98bc367ef847acf5ae8d3d342a57a3228d90a7bf5ae4fc8103b6d648",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "moduleHeadersFix adjacent asks whether two comments sit on consecutive lines; markedAs asks whether a comment's text starts with its own marker. Only the source-slice shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1ed11584b323fc21d82c8ec970735998c3bcea4c680cce74b5d155ef714d2db5",
+      "review_key": "similar-code:review:v1:57aeb76a260f911da8121d7855806941d5d1c2433b0d31bd237ce0f17e58c891",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "processExitsCode isLexical asks whether an oxc declaration is block-scoped (function, class, enum, namespace, let or const). SchemaIndexExtract isValueDeclaration asks whether a ts-morph node declares a value, var included. Different syntax trees and different sets."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8b1d26418b3e31d2abcd941b8bf9d33522aef436f12e9dd4190385fcec9d874f",
+      "review_key": "similar-code:review:v1:5b2dec0909a1bdece72d7d4ed02969ca2dc4f3396125515349a586612b093567",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "processExitsCode keyName names an object property's key as an Option, reading literal computed keys. eventPropsCode memberName names a type member's key as a string, empty for computed or missing keys. Different nodes and different results."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d7f44847e0e232f0e7eefbaf75cbc613ed3bd5aeaf7e5b1ab99707114b2be423",
+      "review_key": "similar-code:review:v1:5c930feb9e4dc25351ad50829c95e7438fee48856fd347b9bc680655e2e12697",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "loopLawsCode assertedOf reads assertTrue or assertFalse called on a guard. expectedOf reads expect(guard).toBe(true or false). Two written forms of a hand narrowing, each with its own reading."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b4676b2b98bd9b3882c791d60d3d1bb41837ebf30d4017c6a6459ef06581c771",
+      "review_key": "similar-code:review:v1:6451828c364be425937d18fa67087e14d3ce71c73af5dbc4da20291b0e216607",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "shapesCode memberRoot gives the module and member at the root of a call chain, recursing through chainRoot. loopLawsCode memberNames gives the owner and name of one non-computed member. Chain root against one member."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:598e0e596909b2569c56507063ef28d1cd765669ae897552fd0cbb0fc0753d61",
+      "review_key": "similar-code:review:v1:64657563290cc597e763ba979483d2c72245ca5a51f7bf33c5e17b6a20604b8c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "CiPartitions.check holdingsOf gives what a partition holds for each kind of work, and calls holdingsOfTasks for the package and turbo kinds. A caller and its helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cea9b4ea421a0edec92a64d8e829198e06e87c8c1182fa452ac22f2a6333e35c",
+      "review_key": "similar-code:review:v1:6656c3b4bd62a0bc05f45e79cf41fedf9f6446e83c24374ea2fa2ff3b7af4f9c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "failuresCode memberCall gives a call's callee when it is a member. refCallbacksCode iteratorCallback finds the callback and the list an iterator call takes, in method or function form. Only the call-reading shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:65800d91848f7d28487e4214652718a662ae86f7bbb81b0243338636391ee99d",
+      "review_key": "similar-code:review:v1:6c03c56311abe498b7014553d9583b0fa064d452845a0583f13dc455883f3ae0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fixImports changedEdit rewrites an existing import declaration with its new names, keeping its source text. newDeclaration writes a new import line that copies an anchor's quote and semicolon. Rewrite of a declaration against a new line."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b61004feb98452bfbc856c9fdddbaa664837d4d79d6fa64828a5c997d181da35",
+      "review_key": "similar-code:review:v1:6d88f7d8d2d8ea3e4b3bcb5c3283c7537e0cd44096a494716e66255c3cd87019",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "optionIdentityFix draftsOf drafts every place, and calls groupDrafts for the places that share one import. A caller and its helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:df4fa87d67aaaa145937707141c7611f46228db87502d9f1f49512e33bfd4cf2",
+      "review_key": "similar-code:review:v1:6fe33aa5aece681d4c329fbb2189d085809c768b7ae3ff64476e23ccb58b7e4b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lines linesOf builds a lookup from an offset to its line number. fixReads withLineBreak moves an end past the line break right after it. A line number against an offset step."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2d4bf806c4321fd0a802f3f57b77d3b7c6a9caa1373e6ee43aa67541b1dc1a2c",
+      "review_key": "similar-code:review:v1:732bc107293ce618976a0510e5de9dbe5f83fb07c533650677f906815ff2ab08",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "commentsCode hazardRewrites drafts a rewrite for each refused hazard comment; refusedHazards finds those comments. A caller and its helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a4a9ccb8d21895df92453d94181d6be6afa0c3bbad3bbf7acd742289400ac90e",
+      "review_key": "similar-code:review:v1:7b666796dd16c2f3ceef11498b96f58030b29adf4c947efd7b14a9b9572a2a0a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "optionIdentityFix stillRead and testAssertsFix keptRead both ask whether an imported name is read outside its declaration and the places a fix rewrites, but each knows its own places: the onSome handlers of O.match, or the asserts a test fix drops. Same question over different rewrite places."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c4df780a16a65bd7b0c7566b2ac5cac6d42f3327490411a212572d81cbc16a48",
+      "review_key": "similar-code:review:v1:7df904ec98b491ba1c9ff15582e9e7cffcf1826a56ca4f59c303951dfe0277ae",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "idiomsCode readsLength asks whether an expression reads .length or calls a length function. collectionsCode isGlobalRead asks whether a member reads one of the listed values off a global object. Only the member-test shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ba2af5afa02794633ed95515342cc22db800d4c01e048df2422f6b2b7d732dfd",
+      "review_key": "similar-code:review:v1:7e1611da92b2b0d4196d1bbce609e256907b7f2cd633332b4ad671d8467d6bd5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "refCallbacksCode namesInNow gives each name a pattern binds with the property key it came from. processExitsCode patternNames gives the names only, unwrapping type wrappers. Different outputs for different laws."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:820b5c4ce94819c009a0627eb12e3232f5d501f931d9ee22cc48f9c9b7268b8f",
+      "review_key": "similar-code:review:v1:7eaab82d3cd5c8cd87c5615f7ba975c5349c39eb8ee49ebe809cfe23c1cc8bbf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "loopLawsCode memberNames gives the owner and name of a non-computed member. ontologyTermsCode calledName gives the name a callee is called by, an identifier or a member's property. Owner and name against one name."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5976fa734a5fa2afa3e92053e9a911bd8c74c4f553dd8ac688c9c9e39a7ce84a",
+      "review_key": "similar-code:review:v1:7fb640c4f91acaa7374259cead004914a9dc0d0fc0414c55cc222dac11d0c0f2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "processExitsCode literalText gives the text of a string literal or plain template after unwrapping. failuresCode literalOf gives the value of any literal node. Text against any literal value."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bd5c42f80d77f405bf01d54de6a736df095a7537eb7868edf12265ee1c0d2cd9",
+      "review_key": "similar-code:review:v1:817dad089759a820b9e8ed2a7b9b9ca0cb144101c061ba2f50cc0bb6ed05e0c2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "testAssertsRewrites drafts guard-assertion rewrites to the test helpers; loopLawsCode testBodyRewrites drafts rewrites of thunked test bodies. Each is its own fix's entry point."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2f63cddb6b15fb1b1e1f4f064738d19c4da122ebf067132c1efaba3ad4ec635c",
+      "review_key": "similar-code:review:v1:835710bf6f87363629dd3a4fe05f0f4184cbce49890ba72e59fb23ad958b0ebb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "processExitsCode writtenMembers collects the member expressions an assignment target writes. atomNamesCode boundBy collects the identifier nodes a pattern binds. Written members against bound identifiers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d55889783c45a76cf3c8afdc0cd40acd2fdd2950cdb6a5da608f01068a5f8297",
+      "review_key": "similar-code:review:v1:87cf8640cb13b73dbdab105788cdd72c953c107bf1c824fb9499f8068aa727a7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalCaseCode lineComment reads a line comment's value and start. fixReads spanOf reads any comment's start and end. Different comments and different fields."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:03e0630ab4dc22c9267a32408c18c09f8fec4c972bc3b2d270daa1b796f97f42",
+      "review_key": "similar-code:review:v1:8c42a690fb15ad28e1f6ff10a8a9179f816f4919d55426a9a48f277ae84cbe0d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "testAssertsFix stillRead asks whether a helper name stays in use, as a helper a place writes or through keptRead; keptRead is the second half. A caller and its helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a6ef4606c9d0f3e843e9bcfb153a0d26a65d50ea3965efc854b304a39a20ef54",
+      "review_key": "similar-code:review:v1:8d01a0eda88339bc5dce1af5d144fdd6a66478cff023ed97f3964e7f7038268b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "effectImportsCode boundNames lists every top-level name a file binds outside its Effect imports. processExitsCode lexicalDeclarations gives one statement's block-scoped declaration node. Names in scope against declaration nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:054c12a3a1ee04b8bc83f2d7554cd8160ce5cb75af234279f1a2fa1988ee66a5",
+      "review_key": "similar-code:review:v1:97a18a62360dd0437dc8473caa0d5ed53ddaa42f13774fdaec71d11dbf3c1b76",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "atomNamesCode boundBy gives the identifier nodes a pattern binds. processExitsCode patternNames gives the names, unwrapping type wrappers and reading parameter properties. Nodes against names, and different pattern coverage."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:03c57160ea0f884a92c8287d31913cff373ca4c3e96c2f2d5b705a6dfe8d4f74",
+      "review_key": "similar-code:review:v1:9af7a44335caa40da831000b0a20c507a2e70d00dbbb9eeee92d9269e3a74f61",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "loopLawsCode calledAs and atomNamesCode calledAs both asked whether a callee is an identifier named one of a list; the loop laws copy took only nodes. Both copies went for one exported calledAs in tryCode, the shared syntax helpers, which both files now import."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c868cdc7f9f52cd923ba5a71b057af946efd4cb2ce1296fb7bc2519eb9baf53f",
+      "review_key": "similar-code:review:v1:9ba21c4fb08e61e91211826433b229ea609e40556de4e3082adfa8815469ed87",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "shapesCode declaredAtTop gives every top-level statement with whether a named export holds it. processExitsCode lexicalDeclarations gives one statement's block-scoped declaration node. Every statement with its export flag against lexical ones only."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fea5d07af01810fa4b557df6d8592ab30770cc4a7769a5325ea5b5343c461240",
+      "review_key": "similar-code:review:v1:9cab5c460a7ec1b3a2b962842ea6ba7f22d9e0421d46a4c28810d897d22955d1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "testAssertsFix alone drafts one guard-assertion rewrite with its helper wording; optionIdentityFix alone drafts one O.getOrElse rewrite. Each fix's own single-place draft."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f7045dc6493a8e79ee45f047189fc15ead3086f13f073ba575ad5a861732e119",
+      "review_key": "similar-code:review:v1:9ea31f29a2825757f2bc6e1adc0b07e8ff4e0b32a08fbfc6a1680c697b53c4c9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "testAssertsFix noneWritingOf writes assertNone for a none-guard of an Option. guardWritingOf writes a guard helper for a guard not narrowed by hand. Two writings of a narrowing, picked by different rules."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:90f0e3691059e0e1c1511b7a36061aec8a0db96a1aeb813d9867e9c768455b7a",
+      "review_key": "similar-code:review:v1:a24f365e579b38e3d26ef6a46e76ab2b658b07708b9b5945cd798ee0ae4b15b1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "testAssertsRewrites drafts guard-assertion rewrites to the test helpers; propsTypesRewrites drafts the moves of a component's props type. Each is its own fix's entry point."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5d4fe8dccfc6dbed0b97c111fcc800205a422c4d2936d38ae92e2c1771a7518e",
+      "review_key": "similar-code:review:v1:a611ee62d4f1bcdd05fcc53d605700878091c2d367b68d63a40a64cdc2e78353",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "shapesCode ownDeclaration gives a statement's declaration, unwrapping an export. processExitsCode lexicalDeclarations also unwraps type wrappers and keeps only block-scoped declarations. Any declaration against lexical ones."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0195e1be4fdc620854fbd757d343f939588945f331e9f8edead731f538929f01",
+      "review_key": "similar-code:review:v1:a88622ffb1e4d431877502928a99598256a6675a2c717451064257be2cd43c4b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "localeCode countChoicePlaces finds an if-else or ternary that picks a word by a count. blockChoicePlaces finds an if without else followed by a return that does the same. Two written forms, each with its own test."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7dd1b6606786d6c12bc04876046b71376c79be5b182040337a44d5a16d53de22",
+      "review_key": "similar-code:review:v1:a9721bab4419412c7458e053bd65e22c083d6443c27bce6f58589c60fe7c4cdf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "failuresCode memberCall gives a call's member callee. shapesCode chainRoot walks a call chain down to the module and member at its root. One callee against a chain root."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f4ec0b4260a5ec4e861532f4f65f4d8b2c37a9c36d91c15a1090358e45d5e524",
+      "review_key": "similar-code:review:v1:ab5ee9e9ff4e0714291f3272c50458e8a033f533cef5ffeae1688fdc4c00d5ce",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "reportingFix alone drafts the getter rewrite for one place when no imports change; together drafts every place with the imports they read. One place against the group."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f2f07716a5b3610b86b3cb953370e555913ce720f3797decf959f7ab1fcfdbae",
+      "review_key": "similar-code:review:v1:ad940660160a099fa463e44e1af82fae375eac41d7c45107f95173843ef52244",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "localeCode offsetsIn gathers the offsets a reader finds across a program. shapesCode typesNotDual gives the offsets of types not written dual. Only the flatMap-over-nodes shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cad42da4a566ea044be3006196dab05dc1467a0c4c940f0ad5982871d91b3b01",
+      "review_key": "similar-code:review:v1:b125ddf8bab1e4ce9f0e91d97a8948337459435aa3f1f31987ec42b78b645b3d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "commentsCode parsedComment reads a comment as a block flag, value and start. idiomsCode asComment reads it as type, value, start and end. Different fields for different readers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:695e46ba77fc8e8a2ba0669a6e476d99414a9f9e957d122ed2367b99daf2ab3b",
+      "review_key": "similar-code:review:v1:b1eed24ed9507b1b5ec99cc2694030ee40efcbc3ac2f3682cd506e882145cbb9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "processExitsCode keyName reads computed literal keys and plain template keys. uncheckedCode keyOf reads only non-computed keys, a string literal or an identifier. Different coverage of keys."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5755ac471aee0ff7bb09accd0a78879d87c7c4d785502ee9d452406c4b3c0bbd",
+      "review_key": "similar-code:review:v1:b315f7b47d170478d86bd6d04982b0b131a0220aa62b6743d0d2eb16f0e31606",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fixReads withLineBreak moves an end past the line break right after it. lineEnd finds where an offset's line ends, before its line break. Step over a break against find a line end."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:57c6dd8acd84c081680a54251aa73baf7631b8b6590bc93d11ee4d1aa4107590",
+      "review_key": "similar-code:review:v1:b36c7989807b6b7eb82e1e5c13c03106d753f4c99a930083efc8b678ee4c469f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "reportingFix draftsOf and testAssertsFix draftsOf each choose per-place drafts or one grouped draft with import edits, but the test fix also requires every helper import kept read. Each fix's own drafting rule."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6d63dd2497fbea53a6f59b3e2d7fdcd546586b1b982440f38df146e69003ad1a",
+      "review_key": "similar-code:review:v1:b5ebbffd0f80dccc9bd7b4ae5517e8922bad664fbb1fdcc9d090f00fc04bf76b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "failuresCode memberCall gives a call's member callee. shapesCode expectedSubject gives the expectTypeOf call under a member callee. Any member callee against one expectation subject."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e08b6b8b097aeedf1b54d171596dc4ccb78feb93b96dbc1b6b5f5fa176f5358b",
+      "review_key": "similar-code:review:v1:b5f4de3c7b5dfb776454d9609be39dc1d580e1a705557939c42ad80021ea768a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "commentsCode declaredBy names what a statement declares, adding default for a default export. processExitsCode lexicalDeclarations gives one statement's block-scoped declaration node. Names against nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:40eb6877102bdeaa13f09c752e1c2b198511d62df92f7848bdb7bcf2da04ade9",
+      "review_key": "similar-code:review:v1:b7f3302d5a2250ff48603883eaaaaf9045b3313419650e5775c07cd331d8add6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "failuresCode stringDies finds Effect.die called with a string. shapesCode helpersNotDual finds helpers not written dual. Only the scan-all-nodes shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5a04c669993d913659c0e8d4874a9cbfca8ee1394b82b7abdc81ff138fefbf3c",
+      "review_key": "similar-code:review:v1:b96c1e6d3028829decdf2f631afb968efcfd8d8a0e491cacf7abb61360bf404e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "optionIdentityFix onNoneOf gives the onNone handler when the handlers object has exactly two plain properties. loopLawsCode onSomeOf gives the onSome value of any object expression. Different handlers and different conditions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:047c56cd89825c34bc971e52b530e19fa2fdb47b609969b21106dd38e69a9929",
+      "review_key": "similar-code:review:v1:b9ed58ad40745fe0f279704cbbc8c9a7e1ea84934418de70aa57053a42d08780",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "collectionsCode nativeCollections and shapesCode typesNotDual both dispatch each node to a reader by its type, but for different laws with different readers. Only the dispatch shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:525cd99d0ed7698b7ad1789d54ee386e4be9725c1f606c1f7abb91e10e9de5cc",
+      "review_key": "similar-code:review:v1:bd2b8847779e3969aa763a6975fdfa769a5a79794a4cb976afd6aa65a263d266",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "optionIdentityFix removedSpan gives the span to remove for an unused import, and calls besideSpan when other specifiers stay. A caller and its helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f258d846a3e5f0199c9a425bf4821467fb7fc282a4420f69b90e257142515a19",
+      "review_key": "similar-code:review:v1:c6e557472ad4e2561aac485a94f0360dd851a7568a84885cf7bd4068e9302aef",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "shapesCode declaredAt gives a statement's function declaration or variable declarators. processExitsCode lexicalDeclarations gives its block-scoped declaration node. Different picks of a statement's declarations."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:19b79d378b88d431e94df5ad30ae1327d0d0ab1a43afefc8b776f066aeff11c5",
+      "review_key": "similar-code:review:v1:c811934b078f8c9b7467a548621407e78c34af6ff4852159b74816e519b63a5e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unionsCode isSchemaCall asks whether a callee is S. followed by one of a list. calledAs, now in tryCode, asks whether a callee is a bare identifier named one of a list. Member of S against a bare name."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a021c3db8dabdfa452c1f02143facf723e39423f50b88a15c4b4c6b2307876f8",
+      "review_key": "similar-code:review:v1:c9814ef31e8cdf2c765ac7878d62c641602595a2c1d18621148a5eec794e873e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "failuresCode stringDies finds Effect.die called with a string. shapesCode plainHelpersNotDual finds plain helpers of two values not written dual. Only the scan shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a2b15442235b97a9839393856fdb82db78cc4c756c519f0c2c890c77cc13cd49",
+      "review_key": "similar-code:review:v1:ca16e17a8ade4feaac2107eba67e586a8ddd389e471adc79a1d5d771e9f95637",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tagsCode chainLink gives the next link down a chain, a member's object or a call's callee. failuresCode memberCall gives a call's member callee. A chain step against one callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:939e8198c04b8e514ef85225922bcad122abec16f3139d7d8dfbd2253b214359",
+      "review_key": "similar-code:review:v1:cc7277ea583f2a9a2896058f9fa07ea06cddb1c4cbdc3335d516cbd52c7ee46e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "effectImportsCode judgeCode judges a whole file's Effect imports and calls effectImportsJudge judge for each import declaration. A caller and its helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cd64d1ff34ef5c8783aeb3281f7e95d47ab18565f653691916bfafd3a208456e",
+      "review_key": "similar-code:review:v1:cf82affd01f01af02dffc890ad2fbced1a0a263f769d6ffaf1bfbb4a25dfa905",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fixReads importsFrom lists declarations for a wanted import, types included when it asks; valueImportsFrom lists the value declarations of one module. Both are thin readings of declarationsFrom for different callers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:eb12b2443e820570570a22841c212e760ba40beb0d218acee87ff7e1a54757ae",
+      "review_key": "similar-code:review:v1:d354cc12ea2dcd7c48c2e80000b1ed5cde65d49170917e5ae6d5b88f15b220ff",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fixReads importsFrom reads declarationsFrom for a wanted import. A caller and its helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d1362c203d91d6f3bad66dbc466ac649313740dfd14c1a1df1a4bdc916daf4f1",
+      "review_key": "similar-code:review:v1:d9a5f499d51e56048e8a6eac30739fc869f5f1502c1df643b6316ae0ce683075",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "listed refusedWith puts a Broken or Unheld summary before a listed law's problems. Scripts.check answered puts Refused with a broken flag before the problems, or Clean when there are none. Each law's own summary finding."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:04630625dbe49fd0e4e591fccff3df684fe6168e02a1f3e634aa1aefcd624083",
+      "review_key": "similar-code:review:v1:da7c972170d1ac40f895e27dbf78c0e84c35ee38964f4f9cdcef68ca48899769",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LoggingPrivacy.check propertyName gives a property's key as a string, empty for none, reading a string value first. processExitsCode keyName gives it as an Option and reads plain templates. Different results for different laws."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c97d0172c16c1265efee259a076cdb79aab61c5a2221e4deedf3ad95ddabdce3",
+      "review_key": "similar-code:review:v1:df869e0884cc73c2d929fe15ad49b8b42bd5100648f047e1b07324de0cd4fb7c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ontologyTermsCode declared names each declaration of a statement with its node and whether it is a const. processExitsCode lexicalDeclarations gives one statement's block-scoped declaration node. Named records against nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0ac053b48450683d44225f01f17937674f7f5f0d99ccc05af4cf8457c38b889a",
+      "review_key": "similar-code:review:v1:e2019a5feb51ca43969bb0600803631e4ce2efe9fd8e6e657bdaddbff9c1bb81",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "identitySyntax propertyName reads a property's key text directly. processExitsCode keyName unwraps type wrappers (bare) before reading a computed or literal key, so a computed key written with as const reads differently. Close, but not the same reading."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f2a9a1d749c6eb5f167f9d87467bd383f221ecaaf12d8ef7aea5a4fe1ae43296",
+      "review_key": "similar-code:review:v1:e64f856a1adc236e064b86ad42969b6e10e640f0367735e29429ddc8436cc9f1",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "shapesCode helpersNotDual finds helpers not written dual. collectionsCode nativeCollectionsPassedOn finds native collection reads not handed on. Only the scan-all-nodes shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f5b5f27d07830cd69232d5ed7c377b596e2a5700a8dc16f800764731be6ada92",
+      "review_key": "similar-code:review:v1:ec61cfb3393299cba56dfd53587b4cdb5647408f605e2fa520d39efb3300f013",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "processExitsCode writtenMembers collects the members an assignment target writes. failuresCode objectProperties gives the properties of an object expression. Only the unwrap-then-read shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0c2d245fbb72252d5717b3c8f046fa61c87b1c646b0a8d1123bab2505692de09",
+      "review_key": "similar-code:review:v1:f0c951f3cfcd9dce6570dfa7533dc49a686c85afb2b66a5716ef587ab9e552dc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "uiHoldsCode importsOf models every specifier of an import as named, default or namespace, with its source and type-only flag. processExitsCode importMeanings classifies each as the process module, its exit, or other. A full model against a classification."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:544afac5e1a57d6ca70b7aa1b5fb0c1bf771f1d6eaac1c9f7610c9534b8445f1",
+      "review_key": "similar-code:review:v1:f5bde2f01c04c66897b896d13ea9e4b6feaaf22ddf2b8b0fcce3228c8bf9aea4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ontologyTermsCode onIdentity asks whether a callee is a member of $I. failuresCode callOf asks whether a node is a call of one object's listed members. Different objects and different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d721d21a0526739103b9841ff11567945528d6886ce845fba7ce806f7fddbc24",
+      "review_key": "similar-code:review:v1:fcf59997d263aa1a6c197bf058b8fefcdd6834ac3cb3c170fda302836b112a84",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "reportingFix plainKey asks whether a class member has a plain key. orDieCode isOrDie asks whether a member is Effect.orDie or a sibling. Only the member-test shape is shared."
     }
   ]
 }
