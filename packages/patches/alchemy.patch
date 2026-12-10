@@ -1,5 +1,5 @@
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-62821d8.tgz
+Applies-to: 2.0.0-beta.88
 Upstream: not yet reported
 Why: Per-event OTLP metric exporters use the process default registry and the current event's start time.
   Independent model Worker runtimes can then export unrelated cumulative totals under the same labels,
@@ -9,15 +9,15 @@ Remove-when: Per-event bound exporters report a stable runtime instance id and c
 Test: test/alchemy/01-cumulative-event-metrics/CumulativeEventMetrics.test.ts
 
 diff --git a/lib/TelemetryRuntime.js b/lib/TelemetryRuntime.js
-index 6a5996c..580bcfc 100644
+index cca60c3fad..292c456dc5 100644
 --- a/lib/TelemetryRuntime.js
 +++ b/lib/TelemetryRuntime.js
 @@ -1,3 +1,4 @@
 +import * as Clock from "effect/Clock";
  import * as ConfigProvider from "effect/ConfigProvider";
  import * as Context from "effect/Context";
- import * as Data from "effect/Data";
-@@ -8,6 +9,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
+ import * as Duration from "effect/Duration";
+@@ -6,6 +7,7 @@ import * as HttpClient from "effect/http/HttpClient";
  import * as HttpClientRequest from "effect/http/HttpClientRequest";
  import * as Layer from "effect/Layer";
  import * as Logger from "effect/Logger";
@@ -25,7 +25,7 @@ index 6a5996c..580bcfc 100644
  import * as OtlpExporter from "effect/observability/OtlpExporter";
  import * as OtlpLogger from "effect/observability/OtlpLogger";
  import * as OtlpMetrics from "effect/observability/OtlpMetrics";
-@@ -236,6 +238,43 @@ export const configuredDestinations = Effect.gen(function* () {
+@@ -199,6 +201,43 @@ export const configuredDestinations = Effect.gen(function* () {
              : []),
      ];
  });
@@ -69,7 +69,7 @@ index 6a5996c..580bcfc 100644
  const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
      const destinations = yield* configuredDestinations;
      const targets = (signal) => destinations.flatMap((destination) => {
-@@ -272,17 +311,29 @@ const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
+@@ -235,17 +274,29 @@ const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
          }));
      }
      if (metrics.length > 0) {
@@ -102,7 +102,7 @@ index 6a5996c..580bcfc 100644
      }
      return Layer.mergeAll(...layers).pipe(Layer.provide(OtlpSerialization.layerJson), Layer.provide(fanoutClient(routes)));
  }).pipe(Effect.catchCause((cause) => Effect.logWarning("Invalid telemetry configuration; telemetry disabled", cause).pipe(Effect.as(Layer.empty)))));
-@@ -341,6 +392,14 @@ export const Telemetry = Context.Reference("alchemy/Telemetry", {
+@@ -304,6 +355,14 @@ export const Telemetry = Context.Reference("alchemy/Telemetry", {
      defaultValue: () => fromBoundConfig,
  });
  const reference = Telemetry;
@@ -117,7 +117,7 @@ index 6a5996c..580bcfc 100644
  /**
   * Build the configured {@link Telemetry} Layer into an event's request
   * scope, returning the Context of telemetry services to provide to the
-@@ -368,7 +427,16 @@ const reference = Telemetry;
+@@ -331,7 +390,16 @@ const reference = Telemetry;
   */
  export const buildEventTelemetry = (context, scope, override, base) => Effect.suspend(() => {
      const bound = base ?? Context.get(context, reference);
@@ -136,15 +136,15 @@ index 6a5996c..580bcfc 100644
  /**
   * Provide telemetry to a long-running server process (Cloudflare Container,
 diff --git a/src/TelemetryRuntime.ts b/src/TelemetryRuntime.ts
-index 058d47d..93f36ea 100644
+index e2cb0dcd29..63863277aa 100644
 --- a/src/TelemetryRuntime.ts
 +++ b/src/TelemetryRuntime.ts
 @@ -1,3 +1,4 @@
 +import * as Clock from "effect/Clock";
  import * as ConfigProvider from "effect/ConfigProvider";
  import * as Context from "effect/Context";
- import * as Data from "effect/Data";
-@@ -8,6 +9,7 @@ import * as HttpClientError from "effect/http/HttpClientError";
+ import * as Duration from "effect/Duration";
+@@ -6,6 +7,7 @@ import * as HttpClient from "effect/http/HttpClient";
  import * as HttpClientRequest from "effect/http/HttpClientRequest";
  import * as Layer from "effect/Layer";
  import * as Logger from "effect/Logger";
@@ -152,7 +152,7 @@ index 058d47d..93f36ea 100644
  import * as OtlpExporter from "effect/observability/OtlpExporter";
  import * as OtlpLogger from "effect/observability/OtlpLogger";
  import * as OtlpMetrics from "effect/observability/OtlpMetrics";
-@@ -333,6 +335,55 @@ export const configuredDestinations: Effect.Effect<ResolvedDestination[]> = Effe
+@@ -274,6 +276,55 @@ export const configuredDestinations: Effect.Effect<ResolvedDestination[]> = Effe
    },
  );
  
@@ -208,7 +208,7 @@ index 058d47d..93f36ea 100644
  const makeExporterLayer = (options?: {
    exportInterval?: Duration.Input;
    shutdownTimeout?: Duration.Input;
-@@ -383,20 +434,30 @@ const makeExporterLayer = (options?: {
+@@ -324,20 +375,30 @@ const makeExporterLayer = (options?: {
          );
        }
        if (metrics.length > 0) {
@@ -251,7 +251,7 @@ index 058d47d..93f36ea 100644
        }
        return Layer.mergeAll(...(layers as [Layer.Layer<never>])).pipe(
          Layer.provide(OtlpSerialization.layerJson),
-@@ -471,6 +532,20 @@ export const Telemetry = Context.Reference<TelemetryLayer>("alchemy/Telemetry",
+@@ -412,6 +473,20 @@ export const Telemetry = Context.Reference<TelemetryLayer>("alchemy/Telemetry",
  
  const reference = Telemetry;
  
@@ -272,7 +272,7 @@ index 058d47d..93f36ea 100644
  /**
   * Build the configured {@link Telemetry} Layer into an event's request
   * scope, returning the Context of telemetry services to provide to the
-@@ -504,10 +579,16 @@ export const buildEventTelemetry = (
+@@ -445,10 +520,16 @@ export const buildEventTelemetry = (
  ): Effect.Effect<Context.Context<never>> =>
    Effect.suspend(() => {
      const bound = base ?? Context.get(context, reference);
@@ -294,7 +294,7 @@ index 058d47d..93f36ea 100644
      Effect.catchCause((cause) =>
        Effect.logWarning("Failed to build telemetry layer", cause).pipe(Effect.as(Context.empty())),
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-62821d8.tgz
+Applies-to: 2.0.0-beta.88
 Upstream: not yet reported
 Why: A state inspection outside CI may initialize, converge or upgrade the configured state store.
  CI disables saved-profile authentication, which the export needs on a workstation.
@@ -496,7 +496,7 @@ diff --git a/lib/State/Provisioning.d.ts b/lib/State/Provisioning.d.ts
  export declare const storeName: (name: string) => Effect.Effect<string, never, never> | Effect.Effect<never, StateStoreError, never>;
  export interface StoreRef {
 Package: alchemy
-Applies-to: vendor/alchemy/alchemy-62821d8.tgz
+Applies-to: 2.0.0-beta.88
 Upstream: not yet reported
 Why: A separate inspection can approve a different plan, and a retained plan row alone cannot prove its
  physical resource still exists. Require protected nodes and live provider checks on the exact plan that
