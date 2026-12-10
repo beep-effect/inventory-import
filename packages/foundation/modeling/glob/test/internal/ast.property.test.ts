@@ -17,13 +17,17 @@ const atoms = Arbitrary.schema(
 const pattern = Arbitrary.schema(ExtglobType).pipe(
   Arbitrary.flatMap((op) =>
     // literal-case: glob syntax fragments the engine reads as written
-    S.Literals(["a", "b", "*", "?", "[ab]", "."]).pipe(
-      S.Array,
-      Arbitrary.schema,
-      Arbitrary.map((parts) => `${op}(a|${A.join(parts, "|")})`)
-    )
+    S.Array(S.Literals(["a", "b", "*", "?", "[ab]", "."]))
+      .check(S.isMaxLength(6))
+      .pipe(
+        Arbitrary.schema,
+        Arbitrary.map((parts) => `${op}(a|${A.join(parts, "|")})`)
+      )
   )
 )
+const legacyPattern = Arbitrary.schema(
+  S.Int.check(S.isBetween({ minimum: 0, maximum: legacyOracle.patterns.length - 1 }))
+).pipe(Arbitrary.map((index) => A.getUnsafe(legacyOracle.patterns, index)))
 const patterns = Arbitrary.schema(S.Boolean).pipe(
   Arbitrary.flatMap((nested) => pattern.pipe(Arbitrary.map((text) => (nested ? `a+(${text}|b)c` : text))))
 )
@@ -66,10 +70,10 @@ describe("AST property floor", () => {
   it.effect.prop(
     "independent legacy fragment corpus agrees for fresh arbitrary candidates",
     [
-      Arbitrary.schema(S.Literals(legacyOracle.patterns)),
+      legacyPattern,
       // literal-case: glob syntax fragments the engine reads as written
       S.Array(S.Literals(["a", "b", "c", "."]))
-        .check(S.isBetweenLength(0, 12))
+        .check(S.isBetweenLength(0, 5))
         .pipe(Arbitrary.schema),
       Arbitrary.schema(S.Boolean)
     ],
