@@ -461,6 +461,12 @@ const patchHashProblems = ({
   ]
 }
 
+/** A hash difference is unexplained without a rewrite or patch. */
+const unexplainedHashDifference = (entry: VendorFile): boolean =>
+  A.isReadonlyArrayEmpty(entry.rewrites) &&
+  A.isReadonlyArrayEmpty(entry.patches ?? []) &&
+  entry.sha256 !== entry.sourceSha256
+
 const checkHashes = ({
   actual,
   commit,
@@ -482,9 +488,7 @@ const checkHashes = ({
   const none = A.empty<VendorCheckFinding>()
   const problems = A.flatten([
     actual !== entry.sha256 ? one(VendorCheckFinding.cases.Changed.make({ file: name, sha256: actual })) : none,
-    A.isReadonlyArrayEmpty(entry.rewrites) && !hasPatches && entry.sha256 !== entry.sourceSha256
-      ? one(VendorCheckFinding.cases.HashDiffers.make({ file: name }))
-      : none,
+    unexplainedHashDifference(entry) ? one(VendorCheckFinding.cases.HashDiffers.make({ file: name })) : none,
     hasPatches ? patchHashProblems({ entry, patches, first, name }) : none,
     O.exists(upstreamHash, (hash) => hash !== entry.sourceSha256)
       ? one(VendorCheckFinding.cases.SourceHashWrong.make({ file: name, commit }))
