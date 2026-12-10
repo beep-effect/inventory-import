@@ -8,26 +8,26 @@
 import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 
-import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
 import { ImportStatus } from "@inventory/catalog-contract/Import/values/ImportStatus.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { registryOf } from "@inventory/client/Api.atoms"
 import { readerWording } from "@inventory/client/Reader.atoms"
+import { HeldTable } from "@inventory/data-table/HeldTable.component"
 import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
 import { Views } from "@inventory/ui/Views.component"
 import { Button } from "@inventory/ui/components/button"
-import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
 
 import { ResultActions } from "./ResultActions.component.tsx"
 import { ResultNotices } from "./ResultNotices.component.tsx"
 import { ResultParts } from "./ResultParts.component.tsx"
-import { chosenFilterOf, noTakeBack, shownRowsOf, takeBackAvailabilityOf } from "./ResultStep.atoms.ts"
+import { chosenFilterOf, noTakeBack, takeBackAvailabilityOf } from "./ResultStep.atoms.ts"
 import { filterOf, headerLineSentence, resultViews, takeBackOffered } from "./ResultStep.rules.ts"
 import { reopenResult, takeBackResult } from "./ResultStep.runtime.ts"
-import { columns } from "./ResultTable.data.ts"
+import { resultBindingOf } from "./ResultTable.atoms.ts"
 import type { ResultFilter } from "./values/ResultFilter.value.ts"
 
 /**
@@ -61,7 +61,7 @@ export function ResultStep(props: ResultStepProps) {
   const setFilter = (next: ResultFilter) => choose(O.some(next))
   const registry = useAtomValue(registryOf)
   const reader = useAtomValue(readerWording)
-  const shown = useAtomValue(shownRowsOf(view.id))
+  const binding = resultBindingOf(view.id)
 
   return (
     <div className="flex h-full flex-col">
@@ -89,21 +89,18 @@ export function ResultStep(props: ResultStepProps) {
         ))}
       </Views>
       <ResultParts result={result} fileName={view.fileName} />
-      <RecordsTable
-        key={filter}
-        caption={`What happened to each row of ${view.fileName}`}
-        columns={columns}
-        rows={shown}
-        rowKey={(row) => rowId({ rowNumber: row.rowNumber, part: row.part })}
-        empty={
-          <>
-            No rows here.{" "}
-            <Button variant="link" size="sm" onClick={() => setFilter("All")}>
-              Show all {result.rows.length}
-            </Button>
-          </>
-        }
-      />
+      {Result.match(binding, {
+        onFailure: () => <p role="alert">The result table could not be drawn. Reload the page.</p>,
+        onSuccess: (bound) => (
+          <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
+            <HeldTable
+              key={bound.id}
+              binding={bound}
+              failed={<p role="alert">The result could not be shown. Reload the page.</p>}
+            />
+          </div>
+        )
+      })}
     </div>
   )
 }
