@@ -10,13 +10,15 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -36,9 +38,16 @@ import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import type { ThreadStartShape } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import { ThreadSendFailed, ThreadStartFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
-import { deliveryLines, fileStateOf, timerFiles } from "../src/commands/Orchestrator/Wake.rules.ts"
-import type { OrchestratorDelivery, ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
-import { SweepDelivery, TimerSetting, TimerUnitFile } from "../src/commands/Orchestrator/Wake.schema.ts"
+import { deliveryLines, deliveryOf, fileStateOf, timerFiles } from "../src/commands/Orchestrator/Wake.rules.ts"
+import type { TimerFileState } from "../src/commands/Orchestrator/Wake.schema.ts"
+import {
+  OrchestratorDelivery,
+  SweepDelivery,
+  SweepTarget,
+  ThreadPost,
+  TimerSetting,
+  TimerUnitFile
+} from "../src/commands/Orchestrator/Wake.schema.ts"
 import { orchestratorDeliver } from "../src/commands/Orchestrator/Wake.task.ts"
 import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
 import { MainRun } from "../src/commands/Pr/PrMerge.schema.ts"
@@ -75,6 +84,9 @@ const heldBy = ({ holder, released }: { readonly holder: RoleHolder; readonly re
     predecessor: O.none(),
     register: []
   })
+
+/** What the T3 CLI says when it cannot deliver. */
+const refusal = ThreadSendFailed.make({ said: "t3 thread send exited 1: thread not found" })
 
 const reachable = heldBy({ holder: holderOn(O.some("thread-holder")), released: false })
 
@@ -114,9 +126,7 @@ const deliveredAt = Effect.fnUntraced(function* (ask: {
 }): Effect.fn.Return<readonly [OrchestratorDelivery, ReadonlyArray<ThreadPost>], never, Scope.Scope> {
   const posts = yield* Ref.make(A.empty<ThreadPost>())
   const send: ThreadSendShape["send"] = (post) =>
-    ask.refuse
-      ? Effect.fail(ThreadSendFailed.make({ said: "t3 thread send exited 1: thread not found" }))
-      : Ref.update(posts, A.append(post))
+    ask.refuse ? Effect.fail(refusal) : Ref.update(posts, A.append(post))
   const done = yield* deliverAt({
     at: ask.at,
     fakes: {
@@ -144,7 +154,10 @@ describe("orchestrator sweep --deliver", () => {
         refuse: false
       })
       expect(SweepDelivery.guards.Sent(done.delivery)).toBe(true)
-      expect(A.map(sent, (post) => post.threadId)).toStrictEqual(["thread-holder"])
+      const posted: ReadonlyArray<ThreadPost.Encoded> = A.map(sent, (post) => S.encodeSync(ThreadPost)(post))
+      expect(A.map(posted, (post) => post.threadId)).toStrictEqual(["thread-holder"])
+      const written: OrchestratorDelivery.Encoded = S.encodeSync(OrchestratorDelivery)(done)
+      expect(written.report.at).toBe("2026-12-10T08:30:00.000Z")
       expect(
         A.map(sent, (post) => Str.startsWith("Orchestrator sweep 2026-12-10T08:30:00.000Z\n")(post.message))
       ).toStrictEqual([true])
@@ -154,6 +167,16 @@ describe("orchestrator sweep --deliver", () => {
       assertSome(lastStream(done), "Out")
     }, Effect.scoped)
   )
+
+  it("aims at the holder's thread and machine while its generation is held", () => {
+    const expected: SweepTarget.Encoded = { generation: 4, threadId: "thread-holder", machine: "beep-worker" }
+    assertSuccess(
+      deliveryOf({ current: O.some(reachable), now: DateTime.makeUnsafe("2026-12-10T08:59:59Z") }).pipe(
+        Result.map(S.encodeSync(SweepTarget))
+      ),
+      expected
+    )
+  })
 
   it.effect(
     "sends nothing when the record is empty",
@@ -406,9 +429,7 @@ describe("orchestrator sweep --deliver on a lapsed lease", () => {
 
 describe("orchestrator timer", () => {
   it("writes a service that runs the delivering sweep in the clone, and a timer every half hour", () => {
-    const files = timerFiles(
-      TimerSetting.make({ root: "/home/someone/inventory-import", t3Cli: O.some("/home/someone/.t3/bin/t3") })
-    )
+    const files = timerFiles(TimerSetting.make({ root: "/srv/inventory-import", t3Cli: O.some("/opt/t3/bin/t3") }))
     expect(A.map(files, (file) => file.name)).toStrictEqual([
       "beep-orchestrator-sweep.service",
       "beep-orchestrator-sweep.timer"
@@ -421,9 +442,9 @@ describe("orchestrator timer", () => {
           "",
           "[Service]",
           "Type=oneshot",
-          "WorkingDirectory=/home/someone/inventory-import",
+          "WorkingDirectory=/srv/inventory-import",
           'Environment="PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"',
-          'Environment="T3CODE_CLI_PATH=/home/someone/.t3/bin/t3"',
+          'Environment="T3CODE_CLI_PATH=/opt/t3/bin/t3"',
           "ExecStart=/usr/bin/env bun run beep orchestrator sweep --deliver",
           ""
         ],
@@ -448,6 +469,17 @@ describe("orchestrator timer", () => {
     ])
   })
 
+  it("writes a setting without a T3 CLI with no key for it, and a unit file as its name and text", () => {
+    const bare = TimerSetting.make({ root: "/srv/clone", t3Cli: O.none() })
+    const setting: TimerSetting.Encoded = S.encodeSync(TimerSetting)(bare)
+    expect(setting).toStrictEqual({ root: "/srv/clone" })
+    const file = TimerUnitFile.make({ name: "beep-orchestrator-sweep.timer", text: "[Timer]\n" })
+    const unit: TimerUnitFile.Encoded = S.encodeSync(TimerUnitFile)(file)
+    expect(unit).toStrictEqual({ name: "beep-orchestrator-sweep.timer", text: "[Timer]\n" })
+    const refused: ThreadSendFailed.Encoded = S.encodeSync(ThreadSendFailed)(refusal)
+    expect(refused.said).toBe("t3 thread send exited 1: thread not found")
+  })
+
   it("carries no T3 CLI when none was set, and doubles a percent sign systemd would read as a specifier", () => {
     const files = timerFiles(TimerSetting.make({ root: "/srv/100%/clone", t3Cli: O.none() }))
     const service = A.map(A.take(files, 1), (file) => file.text)
@@ -457,7 +489,8 @@ describe("orchestrator timer", () => {
 
   it("says whether a unit file on disk is missing, as install writes it, or different", () => {
     const wanted = TimerUnitFile.make({ name: "beep-orchestrator-sweep.timer", text: "[Timer]\nOnCalendar=*:00/30\n" })
-    expect(fileStateOf({ wanted, found: O.none() })).toBe("Missing")
+    const missing: TimerFileState.Encoded = fileStateOf({ wanted, found: O.none() })
+    expect(missing).toBe("Missing")
     expect(fileStateOf({ wanted, found: O.some("[Timer]\nOnCalendar=*:00/30\n") })).toBe("Matches")
     expect(fileStateOf({ wanted, found: O.some("[Timer]\nOnCalendar=hourly\n") })).toBe("Differs")
   })
