@@ -151,7 +151,7 @@ export const toldJobOf = (ask: { readonly job: FailedJob; readonly log: string }
 const endedFirst = Order.mapInput(DateTime.Order, (job: FailedJob) => job.endedAt)
 
 /** A job as told to one pull request's owner: a job on the head of two pull requests is told to each. */
-const toldKey = (pull: number, jobId: number): string => `${pull}:${jobId}`
+const toldKey = (job: { readonly pull: number; readonly jobId: number }): string => `${job.pull}:${job.jobId}`
 
 /**
  * The red jobs to tell: those not in the tell's record for their pull request that ended within the window, oldest
@@ -164,13 +164,13 @@ export const newJobs = (ask: {
   readonly told: ReadonlyArray<ToldEntry>
   readonly now: DateTime.Utc
 }): ReadonlyArray<FailedJob> => {
-  const known = HashSet.fromIterable(A.map(ask.told, (entry) => toldKey(entry.pull, entry.jobId)))
+  const known = HashSet.fromIterable(A.map(ask.told, toldKey))
   const since = DateTime.subtract(ask.now, { minutes: TELL_WINDOW_MINUTES })
   return A.sort(
     A.filter(
       A.flatMap(ask.pulls, (pull) => pull.failed),
       (job) =>
-        !HashSet.has(known, toldKey(job.pull, job.jobId)) &&
+        !HashSet.has(known, toldKey(job)) &&
         !Str.Equivalence(job.file, HOLD_WORKFLOW) &&
         DateTime.isGreaterThanOrEqualTo(job.endedAt, since)
     ),
@@ -243,7 +243,7 @@ const unfinished = (delivery: TellDelivery): boolean =>
 /** The keys of the jobs some deliveries name, each told to the delivery's pull request. */
 const keysOf = (deliveries: ReadonlyArray<TellDelivery>): HashSet.HashSet<string> =>
   HashSet.fromIterable(
-    A.flatMap(deliveries, (delivery) => A.map(delivery.jobs, (jobId) => toldKey(delivery.pull, jobId)))
+    A.flatMap(deliveries, (delivery) => A.map(delivery.jobs, (jobId) => toldKey({ pull: delivery.pull, jobId })))
   )
 
 /**
@@ -265,7 +265,7 @@ export const recordAfter = (ask: {
   const sent = keysOf(A.filter(finals, TellDelivery.guards.Sent))
   const done = keysOf(finals)
   const fresh = A.map(
-    A.filter(ask.jobs, (job) => HashSet.has(done, toldKey(job.pull, job.jobId))),
+    A.filter(ask.jobs, (job) => HashSet.has(done, toldKey(job))),
     (job) =>
       ToldEntry.make({
         jobId: job.jobId,
@@ -273,7 +273,7 @@ export const recordAfter = (ask: {
         job: job.job,
         endedAt: job.endedAt,
         toldAt: ask.now,
-        outcome: HashSet.has(sent, toldKey(job.pull, job.jobId)) ? ToldOutcome.Enum.Sent : ToldOutcome.Enum.Unreachable
+        outcome: HashSet.has(sent, toldKey(job)) ? ToldOutcome.Enum.Sent : ToldOutcome.Enum.Unreachable
       })
   )
   return A.appendAll(

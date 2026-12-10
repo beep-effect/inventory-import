@@ -38,7 +38,7 @@ import { tellService, tellUnit } from "./Tell.schema.ts"
 import type { ThreadSendShape } from "./ThreadSend.service.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
 import type { ThreadStart } from "./ThreadStart.service.ts"
-import { deliveryMessage, deliveryOf, fileStateLine, fileStateOf, tellTimerFiles, timerFiles } from "./Wake.rules.ts"
+import { deliveryMessage, deliveryOf, fileStateLine, fileStateOf, timerFiles } from "./Wake.rules.ts"
 import type { SweepTarget, TimerUnitFile } from "./Wake.schema.ts"
 import {
   OrchestratorDelivery,
@@ -133,9 +133,7 @@ const timerPlace = Effect.fn("Orchestrator.timerPlace")(function* (): Effect.fn.
   )
   const folder = repo.join(home, ".config", "systemd", "user")
   const setting = TimerSetting.make({ root: repo.root, t3Cli })
-  return A.map(A.appendAll(timerFiles(setting), tellTimerFiles(setting)), (unit) =>
-    Tuple.make(repo.join(folder, unit.name), unit)
-  )
+  return A.map(timerFiles(setting), (unit) => Tuple.make(repo.join(folder, unit.name), unit))
 })
 
 /** A unit file's text on disk, when there is one. */

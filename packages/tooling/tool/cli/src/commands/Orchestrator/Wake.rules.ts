@@ -186,57 +186,46 @@ const unitPair = (ask: { readonly setting: TimerSetting; readonly pair: UnitPair
   ]
 }
 
+/** The sweep's pair: `orchestrator sweep --deliver` every half hour, a firing missed while the machine was off caught up. */
+const sweepPair: UnitPair = {
+  service: timerService,
+  serviceDescription: "Send the orchestrator sweep to the thread that holds the role",
+  serviceLines: A.empty(),
+  command: "orchestrator sweep --deliver",
+  timer: timerUnit,
+  timerDescription: "Every half hour, send the orchestrator sweep to the role's holder",
+  timerLines: ["OnCalendar=*:00/30", "Persistent=true"]
+}
+
+/** The tell's pair: `orchestrator tell` at the top of every minute, to the second, a pass stopped after three minutes. */
+const tellPair: UnitPair = {
+  service: tellService,
+  serviceDescription: "Tell the owners of open pull requests the lines their red jobs refused with",
+  serviceLines: ["TimeoutStartSec=3min"],
+  command: "orchestrator tell",
+  timer: tellUnit,
+  timerDescription: "Every minute, tell the owners of open pull requests of their red jobs",
+  timerLines: ["OnCalendar=*:*:00", "AccuracySec=1s"]
+}
+
 /**
- * The timer's two systemd user unit files: the service, which runs `bun run beep orchestrator sweep --deliver` once in
- * the clone, and the timer, which starts it every half hour and catches up a firing missed while the machine was off.
+ * The timers' systemd user unit files, a service and its timer for each: the sweep's, whose service runs
+ * `bun run beep orchestrator sweep --deliver` once in the clone every half hour and catches up a firing missed while
+ * the machine was off, then the tell's, whose service runs `bun run beep orchestrator tell` at the top of every minute.
  *
  * **Details**
  *
- * The service's `PATH` starts with mise's shims (`%h` is the home folder), so `bun` is the clone's pinned one, and
- * `T3CODE_CLI_PATH` is carried over when the installing shell had it.
+ * Each service's `PATH` starts with mise's shims (`%h` is the home folder), so `bun` is the clone's pinned one, and
+ * `T3CODE_CLI_PATH` is carried over when the installing shell had it. The tell's timer has `AccuracySec=1s`, since
+ * systemd otherwise lets a timer fire up to a minute late; a missed firing is not caught up, since the next minute's
+ * pass reads the same red jobs. Its service has `TimeoutStartSec=3min`, since a oneshot service has no start timeout and
+ * the timer starts no pass while one runs: a pass stuck on a T3 or `gh` call that never returns is stopped, and the
+ * next minute's firing starts a fresh one.
  *
  * @category constructors
  */
 export const timerFiles = (setting: TimerSetting): ReadonlyArray<TimerUnitFile> =>
-  unitPair({
-    setting,
-    pair: {
-      service: timerService,
-      serviceDescription: "Send the orchestrator sweep to the thread that holds the role",
-      serviceLines: A.empty(),
-      command: "orchestrator sweep --deliver",
-      timer: timerUnit,
-      timerDescription: "Every half hour, send the orchestrator sweep to the role's holder",
-      timerLines: ["OnCalendar=*:00/30", "Persistent=true"]
-    }
-  })
-
-/**
- * The tell's two systemd user unit files: the service, which runs `bun run beep orchestrator tell` once in the clone,
- * and the timer, which starts it at the top of every minute, to the second.
- *
- * **Details**
- *
- * `AccuracySec=1s`, since systemd otherwise lets a timer fire up to a minute late; a missed firing is not caught up,
- * since the next minute's pass reads the same red jobs. `TimeoutStartSec=3min`, since a oneshot service has no start
- * timeout and the timer starts no pass while one runs: a pass stuck on a T3 or `gh` call that never returns is stopped,
- * and the next minute's firing starts a fresh one.
- *
- * @category constructors
- */
-export const tellTimerFiles = (setting: TimerSetting): ReadonlyArray<TimerUnitFile> =>
-  unitPair({
-    setting,
-    pair: {
-      service: tellService,
-      serviceDescription: "Tell the owners of open pull requests the lines their red jobs refused with",
-      serviceLines: ["TimeoutStartSec=3min"],
-      command: "orchestrator tell",
-      timer: tellUnit,
-      timerDescription: "Every minute, tell the owners of open pull requests of their red jobs",
-      timerLines: ["OnCalendar=*:*:00", "AccuracySec=1s"]
-    }
-  })
+  A.flatMap([sweepPair, tellPair], (pair) => unitPair({ setting, pair }))
 
 /**
  * How a unit file on disk compares with the one install would write.

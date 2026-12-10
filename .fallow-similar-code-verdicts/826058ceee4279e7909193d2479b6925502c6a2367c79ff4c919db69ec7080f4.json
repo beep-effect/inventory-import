@@ -1,9 +1,0 @@
-{
-  "candidate_id": "similar-code:candidate:v1:826058ceee4279e7909193d2479b6925502c6a2367c79ff4c919db69ec7080f4",
-  "review_key": "similar-code:review:v1:a66fb6e732286fe59648c36d98c359d48aad39053b7c105cbd4a12cf7da48ce0",
-  "candidate_worthy": true,
-  "behaviorally_equivalent": false,
-  "refactor_safe": false,
-  "outcome": "related-but-distinct",
-  "rationale": "newJobs picks the red jobs to tell (not yet recorded, within the hour, not a hold); recordAfter builds the record after a pass (old lines past 48 hours dropped, a line for each job sent or unreachable). Both filter by time against a HashSet of job ids, but they answer different questions over different inputs."
-}

@@ -113,7 +113,8 @@ export const orchestratorTell = Effect.fn("Orchestrator.tell")(function* (ask: {
   const fresh = newJobs({ pulls, told: kept, now: at })
   const quota = yield* github.coreQuota
   const read = A.take(fresh, readsAllowed({ wanted: A.length(fresh), quota }))
-  const told = A.getSomes(yield* Effect.forEach(read, toldJob, { concurrency: 1 }))
+  const cut = yield* Effect.forEach(read, toldJob, { concurrency: 1 })
+  const told = A.getSomes(cut)
   const deliveries = yield* Effect.forEach(
     A.filter(pulls, (pull) => A.some(told, (job) => job.job.pull === pull.number)),
     (pull) =>
