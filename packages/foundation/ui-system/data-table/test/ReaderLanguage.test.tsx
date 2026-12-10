@@ -4,9 +4,6 @@ import * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import * as React from "react"
-import * as ReactDOMServer from "react-dom/server"
-
 import { readerTags } from "@beep/locale/LocaleTag"
 import { DecimalType, IntegerType, TimestampType } from "@beep/table-schema/DataType"
 import { PropertyDefinition } from "@beep/table-schema/Property"
@@ -15,19 +12,13 @@ import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
 import { floorKit } from "@inventory/data-table/FloorKit.data"
 import { asMoney } from "@inventory/data-table/FormatChoice.rules"
 import { readerSettings } from "@inventory/data-table/Formatted.rules"
-import { Drawn } from "@inventory/data-table/Kit.rules"
+import type { Drawn } from "@inventory/data-table/Kit.rules"
 import { resolveReader } from "@inventory/data-table/Resolve.rules"
 
-// A drawn cell as the text it shows.
-const shown = (drawn: Drawn): string =>
-  Drawn.$match(drawn, {
-    Blank: () => "Blank",
-    Missing: () => "Missing",
-    Mismatch: ({ expected }) => `Mismatch ${expected}`,
-    Refused: ({ reason }) => `Refused ${reason}`,
-    Shown: ({ element }: { readonly element: React.ReactElement }) =>
-      Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
-  })
+import { markup } from "./Checks.fixture.ts"
+
+// A drawn cell as the text it shows: its markup without the tags.
+const shown = (drawn: Drawn): string => Str.replace(/<[^>]*>/g, "")(markup(drawn))
 
 const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
 const spanish = readerSettings(now, readerTags.spanish)
