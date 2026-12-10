@@ -1183,7 +1183,10 @@ type PlacedProfileInput = {
   readonly input: ProfileInput
   readonly placed: ReadonlyArray<Placed>
   readonly since: string
-  readonly answer: (change: ChangeKind, run: boolean, sentence: string) => ChangeProfile
+  readonly answer: {
+    (run: boolean, sentence: string): (change: ChangeKind) => ChangeProfile
+    (change: ChangeKind, run: boolean, sentence: string): ChangeProfile
+  }
 }
 
 /** Decides a job’s profile after every changed file has been placed. */
