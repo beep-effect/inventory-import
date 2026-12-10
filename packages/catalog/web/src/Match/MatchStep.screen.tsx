@@ -38,6 +38,45 @@ import { MatchTable, MatchTableNotices } from "./MatchTable.component.tsx"
 
 const sameMatchRows = S.toEquivalence(S.Array(MatchRow))
 
+const deriveMatchStep = (input: {
+  readonly view: ImportView
+  readonly table: StagedTable
+  readonly canImport: boolean
+  readonly head: ReturnType<typeof useColumnMatch>["head"]
+  readonly open: ReturnType<typeof useColumnMatch>["open"]
+  readonly matching: boolean
+  readonly projected: O.Option<{
+    readonly columnsAt: ReadonlyArray<{ readonly matching: number }>
+    readonly unusedColumns: ImportView["unusedColumns"]
+    readonly progress: { readonly rows: number }
+  }>
+}) => {
+  const { view, table, canImport, head, open, matching, projected } = input
+  const mapping = open.pipe(
+    O.flatMap((state) => modelColumnMapping({ state, head, table })),
+    O.match({ onNone: () => view.mapping, onSome: identity })
+  )
+  const matchingReview = O.filter(projected, (read) =>
+    O.exists(A.last(read.columnsAt), ({ matching: at }) => O.exists(open, (current) => at === current.matching))
+  )
+  const unused = O.match(matchingReview, {
+    onNone: () => (O.isNone(open) ? view.unusedColumns : []),
+    onSome: (read) => read.unusedColumns
+  })
+  const rowCount = O.match(matchingReview, { onNone: () => view.progress.rows, onSome: (read) => read.progress.rows })
+  const rows = A.map(mapping, (entry) => matchRowOf({ entry, table }))
+  const matched = A.filter(mapping, (entry) => O.isSome(matchedColumn(entry))).length
+  const missing = A.map(
+    A.filter(mapping, (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)),
+    (entry) => fieldLabels[entry.field]
+  )
+  // Not one column found by its heading or chosen: most likely another kind of file than the one this screen takes.
+  const wrongFile = matched === 0 && A.isReadonlyArrayNonEmpty(mapping)
+  const controlsDisabled = !canImport || O.isNone(open) || matching
+  const reviewDisabled = O.isNone(open) || matching || A.isReadonlyArrayNonEmpty(missing)
+  return { mapping, unused, rowCount, rows, matched, missing, wrongFile, controlsDisabled, reviewDisabled }
+}
+
 /**
  * The file and import to draw, and whether the person may change their matches.
  *
@@ -57,41 +96,19 @@ export type MatchStepProps = {
  * @category constructors
  */
 export function MatchStep(props: MatchStepProps) {
-  const { view, table } = props
+  const { view, table, canImport } = props
   const { head, open, matching, match } = useColumnMatch({ id: view.id, table })
-  const review = importReviewOf(view.id)
-  const projected = AsyncResult.value(useAtomValue(review))
+  const projected = AsyncResult.value(useAtomValue(importReviewOf(view.id)))
   const registry = useAtomValue(registryOf)
   useAtomMount(followMatchReviewOf(view.id))
-  const mapping = open.pipe(
-    O.flatMap((state) => modelColumnMapping({ state, head, table })),
-    O.match({ onNone: () => view.mapping, onSome: identity })
-  )
-  const matchingReview = O.filter(projected, (read) =>
-    O.exists(A.last(read.columnsAt), ({ matching }) => O.exists(open, (current) => matching === current.matching))
-  )
-  const unused = O.match(matchingReview, {
-    onNone: () => (O.isNone(open) ? view.unusedColumns : []),
-    onSome: (read) => read.unusedColumns
-  })
-  const rowCount = O.match(matchingReview, { onNone: () => view.progress.rows, onSome: (read) => read.progress.rows })
+  const { mapping, unused, rowCount, rows, matched, missing, wrongFile, controlsDisabled, reviewDisabled } =
+    deriveMatchStep({ view, table, canImport, head, open, matching, projected })
 
-  const rows = A.map(mapping, (entry) => matchRowOf({ entry, table }))
   const rowsAtom = matchRowsOf(view.id)
   if (!sameMatchRows(registry.get(rowsAtom), rows)) registry.set(rowsAtom, rows)
-  registry.set(
-    matchControls,
-    O.some({ table, disabled: !props.canImport || O.isNone(open) || matching, onMatch: match })
-  )
+  registry.set(matchControls, O.some({ table, disabled: controlsDisabled, onMatch: match }))
   const binding = matchBindingOf(view.id)
 
-  const matched = A.filter(mapping, (entry) => O.isSome(matchedColumn(entry))).length
-  const missing = A.map(
-    A.filter(mapping, (entry) => O.isNone(matchedColumn(entry)) && A.contains(requiredFields, entry.field)),
-    (entry) => fieldLabels[entry.field]
-  )
-  // Not one column found by its heading or chosen: most likely another kind of file than the one this screen takes.
-  const wrongFile = matched === 0 && A.isReadonlyArrayNonEmpty(mapping)
   return (
     <div className="flex h-full flex-col">
       <PageHeader>
@@ -107,7 +124,7 @@ export function MatchStep(props: MatchStepProps) {
           ) : null}
           <Button
             variant={wrongFile ? "outline" : "default"}
-            disabled={O.isNone(open) || matching || A.isReadonlyArrayNonEmpty(missing)}
+            disabled={reviewDisabled}
             onClick={() => navigate(importAddress(view.id, "review"), { replace: false })}
           >
             Review {rowCount} rows

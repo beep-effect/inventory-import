@@ -160,7 +160,7 @@ export function MatchTable({ binding }: MatchTableProps) {
  */
 export interface MatchTableNoticesProps {
   readonly missing: ReadonlyArray<string>
-  readonly unused: ReadonlyArray<string>
+  readonly unused: ReadonlyArray<{ readonly label: string; readonly filled: number }>
   readonly fileName: string
   readonly wrongFile: boolean
 }
@@ -176,15 +176,16 @@ export function MatchTableNotices({ missing, unused, fileName, wrongFile }: Matc
       {A.match(missing, {
         onEmpty: () => null,
         onNonEmpty: (items) => {
-          const names =
-            items.length === 1
-              ? A.headNonEmpty(items)
-              : `${A.join(A.take(items, items.length - 1), ", ")} and ${A.lastNonEmpty(items)}`
+          const single = A.isReadonlyArrayEmpty(A.tailNonEmpty(items))
+          const names = single
+            ? A.headNonEmpty(items)
+            : `${A.join(A.take(items, items.length - 1), ", ")} and ${A.lastNonEmpty(items)}`
+          const requiredWord = single ? "it is" : "they are"
           return (
             <p role="status" className="px-4 pb-2 text-sm text-destructive sm:px-9">
               {wrongFile
                 ? `None of the columns of ${fileName} matches a field of an item: is this the right file? Match ${names} to review it.`
-                : `Match ${names} to a column to review: ${items.length === 1 ? "it is" : "they are"} required.`}
+                : `Match ${names} to a column to review: ${requiredWord} required.`}
             </p>
           )
         }
