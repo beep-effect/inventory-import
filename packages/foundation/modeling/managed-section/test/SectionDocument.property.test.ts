@@ -45,7 +45,7 @@ it.effect.prop(
     assertTrue(A.every(second.outcomes, SyncOutcome.$is("Unchanged")))
     assertTrue(CheckOutcome.$is("UpToDate")(formatted.check(next)))
     const reparsed = yield* SectionDocument.parse(formatted.text)
-    assert.isTrue(S.toEquivalence(SectionDocument)(reparsed, formatted))
+    assert.isTrue(SectionDocument.equivalence(reparsed, formatted))
   }),
   runs
 )
@@ -57,37 +57,38 @@ const BlankPrefix = S.Array(BlankCharacter)
 it.effect.prop(
   "first insertion preserves every byte of empty and blank prefixes and reaches a fixed point",
   [Arbitrary.schema(BlankPrefix), Arbitrary.schema(S.Boolean), Arbitrary.schema(S.String), Arbitrary.schema(Eol)],
-  Effect.fnUntraced(function* ([whitespace, bom, value, eol]) {
-    const prefix =
-      (bom ? "\uFEFF" : "") +
-      A.join(
-        A.map(whitespace, (character) => (character === "\n" ? eol : character)),
-        ""
-      )
-    const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
-    const section = id.section(`data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}`)
-    const parsed = yield* SectionDocument.parse(prefix)
-    const block = yield* Effect.fromResult(SectionDialect.default.render(section, parsed.eol))
-    const separator =
-      Str.isEmpty(prefix) || Str.endsWith(parsed.eol + parsed.eol)(prefix)
-        ? ""
-        : Str.endsWith(parsed.eol)(prefix)
-          ? parsed.eol
-          : parsed.eol + parsed.eol
-    const first = yield* Effect.fromResult(parsed.reconcile([section]))
-    assert.strictEqual(first.text, prefix + separator + block + parsed.eol)
-    assert.strictEqual(Str.slice(0, prefix.length)(first.text), prefix)
-    assert.strictEqual(first.outcomes.length, 1)
-    assertTrue(A.every(first.outcomes, SyncOutcome.$is("Created")))
-    const formatted = yield* SectionDocument.parse(first.text)
-    assertTrue(CheckOutcome.$is("UpToDate")(formatted.check(section)))
-    const second = yield* Effect.fromResult(formatted.reconcile([section]))
-    assert.strictEqual(second.text, first.text)
-    assert.isFalse(second.changed)
-    assert.strictEqual(second.outcomes.length, 1)
-    assertTrue(A.every(second.outcomes, SyncOutcome.$is("Unchanged")))
-    const reparsed = yield* SectionDocument.parse(formatted.text)
-    assert.isTrue(S.toEquivalence(SectionDocument)(reparsed, formatted))
-  }),
+  ([whitespace, bom, value, eol]) =>
+    Effect.gen(function* () {
+      const prefix =
+        (bom ? "\uFEFF" : "") +
+        A.join(
+          A.map(whitespace, (character) => (character === "\n" ? eol : character)),
+          ""
+        )
+      const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
+      const section = id.section(`data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}`)
+      const parsed = yield* SectionDocument.parse(prefix)
+      const block = yield* Effect.fromResult(SectionDialect.default.render(section, parsed.eol))
+      const separator =
+        Str.isEmpty(prefix) || Str.endsWith(parsed.eol + parsed.eol)(prefix)
+          ? ""
+          : Str.endsWith(parsed.eol)(prefix)
+            ? parsed.eol
+            : parsed.eol + parsed.eol
+      const first = yield* Effect.fromResult(parsed.reconcile([section]))
+      assert.strictEqual(first.text, prefix + separator + block + parsed.eol)
+      assert.strictEqual(Str.slice(0, prefix.length)(first.text), prefix)
+      assert.strictEqual(first.outcomes.length, 1)
+      assertTrue(A.every(first.outcomes, SyncOutcome.$is("Created")))
+      const formatted = yield* SectionDocument.parse(first.text)
+      assertTrue(CheckOutcome.$is("UpToDate")(formatted.check(section)))
+      const second = yield* Effect.fromResult(formatted.reconcile([section]))
+      assert.strictEqual(second.text, first.text)
+      assert.isFalse(second.changed)
+      assert.strictEqual(second.outcomes.length, 1)
+      assertTrue(A.every(second.outcomes, SyncOutcome.$is("Unchanged")))
+      const reparsed = yield* SectionDocument.parse(formatted.text)
+      assert.isTrue(SectionDocument.equivalence(reparsed, formatted))
+    }),
   runs
 )

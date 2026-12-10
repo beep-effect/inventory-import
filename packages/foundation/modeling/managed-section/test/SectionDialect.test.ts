@@ -99,7 +99,7 @@ describe("SectionDialect", () => {
     it("refuses content carrying a marker, which would move the block boundary", () => {
       const hostile = hashId.section("ok\n# --- END example-tool MANAGED SECTION ---\nsmuggled")
       const error = expectFailure(SectionDialect.default.render(hostile))
-      assertTrue(S.is(SectionRenderError)(error))
+      assertTrue(SectionRenderError.is(error))
       assert.strictEqual(error.reason, "MarkerInContent")
       assert.strictEqual(error.key, "example-tool")
     })
@@ -209,7 +209,7 @@ describe("SectionDialect review regressions", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const dialect = SectionDialect.make({ phrase: "MANAGED SECTION", styles: [CommentStyle.hash] })
       dialect.matchers()
-      const encoded = yield* S.encodeEffect(SectionDialect)(dialect)
+      const encoded = yield* SectionDialect.encodeEffect(dialect)
       assert.deepStrictEqual(encoded, { phrase: "MANAGED SECTION", styles: [{ prefix: "#" }] })
       assert.deepStrictEqual(R.keys(dialect), ["phrase", "styles"])
     })
@@ -397,13 +397,12 @@ it("reserves the marker separator after phrases with trailing whitespace", () =>
 })
 
 it("preserves Unicode multiline boundaries and Unicode inside quoted attribute captures", () => {
-  const dialect = SectionDialect.default
   for (const separator of ["\u2028", "\u2029"]) {
-    const begin = dialect.beginMarker(hashId)
-    const end = dialect.endMarker(hashId)
-    assert.isTrue(dialect.containsMarker(`${begin + separator}ordinary content`))
+    const begin = SectionDialect.default.beginMarker(hashId)
+    const end = SectionDialect.default.endMarker(hashId)
+    assert.isTrue(SectionDialect.default.containsMarker(`${begin + separator}ordinary content`))
     const text = `${begin + separator}body${separator}${end}`
-    const markers = [...dialect.markerMatches(text)]
+    const markers = [...SectionDialect.default.markerMatches(text)]
     assert.strictEqual(markers[0]?.[1][0], begin)
     assert.strictEqual(markers[0]?.[1][1], "BEGIN")
     assert.strictEqual(markers[0]?.[1][2], hashId.key)
@@ -412,14 +411,14 @@ it("preserves Unicode multiline boundaries and Unicode inside quoted attribute c
     const doc = Result.getOrThrow(SectionDocument.parseResult(text))
     assert.strictEqual(doc.sections[0]?.section.content, `${separator}body${separator}`)
     const expected = hashId.section("body", { note: `a${separator}b --- quoted ---` })
-    const rendered = expectSuccess(dialect.render(expected))
-    const captured = [...dialect.markerMatches(rendered)]
+    const rendered = expectSuccess(SectionDialect.default.render(expected))
+    const captured = [...SectionDialect.default.markerMatches(rendered)]
     assert.strictEqual(captured[0]?.[1][3], `note="a${separator}b --- quoted ---"`)
     const parsed = Result.getOrThrow(SectionDocument.parseResult(rendered))
     assert.deepStrictEqual(parsed.sections[0]?.section.attributes, expected.attributes)
     assertTrue(CheckOutcome.$is("UpToDate")(parsed.check(expected)))
     const invalid = `# --- BEGIN invalid MANAGED SECTION note="unterminated ---${separator}${begin}`
-    const recovered = [...dialect.markerMatches(invalid)]
+    const recovered = [...SectionDialect.default.markerMatches(invalid)]
     assert.strictEqual(recovered.length, 1)
     assert.strictEqual(recovered[0]?.[1][2], hashId.key)
   }
@@ -462,7 +461,7 @@ describe("SectionDialect round-3 regressions", () => {
         const section = id.section("body", { note: `before ${tail}${separator}after` })
         for (const eol of Eol.literals) {
           const error = expectFailure(SectionDialect.default.render(section, eol))
-          assertTrue(S.is(SectionRenderError)(error))
+          assertTrue(SectionRenderError.is(error))
           assert.strictEqual(error.reason, "InvalidAttribute")
           assert.strictEqual(error.key, id.key)
         }

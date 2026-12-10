@@ -45,6 +45,11 @@ export declare namespace ScanFailureReason {
   export type Encoded = "UnterminatedSection" | "OrphanedEnd" | "OverlappingSections" | "DuplicateSection"
 }
 
+type SyncOutcomeCases =
+  | { readonly _tag: "Created"; readonly section: Section }
+  | { readonly _tag: "Updated"; readonly before: Section; readonly after: Section }
+  | { readonly _tag: "Unchanged"; readonly section: Section }
+
 /**
  * What a sync did to one declared section.
  *
@@ -81,7 +86,7 @@ export const SyncOutcome = S.Union([
   S.toTaggedUnion("_tag"),
   $I.annotate("SyncOutcome", { description: "What a sync did to one declared section." }),
   withStatics(() => {
-    const syncConstructors = Data.taggedEnum<SyncOutcome>()
+    const syncConstructors = Data.taggedEnum<SyncOutcomeCases>()
     return {
       Created: syncConstructors.Created,
       Updated: syncConstructors.Updated,
@@ -105,6 +110,11 @@ export declare namespace SyncOutcome {
     | { readonly _tag: "Updated"; readonly before: Section.Encoded; readonly after: Section.Encoded }
     | { readonly _tag: "Unchanged"; readonly section: Section.Encoded }
 }
+
+type CheckOutcomeCases =
+  | { readonly _tag: "Absent"; readonly id: SectionId }
+  | { readonly _tag: "UpToDate"; readonly section: Section }
+  | { readonly _tag: "Drifted"; readonly onDisk: Section; readonly expected: Section }
 
 /**
  * What a check found without changing the document.
@@ -142,7 +152,7 @@ export const CheckOutcome = S.Union([
   S.toTaggedUnion("_tag"),
   $I.annotate("CheckOutcome", { description: "What a check found without changing the document." }),
   withStatics(() => {
-    const checkConstructors = Data.taggedEnum<CheckOutcome>()
+    const checkConstructors = Data.taggedEnum<CheckOutcomeCases>()
     return {
       Absent: checkConstructors.Absent,
       UpToDate: checkConstructors.UpToDate,

@@ -165,6 +165,20 @@ export class SectionParseError extends S.TaggedError<SectionParseError, { readon
       onSome: (key) => SectionParseError.make({ reason: error.reason, line: error.line, key, path })
     })
   )
+  /**
+   * Guards whether an unknown value is a {@link SectionParseError}.
+   *
+   * **Example** (Guard a parse error)
+   *
+   * ```ts
+   * import { SectionParseError } from "@beep/managed-section/SectionDocument"
+   *
+   * SectionParseError.is(SectionParseError.make({ reason: "OrphanedEnd", line: 1 })) // => true
+   * ```
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(SectionParseError)
 }
 
 export declare namespace SectionParseError {
@@ -243,6 +257,70 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
     description: "A parsed document: its text, the dialect it was read with, and every managed section found in it."
   }
 ) {
+  /**
+   * Guards whether an unknown value is a {@link SectionDocument}.
+   *
+   * **Example** (Guard a parsed document)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { SectionDocument } from "@beep/managed-section/SectionDocument"
+   *
+   * SectionDocument.is(Result.getOrThrow(SectionDocument.parseResult(""))) // => true
+   * ```
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(SectionDocument)
+
+  /**
+   * Decodes a {@link SectionDocument} from its encoded shape into a `Result`.
+   *
+   * **Example** (Access the sync decoder)
+   *
+   * ```ts
+   * import { SectionDocument } from "@beep/managed-section/SectionDocument"
+   *
+   * void SectionDocument.decodeResult
+   * ```
+   *
+   * @category converting
+   */
+  static readonly decodeResult = S.decodeResult(SectionDocument)
+
+  /**
+   * Decodes an unknown value into a {@link SectionDocument} `Result`.
+   *
+   * **Example** (Reject an unknown non-document value)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { SectionDocument } from "@beep/managed-section/SectionDocument"
+   *
+   * Result.isFailure(SectionDocument.decodeUnknownResult({})) // => true
+   * ```
+   *
+   * @category converting
+   */
+  static readonly decodeUnknownResult = S.decodeUnknownResult(SectionDocument)
+
+  /**
+   * Structural equivalence over two parsed {@link SectionDocument} values.
+   *
+   * **Example** (Compare two parsed documents)
+   *
+   * ```ts
+   * import * as Result from "effect/Result"
+   * import { SectionDocument } from "@beep/managed-section/SectionDocument"
+   *
+   * const doc = Result.getOrThrow(SectionDocument.parseResult(""))
+   * SectionDocument.equivalence(doc, doc) // => true
+   * ```
+   *
+   * @category predicates
+   */
+  static readonly equivalence = S.toEquivalence(SectionDocument)
+
   /**
    * Parse a document. The synchronous primitive.
    *

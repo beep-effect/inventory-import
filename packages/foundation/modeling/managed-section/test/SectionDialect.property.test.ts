@@ -47,7 +47,7 @@ it.effect.prop(
     const rerendered = yield* Effect.fromResult(SectionDialect.default.render(recovered, eol))
     assert.strictEqual(rerendered, rendered)
     const reparsed = yield* Effect.fromResult(SectionDocument.parseResult(rerendered, SectionDialect.default))
-    assert.isTrue(S.toEquivalence(SectionDocument)(reparsed, parsed))
+    assert.isTrue(SectionDocument.equivalence(reparsed, parsed))
     assert.strictEqual(
       SectionDialect.default.beginMarker(id),
       Str.replace(` origin="property" key="${key}"`, "")(Str.split(eol)(rendered)[0])
@@ -78,7 +78,7 @@ it.effect.prop(
     const rerendered = yield* Effect.fromResult(SectionDialect.default.render(recovered, "\r\n"))
     assert.strictEqual(rerendered, rendered)
     const reparsed = yield* SectionDocument.parse(rerendered, SectionDialect.default)
-    assert.isTrue(S.toEquivalence(SectionDocument)(reparsed, parsed))
+    assert.isTrue(SectionDocument.equivalence(reparsed, parsed))
     assertTrue(CheckOutcome.$is("UpToDate")(parsed.check(section)))
     const repeated = yield* Effect.fromResult(parsed.reconcile([section]))
     assert.strictEqual(repeated.text, rendered)

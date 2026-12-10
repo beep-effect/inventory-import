@@ -49,29 +49,29 @@ const EolFixture = S.Literals(["\n", "\r\n"])
 it.effect.prop(
   "scan/render fidelity retains content, attributes and identity with either EOL",
   [content, Arbitrary.schema(EolFixture)],
-  Effect.fnUntraced(function* ([body, eol]) {
-    const dialect = SectionDialect.default
-    const section = Section.make({
-      key: "tool",
-      commentStyle: CommentStyle.hash,
-      content: normalizeEol(body),
-      attributes: { origin: "ci", mode: "strict" }
-    })
-    const rendered = yield* Effect.fromResult(dialect.render(section, eol))
-    const parsed = scan(rendered, dialect)
-    assert.strictEqual(parsed.ok, true)
-    if (parsed.ok) {
-      assert.strictEqual(parsed.sections.length, 1)
-      for (const placed of parsed.sections) {
-        assertTrue(Eq.equals(placed.section, section))
-        assert.strictEqual(Str.slice(placed.start, placed.end)(rendered), rendered)
-        const formatted = yield* Effect.fromResult(dialect.render(placed.section, eol))
-        assert.strictEqual(formatted, rendered)
-        const reparsed = scan(formatted, dialect)
-        assert.strictEqual(reparsed.ok, true)
-        if (reparsed.ok) assertTrue(Eq.equals(reparsed.sections[0]?.section, placed.section))
+  ([body, eol]) =>
+    Effect.gen(function* () {
+      const section = Section.make({
+        key: "tool",
+        commentStyle: CommentStyle.hash,
+        content: normalizeEol(body),
+        attributes: { origin: "ci", mode: "strict" }
+      })
+      const rendered = yield* Effect.fromResult(SectionDialect.default.render(section, eol))
+      const parsed = scan(rendered, SectionDialect.default)
+      assert.strictEqual(parsed.ok, true)
+      if (parsed.ok) {
+        assert.strictEqual(parsed.sections.length, 1)
+        for (const placed of parsed.sections) {
+          assertTrue(Eq.equals(placed.section, section))
+          assert.strictEqual(Str.slice(placed.start, placed.end)(rendered), rendered)
+          const formatted = yield* Effect.fromResult(SectionDialect.default.render(placed.section, eol))
+          assert.strictEqual(formatted, rendered)
+          const reparsed = scan(formatted, SectionDialect.default)
+          assert.strictEqual(reparsed.ok, true)
+          if (reparsed.ok) assertTrue(Eq.equals(reparsed.sections[0]?.section, placed.section))
+        }
       }
-    }
-  }),
+    }),
   runs
 )

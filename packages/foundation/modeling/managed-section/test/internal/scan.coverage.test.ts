@@ -26,10 +26,12 @@ describe("scanner boundary coverage", () => {
   )
   it.effect("preserves a lone CR between marker lines as content", () =>
     Effect.sync(() => {
-      const dialect = SectionDialect.default
       const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
       for (const separator of ["\r"]) {
-        const result = scan(`${dialect.beginMarker(id)}${separator}${dialect.endMarker(id)}`, dialect)
+        const result = scan(
+          `${SectionDialect.default.beginMarker(id)}${separator}${SectionDialect.default.endMarker(id)}`,
+          SectionDialect.default
+        )
         assert.strictEqual(result.ok, true)
         if (result.ok) assert.strictEqual(result.sections[0]?.section.content, separator)
       }
@@ -76,17 +78,16 @@ describe("linear marker recognition regressions", () => {
   })
 
   it("scans adversarial malformed tails at increasing sizes and keeps them ordinary content", () => {
-    const dialect = SectionDialect.default
     const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
     for (const size of [4096, 16384, 65536, 262144]) {
       const malformed = `# --- BEGIN other MANAGED SECTION x${Str.repeat(size)(" ")}!`
-      const text = `${dialect.beginMarker(id)}\n${malformed}\n${dialect.endMarker(id)}`
-      const result = scan(text, dialect)
+      const text = `${SectionDialect.default.beginMarker(id)}\n${malformed}\n${SectionDialect.default.endMarker(id)}`
+      const result = scan(text, SectionDialect.default)
       if (!result.ok) assert.fail("malformed markers remain content")
       assert.strictEqual(result.sections.length, 1)
       assert.strictEqual(result.sections[0]?.section.content, malformed)
       const attributedEnd = '# --- END tool MANAGED SECTION x="value" ---'
-      const unterminated = scan(`${dialect.beginMarker(id)}\n${attributedEnd}`, dialect)
+      const unterminated = scan(`${SectionDialect.default.beginMarker(id)}\n${attributedEnd}`, SectionDialect.default)
       if (unterminated.ok) assert.fail("an attributed END cannot close a section")
       assert.strictEqual(unterminated.failure.reason, "UnterminatedSection")
     }

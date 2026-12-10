@@ -904,9 +904,24 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * SectionDialect.is(SectionDialect.default) // => true
    * ```
    *
-   * @category guards
+   * @category predicates
    */
   static readonly is = S.is(SectionDialect)
+
+  /**
+   * Encodes a {@link SectionDialect} into its wire shape in `Effect`.
+   *
+   * **Example** (Encode the default dialect)
+   *
+   * ```ts
+   * import { SectionDialect } from "@beep/managed-section/SectionDialect"
+   *
+   * void SectionDialect.encodeEffect(SectionDialect.default)
+   * ```
+   *
+   * @category converting
+   */
+  static readonly encodeEffect = S.encodeEffect(SectionDialect)
 
   private marker(options: {
     readonly edge: "BEGIN" | "END"

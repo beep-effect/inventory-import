@@ -117,7 +117,7 @@ describe("SectionDocument.parseResult", () => {
   describe("ambiguity fails typed", () => {
     it("rejects a begin marker with no end", () => {
       const error = parseFailure(lines("header", begin("example-tool"), "body", ""))
-      assertTrue(S.is(SectionParseError)(error))
+      assertTrue(SectionParseError.is(error))
       assert.strictEqual(error.reason, "UnterminatedSection")
       assert.strictEqual(error.line, 2)
       assert.strictEqual(error.key, "example-tool")
@@ -162,20 +162,18 @@ describe("SectionDocument.parseResult", () => {
   })
 
   describe("parse — the Effect twin", () => {
-    it.effect(
-      "succeeds with the same document the primitive returns",
-      Effect.fnUntraced(function* () {
+    it.effect("succeeds with the same document the primitive returns", () =>
+      Effect.gen(function* () {
         const text = lines(block("example-tool", "body"), "")
         const viaEffect = yield* SectionDocument.parse(text)
         assert.isTrue(Eq.equals(viaEffect, parse(text)))
       })
     )
 
-    it.effect(
-      "fails through the typed channel, never as a defect",
-      Effect.fnUntraced(function* () {
+    it.effect("fails through the typed channel, never as a defect", () =>
+      Effect.gen(function* () {
         const error = yield* Effect.flip(SectionDocument.parse(begin("example-tool")))
-        assertTrue(S.is(SectionParseError)(error))
+        assertTrue(SectionParseError.is(error))
         assert.strictEqual(error.reason, "UnterminatedSection")
       })
     )
@@ -300,9 +298,8 @@ describe("SectionDocument review regressions", () => {
     }
   })
 
-  it.effect(
-    "parses a BOM-prefixed section through the Effect primitive",
-    Effect.fnUntraced(function* () {
+  it.effect("parses a BOM-prefixed section through the Effect primitive", () =>
+    Effect.gen(function* () {
       const doc = yield* SectionDocument.parse(`\uFEFF${block("tool", "body")}`)
       assert.strictEqual(O.getOrThrow(doc.read(id("tool"))).content, "body")
       assertTrue(CheckOutcome.$is("UpToDate")(doc.check(section("tool", "body"))))
@@ -364,13 +361,13 @@ describe("SectionDocument review regressions", () => {
     }
     for (const eol of Eol.literals) {
       const rawDoc = { text: doc.text, dialect: doc.dialect, sections: doc.sections, eol }
-      assert.isTrue(S.is(SectionDocument)(SectionDocument.make(rawDoc)))
-      assertSuccess(S.decodeResult(SectionDocument)(rawDoc), Result.getOrThrow(S.decodeResult(SectionDocument)(rawDoc)))
+      assert.isTrue(SectionDocument.is(SectionDocument.make(rawDoc)))
+      assertSuccess(SectionDocument.decodeResult(rawDoc), Result.getOrThrow(SectionDocument.decodeResult(rawDoc)))
     }
     const invalidDoc = { text: doc.text, dialect: doc.dialect, sections: doc.sections, eol: "\r" }
     assertFailure(
-      S.decodeUnknownResult(SectionDocument)(invalidDoc),
-      S.decodeUnknownResult(SectionDocument)(invalidDoc).pipe(Result.getFailure, O.getOrThrow)
+      SectionDocument.decodeUnknownResult(invalidDoc),
+      SectionDocument.decodeUnknownResult(invalidDoc).pipe(Result.getFailure, O.getOrThrow)
     )
   })
 

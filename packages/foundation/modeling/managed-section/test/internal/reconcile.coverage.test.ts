@@ -11,22 +11,28 @@ import { ReconcileInput, reconcile } from "../../src/internal/reconcile.ts"
 import { scan } from "../../src/internal/scan.ts"
 
 describe("reconciliation cached render invariants", () => {
-  it.effect(
-    "inserts missing siblings on either side of a present slot using their pre-rendered blocks",
-    Effect.fnUntraced(function* () {
-      const dialect = SectionDialect.default
+  it.effect("inserts missing siblings on either side of a present slot using their pre-rendered blocks", () =>
+    Effect.gen(function* () {
       const a = SectionId.make({ key: "a", commentStyle: CommentStyle.hash }).section("first")
       const b = SectionId.make({ key: "b", commentStyle: CommentStyle.hash }).section("middle")
       const c = SectionId.make({ key: "c", commentStyle: CommentStyle.hash }).section("last")
-      const aBlock = yield* Effect.fromResult(dialect.render(a))
-      const bBlock = yield* Effect.fromResult(dialect.render(b))
-      const cBlock = yield* Effect.fromResult(dialect.render(c))
+      const aBlock = yield* Effect.fromResult(SectionDialect.default.render(a))
+      const bBlock = yield* Effect.fromResult(SectionDialect.default.render(b))
+      const cBlock = yield* Effect.fromResult(SectionDialect.default.render(c))
       const text = `before\n${bBlock}\nafter`
-      const parsed = scan(text, dialect)
+      const parsed = scan(text, SectionDialect.default)
       assert.strictEqual(parsed.ok, true)
       if (parsed.ok) {
         const output = yield* Effect.fromResult(
-          reconcile(ReconcileInput.make({ text, placed: parsed.sections, declared: [a, b, c], dialect, eol: "\n" }))
+          reconcile(
+            ReconcileInput.make({
+              text,
+              placed: parsed.sections,
+              declared: [a, b, c],
+              dialect: SectionDialect.default,
+              eol: "\n"
+            })
+          )
         )
         assert.strictEqual(output.text, `before\n${aBlock}\n\n${bBlock}\n\n${cBlock}\nafter`)
         assert.strictEqual(output.changed, true)
