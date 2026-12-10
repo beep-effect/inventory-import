@@ -304,6 +304,7 @@
       "dup:91b0644a:2", // the ask after the pause
       "dup:c3604b18:2", // the box drawn from the input group
       "dup:e4e2970b:2", // the slash and Ctrl+K shortcuts focus the field
+      "dup:90f29855:2", // the shortcut key read in any case, after main reworded TableSearch's description of it
       // Order.rules.ts: shownOrder and groupOrder, two exported duals of one shape. The documentation law asks each
       // calling form of each export for its own block and example, so each declares its overloads in full.
       "dup:e72aa51d:2"
