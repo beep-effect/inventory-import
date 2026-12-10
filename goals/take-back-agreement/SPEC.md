@@ -10,9 +10,13 @@ from: explorations/verification-ladder
 
 Seeded on 2026-12-10 from the [brief](../../explorations/verification-ladder/BRIEF.md), which Benjamin confirmed
 matches ([decision](../../explorations/verification-ladder/decisions/2026-12-10-the-brief-matches-and-the-goal-take-back-agreement-is-seeded.md)).
-It is **not begun**: new goals enter one in, one out
-([decision](../../explorations/ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md)),
-and it waits behind `goals/workflow-table`. The research is
+New goals enter one in, one out
+([decision](../../explorations/ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md)):
+it waited behind `goals/workflow-table`
+([decision](../../explorations/verification-ladder/decisions/2026-12-10-take-back-agreement-waits-behind-workflow-table.md))
+and began on 2026-12-10, once that goal had closed
+([decision](../../explorations/verification-ladder/decisions/2026-12-10-take-back-agreement-begins-after-workflow-table-closed.md)).
+The research is
 [report 05](../../explorations/verification-ladder/research/05-trial-4-a-take-back-stopped-midway.md).
 [PLAN.md](PLAN.md) has the steps.
 
@@ -47,7 +51,7 @@ and it waits behind `goals/workflow-table`. The research is
 
 ## Acceptance
 
-- [ ] A history file records, for an import in the split, what each of the five actions of objective 1 did, seen on
+- [x] A history file records, for an import in the split, what each of the five actions of objective 1 did, seen on
       screen and read from what is stored, and where the request waits for the walk (file and line).
 - [ ] Benjamin's choice is recorded as an answered decision in `explorations/verification-ladder/decisions/`.
 - [ ] A slow test cuts the take-back's request off between the model's write and D1's and reads both stores; it is
