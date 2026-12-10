@@ -164,10 +164,11 @@ const subscriptionSignIn = Effect.fn("DocLoop.subscriptionSignIn")(function* (
 })
 
 // The structured output of a finished Claude Code run, or the refusal that names why the run gave none.
-const structuredAnswer = Effect.fn("DocLoop.structuredAnswer")(function* (
-  purpose: string,
-  answer: { readonly code: number; readonly stdout: string; readonly stderr: string }
-): Effect.fn.Return<unknown, RepoError> {
+const structuredAnswer = Effect.fn("DocLoop.structuredAnswer")(function* (run: {
+  readonly purpose: string
+  readonly answer: { readonly code: number; readonly stdout: string; readonly stderr: string }
+}): Effect.fn.Return<unknown, RepoError> {
+  const { purpose, answer } = run
   const diagnostic = Str.trim(answer.stderr)
   // Claude may return a JSON error alongside a nonzero exit.
   const envelope = ClaudeEnvelope.FromJson.decodeOption(answer.stdout)
@@ -245,7 +246,7 @@ export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* 
       Cause.isTimeoutError(error) ? unavailable(`The ${call.purpose} timed out after five minutes.`) : error
     )
   )
-  return yield* structuredAnswer(call.purpose, answer)
+  return yield* structuredAnswer({ purpose: call.purpose, answer })
 })
 
 const categoryGuidance = `The documentation standard uses constructors for creation, getters for looking up without changing,

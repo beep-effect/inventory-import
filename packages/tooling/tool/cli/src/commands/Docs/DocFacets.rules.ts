@@ -647,15 +647,22 @@ const examplesIn = (value: ts.Expression): O.Option<ReadonlyArray<string>> => {
     : O.none()
 }
 
+// One field of an annotation's object literal, by its name, and the record written so far.
+interface FieldWrite<Name extends string> {
+  readonly written: Written
+  readonly name: Name
+  readonly value: ts.Expression
+}
+
 // A text field written over the record so far when its literal is not empty.
-const withText = (written: Written, name: "identifier" | "title" | "description", value: ts.Expression): Written => {
+const withText = ({ written, name, value }: FieldWrite<"identifier" | "title" | "description">): Written => {
   const text = O.filter(literalText(value), Str.isNonEmpty)
   return O.isSome(text) ? { ...written, [name]: text } : written
 }
 
 // One annotation field, found by its name, written over the record so far; a field the reader does not know is ignored.
-const withField = (written: Written, name: string, value: ts.Expression): Written => {
-  if (name === "identifier" || name === "title" || name === "description") return withText(written, name, value)
+const withField = ({ written, name, value }: FieldWrite<string>): Written => {
+  if (name === "identifier" || name === "title" || name === "description") return withText({ written, name, value })
   if (name === "examples") {
     const examples = examplesIn(value)
     return O.isSome(examples) ? { ...written, examples } : written
@@ -675,7 +682,7 @@ const writtenIn = (record: ts.ObjectLiteralExpression): Written =>
     const value = property.initializer
     return O.match(propertyName(property.name), {
       onNone: () => written,
-      onSome: (name): Written => withField(written, name, value)
+      onSome: (name): Written => withField({ written, name, value })
     })
   })
 

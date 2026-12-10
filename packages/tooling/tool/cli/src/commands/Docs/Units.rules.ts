@@ -32,8 +32,15 @@ interface Address {
   readonly row: O.Option<string>
 }
 
+// A document of a packet, named by the packet's path.
+interface PacketDocument {
+  readonly packet: string
+  readonly doc: Document
+}
+
 // The numbered steps of a goal's PLAN.md, each with its row and the state its status cell holds.
-const stepAddresses = (packet: string, doc: Document, source: string): ReadonlyArray<Address> => {
+const stepAddresses = (input: PacketDocument & { readonly source: string }): ReadonlyArray<Address> => {
+  const { packet, doc, source } = input
   const lines = Str.split(source, "\n")
   const cells = HashMap.fromIterable(A.map(statusCells(source), (one) => [one.line, one.cell] as const))
   return A.map(R.toEntries(doc.steps), ([number, [line]]) => ({
@@ -50,7 +57,7 @@ const stepAddresses = (packet: string, doc: Document, source: string): ReadonlyA
 }
 
 // A goal or an exploration itself, with the packet its `from` names and the status its frontmatter writes.
-const packetAddress = (graph: DocumentGraph, doc: Document, packet: string): Address => {
+const packetAddress = ({ graph, doc, packet }: PacketDocument & { readonly graph: DocumentGraph }): Address => {
   const path = doc.path
   const origin = A.findFirst(
     graph.edges,
@@ -77,8 +84,8 @@ const addresses = (input: {
   const { graph, doc, source } = input
   const packet = /^(?:goals|explorations)\/[^/]+(?=\/)/.exec(doc.path)?.[0]
   if (packet === undefined) return []
-  if (O.contains(doc.type, "Plan")) return stepAddresses(packet, doc, source)
-  return [packetAddress(graph, doc, packet)]
+  if (O.contains(doc.type, "Plan")) return stepAddresses({ packet, doc, source })
+  return [packetAddress({ graph, doc, packet })]
 }
 
 /**
