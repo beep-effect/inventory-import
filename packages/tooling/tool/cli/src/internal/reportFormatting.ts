@@ -114,6 +114,15 @@ export const namesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>
 /**
  * How many times each string occurs, sorted most first and then by name.
  *
+ * **Example** (Counting the kinds of three changes)
+ *
+ * ```ts
+ * import { counted } from "./reportFormatting.ts"
+ *
+ * counted(["fix", "feat", "fix"])
+ * // => [["fix", 2], ["feat", 1]]
+ * ```
+ *
  * @category getters
  */
 export const counted = (values: ReadonlyArray<string>): ReadonlyArray<readonly [string, number]> =>
