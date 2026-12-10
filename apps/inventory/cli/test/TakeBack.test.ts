@@ -1,7 +1,8 @@
 /**
  * Exercises how `journey take-back` judges what it read after the sample was imported and taken back: a take-back that
  * left nothing behind passes, one that left items listed or recorded nothing fails with the page and both numbers
- * named. Then the command line refuses to run without a browser before it writes anything.
+ * named. A take-back cut off mid-walk passes only when the Result step opened again says it was interrupted and has
+ * now finished. Then the command line refuses to run without a browser before it writes anything.
  *
  * @packageDocumentation
  */
@@ -33,10 +34,13 @@ const seen: TookBackSeen = {
     result: countsOf(["Not imported 45", "Imported 155", "Already there 0", "All 200"]),
     problems: []
   },
+  cutOff: false,
+  cuts: [],
   itemsBefore: "155 items",
   confirmWords: "Take back 155 items",
   heading: "Took back items_messy.csv",
   headerLine: "Dana Whitfield · Dec 10, 2026, 1:03 AM · removed 155 items",
+  notice: O.none(),
   itemsAfter: "No items yet. Import a file to create them.",
   activity: O.some("Took back an import items_messy.csv: removed 155 Dana Whitfield"),
   problems: []
@@ -85,6 +89,46 @@ describe("how take-back judges what is stored", () => {
       "Result: it says removed 91, but the import created 155",
       "Items: it still lists 64 after the take-back; every item the import created should be gone",
       "Activity: it says removed 91, but the import created 155"
+    ])
+  })
+})
+
+/** The same import with its take-back cut off mid-walk, and the Result step opened again once step 3 finishes it. */
+const finishedLate: TookBackSeen = {
+  ...seen,
+  cutOff: true,
+  cuts: ['3000 ms: cut off, then reload 2 read "Took back items_messy.csv"'],
+  notice: O.some("The take-back of items_messy.csv was interrupted and has now finished: removed 155 items."),
+  activity: O.some("Finished a take-back that was interrupted Dana Whitfield items_messy.csv: removed 155 items")
+}
+
+describe("how take-back judges a take-back cut off mid-walk", () => {
+  it("finds nothing wrong when the Result step opened again finished it and said so", () => {
+    expect(takeBackDifferences(finishedLate)).toEqual([])
+  })
+
+  it("names every page when the import is left in the split, as before step 3", () => {
+    expect(
+      takeBackDifferences({
+        ...finishedLate,
+        heading: "Imported items_messy.csv",
+        headerLine: "Dana Whitfield · Dec 10, 2026, 1:02 AM",
+        notice: O.none(),
+        itemsAfter: "155 items",
+        activity: O.none()
+      })
+    ).toEqual([
+      'Result: its heading reads "Imported items_messy.csv" after the take-back, not "Took back items_messy.csv"',
+      'Result: its line "Dana Whitfield · Dec 10, 2026, 1:02 AM" says nothing removed',
+      "Result: it shows no notice that the take-back was interrupted and has now finished",
+      "Items: it still lists 155 after the take-back; every item the import created should be gone",
+      'Activity: it shows no "Finished a take-back that was interrupted" line'
+    ])
+  })
+
+  it("says so when a take-back that ran whole shows the interrupted notice", () => {
+    expect(takeBackDifferences({ ...seen, notice: finishedLate.notice })).toEqual([
+      'Result: it says "The take-back of items_messy.csv was interrupted and has now finished: removed 155 items.", but the take-back was not interrupted'
     ])
   })
 })
