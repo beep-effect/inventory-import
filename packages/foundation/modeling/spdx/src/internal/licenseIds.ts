@@ -6,8 +6,7 @@
 
 import * as HashSet from "effect/HashSet"
 
-// Ported from @effected/spdx src/internal/licenseIds.ts (MIT).
-// Adapted from spdx-license-ids (https://github.com/jslicense/spdx-license-ids, CC0-1.0), which republishes the SPDX workgroup's License List (https://spdx.org/licenses/).
+// Republished from spdx-license-ids (https://github.com/jslicense/spdx-license-ids, CC0-1.0) and the SPDX workgroup's License List (https://spdx.org/licenses/).
 
 /**
  * Active SPDX license identifiers in the vendored catalog. Deprecated identifiers are kept separately.

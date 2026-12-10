@@ -4,63 +4,109 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { License } from "../License.schema.ts"
 import { LicenseException } from "../LicenseException.schema.ts"
 import { $I } from "./identity.ts"
 
-const RawLicense = S.Struct({
-  kind: S.tag("License").pipe(S.annotateKey({ description: "Cataloged license variant." })),
-  id: S.String.pipe(S.annotateKey({ description: "The SPDX short identifier." })),
-  plus: S.Boolean.pipe(S.annotateKey({ description: "Whether the trailing or-later marker is present." }))
-}).pipe($I.annotate("RawLicense", { description: "A plain-object cataloged license leaf emitted by the parser." }))
+class RawLicense extends S.Opaque<RawLicense, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("License").pipe(S.annotateKey({ description: "Cataloged license variant." })),
+    id: S.String.pipe(S.annotateKey({ description: "The SPDX short identifier." })),
+    plus: S.Boolean.pipe(S.annotateKey({ description: "Whether the trailing or-later marker is present." }))
+  }).pipe($I.annotate("RawLicense", { description: "A plain-object cataloged license leaf emitted by the parser." }))
+) {}
+declare namespace RawLicense {
+  export interface Encoded {
+    readonly kind: "License"
+    readonly id: string
+    readonly plus: boolean
+  }
+}
 
-const RawLicenseRef = S.Struct({
-  kind: S.tag("LicenseRef").pipe(S.annotateKey({ description: "License reference variant." })),
-  documentRef: S.UndefinedOr(S.String).pipe(
-    S.annotateKey({
-      description: "The document idstring, or undefined for a local reference; the key is required."
+class RawLicenseRef extends S.Opaque<RawLicenseRef, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("LicenseRef").pipe(S.annotateKey({ description: "License reference variant." })),
+    documentRef: S.UndefinedOr(S.String).pipe(
+      S.annotateKey({
+        description: "The document idstring, or undefined for a local reference; the key is required."
+      })
+    ),
+    ref: S.String.pipe(S.annotateKey({ description: "The license reference idstring without its prefix." }))
+  }).pipe(
+    $I.annotate("RawLicenseRef", {
+      description: "A plain-object local or document-scoped license reference emitted by the parser."
     })
-  ),
-  ref: S.String.pipe(S.annotateKey({ description: "The license reference idstring without its prefix." }))
-}).pipe(
-  $I.annotate("RawLicenseRef", {
-    description: "A plain-object local or document-scoped license reference emitted by the parser."
-  })
-)
+  )
+) {}
+declare namespace RawLicenseRef {
+  export interface Encoded {
+    readonly kind: "LicenseRef"
+    readonly documentRef: string | undefined
+    readonly ref: string
+  }
+}
 
 const RawSimpleLicense = S.Union([RawLicense, RawLicenseRef]).pipe(
-  $I.annotate("RawSimpleLicense", { description: "A simple SPDX expression to which a WITH clause may bind." })
+  $I.annotate("RawSimpleLicense", { description: "A simple SPDX expression to which a WITH clause may bind." }),
+  S.toTaggedUnion("kind")
 )
 
-const RawWith = S.Struct({
-  kind: S.tag("With").pipe(S.annotateKey({ description: "License exception variant." })),
-  license: RawSimpleLicense.pipe(S.annotateKey({ description: "The simple expression qualified by the exception." })),
-  exception: S.String.pipe(S.annotateKey({ description: "The SPDX exception identifier." }))
-}).pipe($I.annotate("RawWith", { description: "A plain-object WITH clause restricted to a simple license operand." }))
+class RawWith extends S.Opaque<RawWith, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("With").pipe(S.annotateKey({ description: "License exception variant." })),
+    license: RawSimpleLicense.pipe(S.annotateKey({ description: "The simple expression qualified by the exception." })),
+    exception: S.String.pipe(S.annotateKey({ description: "The SPDX exception identifier." }))
+  }).pipe($I.annotate("RawWith", { description: "A plain-object WITH clause restricted to a simple license operand." }))
+) {}
+declare namespace RawWith {
+  export interface Encoded {
+    readonly kind: "With"
+    readonly license: RawLicense.Encoded | RawLicenseRef.Encoded
+    readonly exception: string
+  }
+}
 
-const RawAnd = S.Struct({
-  kind: S.tag("And").pipe(S.annotateKey({ description: "Conjunction variant." })),
-  left: S.suspend((): S.Codec<RawExpression> => RawExpression).pipe(
-    S.annotateKey({ description: "The left expression operand." })
-  ),
-  right: S.suspend((): S.Codec<RawExpression> => RawExpression).pipe(
-    S.annotateKey({ description: "The right expression operand." })
-  )
-}).pipe($I.annotate("RawAnd", { description: "A plain-object conjunction of two raw expressions." }))
+const rawExpressionRef = S.suspend((): S.Codec<RawExpression, RawExpression.Encoded> => RawExpression)
+const rawBinaryOperands = {
+  left: rawExpressionRef.pipe(S.annotateKey({ description: "The left expression operand." })),
+  right: rawExpressionRef.pipe(S.annotateKey({ description: "The right expression operand." }))
+}
 
-const RawOr = S.Struct({
-  kind: S.tag("Or").pipe(S.annotateKey({ description: "Disjunction variant." })),
-  left: S.suspend((): S.Codec<RawExpression> => RawExpression).pipe(
-    S.annotateKey({ description: "The left expression operand." })
-  ),
-  right: S.suspend((): S.Codec<RawExpression> => RawExpression).pipe(
-    S.annotateKey({ description: "The right expression operand." })
-  )
-}).pipe($I.annotate("RawOr", { description: "A plain-object disjunction of two raw expressions." }))
+class RawAnd extends S.Opaque<RawAnd, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("And").pipe(S.annotateKey({ description: "Conjunction variant." })),
+    ...rawBinaryOperands
+  }).pipe($I.annotate("RawAnd", { description: "A plain-object conjunction of two raw expressions." }))
+) {}
+declare namespace RawAnd {
+  export interface Encoded {
+    readonly kind: "And"
+    readonly left: RawExpression.Encoded
+    readonly right: RawExpression.Encoded
+  }
+}
+
+class RawOr extends S.Opaque<RawOr, { readonly brand: unique symbol }>()(
+  S.Struct({
+    kind: S.tag("Or").pipe(S.annotateKey({ description: "Disjunction variant." })),
+    ...rawBinaryOperands
+  }).pipe($I.annotate("RawOr", { description: "A plain-object disjunction of two raw expressions." }))
+) {}
+declare namespace RawOr {
+  export interface Encoded {
+    readonly kind: "Or"
+    readonly left: RawExpression.Encoded
+    readonly right: RawExpression.Encoded
+  }
+}
 
 /**
  * The recursive plain-object expression tree emitted by the parser.
@@ -74,17 +120,21 @@ const RawOr = S.Struct({
  * **Example** (Validate a parsed raw tree)
  *
  * ```ts
- * import * as S from "effect/Schema"
- * import { parse, RawExpression } from "./parser.ts"
  * import * as O from "effect/Option"
+ * import { parse, RawExpression } from "./parser.ts"
  *
- * parse("MIT AND Apache-2.0").pipe(O.getOrThrow, S.is(RawExpression)) // => true
+ * parse("MIT AND Apache-2.0").pipe(O.getOrThrow, RawExpression.is) // => true
  * ```
  *
  * @category models
  */
-export const RawExpression: S.Codec<RawExpression> = S.Union([RawSimpleLicense, RawWith, RawAnd, RawOr]).pipe(
-  $I.annotate("RawExpression", { description: "The recursive plain-object expression tree emitted by the parser." })
+export const RawExpression = S.Union([RawLicense, RawLicenseRef, RawWith, RawAnd, RawOr]).pipe(
+  $I.annotate("RawExpression", { description: "The recursive plain-object expression tree emitted by the parser." }),
+  S.toTaggedUnion("kind"),
+  withStatics((schema) => ({
+    is: S.is(schema),
+    decodeEffect: S.decodeEffect(schema)
+  }))
 )
 
 /**
@@ -127,15 +177,19 @@ export const MAX_NESTING_DEPTH = 256
  *
  * @category models
  */
-export type RawSimpleLicense = typeof RawSimpleLicense.Type
+export type RawSimpleLicense = RawLicense | RawLicenseRef
 
-export type RawExpression =
-  | RawSimpleLicense
-  | typeof RawWith.Type
-  | { readonly kind: "And"; readonly left: RawExpression; readonly right: RawExpression }
-  | { readonly kind: "Or"; readonly left: RawExpression; readonly right: RawExpression }
+export type RawExpression = RawLicense | RawLicenseRef | RawWith | RawAnd | RawOr
 
-// https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/spdx/decisions/2026-11-22-parser-undefined-rejection-numeric-tokens.md
+export declare namespace RawExpression {
+  /**
+   * `RawExpression` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = RawLicense.Encoded | RawLicenseRef.Encoded | RawWith.Encoded | RawAnd.Encoded | RawOr.Encoded
+}
+
 const TOKEN_OPEN_PAREN = 0
 const TOKEN_CLOSE_PAREN = 1
 const TOKEN_PLUS = 2
@@ -171,20 +225,15 @@ function isIdChar(char: string): boolean {
 const ONLY_TOKEN_SEPARATOR_ASCII_SPACE = " "
 const REJECTED_INDEX = -1
 
-function scan(source: string): ReadonlyArray<Token> | undefined {
-  const tokens: Token[] = []
-  let i = 0
-  const n = source.length
-  while (i < n) {
-    if (source[i] === ONLY_TOKEN_SEPARATOR_ASCII_SPACE) {
-      i++
-      continue
-    }
-    const next = scanToken(source, i, tokens)
-    if (next === REJECTED_INDEX) return undefined
-    i = next
-  }
-  return tokens
+const KEYWORD_AND = /^and$/i
+const KEYWORD_OR = /^or$/i
+const KEYWORD_WITH = /^with$/i
+
+function keywordType(word: string): TokenType {
+  if (KEYWORD_AND.test(word)) return TOKEN_AND
+  if (KEYWORD_OR.test(word)) return TOKEN_OR
+  if (KEYWORD_WITH.test(word)) return TOKEN_WITH
+  return TOKEN_ID
 }
 
 const OPEN_PAREN_TOKEN: Token = { type: TOKEN_OPEN_PAREN, value: "(" }
@@ -200,38 +249,53 @@ function punctuationToken(char: string): Token | undefined {
   return undefined
 }
 
-function scanToken(source: string, i: number, tokens: Token[]): number {
+const scanMaximalIdStringAfterIdChar: {
+  (i: number, tokens: Array<Token>): (source: string) => number
+  (source: string, i: number, tokens: Array<Token>): number
+} = dual(3, (source: string, i: number, tokens: Array<Token>): number => {
+  const n = source.length
+  let j = i + 1
+  while (j < n && isIdChar(Str.slice(j, j + 1)(source))) j++
+  const wholeToken = Str.slice(i, j)(source)
+  tokens.push({ type: keywordType(wholeToken), value: wholeToken })
+  return j
+})
+
+const scanToken: {
+  (i: number, tokens: Array<Token>): (source: string) => number
+  (source: string, i: number, tokens: Array<Token>): number
+} = dual(3, (source: string, i: number, tokens: Array<Token>): number => {
   const char = Str.slice(i, i + 1)(source)
   const plusDetachedFromItsId = char === "+" && i > 0 && source[i - 1] === ONLY_TOKEN_SEPARATOR_ASCII_SPACE
   if (plusDetachedFromItsId) return REJECTED_INDEX
   const punctuation = punctuationToken(char)
-  if (punctuation !== undefined) {
+  if (P.isNotUndefined(punctuation)) {
     tokens.push(punctuation)
     return i + 1
   }
   if (!isIdChar(char)) return REJECTED_INDEX
   return scanMaximalIdStringAfterIdChar(source, i, tokens)
-}
+})
 
-function scanMaximalIdStringAfterIdChar(source: string, i: number, tokens: Token[]): number {
+function scan(source: string): ReadonlyArray<Token> | undefined {
+  const tokens: Array<Token> = []
+  let i = 0
   const n = source.length
-  let j = i + 1
-  while (j < n && isIdChar(Str.slice(j, j + 1)(source))) j++
-  const wholeToken = Str.slice(i, j)(source)
-  tokens.push({ type: keywordType(Str.toUpperCase(wholeToken)), value: wholeToken })
-  return j
-}
-
-function keywordType(upper: string): TokenType {
-  if (upper === "AND") return TOKEN_AND
-  if (upper === "OR") return TOKEN_OR
-  if (upper === "WITH") return TOKEN_WITH
-  return TOKEN_ID
+  while (i < n) {
+    if (source[i] === ONLY_TOKEN_SEPARATOR_ASCII_SPACE) {
+      i++
+      continue
+    }
+    const next = scanToken(source, i, tokens)
+    if (next === REJECTED_INDEX) return undefined
+    i = next
+  }
+  return tokens
 }
 
 function parseOrUndefined(input: string): RawExpression | undefined {
   const tokens = scan(input)
-  if (tokens === undefined) return undefined
+  if (P.isUndefined(tokens)) return undefined
 
   let pos = 0
 
@@ -240,23 +304,23 @@ function parseOrUndefined(input: string): RawExpression | undefined {
   function parseOr(depth: number): RawExpression | undefined {
     if (depth >= MAX_NESTING_DEPTH) return undefined
     const left = parseAnd(depth + 1)
-    if (left === undefined) return undefined
+    if (P.isUndefined(left)) return undefined
     if (peek()?.type !== TOKEN_OR) return left
     pos++
     const right = parseOr(depth + 1)
-    if (right === undefined) return undefined
-    return { kind: "Or", left, right }
+    if (P.isUndefined(right)) return undefined
+    return RawOr.make({ left, right })
   }
 
   function parseAnd(depth: number): RawExpression | undefined {
     if (depth >= MAX_NESTING_DEPTH) return undefined
     const left = parseAtom(depth + 1)
-    if (left === undefined) return undefined
+    if (P.isUndefined(left)) return undefined
     if (peek()?.type !== TOKEN_AND) return left
     pos++
     const right = parseAnd(depth + 1)
-    if (right === undefined) return undefined
-    return { kind: "And", left, right }
+    if (P.isUndefined(right)) return undefined
+    return RawAnd.make({ left, right })
   }
 
   function parseAtom(depth: number): RawExpression | undefined {
@@ -264,7 +328,7 @@ function parseOrUndefined(input: string): RawExpression | undefined {
     if (peek()?.type === TOKEN_OPEN_PAREN) {
       pos++
       const inner = parseOr(depth + 1)
-      if (inner === undefined) return undefined
+      if (P.isUndefined(inner)) return undefined
       if (peek()?.type !== TOKEN_CLOSE_PAREN) return undefined
       pos++
       return inner
@@ -274,9 +338,9 @@ function parseOrUndefined(input: string): RawExpression | undefined {
 
   function parseNonRecursiveSimpleOrWithExpression(): RawExpression | undefined {
     const head = peek()
-    if (head === undefined || head.type !== TOKEN_ID) return undefined
+    if (P.isUndefined(head) || head.type !== TOKEN_ID) return undefined
     const license = parseSimpleLicense(head.value)
-    if (license === undefined) return undefined
+    if (P.isUndefined(license)) return undefined
     if (peek()?.type !== TOKEN_WITH) return license
     return parseWithException(license)
   }
@@ -292,23 +356,22 @@ function parseOrUndefined(input: string): RawExpression | undefined {
     if (peek()?.type !== TOKEN_COLON) return undefined
     pos++
     const refToken = peek()
-    if (refToken === undefined || refToken.type !== TOKEN_ID || !Str.startsWith(LICENSE_REF_PREFIX)(refToken.value)) {
+    if (P.isUndefined(refToken) || refToken.type !== TOKEN_ID || !Str.startsWith(LICENSE_REF_PREFIX)(refToken.value)) {
       return undefined
     }
     const full = `${value}:${refToken.value}`
     if (!License.isLicenseRef(full)) return undefined
     pos++
-    return {
-      kind: "LicenseRef",
+    return RawLicenseRef.make({
       documentRef: Str.slice(DOCUMENT_REF_PREFIX.length)(value),
       ref: Str.slice(LICENSE_REF_PREFIX.length)(refToken.value)
-    }
+    })
   }
 
   function parseBareLicenseRef(value: string): RawSimpleLicense | undefined {
     if (!License.isLicenseRef(value)) return undefined
     pos++
-    return { kind: "LicenseRef", documentRef: undefined, ref: Str.slice(LICENSE_REF_PREFIX.length)(value) }
+    return RawLicenseRef.make({ documentRef: undefined, ref: Str.slice(LICENSE_REF_PREFIX.length)(value) })
   }
 
   function parseCatalogedLicense(value: string): RawSimpleLicense | undefined {
@@ -316,26 +379,26 @@ function parseOrUndefined(input: string): RawExpression | undefined {
     pos++
     const plus = peek()?.type === TOKEN_PLUS
     if (plus) pos++
-    return { kind: "License", id: value, plus }
+    return RawLicense.make({ id: value, plus })
   }
 
   function parseWithException(license: RawSimpleLicense): RawExpression | undefined {
     pos++
     const exceptionToken = peek()
     if (
-      exceptionToken === undefined ||
+      P.isUndefined(exceptionToken) ||
       exceptionToken.type !== TOKEN_ID ||
       !LicenseException.isKnownId(exceptionToken.value)
     ) {
       return undefined
     }
     pos++
-    return { kind: "With", license, exception: exceptionToken.value }
+    return RawWith.make({ license, exception: exceptionToken.value })
   }
 
   const node = parseOr(0)
   const trailingTokensLeft = pos !== tokens.length
-  if (node === undefined || trailingTokensLeft) return undefined
+  if (P.isUndefined(node) || trailingTokensLeft) return undefined
   return node
 }
 
@@ -358,21 +421,20 @@ function parseOrUndefined(input: string): RawExpression | undefined {
  * **Example** (Inspect operator precedence)
  *
  * ```ts
- * import { parse } from "./parser.ts"
  * import * as O from "effect/Option"
+ * import { parse, RawExpression } from "./parser.ts"
  *
  * const expression = O.getOrThrow(parse("MIT OR Apache-2.0 AND BSD-3-Clause"))
- * expression.kind // => "Or"
- * expression.kind === "Or" && expression.right.kind // => "And"
+ * RawExpression.guards.Or(expression) // => true
+ * RawExpression.guards.Or(expression) && RawExpression.guards.And(expression.right) // => true
  * ```
  *
  * **Example** (Reject malformed and deeply nested input)
  *
  * ```ts
- * import { MAX_NESTING_DEPTH, parse } from "./parser.ts"
  * import * as O from "effect/Option"
- *
  * import * as Str from "effect/String"
+ * import { MAX_NESTING_DEPTH, parse } from "./parser.ts"
  *
  * const nested = Str.repeat("(", MAX_NESTING_DEPTH) + "MIT" + Str.repeat(")", MAX_NESTING_DEPTH)
  * O.isNone(parse("MIT AND")) // => true

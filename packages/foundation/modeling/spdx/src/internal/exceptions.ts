@@ -6,8 +6,7 @@
 
 import * as HashSet from "effect/HashSet"
 
-// Ported from @effected/spdx src/internal/exceptions.ts (MIT).
-// Adapted from spdx-exceptions (https://github.com/kemitchell/spdx-exceptions.json, CC-BY-3.0), which republishes the SPDX workgroup's exceptions list (https://spdx.org/licenses/exceptions-index.html).
+// Republished from spdx-exceptions (https://github.com/kemitchell/spdx-exceptions.json, CC-BY-3.0) and the SPDX workgroup's exceptions list (https://spdx.org/licenses/exceptions-index.html).
 
 /**
  * Active SPDX exception identifiers in the vendored catalog. Deprecated identifiers are kept separately.

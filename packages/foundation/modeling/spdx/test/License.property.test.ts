@@ -15,39 +15,39 @@ describe("License property floor", () => {
   it.effect.prop(
     "License schema round-trips without decode failure",
     [Arbitrary.schema(License)],
-    Effect.fnUntraced(function* ([value]) {
-        const encoded = yield* S.encodeEffect(License)(value)
-        const decoded = yield* S.decodeEffect(License)(encoded)
-        assertTrue(S.toEquivalence(License)(decoded, value))
-        const value1 = yield* S.encodeEffect(License)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-        assert.strictEqual(decoded.toString(), value.id)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* License.encodeEffect(value)
+      const decoded = yield* License.decodeEffect(encoded)
+      assertTrue(License.equivalence(decoded, value))
+      const value1 = yield* License.encodeEffect(decoded)
+      assert.deepStrictEqual(value1, encoded)
+      assert.strictEqual(decoded.toString(), value.id)
+    }),
     runs
   )
 
   it.effect.prop(
     "InvalidSpdxExpressionError schema round-trips without decode failure",
     [Arbitrary.schema(InvalidSpdxExpressionError)],
-    Effect.fnUntraced(function* ([value]) {
-        const encoded = yield* S.encodeEffect(InvalidSpdxExpressionError)(value)
-        const decoded = yield* S.decodeEffect(InvalidSpdxExpressionError)(encoded)
-        assertTrue(S.toEquivalence(InvalidSpdxExpressionError)(decoded, value))
-        assert.strictEqual(decoded.message, `Invalid SPDX expression: "${value.input}"`)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* InvalidSpdxExpressionError.encodeEffect(value)
+      const decoded = yield* InvalidSpdxExpressionError.decodeEffect(encoded)
+      assertTrue(InvalidSpdxExpressionError.equivalence(decoded, value))
+      assert.strictEqual(decoded.message, `Invalid SPDX expression: "${value.input}"`)
+    }),
     runs
   )
 
   it.effect.prop(
     "catalog parsing and display are faithful and idempotent",
     [Arbitrary.schema(S.Literals([...ACTIVE_LICENSE_IDS, ...DEPRECATED_LICENSE_ID_LIST]))],
-    Effect.fnUntraced(function* ([id]) {
-        const value = yield* License.parse(id)
-        const reparsed = yield* License.parse(value.toString())
-        assertTrue(S.toEquivalence(License)(reparsed, value))
-        assert.strictEqual(reparsed.toString(), value.toString())
-        assertSuccess(License.parseResult(value.toString()), value)
-      }),
+    Effect.fnUntraced(function* ([id]): Effect.fn.Return<void, InvalidSpdxExpressionError> {
+      const value = yield* License.parse(id)
+      const reparsed = yield* License.parse(value.toString())
+      assertTrue(License.equivalence(reparsed, value))
+      assert.strictEqual(reparsed.toString(), value.toString())
+      assertSuccess(License.parseResult(value.toString()), value)
+    }),
     runs
   )
 })

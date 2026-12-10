@@ -5,13 +5,11 @@
  */
 
 import * as A from "effect/Array"
-import { constant } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-// Ported from @effected/spdx src/internal/licenseMeta.ts (MIT).
-// Adapted from the SPDX workgroup's license-list-data catalog (https://github.com/spdx/license-list-data, CC0-1.0), which republishes the SPDX License List (https://spdx.org/licenses/).
+// Republished from the SPDX workgroup's license-list-data catalog (https://github.com/spdx/license-list-data, CC0-1.0) and the SPDX License List (https://spdx.org/licenses/).
 
 /**
  * Bit set in a metadata entry's `flags` when the license is OSI-approved.
@@ -816,10 +814,12 @@ export const LICENSE_META_ROWS: readonly string[] = [
  * @category constants
  */
 export const LICENSE_META: HashMap.HashMap<string, LicenseMetaEntry> = HashMap.fromIterable(
-  A.map(LICENSE_META_ROWS, (row): readonly [string, LicenseMetaEntry] => {
-    const tab = O.getOrElse(Str.indexOf("\t")(row), constant(-1))
-    const last = O.getOrElse(Str.lastIndexOf("\t")(row), constant(-1))
-    const id = Str.slice(0, tab)(row)
-    return [id, [id, Str.slice(tab + 1, last)(row), Number(Str.slice(last + 1)(row))]]
-  })
+  A.filterMap(LICENSE_META_ROWS, (row): O.Option<readonly [string, LicenseMetaEntry]> =>
+    O.flatMap(Str.indexOf("\t")(row), (tab) =>
+      O.map(Str.lastIndexOf("\t")(row), (last): readonly [string, LicenseMetaEntry] => {
+        const id = Str.slice(0, tab)(row)
+        return [id, [id, Str.slice(tab + 1, last)(row), Number(Str.slice(last + 1)(row))]]
+      })
+    )
+  )
 )

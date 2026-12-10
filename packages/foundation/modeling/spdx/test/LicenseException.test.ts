@@ -9,33 +9,37 @@ import { LicenseException } from "@beep/spdx/LicenseException"
 
 import { typedFailurePreservingTraceAnnotations } from "./support/typedFailure.ts"
 
-
 describe("LicenseException", () => {
-  it.effect("makes a known exception id", Effect.fnUntraced(function* () {
+  it.effect(
+    "makes a known exception id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidSpdxExpressionError> {
       const e = yield* LicenseException.parse("Classpath-exception-2.0")
       assert.strictEqual(e.id, "Classpath-exception-2.0")
       assert.isFalse(e.deprecated)
     })
   )
-  it.effect("fails typed on an unknown exception", Effect.fnUntraced(function* () {
+  it.effect(
+    "fails typed on an unknown exception",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, LicenseException> {
       const exit = yield* Effect.exit(LicenseException.parse("Not-An-Exception"))
       const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
       assertExitFailure(
         exit,
-        typedFailurePreservingTraceAnnotations(InvalidSpdxExpressionError.make({ input: "Not-An-Exception" }), cause)
+        typedFailurePreservingTraceAnnotations(cause, InvalidSpdxExpressionError.make({ input: "Not-An-Exception" }))
       )
       const error = yield* Effect.flip(LicenseException.parse("Not-An-Exception"))
       assert.instanceOf(error, InvalidSpdxExpressionError, "the failure is the shared typed error, never a defect")
-      assert.strictEqual(error._tag, "InvalidSpdxExpressionError")
       assert.strictEqual(error.input, "Not-An-Exception")
     })
   )
-  it.effect("rejects a LicenseRef-shaped id (exceptions require catalog membership)", Effect.fnUntraced(function* () {
+  it.effect(
+    "rejects a LicenseRef-shaped id (exceptions require catalog membership)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* Effect.exit(LicenseException.parse("LicenseRef-Foo"))
       const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
       assertExitFailure(
         exit,
-        typedFailurePreservingTraceAnnotations(InvalidSpdxExpressionError.make({ input: "LicenseRef-Foo" }), cause)
+        typedFailurePreservingTraceAnnotations(cause, InvalidSpdxExpressionError.make({ input: "LicenseRef-Foo" }))
       )
     })
   )
@@ -67,6 +71,7 @@ describe("LicenseException", () => {
     const excErr = LicenseException.parseResult("Not-An-Exception")
     assertFailure(licErr, InvalidSpdxExpressionError.make({ input: "NOT-A-LICENSE" }))
     assertFailure(excErr, InvalidSpdxExpressionError.make({ input: "Not-An-Exception" }))
-    assert.strictEqual(licErr.failure._tag, excErr.failure._tag)
+    assert.instanceOf(licErr.failure, InvalidSpdxExpressionError)
+    assert.instanceOf(excErr.failure, InvalidSpdxExpressionError)
   })
 })

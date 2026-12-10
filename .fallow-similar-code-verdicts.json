@@ -17921,96 +17921,6 @@
       "rationale": "grewFindingFields describes a file, its growth flag and an explanation. placeAtCase describes a single source location. These schemas encode different law findings."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:353717f84053b45767320c12179908a16810aaa7c4a7ae5995d25bd13609caa9",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "AndNode.toString and OrNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:dd38c1046a90c54d947319d48cffac05f15108be3f565a86aecd31a531256b43",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "AndNode.toString and LicenseNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:bf96ada0bde2f274899405508b13dc069ba0fc9f63652e87e45646220c78534b",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "AndNode.toString and LicenseRefNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:d1ca49e3dab3f3422f06b7f797fd819cfe4ca97b2e9a831f90395b4a4e39f797",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "AndNode.toString and WithExceptionNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:85d68721cd7b79dec8e6a13f30a69e81aaba331340ac221329cfeec0e6a46f42",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "OrNode.toString and LicenseNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:99ea3395f8f24b35f6e2a8056a68676876135299a4865a2491aae5da02da8492",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "OrNode.toString and LicenseRefNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:f3027da5605342122ad9a0433038a73d65b9c135ef4af352372424343f0a8d5e",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "OrNode.toString and WithExceptionNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:1ef4ee91d2773f7fdb88e1cc4fcf7df01fca67e3d1e2e979df541aae28465b49",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "LicenseNode.toString and LicenseRefNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:57abe6f334e2097ece6f5a64040525c0bd780083311a06aa94867fd7331782a6",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "LicenseNode.toString and WithExceptionNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:ed31252515fe11a5f3cfd1979026d7033918c8112c99c37ad6650bae11743ce8",
-      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "LicenseRefNode.toString and WithExceptionNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:42d0a41071e65a3031ab16fc64aa4cc86aab342d3ee43a1fd51a1d144fd89888",
       "review_key": "similar-code:review:v1:d26ad4866e97e09d3668debf82a4635b0d0f04930d50c4327521c56b4b706e79",
       "candidate_worthy": true,
@@ -18063,6 +17973,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "scanToken handles punctuation and rejects invalid starts before delegating identifier scanning. scanMaximalIdStringAfterIdChar requires an accepted first character and consumes the remaining identifier."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9c679bd29e819ad880279e7209cf8fc378380194edfe4048d70fd8db6970b37b",
+      "review_key": "similar-code:review:v1:9954088e487effe7c66fcc9f350fcf2d2d1c74cdfa4f7ec03882581df756cfa6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SPDX roundTrips registers an it.effect.prop test suite over a schema, while JSONL roundTrip returns an Effect for one value; different contracts in two separate modeling packages."
     }
   ]
 }

@@ -29,6 +29,7 @@ import { $I } from "./internal/identity.ts"
  * {@link LicenseException.parseResult} (the synchronous `Result` primitive);
  * the inherited `make` remains the field-level struct constructor. Validation
  * failures reuse {@link InvalidSpdxExpressionError}, the package's single error.
+ * Catalog ids come from the [SPDX Exceptions List](https://spdx.org/licenses/exceptions-index.html).
  *
  * **Example** (Parse a license exception identifier)
  *
@@ -44,7 +45,6 @@ import { $I } from "./internal/identity.ts"
  * Effect.runSync(program) // => "Classpath-exception-2.0"
  * ```
  *
- * @see [SPDX Exceptions List](https://spdx.org/licenses/exceptions-index.html) for the catalog of SPDX license exceptions
  * @category models
  */
 export class LicenseException extends S.Class<LicenseException, { readonly brand: unique symbol }>(
@@ -93,6 +93,10 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
       "A validated SPDX license-exception identifier: an Effect `Schema.Class` whose `id` is a member of the SPDX exception list. The class doubles as its own schema."
   }
 ) {
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+
   /**
    * The full SPDX exception catalog keyed by identifier, holding resolved
    * {@link LicenseException} domain objects for every active and deprecated
@@ -168,8 +172,6 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * carries the `LicenseException.parse` tracing span — and for this one at
    * synchronous boundaries.
    *
-   * **Details**
-   *
    * - `id` — the exception identifier to validate
    *
    * Returns a `Result` succeeding with the resolved {@link LicenseException},
@@ -237,24 +239,39 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    *
    * Returns the constructed {@link LicenseException}
    *
-   * **Example** (Construct an identifier without catalog validation)
-   *
-   * ```ts
-   * import { LicenseException } from "@beep/spdx/LicenseException";
-   *
-   * LicenseException.of("unknown").id // => "unknown"
-   * ```
-   *
    * @category constructors
    */
   static readonly of: {
-    /** Data-first. Constructs the identifier with its deprecation flag. */
+    /**
+     * Data-first: constructs the exception identifier with its deprecation flag.
+     *
+     * **Example** (Construct an exception without catalog validation)
+     *
+     * ```ts
+     * import { LicenseException } from "@beep/spdx/LicenseException"
+     *
+     * LicenseException.of("unknown").id // => "unknown"
+     * LicenseException.of("Nokia-Qt-exception-1.1", true).deprecated // => true
+     * ```
+     */
     (id: string, deprecated?: boolean): LicenseException
-    /** Data-last. Sets the deprecation flag before receiving an identifier. */
+    /**
+     * Data-last: sets the deprecation flag before receiving an exception identifier.
+     *
+     * **Example** (Construct a deprecated exception in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { LicenseException } from "@beep/spdx/LicenseException"
+     *
+     * pipe("Nokia-Qt-exception-1.1", LicenseException.of(true)).deprecated // => true
+     * ```
+     */
     (deprecated?: boolean): (id: string) => LicenseException
   } = dual(
     (args) => P.isString(args[0]),
-    (id: string, deprecated = false): LicenseException => LicenseException.make({ id, deprecated })
+    (id: string, deprecated?: boolean): LicenseException =>
+      LicenseException.make({ id, deprecated: deprecated === true })
   )
 
   /**

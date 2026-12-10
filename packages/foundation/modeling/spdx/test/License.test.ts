@@ -9,57 +9,65 @@ import { InvalidSpdxExpressionError, License } from "@beep/spdx/License"
 
 import { typedFailurePreservingTraceAnnotations } from "./support/typedFailure.ts"
 
-
 describe("License", () => {
-  it.effect("makes a known license id", Effect.fnUntraced(function* () {
+  it.effect(
+    "makes a known license id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidSpdxExpressionError> {
       const mit = yield* License.parse("MIT")
       assert.strictEqual(mit.id, "MIT")
       assert.isFalse(mit.deprecated)
     })
   )
-  it.effect("marks a deprecated id", Effect.fnUntraced(function* () {
+  it.effect(
+    "marks a deprecated id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidSpdxExpressionError> {
       const gpl = yield* License.parse("GPL-3.0")
       assert.isTrue(gpl.deprecated)
     })
   )
-  it.effect("accepts a LicenseRef", Effect.fnUntraced(function* () {
+  it.effect(
+    "accepts a LicenseRef",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidSpdxExpressionError> {
       const ref = yield* License.parse("LicenseRef-MyProprietary")
       assert.strictEqual(ref.id, "LicenseRef-MyProprietary")
       assert.isFalse(ref.deprecated)
     })
   )
-  it.effect("accepts a DocumentRef-scoped LicenseRef", Effect.fnUntraced(function* () {
+  it.effect(
+    "accepts a DocumentRef-scoped LicenseRef",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, InvalidSpdxExpressionError> {
       const ref = yield* License.parse("DocumentRef-spdx-tool:LicenseRef-MyProprietary")
       assert.strictEqual(ref.id, "DocumentRef-spdx-tool:LicenseRef-MyProprietary")
       assert.isFalse(ref.deprecated)
     })
   )
-  it.effect("fails typed on an unknown id", Effect.fnUntraced(function* () {
+  it.effect(
+    "fails typed on an unknown id",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, License> {
       const exit = yield* Effect.exit(License.parse("NOT-A-LICENSE"))
       const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
       assertExitFailure(
         exit,
-        typedFailurePreservingTraceAnnotations(InvalidSpdxExpressionError.make({ input: "NOT-A-LICENSE" }), cause)
+        typedFailurePreservingTraceAnnotations(cause, InvalidSpdxExpressionError.make({ input: "NOT-A-LICENSE" }))
       )
       const error = yield* Effect.flip(License.parse("NOT-A-LICENSE"))
       assert.instanceOf(error, InvalidSpdxExpressionError, "the failure is the typed error, never a defect")
-      assert.strictEqual(error._tag, "InvalidSpdxExpressionError")
       assert.strictEqual(error.input, "NOT-A-LICENSE")
     })
   )
   it.effect(
     "rejects a malformed LicenseRef (a space is not an idstring character) as a typed failure, never a defect",
-    Effect.fnUntraced(function* () {
-        const exit = yield* Effect.exit(License.parse("LicenseRef-has spaces"))
-        const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
-        assertExitFailure(
-          exit,
-          typedFailurePreservingTraceAnnotations(
-            InvalidSpdxExpressionError.make({ input: "LicenseRef-has spaces" }),
-            cause
-          )
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const exit = yield* Effect.exit(License.parse("LicenseRef-has spaces"))
+      const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
+      assertExitFailure(
+        exit,
+        typedFailurePreservingTraceAnnotations(
+          cause,
+          InvalidSpdxExpressionError.make({ input: "LicenseRef-has spaces" })
         )
-      })
+      )
+    })
   )
   it("predicates read the catalog synchronously", () => {
     assert.isTrue(License.isKnownId("Apache-2.0"))

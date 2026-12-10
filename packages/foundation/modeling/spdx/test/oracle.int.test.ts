@@ -2,15 +2,13 @@ import { assert, describe, it } from "@effect/vitest"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import spdxParse from "spdx-expression-parse"
 
+import { UnknownValue } from "@beep/schema/Wire"
 import { isValidExpression } from "@beep/spdx/SpdxExpression"
 
 import { ACTIVE_LICENSE_IDS } from "../src/internal/licenseIds.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 const parseOracle = O.liftThrowable(spdxParse)
 const oracleAccepts = (source: string): boolean => O.isSome(parseOracle(source))
@@ -53,7 +51,7 @@ describe("differential oracle: @effected/spdx vs spdx-expression-parse", () => {
       assert.strictEqual(
         isValidExpression(s),
         oracleAccepts(s),
-        `expr ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(s), identity)}`
+        `expr ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(s), identity)}`
       )
     }
   })

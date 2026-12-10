@@ -27,7 +27,7 @@ import { LICENSE_META, META_FLAG_FSF_LIBRE, META_FLAG_OSI_APPROVED } from "./int
  * unknown identifier fail through it on the `E` channel — never as a defect.
  * {@link License.parse} and
  * `LicenseException.parse` raise it, and the recursive expression parser reuses
- * it for the whole grammar.
+ * it for the whole grammar (see [SPDX License Expressions](https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/)).
  *
  * **Example** (Inspect a typed validation error)
  *
@@ -38,7 +38,6 @@ import { LICENSE_META, META_FLAG_FSF_LIBRE, META_FLAG_OSI_APPROVED } from "./int
  * error.message // => "Invalid SPDX expression: \"unknown\""
  * ```
  *
- * @see [SPDX License Expressions](https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/) for the SPDX expression grammar
  * @category errors
  */
 export class InvalidSpdxExpressionError extends S.TaggedError<
@@ -67,6 +66,10 @@ export class InvalidSpdxExpressionError extends S.TaggedError<
       "Indicates that a string is not a valid SPDX expression fragment: an unrecognized license or exception identifier, or a malformed `LicenseRef-`/`DocumentRef-` reference."
   }
 ) {
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+
   /**
    * Formats the rejected input as the validation error's diagnostic message.
    *
@@ -123,7 +126,8 @@ const isLicenseRefId = S.is(LicenseRefId)
  *
  * Construction of a resolved identifier goes through {@link License.parse}
  * (Effect) or {@link License.parseResult} (the synchronous `Result` primitive);
- * the inherited `make` remains the field-level struct constructor.
+ * the inherited `make` remains the field-level struct constructor. Catalog ids
+ * come from the [SPDX License List](https://spdx.org/licenses/).
  *
  * **Example** (Parse a license identifier and inspect its deprecation flag)
  *
@@ -139,7 +143,6 @@ const isLicenseRefId = S.is(LicenseRefId)
  * Effect.runSync(program) // => ["MIT", false]
  * ```
  *
- * @see [SPDX License List](https://spdx.org/licenses/) for the catalog of SPDX license identifiers
  * @category models
  */
 export class License extends S.Class<License, { readonly brand: unique symbol }>($I.id("License"))(
@@ -189,6 +192,10 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
       "A validated SPDX license identifier: an Effect `Schema.Class` whose `id` is either a member of the SPDX License List or a well-formed `LicenseRef-`/`DocumentRef-` reference. The class doubles as its own schema — there is no `*Schema` suffix."
   }
 ) {
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+
   /**
    * The full SPDX license catalog keyed by identifier, holding resolved
    * {@link License} domain objects for every active and deprecated id. Built
@@ -284,8 +291,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * the `License.parse` tracing span — and for this one at synchronous
    * boundaries.
    *
-   * **Details**
-   *
    * - `id` — the license identifier to validate
    *
    * Returns a `Result` succeeding with the resolved {@link License}, or
@@ -352,24 +357,38 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    *
    * Returns the constructed {@link License}
    *
-   * **Example** (Construct an identifier without catalog validation)
-   *
-   * ```ts
-   * import { License } from "@beep/spdx/License";
-   *
-   * License.of("unknown").id // => "unknown"
-   * ```
-   *
    * @category constructors
    */
   static readonly of: {
-    /** Data-first. Constructs the identifier with its deprecation flag. */
+    /**
+     * Data-first: constructs the identifier with its deprecation flag.
+     *
+     * **Example** (Construct a license without catalog validation)
+     *
+     * ```ts
+     * import { License } from "@beep/spdx/License"
+     *
+     * License.of("unknown").id // => "unknown"
+     * License.of("GPL-3.0", true).deprecated // => true
+     * ```
+     */
     (id: string, deprecated?: boolean): License
-    /** Data-last. Sets the deprecation flag before receiving an identifier. */
+    /**
+     * Data-last: sets the deprecation flag before receiving an identifier.
+     *
+     * **Example** (Construct a deprecated license in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { License } from "@beep/spdx/License"
+     *
+     * pipe("GPL-3.0", License.of(true)).deprecated // => true
+     * ```
+     */
     (deprecated?: boolean): (id: string) => License
   } = dual(
     (args) => P.isString(args[0]),
-    (id: string, deprecated = false): License => License.make({ id, deprecated })
+    (id: string, deprecated?: boolean): License => License.make({ id, deprecated: deprecated === true })
   )
 
   /**
@@ -418,7 +437,10 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * @category getters
    */
   get name(): O.Option<string> {
-    return LICENSE_META.pipe(HashMap.get(this.id), O.map((meta) => meta[1]))
+    return LICENSE_META.pipe(
+      HashMap.get(this.id),
+      O.map((meta) => meta[1])
+    )
   }
 
   /**
@@ -438,7 +460,10 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * @category getters
    */
   get osiApproved(): boolean {
-    return LICENSE_META.pipe(HashMap.get(this.id), O.exists((meta) => (meta[2] & META_FLAG_OSI_APPROVED) !== 0))
+    return LICENSE_META.pipe(
+      HashMap.get(this.id),
+      O.exists((meta) => (meta[2] & META_FLAG_OSI_APPROVED) !== 0)
+    )
   }
 
   /**
@@ -465,7 +490,10 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * @category getters
    */
   get fsfLibre(): boolean {
-    return LICENSE_META.pipe(HashMap.get(this.id), O.exists((meta) => (meta[2] & META_FLAG_FSF_LIBRE) !== 0))
+    return LICENSE_META.pipe(
+      HashMap.get(this.id),
+      O.exists((meta) => (meta[2] & META_FLAG_FSF_LIBRE) !== 0)
+    )
   }
 
   /**
