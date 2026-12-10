@@ -298,11 +298,12 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
         const scanned = scan(text, activeDialect)
         if (!scanned.ok) {
           const { reason, line, key } = scanned.failure
-          return Result.fail(
-            O.match(O.fromUndefinedOr(key), {
+          return O.fromUndefinedOr(key).pipe(
+            O.match({
               onNone: () => SectionParseError.make({ reason, line }),
               onSome: (sectionKey) => SectionParseError.make({ reason, line, key: sectionKey })
-            })
+            }),
+            Result.fail
           )
         }
         return Result.succeed(

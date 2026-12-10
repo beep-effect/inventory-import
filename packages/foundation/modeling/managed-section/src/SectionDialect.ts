@@ -691,35 +691,28 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    *
    * @category formatting
    */
-  get render(): {
-    (section: Section, eol?: Eol): Result.Result<string, SectionRenderError>
-    (eol?: Eol): (section: Section) => Result.Result<string, SectionRenderError>
-  } {
-    return dual(
-      (args) => P.isObject(args[0]),
-      (section: Section, eol?: Eol): Result.Result<string, SectionRenderError> => {
-        const preflight = this.validateForRender(section)
-        if (O.isSome(preflight)) {
-          return Result.fail(preflight.value)
-        }
-        const normalized = Str.replace(/\r\n/g, "\n")(section.content)
-        const formatWithEol = (lineEnding: Eol): Result.Result<string, SectionRenderError> => {
-          if (lineEnding === "\n" && Str.endsWith("\r")(normalized)) {
-            return Result.fail(SectionRenderError.make({ reason: "TrailingCarriageReturn", key: section.key }))
-          }
-          const body = lineEnding === "\n" ? normalized : Str.replace(/\n/g, lineEnding)(normalized)
-          const begin = this.marker({ edge: "BEGIN", id: section.id, attributes: section.attributes })
-          if (!this.readsBack({ begin, section })) {
-            return Result.fail(SectionRenderError.make({ reason: "InvalidAttribute", key: section.key }))
-          }
-          return Result.succeed(`${begin}${lineEnding}${body}${lineEnding}${this.endMarker(section.id)}`)
-        }
-        return O.match(O.fromUndefinedOr(eol), {
-          onNone: () => formatWithEol("\n"),
-          onSome: formatWithEol
-        })
+  render(...args: readonly [section: Section, eol?: Eol]): Result.Result<string, SectionRenderError> {
+    const [section, eol] = args
+    const preflight = this.validateForRender(section)
+    if (O.isSome(preflight)) {
+      return Result.fail(preflight.value)
+    }
+    const normalized = Str.replace(/\r\n/g, "\n")(section.content)
+    const formatWithEol = (lineEnding: Eol): Result.Result<string, SectionRenderError> => {
+      if (lineEnding === "\n" && Str.endsWith("\r")(normalized)) {
+        return Result.fail(SectionRenderError.make({ reason: "TrailingCarriageReturn", key: section.key }))
       }
-    )
+      const body = lineEnding === "\n" ? normalized : Str.replace(/\n/g, lineEnding)(normalized)
+      const begin = this.marker({ edge: "BEGIN", id: section.id, attributes: section.attributes })
+      if (!this.readsBack({ begin, section })) {
+        return Result.fail(SectionRenderError.make({ reason: "InvalidAttribute", key: section.key }))
+      }
+      return Result.succeed(`${begin}${lineEnding}${body}${lineEnding}${this.endMarker(section.id)}`)
+    }
+    return O.match(O.fromUndefinedOr(eol), {
+      onNone: () => formatWithEol("\n"),
+      onSome: formatWithEol
+    })
   }
 
   /**

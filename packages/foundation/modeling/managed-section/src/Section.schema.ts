@@ -6,9 +6,7 @@
  */
 
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { CommentStyle } from "./CommentStyle.schema.ts"
@@ -127,21 +125,12 @@ export class SectionId extends S.Class<SectionId, { readonly brand: unique symbo
    *
    * @category constructors
    */
-  get section(): {
-    (content: string): Section
-    (content: string, attributes: Readonly<Record<string, string>>): Section
-    (attributes: Readonly<Record<string, string>>): (content: string) => Section
-  } {
-    const key = this.key
-    const commentStyle = this.commentStyle
-    return dual(
-      (args) => P.isString(args[0]),
-      (content: string, attributes?: Readonly<Record<string, string>>): Section =>
-        O.match(O.fromUndefinedOr(attributes), {
-          onNone: () => Section.make({ key, commentStyle, content }),
-          onSome: (attrs) => Section.make({ key, commentStyle, content, attributes: attrs })
-        })
-    )
+  section(...args: readonly [content: string, attributes?: Readonly<Record<string, string>>]): Section {
+    const [content, attributes] = args
+    return O.match(O.fromUndefinedOr(attributes), {
+      onNone: () => Section.make({ key: this.key, commentStyle: this.commentStyle, content }),
+      onSome: (attrs) => Section.make({ key: this.key, commentStyle: this.commentStyle, content, attributes: attrs })
+    })
   }
 }
 

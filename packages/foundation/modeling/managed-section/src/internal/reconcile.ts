@@ -216,10 +216,13 @@ const pushInto: {
   (map: BlocksByAnchorItemIndex, anchor: number, value: string): void
   (anchor: number, value: string): (map: BlocksByAnchorItemIndex) => void
 } = dual(3, (map: BlocksByAnchorItemIndex, anchor: number, value: string): void => {
-  const nextList = O.match(MutableHashMap.get(map, anchor), {
-    onNone: (): ReadonlyArray<string> => [value],
-    onSome: (list) => A.append(list, value)
-  })
+  const nextList = map.pipe(
+    MutableHashMap.get(anchor),
+    O.match({
+      onNone: (): ReadonlyArray<string> => [value],
+      onSome: (list) => A.append(list, value)
+    })
+  )
   MutableHashMap.set(map, anchor, nextList)
 })
 

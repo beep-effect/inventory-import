@@ -425,6 +425,7 @@ const closeOpenSection = (options: {
  * **Example** (Locate a section from generated marker lines)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { CommentStyle } from "@beep/managed-section/CommentStyle"
  * import { SectionId } from "@beep/managed-section/Section"
  * import { SectionDialect } from "@beep/managed-section/SectionDialect"
@@ -432,7 +433,7 @@ const closeOpenSection = (options: {
  *
  * const dialect = SectionDialect.default
  * const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
- * const text = [dialect.beginMarker(id), "echo hello", dialect.endMarker(id)].join("\n")
+ * const text = A.join([dialect.beginMarker(id), "echo hello", dialect.endMarker(id)], "\n")
  * const result = scan(text, dialect)
  * void result.ok
  * ```

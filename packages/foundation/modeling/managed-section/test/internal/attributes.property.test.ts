@@ -38,7 +38,7 @@ it.effect.prop(
       const parsed = O.getOrThrow(parseAttributeRun(text))
       assert.deepStrictEqual(parsed, expected)
       const formatted = stringify(parsed)
-      assert.strictEqual(stringify(O.getOrThrow(parseAttributeRun(formatted))), formatted)
+      assert.strictEqual(parseAttributeRun(formatted).pipe(O.getOrThrow, stringify), formatted)
       assert.deepStrictEqual(O.getOrThrow(parseAttributeRun(formatted)), parsed)
       assert.deepStrictEqual(R.toEntries(parsed), R.toEntries(expected))
     }),

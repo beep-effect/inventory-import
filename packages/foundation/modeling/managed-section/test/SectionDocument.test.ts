@@ -10,7 +10,6 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import { CommentStyle } from "@beep/managed-section/CommentStyle"
 import { SectionId } from "@beep/managed-section/Section"
