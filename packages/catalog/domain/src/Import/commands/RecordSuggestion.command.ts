@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 
 import * as Domain from "@alchemy.run/domain"
 
+import type { Actor } from "../../Actor/Actor.context.ts"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { $I } from "../../internal/identity.ts"
@@ -37,6 +38,13 @@ export class Command extends Domain.Command(
   $I.named("RecordSuggestion", { description: "Record that a suggestion was asked for; it changes no decision" })
 ) {}
 
+/** Refuses `NotPermitted` for a viewer, or for an agent whose `maxRole` is viewer, in one condition. */
+const requireEditor = Effect.fnUntraced(function* (actor: Actor): Effect.fn.Return<void, NotPermitted> {
+  if (actor.role === "viewer" || (O.isSome(actor.agent) && actor.agent.value.maxRole === "viewer")) {
+    return yield* NotPermitted.make({ required: "editor" })
+  }
+})
+
 /**
  * Records one `SuggestionRecorded` on an open import, refusing `NotPermitted` first for a viewer or for an agent whose
  * `maxRole` is viewer, in one condition, then `ImportNotFound` for an import never staged or another organization's,
@@ -48,9 +56,7 @@ export const decide = Effect.fn("Import.RecordSuggestion")(function* (
   s: ImportState.State
 ): Effect.fn.Return<ReadonlyArray<SuggestionRecorded.Event>, ImportNotFound | NotOpen | NotPermitted, CurrentActor> {
   const actor = yield* CurrentActor
-  if (actor.role === "viewer" || (O.isSome(actor.agent) && actor.agent.value.maxRole === "viewer")) {
-    return yield* NotPermitted.make({ required: "editor" })
-  }
+  yield* requireEditor(actor)
   if (ImportState.guards.Unstaged(s) || actor.organizationId !== s.organizationId) {
     return yield* ImportNotFound.make({ reason: NoImportThere })
   }

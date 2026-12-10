@@ -160,6 +160,22 @@ export type Refusal =
   | StillBeingTakenBack
 
 /**
+ * The confirm's counts against the open import: its outcomes add up to the file's rows, and what it creates puts no
+ * more items in force than the file has rows. Refuses `CountsDoNotAddUp` when either does not hold.
+ */
+const countsHold = Effect.fnUntraced(function* (act: {
+  readonly s: ImportState.Open
+  readonly cmd: Command
+}): Effect.fn.Return<void, CountsDoNotAddUp> {
+  const { s, cmd } = act
+  if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {
+    return yield* CountsDoNotAddUp.make({})
+  }
+  // No more is ever in force than the file has rows.
+  if (s.inForce + cmd.created > s.rows) return yield* CountsDoNotAddUp.make({})
+})
+
+/**
  * Confirms an open import whose sender has received every change and whose plan is the one shown, recording one
  * `ImportConfirmed` at the next change number.
  *
@@ -234,11 +250,7 @@ export const decide: {
     }
     if (cmd.planAt !== s.changes) return yield* PlanBehind.make({ last: s.changes })
     if (cmd.plan !== cmd.shown) return yield* NotWhatWasShown.make({})
-    if (cmd.created + cmd.updated + cmd.already + cmd.notImported !== s.rows) {
-      return yield* CountsDoNotAddUp.make({})
-    }
-    // No more is ever in force than the file has rows.
-    if (s.inForce + cmd.created > s.rows) return yield* CountsDoNotAddUp.make({})
+    yield* countsHold({ s, cmd })
     return [
       ImportConfirmed.Event.make({
         change: s.changes + 1,
