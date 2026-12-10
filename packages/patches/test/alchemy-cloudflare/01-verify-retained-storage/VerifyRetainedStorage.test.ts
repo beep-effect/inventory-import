@@ -192,7 +192,7 @@ type TopologyRead<A = ReadonlyArray<unknown>> = {
 
 type TopologyFixture = {
   readonly desired: ReadonlyArray<Workers.DurableObjectNamespaceWorkerBinding>
-  readonly retiringClasses: Workers.Worker["Binding"]["retiringClasses"]
+  readonly retiringBindings: ReadonlyArray<Workers.Worker["Binding"]>
   readonly stored: Workers.Worker["Attributes"]["durableObjectNamespaces"]
   readonly settings: TopologyRead
   readonly registry: TopologyRead
@@ -282,7 +282,7 @@ const foreignNamespace = {
 
 const ownedTopology = {
   desired: [ownedBinding],
-  retiringClasses: undefined,
+  retiringBindings: [],
   stored: worker.durableObjectNamespaces,
   settings: repeatedRead([ownedSettings]),
   registry: repeatedRead([sqliteNamespace]),
@@ -337,7 +337,7 @@ const acceptedTopologies = [
   {
     ...ownedTopology,
     description: "allows declared retiringClasses when none exist on the retained Worker",
-    retiringClasses: staleRetiringClasses,
+    retiringBindings: [{ retiringClasses: staleRetiringClasses }],
     storage: "sqlite",
     wireBindings: [ownedBindingPayload]
   }
@@ -429,7 +429,7 @@ const refusedTopologies = [
   {
     ...ownedTopology,
     description: "refuses declared retiringClasses when a retiring class is live on the retained Worker",
-    retiringClasses: liveRetiringClasses,
+    retiringBindings: [{ retiringClasses: liveRetiringClasses }],
     refusal:
       "A guarded Worker update requires an account-level script and cannot use staged rollouts or retire Durable Object classes."
   }
@@ -587,7 +587,7 @@ const refusedAcknowledgments = [
   {
     ...ownedTopology,
     description: "refuses a different Worker ID in the PUT response when stale retiringClasses are declared",
-    retiringClasses: staleRetiringClasses,
+    retiringBindings: [{ retiringClasses: staleRetiringClasses }],
     uploadTag: replacementWorkerId,
     refusal: "The guarded Worker upload succeeded, but Cloudflare returned a different immutable Worker ID."
   }
@@ -659,9 +659,7 @@ const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture)
       output: { ...worker, durableObjectNamespaces: fixture.stored },
       bindings: [
         ...A.map(fixture.desired, (binding) => ({ sid: binding.name, data: { bindings: [binding] } })),
-        ...(fixture.retiringClasses === undefined
-          ? []
-          : [{ sid: "retiring", data: { retiringClasses: fixture.retiringClasses } }])
+        ...A.map(fixture.retiringBindings, (data, index) => ({ sid: `retiring-${index}`, data }))
       ],
       session: noopSession,
       protected: true,
