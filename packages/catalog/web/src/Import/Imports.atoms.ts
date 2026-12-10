@@ -165,26 +165,38 @@ export const importMatching = catalogModel.predicted({
 })
 
 /**
+ * What a model read of one import waits for: the receipts it owes, and the place the import's status watch has shown
+ * on this page, when the page follows it. A read asked with it answers no older than what the page already shows.
+ *
+ * @category getters
+ */
+export const atLeastShown = (input: {
+  readonly id: ImportId
+  readonly get: Atom.AtomContext
+  readonly atLeast: ReadonlyArray<Commit>
+}): ReadonlyArray<Commit> => {
+  const { id, get, atLeast } = input
+  const shown = importMatching.shown(id)
+  const position = get.registry.getNodes().has(shown)
+    ? get.registry.get(shown).pipe(
+        AsyncResult.value,
+        O.flatMap((snapshot) => O.fromNullOr(snapshot.position))
+      )
+    : O.none()
+  return O.match(position, {
+    onNone: () => atLeast,
+    onSome: ({ stream, seq }) => [...atLeast, Commit.make({ stream, version: seq })]
+  })
+}
+
+/**
  * The review projected from the model, waiting for any match receipt from this page.
  *
  * @category constructors
  */
 export const importReviewOf = perKey((id: ImportId) =>
   catalogModel.queried(
-    (client, get, atLeast) => {
-      const shown = importMatching.shown(id)
-      const position = get.registry.getNodes().has(shown)
-        ? get.registry.get(shown).pipe(
-            AsyncResult.value,
-            O.flatMap((snapshot) => O.fromNullOr(snapshot.position))
-          )
-        : O.none()
-      const visible = O.match(position, {
-        onNone: () => atLeast,
-        onSome: ({ stream, seq }) => [...atLeast, Commit.make({ stream, version: seq })]
-      })
-      return client.ImportReview({ importId: id }, { atLeast: visible })
-    },
+    (client, get, atLeast) => client.ImportReview({ importId: id }, { atLeast: atLeastShown({ id, get, atLeast }) }),
     {
       reactivityKeys: catalogKeys.import(id),
       keep: "Page"
