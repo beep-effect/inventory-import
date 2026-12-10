@@ -125,7 +125,8 @@ layer(NodeServices.layer)("guard-sent HTTP evidence", (it) => {
             )
         ],
         ["PATCH /items/item-1", () => patchItem],
-        ["GET /redirect", () => Effect.succeed(HttpServerResponse.redirect("/landed"))],
+        // A read redirected to a host the target does not list is refused.
+        ["GET /redirect", () => Effect.succeed(HttpServerResponse.redirect("https://elsewhere.invalid/landed"))],
         ["POST /items", (request) => createItem(request).pipe(Effect.orDie)]
       ]
       const app = yield* originFor(

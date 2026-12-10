@@ -80,7 +80,7 @@ const verify = Effect.gen(function* () {
     what: "The session opened as Dana"
   }).pipe(Effect.flatMap((response) => decoded({ response, schema: Opened, what: "The session opened as Dana" })))
   yield* holds({
-    ok: opened.user.id === "usr_dana" && O.isSome(opened.session.impersonatedBy),
+    ok: opened.user.id === "usr_dana" && O.exists(opened.session.impersonatedBy, (by) => by === "usr_operator"),
     message: "The session opened as Dana does not name the operator who opened it."
   })
   const ended = yield* send({

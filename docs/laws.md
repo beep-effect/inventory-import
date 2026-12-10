@@ -17,7 +17,7 @@ The limit applies to each function, including individual tagged-union handlers. 
 introduces fails the same audit, and `bun run beep laws clones` (part of `bun run check` and of CI's laws) fails on any
 clone group `fallow dupes` finds in the repository: consolidate it, or, where a trace shows the copies must stay apart,
 give it a reasoned `duplicates.ignore` entry in `.fallowrc.jsonc`. The pull request's similar-code job fails on any
-candidate with no verdict in `.fallow/similar-code-verdicts.json` (`bun run beep ci similar-code`); a discovery fallow
+candidate with no verdict in `.fallow-similar-code-verdicts.json` (`bun run beep ci similar-code`); a discovery fallow
 left partial at its fixed run limits is reported as a warning. CRAP scores remain review findings. The
 [Fallow goal](../goals/fallow-burndown/SPEC.md) records the thresholds and exceptions.
 
@@ -416,6 +416,21 @@ copied tests included, with no override.
   that names a workspace the repository does not have, a profile rule that does not exist or names one, and an id two
   partitions share. A package added to the repository lands in the partition that takes every package the others
   leave. Its tests are `packages/tooling/tool/cli/test/CiPlan.test.ts`.
+- **Every program reaches its exit status through Effect** (`process-exits:check`, `bun run beep laws process-exits
+  [file…]`; explorations/ideal-architecture/decisions/2026-12-05-process-exits-scope.md and
+  2026-12-05-process-exits-teardown.md): no `process.exit` and no write to `process.exitCode`, in every first-party code
+  file git would commit, tests, fixtures and helpers included. The process is read through its bindings, scope by
+  scope: the global and `globalThis.process`, an import of `node:process` under any name, its `exit` imported or
+  destructured under any name, `require` and a late `import()`; a local object or parameter named `process` shadows
+  it. A read of the status, a child's own `exitCode`, `process.kill` and every string pass. An expected failure carries
+  its status on the typed failure (`[Runtime.errorExitCode]`, and `[Runtime.errorReported] = false` to say nothing)
+  and `runMain`'s default teardown applies it; a custom teardown is for a status that needs the whole `Exit`
+  ([no throw](standards/no-throw.md)). It leaves out the skill bundles an upstream owner holds under
+  `.agents/skills/`, named one by one (`upstreamSkillCode`), so a first-party script beside them is read, and the
+  kit's hashed files. No ledger. Its one exception is the guard runner's teardown
+  (`packages/tooling/tool/cli/src/commands/Guard/bin.main.ts`, one place;
+  explorations/ideal-architecture/decisions/2026-12-09-process-exits-guard-runner.md): its supervisor handles stop
+  signals itself, which `runMain`'s own handlers would pre-empt. Adding another is Benjamin's.
 - **Every runnable thing is a command, and the root keeps its closed list of names** (Benjamin, 2026-11-29 and 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
   `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line

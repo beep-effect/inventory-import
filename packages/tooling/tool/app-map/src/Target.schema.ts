@@ -299,6 +299,16 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
               description:
                 "Hosts and ports the person's sign-in may reach by redirect and read, and post to only under the target's SignIn rules, only before the landing check succeeds; never recorded"
             })
+          ),
+          // An outside identity provider (a person's own Google account, say) runs its own sign-in pages on its own
+          // hosts. They are not the target's: any request passes there while the person signs in, and none after.
+          identityHosts: text.pipe(
+            S.Array,
+            S.optionalKey,
+            S.annotateKey({
+              description:
+                "Hosts and ports of an outside identity provider, sent any request only while the person signs in and refused after the landing check; never the target's hosts and never recorded"
+            })
           )
         })
       ).pipe(S.annotateKey({ description: "Browser entry and signed-in landing check" })),
@@ -320,6 +330,16 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         S.annotateKey({
           description:
             "WebSocket paths on the target's hosts that are refused and logged without counting toward the session's stop"
+        })
+      ),
+      // An outside host the target's own pages keep calling (an error tracker, analytics): still refused and logged,
+      // never counted toward the stop, whatever the method.
+      quietHosts: text.pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({
+          description:
+            "Outside hosts and ports whose requests are refused and logged without counting toward the session's stop; never one of the target's own, record, sign-in or identity hosts"
         })
       ),
       // A live read over a socket: the read is named in the address's `read` parameter, and the socket carries only
@@ -409,6 +429,32 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
         {
           title: "Sign-in hosts unrecorded",
           description: "A sign-in host may not also be a record host."
+        }
+      ),
+      S.makeFilter(
+        (target: {
+          readonly hosts: ReadonlyArray<string>
+          readonly capture: {
+            readonly session?: {
+              readonly signInHosts?: ReadonlyArray<string>
+              readonly identityHosts?: ReadonlyArray<string>
+            }
+            readonly recordHosts?: ReadonlyArray<string>
+            readonly quietHosts?: ReadonlyArray<string>
+          }
+        }) => {
+          const { session, recordHosts = [], quietHosts = [] } = target.capture
+          const identityHosts = session?.identityHosts ?? []
+          const ownHosts = [...target.hosts, ...recordHosts, ...(session?.signInHosts ?? [])]
+          return (
+            !A.some([...identityHosts, ...quietHosts], (host) => A.contains(ownHosts, host)) &&
+            !A.some(quietHosts, (host) => A.contains(identityHosts, host))
+          )
+        },
+        {
+          title: "Identity and quiet hosts outside the target",
+          description:
+            "An identity host or a quiet host may not be one of the target's hosts, a record host or a sign-in host, and a quiet host may not be an identity host."
         }
       )
     ),
@@ -572,10 +618,12 @@ export declare namespace Target {
         readonly landingSurface: string
         readonly schemaFile?: string
         readonly signInHosts?: ReadonlyArray<string>
+        readonly identityHosts?: ReadonlyArray<string>
       }
       readonly recordHosts?: ReadonlyArray<string>
       readonly requestHeaders?: ReadonlyArray<string>
       readonly ignoredSockets?: ReadonlyArray<string>
+      readonly quietHosts?: ReadonlyArray<string>
       readonly readSockets?: ReadonlyArray<{ readonly path: string; readonly reads: ReadonlyArray<string> }>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>

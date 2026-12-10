@@ -109,13 +109,13 @@ describe("ci similar-code", () => {
     expect(printed(report)).toEqual([
       "out: similar-code WARN  a.json is a partial discovery: fallow stopped at limits it fixes, so other candidates may exist beyond them; what stopped it:",
       "out:   phase comparison partial (500): limit",
-      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow/similar-code-verdicts.json"
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow-similar-code-verdicts.json"
     ])
   })
 
   it("passes when a verdict matched every candidate", () => {
     expect(findings({ code: 0, stdout: reviewed("review-key"), stderr: "" })).toEqual([
-      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow/similar-code-verdicts.json"
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow-similar-code-verdicts.json"
     ])
   })
 
@@ -123,7 +123,7 @@ describe("ci similar-code", () => {
     const lines = findings({ code: 1, stdout: reviewed("unverified"), stderr: "1 candidate has no verdict" })
     expect(lines).toHaveLength(2)
     expect(lines[0]).toMatch(
-      /^err: similar-code FAIL {2}1 candidates have no verdict in \.fallow\/similar-code-verdicts\.json\. /
+      /^err: similar-code FAIL {2}1 candidates have no verdict in \.fallow-similar-code-verdicts\.json\. /
     )
     expect(lines[0]).toContain("--candidates similar.json")
     expect(lines[1]).toBe("err:   sc_0001  review_key scr_0001  0.912  src/a.ts:12 readRows  src/b.ts:40 loadRows")
@@ -147,7 +147,7 @@ describe("ci similar-code", () => {
       )
     )
     expect(together).toEqual([
-      "out: similar-code OK  each of the 2 candidates of 2 discoveries has a verdict in .fallow/similar-code-verdicts.json"
+      "out: similar-code OK  each of the 2 candidates of 2 discoveries has a verdict in .fallow-similar-code-verdicts.json"
     ])
     const open = joinedFindings([
       shard({ match: "candidate-id", file: "a.json" }),

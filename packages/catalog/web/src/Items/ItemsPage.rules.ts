@@ -76,20 +76,23 @@ export const itemBlank: {
    */
   (columnId: string, item: StoredItem): boolean
 } = dual(2, (columnId: string, item: StoredItem): boolean =>
-  O.exists(Field.decodeUnknownOption(columnId), (field) =>
-    Field.matchOrElse(
-      field,
-      {
-        reorderPoint: () => O.isNone(item.reorderPoint),
-        tags: () => A.isReadonlyArrayEmpty(item.tags),
-        firstReceivedOn: () => O.isNone(item.firstReceivedOn),
-        discontinuedOn: () => O.isNone(discontinuedOn(item.stocking)),
-        dimensions: () => O.isNone(item.dimensions),
-        vendors: () => A.isReadonlyArrayEmpty(item.vendors)
-      },
-      () => false
-    )
-  )
+  // The aisle label is the item's own, not a column of the file, so it is not a `Field`.
+  columnId === "aisleLabel"
+    ? O.isNone(item.aisleLabel)
+    : O.exists(Field.decodeUnknownOption(columnId), (field) =>
+        Field.matchOrElse(
+          field,
+          {
+            reorderPoint: () => O.isNone(item.reorderPoint),
+            tags: () => A.isReadonlyArrayEmpty(item.tags),
+            firstReceivedOn: () => O.isNone(item.firstReceivedOn),
+            discontinuedOn: () => O.isNone(discontinuedOn(item.stocking)),
+            dimensions: () => O.isNone(item.dimensions),
+            vendors: () => A.isReadonlyArrayEmpty(item.vendors)
+          },
+          () => false
+        )
+      )
 )
 
 /**

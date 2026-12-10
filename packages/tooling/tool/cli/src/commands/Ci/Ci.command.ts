@@ -20,6 +20,8 @@
  * - `ci similar-code <candidates>...` (fallow.yml, `similar-code-review`): complete similar-code discoveries, each of
  *   their candidates with a verdict.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
+ * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
+ *   its red jobs and the merges since the last green night.
  * - `ci pre-push` and `ci preflight`: the publication check of a push, in a lease folder on disk.
  * - `ci leftovers [--remove] [--legacy-in <folder>]…`: what the publication check left, and its removal.
  * - `ci census [--since <instant>] [--until <instant>] [--json]`: a census of `ci.yml`'s runs in a window, their wait
@@ -28,6 +30,8 @@
  *   request, and the time from a push to both required gates by class of change.
  * - `ci plan [--github] [--verify <partition>]... <base>`: the partitions a run allocates from the partition table, and
  *   the check an allocated job runs on the plan it was given.
+ * - `ci relevance [--since <instant>] [--until <instant>] [--json]`: for each merged pull request, the billed minutes
+ *   spent on jobs and tasks its change could not fail, by event and cause.
  *
  * @packageDocumentation
  */
@@ -43,12 +47,14 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
+import { LocalStage } from "../Check/CheckChanged.schema.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import { ciCensusCommand } from "./Census.command.ts"
 import { ciCensusPullsCommand } from "./CensusPulls.command.ts"
 import {
   ledgerBaseStep,
   maskDeployEmails,
+  nightRedStep,
   nightlyFailedStep,
   referenceStep,
   releaseHeadStep,
@@ -64,6 +70,7 @@ import { fallowTestsStep } from "./FallowTests.task.ts"
 import { ciNotHeldCommand } from "./Hold.command.ts"
 import { prePush, preflight } from "./PrePush.task.ts"
 import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
+import { ciRelevanceCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
 import { similarCodeStep, verdictsFile } from "./SimilarCode.task.ts"
 
@@ -292,6 +299,21 @@ export const ciNightlyFailedCommand = Command.make(
   })
 )
 
+/**
+ * `ci night-red`.
+ *
+ * @category programs
+ */
+export const ciNightRedCommand = Command.make("night-red", {}, () => nightRedStep()).pipe(
+  Command.withShortDescription(
+    "The nightly run of everything on main is red: comment on the open main-nightly issue, or open it"
+  ),
+  Command.withDescription(
+    "`ci.yml`, after a red nightly run of everything on main (`schedule`, or `workflow_dispatch` when asked for again): names the run's red jobs, read from GitHub (`GITHUB_RUN_ID`), and the pull requests merged since the last green night (the commit of `ci.yml`'s last passing `schedule` or `workflow_dispatch` run on main, and the merges after it in git's first-parent history, which needs the whole history checked out), and comments it on the open issue labelled `main-nightly`, or opens \"The nightly run of everything on main is red\" with it, through `gh` (`GH_TOKEN`). A red night is main red: the merge gate (`pr merge`) reads the same run and refuses until it is mended. The run's address is built from `GITHUB_SERVER_URL`, `GITHUB_REPOSITORY` and `GITHUB_RUN_ID`; one unset is a failure that names it."
+  ),
+  example({ does: "Names the red night's jobs and the merges since the last green night on the main-nightly issue" })
+)
+
 /** The hook's leases, over the host's process table: the commands that check a push or list its leftovers use them. */
 const leasesLive = PrePushLeases.layer.pipe(Layer.provide(ProcessTable.layer))
 
@@ -320,14 +342,20 @@ const ciPreflightCommand = Command.make(
   "preflight",
   {
     head: Argument.String("head").pipe(Argument.withDescription("The commit or ref to check")),
-    remote: Flag.String("remote").pipe(Flag.withDescription("Where to fetch main"), Flag.withDefault("origin"))
+    remote: Flag.String("remote").pipe(Flag.withDescription("Where to fetch main"), Flag.withDefault("origin")),
+    stage: Flag.Literals("stage", LocalStage.literals).pipe(
+      Flag.withDescription(
+        "reached: every step CI selects for the change, CI's heavy jobs' included; first: the plan's first stage alone, the laws, as the pre-push hook runs it"
+      ),
+      Flag.withDefault("reached")
+    )
   },
-  ({ head, remote }) => preflight({ ref: head, remote })
+  ({ head, remote, stage }) => preflight({ ref: head, remote, stage })
 ).pipe(
   Command.provide(leasesLive),
   Command.withShortDescription("Check a commit merged with freshly fetched main using the publication checks"),
   Command.withDescription(
-    "Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took."
+    "Run the offline checks CI selects for the change in a clone in its lease folder on disk, to diagnose a failed run; with `--stage first`, only the plan's first stage, the laws, which is what the pre-push hook runs. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took."
   ),
   example({ words: "HEAD", does: "Checks the checked-out commit against freshly fetched origin/main" })
 )
@@ -384,12 +412,14 @@ export const ciSteps = A.make(
   ciFallowTestsCommand,
   ciSimilarCodeCommand,
   ciNightlyFailedCommand,
+  ciNightRedCommand,
   ciPrePushCommand,
   ciPreflightCommand,
   ciLeftoversCommand,
   ciCensusCommand,
   ciCensusPullsCommand,
-  ciPlanCommand
+  ciPlanCommand,
+  ciRelevanceCommand
 )
 
 /**

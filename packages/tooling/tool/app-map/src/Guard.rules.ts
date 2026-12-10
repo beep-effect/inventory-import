@@ -28,7 +28,14 @@ import { $I } from "./internal/identity.ts"
  * @category models
  */
 export const Decision = S.TaggedUnion({
-  Pass: {},
+  Pass: {
+    unchecked: S.optionalKey(
+      S.String.pipe(
+        S.Array,
+        S.annotateKey({ description: "What the saved schema could not check in a read that passed on its shape alone" })
+      )
+    )
+  },
   Hold: { reason: S.String.pipe(S.annotateKey({ description: "Reason for holding or refusing the request" })) },
   Refuse: { reason: S.String.pipe(S.annotateKey({ description: "Reason for holding or refusing the request" })) },
   PersistedQueryNotFound: {}
@@ -62,18 +69,27 @@ const owns = ({ records, id }: { readonly records: RecordList; readonly id: unkn
   return O.isSome(last) && RecordList.entry.guards.Confirmed(last.value)
 }
 
-const valuesAt = ({
+// The values at a dotted path. Arrays on the way are entered item by item; one at the end is entered too, or kept whole
+// when `whole` asks for the value itself.
+const walkPath = ({
   value,
-  path
+  path,
+  whole
 }: {
   readonly value: unknown
   readonly path: ReadonlyArray<string>
+  readonly whole: boolean
 }): ReadonlyArray<unknown> => {
-  if (A.isArray(value)) return A.flatMap(value, (item) => valuesAt({ value: item, path }))
   const [key, ...rest] = path
+  if (A.isArray(value) && (key !== undefined || !whole))
+    return A.flatMap(value, (item) => walkPath({ value: item, path, whole }))
   if (key === undefined) return [value]
-  return P.isObject(value) && R.has(value, key) ? valuesAt({ value: value[key], path: rest }) : []
+  return P.isObject(value) && R.has(value, key) ? walkPath({ value: value[key], path: rest, whole }) : []
 }
+
+// Every scalar at a dotted path, an array at the end entered item by item.
+const valuesAt = (input: { readonly value: unknown; readonly path: ReadonlyArray<string> }): ReadonlyArray<unknown> =>
+  walkPath({ ...input, whole: false })
 
 const allowedShape = ({
   value,
@@ -90,7 +106,7 @@ const allowedShape = ({
       ? A.every(value, (item) => allowedShape({ value: item, path, fields }))
       : A.contains(fields, path)
   if (!P.isObject(value)) return A.contains(fields, path)
-  if (R.isEmptyRecord(value) && !A.contains(["", "body", "route"], path)) return A.contains(fields, path)
+  if (R.isEmptyRecord(value) && !A.contains(["", "body", "route", "query"], path)) return A.contains(fields, path)
   return A.every(
     R.toEntries(value),
     ([key, item]) =>
@@ -100,18 +116,8 @@ const allowedShape = ({
 }
 
 // The value itself at a dotted path, an array kept whole at the end; arrays on the way are entered item by item.
-const exactlyAt = ({
-  value,
-  path
-}: {
-  readonly value: unknown
-  readonly path: ReadonlyArray<string>
-}): ReadonlyArray<unknown> => {
-  const [key, ...rest] = path
-  if (key === undefined) return [value]
-  if (A.isArray(value)) return A.flatMap(value, (item) => exactlyAt({ value: item, path }))
-  return P.isObject(value) && R.has(value, key) ? exactlyAt({ value: value[key], path: rest }) : []
-}
+const exactlyAt = (input: { readonly value: unknown; readonly path: ReadonlyArray<string> }): ReadonlyArray<unknown> =>
+  walkPath({ ...input, whole: true })
 
 const isEmptyValue = (value: unknown): boolean =>
   A.isArray(value) ? !A.isArrayNonEmpty(value) : P.isObject(value) && R.isEmptyRecord(value)
@@ -275,6 +281,7 @@ export declare namespace Decision {
      */
     export interface Encoded {
       readonly _tag: "Pass"
+      readonly unchecked?: ReadonlyArray<string>
     }
   }
   /**

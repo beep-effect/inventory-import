@@ -17,7 +17,8 @@ import { holds, refusalOf, reviewer, send, signIn, trialOrigin } from "./TrialSi
 const protectedRoutes = ["sign-in/email", "sign-in/username", "email-otp/send-verification-otp", "sign-in/email-otp"]
 
 /** A password Have I Been Pwned has seen millions of times: only its hash's first five characters leave the Worker. */
-const breachedPassword = "1234567890"
+/** Twelve characters, the stage's minimum, so the length check passes and Have I Been Pwned decides: a breached one. */
+const breachedPassword = "password1234"
 
 const verify = Effect.gen(function* () {
   const origin = yield* trialOrigin

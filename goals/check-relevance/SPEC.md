@@ -20,7 +20,7 @@ billed minutes, and most of that waste is already held by [check-selection](../c
 
 1. **The waste has a number.** `bun run beep ci relevance` prints, for each merged pull request of a window, the
    billed minutes spent in jobs and tasks whose declared inputs the change did not touch, by event and by cause.
-   The planning job is not counted. A task listed by name as reading the whole tree counts as reached, and its
+   The planning job's minutes are billed and never count as irrelevant. A task listed by name as reading the whole tree counts as reached, and its
    minutes are printed in a column of their own.
 2. **Local runs are in it.** Each local check record holds the paths its change covered, and the report prints the
    local task time a change could not fail. No line is set for it yet.
@@ -102,3 +102,5 @@ Answered by Benjamin by dialog on 2026-12-09, in
 8. [A weekly report and an issue keep the line](../../explorations/check-selection/decisions/2026-12-09-a-weekly-report-and-an-issue-keep-the-line.md).
 9. [The documents line is judged at the median](../../explorations/check-selection/decisions/2026-12-09-the-documents-line-is-judged-at-the-median.md).
 10. [The SPEC matches](../../explorations/check-selection/decisions/2026-12-09-the-check-relevance-spec-matches.md).
+11. [A job's minutes are shared equally among the tasks running](../../explorations/check-selection/decisions/2026-12-09-a-jobs-minutes-are-shared-equally-among-the-tasks-running.md).
+12. [The planning job is billed and never irrelevant](../../explorations/check-selection/decisions/2026-12-09-the-planning-job-is-billed-and-never-irrelevant.md).

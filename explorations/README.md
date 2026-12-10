@@ -45,6 +45,7 @@ Each packet keeps its research and decisions. Graduated packets also record deci
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
 `decides:` field. For example, `decides: goals/forms#7` puts that decision in the forms goal's packet.
 
+- [An account pool for every machine](account-pool/README.md) (graduated): each Claude plan, Console credit pool and ChatGPT plan as its own signed-in T3 Code instance on every machine, with a spent thread moved to the next account. Its [goal](../goals/account-pool/SPEC.md) is being built.
 - [Turbo's remote cache for every agent, worktree and machine](turbo-remote-cache/README.md) (graduated): one enrollment per machine through the CLI and a write token per machine, so every worktree reads and writes the shared turbo cache. Its [goal](../goals/turbo-remote-cache/SPEC.md) follows the approved brief and is done; [turbo-cache-more-machines](../goals/turbo-cache-more-machines/SPEC.md) enrolled the two machines it deferred, and is done too.
 - [Worktree local development](worktree-local-dev/README.md) examines named local app URLs and private Docker services for concurrent agent worktrees.
 - [Architectural boundaries](architectural-boundaries/README.md) tests which import boundaries Oxlint can enforce against the repository's existing law.
@@ -149,6 +150,22 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   in CI. beep-effect's system read, this repository's runs measured, and sixteen decisions: on top of `ci-plan`, a
   nightly full run backs every skip, the laws run before the heavy jobs start, and a law runs when the change
   touches what it reads. Graduated to the goal `check-selection` (2026-12-05), not yet begun.
+
+- [verification-ladder](verification-ladder/README.md): which of the techniques that turn agent judgment into
+  deterministic checks this repository holds and which it lacks, rung by rung (shape, static analysis, tests,
+  formal methods, runtime, the feedback loop, agent judgment). Opened on 2026-12-08. One report, checked by
+  sceptics, and ten decisions; three trials named: a Quint model of what Verify leaves out, Bombadil on the
+  import's screens, and a generated verify skill.
+
+- [builder-runtime](builder-runtime/README.md) (graduated): what an app builder runs on (actors on `effect/cluster`
+  or Durable Objects, durable workflows, sandboxes, git, state machines, one screen kit drawn by two renderers),
+  read before any domain is designed. One report, checked by sceptics, a brief and thirteen decisions. Graduated to
+  the goal `workflow-table` (2026-12-09), not yet begun; its brief orders three more.
+
+- [ui-sdk-migration](ui-sdk-migration/README.md): every shadcn component moved to ui-sdk in one pull request. Three
+  reports (the web's documentation, strategies and articles; ui-sdk's API and a map of each component; a census of
+  this repository and its lane cut) and twelve decisions. Graduated to the goal `ui-sdk-migration` (2026-12-09), not
+  yet begun.
 
 An exploration that has graduated stays here, with its research and its decisions: the goals link to them, and
 nothing is deleted (Benjamin, 2026-11-29). `rg '^status:' explorations/*/README.md` lists where each stands.

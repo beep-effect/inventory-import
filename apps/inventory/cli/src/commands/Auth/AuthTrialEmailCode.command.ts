@@ -14,6 +14,7 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -38,7 +39,8 @@ const codeSubject = "Your Inventory sign-in code"
 const codeInText = /sign-in code is (\d{6})\./
 /** One more than the stage's five-minute code lifetime. */
 const pastLifetime = Duration.sum(Duration.minutes(5), Duration.seconds(15))
-const breachedPassword = "1234567890"
+/** Twelve characters, the stage's minimum, so the length check passes and Have I Been Pwned decides: a breached one. */
+const breachedPassword = "password1234"
 
 /** The code purposes Better Auth's email-code plugin sends. */
 // literal-case: Better Auth's email-code `type` values, spelled as its plugin sends them
@@ -52,21 +54,34 @@ type Inbox = {
   readonly mailbox: string
 }
 
+const unread = () => failed("Resend could not read the stage's sent mail with the read key (RESEND_READ_API_KEY).")
+
+/** The ids of the mail Resend lists now: a later lookup takes only a message that is not among them. */
+const listedIds = Resend.listEmails({ limit: 20 }).pipe(
+  Effect.mapBoth({
+    onFailure: unread,
+    onSuccess: ({ data }) => HashSet.fromIterable(A.map(data, (mail) => mail.id))
+  })
+)
+
 /**
- * The newest code mail to the mailbox sent at or after `since`, read through Resend: its list names the message,
- * `GET /emails/{id}` gives its text. Resend lists a sent message a few seconds after it accepts it.
+ * The newest code mail to the mailbox sent at or after `since` and not listed before the request, read through
+ * Resend: its list names the message, `GET /emails/{id}` gives its text. Every code mail has the same subject, so the
+ * ids listed before the request keep an earlier code from being taken for this one. Resend lists a sent message a
+ * few seconds after it accepts it.
  */
 const deliveredCode = Effect.fn("TrialEmailCode.deliveredCode")(function* (input: {
   readonly mailbox: string
   readonly since: DateTime.Utc
+  readonly before: HashSet.HashSet<string>
 }): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed, Resend.ResendOpContext> {
-  const unread = () => failed("Resend could not read the stage's sent mail with the read key (RESEND_READ_API_KEY).")
   const newest = Resend.listEmails({ limit: 20 }).pipe(
     Effect.mapError(unread),
     Effect.flatMap(({ data }) =>
       A.findFirst(
         data,
         (mail) =>
+          !HashSet.has(input.before, mail.id) &&
           A.contains(mail.to, input.mailbox) &&
           mail.subject === codeSubject &&
           O.exists(DateTime.make(mail.created_at), DateTime.isGreaterThanOrEqualTo(input.since))
@@ -92,6 +107,7 @@ const requested = Effect.fn("TrialEmailCode.requested")(function* (
   input: Inbox & { readonly type: Purpose }
 ): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed, HttpClient.HttpClient | Resend.ResendOpContext> {
   const since = yield* DateTime.now.pipe(Effect.map(DateTime.subtract({ seconds: 5 })))
+  const before = yield* listedIds
   yield* send({
     origin: input.origin,
     method: "POST",
@@ -101,7 +117,7 @@ const requested = Effect.fn("TrialEmailCode.requested")(function* (
     body: { email: input.mailbox, type: input.type },
     what: `A ${input.type} code request`
   })
-  return yield* deliveredCode({ mailbox: input.mailbox, since })
+  return yield* deliveredCode({ mailbox: input.mailbox, since, before })
 })
 
 /** Sign in with `code` and expect `status`; a refusal must carry `refusal`. */

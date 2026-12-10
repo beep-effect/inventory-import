@@ -18,7 +18,7 @@ import * as Workers from "@distilled.cloud/cloudflare/workers"
 import * as Neon from "@distilled.cloud/neon"
 import { CredentialsFromEnv as neonCredentials } from "@distilled.cloud/neon/Credentials"
 
-import { turnstileTestKeys } from "@inventory/access-host/IntegrationStage"
+import { integrationSiteWorker, turnstileTestKeys } from "@inventory/access-host/IntegrationStage"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -61,6 +61,10 @@ const recordedDeployment = Effect.gen(function* () {
   if (!matchesRemovalRecord(retained.identifiers, expected))
     return yield* CommandFailed.make({
       message: "Removal unverified: deployment identifiers differ from the live readback."
+    })
+  if (site !== integrationSiteWorker)
+    return yield* CommandFailed.make({
+      message: `The receipt must name the pinned site Worker ${integrationSiteWorker}.`
     })
   if (site === model || child === parent)
     return yield* CommandFailed.make({

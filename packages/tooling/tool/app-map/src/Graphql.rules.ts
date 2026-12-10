@@ -20,7 +20,21 @@ import type { RecordList } from "./Target.schema.ts"
 import { Target } from "./Target.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-const invalid = () => refuse("Invalid or unsupported GraphQL request")
+// Each GraphQL refusal names the check that failed, so the terminal line says what to look at.
+const refused = {
+  envelope: "A GraphQL request's envelope has a field or value the guard does not read",
+  noQuery: "A GraphQL request carries no query",
+  persistedHash: "A GraphQL query does not match its persisted hash",
+  parse: "A GraphQL query does not parse, or is longer than 4096 tokens",
+  schema: "A GraphQL query does not validate against the saved schema",
+  unsafe: "A GraphQL query asks for introspection or an unsupported directive",
+  operation: "A GraphQL request names no single operation of its document",
+  variables: "A GraphQL request's variables do not fit its operation",
+  subscription: "A GraphQL subscription is sent over a socket only",
+  batch: "A GraphQL batch is empty or longer than 64"
+} as const
+
+const invalid = (reason: (typeof refused)[keyof typeof refused]) => refuse(reason)
 
 /** Traverse coerced values with their input types, including lists and nested input objects. */
 const idsIn = ({
@@ -60,16 +74,57 @@ class GraphqlEnvelope extends S.Opaque<GraphqlEnvelope, { readonly brand: unique
     variables: S.JsonObject.pipe(S.NullOr, S.optionalKey),
     extensions: S.optionalKey(
       S.Struct({
-        persistedQuery: S.Struct({
-          version: S.Literal(1),
-          sha256Hash: S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
-        })
+        persistedQuery: S.optionalKey(
+          S.Struct({
+            version: S.Literal(1),
+            sha256Hash: S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
+          })
+        ),
+        // A client's own name and version, which a common client adds to every request; it names no operation.
+        clientLibrary: S.optionalKey(
+          S.Struct({
+            name: S.String.check(S.isMaxLength(200)),
+            version: S.String.check(S.isMaxLength(200))
+          })
+        )
       })
     )
   }).pipe($I.annotate("GraphqlEnvelope", { description: "Supported GraphQL request fields" }))
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(GraphqlEnvelope)
 }
+
+const isFields = S.is(S.Record(S.String, S.Unknown))
+const envelopeKeys = ["query", "operationName", "variables", "extensions"]
+
+// The first field of an envelope the guard does not read, by its key alone and never its value: an envelope key, or
+// an `extensions` key other than `persistedQuery` and `clientLibrary`.
+const unreadField = (envelope: unknown): O.Option<string> => {
+  if (A.isArray(envelope) || !isFields(envelope)) return O.none()
+  const top = A.findFirst(R.keys(envelope), (key) => !A.contains(envelopeKeys, key))
+  if (O.isSome(top)) return top
+  const { extensions } = envelope
+  if (A.isArray(extensions) || !isFields(extensions)) return O.none()
+  return A.findFirst(R.keys(extensions), (key) => !A.contains(["persistedQuery", "clientLibrary"], key)).pipe(
+    O.map((key) => "extensions." + key)
+  )
+}
+
+// An envelope the guard cannot read is refused, naming the first field it does not read when it can.
+const envelopeRefusal = (envelope: unknown): Decision =>
+  O.match(unreadField(envelope), {
+    onNone: () => invalid(refused.envelope),
+    onSome: (key) => refuse(refused.envelope + ": " + key)
+  })
+
+// A query sent beside a persisted hash must be the query that hash names.
+const matchesPersistedHash = ({
+  query,
+  persisted
+}: {
+  readonly query: string
+  readonly persisted: { readonly sha256Hash: string } | undefined
+}): boolean => persisted === undefined || bytesToHex(sha256(utf8ToBytes(query))) === persisted.sha256Hash
 
 const safeDocument = (doc: G.DocumentNode): boolean => {
   let safe = true
@@ -145,29 +200,43 @@ const judgeDocument = ({
   readonly vars: S.JsonObject
 }): Decision => {
   const doc = G.parse(query, { maxLexicalTokens: 4096 })
-  if (A.isReadonlyArrayNonEmpty(G.validate(ctx.schema, doc)) || !safeDocument(doc)) return invalid()
+  if (!safeDocument(doc)) return invalid(refused.unsafe)
   // getOperationAST requires exactly one operation when called without an operation name.
   const op = namedOperation({ doc, name })
-  if (op == null) return invalid()
+  if (op == null) return invalid(refused.operation)
+  const errors = G.validate(ctx.schema, doc)
+  // A read may ask for fields a saved public schema lacks, which the app's own session serves: it passes on its shape
+  // and says what was not checked. A write, and a subscription, are checked against the schema in full.
+  if (A.isReadonlyArrayNonEmpty(errors))
+    return op.operation === "query"
+      ? Decision.cases.Pass.make({ unchecked: A.map(A.take(errors, 3), (error) => error.message) })
+      : invalid(refused.schema)
   const { variableValues } = G.getVariableValues(ctx.schema, op.variableDefinitions ?? [], vars)
-  if (variableValues === undefined) return invalid()
+  if (variableValues === undefined) return invalid(refused.variables)
   return decideOperation({ ctx, op, variables: variableValues })
 }
 
 const decideOperation = (input: Parameters<typeof mutation>[0]): Decision => {
   if (input.op.operation === "mutation") return mutation(input)
-  if (input.op.operation === "subscription" && !input.ctx.socket) return invalid()
+  if (input.op.operation === "subscription" && !input.ctx.socket) return invalid(refused.subscription)
   return pass
 }
 
 const inspect = ({ ctx, envelope }: { readonly ctx: Context; readonly envelope: unknown }): Decision => {
   const decoded = GraphqlEnvelope.decodeUnknownOption(envelope, { onExcessProperty: "error" })
-  if (O.isNone(decoded)) return invalid()
+  if (O.isNone(decoded)) return envelopeRefusal(envelope)
   const { query, operationName, variables, extensions } = decoded.value
-  if (query === undefined) return extensions === undefined ? invalid() : Decision.cases.PersistedQueryNotFound.make({})
-  if (extensions !== undefined && bytesToHex(sha256(utf8ToBytes(query))) !== extensions.persistedQuery.sha256Hash)
-    return invalid()
+  const persisted = extensions?.persistedQuery
+  if (query === undefined)
+    return persisted === undefined ? invalid(refused.noQuery) : Decision.cases.PersistedQueryNotFound.make({})
+  if (!matchesPersistedHash({ query, persisted })) return invalid(refused.persistedHash)
   return judgeDocument({ ctx, query, name: operationName, vars: variables ?? {} })
+}
+
+// Every member passed: what the saved schema could not check in any of them is said once, at most three messages.
+const passed = (decisions: ReadonlyArray<Decision>): Decision => {
+  const unchecked = A.flatMap(decisions, (d) => (Decision.guards.Pass(d) ? (d.unchecked ?? []) : []))
+  return A.isReadonlyArrayNonEmpty(unchecked) ? Decision.cases.Pass.make({ unchecked: A.take(unchecked, 3) }) : pass
 }
 
 /**
@@ -179,14 +248,14 @@ export const judgeGraphql = ({ ctx, envelope }: { readonly ctx: Context; readonl
   Result.getOrElse(
     Result.try(() => {
       const batch = A.isArray(envelope) ? envelope : [envelope]
-      if (A.isReadonlyArrayEmpty(batch) || batch.length > 64) return invalid()
+      if (A.isReadonlyArrayEmpty(batch) || batch.length > 64) return invalid(refused.batch)
       const decisions = A.map(batch, (item) => inspect({ ctx, envelope: item }))
       return O.getOrElse(A.findFirst(decisions, Decision.guards.Refuse), () =>
         O.getOrElse(
           A.findFirst(decisions, (d) => !Decision.guards.Pass(d)),
-          () => pass
+          () => passed(decisions)
         )
       )
     }),
-    invalid
+    () => invalid(refused.parse)
   )

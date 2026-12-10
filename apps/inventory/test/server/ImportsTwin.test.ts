@@ -195,7 +195,8 @@ layer(inMemoryHandlers({ member: marcus, ai: OpenRouterTest.off("NoKey", ModelId
           O.some([
             { kind: "Nobody" },
             OutcomeReason.cases.RowReasons.make({
-              reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })]
+              reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })],
+              unsettled: O.some("Decision")
             })
           ])
         )
