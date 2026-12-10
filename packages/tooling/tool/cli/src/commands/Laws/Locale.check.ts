@@ -35,6 +35,7 @@ const readerTextLeftOut = [
   "packages/foundation/modeling/iri/",
   "packages/foundation/modeling/jsonc/",
   "packages/foundation/modeling/npm-spec/",
+  "packages/foundation/modeling/package-json/",
   "packages/foundation/modeling/jsonl/",
   "packages/foundation/modeling/toml/",
   "packages/foundation/modeling/glob/",

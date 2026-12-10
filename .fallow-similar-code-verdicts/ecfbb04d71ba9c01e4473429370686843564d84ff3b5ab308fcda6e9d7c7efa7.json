@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ecfbb04d71ba9c01e4473429370686843564d84ff3b5ab308fcda6e9d7c7efa7",
+  "review_key": "similar-code:review:v1:2bf6d017923186fba516d54a6ba65bc4fb4d1858be1fa7130d937332a20e39fa",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local fieldValueStatics attaches minimal value-schema statics (is + Effect codecs + equivalence) versus @beep/schema codecStatics's broader codec surface."
+}

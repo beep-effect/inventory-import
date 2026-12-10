@@ -66,6 +66,7 @@ import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import {
   ModelsInMemory,
   SeededAccounts,
+  SignedOutAuth,
   TestDatabase,
   logMark,
   noNetwork,
@@ -425,6 +426,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(Result.isFailure(blocked) && NotSignedIn.is(blocked.failure)).toBe(true)
       const authority = yield* AccessAdaptersD1.pipe(
         Layer.provide(shared.database),
+        Layer.provide(SignedOutAuth),
         Layer.merge(SecureRandom.layerWebCrypto),
         Layer.build
       )

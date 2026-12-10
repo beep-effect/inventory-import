@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09b884ca12759581b3626d823e2acdbdff94b88f5432584d2f5bbd5ba15e17ae",
+  "review_key": "similar-code:review:v1:130265b417bd4536f98e7bfc8bc8e066796889ab9e31677ad17b34b8b0b31637",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Separate git remote URL converters handling SCP-style git@host:path syntax versus scheme-prefixed git+https:// or ssh:// URLs."
+}

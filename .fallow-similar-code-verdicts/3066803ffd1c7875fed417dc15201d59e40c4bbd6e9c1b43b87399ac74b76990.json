@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3066803ffd1c7875fed417dc15201d59e40c4bbd6e9c1b43b87399ac74b76990",
+  "review_key": "similar-code:review:v1:4d30c5b8820579ea43872a9f6d95b1d9c12b505c8269fed60b7f8a474949d6ed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package.getDependencies reads this.dependencies with DependencyKind.Prod while Package.getDevDependencies reads this.devDependencies with DependencyKind.Dev; distinct domain section accessors."
+}
