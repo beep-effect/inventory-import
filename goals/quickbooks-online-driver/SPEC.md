@@ -2,7 +2,7 @@
 type: Goal
 title: QuickBooks Online Accounting API driver
 description: Give Effect callers a typed operation for every documented QuickBooks Online Accounting API operation and the OAuth lifecycle that authorizes it.
-status: active
+status: done
 from: explorations/erp-ontology
 ---
 
@@ -75,12 +75,12 @@ except for synthetic fixture data. Exercise live calls against the sandbox.
 
 ## Acceptance
 
-- [ ] The provider's CLI coverage check reconciles every inventory row to a public operation and wire test, fails on a missing or duplicate operation, and a second generation from the pinned inputs leaves a clean diff.
-- [ ] Package tests compile a consumer using public exports and injected Layers. Wire tests cover each operation's method, path, query, body, envelope and faults, including streamed bytes, partial batch failures, and query pagination that terminates on a short or empty page.
-- [ ] OAuth tests cover consent, denial, state mismatch and replay, code exchange, expiry, concurrent refresh with rotation, revoke and reconnect. A two-tenant, two-environment test proves connection isolation. A captured synthetic trace and typed errors contain no seeded credential values.
-- [ ] Transport tests with a test clock prove bounded retries under throttling, interruption during pagination, stale SyncToken handling, and a lost write response that cannot cause a duplicate posting.
-- [ ] A repeatable opt-in sandbox command completes authorization, reads CompanyInfo, writes and reads back a uniquely named test entity, queries it, refreshes and reads again, then disconnects the test connection. Record date, operations and outcomes in goal history with sensitive fields omitted.
-- [ ] `bun run check` passes, implementation pull requests land, and the closing packet records the tested minor version, operation count and sandbox evidence.
+- [x] The provider's CLI coverage check reconciles every inventory row to a public operation and wire test, fails on a missing or duplicate operation, and a second generation from the pinned inputs leaves a clean diff.
+- [x] Package tests compile a consumer using public exports and injected Layers. Wire tests cover each operation's method, path, query, body, envelope and faults, including streamed bytes, partial batch failures, and query pagination that terminates on a short or empty page.
+- [x] OAuth tests cover consent, denial, state mismatch and replay, code exchange, expiry, concurrent refresh with rotation, revoke and reconnect. A two-tenant, two-environment test proves connection isolation. A captured synthetic trace and typed errors contain no seeded credential values.
+- [x] Transport tests with a test clock prove bounded retries under throttling, interruption during pagination, stale SyncToken handling, and a lost write response that cannot cause a duplicate posting.
+- [x] A repeatable opt-in sandbox command completes authorization, reads CompanyInfo, writes and reads back a uniquely named test entity, queries it, refreshes and reads again, then disconnects the test connection. Record date, operations and outcomes in goal history with sensitive fields omitted.
+- [x] `bun run check` passes, implementation pull requests land, and the closing packet records the tested minor version, operation count and sandbox evidence.
 
 ## Decisions
 
