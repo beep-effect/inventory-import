@@ -30,16 +30,22 @@ import {
 import { packingCeiling, partitions } from "../Check/CiPartitions.data.ts"
 import {
   allocatedFor,
+  firstStage,
   jobsFor,
+  lawPartFlags,
   leftOut,
+  markLabelDiff,
   matrixFor,
   planBase,
   planFor,
   planLines,
+  planMarks,
+  planSummaryMarkdown,
   skippedFor,
   startedFor
 } from "../Check/CiPlan.rules.ts"
 import { RunnerLine } from "./Ci.schema.ts"
+import { CiGitHub, IssueRef, LabelChange, LabelRemoval } from "./CiGitHub.service.ts"
 import { Runner } from "./Runner.service.ts"
 
 /** The run's event, `GITHUB_EVENT_NAME`; a workstation, which names none, plans as a pull request does. */
@@ -58,6 +64,9 @@ const unwritten = (cause: S.SchemaError) =>
 
 /** The main a merge group was built on, `GROUP_BASE`: empty on any other event. */
 const groupBase = Config.String("GROUP_BASE").pipe(Config.withDefault(""))
+
+/** The repository name (`<owner>/<name>`), `GITHUB_REPOSITORY`, when running in GitHub Actions. */
+const githubRepository = Config.String("GITHUB_REPOSITORY").pipe(Config.withDefault(""))
 
 /**
  * The change a run's plan reads, once: a pull request's against the base given, and a merge group's whole change; a
@@ -107,6 +116,8 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effe
   const started = yield* StartedJob.Collection.FromJson.encodeEffect(startedFor({ plan, table: partitions })).pipe(
     Effect.mapError(unwritten)
   )
+  const rootLawParts = lawPartFlags(firstStage({ plan, table: partitions, shard: "Root" }))
+  const docsLawParts = lawPartFlags(firstStage({ plan, table: partitions, shard: "Documentation" }))
   const whole = yield* CiPlan.FromJson.encodeEffect(plan).pipe(Effect.mapError(unwritten))
   yield* runner.output([
     RunnerLine.cases.Plain.make({ name: "jobs", value: jobs }),
@@ -122,8 +133,44 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effe
       name: "proofs_skipped",
       value: skippedFor({ plan, table: partitions, required: "Proofs" })
     }),
+    RunnerLine.cases.Plain.make({ name: "root_law_parts", value: rootLawParts }),
+    RunnerLine.cases.Plain.make({ name: "docs_law_parts", value: docsLawParts }),
     RunnerLine.cases.Plain.make({ name: "plan", value: whole })
   ])
+  yield* runner.summary(planSummaryMarkdown({ plan, table: partitions }))
+})
+
+/**
+ * Mirrors the plan's computed marks (`lane:*`, `skipped:*`) as GitHub labels on a pull request. Advisory only: a
+ * failure to read or write labels warns and never fails the run.
+ */
+const syncMarks = Effect.fn("Ci.plan.marks")(function* (input: {
+  readonly plan: CiPlan
+  readonly pr: number
+}): Effect.fn.Return<void, never, CiGitHub> {
+  const work = Effect.gen(function* () {
+    const repository = yield* githubRepository.pipe(Effect.mapError(unreadSetting))
+    if (Str.isEmpty(repository)) return
+    const github = yield* CiGitHub
+    const pull = IssueRef.make({ repository, number: input.pr })
+    const current = yield* github.pullRequestLabels(pull)
+    const desired = planMarks({ plan: input.plan, table: partitions })
+    const diff = markLabelDiff({
+      current: A.map(current.labels, (label) => label.name),
+      desired
+    })
+    if (A.isReadonlyArrayNonEmpty(diff.toAdd)) {
+      yield* github.addLabels(LabelChange.make({ repository, number: input.pr, labels: diff.toAdd }))
+    }
+    yield* Effect.forEach(
+      diff.toRemove,
+      (label) => github.removeLabel(LabelRemoval.make({ repository, number: input.pr, label })),
+      { concurrency: 1, discard: true }
+    )
+  })
+  yield* work.pipe(
+    Effect.catch((error) => Console.warn(`ci plan: could not mirror marks on #${input.pr}: ${error.message}`))
+  )
 })
 
 /** The gaps the plan a job was given has for one of its partitions, each printed with its sentence. */
@@ -179,7 +226,8 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
   readonly base: string
   readonly github: boolean
   readonly verify: ReadonlyArray<PartitionId>
-}): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
+  readonly pr: O.Option<number>
+}): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner | CiGitHub> {
   const event = yield* eventOfRun.pipe(Effect.mapError(unreadSetting))
   const change = yield* changeOf({ event, base: planBase({ event, given: options.base }) })
   const plan = planFor({ event, change, table: partitions })
@@ -187,7 +235,12 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
     concurrency: 1,
     discard: true
   })
-  if (options.github) yield* writeOutputs(plan)
+  if (options.github) {
+    yield* writeOutputs(plan)
+    if (event === "pull_request" && O.isSome(options.pr)) {
+      yield* syncMarks({ plan, pr: options.pr.value })
+    }
+  }
   if (A.isReadonlyArrayNonEmpty(options.verify))
     yield* verifyPlan({ derived: plan, partitions: options.verify, change })
 })

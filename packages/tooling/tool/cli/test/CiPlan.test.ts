@@ -30,16 +30,21 @@ import { packingCeiling, partitions } from "../src/commands/Check/CiPartitions.d
 import {
   MAIN_BASE,
   firstStage,
+  isPlanMarkLabel,
   jobOf,
   jobsFor,
+  lawPartFlags,
   lawsHeldBy,
   leftOut,
+  markLabelDiff,
   matrixFor,
   packByWeight,
   packageFilters,
   planBase,
   planFor,
   planLines,
+  planMarks,
+  planSummaryMarkdown,
   skippedFor,
   startedFor,
   startedOf
@@ -514,12 +519,21 @@ describe("the jobs of the workflow", () => {
     )
   })
 
-  it("gives a documents-only pull request's work to `laws` alone and says what it left out of each required name", () => {
+  it("runs a documents-only pull request's laws in `plan` (no matrix jobs) and says what it left out of each required name", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["docs/ci.md"]), table: partitions })
-    expect(jobsFor({ plan, table: partitions })).toEqual(["laws"])
+    expect(jobsFor({ plan, table: partitions })).toEqual([])
     expect(rowsOf({ plan: plan, job: "parts" })).toEqual([])
     expect(skippedFor({ plan, table: partitions, required: "Proofs" })).toContain("The model's proofs (documents only")
     expect(skippedFor({ plan: all, table: partitions, required: "Check" })).toBe("nothing")
+  })
+
+  it("leaves the separate `laws` matrix job out on a code pull request because `plan` runs the first-stage laws", () => {
+    const plan = planFor({
+      event: "pull_request",
+      change: changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
+      table: partitions
+    })
+    expect(jobsFor({ plan, table: partitions })).toEqual(["parts"])
   })
 
   it("gives a merge group work in every job", () => {
@@ -584,5 +598,62 @@ describe("packing by weight", () => {
     expect(A.map(together, (bin) => bin.weight)).toEqual([595])
     const apart = packByWeight({ partitions: short, ceiling: 480 })
     expect(A.map(apart, (bin) => bin.partitions)).toEqual([["web"], ["two-reviewers"]])
+  })
+})
+
+describe("pull request marks and summary from the plan", () => {
+  it("formats first-stage law partition ids as --part flags", () => {
+    expect(lawPartFlags(["laws-ledgers", "laws-root"])).toBe("--part laws-ledgers --part laws-root")
+    expect(lawPartFlags([])).toBe("")
+  })
+
+  it("computes lane:documents and every skipped:* mark for a documents-only pull request", () => {
+    const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
+    expect(planMarks({ plan, table: partitions })).toEqual([
+      "lane:documents",
+      "skipped:parts",
+      "skipped:model",
+      "skipped:reason",
+      "skipped:preview",
+      "skipped:fallow"
+    ])
+  })
+
+  it("computes lane:selected and only the unallocated skipped:* groups for a scoped code pull request", () => {
+    const plan = planFor({
+      event: "pull_request",
+      change: changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
+      table: partitions
+    })
+    expect(planMarks({ plan, table: partitions })).toEqual([
+      "lane:selected",
+      "skipped:model",
+      "skipped:reason",
+      "skipped:preview"
+    ])
+  })
+
+  it("diffs managed marks without touching human workflow labels", () => {
+    expect(isPlanMarkLabel("lane:documents")).toBe(true)
+    expect(isPlanMarkLabel("skipped:model")).toBe(true)
+    expect(isPlanMarkLabel("hold")).toBe(false)
+    expect(
+      markLabelDiff({
+        current: ["hold", "lane:documents", "skipped:parts", "skipped:model"],
+        desired: ["lane:selected", "skipped:model", "skipped:preview"]
+      })
+    ).toEqual({
+      toAdd: ["lane:selected", "skipped:preview"],
+      toRemove: ["lane:documents", "skipped:parts"]
+    })
+  })
+
+  it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
+    const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
+    const markdown = planSummaryMarkdown({ plan, table: partitions })
+    expect(markdown).toContain("## CI Plan (`pull_request`): 5 of 23 partitions allocated")
+    expect(markdown).toContain("Marks: `lane:documents`")
+    expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
+    expect(markdown).toContain("### Left out")
   })
 })

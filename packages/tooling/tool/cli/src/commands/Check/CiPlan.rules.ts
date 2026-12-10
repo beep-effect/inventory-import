@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import * as Str from "effect/String"
 
 import { isDocLedgerTask } from "../../Turbo.schema.ts"
 import type { ChangeRead, ProfileJob } from "./CheckProfile.schema.ts"
@@ -345,7 +346,8 @@ export const matrixFor = (input: {
 
 /**
  * The jobs of `ci.yml` a plan gives work, in the order `MatrixJob` lists them: a job it gives none is skipped by the
- * plan, and the required name that waits for it passes that skip.
+ * plan, and the required name that waits for it passes that skip. On a pull request, the `plan` job itself runs the
+ * first-stage laws before any heavy job starts, so the separate `laws` matrix job is left out.
  *
  * @category getters
  */
@@ -353,8 +355,11 @@ export const jobsFor = (input: {
   readonly plan: CiPlan
   readonly table: ReadonlyArray<Partition>
 }): ReadonlyArray<MatrixJob> =>
-  A.filter(MatrixJob.literals, (job) =>
-    A.isReadonlyArrayNonEmpty(allocatedTo({ plan: input.plan, table: input.table, job }))
+  A.filter(
+    MatrixJob.literals,
+    (job) =>
+      !(input.plan.event === "pull_request" && job === "laws") &&
+      A.isReadonlyArrayNonEmpty(allocatedTo({ plan: input.plan, table: input.table, job }))
   )
 
 /**
@@ -499,3 +504,149 @@ export const firstStage = (input: {
       ? A.of(partition.id)
       : A.empty<PartitionId>()
   )
+
+/**
+ * Formats a list of law partition ids as `--part <id>` flags for `check laws`, or empty when none are allocated.
+ *
+ * @category formatting
+ */
+export const lawPartFlags = (parts: ReadonlyArray<PartitionId>): string =>
+  A.join(
+    A.map(parts, (part) => `--part ${part}`),
+    " "
+  )
+
+/**
+ * The label prefixes managed by CI plan marks (`lane:` and `skipped:`). Human workflow labels outside these prefixes
+ * are never touched.
+ *
+ * @category constants
+ */
+// literal-case: GitHub label prefixes for computed CI plan marks
+export const markPrefixes: ReadonlyArray<string> = ["lane:", "skipped:"]
+
+/**
+ * Whether a GitHub label is a computed CI plan mark managed by `ci plan`.
+ *
+ * @category predicates
+ */
+export const isPlanMarkLabel = (label: string): boolean =>
+  A.some(markPrefixes, (prefix) => Str.startsWith(prefix)(label))
+
+/**
+ * The computed pull request marks derived from a plan: one `lane:*` label (`lane:documents`, `lane:selected`, or
+ * `lane:full`) plus one `skipped:*` label for each major job group the plan leaves out. Advisory only; no gate reads
+ * labels.
+ *
+ * @category getters
+ */
+export const planMarks = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+}): ReadonlyArray<string> => {
+  const { plan, table } = input
+  const hasParts = A.isReadonlyArrayNonEmpty(allocatedTo({ plan, table, job: "parts" }))
+  const hasModel = A.isReadonlyArrayNonEmpty(allocatedTo({ plan, table, job: "model" }))
+  const hasReason = A.isReadonlyArrayNonEmpty(allocatedTo({ plan, table, job: "reason" }))
+  const started = startedFor({ plan, table })
+  const hasPreview = A.contains(started, "preview")
+  const hasFallow = A.contains(started, "audit") || A.contains(started, "similar-code-review")
+  const anyHeavy = hasParts || hasModel || hasReason || hasPreview || hasFallow
+  const allDocuments =
+    !anyHeavy &&
+    A.isReadonlyArrayNonEmpty(plan.leftOut) &&
+    A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
+  // literal-case: GitHub label names for computed CI plan marks
+  const lane = A.isReadonlyArrayEmpty(plan.leftOut) ? "lane:full" : allDocuments ? "lane:documents" : "lane:selected"
+  // literal-case: GitHub label names for skipped CI job groups
+  const skipped = A.getSomes([
+    hasParts ? O.none() : O.some("skipped:parts"),
+    hasModel ? O.none() : O.some("skipped:model"),
+    hasReason ? O.none() : O.some("skipped:reason"),
+    hasPreview ? O.none() : O.some("skipped:preview"),
+    hasFallow ? O.none() : O.some("skipped:fallow")
+  ])
+  return [lane, ...skipped]
+}
+
+/**
+ * The label additions and removals needed to sync a pull request's managed CI plan marks (`lane:*`, `skipped:*`)
+ * without touching any other label.
+ *
+ * @category getters
+ */
+export const markLabelDiff = (input: {
+  readonly current: ReadonlyArray<string>
+  readonly desired: ReadonlyArray<string>
+}): { readonly toAdd: ReadonlyArray<string>; readonly toRemove: ReadonlyArray<string> } => ({
+  toAdd: A.filter(input.desired, (label) => !A.contains(input.current, label)),
+  toRemove: A.filter(input.current, (label) => isPlanMarkLabel(label) && !A.contains(input.desired, label))
+})
+
+const escapeCell = (text: string): string => Str.replaceAll("|", "\\|")(text)
+
+const stageOf = (input: { readonly event: PlanEvent; readonly partition: Partition }): string =>
+  PartitionWork.guards.Laws(input.partition.work) && input.event === "pull_request"
+    ? "plan (first stage)"
+    : O.match(jobOf(input.partition), {
+        onSome: (job) => job,
+        onNone: () =>
+          O.match(startedOf(input.partition), {
+            onSome: (job) => job,
+            onNone: () => "plan"
+          })
+      })
+
+/**
+ * The plan formatted as Markdown for `GITHUB_STEP_SUMMARY`, including its computed marks, allocated partitions (with
+ * their stage or job), and left-out partitions with reasons.
+ *
+ * @category formatting
+ */
+export const planSummaryMarkdown = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+}): string => {
+  const { plan, table } = input
+  const total = plan.allocated.length + plan.leftOut.length
+  const marks = A.join(
+    A.map(planMarks({ plan, table }), (mark) => `\`${mark}\``),
+    ", "
+  )
+  const allocatedRows = A.map(plan.allocated, (entry) =>
+    O.match(partitionIn(table)(entry.partition), {
+      onNone: () => `| ${escapeCell(entry.partition)} | - | - | ${escapeCell(entry.why)} |`,
+      onSome: (partition) =>
+        `| ${escapeCell(partition.name)} (\`${partition.id}\`) | ${escapeCell(stageOf({ event: plan.event, partition }))} | ${partition.required} | ${escapeCell(entry.why)} |`
+    })
+  )
+  const leftOutSection = A.isReadonlyArrayEmpty(plan.leftOut)
+    ? []
+    : [
+        "",
+        "### Left out",
+        "",
+        "| Partition | Reason |",
+        "| --- | --- |",
+        ...A.map(
+          plan.leftOut,
+          (entry) =>
+            `| ${escapeCell(nameIn(table)(entry.partition))} (\`${entry.partition}\`) | ${escapeCell(LeftOutReason.leftOutSentence(entry.reason))} |`
+        )
+      ]
+  return `${A.join(
+    [
+      `## CI Plan (\`${plan.event}\`): ${plan.allocated.length} of ${total} partitions allocated`,
+      "",
+      `Marks: ${marks}`,
+      "",
+      "### Allocated",
+      "",
+      "| Partition | Job / Stage | Required | Why |",
+      "| --- | --- | --- | --- |",
+      ...allocatedRows,
+      ...leftOutSection
+    ],
+    "\n"
+  )}\n`
+}
