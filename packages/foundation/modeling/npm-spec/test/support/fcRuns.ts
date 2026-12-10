@@ -24,19 +24,29 @@ export const roundTripsWith = <T, E>(params: {
   readonly schema: S.Codec<T, E>
   readonly generation: S.Schema<T>
 }): void => {
-  const encode = S.encodeEffect(params.schema)
-  const decode = S.decodeEffect(params.schema)
   const equivalent = S.toEquivalence(params.schema)
   it.effect.prop(
     `${params.name}: decoding an encoded value succeeds and preserves it`,
     [Arbitrary.schema(params.generation)],
-    Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, S.SchemaError> {
-      const wire = yield* encode(sample)
-      const roundTripped = yield* decode(wire)
-      assertTrue(equivalent(roundTripped, sample))
-      const rewired = yield* encode(roundTripped)
-      assert.deepStrictEqual(rewired, wire)
-    }),
+    ([sample]) =>
+      S.encodeEffect(params.schema)(sample).pipe(
+        Effect.flatMap((wire) =>
+          S.decodeEffect(params.schema)(wire).pipe(
+            Effect.tap((roundTripped) =>
+              Effect.sync(() => {
+                assertTrue(equivalent(roundTripped, sample))
+              })
+            ),
+            Effect.flatMap(S.encodeEffect(params.schema)),
+            Effect.tap((rewired) =>
+              Effect.sync(() => {
+                assert.deepStrictEqual(rewired, wire)
+              })
+            )
+          )
+        ),
+        Effect.asVoid
+      ),
     defaultRuns
   )
 }
