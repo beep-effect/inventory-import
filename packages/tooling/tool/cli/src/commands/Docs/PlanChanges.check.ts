@@ -28,6 +28,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
@@ -591,8 +592,26 @@ const linkPaths: {
   (text: string): (file: string) => ReadonlyArray<string>
   (file: string, text: string): ReadonlyArray<string>
 } = dual(2, (file: string, text: string): ReadonlyArray<string> =>
-  A.filterMap(A.fromIterable(text.matchAll(freshLinkPattern())), (found) => linkedPath(file, found[2] ?? ""))
+  A.filterMap(
+    A.fromIterable(Str.matchAll(freshLinkPattern())(text)),
+    Filter.fromPredicateOption((found) => linkedPath(file, found[2] ?? ""))
+  )
 )
+
+/** One link read as its words when the file it names is in `missing`, and left as written otherwise. */
+const linkAsWritten = (input: {
+  readonly file: string
+  readonly missing: HashSet.HashSet<string>
+  readonly found: RegExpMatchArray
+}): string => {
+  const whole = input.found[0]
+  const label = input.found[1] ?? ""
+  const target = input.found[2] ?? ""
+  return O.match(linkedPath(input.file, target), {
+    onNone: () => whole,
+    onSome: (path) => (HashSet.has(input.missing, path) ? label : whole)
+  })
+}
 
 /**
  * The document with each link whose target is not in the tree read as its words. A link that is still there stays,
@@ -602,13 +621,20 @@ const withoutMissingLinks = (input: {
   readonly file: string
   readonly text: string
   readonly missing: HashSet.HashSet<string>
-}): string =>
-  input.text.replace(freshLinkPattern(), (whole, label: string, target: string) =>
-    O.match(linkedPath(input.file, target), {
-      onNone: () => whole,
-      onSome: (path) => (HashSet.has(input.missing, path) ? label : whole)
-    })
+}): string => {
+  const written = A.reduce(
+    A.fromIterable(Str.matchAll(freshLinkPattern())(input.text)),
+    { at: 0, text: "" },
+    (acc, found) => {
+      const start = found.index ?? acc.at
+      const whole = found[0]
+      const before = Str.slice(input.text, acc.at, start)
+      const words = linkAsWritten({ file: input.file, missing: input.missing, found })
+      return { at: start + Str.length(whole), text: `${acc.text}${before}${words}` }
+    }
   )
+  return `${written.text}${Str.slice(input.text, written.at)}`
+}
 
 /**
  * Every plan main holds that this branch changes, against main (where the branch left it, `AgainstMain.task.ts`).
