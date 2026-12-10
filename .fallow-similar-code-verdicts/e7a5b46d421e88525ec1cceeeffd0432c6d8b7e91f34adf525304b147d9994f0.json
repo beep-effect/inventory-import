@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e7a5b46d421e88525ec1cceeeffd0432c6d8b7e91f34adf525304b147d9994f0",
+  "review_key": "similar-code:review:v1:b77aad59f6006ef90ee3bf5027ffe35941920aaf2ed1f975de7560985ac7262e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review internal makeContext precomputes the lookups a review needs (matches, stored items, suggestions); review runs every row through them. One builds the other's input."
+}

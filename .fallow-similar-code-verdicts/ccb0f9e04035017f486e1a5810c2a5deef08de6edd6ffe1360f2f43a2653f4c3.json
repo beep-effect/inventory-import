@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ccb0f9e04035017f486e1a5810c2a5deef08de6edd6ffe1360f2f43a2653f4c3",
+  "review_key": "similar-code:review:v1:047903f195f2451db8adc1376e285d429b326f17f336ad9fffb34282091a7fa9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authColumns oauthGrantFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+}

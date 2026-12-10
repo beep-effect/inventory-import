@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8228285920036d3b47c5e384353323173ba316d35813353abf70553375bc9b5e",
+  "review_key": "similar-code:review:v1:f1a48a9fed9b4d682380f1faea8c75dc91a5b9b130e966f9d9f7d7607cdafa74",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeAuth in the organization keys test builds Better Auth with an issuer for API keys; makeAuth in the social sign-in test builds it with Google, Microsoft and One Tap. Different options for different flows."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72979927b69cda2ba3eafc307891fa641224f0020f51c181c1585431b3788000",
+  "review_key": "similar-code:review:v1:9642f198bb5774436e76d7dfe29455d543153c9e6970cc2de7156904ddbe8176",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runOf makes a WorkflowRun (id, event, branch, attempt, made); jobOf makes a WorkflowJob (name, made, started, completed). Two different records with different fields and defaults; they share only the success default for a conclusion."
+}

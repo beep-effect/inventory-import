@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5f33db87ceb99a13caaed950a2211053e5fdb9906debc1a081486714776feb35",
+  "review_key": "similar-code:review:v1:946d2e7b20e83c10b0271c9ce97390fe7ed8b07e2f265c35f18e0afe48c5f723",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSearchBox takes only the search's text and its change; the kit's SearchBox takes a TanStack table. The decision that the new table's search box has its own narrow contract keeps them apart, and TableSearch stays as it is until Items moves to the new table in the second goal, data-table-items."
+}

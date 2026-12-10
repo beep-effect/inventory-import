@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1cbe4dab873cd974943cf991b27f9be1fe007cfeb0f34b6d5b30aa58aa4826e0",
+  "review_key": "similar-code:review:v1:e9dcc1cdbac98a8f49baa98ff28f2694cc5bf5d5fd35a231283ab63c4f5356e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ADayChangesOnlyForward checks the day order; AnAllowanceNeverChangesOrganization checks the organization. Different invariants."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7da289c28189d68293ffa3e3418fef266ab82bb44af1eda9d987439f396fe28",
+  "review_key": "similar-code:review:v1:67b0d08ea27de9281192156a66bcbcff8012cf36fff38876106fe0645fd4b356",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Region in the catalog web is one loaded import: it passes that import's rows, columns, decisions and confirm into ReviewRegion. RegionBody is the review package's body of any region: the filters, the table, confirm and the actions. The import screen and the region it embeds."
+}

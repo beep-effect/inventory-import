@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:87918a44799de84cc8ee752362c1969045dcf35f24f0e919de2342516baed87f",
+  "review_key": "similar-code:review:v1:529ffee16d99bef6660cc0fdbee2b62c32bbf8c277a62ec0436e8bbf00e44dce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "text in Mutants.schema is a String field defaulting to empty text when absent; optionalDefectMessage in defectDiagnostics is an Option of NonEmptyString defaulting to None. Different types and absent-value readings."
+}

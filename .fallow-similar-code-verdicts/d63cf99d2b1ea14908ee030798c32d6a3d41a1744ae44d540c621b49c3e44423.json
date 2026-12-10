@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d63cf99d2b1ea14908ee030798c32d6a3d41a1744ae44d540c621b49c3e44423",
+  "review_key": "similar-code:review:v1:1763f979682ec6b6248662cc351723d212307e4c2d1d955ace05b103f6557195",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "linesShown says, for each line of the draft, what is on its way and whether it is said as another tab's; olderLine builds one line from an older hold's own and closed tabs' decisions. A view over all lines against the construction of one."
+}

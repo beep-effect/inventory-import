@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73c20697647984fc05a6e77fd3f05c3c334e13c272b478c8c795c4d5dbd71818",
+  "review_key": "similar-code:review:v1:82e31a625b258ecb00794d9b0d57c3a86e5458e0dd03b7a1b3c5c9f186c3b867",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode memberOf returns a member chain's root node and the full property path, while identitySyntax chainRoot returns only the first identifier-owned object/property pair through calls."
+}

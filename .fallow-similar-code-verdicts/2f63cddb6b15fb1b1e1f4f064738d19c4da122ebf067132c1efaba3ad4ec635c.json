@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f63cddb6b15fb1b1e1f4f064738d19c4da122ebf067132c1efaba3ad4ec635c",
+  "review_key": "similar-code:review:v1:835710bf6f87363629dd3a4fe05f0f4184cbce49890ba72e59fb23ad958b0ebb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "processExitsCode writtenMembers collects the member expressions an assignment target writes. atomNamesCode boundBy collects the identifier nodes a pattern binds. Written members against bound identifiers."
+}

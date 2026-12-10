@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5a7109ef16b26d25d343b9a000979058dce3279e3709a2d1f210670f58495881",
+  "review_key": "similar-code:review:v1:e53773312f474ed6c85fb8ae7febb8750afe8cd61c7ae092676b28be14b25104",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderValue and SliderThumb are two parts of slider.tsx: SliderValue renders <SliderValuePart> with \"text-sm text-muted-foreground tabular-nums\"; SliderThumb renders <SliderThumbPart> with \"block size-4 shrink-0 rounded-full border border-primary ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

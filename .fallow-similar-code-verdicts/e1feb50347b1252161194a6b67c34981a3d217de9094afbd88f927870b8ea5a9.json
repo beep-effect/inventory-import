@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1feb50347b1252161194a6b67c34981a3d217de9094afbd88f927870b8ea5a9",
+  "review_key": "similar-code:review:v1:b0b83b5d1330ed404b11ed61effd83791aa1b037a7397d3c568b0adda942781a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "captureEffectDefect squashes a failure's cause into a value; refused asserts that the effect failed. Different test checks."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:05912b2167eee236087e0839c9236875ecd9643c835e6075d102600b8261953b",
+  "review_key": "similar-code:review:v1:263a0ea9c1fd686c55bd3dfa1cf9b3650f098a958cd727df9d04f3cf461bda83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "emptyReadonly (Record.ts) and thunkEmptyReadonlyRecord (thunk.ts) both return an empty readonly record; thunkEmptyReadonlyRecord delegates to it. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

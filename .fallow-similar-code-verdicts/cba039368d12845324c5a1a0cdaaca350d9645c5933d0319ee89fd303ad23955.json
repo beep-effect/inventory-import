@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cba039368d12845324c5a1a0cdaaca350d9645c5933d0319ee89fd303ad23955",
+  "review_key": "similar-code:review:v1:a82ca08a44810c59d0e57b9de25d2fadc3a983f8494ec22c273d4a5bbb1d1201",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableSortItem (data-table) edits one TanStack ColumnSort of the table's sorting state; the scratchpad's DataTableSortItem edits one sort key of its query model, with a label it is handed. The scratchpad experiment stays apart from the kit until it graduates."
+}

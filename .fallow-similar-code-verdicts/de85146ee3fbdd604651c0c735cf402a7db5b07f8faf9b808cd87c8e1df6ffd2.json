@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de85146ee3fbdd604651c0c735cf402a7db5b07f8faf9b808cd87c8e1df6ffd2",
+  "review_key": "similar-code:review:v1:ed301d30f779655fde6973a35571f8a713e06d7ab1ca41ba2b785db1e778246c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "describePropertyFloor expands string templates across MarkdownDialect values to check formatting idempotence, while describeConstructFloor takes an arbitrary string generator to check parse-stringify-parse inline preservation."
+}

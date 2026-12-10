@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1993b21d2cdb51dd5b720582d183fe3d587c39f9ca4e4d5d7d60967a1f08803e",
+  "review_key": "similar-code:review:v1:feaa238641524ac3f0adb9b6b8b81a3513dc03e1a50b7e5b93125a48c8c2f322",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog-contract ItemQuery facetsOf counts facets of FacetItem values with their own countsOf/rangeOf over BigDecimal costs; catalog-domain Catalog.memory facetsOf computes facets of StoredItems in the in-memory store, reading stocking and cost digits."
+}

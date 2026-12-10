@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4cb612ebffae103b694b61806ab053597ea74df861ac7873b427843615ae2a09",
+  "review_key": "similar-code:review:v1:d4f32a1abbc30eef7b9bfc4260084befffdee3dc2f307083e6dcd8482025a521",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "refusedAt in the cli tests' support/fixes.ts now parses a source as a file and returns the offsets a ListedSpec's law refuses. The hazards, reporting, props-types, test-asserts, module-headers and test-bodies fix tests each held their own copy of that body as refused or refusedIn; each now calls refusedAt with its own law and file."
+}

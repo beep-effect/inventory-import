@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:96baf60698e1443c0f9ae6f6c19064ecb2df35e8b28a2632702cefdcbf6cf44b",
+  "review_key": "similar-code:review:v1:acf1cfbe2099c37bc09054d666189427f6b46690a67166a32ce2f3649a88f71b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nonGoalDestinations counts field edges from non-goal documents per target for a report, while packetPaths gathers one goal packet's paths; different filters and outputs."
+}

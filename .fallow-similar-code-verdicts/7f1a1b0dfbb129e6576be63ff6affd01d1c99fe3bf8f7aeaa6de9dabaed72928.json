@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f1a1b0dfbb129e6576be63ff6affd01d1c99fe3bf8f7aeaa6de9dabaed72928",
+  "review_key": "similar-code:review:v1:a44125d84e4bd7cc3b44d7bf99dbb7ed98e7adb9a8dcc3dae4387de67ccd8246",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withMaterialize constructs a BlockDialect with one construct's materialize hook replaced, while replaceHeaderTrigger constructs a BlockDialect with tableHeaderStart's trigger replaced."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4285a1be8fe4d59471432d22b9fd48b819da4197ef33ee614e16bf194b4e4571",
+  "review_key": "similar-code:review:v1:baae8e0cd5a4b70da393116dcda6c85a530b5fdea9c4bebad84cae0c88a9bf63",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders <PopoverTriggerPart>; MenuTrigger (menu.tsx) renders <MenuTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

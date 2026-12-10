@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42aab1aaea505db2b431d6fbf20f91dc62fad5d1a25240081eb35752ebf37bad",
+  "review_key": "similar-code:review:v1:1a7d3164b9ff3952b804d3aa74b7e5de034a4dee9c4d6901bb868f70d32bd52a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode rootOf finds the root identifier of a type name through TSQualifiedName and member objects, while identitySyntax rootOf unwraps expressions and walks callees and template tags, never a qualified type name."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29e35b7a73d4c37ba0fa1dbcd0940b4d85d88c4878ef97ed20408a87c09fb884",
+  "review_key": "similar-code:review:v1:878b170a1b30b581647a3ff267be0e8f6abab95cce447ca0ed575a1a9e1d5c87",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CommandItem (command.tsx) renders `command-item` as <CommandPrimitive.Item> with \"relative flex cursor-default items-center\"; Command (command.tsx) renders `command` as <CommandPrimitive> with \"flex h-full w-full flex-col\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

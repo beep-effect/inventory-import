@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:268b4cbc9bfc14f7f7e5dfc243b6cadcac9fbb7e61ac600a3fb5162f0ffdb2f5",
+  "review_key": "similar-code:review:v1:5f68e335726ac0520deb5dd3b54d8cc04ac6b1783df40f5d456367d67022e80b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deps.test tree builds a workspace with syncpack config and Effect versions to bump; Patches.test registry builds a workspace with patched dependencies and node_modules. Different fixture trees."
+}

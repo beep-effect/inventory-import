@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:68ad7234eff0e62d7590b7907ff81c0b0ae26b670b0bc450bc5af14219566a7a",
+  "review_key": "similar-code:review:v1:9758bee22335308a3afec5f6af14f8b4deb716772e48377d2ab29a42bf4a1310",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Endpoints.test request builds a ViewRequest over the domain test's own six-column `columns`; Assistant.slow.test request builds one over the app's `items` fixture. Same shape, but each test's request carries its own column catalog."
+}

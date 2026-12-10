@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c0bd2ff701939c146f90c40d8e9d39a96133ab787c7ecc800ba20980fcacb21",
+  "review_key": "similar-code:review:v1:87ed2bf1c9b5ab22c87bfe877ce48c6838473fb52816f3988f1989320ce441b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftWords reasonOf is the rule that words a held row's reason; EmptyValues.test reasonFor builds one view and calls reasonOf to check it."
+}

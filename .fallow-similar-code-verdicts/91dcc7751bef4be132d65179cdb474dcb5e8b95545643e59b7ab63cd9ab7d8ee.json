@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:91dcc7751bef4be132d65179cdb474dcb5e8b95545643e59b7ab63cd9ab7d8ee",
+  "review_key": "similar-code:review:v1:1c4bab7998dd118f533aefac6640b96e189334028b03393cc339dbc59e788659",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuItemIndicator (menu.tsx) renders <MenuItemIndicatorPart> with \"flex items-center justify-center\"; ComboboxItemIndicator (combobox.tsx) renders <ComboboxItemIndicatorPart> with \"flex items-center justify-center\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

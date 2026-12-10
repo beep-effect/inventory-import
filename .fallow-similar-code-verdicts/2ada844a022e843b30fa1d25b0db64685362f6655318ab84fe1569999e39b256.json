@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2ada844a022e843b30fa1d25b0db64685362f6655318ab84fe1569999e39b256",
+  "review_key": "similar-code:review:v1:afbed9d31d7dca75c8e5622257fdd6227b83843a89bdd4faa2abf9034a0d33c2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "failuresCode memberCall returns the member-expression callee of a call, while refCallbacksCode elementCallback finds the function argument and list of an iterator call such as map or forEach; different results and jobs."
+}

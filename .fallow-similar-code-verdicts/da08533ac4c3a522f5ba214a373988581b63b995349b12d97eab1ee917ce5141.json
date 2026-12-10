@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da08533ac4c3a522f5ba214a373988581b63b995349b12d97eab1ee917ce5141",
+  "review_key": "similar-code:review:v1:772c09f01ef12b7252a625b9226b332f6a4baebf5fe0986429896d6d2b98c672",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TourSpotlight draws the dimmed mask with a hole over the current target whenever the tour is open; TourSpotlightRing draws a ring around the target's rect only when there is one. Two layers of the tour's spotlight."
+}

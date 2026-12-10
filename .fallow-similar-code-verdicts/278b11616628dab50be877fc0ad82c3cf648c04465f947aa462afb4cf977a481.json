@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:278b11616628dab50be877fc0ad82c3cf648c04465f947aa462afb4cf977a481",
+  "review_key": "similar-code:review:v1:03e4904190db5338ab1b871b71a1887fde26ff265f335e28d22866e6c2139fe8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "discover is the argv of a similar-code scan of what changed since a base. sliceDiscovery is the argv of a scan of one slice's files, capped at sliceCandidates. Both start fallow similar-code and write a JSON file; which functions they scan differs."
+}

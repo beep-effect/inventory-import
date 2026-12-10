@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f5baa4a8e244dc5ee28b2ceaa94daa0019bd715b51a6758c89e73f7a77f5c08b",
+  "review_key": "similar-code:review:v1:2042e4571e2da826de68b780ca37f0cd2aab058409d365c34156db29f5e9a187",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalCaseCode keyed reads the keys of an object-literal first argument, while listed reads the string elements of an array-literal first argument; the two literal-kit constructor forms."
+}

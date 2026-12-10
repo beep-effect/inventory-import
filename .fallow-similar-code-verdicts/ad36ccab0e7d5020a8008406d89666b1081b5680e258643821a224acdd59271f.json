@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad36ccab0e7d5020a8008406d89666b1081b5680e258643821a224acdd59271f",
+  "review_key": "similar-code:review:v1:c06967fc8dfe27b0af191786f07b9b8bdb07fb96253531885423be9c83bf280d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "annotationsIn reads the annotation records of the call that makes a schema, and for a method call asks methodAnnotations. annotateMethodAnnotations reads a .annotate(record) call and the annotations already on its receiver, by calling annotationsIn. Each walks a different part of the same call."
+}

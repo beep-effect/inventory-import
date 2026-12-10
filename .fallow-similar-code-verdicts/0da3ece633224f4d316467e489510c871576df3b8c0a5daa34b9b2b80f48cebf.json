@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0da3ece633224f4d316467e489510c871576df3b8c0a5daa34b9b2b80f48cebf",
+  "review_key": "similar-code:review:v1:1ee2f2d9aaaff92c0bb4eeba4d7aada07b520eabe10d03db4aec5b8e9c40c637",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pascalReviewText wordAt replaces a word stored under a key of an object; Conversation.browser word replaces a bare string value by its mapped word. Object field vs plain string."
+}

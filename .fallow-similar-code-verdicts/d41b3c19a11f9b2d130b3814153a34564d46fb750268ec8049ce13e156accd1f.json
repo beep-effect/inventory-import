@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d41b3c19a11f9b2d130b3814153a34564d46fb750268ec8049ce13e156accd1f",
+  "review_key": "similar-code:review:v1:fb326f90ee68940651399512c2e64f78f8c5a0c72b69cb9abffe0903dee747f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableColumnHeaderMenu is a TanStack column's whole header menu; the scratchpad's DataTableColumnHeaderTrigger is only the trigger button of its heading."
+}

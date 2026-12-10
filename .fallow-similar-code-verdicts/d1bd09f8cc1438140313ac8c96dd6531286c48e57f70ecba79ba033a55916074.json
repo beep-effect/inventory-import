@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d1bd09f8cc1438140313ac8c96dd6531286c48e57f70ecba79ba033a55916074",
+  "review_key": "similar-code:review:v1:cfe54aeeab6c5d28109894b0cc53e7942761904baa409d8ebc332bf1c814d2f2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode typesNotDual flags two-value function types that are not dual; htmlViewHelperOffsets flags functions taking an Html H and returning a View Content. Different laws."
+}

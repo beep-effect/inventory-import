@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f87a64e844b912db91f264b8793c0b65b11031533356017ac885b622cb0d4c30",
+  "review_key": "similar-code:review:v1:07eb5ab0f2f08e0b32fdcc31f9881e0a73a5acc69e79575010bfbcaeb9047fe6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderTrigger is the button that opens a heading's menu: the label, its type icon and the sort's mark. DataTableColumnHeaderEntries is the menu that button opens. Two parts of one dropdown."
+}

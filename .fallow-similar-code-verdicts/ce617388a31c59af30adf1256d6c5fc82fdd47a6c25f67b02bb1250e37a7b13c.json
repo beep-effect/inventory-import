@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce617388a31c59af30adf1256d6c5fc82fdd47a6c25f67b02bb1250e37a7b13c",
+  "review_key": "similar-code:review:v1:f6e3d9c71cefb8e3c69474c4b6b905c6be1dcaec43988f0a7934b693da4d09d6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "setupRoles names the Cloudflare roles a setup size needs, Preview, Production, or both. stepsFor builds the ordered steps of that run and calls setupRoles for the account steps. One calls the other."
+}

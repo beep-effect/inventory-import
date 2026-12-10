@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b610245c966291c40ce3a33793978724b8e8259f57b02d039f5f45522fb6e8f5",
+  "review_key": "similar-code:review:v1:6c4280f63ab9d26ce394d1d07d8a8a1ecb23c35eba1be27d4cfac0333f0c3c2c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two field sets of different finding cases: a place with the reason a law stopped reading, and a silencing comment's place and directive."
+}

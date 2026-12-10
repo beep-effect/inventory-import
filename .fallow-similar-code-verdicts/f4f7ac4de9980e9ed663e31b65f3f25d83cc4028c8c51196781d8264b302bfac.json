@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4f7ac4de9980e9ed663e31b65f3f25d83cc4028c8c51196781d8264b302bfac",
+  "review_key": "similar-code:review:v1:73c033e4d720cb46aeb9f172601e4c68d70276e60c352d3e9048c6d0e7f171e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "currentRecords keeps Confirmed receipts by record id and drops Removed ones; openRequests keeps Pending entries by request id and drops a request once any later entry answers it. Different keys and entry cases."
+}

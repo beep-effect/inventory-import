@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:276ddafc2df02ef3bd42ade63e6c29414dcf1ccaeeddd62387edfb5c84863631",
+  "review_key": "similar-code:review:v1:7c2805d2dc8ed32ed10c10c79b0ee8da158b97b4a9eed892b42b3adcf859a1ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored FilterOperatorSelector writes a TanStack filter's operator by filterId; the scratchpad's FilterOperatorSelector offers the query's operators in today's words and writes the row's draft keyed by filterKey."
+}

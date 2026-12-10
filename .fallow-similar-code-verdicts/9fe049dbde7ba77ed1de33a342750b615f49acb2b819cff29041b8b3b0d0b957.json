@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9fe049dbde7ba77ed1de33a342750b615f49acb2b819cff29041b8b3b0d0b957",
+  "review_key": "similar-code:review:v1:d0596fc72eea2a1ba401a944aa8c200033da85c0092b06b62be29ac2cd3a887d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "handedCode decodes and delivers a sign-in code message; invitationMail decodes and delivers an invitation message. Two messages with different fields and deliveries."
+}

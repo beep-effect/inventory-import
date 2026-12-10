@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce255352760c9027ab038dbc7b176962dd393cdcbed06659b8a75ab791e0c896",
+  "review_key": "similar-code:review:v1:5642b0958318e7e6e18a98453ef7ef8bdb0f217bfdb59760c45ad3947c83a651",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The tour's useRoot reads the tour's own RootContext and returns its TourScope; the stepper's and file upload's read their own contexts and scope types. The shape is React's useContext, the contexts are different."
+}

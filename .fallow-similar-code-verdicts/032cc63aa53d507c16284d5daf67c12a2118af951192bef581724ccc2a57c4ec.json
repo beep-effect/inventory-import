@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:032cc63aa53d507c16284d5daf67c12a2118af951192bef581724ccc2a57c4ec",
+  "review_key": "similar-code:review:v1:baf29a86ce5577f25656bc8fef1195cc6e4032fa57e2d5d7993c5ebef6bf4b63",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.story.test groupDecided takes its fields from groupDecidedStart and names the member; DraftRows.test groupDecided pins ana, step g1 and rows three and four, taking only change and patch."
+}

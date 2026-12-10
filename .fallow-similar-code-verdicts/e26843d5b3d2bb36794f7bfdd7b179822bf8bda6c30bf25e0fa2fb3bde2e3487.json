@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e26843d5b3d2bb36794f7bfdd7b179822bf8bda6c30bf25e0fa2fb3bde2e3487",
+  "review_key": "similar-code:review:v1:e29e7f25b97a914135125292c1ad2dd642234cb5ad0bd140749361872506406a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CatalogApis.api.test told maps NotPermitted with its required role; ImportReview.api.test told maps the encoded ImportNotFound reason and ConsistencyTimeout instead."
+}

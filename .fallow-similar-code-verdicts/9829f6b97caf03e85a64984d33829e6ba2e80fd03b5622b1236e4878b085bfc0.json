@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9829f6b97caf03e85a64984d33829e6ba2e80fd03b5622b1236e4878b085bfc0",
+  "review_key": "similar-code:review:v1:a82b80025c8a8409c070508beedad4d818f729fbf346acb7d4c0693b326b1a2b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's filter menu (data-table) (DataTableFilterMenuContent) reads and writes the filters of a TanStack table; the scratchpad's filter menu (DataTableFilterMenu) takes its query rows and join as props and reports changes through callbacks. The scratchpad experiment stays apart from the kit until it graduates."
+}

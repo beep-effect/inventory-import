@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:57108cbdb9e8c40d4fa39c784994fa431f8866b2a98b96ec68ba134ec8d6a309",
+  "review_key": "similar-code:review:v1:e6ee84c7d7e758c4d7198a832a224701cd90d596fcc466daff5ed7960287b65f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax callPartsOf unwraps with the identity wrappers and returns a Result keeping the call node (failing with the unwrapped node), while loopLawsCode callOf returns an Option of callee and arguments unwrapped only of parentheses."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69e9aa8ab963ce0f8d80d31a764378377eb8df3372cc17643e1aae78e2b17ca2",
+  "review_key": "similar-code:review:v1:c819bb5c1069aa809b9624e76786c0e738d9e769d22aaad471576ebb7c45c51e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "LaunchDisplay.test servers builds a DisplayServer from the owners a case gives. InspectorDisplay.test owner looks displays up in that file's fixed owners. The same lookup kept local to each test file over its own fixture."
+}

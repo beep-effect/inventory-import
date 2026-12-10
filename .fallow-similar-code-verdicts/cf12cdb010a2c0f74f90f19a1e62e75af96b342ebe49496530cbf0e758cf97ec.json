@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf12cdb010a2c0f74f90f19a1e62e75af96b342ebe49496530cbf0e758cf97ec",
+  "review_key": "similar-code:review:v1:68bec7a22d3e8a709ae370125520d0ef80328f9d04232e75eb39de5b3a36dc5f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup OnlyTheLastGroupInForceIsTakenBack requires the undone group to be topGroup; Catalog.rules AGroupBelongsToItsImportsOrganization checks group and import organizations agree."
+}

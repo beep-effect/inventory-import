@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f16cdee51096fde8322473c6b8f9c95a62f5c077bc27a0d2c59f85684fb8505",
+  "review_key": "similar-code:review:v1:a1a5ca6bfea00074ff116ca7eafb7a65de541f216fcf580ca2da7448bb8029dc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "carryDecisions merges the saved decisions with the first decisions it gets from firstDecisions. Caller and callee."
+}

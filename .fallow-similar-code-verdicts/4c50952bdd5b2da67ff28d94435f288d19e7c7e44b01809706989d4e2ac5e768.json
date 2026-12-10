@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c50952bdd5b2da67ff28d94435f288d19e7c7e44b01809706989d4e2ac5e768",
+  "review_key": "similar-code:review:v1:81bc9c0443fb11e33358f51332f34728cccd41106c3bbff8fe5ed20bc6020ff4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The text decoder calls extractJsonFault after JSON parsing and supplies an HTTP fallback for malformed or fault-free responses. The extractor accepts a decoded payload and returns None when neither the root nor QueryResponse contains a fault. That absence also lets successful envelopes proceed."
+}

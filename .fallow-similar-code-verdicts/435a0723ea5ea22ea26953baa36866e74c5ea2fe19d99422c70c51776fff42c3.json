@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:435a0723ea5ea22ea26953baa36866e74c5ea2fe19d99422c70c51776fff42c3",
+  "review_key": "similar-code:review:v1:517133f6128ac5d88f84c45a8e9719da98dbb1a2f12f13117806019bf8ca2a69",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "gridHandlers (vendored use-data-grid.ts) builds every keyboard, mouse and edit handler of a grid; useDataGrid is the hook that builds the table and wires those handlers in."
+}

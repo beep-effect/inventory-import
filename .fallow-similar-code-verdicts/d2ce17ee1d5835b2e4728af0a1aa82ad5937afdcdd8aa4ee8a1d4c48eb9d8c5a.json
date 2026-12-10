@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2ce17ee1d5835b2e4728af0a1aa82ad5937afdcdd8aa4ee8a1d4c48eb9d8c5a",
+  "review_key": "similar-code:review:v1:4fb3b4997b110d2b75284424b6b12e0108a6a7a21671f53eb91969e7c728f5d6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxStatus and ComboboxLabel are two parts of combobox.tsx: ComboboxStatus renders <ComboboxStatusPart> with \"w-full py-2 text-center text-sm text-muted-foreground empty:hidden\"; ComboboxLabel renders <ComboboxLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

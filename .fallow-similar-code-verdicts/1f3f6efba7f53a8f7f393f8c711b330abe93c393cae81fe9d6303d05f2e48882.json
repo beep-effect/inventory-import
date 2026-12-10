@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1f3f6efba7f53a8f7f393f8c711b330abe93c393cae81fe9d6303d05f2e48882",
+  "review_key": "similar-code:review:v1:548084960d0a8339eaddf0659aa7e4ec121c60bf867b20ac55ef5f6ffd5d2949",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\"; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

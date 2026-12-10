@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:80562626c73e20978ac46de9f6b379870f617864f7c0ed77ae66465b7f56d5ac",
+  "review_key": "similar-code:review:v1:69024b161c81a6571997e7e655a8e8227def17f798ead7ae7cd7c2fec59534cc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and standing at 0; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

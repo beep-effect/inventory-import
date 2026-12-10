@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:65221d63042da65344a510715a5f66110d29429a0874d29420ab0204c848fdd0",
+  "review_key": "similar-code:review:v1:b0ebbd5b18d88c692df237abb6d4121e71c2e30a655f73cfadeb6892ae949ec8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DropdownMenuLabel (dropdown-menu.tsx) renders `dropdown-menu-label` as <DropdownMenuPrimitive.Label> with \"px-2 py-1.5 text-sm font-medium\"; ContextMenuLabel (context-menu.tsx) renders `context-menu-label` as <ContextMenuPrimitive.Label> with \"px-2 py-1.5 text-sm font-medium\". The same Label part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

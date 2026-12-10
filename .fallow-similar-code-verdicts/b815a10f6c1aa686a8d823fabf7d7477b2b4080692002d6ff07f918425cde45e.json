@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b815a10f6c1aa686a8d823fabf7d7477b2b4080692002d6ff07f918425cde45e",
+  "review_key": "similar-code:review:v1:583117c909bbef8e4c1bfaaba78cb52ab26600fe302aa2f9edab7ef6ad68e7d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "access-host activityChecks builds column checks for the single activity table from ActivityStorageRow; catalog-host catalogChecks picks the row schema from catalogRows by the table name it is given. Each package's own storage rows."
+}

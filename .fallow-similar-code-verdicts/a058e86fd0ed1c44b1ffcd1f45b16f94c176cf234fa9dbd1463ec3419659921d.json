@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a058e86fd0ed1c44b1ffcd1f45b16f94c176cf234fa9dbd1463ec3419659921d",
+  "review_key": "similar-code:review:v1:49b5582f9b20a58f7b60e1284ef0135fc4b299d515fe91d57012a7183d07fbb8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageScrollerViewport and MessageScroller are two parts of message-scroller.tsx: MessageScrollerViewport renders <parts.Viewport> with \"size-full min-h-0 min-w-0 scroll-fade-b scrollbar-thin scrollbar-gutter-stable ...\"; MessageScroller renders <parts.Root> with \"group/message-scroller relative flex size-full min-h-0 flex-col ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

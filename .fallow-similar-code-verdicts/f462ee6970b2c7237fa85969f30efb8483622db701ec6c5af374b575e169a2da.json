@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f462ee6970b2c7237fa85969f30efb8483622db701ec6c5af374b575e169a2da",
+  "review_key": "similar-code:review:v1:941ef1b6c61f8e31f4469aec93ce9b15e6fb6abc96b8adf92b35105a4634dec0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "makeSpanRecorder allocates its own spans array and returns {spans, tracerLayer} inside packages/drivers/better-auth tests; recordInto accepts a caller-owned array and returns a bare Tracer inside apps/model tests. Small package-local test helpers across separate workspace boundaries."
+}

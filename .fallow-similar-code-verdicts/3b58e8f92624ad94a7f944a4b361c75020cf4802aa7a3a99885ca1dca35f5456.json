@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b58e8f92624ad94a7f944a4b361c75020cf4802aa7a3a99885ca1dca35f5456",
+  "review_key": "similar-code:review:v1:00e83e412eb2b78b667eb498e3df5bf773e52362dcaf31c38c18186b21ee6679",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reexportedLink and unexportedLink are two rules of the public-surface law with different conditions."
+}

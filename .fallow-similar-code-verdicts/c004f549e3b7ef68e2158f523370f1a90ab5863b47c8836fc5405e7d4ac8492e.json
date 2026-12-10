@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c004f549e3b7ef68e2158f523370f1a90ab5863b47c8836fc5405e7d4ac8492e",
+  "review_key": "similar-code:review:v1:ea8ce493454e6bb2eea96e1224e989cbaa9cb3cf4580810904912d52748a63e0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Uploads.slow.test headAt builds the long-headings head (46 long columns then the last); euroHead builds 20 columns of euro text then the last. Different column sets for two size limits."
+}

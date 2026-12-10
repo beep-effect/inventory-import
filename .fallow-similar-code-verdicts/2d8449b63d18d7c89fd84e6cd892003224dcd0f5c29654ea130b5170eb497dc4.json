@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d8449b63d18d7c89fd84e6cd892003224dcd0f5c29654ea130b5170eb497dc4",
+  "review_key": "similar-code:review:v1:347886b90b5c76231b6ad1e181cf3d014ce2c75da826da154ad0f25135f4a249",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each reads the steps atom of its own scope: the stepper's StepState list in page order versus the tour's StepEntry list in mount order; different scopes, atoms and step types."
+}
