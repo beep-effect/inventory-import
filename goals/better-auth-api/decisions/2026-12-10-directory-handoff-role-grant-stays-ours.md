@@ -12,6 +12,8 @@ options:
 recommended: "Keep PeopleStore.setRole strictly on api.updateMemberRole with acting headers and give DirectoryHandoff a named directory-actor write"
 answer: "Keep PeopleStore.setRole strictly on api.updateMemberRole with acting headers and give DirectoryHandoff a named directory-actor write"
 decides: goals/better-auth-api#4
+governs:
+  - packages/access/host/src/DirectoryHandoff.adapter.ts
 ---
 
 # DirectoryHandoff keeps a named directory-actor role write beside relinkRemoved

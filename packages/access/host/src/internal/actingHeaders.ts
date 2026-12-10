@@ -13,4 +13,13 @@ import { $I } from "./identity.ts"
  *
  * @category services
  */
-export class ActingHeaders extends Context.Service<ActingHeaders, Headers>()($I.id("ActingHeaders")) {}
+export interface ActingHeadersShape {
+  readonly headers: Headers
+}
+
+/**
+ * The acting person's HTTP headers on the current request, passed to session-scoped Better Auth endpoints.
+ *
+ * @category services
+ */
+export class ActingHeaders extends Context.Service<ActingHeaders, ActingHeadersShape>()($I.id("ActingHeaders")) {}

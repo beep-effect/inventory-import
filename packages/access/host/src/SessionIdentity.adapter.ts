@@ -69,7 +69,7 @@ export const SessionIdentityLive: Layer.Layer<Identity, never, BetterAuth | Memb
         const provided = httpEffect.pipe(
           Effect.withErrorReporting,
           Effect.provideService(CurrentActor, verdict.member),
-          Effect.provideService(ActingHeaders, new Headers(request.headers)),
+          Effect.provideService(ActingHeaders, { headers: new Headers(request.headers) }),
           Span.under(who),
           Span.logAnnotations(who)
         )

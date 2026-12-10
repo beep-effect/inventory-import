@@ -223,4 +223,4 @@ export const withTestUtils = <Rules extends { readonly plugins: NonNullable<Bett
 export const withActingHeaders =
   (headers: Headers) =>
   <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, Exclude<R, ActingHeaders>> =>
-    Effect.provideService(effect, ActingHeaders, headers)
+    Effect.provideService(effect, ActingHeaders, { headers })

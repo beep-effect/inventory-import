@@ -181,7 +181,6 @@ layer(SignedInTypedApp)("people", (it) => {
       yield* client.people.remove({ params: { memberId: MemberId.make("mem_dana") } }).pipe(samIs)
       const left = yield* client.people.list().pipe(samIs)
       expect(A.map(left, (person) => person.name)).toEqual(["Priya Raman", "Sam Okafor"])
-      const sql = yield* SqlClient.SqlClient
       const gone = yield* SqlSchema.findAll({
         Request: S.Void,
         Result: S.Struct({ userId: S.NullOr(S.String), removedAt: S.NullOr(S.String) }),

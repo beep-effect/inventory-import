@@ -11,7 +11,6 @@
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
@@ -45,8 +44,7 @@ import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
-import { storageUnreachable } from "@inventory/kernel/Storage"
+import { StorageUnavailable, storageUnreachable } from "@inventory/kernel/Storage"
 import { DisplayName, Instant } from "@inventory/kernel/Text"
 
 import { activity } from "./Activity.table.ts"
@@ -57,7 +55,7 @@ import { auditLine } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
 import type { OrganizationAuditHooksShape } from "./internal/organizationHooks.ts"
 import { OrganizationAuditHooks } from "./internal/organizationHooks.ts"
-import { preCheckWriteRefused, readRefused, writeRefused } from "./internal/storage.ts"
+import { readRefused, writeRefused } from "./internal/storage.ts"
 
 class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -174,15 +172,13 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
     const { batch } = yield* D1
 
     const locks = MutableHashMap.empty<OrganizationId, Semaphore.Semaphore>()
-    const lockFor = (org: OrganizationId): Semaphore.Semaphore =>
-      O.match(MutableHashMap.get(locks, org), {
-        onSome: identity,
-        onNone: () => {
-          const lock = Semaphore.makeUnsafe(1)
-          MutableHashMap.set(locks, org, lock)
-          return lock
-        }
-      })
+    const lockFor = (org: OrganizationId): Semaphore.Semaphore => {
+      const existing = MutableHashMap.get(locks, org)
+      if (O.isSome(existing)) return existing.value
+      const lock = Semaphore.makeUnsafe(1)
+      MutableHashMap.set(locks, org, lock)
+      return lock
+    }
 
     const people = (db: DrizzleReads) =>
       db
@@ -248,7 +244,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
             .where(current({ org, member: id }))
         )
     })
-    const countOtherAdmins = SqlSchema.findOne({
+    const countOtherAdmins = SqlSchema.findOneOption({
       Request: Scope,
       Result: AdminCountRow,
       execute: ({ org, id }) =>
@@ -321,40 +317,44 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
         Effect.asVoid
       )
 
-    const hooksForAdd = (write: AddPersonWrite): OrganizationAuditHooksShape => ({
-      onMemberAdded: (event) =>
-        HookUser.decodeUnknownEffect(event.user).pipe(
-          Effect.mapError(() => HookRefused.make({ message: "The added person's name could not be read." })),
-          Effect.flatMap(({ name }) =>
-            persistHookActivity({
-              line: write.audit,
-              action: "PersonAdded",
-              fact: ActivityFact.cases.PersonAdded.make({ name, role: write.role })
-            })
-          )
-        ),
-      onMemberRoleUpdated: () => Effect.void
-    })
-
-    const hooksForSetRole = (write: SetRoleWrite): OrganizationAuditHooksShape => ({
-      onMemberAdded: () => Effect.void,
-      onMemberRoleUpdated: (event) =>
-        Effect.gen(function* () {
-          const previous = yield* Effect.fromOption(Role.decodeUnknownOption(event.previousRole), () =>
-            HookRefused.make({ message: "The member's previous role could not be read." })
-          )
-          const line = lineFor(write, previous)
-          if (O.isNone(line)) return
+    const hooksForAdd = (write: AddPersonWrite): OrganizationAuditHooksShape => {
+      const onMemberAdded: OrganizationAuditHooksShape["onMemberAdded"] = Effect.fn("PeopleStore.onMemberAdded")(
+        function* (event): Effect.fn.Return<void, HookRefused> {
           const { name } = yield* HookUser.decodeUnknownEffect(event.user).pipe(
-            Effect.mapError(() => HookRefused.make({ message: "The member's name could not be read." }))
+            Effect.mapError(() => HookRefused.make({ message: "The added person's name could not be read." }))
           )
           yield* persistHookActivity({
-            line: line.value,
-            action: "RoleChanged",
-            fact: ActivityFact.cases.RoleChanged.make({ name, from: previous, to: write.role })
+            line: write.audit,
+            action: "PersonAdded",
+            fact: ActivityFact.cases.PersonAdded.make({ name, role: write.role })
           })
+        }
+      )
+      const onMemberRoleUpdated: OrganizationAuditHooksShape["onMemberRoleUpdated"] = () => Effect.void
+      return { onMemberAdded, onMemberRoleUpdated }
+    }
+
+    const hooksForSetRole = (write: SetRoleWrite): OrganizationAuditHooksShape => {
+      const onMemberAdded: OrganizationAuditHooksShape["onMemberAdded"] = () => Effect.void
+      const onMemberRoleUpdated: OrganizationAuditHooksShape["onMemberRoleUpdated"] = Effect.fn(
+        "PeopleStore.onMemberRoleUpdated"
+      )(function* (event): Effect.fn.Return<void, HookRefused> {
+        const previous = yield* Role.decodeUnknownOption(event.previousRole).pipe(
+          Effect.fromOption(() => HookRefused.make({ message: "The member's previous role could not be read." }))
+        )
+        const line = lineFor(write, previous)
+        if (O.isNone(line)) return
+        const { name } = yield* HookUser.decodeUnknownEffect(event.user).pipe(
+          Effect.mapError(() => HookRefused.make({ message: "The member's name could not be read." }))
+        )
+        yield* persistHookActivity({
+          line: line.value,
+          action: "RoleChanged",
+          fact: ActivityFact.cases.RoleChanged.make({ name, from: previous, to: write.role })
         })
-    })
+      })
+      return { onMemberAdded, onMemberRoleUpdated }
+    }
 
     const find: PeopleStoreShape["find"] = Effect.fn("People.one")(function* (scope: {
       readonly organization: OrganizationId
@@ -380,9 +380,8 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       readonly org: OrganizationId
       readonly userId: UserId
     }): Effect.fn.Return<AddWrite, StorageUnavailable> {
-      if (
-        O.contains(refusalCodeOf(input.failure), AuthRefusalCode.Enum.USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION)
-      ) {
+      const code = refusalCodeOf(input.failure)
+      if (O.contains(code, AuthRefusalCode.Enum.USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION)) {
         const existing = yield* findMembership({ org: input.org, userId: input.userId }).pipe(
           readRefused("People.membership")
         )
@@ -429,11 +428,17 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       readonly write: SetRoleWrite
     }): Effect.fn.Return<O.Option<RoleWrite>, StorageUnavailable> {
       const scope = Scope.make({ org: input.org, id: input.write.member })
-      const currentRole = yield* findActiveRole(scope).pipe(preCheckWriteRefused("People.setRole"))
+      const currentRole = yield* findActiveRole(scope).pipe(
+        readRefused("People.setRole"),
+        Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
+      )
       if (O.isNone(currentRole)) return O.some(RoleWrite.cases.Missing.make({}))
       if (currentRole.value.role !== "admin" || input.write.role === "admin") return O.none()
-      const { n } = yield* countOtherAdmins(scope).pipe(preCheckWriteRefused("People.setRole"))
-      return n === 0 ? O.some(RoleWrite.cases.LastAdmin.make({})) : O.none()
+      const counted = yield* countOtherAdmins(scope).pipe(
+        readRefused("People.setRole"),
+        Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
+      )
+      return O.exists(counted, ({ n }) => n > 0) ? O.none() : O.some(RoleWrite.cases.LastAdmin.make({}))
     })
 
     const handleSetRoleFailure = (failure: BetterAuthApiError): Effect.Effect<RoleWrite, StorageUnavailable> => {
@@ -465,7 +470,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       return yield* endpoint
         .value({
           body: { organizationId: org, memberId: write.member, role: write.role },
-          headers: actingHeaders.value
+          headers: actingHeaders.value.headers
         })
         .pipe(
           BetterAuth.runApi,

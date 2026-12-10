@@ -19,25 +19,6 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageUnreachable } from "@inventory/kernel/Storage"
 
-const storageRefused =
-  (during: "Read" | "Write") =>
-  (operation: string) =>
-  <A, R>(
-    effect: Effect.Effect<A, SqlError.SqlError | S.SchemaError | D1Error, R>
-  ): Effect.Effect<A, StorageUnavailable, R> => {
-    const defect = (why: string) => Effect.die(Invariant.make({ message: `${operation}: ${why}` }))
-    return Effect.catchTags(effect, {
-      SchemaError: () => defect("its request or the stored rows failed their own Schema"),
-      SqlError: (failure) => storageUnreachable({ during, failure }),
-      D1Error: (failure) =>
-        D1Stage.match(failure.stage, {
-          Execute: () => storageUnreachable({ during, failure }),
-          Encode: () => defect(failure.message),
-          Decode: () => defect(failure.message)
-        })
-    })
-  }
-
 /**
  * A read through `SqlSchema`: the database failing is "read"; a Schema refusing our own request or our own rows dies,
  * and so does a Drizzle select that could not be built (a `D1Error` at `encode`): right code rules both out.
@@ -57,15 +38,23 @@ const storageRefused =
  *
  * @category combinators
  */
-export const readRefused = storageRefused("Read")
-
-/**
- * A guard query run as part of a write: any SQL or D1 execution failure reports `"Write"`, so callers read that
- * nothing was saved.
- *
- * @category combinators
- */
-export const preCheckWriteRefused = storageRefused("Write")
+export const readRefused =
+  (query: string) =>
+  <A, R>(
+    effect: Effect.Effect<A, SqlError.SqlError | S.SchemaError | D1Error, R>
+  ): Effect.Effect<A, StorageUnavailable, R> => {
+    const defect = (why: string) => Effect.die(Invariant.make({ message: `${query}: ${why}` }))
+    return Effect.catchTags(effect, {
+      SchemaError: () => defect("its request or the stored rows failed their own Schema"),
+      SqlError: (failure) => storageUnreachable({ during: "Read", failure }),
+      D1Error: (failure) =>
+        D1Stage.match(failure.stage, {
+          Execute: () => storageUnreachable({ during: "Read", failure }),
+          Encode: () => defect(failure.message),
+          Decode: () => defect(failure.message)
+        })
+    })
+  }
 
 /**
  * One D1 batch, run as one transaction: its SQL failing is "write", so nothing of it was saved; a statement it could

@@ -69,6 +69,7 @@ import { socialAuthOptions } from "./SocialSignIn.config.ts"
 import { ssoSession } from "./SsoSession.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
+import type { OrganizationAuditHooksShape } from "./internal/organizationHooks.ts"
 import { OrganizationAuditHooks } from "./internal/organizationHooks.ts"
 
 /**
@@ -233,6 +234,11 @@ const earliestOrganization = Effect.fnUntraced(function* (
   )
   return O.none()
 })
+
+const runOrganizationAuditHook = (
+  run: (hooks: OrganizationAuditHooksShape) => Effect.Effect<void, HookRefused>
+): Effect.Effect<void, HookRefused> =>
+  OrganizationAuditHooks.pipe(Effect.serviceOption, Effect.flatMap(O.match({ onNone: () => Effect.void, onSome: run })))
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so
@@ -685,24 +691,9 @@ export const authRules = (input: AuthRulesInput) => {
         organizationHooks: {
           beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } })),
           afterAddMember: ({ member, user }) =>
-            hook(
-              Effect.serviceOption(OrganizationAuditHooks).pipe(
-                Effect.flatMap(
-                  O.match({ onNone: () => Effect.void, onSome: (hooks) => hooks.onMemberAdded({ member, user }) })
-                )
-              )
-            ),
+            hook(runOrganizationAuditHook((hooks) => hooks.onMemberAdded({ member, user }))),
           afterUpdateMemberRole: ({ member, previousRole, user }) =>
-            hook(
-              Effect.serviceOption(OrganizationAuditHooks).pipe(
-                Effect.flatMap(
-                  O.match({
-                    onNone: () => Effect.void,
-                    onSome: (hooks) => hooks.onMemberRoleUpdated({ member, previousRole, user })
-                  })
-                )
-              )
-            )
+            hook(runOrganizationAuditHook((hooks) => hooks.onMemberRoleUpdated({ member, previousRole, user })))
         },
         ...invitationSender(O.fromUndefinedOr(settings.outbound).pipe(O.flatten))
       }),

@@ -176,7 +176,7 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
                   lines: [RoleLine.make({ from: "admin", audit: audit })]
                 })
               )
-              .pipe(withActingHeaders(new Headers()))
+              .pipe(withActingHeaders(new globalThis.Headers()))
           ),
           refusal(people.remove(RemovePersonWrite.make({ member: dana, audit })))
         ],
