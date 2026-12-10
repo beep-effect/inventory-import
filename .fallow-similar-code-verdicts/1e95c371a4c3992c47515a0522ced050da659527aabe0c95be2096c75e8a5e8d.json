@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e95c371a4c3992c47515a0522ced050da659527aabe0c95be2096c75e8a5e8d",
+  "review_key": "similar-code:review:v1:5cb16e51ac8516dba7a653491ee59a283ad52183f96da7a08d8fa78544dc8c07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two test fixtures in different packages: the ActivityTrail test's line varies the id, the instant and the action to show the trail's merge and paging; the access D1 test's audit takes only an id and writes one fixed 'Changed people' line for the people adapter. Each test keeps its own fixture values beside its cases."
+}

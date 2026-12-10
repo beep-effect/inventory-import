@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:15156fc2fc5cd9b64cbbaf4cc6c3c458d62ab6113974716fe3a8cd86c3cf546e",
+  "review_key": "similar-code:review:v1:fcf59997d263aa1a6c197bf058b8fefcdd6834ac3cb3c170fda302836b112a84",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plainKey asks whether a class member is a method, field or accessor with a plain name, so the reporting fix can write a severity key. isOrDie asks whether a node is Effect.orDie or Effect.orDieWith. Different node tests."
+}

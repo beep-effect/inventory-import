@@ -44,7 +44,8 @@ export declare namespace BatchAction {
  *
  * **Details**
  *
- * One line of Activity a confirm or a take-back writes: today's `activity` row.
+ * One line of Activity a confirm or a take-back writes: today's `activity` row, with the press it says (`press`), so
+ * Activity can leave out a line whose press today's tables refused.
  *
  * @category models
  */
@@ -64,6 +65,12 @@ export class BatchLine extends S.Opaque<BatchLine, { readonly brand: unique symb
         description: 'Their name, as the member record held it when the batch was written, or "A former member"'
       })
     ),
+    press: S.String.check(S.isMinLength(1)).pipe(
+      S.annotateKey({
+        description:
+          "The press the line says: the confirm's batch id, or the take-back's command id; Activity shows the line once today's tables hold that press"
+      })
+    ),
     action: BatchAction.pipe(S.annotateKey({ description: "The title shown in Activity" })),
     detail: S.String.pipe(S.annotateKey({ description: "What was done, counted from what is stored" })),
     at: S.DateTimeUtc.pipe(S.annotateKey({ description: "When what it says was stored" }))
@@ -81,6 +88,7 @@ export declare namespace BatchLine {
     readonly organizationId: string
     readonly by: string
     readonly byName: string
+    readonly press: string
     readonly action: BatchAction.Encoded
     readonly detail: string
     readonly at: DateTime.Utc

@@ -12,9 +12,10 @@ taken back; after it, the import can be taken back for as long as that is still 
 stops being true.
 
 - **Every decision can be undone until Confirm**, one step at a time, in the order it was made, also after a switch
-  between views and after a refresh. The review region's "Undo last step" does this, and `useSavedProgress` keeps
-  its history across a refresh. Check: make three decisions, switch views, press Ctrl+Shift+R, press Undo three
-  times; the screen is as it was.
+  between views and after a refresh. The review region's "Undo last step" does this, and its history is the
+  person's steps the server recorded (`MySteps`), never a copy in the browser: it is the same after a refresh and in
+  another tab. Check: make three decisions, switch views, press Ctrl+Shift+R, press Undo three times; the screen is as
+  it was.
 - **Confirm says what it will do** ("Import 149 items, skip 12"; `CLAUDE.md` "Rules for an import"). Check: read
   the button; its numbers match the counts on screen.
 - **A confirmed import can be taken back while its records are unchanged**, in one step that leaves the stored records

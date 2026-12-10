@@ -41,6 +41,7 @@ import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import { Confirmed } from "../Import/values/Confirmed.value.ts"
 import { DraftStamp } from "../Import/values/DraftStamp.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
+import { LineKept } from "../Import/values/LineKept.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import { TookBack } from "../Import/values/TookBack.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -54,6 +55,14 @@ const withFields: {
 } = dual(2, (item: StoredItem, fields: ItemFields): StoredItem =>
   StoredItem.make(Struct.assign(item, Struct.omit(fields, ["sku"])))
 )
+
+// The trail after a confirm or take-back: with the press's line where it is kept with the write; the model's
+// `ImportBatches` keeps it otherwise, and the trail is left as it was.
+const trailAfter = (press: {
+  readonly trail: ReadonlyArray<Activity>
+  readonly line: LineKept
+  readonly said: Activity
+}): ReadonlyArray<Activity> => (LineKept.is.WithTheWrite(press.line) ? A.append(press.trail, press.said) : press.trail)
 
 // -- The confirm, as one step -----------------------------------------------------------------------------------
 
@@ -88,7 +97,8 @@ const withFields: {
  * const write = ConfirmWrite.make({
  *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
  *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
- *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit
+ *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
+ *   line: "WithTheWrite"
  * })
  * const after = Effect.gen(function* () {
  *   const store = yield* ImportStore
@@ -136,7 +146,8 @@ export const commitStep: {
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
    *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
-   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit
+   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
+   *   line: "WithTheWrite"
    * })
    * const after = commitStep(write, [])(state)
    *
@@ -175,7 +186,8 @@ export const commitStep: {
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
    *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
-   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit
+   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
+   *   line: "WithTheWrite"
    * })
    * const after = commitStep(state, write, [])
    *
@@ -399,6 +411,7 @@ export const commitStep: {
         detail: `Created ${confirm.created} items${confirm.updated === 0 ? "" : ` and replaced ${confirm.updated}`} from ${write.fileName}`
       })
     )
+    const activity = trailAfter({ trail: state.activity, line: write.line, said })
     const next = mapDraft(
       Struct.assign(state, {
         items,
@@ -406,7 +419,7 @@ export const commitStep: {
         outcomes,
         changes,
         confirms: A.append(state.confirms, confirm),
-        activity: A.append(state.activity, said)
+        activity
       }),
       org,
       write.draft,
@@ -585,7 +598,8 @@ export const withSaved: {
  *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
  * })
  * const write = TakeBackWrite.make({
- *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit
+ *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit,
+ *   line: "WithTheWrite"
  * })
  * const after = Effect.gen(function* () {
  *   const store = yield* ImportStore
@@ -626,7 +640,8 @@ export const takeBackStep: {
    *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
    * })
    * const write = TakeBackWrite.make({
-   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit
+   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit,
+   *   line: "WithTheWrite"
    * })
    * const after = takeBackStep(state, write)
    *
@@ -658,7 +673,8 @@ export const takeBackStep: {
    *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
    * })
    * const write = TakeBackWrite.make({
-   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit
+   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit,
+   *   line: "WithTheWrite"
    * })
    * const after = takeBackStep(write)(state)
    *
@@ -809,13 +825,14 @@ export const takeBackStep: {
     confirms,
     (confirm) => confirm.organizationId === org && confirm.importId === write.draft && inForce(confirm)
   )
+  const activity = trailAfter({ trail: state.activity, line: write.line, said })
   const next = mapDraft(
     Struct.assign(state, {
+      activity,
       items,
       replaced: put.replaced,
       confirms,
-      outcomes,
-      activity: A.append(state.activity, said)
+      outcomes
     }),
     org,
     write.draft,

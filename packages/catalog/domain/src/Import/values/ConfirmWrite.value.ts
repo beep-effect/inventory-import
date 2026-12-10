@@ -24,6 +24,7 @@ import { $I } from "../../internal/identity.ts"
 import { ConfirmPlan } from "../../values/ConfirmPlan.value.ts"
 import { PlannedRow } from "../../values/PlannedRow.value.ts"
 import { ItemsAsRead } from "./ItemsAsRead.value.ts"
+import { LineKept } from "./LineKept.value.ts"
 
 // The fields of a confirm as it is written: given on their own, so a generated write is drawn from them.
 const confirmWriteFields = {
@@ -53,6 +54,12 @@ const confirmWriteFields = {
   ),
   audit: Activity.pipe(
     S.annotateKey({ description: '"ImportedItems": its detail is filled in by the batch from what it counted' })
+  ),
+  line: LineKept.pipe(
+    S.annotateKey({
+      description:
+        "Where the confirm's Activity line is kept: written with the confirm, or by the catalog's model, which took it"
+    })
   )
 }
 
@@ -145,5 +152,6 @@ export declare namespace ConfirmWrite {
     readonly plan: ConfirmPlan.Encoded
     readonly itemIds: ReadonlyArray<string>
     readonly audit: Activity.Encoded
+    readonly line: LineKept.Encoded
   }
 }

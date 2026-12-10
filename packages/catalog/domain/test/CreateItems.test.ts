@@ -543,6 +543,7 @@ layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confi
       })
       yield* store.commit(
         ConfirmWrite.make({
+          line: "WithTheWrite",
           stamp: stampFor(English.words.tag),
           draft: staged.id,
           fileName: confirmTable.fileName,

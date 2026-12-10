@@ -26,7 +26,7 @@ import { Outcome, act, actsOf, changedOf, labelOf, writtenOf } from "@inventory/
 import { OtherAnswer, RowAnswer, answerOf, otherAnswers } from "@inventory/review/Draft/Answers.rules"
 import { Primary, confirmLine, heldLine, primary, result } from "@inventory/review/Draft/Confirm.rules"
 import { appliedGroups, count } from "@inventory/review/Draft/Counts.rules"
-import { fromDraft, proposing, restored, saved, toDraft } from "@inventory/review/Draft/DraftStart.rules"
+import { proposing, restored, saved } from "@inventory/review/Draft/DraftStart.rules"
 import {
   choiceText,
   choicesOf,
@@ -1876,7 +1876,7 @@ describe("records with a parent: label, choices, rowAction, and undo across view
     expect(otherAnswers({ view: lineView(done, lineOf("comma").id), extra: O.some(extra) })).toEqual(O.none())
   })
 
-  it("undo survives the decisions being kept as a draft and started from again", () => {
+  it("undo takes back the latest step, and decisions kept as plain data start a new history", () => {
     const state = A.reduce(
       [
         Action.cases.AcceptGroup.make({ groupId: "qty:comma", except: [] }),
@@ -1885,10 +1885,8 @@ describe("records with a parent: label, choices, rowAction, and undo across view
       ReviewState.empty,
       (before, action) => lineRun(before, action).state
     )
-    // The page kept the review as plain data (a refresh, a closed tab) and starts the region from it again.
-    const again = fromDraft(toDraft(state))
-    expect(again.undo).toHaveLength(2)
-    const undone = lineRun(again, Action.cases.Undo.make({}))
+    expect(state.undo).toHaveLength(2)
+    const undone = lineRun(state, Action.cases.Undo.make({}))
     expect(labelOf(undone)).toBe("Undone: Value changed")
     expect(lineView(undone.state, lineOf("unit").id).status).toBe("Needs")
     expect(lineView(undone.state, lineOf("comma").id).cells.qty).toBe("1.5")

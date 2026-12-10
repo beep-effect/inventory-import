@@ -196,8 +196,8 @@ const ReleaseBranch = S.String.pipe(
 export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => ReleaseBranch.decodeOption(branch)
 
 /**
- * The heading over the commits a patch carries that differ from main's (Benjamin's decision of 2026-11-22, "Accept,
- * and name it"): in the notes, the tag's message and what the command and the deploy guard print.
+ * The heading over the commits a patch carries that differ from main's: in the notes, the tag's message and what the
+ * command and the deploy guard print.
  *
  * @category constants
  */

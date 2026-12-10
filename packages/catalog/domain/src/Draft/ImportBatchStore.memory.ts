@@ -372,6 +372,7 @@ export const writtenOnce: {
               organizationId: batch.organizationId,
               by: batch.confirmedBy,
               byName: batch.confirmedByName,
+              press: batch.id,
               ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.fileName }),
               at: write.at
             })
@@ -598,20 +599,25 @@ export const walkedOnce: {
       kept: walk.kept + walk.keptReplaced
     })
     const outcomes = now.outcomes.pipe(HashMap.get(write.importId), O.map(A.map(afterWalk(walk))))
-    const line = O.map(batchLineId(write.place), (id) =>
-      BatchLine.make({
-        id,
-        organizationId: reversed[0].organizationId,
-        by: write.by,
-        byName: write.byName,
-        ...takenBackLine({
-          removed: counts.removed,
-          restored: counts.restored,
-          kept: counts.kept,
-          fileName: file.value.fileName
-        }),
-        at: write.at
-      })
+    // The take-back's command id, which every confirm it reversed holds: the press its line says.
+    const press = O.flatMap(A.head(reversed), (batch) => O.map(batch.takeBack, (takeBack) => takeBack.id))
+    const line = O.flatMap(press, (takeBack) =>
+      O.map(batchLineId(write.place), (id) =>
+        BatchLine.make({
+          id,
+          organizationId: reversed[0].organizationId,
+          by: write.by,
+          byName: write.byName,
+          press: takeBack,
+          ...takenBackLine({
+            removed: counts.removed,
+            restored: counts.restored,
+            kept: counts.kept,
+            fileName: file.value.fileName
+          }),
+          at: write.at
+        })
+      )
     )
     return {
       ...now,

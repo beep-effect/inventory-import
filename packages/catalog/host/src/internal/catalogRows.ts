@@ -425,7 +425,8 @@ class ImportLineRowRecord extends S.Opaque<ImportLineRowRecord, { readonly brand
     action: S.Union([BatchLine.fields.action, S.Literals(["Imported", "TookBack"])]),
     fact: ActivityFact.pipe(S.fromJsonString, S.NullOr),
     detail: BatchLine.fields.detail,
-    createdAt: D1Instant.pipe(S.annotateKey({ description: "When the change was recorded" }))
+    createdAt: D1Instant.pipe(S.annotateKey({ description: "When the change was recorded" })),
+    pressId: BatchLine.fields.press.pipe(S.NullOr)
   }).pipe($I.annotate("ImportLineRowRecord", { description: "The stored row of importLineRow" }))
 ) {}
 

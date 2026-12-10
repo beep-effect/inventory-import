@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:804c40132a39ef3708b7034697a2b6ead6dba1b3a84a3cea69840849f48a80a3",
+  "review_key": "similar-code:review:v1:a4ab7ea2f3073833ead5cdbd887e257e6b8b9d9cfde2fcfe29b2e57f56c078ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeAuthLayer returns a BetterAuth Layer over Memory(rows) for organization key creation and verification; Passkey.slow.test.ts handler returns a raw betterAuth HTTP handler parameterized by AuthStore with passkeySite enabled to verify passkey relying-party options."
+}
