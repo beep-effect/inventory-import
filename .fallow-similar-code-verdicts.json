@@ -19206,6 +19206,132 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Both are a rehearsal Workflow's run: check the run, address the object, then one step. CaptureStagingObject runs in the source account, answers identify, signs a capture and stores the capsule in the source buffer. RestoreStagingObject runs in the isolated account, checks an approved schema digest, reads the capsule and signs a restore. Each is deployed alone on its own operator Worker in a different account, so their checks, permits and buffers stay separate on purpose."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ce255352760c9027ab038dbc7b176962dd393cdcbed06659b8a75ab791e0c896",
+      "review_key": "similar-code:review:v1:5642b0958318e7e6e18a98453ef7ef8bdb0f217bfdb59760c45ad3947c83a651",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both are one React.useContext read of each file's own RootContext: the tour's TourScope versus the stepper's RootScope. Different contexts, one per component."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:753dd0dbfc564b5881e9b364fb3bcbe758e0e6d95beae6831e3e69464720ea9a",
+      "review_key": "similar-code:review:v1:5642b0958318e7e6e18a98453ef7ef8bdb0f217bfdb59760c45ad3947c83a651",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both are one React.useContext read of each file's own RootContext: the tour's TourScope versus the file upload's RootScope. Different contexts, one per component."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cd72e323ef97e7c6b225cc091bb8c585a708ab41db6335fcdf5e6df2e1f1b0fc",
+      "review_key": "similar-code:review:v1:c5f91f1ce78c058073cf92c78a5b69f714188945efc769ecfdddea9f9250eadf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both are one React.useContext read of each file's own RootContext: the action bar's BarScope versus the stepper's RootScope. Different contexts, one per component."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a0c615594fa7acfd11a5a8e83c11caeec39fe0aab5aaaf50cf595f8299e023d3",
+      "review_key": "similar-code:review:v1:c5f91f1ce78c058073cf92c78a5b69f714188945efc769ecfdddea9f9250eadf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both are one React.useContext read of each file's own RootContext: the action bar's BarScope versus the file upload's RootScope. Different contexts, one per component."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5c7583dcca6679e96428fa5b1503955dd6d5db838852e7cf934d52ea998f97bf",
+      "review_key": "similar-code:review:v1:0b067fdcc35918c4cca999e24f6ad6ac4d675273dfbc9262449c38625200e9c9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The scratchpad's DataTableFilterMenu is the whole filter popover over the query's conditions; vendored DataTableFilterMenuContent is the whole popover over a TanStack table's column filters. Same role, different models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:48d073ac749171cf7943d0ea226f8ed8c2522885d422ca4874b3f2930f5e4ed6",
+      "review_key": "similar-code:review:v1:edb3b3ea375f227e24811ffd9c929777816e82a1168b8e9efa67c2b535884684",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The scratchpad's DataTableSortMenu lists the query's orderBy keys and hands changes to the screen; vendored DataTableSortMenuContent reads and sets a TanStack table's sorting state."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d00e0f52a395a424692d68348b3100ef66186e9be2e95abe56b024f03f718cb5",
+      "review_key": "similar-code:review:v1:c286a2b5a6f0ab9e3b919bc2bad3618a89e2a760895c85937bf7eae3d1bbb9b3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFilterMenu renders the menu; DataTableFilterItem renders one filter. Container and row."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f446642b0d2cf7f60aa15a5f7f5e7b7b8bc3e47c101f722d77e8f8d3e747b7a6",
+      "review_key": "similar-code:review:v1:64e1d6cd0ea01a55599155f54a937fc91528205558e7c3e95ef2fcffca5edc33",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The scratchpad's DataTableFilterMenu is the whole popover over query conditions; vendored DataTableFilterItem draws one TanStack filter row. Whole menu versus one row, different models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:782040b9d41c480fd397657ef46e3a31c303afc9458291f2de66341da51ba603",
+      "review_key": "similar-code:review:v1:18b565780ad6cedcb7bf0a08def23e2e02128cfbfa8fed0f8fc86462880430c5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LongTextCell (vendored data-grid-cell-variants.tsx) edits text in a popover textarea with a save timer; useEditableText is the inline contentEditable text hook the short-text and number cells use. Different editors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:39587f6238933d3b2079bf6e28d9138b681bb16aee5261b81b44f20c0c92bb4e",
+      "review_key": "similar-code:review:v1:d7923e8f377c20abb9c79009608ffd889aa9c2e3936457122dcfaeb35e3a64c1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "gridHandlers (vendored use-data-grid.ts) builds every keyboard, mouse and edit handler of a grid; useDataGrid is the hook that builds the table and wires those handlers in."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f5fd6d7f7ab183d8fe9052265d2824f9007c6baa2392882a5ded01f9261ba5c6",
+      "review_key": "similar-code:review:v1:b4779fb69bb51e6b54ff82ff697203dca8edd82a4bef6e42238927a2b6b4c7ea",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "GridRow usePrimaryAnswer chooses a row's first answer control; useProposalExplanation builds the explanation of a proposed fix. Different parts of the row."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:726dc67c498380c8f913aa1b0fd34e24f78e2353708f8da660ae21b8e92801fb",
+      "review_key": "similar-code:review:v1:b06a05daae2b6321e2ec40550913501789160ffedb9312fcb198b051afd07c44",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableSortItem edits one sort key (field and direction); ReorderedRun is a run of columns with grips that reorders them. Different jobs in two scratchpad menus."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:43de4b496d46d370d41d1ca579a3e3d65183dcf0109558179b77f0bea45f3243",
+      "review_key": "similar-code:review:v1:41f41ac9a2877a78d686c81f1b3092fee09118a74fbc3198e384dd549eca901e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The scratchpad's ReorderedRun reorders a run of columns with grips; the kit's DataTableSortItem edits one TanStack sort. Different jobs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:001ca6b596b3b5721378342a085d752efa4f0eaf707192b2983dbaf0e7244fd1",
+      "review_key": "similar-code:review:v1:d9ee520d4f2f3e7f1b551996bb172b0839f17f4134ba38ba907308f56bead6cf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableSortItem edits one TanStack sort row; the scratchpad's DataTableSortMenu is the whole sort popover over its query keys. One row versus the menu."
     }
   ]
 }
