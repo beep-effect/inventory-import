@@ -8,13 +8,12 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import { CatalogAssemblyError } from "@beep/npm-spec/CatalogAssemblyError"
-import { CatalogResolver, type CatalogResolverShape } from "@beep/npm-spec/CatalogResolver"
-import {
-  type DependencyResolutionError,
-  WorkspaceResolver,
-  type WorkspaceResolverShape
-} from "@beep/npm-spec/WorkspaceResolver"
-import { Package, type PackageDecodeError } from "@beep/package-json/Package"
+import type { CatalogResolverShape } from "@beep/npm-spec/CatalogResolver"
+import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
+import type { DependencyResolutionError, WorkspaceResolverShape } from "@beep/npm-spec/WorkspaceResolver"
+import { WorkspaceResolver } from "@beep/npm-spec/WorkspaceResolver"
+import type { PackageDecodeError } from "@beep/package-json/Package"
+import { Package } from "@beep/package-json/Package"
 
 const workspaceOf = (versions: Readonly<Record<string, string>>): Layer.Layer<WorkspaceResolver> =>
   Layer.sync(WorkspaceResolver, () => {
@@ -29,11 +28,10 @@ const catalogOf = (ranges: Readonly<Record<string, string>>): Layer.Layer<Catalo
     const rangeOf: CatalogResolverShape["rangeOf"] = dual(
       2,
       Effect.fn("CatalogResolver.rangeOf")((name: string, catalog: O.Option<string>) =>
-        Effect.succeed(
-          O.orElse(
-            O.flatMap(catalog, (key) => R.get(ranges, key)),
-            () => R.get(ranges, name)
-          )
+        catalog.pipe(
+          O.flatMap((key) => R.get(ranges, key)),
+          O.orElse(() => R.get(ranges, name)),
+          Effect.succeed
         )
       )
     )

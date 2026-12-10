@@ -2,12 +2,12 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import * as ST from "effect/SchemaTransformation"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { ManifestEmail } from "@beep/package-json/Person"
 import { Bugs, Repository } from "@beep/package-json/Repository"
 
-import { defaultRuns, roundTrips } from "./support/fcRuns.ts"
+import { defaultRuns, generationOnlyDefect, roundTrips } from "./support/fcRuns.ts"
 
 class RepositoryObjectWire extends S.Opaque<RepositoryObjectWire, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -36,9 +36,9 @@ const repositoryCodec = Repository.FromValue.annotate({
   toCodecArbitrary: () =>
     S.link<Repository>()(
       RepositoryWire,
-      ST.transformEffect<Repository, RepositoryWire>({
+      SchemaTransformation.transformEffect<Repository, RepositoryWire>({
         decode: (wire) => Repository.FromValue.decodeEffect(wire).pipe(Effect.orDie),
-        encode: () => Effect.die("generation-only representation")
+        encode: generationOnlyDefect
       })
     )
 })
@@ -47,9 +47,9 @@ const bugsCodec = Bugs.FromValue.annotate({
   toCodecArbitrary: () =>
     S.link<Bugs>()(
       BugsWire,
-      ST.transformEffect<Bugs, BugsWire>({
+      SchemaTransformation.transformEffect<Bugs, BugsWire>({
         decode: (wire) => Bugs.FromValue.decodeEffect(wire).pipe(Effect.orDie),
-        encode: () => Effect.die("generation-only representation")
+        encode: generationOnlyDefect
       })
     )
 })

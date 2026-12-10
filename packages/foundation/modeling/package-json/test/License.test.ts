@@ -131,7 +131,7 @@ describe("licenseExpressionOf — the brand/grammar seam", () => {
 
   it("an unparseable string is rejected by the brand and yields none from the SPDX parser", () => {
     assert.isFalse(SpdxLicense.is("MIT AND"))
-    assertNone(Result.getSuccess(SpdxExpressionOps.parseResult("MIT AND")))
+    assertNone(SpdxExpressionOps.parseResult("MIT AND").pipe(Result.getSuccess))
   })
 })
 

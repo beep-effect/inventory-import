@@ -7,7 +7,7 @@ import * as Struct from "effect/Struct"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { makeWire } from "../../src/internal/wire.ts"
+import { makeWire, wireCodecStatics } from "../../src/internal/wire.ts"
 import { defaultRuns } from "../support/fcRuns.ts"
 
 const ExtrasDisjointFromTypedFields = S.Record(
@@ -36,17 +36,9 @@ class CollidingManifest extends S.Class<CollidingManifest, { readonly brand: uni
   rest: S.Record(S.String, S.Json)
 }) {}
 
-const withWireStatics = <A, E>(codec: S.Codec<A, E>) =>
-  codec.pipe(
-    withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      encodeEffect: S.encodeEffect(schema)
-    }))
-  )
-
-const manifestWire = withWireStatics(makeWire(Manifest))
-const extendedWire = withWireStatics(makeWire(ExtendedManifest))
-const collisionWire = withWireStatics(makeWire(CollidingManifest))
+const manifestWire = Manifest.pipe(makeWire, withStatics(wireCodecStatics))
+const extendedWire = ExtendedManifest.pipe(makeWire, withStatics(wireCodecStatics))
+const collisionWire = CollidingManifest.pipe(makeWire, withStatics(wireCodecStatics))
 
 describe("makeWire property floor", () => {
   it.effect.prop(

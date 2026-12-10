@@ -2,11 +2,11 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import * as ST from "effect/SchemaTransformation"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { ManifestEmail, Person } from "@beep/package-json/Person"
 
-import { defaultRuns, roundTrips } from "./support/fcRuns.ts"
+import { defaultRuns, generationOnlyDefect, roundTrips } from "./support/fcRuns.ts"
 
 class ObjectWire extends S.Opaque<ObjectWire, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -24,9 +24,9 @@ const stringCodec = Person.FromString.annotate({
   toCodecArbitrary: () =>
     S.link<Person>()(
       S.String,
-      ST.transformEffect<Person, string>({
+      SchemaTransformation.transformEffect<Person, string>({
         decode: (wire) => Person.FromString.decodeEffect(wire).pipe(Effect.orDie),
-        encode: () => Effect.die("generation-only representation")
+        encode: generationOnlyDefect
       })
     )
 })
@@ -35,9 +35,9 @@ const objectCodec = Person.schema.annotate({
   toCodecArbitrary: () =>
     S.link<Person>()(
       ObjectWire,
-      ST.transformEffect<Person, ObjectWire>({
+      SchemaTransformation.transformEffect<Person, ObjectWire>({
         decode: (wire) => Person.schema.decodeEffect(wire).pipe(Effect.orDie),
-        encode: () => Effect.die("generation-only representation")
+        encode: generationOnlyDefect
       })
     )
 })
@@ -46,9 +46,9 @@ const valueCodec = Person.FromValue.annotate({
   toCodecArbitrary: () =>
     S.link<Person>()(
       ValueWire,
-      ST.transformEffect<Person, ValueWire>({
+      SchemaTransformation.transformEffect<Person, ValueWire>({
         decode: (wire) => Person.FromValue.decodeEffect(wire).pipe(Effect.orDie),
-        encode: () => Effect.die("generation-only representation")
+        encode: generationOnlyDefect
       })
     )
 })

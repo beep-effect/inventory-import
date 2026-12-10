@@ -29,7 +29,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { ManifestEmail } from "./Person.schema.ts"
 import { $I } from "./internal/identity.ts"
-import { restOf, sameRest } from "./internal/wire.ts"
+import { restOf, sameRest, wireCodecStatics } from "./internal/wire.ts"
 
 const SHORTHAND_HOSTS = HashMap.fromIterable([
   ["github", "https://github.com"],
@@ -56,7 +56,10 @@ const prefixedBrowseUrl = (url: string): O.Option<string> => {
     const scheme = Str.slice(0, colon)(url)
     const rest = Str.slice(colon + 1)(url)
     if (scheme === "gist") return O.some(`https://gist.github.com/${stripGitSuffix(rest)}`)
-    return O.map(HashMap.get(SHORTHAND_HOSTS, scheme), (host) => `${host}/${stripGitSuffix(rest)}`)
+    return SHORTHAND_HOSTS.pipe(
+      HashMap.get(scheme),
+      O.map((host) => `${host}/${stripGitSuffix(rest)}`)
+    )
   })
 }
 
@@ -103,7 +106,11 @@ class RepositoryFields extends S.Opaque<RepositoryFields, { readonly brand: uniq
     type: S.optionalKey(S.String),
     url: S.String,
     directory: S.optionalKey(S.String)
-  })
+  }).pipe(
+    $I.annotate("RepositoryFields", {
+      description: "Documented fields of an object-form repository entry."
+    })
+  )
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(RepositoryFields)
 }
@@ -112,7 +119,11 @@ class BugsFields extends S.Opaque<BugsFields, { readonly brand: unique symbol }>
   S.Struct({
     url: S.optionalKey(S.String),
     email: S.optionalKey(ManifestEmail)
-  })
+  }).pipe(
+    $I.annotate("BugsFields", {
+      description: "Documented fields of an object-form bugs entry."
+    })
+  )
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(BugsFields)
 }
@@ -145,6 +156,42 @@ const isFaithfulBugs: {
   (wire: { readonly [k: string]: unknown }, bugs: Bugs): boolean =>
     wire.url === bugs.url && wire.email === bugs.email && sameRest(restOf(wire, KNOWN_BUGS_KEYS), bugs.rest)
 )
+
+const serializeRepositoryObject = (repository: Repository): { readonly [k: string]: unknown } => ({
+  ...(P.isNotUndefined(repository.type) ? { type: repository.type } : {}),
+  url: repository.url,
+  ...(P.isNotUndefined(repository.directory) ? { directory: repository.directory } : {}),
+  ...repository.rest
+})
+
+const encodeRepositoryWire = (input: {
+  readonly repository: Repository
+  readonly wire: FieldWire | undefined
+}): FieldWire => {
+  const { repository, wire } = input
+  if (P.isString(wire)) {
+    return wire === repository.url && isStringExpressibleRepository(repository)
+      ? wire
+      : serializeRepositoryObject(repository)
+  }
+  if (P.isNotUndefined(wire) && isFaithfulRepository(wire, repository)) return wire
+  return serializeRepositoryObject(repository)
+}
+
+const serializeBugsObject = (bugs: Bugs): { readonly [k: string]: unknown } => ({
+  ...(P.isNotUndefined(bugs.url) ? { url: bugs.url } : {}),
+  ...(P.isNotUndefined(bugs.email) ? { email: bugs.email } : {}),
+  ...bugs.rest
+})
+
+const encodeBugsWire = (input: { readonly bugs: Bugs; readonly wire: FieldWire | undefined }): FieldWire => {
+  const { bugs, wire } = input
+  if (P.isString(wire)) {
+    return wire === bugs.url && isStringExpressibleBugs(bugs) ? wire : serializeBugsObject(bugs)
+  }
+  if (P.isNotUndefined(wire) && isFaithfulBugs(wire, bugs)) return wire
+  return serializeBugsObject(bugs)
+}
 
 const directoryPathOf = (url: string): O.Option<string> =>
   Str.match(/^https:\/\/([^/]+)/)(url).pipe(
@@ -336,29 +383,12 @@ export class Repository extends S.Class<Repository, { readonly brand: unique sym
             })
           )
         },
-        encode: (repository: Repository) => {
-          const wire = MutableRef.get(repository.#wire)
-          if (P.isString(wire) && wire === repository.url && isStringExpressibleRepository(repository)) {
-            return Effect.succeed<FieldWire>(wire)
-          }
-          if (P.isNotUndefined(wire) && !P.isString(wire) && isFaithfulRepository(wire, repository)) {
-            return Effect.succeed<FieldWire>(wire)
-          }
-          return Effect.succeed<FieldWire>({
-            ...(P.isNotUndefined(repository.type) ? { type: repository.type } : {}),
-            url: repository.url,
-            ...(P.isNotUndefined(repository.directory) ? { directory: repository.directory } : {}),
-            ...repository.rest
-          })
-        }
+        encode: (repository: Repository) =>
+          Effect.succeed<FieldWire>(encodeRepositoryWire({ repository, wire: MutableRef.get(repository.#wire) }))
       })
     ),
     withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      decodeUnknownEffect: S.decodeUnknownEffect(schema),
-      encodeEffect: S.encodeEffect(schema),
-      encodeUnknownEffect: S.encodeUnknownEffect(schema),
-      equivalence: S.toEquivalence(schema),
+      ...wireCodecStatics(schema),
       FromJson: S.fromJsonString(schema).pipe(
         withStatics((jsonSchema) => ({
           decodeEffect: S.decodeEffect(jsonSchema),
@@ -467,29 +497,10 @@ export class Bugs extends S.Class<Bugs, { readonly brand: unique symbol }>($I.id
             })
           )
         },
-        encode: (bugs: Bugs) => {
-          const wire = MutableRef.get(bugs.#wire)
-          if (P.isString(wire) && wire === bugs.url && isStringExpressibleBugs(bugs)) {
-            return Effect.succeed<FieldWire>(wire)
-          }
-          if (P.isNotUndefined(wire) && !P.isString(wire) && isFaithfulBugs(wire, bugs)) {
-            return Effect.succeed<FieldWire>(wire)
-          }
-          return Effect.succeed<FieldWire>({
-            ...(P.isNotUndefined(bugs.url) ? { url: bugs.url } : {}),
-            ...(P.isNotUndefined(bugs.email) ? { email: bugs.email } : {}),
-            ...bugs.rest
-          })
-        }
+        encode: (bugs: Bugs) => Effect.succeed<FieldWire>(encodeBugsWire({ bugs, wire: MutableRef.get(bugs.#wire) }))
       })
     ),
-    withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      decodeUnknownEffect: S.decodeUnknownEffect(schema),
-      encodeEffect: S.encodeEffect(schema),
-      encodeUnknownEffect: S.encodeUnknownEffect(schema),
-      equivalence: S.toEquivalence(schema)
-    }))
+    withStatics(wireCodecStatics)
   )
 }
 

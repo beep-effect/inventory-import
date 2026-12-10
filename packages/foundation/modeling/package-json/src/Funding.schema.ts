@@ -34,7 +34,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
-import { restOf } from "./internal/wire.ts"
+import { restOf, wireCodecStatics } from "./internal/wire.ts"
 
 type EntryWire = string | { readonly [k: string]: unknown }
 
@@ -44,7 +44,11 @@ class FundingFields extends S.Opaque<FundingFields, { readonly brand: unique sym
   S.Struct({
     type: S.optionalKey(S.String),
     url: S.String
-  })
+  }).pipe(
+    $I.annotate("FundingFields", {
+      description: "Documented fields of an object-form funding entry."
+    })
+  )
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(FundingFields)
 }
@@ -290,13 +294,7 @@ export class Funding extends S.Class<Funding, { readonly brand: unique symbol }>
         encode: (funding: Funding) => Effect.succeed(encodeEntry(funding))
       })
     ),
-    withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      decodeUnknownEffect: S.decodeUnknownEffect(schema),
-      encodeEffect: S.encodeEffect(schema),
-      encodeUnknownEffect: S.encodeUnknownEffect(schema),
-      equivalence: S.toEquivalence(schema)
-    }))
+    withStatics(wireCodecStatics)
   )
 
   /**
@@ -343,13 +341,7 @@ export class Funding extends S.Class<Funding, { readonly brand: unique symbol }>
         }
       })
     ),
-    withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      decodeUnknownEffect: S.decodeUnknownEffect(schema),
-      encodeEffect: S.encodeEffect(schema),
-      encodeUnknownEffect: S.encodeUnknownEffect(schema),
-      equivalence: S.toEquivalence(schema)
-    }))
+    withStatics(wireCodecStatics)
   )
 }
 

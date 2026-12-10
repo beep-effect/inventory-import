@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-import * as Getter from "effect/SchemaGetter"
+import * as SchemaGetter from "effect/SchemaGetter"
 import * as Struct from "effect/Struct"
 
 import { Funding } from "@beep/package-json/Funding"
@@ -30,8 +30,8 @@ const makeThroughFundingClass = (fields: FieldsSample) =>
 const FundingSample = S.instanceOf(Funding, {
   toCodecArbitrary: () =>
     S.link<Funding>()(FieldsSample, {
-      decode: Getter.transform(makeThroughFundingClass),
-      encode: Getter.transform((entry) =>
+      decode: SchemaGetter.transform(makeThroughFundingClass),
+      encode: SchemaGetter.transform((entry) =>
         FieldsSample.make({
           url: entry.url,
           ...(P.isNotUndefined(entry.type) ? { type: entry.type } : {}),

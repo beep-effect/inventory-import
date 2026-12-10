@@ -26,7 +26,7 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
-import { restOf, sameRest } from "./internal/wire.ts"
+import { restOf, sameRest, wireCodecStatics } from "./internal/wire.ts"
 
 const trimSpace = Str.replace(/^\s+|\s+$/g, "")
 
@@ -73,24 +73,31 @@ const KNOWN_KEYS = HashSet.make("name", "email", "url")
 
 const isShorthandExpressible = (person: Person): boolean => P.isUndefined(person.rest) || R.isEmptyRecord(person.rest)
 
+const isFaithfulString = (input: { readonly wire: string; readonly person: Person }): boolean => {
+  const parsed = parsePersonString(input.wire)
+  return (
+    parsed.name === input.person.name &&
+    parsed.email === input.person.email &&
+    parsed.url === input.person.url &&
+    isShorthandExpressible(input.person)
+  )
+}
+
+const isFaithfulObject = (input: {
+  readonly wire: { readonly [k: string]: unknown }
+  readonly person: Person
+}): boolean =>
+  input.wire.name === input.person.name &&
+  input.wire.email === input.person.email &&
+  input.wire.url === input.person.url &&
+  sameRest(restOf(input.wire, KNOWN_KEYS), input.person.rest)
+
 const isFaithful: {
   (wire: PersonWire, person: Person): boolean
   (person: Person): (wire: PersonWire) => boolean
-} = dual(2, (wire: PersonWire, person: Person): boolean => {
-  if (P.isString(wire)) {
-    const parsed = parsePersonString(wire)
-    return (
-      parsed.name === person.name &&
-      parsed.email === person.email &&
-      parsed.url === person.url &&
-      isShorthandExpressible(person)
-    )
-  }
-  const rest = restOf(wire, KNOWN_KEYS)
-  return (
-    wire.name === person.name && wire.email === person.email && wire.url === person.url && sameRest(rest, person.rest)
-  )
-})
+} = dual(2, (wire: PersonWire, person: Person): boolean =>
+  P.isString(wire) ? isFaithfulString({ wire, person }) : isFaithfulObject({ wire, person })
+)
 
 /**
  * A manifest person or bugs email: an external-protocol string npm does not validate, kept verbatim.
@@ -139,7 +146,11 @@ class PersonFields extends S.Opaque<PersonFields, { readonly brand: unique symbo
     name: S.String,
     email: S.optionalKey(ManifestEmail),
     url: S.optionalKey(S.String)
-  })
+  }).pipe(
+    $I.annotate("PersonFields", {
+      description: "Documented fields of an object-form person entry."
+    })
+  )
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(PersonFields)
 }
@@ -293,13 +304,7 @@ export class Person extends S.Class<Person, { readonly brand: unique symbol }>($
         encode: (person: Person) => Effect.succeed(encodePersonObject(person))
       })
     ),
-    withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      decodeUnknownEffect: S.decodeUnknownEffect(schema),
-      encodeEffect: S.encodeEffect(schema),
-      encodeUnknownEffect: S.encodeUnknownEffect(schema),
-      equivalence: S.toEquivalence(schema)
-    }))
+    withStatics(wireCodecStatics)
   )
 
   /**
@@ -330,13 +335,7 @@ export class Person extends S.Class<Person, { readonly brand: unique symbol }>($
         }
       })
     ),
-    withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      decodeUnknownEffect: S.decodeUnknownEffect(schema),
-      encodeEffect: S.encodeEffect(schema),
-      encodeUnknownEffect: S.encodeUnknownEffect(schema),
-      equivalence: S.toEquivalence(schema)
-    }))
+    withStatics(wireCodecStatics)
   )
 
   /**
@@ -372,13 +371,7 @@ export class Person extends S.Class<Person, { readonly brand: unique symbol }>($
         }
       })
     ),
-    withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      decodeUnknownEffect: S.decodeUnknownEffect(schema),
-      encodeEffect: S.encodeEffect(schema),
-      encodeUnknownEffect: S.encodeUnknownEffect(schema),
-      equivalence: S.toEquivalence(schema)
-    }))
+    withStatics(wireCodecStatics)
   )
 
   /**

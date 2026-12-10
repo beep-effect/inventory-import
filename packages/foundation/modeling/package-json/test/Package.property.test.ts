@@ -3,7 +3,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Getter from "effect/SchemaGetter"
+import * as SchemaGetter from "effect/SchemaGetter"
 
 import {
   BinField,
@@ -49,8 +49,8 @@ class WireSample extends S.Opaque<WireSample, { readonly brand: unique symbol }>
 const PackageSample = S.instanceOf(Package, {
   toCodecArbitrary: () =>
     S.link<Package>()(WireSample, {
-      decode: Getter.transform((wire) => Result.getOrThrow(Package.schema.decodeResult(wire))),
-      encode: Getter.transform((pkg) =>
+      decode: SchemaGetter.transform((wire) => Result.getOrThrow(Package.schema.decodeResult(wire))),
+      encode: SchemaGetter.transform((pkg) =>
         pkg.pipe(Package.schema.encodeResult, Result.getOrThrow, WireSample.decodeUnknownResult, Result.getOrThrow)
       )
     })

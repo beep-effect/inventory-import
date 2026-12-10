@@ -55,15 +55,15 @@ describe("Funding — own __proto__ extension fidelity", () => {
       for (const entry of [value, bareEntry, arrayEntry]) {
         assertOwnProtoRest(entry)
       }
-      assert.strictEqual(
-        yield* UnknownValue.FromJson.encodeEffect(yield* Funding.FromValue.encodeUnknownEffect(value)),
-        text
-      )
-      assert.strictEqual(yield* UnknownValue.FromJson.encodeEffect(yield* field.encodeUnknownEffect(bare)), text)
-      assert.strictEqual(
-        yield* UnknownValue.FromJson.encodeEffect(yield* field.encodeUnknownEffect(array)),
-        `[${text},"https://second.example"]`
-      )
+      const encodedInitialValue = yield* Funding.FromValue.encodeUnknownEffect(value)
+      const encodedInitialValueJson = yield* UnknownValue.FromJson.encodeEffect(encodedInitialValue)
+      assert.strictEqual(encodedInitialValueJson, text)
+      const encodedInitialBare = yield* field.encodeUnknownEffect(bare)
+      const encodedInitialBareJson = yield* UnknownValue.FromJson.encodeEffect(encodedInitialBare)
+      assert.strictEqual(encodedInitialBareJson, text)
+      const encodedInitialArray = yield* field.encodeUnknownEffect(array)
+      const encodedInitialArrayJson = yield* UnknownValue.FromJson.encodeEffect(encodedInitialArray)
+      assert.strictEqual(encodedInitialArrayJson, `[${text},"https://second.example"]`)
       for (const entry of [value, bareEntry, arrayEntry]) {
         Object.assign(entry, { url: "https://new.example" } satisfies Partial<Funding>)
       }
@@ -90,10 +90,8 @@ const deletionPersists = Effect.fnUntraced(function* (params: {
   const input = yield* JsonRecord.FromJson.decodeEffect(text)
   const entries = yield* field.decodeUnknownEffect(wrap(input))
   const encodedInitial = yield* field.encodeUnknownEffect(entries)
-  assert.strictEqual(
-    yield* UnknownValue.FromJson.encodeEffect(encodedInitial),
-    params.array ? `[${text},"${SECOND_ENTRY}"]` : text
-  )
+  const encodedInitialJson = yield* UnknownValue.FromJson.encodeEffect(encodedInitial)
+  assert.strictEqual(encodedInitialJson, params.array ? `[${text},"${SECOND_ENTRY}"]` : text)
   const entry = entries[0]
   assertDefined(entry)
   const rest = entry.rest
@@ -103,10 +101,9 @@ const deletionPersists = Effect.fnUntraced(function* (params: {
   const expected = wrap({ url: "https://fund.example", ...(params.clear ? {} : { keep: 1 }) })
   const encoded = yield* field.encodeUnknownEffect(entries)
   assert.deepStrictEqual<unknown>(encoded, expected)
-  assert.strictEqual(
-    yield* UnknownValue.FromJson.encodeEffect(encoded),
-    yield* UnknownValue.FromJson.encodeEffect(expected)
-  )
+  const encodedJson = yield* UnknownValue.FromJson.encodeEffect(encoded)
+  const expectedJson = yield* UnknownValue.FromJson.encodeEffect(expected)
+  assert.strictEqual(encodedJson, expectedJson)
 })
 
 describe("Funding — extension deletions invalidate remembered-wire replay", () => {
@@ -251,9 +248,11 @@ describe("Funding.FromField — wire fidelity (reading normalizes to an array, w
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const wire = [{ url: "https://a.example", type: "github" }]
       const result = yield* roundTrip(wire)
+      const resultJson = yield* UnknownValue.FromJson.encodeEffect(result)
+      const wireJson = yield* UnknownValue.FromJson.encodeEffect(wire)
       assert.deepStrictEqual<unknown>(
-        yield* UnknownValue.FromJson.encodeEffect(result),
-        yield* UnknownValue.FromJson.encodeEffect(wire),
+        resultJson,
+        wireJson,
         "url before type is legal and a formatter must not reorder it"
       )
     })

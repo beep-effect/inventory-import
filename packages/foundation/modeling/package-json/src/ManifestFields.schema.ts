@@ -20,6 +20,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
+import { fieldValueStatics } from "./internal/wire.ts"
 
 const listOrConfig = <Config extends S.Top>(config: Config): S.Union<[S.$Array<S.String>, Config]> =>
   S.Union([S.Array(S.String), config])
@@ -41,12 +42,7 @@ export const StringListField = S.Array(S.String).pipe(
   $I.annotate("StringListField", {
     description: "A list of strings, such as file globs, platform names or trusted package names."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type StringListField = typeof StringListField.Type
@@ -77,12 +73,7 @@ export const StringRecordField = S.Record(S.String, S.String).pipe(
   $I.annotate("StringRecordField", {
     description: "A string-to-string record kept as a plain object, preserving its source key order."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type StringRecordField = typeof StringRecordField.Type
@@ -113,12 +104,7 @@ export const OpenRecordField = S.Record(S.String, S.Unknown).pipe(
   $I.annotate("OpenRecordField", {
     description: "An open object whose values are any JSON, preserved verbatim."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type OpenRecordField = typeof OpenRecordField.Type
@@ -149,12 +135,7 @@ export const BrowserField = S.Union([S.String, S.Record(S.String, S.Union([S.Str
   $I.annotate("BrowserField", {
     description: "A browser entry-point path, or a map of module replacements where `false` blocks a module."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type BrowserField = typeof BrowserField.Type
@@ -183,12 +164,7 @@ export declare namespace BrowserField {
  */
 export const ManField = S.Union([S.String, S.Array(S.String)]).pipe(
   $I.annotate("ManField", { description: "One man page path or a list of man page paths." }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type ManField = typeof ManField.Type
@@ -220,12 +196,7 @@ export const BooleanOrStringListField = S.Union([S.Boolean, S.Array(S.String)]).
   $I.annotate("BooleanOrStringListField", {
     description: "A boolean flag or a list of strings, as `sideEffects` and `bundleDependencies` take."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type BooleanOrStringListField = typeof BooleanOrStringListField.Type
@@ -238,6 +209,12 @@ export declare namespace BooleanOrStringListField {
    */
   export type Encoded = boolean | ReadonlyArray<string>
 }
+
+type OverrideValueNode = string | { readonly [key: string]: OverrideValueNode }
+
+const OverrideValueSchema: S.Codec<OverrideValueNode, OverrideValue.Encoded> = S.suspend(
+  (): S.Codec<OverrideValueNode, OverrideValue.Encoded> => S.Union([S.String, S.Record(S.String, OverrideValueSchema)])
+)
 
 /**
  * An npm overrides value: a replacement specifier or a nested object of scoped overrides.
@@ -252,21 +229,14 @@ export declare namespace BooleanOrStringListField {
  *
  * @category models
  */
-export const OverrideValue = S.suspend((): S.Codec<OverrideValue> =>
-  S.Union([S.String, S.Record(S.String, OverrideValue)])
-).pipe(
+export const OverrideValue = OverrideValueSchema.pipe(
   $I.annotate("OverrideValue", {
     description: "An npm overrides value: a replacement specifier or a nested object of scoped overrides."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
-export type OverrideValue = string | { readonly [key: string]: OverrideValue }
+export type OverrideValue = typeof OverrideValue.Type
 
 export declare namespace OverrideValue {
   /**
@@ -294,12 +264,7 @@ export const OverridesField = S.Record(S.String, OverrideValue).pipe(
   $I.annotate("OverridesField", {
     description: "Dependency names mapped to a replacement specifier or a nested object of scoped overrides."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type OverridesField = typeof OverridesField.Type
@@ -330,12 +295,7 @@ export const TypesVersionsField = S.Record(S.String, S.Record(S.String, S.Array(
   $I.annotate("TypesVersionsField", {
     description: "TypeScript version ranges mapped to path patterns and their declaration redirect lists."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type TypesVersionsField = typeof TypesVersionsField.Type
@@ -364,8 +324,8 @@ const WorkspacesConfigShape = S.StructWithRest(
 ).pipe(
   withStatics((schema) => ({
     is: S.is(schema),
-    parseEffect: SchemaParser.decodeUnknownEffect(schema),
-    serializeEffect: SchemaParser.encodeUnknownEffect(schema)
+    decodeUnknownEffect: SchemaParser.decodeUnknownEffect(schema),
+    encodeUnknownEffect: SchemaParser.encodeUnknownEffect(schema)
   }))
 )
 
@@ -391,8 +351,8 @@ export class WorkspacesConfig extends S.Opaque<WorkspacesConfig, { readonly bran
     S.decodeTo(
       S.Record(S.String, S.Unknown).pipe(S.refine(WorkspacesConfigShape.is)),
       SchemaTransformation.transformEffect({
-        decode: (raw, options) => Effect.as(WorkspacesConfigShape.parseEffect(raw, options), raw),
-        encode: (config, options) => Effect.as(WorkspacesConfigShape.serializeEffect(config, options), config)
+        decode: (raw, options) => Effect.as(WorkspacesConfigShape.decodeUnknownEffect(raw, options), raw),
+        encode: (config, options) => Effect.as(WorkspacesConfigShape.encodeUnknownEffect(config, options), config)
       })
     ),
     $I.annotate("WorkspacesConfig", {
@@ -412,7 +372,9 @@ export declare namespace WorkspacesConfig {
    *
    * @category models
    */
-  export type Encoded = { readonly [x: string]: unknown }
+  export interface Encoded {
+    readonly [x: string]: unknown
+  }
 }
 
 /**
@@ -432,12 +394,7 @@ export const WorkspacesField = listOrConfig(WorkspacesConfig).pipe(
   $I.annotate("WorkspacesField", {
     description: "Workspace package globs, as a list or as an object with packages, nohoist and other keys."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type WorkspacesField = typeof WorkspacesField.Type

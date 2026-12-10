@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertDefined, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Equal from "effect/Equal"
+import * as Eq from "effect/Equal"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -16,6 +16,7 @@ import { InvalidPackageNameError, UnscopedPackageName } from "@beep/package-json
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { InvalidVersionError } from "@beep/semver/SemVer"
 
+import { wireCodecStatics } from "../src/internal/wire.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 import { JsonRecord } from "./support/fixtureText.ts"
 
@@ -36,15 +37,6 @@ const full = {
 
 const indexOfKey = (params: { readonly keys: ReadonlyArray<string>; readonly key: string }): number =>
   O.getOrThrow(A.findFirstIndex(params.keys, (entry) => entry === params.key))
-
-const withWireStatics = <A, E>(codec: S.Codec<A, E>) =>
-  codec.pipe(
-    withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      encodeEffect: S.encodeEffect(schema),
-      encodeUnknownEffect: S.encodeUnknownEffect(schema)
-    }))
-  )
 
 describe("Package.decode + getters", () => {
   it.effect(
@@ -95,16 +87,16 @@ describe("Package.decode + getters", () => {
         peerDependenciesMeta: { effect: { optional: true } },
         optionalDependencies: { fsevents: "^2.0.0" }
       })
-      const lodash = O.getOrThrow(HashMap.get(pkg.getDependencies(), "lodash"))
+      const lodash = pkg.getDependencies().pipe(HashMap.get("lodash"), O.getOrThrow)
       assert.instanceOf(lodash, Dependency)
       assert.strictEqual(lodash.kind, "Prod")
-      const local = O.getOrThrow(HashMap.get(pkg.getDependencies(), "local"))
+      const local = pkg.getDependencies().pipe(HashMap.get("local"), O.getOrThrow)
       assert.isTrue(local.isWorkspace)
       assert.isTrue(local.isUnresolved)
-      const peer = O.getOrThrow(HashMap.get(pkg.getPeerDependencies(), "effect"))
+      const peer = pkg.getPeerDependencies().pipe(HashMap.get("effect"), O.getOrThrow)
       assert.strictEqual(peer.kind, "Peer")
       assert.isTrue(peer.isOptional)
-      const opt = O.getOrThrow(HashMap.get(pkg.getOptionalDependencies(), "fsevents"))
+      const opt = pkg.getOptionalDependencies().pipe(HashMap.get("fsevents"), O.getOrThrow)
       assert.strictEqual(opt.kind, "Optional")
     })
   )
@@ -127,7 +119,7 @@ describe("Package mutation statics", () => {
     "setVersion fails for invalid semver",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageDecodeError | Package> {
       const pkg = yield* Package.decode(minimal)
-      const error = yield* Effect.flip(Package.setVersion(pkg, "not-valid"))
+      const error = yield* pkg.pipe(Package.setVersion("not-valid"), Effect.flip)
       assert.instanceOf(error, InvalidVersionError)
     })
   )
@@ -139,7 +131,7 @@ describe("Package mutation statics", () => {
       const updated = yield* Package.setName(pkg, "new-name")
       assert.strictEqual(updated.name, "new-name")
       assert.strictEqual(pkg.name, "my-pkg")
-      const error = yield* Effect.flip(Package.setName(pkg, "INVALID NAME"))
+      const error = yield* pkg.pipe(Package.setName("INVALID NAME"), Effect.flip)
       assert.instanceOf(error, InvalidPackageNameError)
     })
   )
@@ -150,7 +142,7 @@ describe("Package mutation statics", () => {
       const pkg = yield* Package.decode(minimal)
       const updated = yield* Package.setLicense(pkg, "MIT")
       assert.strictEqual(updated.license, "MIT")
-      const error = yield* Effect.flip(Package.setLicense(pkg, "NOT-A-LICENSE"))
+      const error = yield* pkg.pipe(Package.setLicense("NOT-A-LICENSE"), Effect.flip)
       assert.instanceOf(error, InvalidSpdxLicenseError)
     })
   )
@@ -265,7 +257,7 @@ describe("Package wire transform + rest", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageDecodeError> {
       const a = yield* Package.decode(minimal)
       const b = yield* Package.decode(minimal)
-      assert.isTrue(Equal.equals(a, b))
+      assert.isTrue(Eq.equals(a, b))
     })
   )
 
@@ -289,7 +281,7 @@ describe("Package wire transform + rest", () => {
       assert.instanceOf(direct, ProtoPackage)
       assert.strictEqual(Reflect.get(direct, "__proto__"), "kept")
 
-      const wire = withWireStatics(Package.wireFor(ProtoPackage))
+      const wire = ProtoPackage.pipe(Package.wireFor, withStatics(wireCodecStatics))
       const decoded = yield* wire.decodeEffect(raw)
       assert.instanceOf(decoded, ProtoPackage)
       assert.strictEqual(Reflect.get(decoded, "__proto__"), "kept")
@@ -319,7 +311,7 @@ describe("Package wire transform + rest", () => {
       class ToolPackage extends Package.extend<ToolPackage>("ToolPackage")({
         myTool: S.optionalKey(S.String)
       }) {}
-      const wire = withWireStatics(Package.wireFor(ToolPackage))
+      const wire = ToolPackage.pipe(Package.wireFor, withStatics(wireCodecStatics))
       const decoded = yield* wire.decodeEffect({
         name: "p",
         version: "1.0.0",

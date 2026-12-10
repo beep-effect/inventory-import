@@ -27,6 +27,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { SemVer } from "@beep/semver/SemVer"
 
 import { $I } from "./internal/identity.ts"
+import { wireCodecStatics } from "./internal/wire.ts"
 
 const PACKAGE_MANAGER_NAME_RE = /^[a-z]+$/
 
@@ -109,12 +110,12 @@ export class PackageManager extends S.Class<PackageManager, { readonly brand: un
       S.instanceOf(PackageManager),
       SchemaTransformation.transformEffect({
         decode: (input: string): Effect.Effect<PackageManager, SchemaIssue.Issue> =>
-          Effect.flatMap(
-            O.match(Str.indexOf("@")(input), {
+          Str.indexOf("@")(input).pipe(
+            O.match({
               onNone: () => invalid(input, `Invalid packageManager format: "${input}"`),
               onSome: (at) => Effect.succeed({ name: Str.slice(0, at)(input), rest: Str.slice(at + 1)(input) })
             }),
-            ({ name, rest }) => {
+            Effect.flatMap(({ name, rest }) => {
               if (!PACKAGE_MANAGER_NAME_RE.test(name)) {
                 return invalid(input, `Invalid packageManager name: "${name}"`)
               }
@@ -136,24 +137,19 @@ export class PackageManager extends S.Class<PackageManager, { readonly brand: un
                   })
                 }
               })
-            }
+            })
           ),
         encode: (pm: PackageManager) =>
-          Effect.succeed(
-            O.match(pm.integrity, {
+          pm.integrity.pipe(
+            O.match({
               onNone: () => `${pm.name}@${pm.version}`,
               onSome: (integrity) => `${pm.name}@${pm.version}+${integrity}`
-            })
+            }),
+            Effect.succeed
           )
       })
     ),
-    withStatics((schema) => ({
-      decodeEffect: S.decodeEffect(schema),
-      decodeUnknownEffect: S.decodeUnknownEffect(schema),
-      encodeEffect: S.encodeEffect(schema),
-      encodeUnknownEffect: S.encodeUnknownEffect(schema),
-      equivalence: S.toEquivalence(schema)
-    }))
+    withStatics(wireCodecStatics)
   )
 
   /**

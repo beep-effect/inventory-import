@@ -151,3 +151,72 @@ export const sameRest: {
    */
   (b: unknown): (a: unknown) => boolean
 } = dual(2, (a: unknown, b: unknown): boolean => restJsonOf(a) === restJsonOf(b))
+
+/**
+ * Companion statics (`is`, `decodeEffect`, `encodeEffect`, `equivalence`) for a value schema.
+ *
+ * **Example** (Attach value statics to a schema)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { withStatics } from "@beep/schema/SchemaUtils"
+ * import { fieldValueStatics } from "./wire.ts"
+ *
+ * const Tag = S.String.pipe(withStatics(fieldValueStatics))
+ * Tag.is("ok") // => true
+ * ```
+ *
+ * @category constructors
+ */
+export const fieldValueStatics = <Schema extends S.Top>(schema: Schema) => ({
+  is: S.is(schema),
+  decodeEffect: S.decodeEffect(schema),
+  encodeEffect: S.encodeEffect(schema),
+  equivalence: S.toEquivalence(schema)
+})
+
+/**
+ * Companion statics for a map field schema, adding `decodeUnknownEffect` alongside {@link fieldValueStatics}.
+ *
+ * **Example** (Attach map-field statics to a record schema)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { withStatics } from "@beep/schema/SchemaUtils"
+ * import { mapFieldStatics } from "./wire.ts"
+ *
+ * const Dict = S.Record(S.String, S.String).pipe(withStatics(mapFieldStatics))
+ * Dict.is({ a: "1" }) // => true
+ * ```
+ *
+ * @category constructors
+ */
+export const mapFieldStatics = <Schema extends S.Top>(schema: Schema) => ({
+  ...fieldValueStatics(schema),
+  decodeUnknownEffect: S.decodeUnknownEffect(schema)
+})
+
+/**
+ * Companion statics (`decodeEffect`, `decodeUnknownEffect`, `encodeEffect`, `encodeUnknownEffect`, `equivalence`) for
+ * a wire codec schema.
+ *
+ * **Example** (Attach wire-codec statics to a schema)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { withStatics } from "@beep/schema/SchemaUtils"
+ * import { wireCodecStatics } from "./wire.ts"
+ *
+ * const Wire = S.String.pipe(withStatics(wireCodecStatics))
+ * void Wire.decodeUnknownEffect("ok")
+ * ```
+ *
+ * @category constructors
+ */
+export const wireCodecStatics = <Schema extends S.Top>(schema: Schema) => ({
+  decodeEffect: S.decodeEffect(schema),
+  decodeUnknownEffect: S.decodeUnknownEffect(schema),
+  encodeEffect: S.encodeEffect(schema),
+  encodeUnknownEffect: S.encodeUnknownEffect(schema),
+  equivalence: S.toEquivalence(schema)
+})

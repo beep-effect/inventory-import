@@ -2,12 +2,12 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import * as ST from "effect/SchemaTransformation"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { PackageManager } from "@beep/package-json/PackageManager"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { defaultRuns, roundTrips, roundTripsWith } from "./support/fcRuns.ts"
+import { defaultRuns, generationOnlyDefect, roundTrips, roundTripsWith } from "./support/fcRuns.ts"
 
 class Wire extends S.Opaque<Wire, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -23,12 +23,12 @@ const codec = PackageManager.FromString.annotate({
   toCodecArbitrary: () =>
     S.link<PackageManager>()(
       Wire,
-      ST.transformEffect<PackageManager, Wire>({
+      SchemaTransformation.transformEffect<PackageManager, Wire>({
         decode: (wire) =>
           PackageManager.FromString.decodeEffect(
             `${wire.name}@${wire.version}${wire.integrity ? "+sha512.abcdef" : ""}`
           ).pipe(Effect.orDie),
-        encode: () => Effect.die("generation-only representation")
+        encode: generationOnlyDefect
       })
     )
 })

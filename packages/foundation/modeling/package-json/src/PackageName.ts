@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
+import { fieldValueStatics } from "./internal/wire.ts"
 
 /**
  * Indicates that a string could not be used as a valid npm package name.
@@ -114,12 +115,7 @@ export const ScopedPackageName = S.String.pipe(
   S.check(S.isPattern(SCOPED_RE), S.isMaxLength(MAX_LENGTH)),
   S.brand("ScopedPackageName"),
   $I.annotate("ScopedPackageName", { description: "A valid npm scoped package name (`@scope/name`)." }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type ScopedPackageName = typeof ScopedPackageName.Type
@@ -152,12 +148,7 @@ export const UnscopedPackageName = S.String.pipe(
   $I.annotate("UnscopedPackageName", {
     description: "A valid npm unscoped package name (no `@scope/` prefix)."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type UnscopedPackageName = typeof UnscopedPackageName.Type
@@ -173,11 +164,7 @@ export declare namespace UnscopedPackageName {
 
 type PackageNameBrand = ScopedPackageName | UnscopedPackageName
 
-const PackageNameUnion = S.Union([ScopedPackageName, UnscopedPackageName]).pipe(
-  $I.annotate("PackageName", {
-    description: "A valid npm package name, scoped or unscoped, with classification statics."
-  })
-)
+const PackageNameUnion = S.Union([ScopedPackageName, UnscopedPackageName])
 
 const isValid: (name: string) => boolean = S.is(PackageNameUnion)
 
@@ -196,8 +183,10 @@ const unscoped = (name: string): string => {
 
 const isScoped = Str.startsWith("@")
 
-const PackageNameBase: Omit<S.Opaque<PackageNameBrand, typeof PackageNameUnion, {}>, never> &
-  (new (_: never) => Pick<PackageNameBrand, keyof string>) = S.Opaque<PackageNameBrand>()(PackageNameUnion)
+const opaquePackageName = <Schema extends S.Top>(
+  schema: Schema
+): Omit<S.Opaque<PackageNameBrand, Schema, {}>, never> & (new (_: never) => Pick<PackageNameBrand, keyof string>) =>
+  S.Opaque<PackageNameBrand>()(schema)
 
 /**
  * A valid npm package name, scoped or unscoped, with classification statics.
@@ -219,11 +208,17 @@ const PackageNameBase: Omit<S.Opaque<PackageNameBrand, typeof PackageNameUnion, 
  *
  * @category models
  */
-export const PackageName = class extends PackageNameBase {
-  static readonly is = S.is(PackageNameBase)
-  static readonly decodeEffect = S.decodeEffect(PackageNameBase)
-  static readonly encodeEffect = S.encodeEffect(PackageNameBase)
-  static readonly equivalence = S.toEquivalence(PackageNameBase)
+export const PackageName = class extends opaquePackageName(
+  PackageNameUnion.pipe(
+    $I.annotate("PackageName", {
+      description: "A valid npm package name, scoped or unscoped, with classification statics."
+    })
+  )
+) {
+  static readonly is = S.is(PackageNameUnion)
+  static readonly decodeEffect = S.decodeEffect(PackageNameUnion)
+  static readonly encodeEffect = S.encodeEffect(PackageNameUnion)
+  static readonly equivalence = S.toEquivalence(PackageNameUnion)
 
   /**
    * Whether the string satisfies npm's package-name rules.

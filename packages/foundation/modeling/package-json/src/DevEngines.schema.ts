@@ -11,6 +11,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
+import { fieldValueStatics } from "./internal/wire.ts"
 
 // literal-case: npm and OpenJS devEngines onFail specification values
 const DevEngineOnFail = LiteralKit(["warn", "error", "ignore", "download"]).pipe(
@@ -140,12 +141,7 @@ export const DevEngineOrArray = singleOrArray(DevEngine).pipe(
   $I.annotate("DevEngineOrArray", {
     description: "A `devEngines` constraint slot: a single DevEngine or an array of them."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type DevEngineOrArray = typeof DevEngineOrArray.Type

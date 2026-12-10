@@ -12,14 +12,11 @@ import { PackageManager } from "@beep/package-json/PackageManager"
 import { UnknownValue } from "@beep/schema/Wire"
 import { SemVer } from "@beep/semver/SemVer"
 
-const decode = PackageManager.FromString.decodeUnknownEffect
-const encode = PackageManager.FromString.encodeUnknownEffect
-
 describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
   it.effect(
     "parses name, version and integrity",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const pm = yield* decode("pnpm@10.33.0+sha512.abc")
+      const pm = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+sha512.abc")
       assert.strictEqual(pm.name, "pnpm")
       assert.strictEqual(pm.version, "10.33.0")
       assertSome(pm.integrity, "sha512.abc")
@@ -30,7 +27,7 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
   it.effect(
     "parses without integrity",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const pm = yield* decode("pnpm@10.33.0")
+      const pm = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0")
       assertNone(pm.integrity)
       assert.isFalse(pm.hasIntegrity)
     })
@@ -40,8 +37,8 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
     "round-trips encode(decode)",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       for (const input of ["pnpm@10.33.0+sha512.abc", "yarn@4.1.0", "npm@10.2.3-beta.1", "bun@1.2.20"]) {
-        const pm = yield* decode(input)
-        const encoded = yield* encode(pm)
+        const pm = yield* PackageManager.FromString.decodeUnknownEffect(input)
+        const encoded = yield* PackageManager.FromString.encodeUnknownEffect(pm)
         assert.strictEqual(encoded, input)
       }
     })
@@ -50,7 +47,7 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
   it.effect(
     "rejects an invalid format",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageManager> {
-      const error = yield* Effect.flip(decode("not-a-pm"))
+      const error = yield* PackageManager.FromString.decodeUnknownEffect("not-a-pm").pipe(Effect.flip)
       assert.instanceOf(error, S.SchemaError)
     })
   )
@@ -58,7 +55,7 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
   it.effect(
     "rejects a malformed integrity as a typed failure, not a defect",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageManager> {
-      const error = yield* Effect.flip(decode("pnpm@10.33.0+GARBAGE!!"))
+      const error = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+GARBAGE!!").pipe(Effect.flip)
       assert.instanceOf(error, S.SchemaError)
     })
   )
@@ -66,7 +63,9 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
   it.effect(
     "rejects an SRI integrity (not the corepack form)",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageManager> {
-      const error = yield* Effect.flip(decode("pnpm@10.33.0+sha512-abcd1234=="))
+      const error = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+sha512-abcd1234==").pipe(
+        Effect.flip
+      )
       assert.instanceOf(error, S.SchemaError)
     })
   )
@@ -74,7 +73,9 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
   it.effect(
     "rejects a yarn 10c0/ checksum integrity (not the corepack form)",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageManager> {
-      const error = yield* Effect.flip(decode("pnpm@10.33.0+10c0/abcdef0123"))
+      const error = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+10c0/abcdef0123").pipe(
+        Effect.flip
+      )
       assert.instanceOf(error, S.SchemaError)
     })
   )
@@ -82,7 +83,7 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
   it.effect(
     "accepts a real corepack sha512.<hex> integrity",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const pm = yield* decode("pnpm@10.33.0+sha512.deadbeef")
+      const pm = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+sha512.deadbeef")
       assertSome(pm.integrity, "sha512.deadbeef")
       assert.isTrue(pm.hasIntegrity)
     })
@@ -92,8 +93,8 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
     "accepts corepack's sha224 default-pin integrity",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const input = "yarn@4.12.0+sha224.877304e3c9e5b53431969ee2ca17ee44f366533b0da5a4ba9c2bd447"
-      const pm = yield* decode(input)
-      const encoded = yield* encode(pm)
+      const pm = yield* PackageManager.FromString.decodeUnknownEffect(input)
+      const encoded = yield* PackageManager.FromString.encodeUnknownEffect(pm)
       assert.strictEqual(encoded, input, "corepack's own package.json pins yarn with a sha224 tail")
     })
   )
@@ -101,7 +102,7 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
   it.effect(
     "the first + begins the integrity, never semver build metadata",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const pm = yield* decode("pnpm@10.33.0+sha512.abc")
+      const pm = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+sha512.abc")
       assert.strictEqual(pm.version, "10.33.0", "a semver split would read the version as 10.33.0+sha512.abc")
       assertSome(pm.integrity, "sha512.abc")
     })
@@ -110,7 +111,7 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
   it.effect(
     "a valid build-metadata tail that is not a corepack hash still fails",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageManager> {
-      const error = yield* Effect.flip(decode("pnpm@10.33.0+deadbeef"))
+      const error = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+deadbeef").pipe(Effect.flip)
       assert.instanceOf(error, S.SchemaError)
       assert.include(String(error), "integrity")
     })
@@ -122,7 +123,7 @@ describe("PackageManager.FromString version rejection matrix (strict SemVer pars
     it.effect(
       `rejects ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(params.input), identity)} — ${params.why}`,
       Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageManager> {
-        const error = yield* Effect.flip(decode(params.input))
+        const error = yield* PackageManager.FromString.decodeUnknownEffect(params.input).pipe(Effect.flip)
         assert.instanceOf(error, S.SchemaError)
         assert.include(String(error), "version", "the failure must name the component that failed")
       })
@@ -147,8 +148,8 @@ describe("PackageManager.FromString version rejection matrix (strict SemVer pars
     "still accepts the prerelease forms that ARE valid",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       for (const input of ["pnpm@1.2.3-rc.1", "pnpm@1.2.3-0rc", "pnpm@1.2.3-alpha.0", "pnpm@0.0.0"]) {
-        const pm = yield* decode(input)
-        const encoded = yield* encode(pm)
+        const pm = yield* PackageManager.FromString.decodeUnknownEffect(input)
+        const encoded = yield* PackageManager.FromString.encodeUnknownEffect(pm)
         assert.strictEqual(encoded, input, input)
       }
     })
@@ -173,8 +174,8 @@ describe("PackageManager name latitude (deliberately wider than PackageManagerPi
     "accepts names outside the pin's four literals",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       for (const input of ["bun@1.2.20", "deno@2.5.1", "cargo@1.0.0"]) {
-        const pm = yield* decode(input)
-        const encoded = yield* encode(pm)
+        const pm = yield* PackageManager.FromString.decodeUnknownEffect(input)
+        const encoded = yield* PackageManager.FromString.encodeUnknownEffect(pm)
         assert.strictEqual(encoded, input, input)
       }
     })
@@ -184,7 +185,7 @@ describe("PackageManager name latitude (deliberately wider than PackageManagerPi
     "still rejects names outside the lowercase grammar",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, PackageManager> {
       for (const input of ["PNPM@1.0.0", "pnpm2@1.0.0", "@scope/pm@1.0.0", "@1.0.0"]) {
-        const error = yield* Effect.flip(decode(input))
+        const error = yield* PackageManager.FromString.decodeUnknownEffect(input).pipe(Effect.flip)
         assert.instanceOf(error, S.SchemaError)
       }
     })
@@ -254,7 +255,7 @@ describe("PackageManager consolidation (Schema.check is erased from the type, so
           onFailure: () => false,
           onSuccess: (parsed) => A.isReadonlyArrayEmpty(parsed.build)
         })
-        const decoded = yield* Effect.result(decode(`pnpm@${version}`))
+        const decoded = yield* PackageManager.FromString.decodeUnknownEffect(`pnpm@${version}`).pipe(Effect.result)
         const decodedAccepts = Result.match(decoded, {
           onFailure: () => false,
           onSuccess: () => true

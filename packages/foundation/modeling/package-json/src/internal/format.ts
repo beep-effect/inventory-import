@@ -253,9 +253,9 @@ const DEFAULT_INDENT = 2
  */
 export const detectIndent = (source: string): O.Option<string> =>
   A.findFirst(Str.split(source, "\n"), (line) =>
-    O.map(
-      O.flatMap(Str.match(/^(\t+| +)\S/)(line), (matched) => A.get(matched, 1)),
-      (indent) => (Str.startsWith("\t")(indent) ? "\t" : indent)
+    Str.match(/^(\t+| +)\S/)(line).pipe(
+      O.flatMap((matched) => A.get(matched, 1)),
+      O.map((indent) => (Str.startsWith("\t")(indent) ? "\t" : indent))
     )
   )
 
@@ -318,6 +318,8 @@ export interface ResolvedFormatOptions {
   readonly newline: boolean
 }
 
+const boolOrTrue = (value: boolean | undefined): boolean => (P.isBoolean(value) ? value : true)
+
 /**
  * Resolve the public `PackageFormatOptions` bag to concrete {@link renderJson} options.
  *
@@ -337,12 +339,15 @@ export const resolveFormatOptions = (options?: {
   readonly sort?: boolean
   readonly stripEmpty?: boolean
   readonly newline?: boolean
-}): ResolvedFormatOptions => ({
-  indent: resolveIndent(options?.indent, options?.sourceText),
-  sort: P.isBoolean(options?.sort) ? options.sort : true,
-  stripEmpty: P.isBoolean(options?.stripEmpty) ? options.stripEmpty : true,
-  newline: P.isBoolean(options?.newline) ? options.newline : true
-})
+}): ResolvedFormatOptions => {
+  const opts = P.isUndefined(options) ? {} : options
+  return {
+    indent: resolveIndent(opts.indent, opts.sourceText),
+    sort: boolOrTrue(opts.sort),
+    stripEmpty: boolOrTrue(opts.stripEmpty),
+    newline: boolOrTrue(opts.newline)
+  }
+}
 
 /**
  * Render an already-encoded `package.json` record to a JSON string.

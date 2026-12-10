@@ -9,12 +9,13 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { StringRecordField } from "@beep/package-json/ManifestFields"
-import { Package, type PackageDecodeError } from "@beep/package-json/Package"
+import type { PackageDecodeError } from "@beep/package-json/Package"
+import { Package } from "@beep/package-json/Package"
 import type { InvalidVersionError } from "@beep/semver/SemVer"
 
 import { renderJson, resolveFormatOptions, resolveIndent } from "../src/internal/format.ts"
 import { fcRuns } from "./support/fcRuns.ts"
-import { fixtureText, JsonRecord } from "./support/fixtureText.ts"
+import { JsonRecord, fixtureText } from "./support/fixtureText.ts"
 
 const minimal = { name: "my-pkg", version: "1.0.0" }
 

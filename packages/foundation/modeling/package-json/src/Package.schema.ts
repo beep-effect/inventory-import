@@ -7,11 +7,11 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as Fn from "effect/Function"
+import * as F from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Pipeable from "effect/Pipeable"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -52,7 +52,7 @@ import { Person } from "./Person.schema.ts"
 import { Bugs, Repository } from "./Repository.schema.ts"
 import { renderJson, resolveFormatOptions } from "./internal/format.ts"
 import { $I } from "./internal/identity.ts"
-import { makeWire } from "./internal/wire.ts"
+import { fieldValueStatics, makeWire, mapFieldStatics } from "./internal/wire.ts"
 
 const toHashMap = SchemaTransformation.transform({
   decode: (record: { readonly [x: string]: string }) => HashMap.fromIterable(R.toEntries(record)),
@@ -82,13 +82,7 @@ export const DependencyMapField = S.Record(S.String, S.String).pipe(
   $I.annotate("DependencyMapField", {
     description: "A string-to-string map decoded to a HashMap, defaulting to an empty map when absent."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    decodeUnknownEffect: S.decodeUnknownEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(mapFieldStatics)
 )
 
 export type DependencyMapField = typeof DependencyMapField.Type
@@ -124,13 +118,7 @@ export const StringMapField = S.Record(S.String, S.String).pipe(
   $I.annotate("StringMapField", {
     description: "A string-to-string map decoded to a HashMap, with no default for an absent key."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    decodeUnknownEffect: S.decodeUnknownEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(mapFieldStatics)
 )
 
 export type StringMapField = typeof StringMapField.Type
@@ -161,12 +149,7 @@ export const BinField = S.Union([S.String, StringMapField]).pipe(
   $I.annotate("BinField", {
     description: "The `bin` field: a single string path or a name-to-path map."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type BinField = typeof BinField.Type
@@ -197,12 +180,7 @@ export const ExportsField = S.Union([S.String, S.Record(S.String, S.Unknown)]).p
   $I.annotate("ExportsField", {
     description: "The `exports` field: a single string entry point or an open object of conditional exports."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type ExportsField = typeof ExportsField.Type
@@ -233,12 +211,7 @@ export const PublishConfigField = S.Record(S.String, S.Unknown).pipe(
   $I.annotate("PublishConfigField", {
     description: "An open publishConfig record preserving npm keys and extensions."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type PublishConfigField = typeof PublishConfigField.Type
@@ -313,13 +286,7 @@ export const PeerDependenciesMetaField = S.Record(S.String, PeerDependencyMeta).
   $I.annotate("PeerDependenciesMetaField", {
     description: "A map of peer dependency names to metadata with an optional boolean flag."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    decodeUnknownEffect: S.decodeUnknownEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(mapFieldStatics)
 )
 
 export type PeerDependenciesMetaField = typeof PeerDependenciesMetaField.Type
@@ -562,7 +529,7 @@ const mapEntrySetter = (
   (name: string, value: string): (pkg: Package) => Package
   (pkg: Package, name: string, value: string): Package
 } =>
-  Fn.dual(3, (pkg: Package, name: string, value: string) =>
+  F.dual(3, (pkg: Package, name: string, value: string) =>
     pkg.copyWith(R.singleton(key, HashMap.set(pkg[key], name, value)))
   )
 
@@ -571,38 +538,10 @@ const mapEntryRemover = (
 ): {
   (name: string): (pkg: Package) => Package
   (pkg: Package, name: string): Package
-} => Fn.dual(2, (pkg: Package, name: string) => pkg.copyWith(R.singleton(key, HashMap.remove(pkg[key], name))))
+} => F.dual(2, (pkg: Package, name: string) => pkg.copyWith(R.singleton(key, HashMap.remove(pkg[key], name))))
 
 const orKeep = <T>(input: { readonly next: T | undefined; readonly current: T }): T =>
   P.isUndefined(input.next) ? input.current : input.next
-
-const setVersionImpl = Effect.fn("Package.setVersion")(function* (
-  pkg: Package,
-  version: string
-): Effect.fn.Return<Package, InvalidVersionError> {
-  const semver = yield* SemVer.parse(version)
-  return pkg.copyWith({ version: semver })
-})
-
-const setNameImpl = Effect.fn("Package.setName")(function* (
-  pkg: Package,
-  name: string
-): Effect.fn.Return<Package, InvalidPackageNameError> {
-  if (!PackageName.is(name)) {
-    return yield* InvalidPackageNameError.make({ input: name })
-  }
-  return pkg.copyWith({ name })
-})
-
-const setLicenseImpl = Effect.fn("Package.setLicense")(function* (
-  pkg: Package,
-  license: string
-): Effect.fn.Return<Package, InvalidSpdxLicenseError> {
-  if (!SpdxLicense.is(license)) {
-    return yield* InvalidSpdxLicenseError.make({ input: license })
-  }
-  return pkg.copyWith({ license })
-})
 
 /**
  * A package.json document as a rich `Schema.Class`: typed known fields, a `rest` catch-all preserving unknown top-level fields across a read/edit/write cycle, computed getters, and immutable mutation statics.
@@ -918,13 +857,8 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
    *
    * @category combinators
    */
-  pipe<A>(this: A): A
-  pipe<A, B>(this: A, ab: (_: A) => B): B
-  pipe<A, B, C>(this: A, ab: (_: A) => B, bc: (_: B) => C): C
-  pipe<A, B, C, D>(this: A, ab: (_: A) => B, bc: (_: B) => C, cd: (_: C) => D): D
-  pipe<A, B, C, D, E>(this: A, ab: (_: A) => B, bc: (_: B) => C, cd: (_: C) => D, de: (_: D) => E): E
-  pipe(this: unknown, ...fns: ReadonlyArray<(_: unknown) => unknown>): unknown {
-    return A.reduce(fns, this, (value, f) => f(value))
+  get pipe(): Pipeable.Pipeable["pipe"] {
+    return Pipeable.Prototype.pipe
   }
 
   /**
@@ -1190,8 +1124,9 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
    * @category combinators
    */
   copyWith(patch: PackagePatch): Package {
-    return Package.make(
-      Struct.assign(Struct.assign(this, patch), {
+    return this.pipe(
+      Struct.assign(patch),
+      Struct.assign({
         name: orKeep({ next: patch.name, current: this.name }),
         version: orKeep({ next: patch.version, current: this.version }),
         dependencies: orKeep({ next: patch.dependencies, current: this.dependencies }),
@@ -1199,7 +1134,8 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
         peerDependencies: orKeep({ next: patch.peerDependencies, current: this.peerDependencies }),
         optionalDependencies: orKeep({ next: patch.optionalDependencies, current: this.optionalDependencies }),
         scripts: orKeep({ next: patch.scripts, current: this.scripts })
-      })
+      }),
+      Package.make
     )
   }
 
@@ -1237,7 +1173,16 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
      * ```
      */
     (pkg: Package, version: string): Effect.Effect<Package, InvalidVersionError>
-  } = Fn.dual(2, setVersionImpl)
+  } = F.dual(
+    2,
+    Effect.fn("Package.setVersion")(function* (
+      pkg: Package,
+      version: string
+    ): Effect.fn.Return<Package, InvalidVersionError> {
+      const semver = yield* SemVer.parse(version)
+      return pkg.copyWith({ version: semver })
+    })
+  )
 
   /**
    * Set the package name. Fails with `InvalidPackageNameError`.
@@ -1273,7 +1218,18 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
      * ```
      */
     (pkg: Package, name: string): Effect.Effect<Package, InvalidPackageNameError>
-  } = Fn.dual(2, setNameImpl)
+  } = F.dual(
+    2,
+    Effect.fn("Package.setName")(function* (
+      pkg: Package,
+      name: string
+    ): Effect.fn.Return<Package, InvalidPackageNameError> {
+      if (!PackageName.is(name)) {
+        return yield* InvalidPackageNameError.make({ input: name })
+      }
+      return pkg.copyWith({ name })
+    })
+  )
 
   /**
    * Set the license from an SPDX string. Fails with `InvalidSpdxLicenseError`.
@@ -1309,7 +1265,18 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
      * ```
      */
     (pkg: Package, license: string): Effect.Effect<Package, InvalidSpdxLicenseError>
-  } = Fn.dual(2, setLicenseImpl)
+  } = F.dual(
+    2,
+    Effect.fn("Package.setLicense")(function* (
+      pkg: Package,
+      license: string
+    ): Effect.fn.Return<Package, InvalidSpdxLicenseError> {
+      if (!SpdxLicense.is(license)) {
+        return yield* InvalidSpdxLicenseError.make({ input: license })
+      }
+      return pkg.copyWith({ license })
+    })
+  )
 
   /**
    * Add or replace a `dependencies` entry.

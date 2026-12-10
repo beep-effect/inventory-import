@@ -15,6 +15,7 @@ import type { SpdxExpression } from "@beep/spdx/SpdxExpression"
 import { SpdxExpression as SpdxExpressionOps, isValidExpression } from "@beep/spdx/SpdxExpression"
 
 import { $I } from "./internal/identity.ts"
+import { fieldValueStatics } from "./internal/wire.ts"
 
 /**
  * Indicates that a string is not a valid SPDX license identifier or expression.
@@ -157,12 +158,7 @@ export const SpdxLicense = S.String.pipe(
   $I.annotate("SpdxLicense", {
     description: "A valid SPDX license identifier, expression, UNLICENSED, or SEE LICENSE IN <file>."
   }),
-  withStatics((schema) => ({
-    is: S.is(schema),
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(fieldValueStatics)
 )
 
 export type SpdxLicense = typeof SpdxLicense.Type

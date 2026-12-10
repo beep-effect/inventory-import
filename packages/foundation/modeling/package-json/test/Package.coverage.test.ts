@@ -7,7 +7,8 @@ import * as O from "effect/Option"
 
 import type { CatalogAssemblyError } from "@beep/npm-spec/CatalogAssemblyError"
 import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
-import { type DependencyResolutionError, WorkspaceResolver } from "@beep/npm-spec/WorkspaceResolver"
+import type { DependencyResolutionError } from "@beep/npm-spec/WorkspaceResolver"
+import { WorkspaceResolver } from "@beep/npm-spec/WorkspaceResolver"
 import type { Dependency } from "@beep/package-json/Dependency"
 import { Package, PackageDecodeError } from "@beep/package-json/Package"
 
