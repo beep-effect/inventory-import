@@ -22,6 +22,7 @@ import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { mcpResourceOf } from "@inventory/access-host/McpIssuer"
+import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
 import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
 
 import { $I } from "../src/internal/identity.ts"
@@ -87,15 +88,14 @@ it.effect(
           })
         })
     )
+    const items = Layer.sync(McpItemSource, () => {
+      const list: McpItemSourceShape["list"] = Effect.fn("McpItemSource.list")(() => Effect.succeed([]))
+      return McpItemSource.of({ list })
+    })
     const mounted = McpRoute.pipe(
       Layer.provide(auth),
       Layer.provide(accessMemory({ accounts: [], memberships: [] })),
-      Layer.provide(
-        Layer.succeed(
-          McpItemSource,
-          McpItemSource.of({ list: Effect.fn("McpItemSource.list")(() => Effect.succeed([])) })
-        )
-      )
+      Layer.provide(items)
     )
     yield* Effect.acquireUseRelease(
       Effect.sync(() => HttpRouter.toWebHandler(mounted, { disableLogger: true })),
