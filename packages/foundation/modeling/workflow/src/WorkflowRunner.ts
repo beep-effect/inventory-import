@@ -6,19 +6,87 @@
  */
 
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as S from "effect/Schema"
+import * as Activity from "effect/workflow/Activity"
+import * as Workflow from "effect/workflow/Workflow"
+import * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
+import type { CatalogName } from "./CatalogName.schema.ts"
 import { step } from "./Step.rules.ts"
 import { StepOutcome } from "./StepOutcome.schema.ts"
 import { CatalogMiss, DefinitionNotFound, EventRejected, RunNotFound } from "./Workflow.errors.ts"
 import { WorkflowCatalog } from "./WorkflowCatalog.ts"
+import type { WorkflowEvent } from "./WorkflowDefinition.schema.ts"
 import { WorkflowDefinitions } from "./WorkflowDefinitions.ts"
 import { WorkflowSnapshot } from "./WorkflowSnapshot.schema.ts"
 import { $I } from "./internal/identity.ts"
+
+/**
+ * One step of a customer's run, executed on the saga engine. Each catalogue action of that step is an activity.
+ *
+ * **When to use**
+ *
+ * A test polls or resumes the execution `WorkflowRunner.layerEngine` registers. A caller of the runner uses `send`.
+ *
+ * **Details**
+ *
+ * The idempotency key is the run, the step index and the event, so offering one event at one step is one execution.
+ *
+ * **Gotchas**
+ *
+ * A failed activity is stored. Resume replays that stored exit and does not run the action again, so the run stays
+ * failed.
+ *
+ * @category models
+ */
+export const CustomerRun = Workflow.make("CustomerRun", {
+  payload: {
+    run: S.NonEmptyString,
+    event: S.NonEmptyString,
+    payload: S.Unknown,
+    step: S.Int
+  },
+  success: StepOutcome,
+  error: S.Union([RunNotFound, EventRejected, CatalogMiss]),
+  idempotencyKey: (payload) => `${payload.run}/${payload.step}/${payload.event}`
+})
+
+const ActivityFailure = S.Union([CatalogMiss, S.String])
+
+/**
+ * Each catalogue action is one activity. A defect is stored as text and then fails the step. A missing action stays a
+ * `CatalogMiss`.
+ */
+const runActivities = (options: {
+  readonly catalog: WorkflowCatalog["Service"]
+  readonly event: WorkflowEvent
+  readonly stepIndex: number
+  readonly actions: ReadonlyArray<CatalogName>
+}): Effect.Effect<void, CatalogMiss, WorkflowEngine.WorkflowEngine | WorkflowEngine.WorkflowInstance> => {
+  let index = 0
+  return Effect.forEach(
+    options.actions,
+    (action) => {
+      const at = index
+      index = index + 1
+      return Activity.make({
+        name: `${action}/${options.stepIndex}/${at}`,
+        success: S.Void,
+        error: ActivityFailure,
+        execute: options.catalog
+          .runAction(action, options.event)
+          .pipe(Effect.catchDefect((defect) => Effect.fail(Cause.pretty(Cause.die(defect)))))
+      }).pipe(Effect.catch((failure) => (typeof failure === "string" ? Effect.die(failure) : Effect.fail(failure))))
+    },
+    { concurrency: 1 }
+  )
+}
 
 /**
  * What a runner can be asked.
@@ -323,6 +391,108 @@ export class WorkflowRunner extends Context.Service<WorkflowRunner, WorkflowRunn
               )
           })
           return outcome
+        })
+      )
+      const read: WorkflowRunnerShape["read"] = readRun
+      return WorkflowRunner.of({ start, send, read })
+    })
+  )
+
+  /**
+   * The runner on the saga engine. Starting and reading stay in memory. Each catalogue action of a step is an activity.
+   *
+   * **Gotchas**
+   *
+   * A failed activity is stored. Resume replays that exit and does not run the action again, so the run stays failed.
+   *
+   * @category layers
+   */
+  static readonly layerEngine: Layer.Layer<
+    WorkflowRunner,
+    never,
+    WorkflowEngine.WorkflowEngine | WorkflowCatalog | WorkflowDefinitions
+  > = Layer.effect(
+    WorkflowRunner,
+    Effect.gen(function* () {
+      const catalog = yield* WorkflowCatalog
+      const definitions = yield* WorkflowDefinitions
+      const engine = yield* WorkflowEngine.WorkflowEngine
+      const runs = MutableHashMap.empty<string, WorkflowSnapshot>()
+      let nextId = 1
+      const readRun = (run: string): Effect.Effect<WorkflowSnapshot, RunNotFound> =>
+        Effect.fromOption(MutableHashMap.get(runs, run), () => RunNotFound.make({ run }))
+      yield* engine.register(
+        CustomerRun,
+        Effect.fnUntraced(function* (
+          payload,
+          _executionId: string
+        ): Effect.fn.Return<StepOutcome, RunNotFound | EventRejected | CatalogMiss> {
+          void _executionId
+          const snapshot = yield* readRun(payload.run)
+          const event = yield* catalog.decodeEvent(payload.event, payload.payload)
+          const matches = A.filter(
+            snapshot.definition.transitions,
+            (transition) => transition.from === snapshot.state && transition.event === event.name
+          )
+          const guards = A.match(matches, {
+            onEmpty: () => [],
+            onNonEmpty: (found) =>
+              A.isReadonlyArrayNonEmpty(A.tailNonEmpty(found)) ? [] : A.headNonEmpty(found).guards
+          })
+          const answers = yield* Effect.forEach(
+            guards,
+            (guard) => catalog.runGuard(guard, event).pipe(Effect.map((passed) => ({ name: guard, passed }))),
+            { concurrency: 1 }
+          )
+          const outcome = step(snapshot, event, answers)
+          yield* StepOutcome.match(outcome, {
+            Refused: () => Effect.void,
+            Moved: (moved) =>
+              runActivities({
+                catalog,
+                event,
+                stepIndex: payload.step,
+                actions: moved.actions
+              }).pipe(Effect.andThen(Effect.sync(() => MutableHashMap.set(runs, payload.run, moved.snapshot)))),
+            Finished: (done) =>
+              runActivities({
+                catalog,
+                event,
+                stepIndex: payload.step,
+                actions: done.actions
+              }).pipe(Effect.andThen(Effect.sync(() => MutableHashMap.set(runs, payload.run, done.snapshot))))
+          })
+          return outcome
+        })
+      )
+      const start: WorkflowRunnerShape["start"] = dual(
+        2,
+        Effect.fn("WorkflowRunner.start")(function* (
+          self: string,
+          version: number
+        ): Effect.fn.Return<string, DefinitionNotFound> {
+          const definition = yield* definitions.read(self, version)
+          const snapshot = WorkflowSnapshot.make({ definition, state: definition.initial })
+          const run = String(nextId)
+          nextId = nextId + 1
+          MutableHashMap.set(runs, run, snapshot)
+          return run
+        })
+      )
+      const send: WorkflowRunnerShape["send"] = dual(
+        3,
+        Effect.fn("WorkflowRunner.send")(function* (
+          self: string,
+          name: string,
+          payload: unknown
+        ): Effect.fn.Return<StepOutcome, RunNotFound | EventRejected | CatalogMiss> {
+          const snapshot = yield* readRun(self)
+          return yield* CustomerRun.execute({
+            run: self,
+            event: name,
+            payload,
+            step: snapshot.steps.length
+          }).pipe(Effect.provideService(WorkflowEngine.WorkflowEngine, engine))
         })
       )
       const read: WorkflowRunnerShape["read"] = readRun
