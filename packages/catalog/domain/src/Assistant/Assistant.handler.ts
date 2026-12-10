@@ -164,7 +164,7 @@ const recordAsked = Effect.fnUntraced(function* (asked: {
 const outcomeOf = (answer: {
   readonly checked: ReturnType<typeof checkCommand>
   readonly answeredBy: AnsweredBy
-  readonly cannot: (typeof ViewCommand.Type)["cannot"]
+  readonly cannot: ViewCommand["cannot"]
 }): ViewOutcome => {
   const { checked, answeredBy, cannot } = answer
   if (Result.isFailure(checked)) {
