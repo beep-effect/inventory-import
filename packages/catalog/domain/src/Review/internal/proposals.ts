@@ -70,21 +70,19 @@ const proposal = (parts: Omit<(typeof Proposal)["~type.make.in"], "by">): Propos
  * The picks of a proposal with one value to take: no other value to pick, no words for it (it speaks for itself),
  * and it writes its own field. A proposal that asks spreads it first and gives what it has.
  */
+/** The kind a form-only fix is filed under, for the fields that name one. A boolean or a date is the rest. */
+const kindNamed: Partial<Record<Field, ProblemKindId>> = {
+  sku: "Spaces",
+  name: "Spaces",
+  uom: "Uom",
+  category: "Category",
+  unitCost: "Cost",
+  tags: "Tags"
+}
+
 /** The kind a form-only fix is filed under, by its field. */
 const ruleKind = (field: Field): ProblemKindId =>
-  field === "sku" || field === "name"
-    ? "Spaces"
-    : field === "uom"
-      ? "Uom"
-      : field === "category"
-        ? "Category"
-        : field === "unitCost"
-          ? "Cost"
-          : field === "tags"
-            ? "Tags"
-            : isBooleanField(field)
-              ? "Boolean"
-              : "Date"
+  O.getOrElse(O.fromUndefinedOr(kindNamed[field]), () => (isBooleanField(field) ? "Boolean" : "Date"))
 
 /**
  * The one proposal for a field of a row, or none, read from the file's own values. Every `basis` is counted from the

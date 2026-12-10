@@ -452,6 +452,30 @@ export declare namespace ComparisonChanged {
 
 const otherFields = A.filter(fields, (field) => field !== "sku")
 
+/**
+ * The field a Keep-stored names when that choice is stale: the SKU first, then another field that both moved and
+ * changed.
+ */
+const storedFieldTakenBack = (input: {
+  readonly decision: RowDecision
+  readonly stale: (field: string) => boolean
+  readonly changed: (field: Field) => boolean
+  readonly skuMoved: boolean
+}): O.Option<Field> =>
+  StoredChoice.guards.Undecided(input.decision.stored)
+    ? O.none()
+    : input.skuMoved
+      ? O.some("sku")
+      : A.findFirst(otherFields, (field) => input.stale(field) && input.changed(field))
+
+/** Where a row sits after a SKU that was kept is matched again: still left out, or open. */
+const placeAfterTwin = (place: RowDecision["place"], twin: boolean): RowDecision["place"] =>
+  twin
+    ? RowPlace.guards.LeftOut(place)
+      ? RowPlace.cases.LeftOut.make({ wasKept: false })
+      : RowPlace.cases.Open.make({})
+    : place
+
 // One row judged: what of its decision stands, and what was taken back, in the order the screen names them.
 const judgeRow = (input: {
   readonly rowId: string
@@ -461,11 +485,7 @@ const judgeRow = (input: {
 }): { readonly decision: RowDecision; readonly taken: ReadonlyArray<StaleAccept> } => {
   const { rowId, decision, stale } = input
   const skuMoved = stale("sku")
-  const storedBy: O.Option<Field> = StoredChoice.guards.Undecided(decision.stored)
-    ? O.none()
-    : skuMoved
-      ? O.some("sku")
-      : A.findFirst(otherFields, (field) => stale(field) && input.changed(field))
+  const storedBy = storedFieldTakenBack({ decision, stale, changed: input.changed, skuMoved })
   const twin = skuMoved && hasKeep(decision)
   const taken: ReadonlyArray<StaleAccept> = [
     ...A.map(A.filter(decision.accepted, stale), (field) => StaleAccept.make({ rowId, field, kind: "Accept" })),
@@ -481,11 +501,7 @@ const judgeRow = (input: {
       accepted: A.filter(decision.accepted, (field) => !stale(field)),
       reverted: A.filter(decision.reverted, (field) => !stale(field)),
       stored: O.isSome(storedBy) ? StoredChoice.cases.Undecided.make({}) : decision.stored,
-      place: twin
-        ? RowPlace.guards.LeftOut(decision.place)
-          ? RowPlace.cases.LeftOut.make({ wasKept: false })
-          : RowPlace.cases.Open.make({})
-        : decision.place
+      place: placeAfterTwin(decision.place, twin)
     }),
     taken
   }
