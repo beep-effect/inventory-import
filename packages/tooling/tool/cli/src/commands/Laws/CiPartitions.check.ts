@@ -31,13 +31,13 @@ import { isDocLedgerTask } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { workspacePackages } from "../Check/CheckChange.task.ts"
 import { lawTasks } from "../Check/CheckLaws.command.ts"
-import type { ProfilePackage } from "../Check/CheckProfile.schema.ts"
+import type { ProfileJob, ProfilePackage } from "../Check/CheckProfile.schema.ts"
 import { JobRule, jobs } from "../Check/CheckProfile.schema.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { Partition, PartitionId } from "../Check/CiPartition.schema.ts"
-import { LawSelection, PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
+import { PackageSelection, PartitionReach, PartitionWork } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
-import { lawsHeldBy } from "../Check/CiPlan.rules.ts"
+import { lawNamesOf, lawsHeldBy } from "../Check/CiPlan.rules.ts"
 
 const named = (held: ReadonlyArray<string>): string =>
   A.isReadonlyArrayNonEmpty(held) ? A.join(held, ", ") : "no partition"
@@ -349,7 +349,8 @@ const holdingsOf =
               partition: partition.id,
               part: O.none()
             })),
-      Journeys: () => A.empty<Holding>()
+      Journeys: () => A.empty<Holding>(),
+      Started: () => A.empty<Holding>()
     })(partition.work)
   }
 
@@ -393,15 +394,10 @@ const namesOf = (partition: Partition): ReadonlyArray<string> => {
         )
       ),
     Laws: () => A.empty<string>(),
-    Journeys: () => A.empty<string>()
+    Journeys: () => A.empty<string>(),
+    Started: () => A.empty<string>()
   })(partition.work)
 }
-
-/** The laws a partition names, none where it takes the rest of its half or runs no laws. */
-const lawNamesOf = (partition: Partition): ReadonlyArray<string> =>
-  PartitionWork.guards.Laws(partition.work) && LawSelection.guards.Named(partition.work.laws)
-    ? partition.work.laws.laws
-    : A.empty<string>()
 
 /** What is wrong with a partition's names and rule, among the workspace names and the root laws given. */
 const namingFindings =
@@ -415,30 +411,33 @@ const namingFindings =
       ),
       (name): CiPartitionsFinding => CiPartitionsFinding.cases.UnknownName.make({ partition: partition.id, name })
     )
-    const rule = PartitionReach.match({
-      Every: () => A.empty<CiPartitionsFinding>(),
-      Profiled: ({ job }) =>
-        O.match(R.get(jobs, job), {
-          onNone: () =>
-            A.of<CiPartitionsFinding>(
+    const ruleFindings = (job: ProfileJob): ReadonlyArray<CiPartitionsFinding> =>
+      O.match(R.get(jobs, job), {
+        onNone: () =>
+          A.of<CiPartitionsFinding>(
+            CiPartitionsFinding.cases.UnknownRule.make({
+              partition: partition.id,
+              why: `no profile rule is named ${job}`
+            })
+          ),
+        onSome: (found) =>
+          A.map(
+            A.filter(
+              JobRule.guards.Reaches(found) ? found.subjects : A.empty<string>(),
+              (subject) => !A.contains(names, subject)
+            ),
+            (subject): CiPartitionsFinding =>
               CiPartitionsFinding.cases.UnknownRule.make({
                 partition: partition.id,
-                why: `no profile rule is named ${job}`
+                why: `the ${job} rule names ${subject}, which no workspace is`
               })
-            ),
-          onSome: (found) =>
-            A.map(
-              A.filter(
-                JobRule.guards.Reaches(found) ? found.subjects : A.empty<string>(),
-                (subject) => !A.contains(names, subject)
-              ),
-              (subject): CiPartitionsFinding =>
-                CiPartitionsFinding.cases.UnknownRule.make({
-                  partition: partition.id,
-                  why: `the ${job} rule names ${subject}, which no workspace is`
-                })
-            )
-        })
+          )
+      })
+    const rule = PartitionReach.match({
+      Every: () => A.empty<CiPartitionsFinding>(),
+      Profiled: ({ job }) => ruleFindings(job),
+      PullRequests: ({ job }) => ruleFindings(job),
+      GroupChange: ({ job }) => ruleFindings(job)
     })(partition.reach)
     return A.appendAll(unknown, rule)
   }

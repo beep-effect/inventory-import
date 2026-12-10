@@ -391,6 +391,36 @@ describe("request policy", () => {
     ).toBe(true)
     expect(Decision.guards.Pass(run({ changes: { body: '[{"query":"{items}"},{"query":"{items}"}]' } }))).toBe(true)
   })
+  it("passes a browser's bodiless preflight to the GraphQL endpoint and refuses an OPTIONS that carries a body", () => {
+    expect(Decision.guards.Pass(run({ changes: { method: "OPTIONS", headers: {} } }))).toBe(true)
+    expect(Decision.guards.Refuse(run({ changes: { method: "OPTIONS", body: json({ query: "{items}" }) } }))).toBe(true)
+  })
+  it("passes a client's name and version beside a query, and names any other extension it refuses", () => {
+    const clientLibrary = { name: "a-client", version: "4.0.0" }
+    expect(
+      Decision.guards.Pass(run({ changes: { body: json({ query: "{items}", extensions: { clientLibrary } }) } }))
+    ).toBe(true)
+    expect(reasonOf(run({ changes: { body: json({ query: "{items}", extensions: { tracing: true } }) } }))).toBe(
+      "A GraphQL request's envelope has a field or value the guard does not read: extensions.tracing"
+    )
+    expect(reasonOf(run({ changes: { body: json({ extensions: { clientLibrary } }) } }))).toBe(
+      "A GraphQL request carries no query"
+    )
+  })
+  it("passes a read on its shape when the saved schema lacks its fields, and checks a write in full", () => {
+    const read = run({ changes: document("{ items notInTheSchema }") })
+    expect(Decision.guards.Pass(read) && read.unchecked).toEqual([
+      'Cannot query field "notInTheSchema" on type "Query".'
+    ])
+    const plain = run({ changes: document("{items}") })
+    expect(Decision.guards.Pass(plain) && plain.unchecked).toBe(undefined)
+    expect(reasonOf(run({ changes: document("mutation { notInTheSchema }") }))).toBe(
+      "A GraphQL query does not validate against the saved schema"
+    )
+    expect(reasonOf(run({ changes: document("{ __schema { types { name } } }") }))).toBe(
+      "A GraphQL query asks for introspection or an unsupported directive"
+    )
+  })
   it("accepts socket subscriptions and refuses socket writes", () => {
     const socket = (query: string) =>
       run({
@@ -519,6 +549,27 @@ describe("request policy", () => {
     expect(withIdentity("fixture.test")).toBe(false)
     expect(withIdentity("auth.fixture.test")).toBe(false)
     expect(withIdentity("login.fixture.test")).toBe(false)
+    // A quiet host is never one of the target's own hosts, a record host, a sign-in host or an identity host.
+    const withQuiet = (host: string) =>
+      decodes({
+        capture: {
+          ...signInEncoded.capture,
+          quietHosts: [host],
+          session: {
+            startUrl: "https://fixture.test/",
+            landingUrl: "https://fixture.test/home",
+            signedInSelector: "main",
+            landingSurface: "Fixture home",
+            signInHosts: ["auth.fixture.test", "login.fixture.test"],
+            identityHosts: ["accounts.idp.test"]
+          }
+        }
+      })
+    expect(withQuiet("errors.tracker.test")).toBe(true)
+    expect(withQuiet("fixture.test")).toBe(false)
+    expect(withQuiet("auth.fixture.test")).toBe(false)
+    expect(withQuiet("login.fixture.test")).toBe(false)
+    expect(withQuiet("accounts.idp.test")).toBe(false)
     // A sign-in host that is not a target host carries sign-in calls only.
     expect(
       decodes({

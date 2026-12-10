@@ -8,11 +8,14 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+
+import { editorKind } from "@inventory/data-table/EditPolicy.data"
+import { editorOf } from "@inventory/data-table/EditPolicy.rules"
+import type { EditorKind } from "@inventory/data-table/values/EditorKind.value"
+
 import { itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeTable } from "../../EveryType.data.tsx"
-import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
-import type { EditorKind } from "../../table/Edit.policy.ts"
-import { editorKind, editorOf } from "../../table/Edit.policy.ts"
 
 const everyType = Result.getOrThrow(everyTypeTable)
 const items = Result.getOrThrow(itemsTable)

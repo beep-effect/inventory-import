@@ -7,14 +7,14 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import { FlagWords, FormatParameters } from "@beep/table-schema/FormatChoice"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { TableKeep } from "@beep/table-schema/TableAddress"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
+
 import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
-
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { NumberFormat, PropertyOrConstant, ValueFormat } from "../core/ValueFormat/index.ts"
-import { everyDigitOptions } from "../table/FormatChoice.rules.ts"
-import { FlagWords, FormatParameters } from "../table/FormatChoice.ts"
-import { TableKeep } from "../table/TableAddress.ts"
+import { everyDigitOptions } from "@inventory/data-table/FormatChoice.rules"
 
 const uomText = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
 

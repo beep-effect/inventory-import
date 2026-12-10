@@ -10,16 +10,17 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "@beep/table-schema/TableAnnotations"
+import { CellName, ColumnDrawing, ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"
+
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import { Day } from "../core/Value/Value.model.ts"
 import { $I } from "../internal/identity.ts"
-import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "../table/TableAnnotations.ts"
-import { CellName, ColumnDrawing, ColumnOpening, TableOpening } from "../table/TableDefinition.ts"
 import {
   inDollars,
   inItsUnit,
@@ -81,7 +82,9 @@ const fields = {
     itemColumn("tags", { opening: { plainHeading: true, listed: true }, annotation: { drawing: cell("CommaList") } })
   ),
   firstReceivedOn: StoredItem.fields.firstReceivedOn.annotateKey(itemColumn("firstReceivedOn", {})),
-  discontinuedOn: Day.pipe(annotateOptionalColumn(itemColumn("discontinuedOn", { opening: { plainHeading: true } }))),
+  discontinuedOn: CalendarDay.pipe(
+    annotateOptionalColumn(itemColumn("discontinuedOn", { opening: { plainHeading: true } }))
+  ),
   dimensions: StoredItem.fields.dimensions.annotateKey(itemColumn("dimensions", { opening: { plainHeading: true } })),
   vendors: StoredItem.fields.vendors.annotateKey(
     itemColumn("vendors", { opening: { plainHeading: true }, annotation: { drawing: cell("VendorNames") } })
@@ -120,6 +123,6 @@ export declare namespace AnnotatedItemRow {
   /** A stored item with the augmented view fields. */
   export interface Encoded extends StoredItem.Encoded {
     readonly isActive: boolean
-    readonly discontinuedOn?: Day.Encoded
+    readonly discontinuedOn?: CalendarDay.Encoded
   }
 }

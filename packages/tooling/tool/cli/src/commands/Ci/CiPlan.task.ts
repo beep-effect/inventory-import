@@ -12,20 +12,38 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import { CheckFailed, RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { readChange } from "../Check/CheckProfile.command.ts"
 import { ChangeRead } from "../Check/CheckProfile.schema.ts"
-import { CiPlan, MatrixJob, MatrixRow, PartitionId, PlanGap } from "../Check/CiPartition.schema.ts"
+import {
+  CiPlan,
+  MatrixJob,
+  MatrixRow,
+  PartitionId,
+  PlanEvent,
+  PlanGap,
+  StartedJob
+} from "../Check/CiPartition.schema.ts"
 import { packingCeiling, partitions } from "../Check/CiPartitions.data.ts"
-import { allocatedFor, jobsFor, leftOut, matrixFor, planFor, planLines, skippedFor } from "../Check/CiPlan.rules.ts"
-import { CiEvent } from "./Census.schema.ts"
+import {
+  allocatedFor,
+  jobsFor,
+  leftOut,
+  matrixFor,
+  planBase,
+  planFor,
+  planLines,
+  skippedFor,
+  startedFor
+} from "../Check/CiPlan.rules.ts"
 import { RunnerLine } from "./Ci.schema.ts"
 import { Runner } from "./Runner.service.ts"
 
 /** The run's event, `GITHUB_EVENT_NAME`; a workstation, which names none, plans as a pull request does. */
-const eventOfRun = Config.schema(CiEvent, "GITHUB_EVENT_NAME").pipe(Config.withDefault("pull_request"))
+const eventOfRun = Config.schema(PlanEvent, "GITHUB_EVENT_NAME").pipe(Config.withDefault("pull_request"))
 
 /** The plan the plan job published, `PLAN`, when the job was given one. */
 const publishedPlan = Config.option(Config.schema(CiPlan.FromJson, "PLAN"))
@@ -38,14 +56,25 @@ const unreadSetting = (cause: Config.ConfigError) =>
 const unwritten = (cause: S.SchemaError) =>
   RepoError.make({ path: "GITHUB_OUTPUT", message: `The plan could not be written: ${cause.message}` })
 
-/** The change a pull request's plan reads, once; a merge group and a push, which run everything, read none. */
+/** The main a merge group was built on, `GROUP_BASE`: empty on any other event. */
+const groupBase = Config.String("GROUP_BASE").pipe(Config.withDefault(""))
+
+/**
+ * The change a run's plan reads, once: a pull request's against the base given, and a merge group's whole change; a
+ * push and the nightly run, which run every partition they start, read none.
+ */
 const changeOf = Effect.fn("Ci.plan.change")(function* (input: {
-  readonly event: CiEvent
+  readonly event: PlanEvent
   readonly base: string
-}): Effect.fn.Return<ChangeRead, never, Repo> {
-  if (input.event !== "pull_request")
+}): Effect.fn.Return<ChangeRead, RepoError, Repo> {
+  if (input.event === "pull_request") return yield* readChange(input.base)
+  if (input.event !== "merge_group")
     return ChangeRead.cases.Unread.make({ why: `a ${input.event} event runs every partition` })
-  return yield* readChange(input.base)
+  // A merge group's whole change, from the main it was built on, so a documents change queued behind a code change
+  // is read with it; read for the one partition that asks it (`GroupChange`), every other runs whatever the change.
+  // With no base named, the base `planBase` gives a group.
+  const base = yield* groupBase.pipe(Effect.mapError(unreadSetting))
+  return yield* readChange(Str.isEmpty(base) ? input.base : base)
 })
 
 /** One job's matrix, as `strategy.matrix` takes it: its rows under `include`. */
@@ -60,8 +89,8 @@ const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
 })
 
 /**
- * Writes the jobs the plan gives work, each job's matrix, the partitions each required name waits for, what the plan
- * left out of each in words, and the plan itself to the step's outputs.
+ * Writes the jobs the plan gives work, each job's matrix, the started jobs it allocates, the partitions each required
+ * name waits for, what the plan left out of each in words, and the plan itself to the step's outputs.
  */
 const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effect.fn.Return<void, RepoError, Runner> {
   const runner = yield* Runner
@@ -75,9 +104,13 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effe
   const proofs = yield* PartitionId.Collection.FromJson.encodeEffect(
     allocatedFor({ plan, table: partitions, required: "Proofs" })
   ).pipe(Effect.mapError(unwritten))
+  const started = yield* StartedJob.Collection.FromJson.encodeEffect(startedFor({ plan, table: partitions })).pipe(
+    Effect.mapError(unwritten)
+  )
   const whole = yield* CiPlan.FromJson.encodeEffect(plan).pipe(Effect.mapError(unwritten))
   yield* runner.output([
     RunnerLine.cases.Plain.make({ name: "jobs", value: jobs }),
+    RunnerLine.cases.Plain.make({ name: "started", value: started }),
     ...matrices,
     RunnerLine.cases.Plain.make({ name: "check", value: check }),
     RunnerLine.cases.Plain.make({ name: "proofs", value: proofs }),
@@ -148,7 +181,7 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
   readonly verify: ReadonlyArray<PartitionId>
 }): Effect.fn.Return<void, RepoError | CheckFailed, Repo | Runner> {
   const event = yield* eventOfRun.pipe(Effect.mapError(unreadSetting))
-  const change = yield* changeOf({ event, base: options.base })
+  const change = yield* changeOf({ event, base: planBase({ event, given: options.base }) })
   const plan = planFor({ event, change, table: partitions })
   yield* Effect.forEach(planLines({ plan, table: partitions }), (line) => Console.log(line), {
     concurrency: 1,

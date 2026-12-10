@@ -98,6 +98,7 @@ const mounted = [
   "changes",
   "check",
   "ci",
+  "commits",
   "config-sync",
   "conflicts",
   "create-package",

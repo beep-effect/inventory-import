@@ -14,22 +14,27 @@ import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import { readerTags } from "@beep/locale/LocaleTag"
+import * as Filter from "@beep/table-schema/FilterBehavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { interpret } from "@inventory/data-table/Interpret.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
 
-import * as Filter from "../../core/Filter/index.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../../core/Ordering/Ordering.model.ts"
+import { TablePreview } from "../../../../../packages/foundation/ui-system/data-table/test/TablePreview.fixture.ts"
 import { $I } from "../../internal/identity.ts"
 import { catalogDayOf, catalogValueTypes } from "../../kit/CatalogValueTypes.data.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
-import { interpret } from "../../table/Interpret.rules.ts"
-import { Drawn } from "../../table/Kit.ts"
-import { Metadata } from "../../table/Metadata.ts"
-import { TableQuery } from "../../table/TableQuery.ts"
-import { TablePreview } from "../table/TablePreview.fixture.ts"
 
 // A row of the catalog's days under names no catalog field has: the day is found by IsoDate's identity, never by a name.
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
+
 class Delivery extends S.Opaque<Delivery, { readonly brand: unique symbol }>()(
   S.Struct({
     code: S.String,
@@ -93,8 +98,11 @@ const readIn = (zone: string) =>
     const local = DateTime.toDate(held)
     return {
       localClock: `${local.getDate()} ${local.getHours()}:00`,
-      values: A.map(deliveries, (row) => O.getOrThrow(metadata.property("arrived").value(row))),
-      cells: A.map(deliveries, (row) => [said(columnOf("arrived").draw(row)), said(columnOf("returned").draw(row))]),
+      values: A.map(deliveries, (row) => O.getOrThrow(metadata.properties.arrived.value(row))),
+      cells: A.map(deliveries, (row) => [
+        said(columnOf("arrived").draw(row, reading)),
+        said(columnOf("returned").draw(row, reading))
+      ]),
       onTheNineteenth: codesOf(TableQuery.make({ where: O.some(Filter.eq("arrived", "2024-06-19")), orderBy: [] })),
       ordered: codesOf(byArrival)
     }
@@ -114,13 +122,13 @@ const asWritten = {
 describe("the catalog's day in the table", () => {
   it("finds a field of IsoDate by its identity, whatever the field is called, and reads it as a Date", () => {
     expect([
-      metadata.property("arrived").definition.dataType.type,
-      metadata.property("returned").definition.dataType.type
+      metadata.properties.arrived.definition.dataType.type,
+      metadata.properties.returned.definition.dataType.type
     ]).toEqual(["Date", "Date"])
     expect([
-      metadata.property("arrived").reads,
-      metadata.property("returned").reads,
-      metadata.property("code").reads
+      metadata.properties.arrived.reads,
+      metadata.properties.returned.reads,
+      metadata.properties.code.reads
     ]).toEqual([true, true, false])
   })
 
@@ -136,7 +144,7 @@ describe("the catalog's day in the table", () => {
     const withOverride = TablePreview.of(metadata, experimentKit)
       .columns("arrived")
       .column("arrived", { cell: ({ value }) => `held ${DateTime.formatIso(value)}` })
-    expect(A.map(deliveries, (row) => said(O.getOrThrow(A.head(withOverride.columns)).draw(row)))).toEqual([
+    expect(A.map(deliveries, (row) => said(O.getOrThrow(A.head(withOverride.columns)).draw(row, reading)))).toEqual([
       "held 2024-06-19T00:00:00.000Z",
       "held 2024-06-18T00:00:00.000Z",
       "held 2024-06-20T00:00:00.000Z"
@@ -145,10 +153,10 @@ describe("the catalog's day in the table", () => {
 
   it("keeps an instant that is not midnight UTC as held, so its cell says Mismatch, never a day beside it", () => {
     const late = Struct.assign(first, { arrived: DateTime.makeUnsafe("2024-06-19T22:00:00.000Z") })
-    const held = metadata.property("arrived").value(late)
+    const held = metadata.properties.arrived.value(late)
     assertSome(held, late.arrived)
     expect(held.value).toBe(late.arrived)
-    expect(said(columnOf("arrived").draw(late))).toBe("Mismatch")
+    expect(said(columnOf("arrived").draw(late, reading))).toBe("Mismatch")
     late.arrived.pipe(catalogDayOf, assertNone)
   })
 

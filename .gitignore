@@ -44,6 +44,7 @@ worker-configuration.d.ts
 .i18n-fill-*/
 # What an experiment keeps while it runs (a database, a dev server's cache): never committed
 scratchpad/**/.state/
+scratchpad/**/_apalache-out/
 .taste-skill/
 .turbo
 # Written by the activity-log hook of checkouts made before it was removed; never committed

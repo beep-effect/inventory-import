@@ -17,7 +17,7 @@ import { rowId } from "@inventory/catalog-contract/Import/Decision.payload"
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { englishOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { OutcomeReason, englishOutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { maxReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
@@ -28,7 +28,7 @@ import { noHistory, review } from "@inventory/catalog-domain/Review/Review.rules
 import { ConfirmPlan } from "@inventory/catalog-domain/values/ConfirmPlan.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 
-import { tableOf } from "./support.ts"
+import { fiveLines, tableOf } from "./support.ts"
 
 class Line extends S.Opaque<Line, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -93,6 +93,45 @@ describe("confirmPlan", () => {
     },
     { arbitrary: { runs: 60 } }
   )
+})
+
+describe("a confirm plan's stored reason", () => {
+  // The outcome a plan row's stored reason keeps, by row number: none for a row with no stored reasons.
+  const keptOutcomes = (plan: ConfirmPlan) =>
+    A.map(plan.rows, (row) => [
+      row.rowNumber,
+      "reason" in row && OutcomeReason.guards.RowReasons(row.reason) ? row.reason.unsettled : O.none()
+    ])
+
+  it("keeps the outcome the review gave each row nobody settled, and none for a row a person left out", () => {
+    const current = review({
+      formatters: englishReviewFormatters,
+      ...noHistory,
+      // Row 7 repeats row 2's SKU with another cost: which of the two to keep is the person's decision.
+      table: tableOf({ fileName: "five.csv", lines: [...fiveLines, { ...fiveLines[0], unit_cost: "13" }] }),
+      choices: [],
+      decisions: { "row-3": RowDecision.fromFlags({ out: true }) },
+      storedItems: []
+    })
+    const plan = confirmPlan({ draft, review: current, authors: {} })
+    // Row 5 has no name and row 6's category is not a category (Cannot import); row 3 was left out.
+    expect(A.map(current.rows, (row) => row.outcome)).toEqual([
+      "Decision",
+      "Out",
+      "Ready",
+      "Cannot",
+      "Cannot",
+      "Decision"
+    ])
+    expect(keptOutcomes(plan)).toEqual([
+      [2, O.some("Decision")],
+      [3, O.none()],
+      [4, O.none()],
+      [5, O.some("Cannot")],
+      [6, O.some("Cannot")],
+      [7, O.some("Decision")]
+    ])
+  })
 })
 
 // Generated from the plan's own schema, so a plan the schema lets through is one a store can be handed.

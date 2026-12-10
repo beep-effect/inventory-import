@@ -12,6 +12,17 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 
 import { readerTags } from "@beep/locale/LocaleTag"
+import { allowedGroupings } from "@beep/table-schema/AggregationPolicy"
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { GroupLevel } from "@beep/table-schema/Group"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { QueryRefused } from "@beep/table-schema/QueryRefused"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+import type { TableSummary } from "@beep/table-schema/Totals"
+import { SummaryRequest } from "@beep/table-schema/Totals"
+
+import { groupableColumns, groups } from "@inventory/data-table/Group.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
 
 import {
   everyTypeMetadata,
@@ -20,16 +31,6 @@ import {
   everyTypeTable,
   readableEveryTypeCodes
 } from "../../EveryType.data.tsx"
-import { allowedGroupings } from "../../core/Aggregation/Aggregation.policy.ts"
-import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { groupableColumns, groups } from "../../table/Group.rules.ts"
-import { GroupLevel } from "../../table/Group.ts"
-import type { QueryRefused } from "../../table/QueryRefused.ts"
-import { TableQuery } from "../../table/TableQuery.ts"
-import { TableSource } from "../../table/TableSource.ts"
-import type { TableSummary } from "../../table/Totals.ts"
-import { SummaryRequest } from "../../table/Totals.ts"
 
 const table = Result.getOrThrow(everyTypeTable)
 const source = TableSource.held(Result.getOrThrow(everyTypeRows), Result.getOrThrow(everyTypeMetadata), {

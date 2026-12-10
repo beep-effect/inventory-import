@@ -1,8 +1,9 @@
 /**
- * The partition table: each job of CI's check as the workflow runs it, with the required name it answers to, what it
- * runs, its runner's settings, the profile rule that says which change reaches it and its weight. The workflow's plan
- * job allocates its matrices from it (`ci plan --github`), and the pre-push hook selects its steps from the same
- * plan.
+ * The partition table: each job of CI's check as the workflow runs it, and each job of its own a pull request starts
+ * beside it (the preview, the Fallow audit, the Fallow similar code review), with the required name it answers to,
+ * what it runs, its runner's settings, the profile rule that says which change reaches it and its weight. The
+ * workflow's plan job allocates its matrices and lists the started jobs from it (`ci plan --github`), and the pre-push
+ * hook selects its steps from the same plan.
  *
  * @packageDocumentation
  */
@@ -410,5 +411,42 @@ export const partitions: ReadonlyArray<Partition> = [
     reach: profiled("reason"),
     weight: 79,
     alone: O.some("the reasoner needs Java and its jar")
+  }),
+  // The jobs of their own a pull request starts, each by the profile rule its job asked before the plan. They were
+  // never in the census of the workflow's jobs: each weight is the longest of its job's runs on six code pull
+  // requests, setup included.
+  // decision: the-preview-and-the-fallow-jobs-move-into-ci
+  Partition.make({
+    id: "preview",
+    name: "Preview",
+    required: "Neither",
+    work: PartitionWork.cases.Started.make({ job: "preview" }),
+    runner: plain(45),
+    reach: PartitionReach.cases.PullRequests.make({ job: "preview" }),
+    weight: 81,
+    alone: O.some("it deploys the pull request's stage with the preview environment's secrets")
+  }),
+  Partition.make({
+    id: "fallow-audit",
+    name: "Fallow audit",
+    required: "Neither",
+    work: PartitionWork.cases.Started.make({ job: "audit" }),
+    runner: plain(15),
+    reach: PartitionReach.cases.PullRequests.make({ job: "fallow" }),
+    weight: 80,
+    alone: O.some("it writes the pull request's comments and check run")
+  }),
+  // A pull request and a merge group skip it with no runner when their whole change is documents only: the one row
+  // a merge group reads its change for, until a merge group's selection reads it for every row.
+  // decision: a-documents-only-change-skips-the-similar-code-review-with-no-runner
+  Partition.make({
+    id: "similar-code-review",
+    name: "Fallow similar code review",
+    required: "Itself",
+    work: PartitionWork.cases.Started.make({ job: "similar-code-review" }),
+    runner: plain(45),
+    reach: PartitionReach.cases.GroupChange.make({ job: "fallow" }),
+    weight: 972,
+    alone: O.some("it runs fallow's local model over the changed functions")
   })
 ]

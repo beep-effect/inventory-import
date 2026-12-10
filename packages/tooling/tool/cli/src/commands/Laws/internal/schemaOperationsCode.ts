@@ -248,6 +248,49 @@ const reader = ({
       ? declaration.initializer
       : undefined
 
+  /** Following only earlier initializers in the same file keeps a chain of immutable aliases finite. */
+  const localConstValue = (expression: ts.Expression): ts.Expression => {
+    const node = unwrapped(expression)
+    const initializer = constInitializer(checker.getSymbolAtLocation(node)?.valueDeclaration)
+    return initializer !== undefined &&
+      initializer.getSourceFile() === node.getSourceFile() &&
+      initializer.end < node.getStart()
+      ? localConstValue(initializer)
+      : node
+  }
+
+  const browserGlobal = (node: ts.Expression): boolean => {
+    const declarationFile = pathOf(checker.getSymbolAtLocation(node))
+    return Str.isEmpty(declarationFile) || /\/lib\.dom\.d\.ts$/.test(declarationFile)
+  }
+
+  /** Recognize the browser constructor by its binding, including a qualified reference. */
+  const nativeFormConstructor = (expression: ts.Expression): boolean => {
+    const node = localConstValue(expression)
+    if (ts.isIdentifier(node)) return node.text === "FormData" && browserGlobal(node)
+    const member = memberAccess(node)
+    return (
+      member?.key === "FormData" &&
+      ts.isIdentifier(member.object) &&
+      /^(?:window|globalThis)$/.test(member.object.text) &&
+      browserGlobal(member.object)
+    )
+  }
+
+  const hasFormArgument = (node: ts.NewExpression): boolean => {
+    const argument = node.arguments?.[0]
+    return (
+      argument !== undefined &&
+      !ts.isVoidExpression(argument) &&
+      !(ts.isIdentifier(argument) && argument.text === "undefined")
+    )
+  }
+
+  const submittedFormData = (expression: ts.Expression): boolean => {
+    const node = localConstValue(expression)
+    return ts.isNewExpression(node) && hasFormArgument(node) && nativeFormConstructor(node.expression)
+  }
+
   /** The symbol a `const` alias names: `const x = y` or `const x = y.z`. */
   const constAlias = (declaration: ts.Declaration | undefined): O.Option<ts.Symbol | undefined> => {
     const initializer = constInitializer(declaration)
@@ -696,7 +739,7 @@ const reader = ({
   const plainOperation = ({ node, factory }: { readonly node: ts.CallExpression; readonly factory: string }): boolean =>
     operations.test(factory) && (node.arguments.length === 1 || factory === "asserts")
 
-  return (source: ts.SourceFile) => {
+  return (source: ts.SourceFile, file: string) => {
     const issues: Array<{ readonly node: ts.Node; readonly message: string }> = []
     const report = (issue: { readonly node: ts.Node; readonly message: string }): void => {
       issues.push(issue)
@@ -761,7 +804,23 @@ const reader = ({
       const message = inlineMessage({ factory, operand, owner })
       if (P.isNotUndefined(message)) report({ node, message })
     }
+    const checkFormRead = (node: ts.CallExpression): void => {
+      const member = memberAccess(node.expression)
+      if (
+        member !== undefined &&
+        (member.key === "get" || member.key === "getAll") &&
+        file !== "packages/foundation/ui-system/form/src/ScalarForm.browser.ts" &&
+        submittedFormData(member.object)
+      ) {
+        report({
+          node,
+          message:
+            "Decode the submission with S.fromFormData and its field schema. For scalar text use readScalarForm(Fields)(event.currentTarget)."
+        })
+      }
+    }
     const atCall = (node: ts.CallExpression): void => {
+      checkFormRead(node)
       const factory = factoryOf(node.expression)
       if (P.isUndefined(factory)) return
       const [operand] = node.arguments
@@ -838,7 +897,7 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
   const candidates = A.filter([...files, ...A.map(templates, ({ file }) => file)], (file) => {
     if (!readsSchemaOperations(file) || isVendoredUi(file) || HashSet.has(excluded, file)) return false
     const source = host.readFile(`${root}/${file}`)
-    return P.isNotUndefined(source) && (names.test(source) || /\bimport\b/.test(source))
+    return P.isNotUndefined(source) && (names.test(source) || /\b(?:FormData|import)\b/.test(source))
   })
   if (A.isReadonlyArrayEmpty(candidates)) return []
   const program = ts.createProgram(
@@ -856,7 +915,7 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
   return A.flatMap(candidates, (file) => {
     const source = program.getSourceFile(`${root}/${file}`)
     return P.isNotUndefined(source)
-      ? A.map(assignments(source), ({ node, message }) => ({
+      ? A.map(assignments(source, file), ({ node, message }) => ({
           file,
           line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
           message

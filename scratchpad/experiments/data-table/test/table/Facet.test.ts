@@ -19,19 +19,20 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 import type { Internals } from "@alchemy.run/domain/Model"
 
 import { readerTags } from "@beep/locale/LocaleTag"
+import { Facet, FacetRequest } from "@beep/table-schema/Facet"
+import * as Filter from "@beep/table-schema/FilterBehavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { QueryRefused } from "@beep/table-schema/QueryRefused"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+
+import { facetBounds, facetScope, facetValues, withoutProperty } from "@inventory/data-table/Facet.rules"
+import { addCondition, setJoin, setSearch } from "@inventory/data-table/QueryEdit.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
 
 import { itemsMetadata, itemsSearch, readableItemCodes } from "../../DataTable.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
-import * as Filter from "../../core/Filter/index.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { ItemSample } from "../../source/ScratchItems.query.ts"
-import { facetBounds, facetScope, facetValues, withoutProperty } from "../../table/Facet.rules.ts"
-import { Facet, FacetRequest } from "../../table/Facet.ts"
-import { addCondition, setJoin, setSearch } from "../../table/QueryEdit.rules.ts"
-import type { QueryRefused } from "../../table/QueryRefused.ts"
-import { TableQuery } from "../../table/TableQuery.ts"
-import { TableSource } from "../../table/TableSource.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const options = { locale: readerTags.english, search: itemsSearch, words: readableItemCodes }

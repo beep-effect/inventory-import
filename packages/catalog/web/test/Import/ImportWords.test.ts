@@ -19,7 +19,11 @@ describe("the import's words", () => {
       NotImported: "Not imported",
       TakenBack: "Taken back",
       all: "All",
-      notRecorded: "Not recorded"
+      notRecorded: "Not recorded",
+      changedAtWrite: "Changed after Confirm",
+      unsplit: "Not settled",
+      unsplitNote:
+        "Not settled: this import was confirmed before the app kept which of these rows needed a decision and which could not be imported, so they are counted together."
     })
   })
 

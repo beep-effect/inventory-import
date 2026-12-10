@@ -15,6 +15,14 @@ import * as SubscriptionRef from "effect/SubscriptionRef"
 import * as Atom from "effect/reactivity/Atom"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type { TableView } from "@beep/table-schema/TableView"
+import { SummaryRequest } from "@beep/table-schema/Totals"
+
+import { withOrderShown } from "@inventory/data-table/QueryEdit.rules"
+import { keepOf, keptQuery } from "@inventory/data-table/TableKeep.atoms"
+import { facetRequestsOf } from "@inventory/data-table/TableOpening.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
+import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
 
 import { itemsSearch, itemsTable, readableItemCodes } from "./DataTable.data.tsx"
 import { itemsDerived } from "./ItemsDerived.data.ts"
@@ -26,13 +34,6 @@ import { ItemsSource } from "./source/ItemsSource.service.ts"
 import { ItemsWrite, itemsWriteLayer } from "./source/ItemsWrite.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "./source/ScratchItems.layer.ts"
 import { ItemSample } from "./source/ScratchItems.query.ts"
-import { withOrderShown } from "./table/QueryEdit.rules.ts"
-import { keepOf, keptQuery } from "./table/TableKeep.atoms.ts"
-import { facetRequestsOf } from "./table/TableOpening.rules.ts"
-import { TableSource } from "./table/TableSource.ts"
-import type { TableView } from "./table/TableView.ts"
-import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
-import { SummaryRequest } from "./table/Totals.ts"
 
 /** The sample the screen reads, initially the messy file. */
 export const selectedSample = Atom.make<ItemSample>(ItemSample.Enum.Messy)

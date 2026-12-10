@@ -14,24 +14,26 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
+import { FlagWords, FormatParameters } from "@beep/table-schema/FormatChoice"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "@beep/table-schema/TableAnnotations"
+import { ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"
+import { Affix, PropertyOrConstant } from "@beep/table-schema/ValueFormat"
+
+import { floorKit } from "@inventory/data-table/FloorKit.data"
+import { Kit } from "@inventory/data-table/Kit.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import type { CodeWords } from "@inventory/data-table/Order.rules"
+import { codeWordsOf } from "@inventory/data-table/Order.rules"
+import type { SearchColumn } from "@inventory/data-table/Search.rules"
+import { searchColumnsOf } from "@inventory/data-table/Search.rules"
+import { Table, withDefinition } from "@inventory/data-table/Table.rules"
+import { layoutOf } from "@inventory/data-table/TableOpening.rules"
+import { ValueType } from "@inventory/data-table/ValueType.rules"
+
 import { itemsAround } from "./DataTable.data.tsx"
-import { PropertyApiName } from "./core/Identifier/Identifier.model.ts"
-import { Day } from "./core/Value/Value.model.ts"
-import { Affix, PropertyOrConstant } from "./core/ValueFormat/index.ts"
 import { $I } from "./internal/identity.ts"
-import { floorKit } from "./kit/ExperimentKit.data.ts"
-import { FlagWords, FormatParameters } from "./table/FormatChoice.ts"
-import { Kit } from "./table/Kit.ts"
-import { Metadata } from "./table/Metadata.ts"
-import type { CodeWords } from "./table/Order.rules.ts"
-import { codeWordsOf } from "./table/Order.rules.ts"
-import type { SearchColumn } from "./table/Search.rules.ts"
-import { searchColumnsOf } from "./table/Search.rules.ts"
-import { Table, withDefinition } from "./table/Table.ts"
-import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "./table/TableAnnotations.ts"
-import { ColumnOpening, TableOpening } from "./table/TableDefinition.ts"
-import { layoutOf } from "./table/TableOpening.rules.ts"
-import { ValueType } from "./table/ValueType.ts"
 
 const ByteValue = S.Int.check(S.isBetween({ minimum: -128, maximum: 127 })).pipe(
   $I.annotate("EveryTypeByte", { description: "A whole number from -128 to 127" })
@@ -173,7 +175,7 @@ const everyTypeFields = {
   decimal: S.BigDecimal.pipe(
     annotateOptionalColumn(everyTypeColumn({ title: "Decimal", parameters: everyTypeFormats.decimal }))
   ),
-  day: Day.pipe(
+  day: CalendarDay.pipe(
     annotateOptionalColumn(
       everyTypeColumn({ title: "Date", opening: { listed: true }, parameters: everyTypeFormats.day })
     )

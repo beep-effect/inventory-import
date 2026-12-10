@@ -7,18 +7,23 @@
 import { useAtom, useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 
+import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
 import { accountUsername, saveUsername, usernameSettingsOpen } from "./Username.atoms.ts"
+
+const readUsername = readScalarForm(
+  S.Struct({ username: S.RedactedFromValue(S.String).annotateKey({ description: "New sign-in username" }) })
+)
 
 function ClaimUsername({ previous }: { readonly previous: O.Option<Redacted.Redacted<string>> }) {
   const submit = useAtomSet(saveUsername)
@@ -30,8 +35,8 @@ function ClaimUsername({ previous }: { readonly previous: O.Option<Redacted.Reda
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        const value = new FormData(event.currentTarget).get("username")
-        if (P.isString(value)) submit({ username: Redacted.make(value), previous })
+        const value = readUsername(event.currentTarget)
+        if (O.isSome(value)) submit({ username: value.value.username, previous })
       }}
     >
       <Field>
@@ -69,22 +74,23 @@ function ClaimUsername({ previous }: { readonly previous: O.Option<Redacted.Reda
 function UsernameSetting() {
   const current = useAtomValue(accountUsername)
   const refresh = useAtomRefresh(accountUsername)
-  if (AsyncResult.isFailure(current))
-    return (
+  return AsyncResult.match(current, {
+    onInitial: () => <p role="status">Loading username…</p>,
+    onFailure: () => (
       <div role="alert">
         Could not read your username.{" "}
         <Button variant="outline" onClick={refresh}>
           Try again
         </Button>
       </div>
+    ),
+    onSuccess: (success) => (
+      <ClaimUsername
+        key={O.match(success.value, { onNone: () => "", onSome: Redacted.value })}
+        previous={success.value}
+      />
     )
-  if (!AsyncResult.isSuccess(current)) return <p role="status">Loading username…</p>
-  return (
-    <ClaimUsername
-      key={O.match(current.value, { onNone: () => "", onSome: Redacted.value })}
-      previous={current.value}
-    />
-  )
+  })
 }
 
 /**

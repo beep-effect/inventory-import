@@ -22,6 +22,7 @@ import { RepoError } from "../../Cli.errors.ts"
 import type { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { localFolderOf } from "../Cache/CacheEnrollment.schema.ts"
+import type { LocalStage } from "../Check/CheckChanged.schema.ts"
 import type { ProfileJob } from "../Check/CheckProfile.schema.ts"
 import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
@@ -29,7 +30,14 @@ import { CheckTier } from "../Check/CheckTier.schema.ts"
 import type { PartitionId } from "../Check/CiPartition.schema.ts"
 import { CiPlan, PartitionWork } from "../Check/CiPartition.schema.ts"
 import { partitions } from "../Check/CiPartitions.data.ts"
-import { allocates, documentsOnlyFor, packageFilters, partitionOf, selectionOf } from "../Check/CiPlan.rules.ts"
+import {
+  allocates,
+  documentsOnlyFor,
+  firstStage,
+  packageFilters,
+  partitionOf,
+  selectionOf
+} from "../Check/CiPlan.rules.ts"
 import { Ceilings, PushHost, ceilingsEnv, ceilingsWords, hostRunEnv } from "../Check/HostBudget.schema.ts"
 import { HostBudget } from "../Check/HostBudget.service.ts"
 import { workflowDrift } from "../Laws/WorkflowFingerprints.check.ts"
@@ -86,17 +94,41 @@ export interface PrePushStep {
   readonly draftable?: boolean
 }
 
-const root: PrePushStep = {
-  name: "CI root laws",
-  args: beep("check", "laws", "--shard", "root"),
-  ceilings: lawsWidth,
-  draftable: true
-}
-const documentation: PrePushStep = {
-  name: "CI documentation laws",
-  args: beep("check", "laws", "--shard", "documentation"),
-  ceilings: oneWorker,
-  draftable: true
+/** The words that give `check laws` the partitions it runs, each after its own `--part`. */
+const partWords = (parts: ReadonlyArray<PartitionId>): ReadonlyArray<string> =>
+  A.flatMap(parts, (part) => ["--part", part])
+
+/**
+ * The steps of a plan's first stage: one for each half of the laws whose partitions the plan allocates
+ * (`firstStage`), the documentation laws first, each running those partitions as CI's laws job runs them.
+ *
+ * @category getters
+ */
+export const firstStageSteps = (plan: CiPlan): ReadonlyArray<PrePushStep> => {
+  const documentation = firstStage({ plan, table: partitions, shard: "Documentation" })
+  const root = firstStage({ plan, table: partitions, shard: "Root" })
+  return [
+    ...(A.isReadonlyArrayNonEmpty(documentation)
+      ? [
+          {
+            name: "CI documentation laws",
+            args: beep("check", "laws", "--shard", "documentation", ...partWords(documentation)),
+            ceilings: oneWorker,
+            draftable: true
+          }
+        ]
+      : []),
+    ...(A.isReadonlyArrayNonEmpty(root)
+      ? [
+          {
+            name: "CI root laws",
+            args: beep("check", "laws", "--shard", "root", ...partWords(root)),
+            ceilings: lawsWidth,
+            draftable: true
+          }
+        ]
+      : [])
+  ]
 }
 
 /**
@@ -258,17 +290,20 @@ const slowShardOf = Effect.fn("PrePush.slowShard")(function* (
 })
 
 /**
- * Selects the actual PR jobs from the merge checkout. Its turbo steps read the workstation's shared cache and write
- * nothing to it (`prePushCache`).
+ * Selects the steps of the merge checkout from CI's plan of it: with the stage `first`, the plan's first stage alone,
+ * the laws, each step CI's heavy jobs run named as CI's; with `reached`, every step CI selects. Its turbo steps read
+ * the workstation's shared cache and write nothing to it (`prePushCache`).
  *
  * @category programs
  */
 export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   cwd,
-  base
+  base,
+  stage
 }: {
   readonly cwd: string
   readonly base: string
+  readonly stage: LocalStage
 }): Effect.fn.Return<
   ReadonlyArray<PrePushStep>,
   RepoError | Config.ConfigError,
@@ -305,6 +340,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     )
   })
   const plan = yield* planned()
+  const first = firstStageSteps(plan)
   const runs = (partition: PartitionId) => allocates({ plan, partition })
   const outside = yield* Effect.all({ fallow: profile("fallow"), preview: profile("preview") }, { concurrency: 1 })
   const selected = {
@@ -337,7 +373,7 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const firstHalf = yield* slowShardOf("slow-app-first")
   const secondHalf = yield* slowShardOf("slow-grid")
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
-    [true, [documentation, root]],
+    [true, first],
     [
       rest,
       [
@@ -501,7 +537,11 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     ([, said]) => Console.log(`HOSTED ONLY: ${said}`),
     { concurrency: 1, discard: true }
   )
-  return A.flatMap(groups, ([selected, steps]) => (selected ? steps : []))
+  const steps = A.flatMap(groups, ([selected, steps]) => (selected ? steps : []))
+  if (stage === "reached") return steps
+  const theirs = A.filter(steps, (step) => !A.some(first, (law) => law.name === step.name))
+  yield* Effect.forEach(theirs, (step) => Console.log(`CI ONLY: ${step.name}`), { concurrency: 1, discard: true })
+  return first
 })
 
 /**

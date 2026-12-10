@@ -104,8 +104,9 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   is held in processor time (`packages/tooling/tool/cli/test/Startup.test.ts`).
 - **A pull request runs what its change can fail** (`goals/change-classification`). CI's plan job allocates each
   partition by its profile rule (`bun run beep check profile <job>`'s) and leaves out, with a stated skip, one whose
-  change is documents only or reaches nothing it runs; a job outside CI's check (the preview, the fallow audit) asks
-  the profile itself and skips its work, green: Markdown under `docs/`, `goals/`, `explorations/`, the root's
+  change is documents only or reaches nothing it runs; the jobs of their own a pull request starts beside the check
+  (the preview, the Fallow audit, the Fallow similar code review) are jobs of `ci.yml` the plan lists in `started`,
+  and one it leaves out takes no runner: Markdown under `docs/`, `goals/`, `explorations/`, the root's
   `decisions/`, `.agents/` or at the root is a document, unless a package's task names it as an input; any file the
   command does not know is code. On documents only no package task runs and no preview is deployed; the root laws
   run on every change, in the `laws` job. A change to the install, a workflow or the rule files themselves
@@ -206,7 +207,8 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   the shared Turbo task count using a budget of 3 GiB per task. The estimate includes the task's test workers.
   A caller can set the floor in GiB with `BEEP_MEMORY_FLOOR_GIB`. A hook step uses its push's host budget and
   waits up to ten minutes. A hosted CI job uses its explicit widths and has no workstation floor by default.
-  The hook runs the checks selected for the prospective merge in a lease-owned clone. Its short temporary
+  The hook runs the first stage of the plan for the prospective merge, its law partitions, and `ci preflight` every
+  check selected, in a lease-owned clone. Its short temporary
   directory holds Turbo's restore manifests when the hook replays shared archives. The receipt records each
   step's replay count and the total for the push. [Publication checks](../publication.md)
   Every such run also leaves a record, on a workstation and on GitHub's runner alike: `bun run check`, `check:changed`, `check run`, `check laws`,

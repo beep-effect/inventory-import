@@ -5,9 +5,10 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import { EditValue } from "@beep/table-schema/Edit"
+
 import { itemNoticeOf, uomNotice, uomNoticeSentence } from "../../source/ItemNotices.rules.ts"
 import type { ItemRow } from "../../source/ItemsSource.service.ts"
-import { EditValue } from "../../table/Edit.ts"
 
 const unit = (value: string) => EditValue.cases.String.make({ value })
 
