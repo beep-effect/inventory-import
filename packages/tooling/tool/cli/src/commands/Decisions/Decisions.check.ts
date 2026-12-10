@@ -286,7 +286,7 @@ export const decisions = Effect.fn("Decisions.check")(function* (corpus?: {
   const { files, irregular } = yield* inventory({ members: corpus?.members })
   const frozen = yield* Effect.forEach(
     A.sort(R.keys(pins), Order.String),
-    Effect.fnUntraced(function* (file: string): Effect.fn.Return<ReadonlyArray<DecisionsFinding>, RepoError> {
+    Effect.fnUntraced(function* (file: string): Effect.fn.Return<ReadonlyArray<DecisionsFinding>, RepoError, Repo> {
       const path = repo.join(repo.root, file)
       if (!(yield* repo.exists(path)))
         return A.of<DecisionsFinding>(DecisionsFinding.cases.FrozenMissing.make({ file }))
