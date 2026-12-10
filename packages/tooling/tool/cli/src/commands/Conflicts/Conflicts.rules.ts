@@ -8,9 +8,9 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
+import { counted } from "../../internal/reportFormatting.ts"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import type { ReplayedMerge } from "./Conflicts.schema.ts"
@@ -74,16 +74,6 @@ export const kindOf = (file: string): ConflictKind => {
  */
 export const bookkeepingOnly = (merge: ReplayedMerge): boolean =>
   A.isReadonlyArrayNonEmpty(merge.files) && A.every(merge.files, (file) => kindOf(file) !== "Source")
-
-/** How many times each value is in `values`, the most first, then by name. */
-const counted = (values: ReadonlyArray<string>): ReadonlyArray<readonly [string, number]> =>
-  A.sort(
-    A.map(A.dedupe(values), (value) => [value, A.length(A.filter(values, (one) => one === value))] as const),
-    Order.combine(
-      Order.mapInput(Order.flip(Order.Number), ([, count]: readonly [string, number]) => count),
-      Order.mapInput(Order.String, ([value]: readonly [string, number]) => value)
-    )
-  )
 
 /** The words for nothing found, in place of an empty list. */
 const orNone = (said: string): string => (Str.isEmpty(said) ? "none" : said)

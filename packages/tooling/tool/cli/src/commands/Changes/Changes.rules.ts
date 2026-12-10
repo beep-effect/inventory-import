@@ -6,27 +6,14 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
+import { counted } from "../../internal/reportFormatting.ts"
 import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { changeClassesOf, classOf, headerOf, kindScopes, placeOf, placeOfScope } from "../Commits/Commits.rules.ts"
 import type { LoggedCommit } from "../Commits/Commits.schema.ts"
 import { ChangeClass, PathClass } from "../Commits/Commits.schema.ts"
-
-/** The most first, then by name. */
-const byCountThenName: Order.Order<readonly [string, number]> = Order.combine(
-  Order.mapInput(Order.flip(Order.Number), (pair: readonly [string, number]) => pair[1]),
-  Order.mapInput(Order.String, (pair: readonly [string, number]) => pair[0])
-)
-
-/** How many times each value is in `values`, the most first, then by name. */
-const counted = (values: ReadonlyArray<string>): ReadonlyArray<readonly [string, number]> => {
-  const distinct = A.dedupe(values)
-  const counts = A.map(distinct, (value) => A.length(A.filter(values, (one) => one === value)))
-  return A.sort(A.zip(distinct, counts), byCountThenName)
-}
 
 const named = (pairs: ReadonlyArray<readonly [string, number]>): string =>
   Str.isEmpty(

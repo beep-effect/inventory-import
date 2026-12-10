@@ -10,6 +10,7 @@ import * as Duration from "effect/Duration"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Str from "effect/String"
 
 /**
@@ -109,3 +110,20 @@ export const plural: {
  */
 export const namesSaid = (names: A.NonEmptyReadonlyArray<string>): string =>
   names.length === 1 ? A.headNonEmpty(names) : `${A.join(A.initNonEmpty(names), ", ")} and ${A.lastNonEmpty(names)}`
+
+/**
+ * How many times each string occurs, sorted most first and then by name.
+ *
+ * @category getters
+ */
+export const counted = (values: ReadonlyArray<string>): ReadonlyArray<readonly [string, number]> =>
+  A.sort(
+    A.map(A.dedupe(values), (value): readonly [string, number] => [
+      value,
+      A.length(A.filter(values, (one) => one === value))
+    ]),
+    Order.combine(
+      Order.mapInput(Order.flip(Order.Number), ([, count]: readonly [string, number]) => count),
+      Order.mapInput(Order.String, ([value]: readonly [string, number]) => value)
+    )
+  )

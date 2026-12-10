@@ -24183,6 +24183,807 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "EmptyContent chooses what an empty table says: the table's none text when nothing is held, else NoMatch. NoMatch words the no-match case from the search and filters, with Clear or Show all. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:49e57146e84d34afcca84a7767356b2b22cdc16bd7cb919522d79b9d381259e3",
+      "review_key": "similar-code:review:v1:005bc1d67e2bcc03603f313414205379b4dafade46e056ae765d3147842379fe",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "stepBare handles unquoted shell characters, separators and word boundaries; stepQuoted handles closing quotes and double-quoted escapes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c702b60b54cfd86504c931be87881bb632cd0e5c096ec382a4b7efd34e4d5673",
+      "review_key": "similar-code:review:v1:025bc586fdb481d05945f8de1e41420891aca8331c3dc8d1b4da1740a3bc9dc6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "commitOf reads a log record with day and paths; commitSubjectOf splits a single commit-subject line and does not reject an empty commit."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6eef90eddc1fa490f79aec18b46f7987183ebe8d0c28d64069c283491dc76547",
+      "review_key": "similar-code:review:v1:0539c89f96a4070d7fd8ab0b0b0cfaded41467ccf88e6b6e6670666bc51b7120",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "commitOf reads tabbed header and newline paths; messagedOf reads a separator-delimited message, trailers and paths."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f3f27340ab6da1f04ac6bd8ee7662502afa21d88d5705fb017d17779544db632",
+      "review_key": "similar-code:review:v1:08f159f57ac611bd768f8249487547d047e8aac5028f51e363567257ddf96902",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreadableGoal flags malformed goal specifications; namesGoalExploration checks whether a goal's origin resolves to an exploration."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f51246174961f7722106d08662cde5fb9debc2e89b919b7331e8027bf1396bd9",
+      "review_key": "similar-code:review:v1:0b50f63a4254e12aabe1b22453ba81ac1fd198a231aa4caeabf938f47b5121de",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "destination returns the effective destination, falling back to the source and omitting HEAD; sides retains the source and literal optional target separately."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:944b926dc85b69da181ccbb0e95ecd234ec3bea9d7ec8a2bf74d8d191a297481",
+      "review_key": "similar-code:review:v1:0de4381f64c9d0d3f971cd8756ddaa0cf28f7d2c24e98bc730bf0443764f480c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "setupRoles chooses account roles from setup sizes; sizesSaid explains those sizes to the operator."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:405da92090e2b19dcae2cd4f01b5b6d39a56cc198b3418ec5b7d7fb1f225e737",
+      "review_key": "similar-code:review:v1:104f8407bf79df7f1984f81c3b4cef0384562345b2d0bf3c06526413bd5f49f5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "annotationsIn dispatches expression shapes to readers; methodAnnotations handles property-access calls within that dispatch."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:443e9712424082b4ef2957589f3c5a365817cb583630ff706ce9e458b9b1ab25",
+      "review_key": "similar-code:review:v1:140ffc8486fb4a9cbbd4c4f2dafbcb8a42637c1578eb380d6d94048e3957bfd3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "brokenAt finds the first law that made a pass unreadable and keeps its predecessors; settled runs passes and calls brokenAt on parse failure."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e9cb44699f2a16e1a0658bb2f42686f399459f8352af5565af96844f3e13bfac",
+      "review_key": "similar-code:review:v1:1597eac497a1789f07d88b5cba16aae14150e9c318433e615dd33f87b90d8716",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "nextSteps tells a person what remains after package creation; filesOf supplies the actual scaffold files."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:19efe0dc6e011ca314920bef10c1233bfd9a6434559c0489a249dafaef70f0f1",
+      "review_key": "similar-code:review:v1:16117a6def5d8ff63f0b16696b6a48ef19f8bc33a34b2077688f3cc2071a5a21",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "modelOf assembles extracted documentation and resolves written links with diagnostics; keepModelRules repairs arbitrary models generated for tests, including relocating records and redirecting links."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2d6e2c7481b60e307b5020e0c829ec32bb1c97f2064c481cf5cd1af1d4c17a49",
+      "review_key": "similar-code:review:v1:1901902877afb93b02161dbc1840405f97b2a40d9d03dc3779ef5fc0d7532a9b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "opensFence recognizes an opening fence and sets fence state; inIndentedCode recognizes indented blocks using indentation after a blank."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:be0e78f46484dafbfffb4bdebdd0172186b5956a36b7a6fdceb77a05199ffa5d",
+      "review_key": "similar-code:review:v1:1ac35c5022a47cb8b98ce910f39d3aedaf7ab86cc9e30e2f021d3e7e0f6ca323",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreadableGoal finds malformed specifications; misplacedOrigin detects origin fields in the wrong document kind or location."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:eb382d93a4bf7100da4ef1370fd0e6a1d5e4ffbc5ae8f604797cc31fe8931cb2",
+      "review_key": "similar-code:review:v1:1c92963eaf3d6c8666caed3150e2745c3eb317c4dfb3269114b9f3d05ebeb097",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "renderOperationsServiceTs generates executable operation wrappers and factories; renderOperationsSchemaTs generates operation specs and schema declarations."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b087493b0e43ab3904a6806577e3190f6c65a9101fcaa2168e7a1fcb4b8e8049",
+      "review_key": "similar-code:review:v1:2200229d7e7e892d1800cc1589dce708bbb92217e9b2796dde8cd0780dcffc37",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "outcomeOf maps check exits to recorded run outcomes; dieOf asserts a test exit contains a defect and extracts it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d04e9441b430d3e7eb43d64b9eeeafc03e8889514e75f562a2427a5490f474ee",
+      "review_key": "similar-code:review:v1:22a58924c8446210f3eda2e7a8435b9754477ec1ee29674d54d6876adefe1f4a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "commitOf parses a tab-separated log header and newline paths; recordedOf parses query records with trailers and NUL-terminated paths."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1dae8790ca8cc686e7274a3aa3d55d5e43115c91e84d910139082bb52a8fea50",
+      "review_key": "similar-code:review:v1:23f200ac964346a5690dfee628ac06547c4c4f8b0254bb9906dada9615212d83",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "flagRefusal checks ref and warm-up label restrictions; copiesRefusal checks worktree count against the requested parallelism."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:213dccfabb7f40a07a81a3cd2410df28369dbf5ba25d9b33ffbc8240c0d96c55",
+      "review_key": "similar-code:review:v1:290052f88532578add9570ce71df40715bf1846ae315833386b6b694c8426b61",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "withText writes a nonempty literal annotation field; withField dispatches annotation fields including examples and defaults, calling withText."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:912df3186bbe55c82cef0e74700e4387abf7ef3624d5631e7c79f586e579ebd7",
+      "review_key": "similar-code:review:v1:290a10c6f33da254ba9a3adfc10a5a07fc040a7513a3945ea752da48e35190cd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "inLineRange takes a shared-line tag and adjacent spaces; ownLineRange recognizes a tag occupying its own line and includes its line break."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dc65967d6ede9f45830291b5ca23357ce20b049ba94370594260d8d780691c79",
+      "review_key": "similar-code:review:v1:2c47788af55ee3e7d0b66f5aa6d7e4a69f95a96b8e79fa6e74a000c883dc38a3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "checkHashes checks local and upstream hashes and delegates patch-specific checks to patchHashProblems, which checks patch reasons and markers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:74b91e739c4ae1ae492fc8fa32644d3a8b3a9cb99949bd9fed904f0904b78a8c",
+      "review_key": "similar-code:review:v1:2e479fd1c649144da2456979a3b79b40b0e4ce648251f928f5ab8d2947ed95f1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tagSpacingProblem checks the separator before tags; blankLineProblems calls it and also checks leading and trailing blank lines."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5cc854fc34b993b1ba90ab7a1fb88d224672c3d106f68d348fbe9be6b75e3e08",
+      "review_key": "similar-code:review:v1:406cfeafbacd71428b8774daf3998d7faf9b16383e94b57d055e2aa2e33e576f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "given builds a layer in the caller's scope; provideLayerThroughScope opens its own scope for the test effect."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cde67ec609af28936eafb634171202d4afa4e416ec7b0eaa555fe9f987091d45",
+      "review_key": "similar-code:review:v1:43a0c803e67f9ec149c6d409db44558d1974a4bcb2a2a9f77387883592a0a9db",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "placeLine gathers prose and opens blocks; leaveList resets list state after a less-indented line following a blank."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9a93dd12a8129515f14bf54d5e2ca52d7f87f136a683d8dd0ab60f1531f7c20f",
+      "review_key": "similar-code:review:v1:4798f513375bae0a3f5176161ccacdc2b6a40f75fa73a58c8025b835d37a642f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planResources parses plan output into resource rows; inspectPlan calls it and checks whether named resources would lose data."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dbd09154c2df2d7a4c50ce4d7d8d0e9b722cce2d2e9a67e180e69853ba8b0675",
+      "review_key": "similar-code:review:v1:47ef7c4e7012ad3fc089f180e1956387683d5bc452f311653fd8d5ef263fae1f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "inItem tests list membership by indentation; inIndentedCode tracks indented code blocks and opens them after blanks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3f7c81204c4848f06d39a5912bc8bdf6c7e36660dff518a44d0fbc1c2fc91fbe",
+      "review_key": "similar-code:review:v1:4849175f87a58c6b080e9f9ccaab4cefcb037886ad7379866cad6df2b293b59e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "filesStop validates the tracked and ignored environment files and delegates to missingListsStop to require access and sign-up lists."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3ca3790e15543911408a5d3ea7356c8f67692b55196cd59e272e5cd0efa723f6",
+      "review_key": "similar-code:review:v1:4e6defb7f10271c0d778c2aaeaf635f327f53eb60f48f33b4a6620652d47c68c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "declaredConsts extracts initialized identifier constants; lexicalDeclarations recognizes lexical declarations including classes and functions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cd60eec0d6bed4ffb722c95b7c0acdc01a5d3f73a6e6461ff731e8fc7f92c512",
+      "review_key": "similar-code:review:v1:52cc8154d6bdf15b6a88c6ad83105400838cc214ae64a5ec861b4241ed711313",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "categoryBeforeClose places a tag at the end of a normally closed block; categoryBeforeOpenFence places it before an unclosed fence."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:70bfd8d2c04338aa645f0edf8b881f6bc479dce966868b90f5ee6a3cef3878ba",
+      "review_key": "similar-code:review:v1:58f8968e30012cee5a808cc335922aa3ff3ecc999dd822f5eb418293e2a5204d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "extractExportedConstNames finds exported constant names; importSpecifiers strips comments and finds module specifiers for a test."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f781c409f852d53b36efd802754376a71ab19add9758e43d4793cffb2d3f95b2",
+      "review_key": "similar-code:review:v1:596c0c0f165ead398de60e8f16dd0feb08e6c517dcff60a7e0733e67440ffab3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "otherMethodAnnotations handles domain-kit and other method calls; annotateMethodAnnotations reads the record passed to annotate and retains earlier annotations."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ac490b16e2fdde7701e435ec3c7d13d5f64b8f92a4cd73f57094b2f5317cc970",
+      "review_key": "similar-code:review:v1:5d265f8a7e5f3fade3a5a4062c89b962337afedb34b6a9c1923da1bea8c7afa2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "setVariable reads any nonempty environment string; folderVariable accepts only absolute folder values."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d1e81863fefa4343a4d926584292958e0c1cf5d305e8d549c39f199b0336e376",
+      "review_key": "similar-code:review:v1:5efcb55559fb338811b19e25e32412f8e2ce9634410a940bbbd4f8b5ad497a5b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "enterQuote changes the reader's quote depth or continues a lazy line; inFence consumes the line of an open fence or closes it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b57eb837e02513f0a5df5fb6c1d77deee172f832b805274db3d809efa4538f3a",
+      "review_key": "similar-code:review:v1:61270b49070731e21ece31a00e8690fc56c3e86d334fd5303ea561d6a06dae14",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "brokenAt recovers the preceding successful rewrites after a parse failure; outcomeOf constructs a synthetic fix outcome for lint tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:82f750f7e5aae66d8250894e83ecae3bec8ed28fd36f9a1fc557ce3503cf751e",
+      "review_key": "similar-code:review:v1:66314356a51d315c3d04d0deb8fb12f94a8bf1f9c8793f5c9860ee6e904cc175",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeReportOperation constructs a query-report entry with fixed report semantics; fromExtraOperation copies a curated operation with its own encodings and stream export."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:36a6105d6de6a143ed36ae390402dcd6378f30daf45c795d00e9e188128caeda",
+      "review_key": "similar-code:review:v1:67dfd655dc4eb9e0dac2a28888af1b24e1b0f2dc2361e0c1e2b35bd1c396ae8e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "queriedCommitOf derives the type, scope and classes for one commit; rollupOf combines classes and advances across commits."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:31ffba76468890f0c9573c8eb1f1b9610d5e776f563101432174b8f5fe520b23",
+      "review_key": "similar-code:review:v1:690c326b6479e8d74a440af8294117388c6e10dea58990abf5689e1226bf5db5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "calleeName unwraps TypeScript expressions and reads identifier or property names; calledName reads noncomputed member or identifier names from the law parser's nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cd3a48de41876c4edd15cbb5e54225dbb5355d1b881a65b522b421911c2f0d80",
+      "review_key": "similar-code:review:v1:6d2cb8ffb4ba30e82fe0650f8786a736662f31e3b4e1438e71a14376ba4db7c8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "pickedRun validates selection and usage flags before calling pickMutants, which resolves requested keys, exclusions and selected mutants."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b984791b4ce50458f9e1254db40047d23127e41823df3a3afa6d488e92c9918e",
+      "review_key": "similar-code:review:v1:6f50aea93f35847d641d4010bf5099d4487809a71a4ab92287bcf5f7f94ba8d3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "doneOf records the result of editing a file; recordOf aggregates a call's counts, status and timing without the file or source."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0d5966c4088d2dd1588f8e91e656ccf7e0e76f519f767d691ede14e7b14ef079",
+      "review_key": "similar-code:review:v1:725147bb9594e54f5194f8f8496a74a3080dee41c03999bd0c6b1fde68ee43bb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "classifyStandardAction selects the classification for an upstream action; makeClassification constructs a classification with defaults."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bcf17b017797242dabec37de85e8198480ae54ee373f80e9d1f52cdac0404f50",
+      "review_key": "similar-code:review:v1:75d6ff9ad9ee450a2e25d1e4d852c8d5fcdbd710ecc4177c70d0bef814d8ddd3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeReportOperation constructs an operation with report-specific encodings and flags; compileEntityEntry classifies an upstream entity and normalizes its path and envelope."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f4911c7c1ea0a9a5c6e77a45decf16f4d83c0349c5e4e55e471cf2308ec3905d",
+      "review_key": "similar-code:review:v1:7988c47ad2465c89faa49fd5e8cd481a918b156f95309b9312f1117fe60440e7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "leaveList updates list state after a blank; inIndentedCode calls it before deciding whether indentation opens a code block."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fb0565f3d33f22cf97d9fd9bd1de0caaa3054a6614c718a4cde1d630d4591a67",
+      "review_key": "similar-code:review:v1:79b05451373fbba6840038f6ff1d5af634e72afa6d9ef41fea99ee07bdb2d8a3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "settledFile classifies a settled fix as changed or unchanged; safeFixFileOf calls it only if no reason to leave the file exists."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7b1ce21186e1f60f9b3f85d6b531e765fad1dca6468575a3888f2d87ae23cc52",
+      "review_key": "similar-code:review:v1:7b0fc22a2ec7afebe57f0e44ee5006b1f1bbe5b8dcaac4ad96d4a5b311a13a28",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "stepLine locates a numbered step and detects ambiguity; resolveIdentifier checks the document kind and calls stepLine for the target."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:16eb14605989735dfa77abf25dcbfae645e8d9a3cb9905ac45d36a6c702b9a5a",
+      "review_key": "similar-code:review:v1:7b8a9aac43b7079c1ff68566134ce652a0f7d4dc9cd923ed09164263c2f8cc71",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "stagingReferencesStop checks required staging and preview references; misplacedCredentialsStop checks references located in the tracked file."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a2809ed717150f23ec389f437f119934066dd4bb1eb4c301f436b9e8597899cb",
+      "review_key": "similar-code:review:v1:805233399f8995c0172ff9969d4167ac29b3e43b099469fa5cf4d837a46bd573",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "laws configures a law runner that stops on failure and reads runs; packageChecks configures package checks with continued failures and shorter property runs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f039f3ea45baa1e62d81ebd4a968924457cca08e7423c77e18fc818199d291fa",
+      "review_key": "similar-code:review:v1:860e797c4833c2f903979d2c751be20b95a1f088770ffb305a826f142ef60296",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "importsOf reads import and re-export specifiers; importSpecifiers strips comments and includes side-effect imports for a test."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:822f33c5824f1607fc1b7a158284abc5e20850da04a588a76131f2c89f1e18d6",
+      "review_key": "similar-code:review:v1:86e06a4fd27f89436ac324a3cbdc5bacbeca56ef3b754c38ca139241a34b525b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "stepsFor builds the executable setup sequence from sizes; sizesSaid describes the sizes in human-readable prose."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c3d57299d71298cff98fcf99e0a90f490a6b481324f43667a322d0da40fff55a",
+      "review_key": "similar-code:review:v1:8cda5d2039a857022d93dd7f2ab8bab47977f2f5a629336bedcfd55116a14bd4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readLine handles quoting, blank lines and code before calling placeLine, which gathers prose and opens ordinary blocks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a6612f2e0b080208ada3884ea445475cff288f40c08e84ec3b31c1eacf479474",
+      "review_key": "similar-code:review:v1:8d709e1b4252fbd3b88e3766438525fb1d67f6873671605542eceab37fe8d23c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "compileReportEntries chooses report names and paths including two TrialBalance locales; makeReportOperation constructs each report record."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c186602af7ee9dd8e919e47a83372fe1dce0486b210bea472dfde86c56a49e6c",
+      "review_key": "similar-code:review:v1:8eb46bb3d68c476afd33a8a0c1985bfbbd88d5f8b94d8430947ae95bc0d0b855",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plain configures a job without runner width or timings; packageChecks configures forced parallel package checks with timings and shared cache."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8fa265dd224b98b6daa56d78ccd0b8a909d793794fa77fcf347a42bcb0158846",
+      "review_key": "similar-code:review:v1:9b725771ab44760d070f93134d9f91880aeb5dcf59dfe89534ce764bc40514da",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "methodAnnotations dispatches method call shapes; annotateMethodAnnotations is the reader for annotate calls."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0d9476a1a2bf1be25a86aa5844f20f1054f78703124498fb1d026abf902c7c4b",
+      "review_key": "similar-code:review:v1:9d236a9bc0929e3def9552a841c4a6b5bb6587ca303516e9fb8198cf7c8837b6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "laws sets law runner width and stops on failure; slowTests sets a longer timeout and two test workers and continues on failure."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:60fd5d3fdece9f6f59a25a280dd1de5764b428a127620b7a6b533a94579334fe",
+      "review_key": "similar-code:review:v1:9ecd8efdd7e6774e58afe780040b71553493bef28c66a6b28611bc47de26f439",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lawFixedIn counts files and places fixed by one law; safeFixesRun collects the run's fixed laws using lawFixedIn and the files left alone."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6e9927fa82b747b5c744b03d0cf043738c55907f49bfe80fa498fc9b58dbed82",
+      "review_key": "similar-code:review:v1:9f7950cb5f6ffdc07907910a78fd23b98268b4b919caaf47f8db13583d4fb82a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plain configures an ordinary job without turbo width or cache; modelPart configures the model's timed parts with shared cache and chosen property runs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:15acc13ea095ae904cf5857e426284d8815f99634231981874c51140c143c528",
+      "review_key": "similar-code:review:v1:a358418577a298dfeb851934a34d3ae0b3c0f953f5223378ffb1952d188fd83f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "runSafeFixes runs the real lint-fixing workflow with a scope and reported error recovery; withFixes provides a test layer to a supplied effect with caller-owned scope."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:632c35a0bbb8a690f6dd61098df9e87b463efd970b846d9b53eff312cfa8364c",
+      "review_key": "similar-code:review:v1:a3efcff4092a74aeec835c6f1010ca4d0a7aab23d29f4bc8d3f77e0d73d6d211",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "filesStop validates the environment files as a whole; stagingReferencesStop is one of its checks, for missing staging or preview references."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:60793e3cc2faab6de89ca8b353a5c068b1f08080b956709682d3a23e5fda4848",
+      "review_key": "similar-code:review:v1:a6ed6d96443be52fa39f8616c25cf6a7efc7a0fb95e0c5f9c7ff7589733fc3eb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "statementExportNames extracts exported declaration names using ts-morph; lexicalDeclarations recognizes declarations in a block using the law parser."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:11f6782d4b8c19f1b3bfbdb924de0cd046bc9fb98ae082446ea911c1f292412c",
+      "review_key": "similar-code:review:v1:a95ff8f0278f2e941ea88d871a901c4988628000590952eef8a212bd8fd80bba",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "outranking lists environment variable names to clear for setup sizes; setupRoles selects the Cloudflare account roles needed."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2d904be4dbaf55b3e0cab9f8f5536fdd5772f729da631e1ca76567d1e9f16375",
+      "review_key": "similar-code:review:v1:ad0b475901b7bc7eed728ad4f7f208d49b78bdff57f28ae1f6d4e8fc36604b97",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "declaredRoots reads function and class roots including default exports; variableRoots reads variable bindings including destructuring."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d2ec2746f483eabc1f719572748cea059c62a4356579a62a4a85651f79959876",
+      "review_key": "similar-code:review:v1:ae7e8ad287f7dd34a3879b9e350908b37e116c4ade936dd19d111f13319c9659",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "manifestOf builds the package manifest; nextSteps describes the wiring and work a scaffold does not perform."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:771f47670fc415b7445259fb8e52b2770cefe426bf705e32da60937b7852fcfc",
+      "review_key": "similar-code:review:v1:b0db96b1538d5c30fddd0eee7e35e6417679f46138d7bdab5a228ee11609de0a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "preparedMessage adds missing trailers to a commit message while preserving comments; withRolledUpTrailers adds aggregate trailers to a pull request body."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7030da50397af5404cba1d9bcb6785ce74d6a27424e930c1dd55a08bbc0b9dda",
+      "review_key": "similar-code:review:v1:b32a969fc88beef27bc6b1a303c581b618413e8bb13f21b9194c2da3e3326f29",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "modelPart configures hour-long unforced model checks with selectable property runs; packageChecks configures fifteen-minute forced package checks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ec080cfea458f3a5d3600577dc6a006006bca32e9da054c247cf698b41a01f09",
+      "review_key": "similar-code:review:v1:b715c9528822eec0a4ccbc4fd29d817acc21d98b000161791eb3fce6f484163e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "leftWhy prioritizes fixes that stopped, then calls endLeft, which interprets the terminal fix state."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d6a7e7bf1e4fc18885ffbf50189988d3c36b90bd4114e9c74e7aa9d28abd21aa",
+      "review_key": "similar-code:review:v1:b76372e83ccc6beafbfde7e5e4b2ff9f95aabd354c7ac7075bee94051a58bef5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "withCategory edits or removes existing categories and chooses where to insert a new one; categoryBeforeClose inserts it in a normally closed block."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1817362a1ca9a57d8239b7f655b6fb2b83457b8353872674b7ef435e21f99469",
+      "review_key": "similar-code:review:v1:b76e71237b2be2b485aa4960eaab8836a0b226b941e1ed0ff5566363150058c7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "within scopes a layer with Effect.scoped; provideLayerThroughScope uses an explicitly passed scope to build the test layer."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1e7bbe8e703f604b7a9fc5d9bb12c6b737e287ff11831ff1b342d992da1d7b0e",
+      "review_key": "similar-code:review:v1:bcf6a29b0313f736947e7e346a28b436e02cdc6724bda55255cbd290c8d34dc3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "choiceFindings gathers decision metadata findings; mismatchedOf checks whether who chose agrees with the recorded asking method."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9f7d264780c6b0fe92b40222e846f59e16dd03e752c6346e0104defce7c281cb",
+      "review_key": "similar-code:review:v1:bf09c7a54e64abfd152b0efcb692b639405552324eeb5518f6e681e0cbf8399a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "messagedOf parses full commit messages and trailers; recordedOf parses day and subject instead, using the same path encoding."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2271996dee791ff3081f32d561064a65127b3554e6e9662b659eacd44b2e3bfd",
+      "review_key": "similar-code:review:v1:cfe62740f479bf5c8465cf6ab7a87fb2c05582be235542a3d7e0236896b6e79d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "fieldEdges chooses which fields and document kinds to resolve; edgesOf builds edges for the values of one field."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:43137899cd73dc7b350233f5504c3195f446d58d1627b479403142819181d1d0",
+      "review_key": "similar-code:review:v1:d0a22a64eb20607332166d2da2ebfc378be3f112d384febe4226a3adc19857b5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "machineFileOf locates the configuration file under a config home; localFolderOf locates the turbo cache under a cache home or explicit override."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cf78ce41a47c7d78297fe5be5b9c40b5cfa034df6c7707c2588dd1e55d81e16b",
+      "review_key": "similar-code:review:v1:d5e43db82b89e0388851922f27ba8407814b68477b30935ee709e39236b34d2d",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "pythonRepr renders values as Python repr text; keyOf produces type-prefixed keys for ontology expression values."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7704c2bdeea8b331079fdbb38ad68b8c14ff32d82dcd2f969ee0e5100fd00802",
+      "review_key": "similar-code:review:v1:db2552100a9af2cea9ef0ef5ef1d380476d9aeceac3b52e4bf7831ca09dd509d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "removeRefusedTags safely edits disallowed JSDoc tags; readScopedBlock extracts documentation records and reports layout problems."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f454fe08089a55271f256d04686509950f8305f712764f9caf1235ff6f562657",
+      "review_key": "similar-code:review:v1:e324fdb11a8385292a114b3869fc8d0f71c4b1a1775003e14bcfde3eeb4ad628",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "Both counted functions count occurrences of strings and sort by descending count then ascending name. The two census reports now import counted from internal/reportFormatting.ts."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c422b9c41ef00e1ee5110b66596451597c6ec261483701e619c17969b1ad88d3",
+      "review_key": "similar-code:review:v1:e59f499baceb9c4c4ffe4ccfb2c2305c430eecce1b6ccafd9cf54ff0cfc20170",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "renderOperationsSchemaTs writes operation specs and schemas; renderContractManifestTs writes the wire-contract test manifest with invocation functions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8d350ed078f89d22ac1e8e195d4cf17d5c1768d22a5c5a785c551f8cd01f4d9e",
+      "review_key": "similar-code:review:v1:e69d461f9bcc935e401cea8d13fb71fa1eb70753f5cff1c2a631e8f2cb2f6317",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "verdictLine prints the result and timing of one law; runLine summarizes which laws failed across a run."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f68c1976134fec935fda1fd1c8eec25737dac2c3127f14ae6b0a7bc621f54d15",
+      "review_key": "similar-code:review:v1:e754cab8e6265e1939d28a2b50ed6a4e9190a601f1a2f229b906a3e951035455",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "modelPart configures unforced hour-long model checks; slowTests configures forced tests with two workers and a shorter timeout."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:67f0cc2f3c7979baa4b241f2f4d82e4dd8d53e3e59f6afd8f2d5b3b5ba6d34ae",
+      "review_key": "similar-code:review:v1:e90c1163c9cb234baa6cff7599c014630952388ac5e09f7f321cf8e5743c0ed7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "syntaxChildren follows parser visitor keys including type arguments; childrenOf walks own properties excluding type keys in the spec checker."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:92cba7f3435d139b8c8328e590cd31377683cd5c71b66af53fa912fc16a6be7c",
+      "review_key": "similar-code:review:v1:e9b2c0a6d7bd6901c8e1e754c9f4e26fc88b508f2ab6ae71b0fd3bb9bf108688",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "replaceCategory changes an existing tag's value and preserves its closing delimiter; categoryBeforeClose inserts a new tag into a block."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:60d851ac0163a5868faf86ce436babbdb2085c0c6f575df1f21f3a4009468880",
+      "review_key": "similar-code:review:v1:ea568c8694cdbdad574286f2a980c09363be08d0c1ed2d405c53b484d6ad3f73",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assignedRoots describes export assignments as documentation roots; declarationOf unwraps export declaration nodes for the law parser."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:98503d1d1e6c8860fcb218ffb03c2db5e675aa5bfb1e4ae8bfbefadb148ede96",
+      "review_key": "similar-code:review:v1:eb07b49efc8baacdafe2cfa5d2b42ea22498806883298a9142df42809a6f72d2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "slowTests configures longer tests with two workers and full property runs; packageChecks configures shorter checks with one worker."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a0390ec1f91cb6e0ab07549a9aaae886602725879be46921efd211b74a1db8a9",
+      "review_key": "similar-code:review:v1:ebab450b2160beedc1c0669159251d17524214facab08a580a3390e6d96f5e18",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "inFence tracks fences using closing markers, indentation and quote depth; inComment tracks HTML comment terminators and quote depth."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1abddbb0a34333175ddbf04b7acded29db41b1567e8b548cd554e5d54bafd397",
+      "review_key": "similar-code:review:v1:ec285c8ca9295e541a57dddb02782a68057cbad4265bd09f6669ef0386cfdd4e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "nullishOperand recognizes literal null by value and undefined by identifier; isMissing recognizes null by raw spelling and undefined by name on law nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:69f5bb5ee23fe1f6c9f344657fc4ea262faf9567dec2a5452f843a469be78091",
+      "review_key": "similar-code:review:v1:ee81d148836eac128bbee96998ca9d230004a15df5a1d97cece90ecb6c699d5e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "otherMethodAnnotations handles fallback and domain-kit calls; methodAnnotations dispatches to it after handling pipe and annotate."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d81a1401508de5eb6c42e6278d1827f4244382d01398c2175205f14f227f2ed0",
+      "review_key": "similar-code:review:v1:eed7792fb4dd9546bd6ec9c0aeda871036d7869c2f4058c1e68518eb1cb47558",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assignedRoots reads export assignments; declaredRoots reads named or default function and class declarations."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9a457f1f424b7348bc53762bfd58176cf6fd2c1ed3230506ceb3ccd240244438",
+      "review_key": "similar-code:review:v1:eedf4edaaf63e67c4d2ebe09c2704fab27240a068bc011dda46577c20cf8b1b9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plain configures an ordinary job without timings or runner width; slowTests configures timed parallel tests with shared cache."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ebfadd43b5952640b1122cf727035897c94ba315bfdda8e55e0b0801cdde736f",
+      "review_key": "similar-code:review:v1:f235de6c142a13ead0cc4509a7dfc3e9a8e43fddb170c1d0ba435273ee719494",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "text makes a required string with empty-string defaults; glossaryDescription makes an optional glossary description defaulting to None."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:df76578a916b71b3448f49f8fed8d07f4c499537aee016ed4cc731629b421eeb",
+      "review_key": "similar-code:review:v1:f49782bbc1ae038e36f2f9a792f46baf70b3d3754354d8f3d0a996a6c9d46ed5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "inFence consumes lines within an existing fence and decides when it ends; opensFence detects a new fence and records its state."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0ce9eb24eef8dee89a13ffd9ebdeb19a5c12a44ffd1d24e264dee8693fa89049",
+      "review_key": "similar-code:review:v1:f49ab8ef5c685bcd0e7dced49dcb22067af47f42b8b67b709a75f425659e2860",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "plain configures a job without turbo width or times; laws configures forced law checks with timings and run reads."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d7d3d10b55f97b668607f16b34e9e79e69efa2d3b00f63f3edfd053f22015477",
+      "review_key": "similar-code:review:v1:f612de3e29eca0b403fc172f3455eca0c77750ce914df91a5bc7b3af16d27716",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "classifyStandardAction derives standard action classifications; compileEntityEntry calls it when no special classification applies and builds the full inventory entry."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a7d733f987f43956e3a5319e646b276b216fb6c0963b3f7003b5b8cf660220a1",
+      "review_key": "similar-code:review:v1:fb1e825c8cb897a87c5098990ec3655353453761b1f25396279db6be617f773f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "worktreeRefusal checks cleanliness and required main revision; pushRefusal requires a ref and rejects worktrees for push cases."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b86a242dfebf0eb68fb18fc078c68be77b6e99b4d68d9ff8452a95bbbe555c8a",
+      "review_key": "similar-code:review:v1:fc460b58feb3ead3957153923ef887b948f2fb2556ad24b0a69e9d420da72859",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "oneDecimal produces a one-decimal Python-style rounded value; generalDigits formats spreadsheet General numbers according to magnitude and width."
     }
   ]
 }
