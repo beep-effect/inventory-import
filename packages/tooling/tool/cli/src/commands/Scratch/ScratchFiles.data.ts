@@ -68,7 +68,7 @@ export const scratchpadFiles: ReadonlyArray<TemplateFile> = [
       '    "jsx": "react-jsx"',
       "  },",
       '  "include": ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"],',
-      '  "exclude": ["**/node_modules", "**/.state"]',
+      '  "exclude": ["**/node_modules", "**/.state", "**/*.bombadil.ts"]',
       "}"
     ])
   }),

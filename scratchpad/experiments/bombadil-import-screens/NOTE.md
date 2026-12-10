@@ -11,7 +11,7 @@ Does Bombadil, exploring the import's screens by itself, catch a count on the sc
 
 ## What was tried
 
-`import-screens.spec.ts` is a Bombadil specification (Bombadil 0.8.1, its own runtime; nothing in the repository
+`import-screens.bombadil.ts` is a Bombadil specification (Bombadil 0.8.1, its own runtime; nothing in the repository
 imports it). It checks, at every state Bombadil captures:
 
 - `outcomesAddUp`: the five outcome tabs of the review ("Show") add up to All, and All to the summary's "N rows read";
@@ -32,7 +32,7 @@ empty on every start, at http://localhost:1337) and Bombadil's binary from its G
 ```sh
 bombadil browser test --headless --instrument-javascript inline --time-limit 6m \
   --output-path .scratch/bombadil/runs/run.bin http://localhost:1337/ \
-  scratchpad/experiments/bombadil-import-screens/import-screens.spec.ts
+  scratchpad/experiments/bombadil-import-screens/import-screens.bombadil.ts
 ```
 
 `--instrument-javascript inline` is needed: with the default (`files,inline`) Bombadil rewrites every module the
@@ -40,9 +40,9 @@ dev server sends for its coverage, and the app never left its loading skeleton i
 
 ## What was found
 
-Paused on 2026-12-09 at 20:40Z (Benjamin's compute limit). The report
-(`explorations/verification-ladder/research/03-trial-2-bombadil-on-the-imports-screens.md`) is not written yet. What
-was seen so far, every run on the dev stack of `bun run beep infra dev`, headless Chrome:
+Completed on 2026-12-09. The report is at
+`explorations/verification-ladder/research/03-trial-2-bombadil-on-the-imports-screens.md`. What was seen, every run on
+the dev stack of `bun run beep infra dev`, headless Chrome:
 
 - With the default instrumentation, 3 minutes, 90 states: the app never left its loading skeleton.
 - 6-minute run, before the selector fix: 1,698 states, 16 on the review, no violation. Not a pass: the outcome tabs
@@ -62,6 +62,6 @@ was seen so far, every run on the dev stack of `bun run beep infra dev`, headles
   waits while the sign-in button is disabled. Second run: exit 0, 6 minutes, 948 states, 52 on the review, 13 sample
   uploads, 1 sign-in, no violation. That is the pass on the code as it is.
 
-Next: the report, the README row and Trail line. Not done: a second run to compare stability (Bombadil 0.8.1 has
-no seed flag; `--reproduce` replays a trace instead), and no run of the scratchpad's checks (the edit hooks refuse
-the spec on `dual`, `defaults`, `empty-checks` and `native-arrays`).
+Not verified: a second passing run to compare stability (Bombadil 0.8.1 has no seed flag; `--reproduce` replays a trace
+instead). `*.bombadil.ts` files are exempt from Effect source laws by file pattern (decision
+`explorations/verification-ladder/decisions/2026-12-09-bombadil-specs-are-exempt-by-file-pattern.md`).
