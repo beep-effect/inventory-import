@@ -698,6 +698,127 @@ const PropertyHead = <Row,>(props: {
   )
 }
 
+// Builds the windowed `DataTableLines` adapter over `entries`, memoizing each drawn line per render pass.
+const linesOf = <Row,>(input: {
+  readonly entries: ReadonlyArray<HeldEntry<Row>>
+  readonly lineOf: (entry: HeldEntry<Row>) => string
+  readonly drawEntry: (at: { readonly entry: HeldEntry<Row>; readonly rowIndex: number | undefined }) => React.ReactNode
+}): DataTableLines => {
+  const { entries, lineOf, drawEntry } = input
+  const drawnLines: Record<number, React.ReactNode> = {}
+  return {
+    count: entries.length,
+    kindOf: (index) =>
+      O.exists(A.get(entries, index), HeldEntry.$is("Group")) ? ("Group" as const) : ("Item" as const),
+    keyOf: (index) => O.match(A.get(entries, index), { onNone: () => "", onSome: lineOf }),
+    openOf: (index) => O.exists(A.get(entries, index), (entry) => HeldEntry.$is("Group")(entry) && entry.open),
+    draw: dual(2, (index: number, rowIndex: number | undefined): React.ReactNode => {
+      if (!(index in drawnLines))
+        drawnLines[index] = O.match(A.get(entries, index), {
+          onNone: () => null,
+          onSome: (entry) => drawEntry({ entry, rowIndex })
+        })
+      return drawnLines[index]
+    })
+  }
+}
+
+// The table's desktop frame or phone cards view.
+const DerivedFrame = <Row,>(props: {
+  readonly narrow: boolean
+  readonly binding: HeldTableBinding<Row>
+  readonly rows: ReadonlyArray<Row>
+  readonly slots: ReadonlyArray<Placed<Row>>
+  readonly entries: ReadonlyArray<HeldEntry<Row>>
+  readonly toolbar: O.Option<React.ReactNode>
+  readonly lineBar: React.ReactNode
+  readonly empty: React.ReactNode
+  readonly count: string
+  readonly phoneTotals: ReadonlyArray<{ readonly label: string; readonly value: React.ReactNode }>
+  readonly card: (row: Row) => CardRow
+  readonly toggleOf: (group: Extract<HeldEntry<Row>, { readonly _tag: "Group" }>) => CardGroup["heading"]
+  readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
+  readonly head: ReadonlyArray<React.ReactNode>
+  readonly foot: ReadonlyArray<React.ReactNode>
+  readonly subhead: O.Option<ReadonlyArray<React.ReactNode>>
+  readonly lines: DataTableLines
+}) => {
+  const {
+    narrow,
+    binding,
+    rows,
+    slots,
+    entries,
+    toolbar,
+    lineBar,
+    empty,
+    count,
+    phoneTotals,
+    card,
+    toggleOf,
+    edit,
+    head,
+    foot,
+    subhead,
+    lines
+  } = props
+  if (narrow)
+    return (
+      // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
+      <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
+        {O.match(toolbar, {
+          onNone: () => null,
+          onSome: (bar) => (
+            <div className="px-3 pb-2">
+              {bar}
+              {lineBar}
+            </div>
+          )
+        })}
+        <DataTableCards
+          label={binding.label}
+          empty={empty}
+          after={{ heading: count, lines: phoneTotals }}
+          // A phone's cards are not windowed: they draw every line, never a window of them.
+          rows={A.map(entries, (entry) =>
+            HeldEntry.$match(entry, {
+              Row: ({ row }): CardRow | CardGroup => card(row),
+              Group: (group): CardRow | CardGroup => ({
+                key: groupLine(group.path),
+                depth: group.depth,
+                heading: toggleOf(group)
+              })
+            })
+          )}
+        />
+      </div>
+    )
+  return (
+    <DataTable
+      label={binding.label}
+      toolbar={O.match(toolbar, {
+        onNone: () => null,
+        onSome: (bar) => (
+          <>
+            {bar}
+            {lineBar}
+          </>
+        )
+      })}
+      {...O.match(edit, { onNone: () => ({}), onSome: (found) => ({ edit: found }) })}
+      grid={marksAnEdit(binding.columns)}
+      columns={A.map(slots, place)}
+      head={head}
+      foot={foot}
+      {...O.match(subhead, { onNone: () => ({}), onSome: (found) => ({ subhead: found }) })}
+      {...(A.isReadonlyArrayEmpty(rows) ? {} : { lines })}
+      className="min-h-0 flex-1"
+    >
+      {A.isReadonlyArrayEmpty(rows) ? <DataTableEmpty columns={slots.length}>{empty}</DataTableEmpty> : null}
+    </DataTable>
+  )
+}
+
 // The table over its rows, or on a phone its cards.
 const DerivedTable = <Row,>(props: {
   readonly binding: HeldTableBinding<Row>
@@ -1154,78 +1275,27 @@ const DerivedTable = <Row,>(props: {
         </React.Fragment>
       )
     })
-  // Each line drawn once a draw: a long body drawn again as it scrolls gets the same element for a line it already
-  // drew, which React does not draw again.
-  const drawnLines: Record<number, React.ReactNode> = {}
-  const lines: DataTableLines = {
-    count: entries.length,
-    kindOf: (index) =>
-      O.exists(A.get(entries, index), HeldEntry.$is("Group")) ? ("Group" as const) : ("Item" as const),
-    keyOf: (index) => O.match(A.get(entries, index), { onNone: () => "", onSome: lineOf }),
-    openOf: (index) => O.exists(A.get(entries, index), (entry) => HeldEntry.$is("Group")(entry) && entry.open),
-    draw: dual(2, (index: number, rowIndex: number | undefined): React.ReactNode => {
-      if (!(index in drawnLines))
-        drawnLines[index] = O.match(A.get(entries, index), {
-          onNone: () => null,
-          onSome: (entry) => drawEntry({ entry, rowIndex })
-        })
-      return drawnLines[index]
-    })
-  }
-  if (narrow)
-    return (
-      // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
-      <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
-        {O.match(toolbar, {
-          onNone: () => null,
-          onSome: (bar) => (
-            <div className="px-3 pb-2">
-              {bar}
-              {lineBar}
-            </div>
-          )
-        })}
-        <DataTableCards
-          label={binding.label}
-          empty={empty}
-          after={{ heading: count, lines: phoneTotals }}
-          // A phone's cards are not windowed: they draw every line, never a window of them.
-          rows={A.map(entries, (entry) =>
-            HeldEntry.$match(entry, {
-              Row: ({ row }): CardRow | CardGroup => card(row),
-              Group: (group): CardRow | CardGroup => ({
-                key: groupLine(group.path),
-                depth: group.depth,
-                heading: toggleOf(group)
-              })
-            })
-          )}
-        />
-      </div>
-    )
+  const lines = linesOf({ entries, lineOf, drawEntry })
   return (
-    <DataTable
-      label={binding.label}
-      toolbar={O.match(toolbar, {
-        onNone: () => null,
-        onSome: (bar) => (
-          <>
-            {bar}
-            {lineBar}
-          </>
-        )
-      })}
-      {...O.match(edit, { onNone: () => ({}), onSome: (found) => ({ edit: found }) })}
-      grid={marksAnEdit(binding.columns)}
-      columns={A.map(slots, place)}
+    <DerivedFrame
+      narrow={narrow}
+      binding={binding}
+      rows={props.rows}
+      slots={slots}
+      entries={entries}
+      toolbar={toolbar}
+      lineBar={lineBar}
+      empty={empty}
+      count={count}
+      phoneTotals={phoneTotals}
+      card={card}
+      toggleOf={toggleOf}
+      edit={edit}
       head={head}
       foot={foot}
-      {...O.match(subhead, { onNone: () => ({}), onSome: (found) => ({ subhead: found }) })}
-      {...(A.isReadonlyArrayEmpty(props.rows) ? {} : { lines })}
-      className="min-h-0 flex-1"
-    >
-      {A.isReadonlyArrayEmpty(props.rows) ? <DataTableEmpty columns={slots.length}>{empty}</DataTableEmpty> : null}
-    </DataTable>
+      subhead={subhead}
+      lines={lines}
+    />
   )
 }
 
