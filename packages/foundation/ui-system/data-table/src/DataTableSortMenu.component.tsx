@@ -11,6 +11,7 @@ import { useAtom, useAtomMount, useAtomSet } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import { ArrowDownUp, ChevronsUpDown, GripVertical, Trash2 } from "lucide-react"
@@ -28,13 +29,7 @@ import {
   SelectTrigger,
   SelectValue
 } from "@inventory/ui/components/select"
-import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-  SortableOverlay
-} from "@inventory/ui/components/sortable"
+import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@inventory/ui/components/sortable"
 
 import { sortItemListsOf, sortMenuOpenOf, sortMenuShortcutOf, sortMenuTriggerOf } from "./DataTableSortMenu.atoms.ts"
 import { FieldList } from "./FieldList.component.tsx"
@@ -185,7 +180,7 @@ export const DataTableSortMenu = ({
           aria-describedby={descriptionId}
           size="menu"
           className="flex w-full max-w-(--available-width) flex-col sm:min-w-95"
-          align={align}
+          {...(align === undefined ? {} : { align })}
           collisionPadding={16}
           id={contentId}
         >
@@ -212,14 +207,6 @@ export const DataTableSortMenu = ({
           </div>
         </PopoverContent>
       </Popover>
-      <SortableOverlay>
-        <div dir={dir} className="flex items-center gap-2">
-          <div className="h-8 w-45 rounded-lg bg-primary/10" />
-          <div className="h-8 w-24 rounded-lg bg-primary/10" />
-          <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
-          <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
-        </div>
-      </SortableOverlay>
     </Sortable>
   )
 }
@@ -296,7 +283,8 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
         open={showFieldSelector}
         onOpenChange={setShowFieldSelector}
         onValueChange={(picked) =>
-          O.fromUndefinedOr(picked).pipe(
+          O.fromNullishOr(picked).pipe(
+            O.filter(P.isString),
             O.filter(Str.isNonEmpty),
             O.match({
               onNone: () => undefined,
@@ -325,9 +313,9 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
         open={showDirectionSelector}
         onOpenChange={setShowDirectionSelector}
         value={sort.direction}
-        items={sortOrders}
+        items={A.fromIterable(sortOrders)}
         onValueChange={(value) => {
-          if (value !== null) onSortUpdate(sort.id, { direction: value })
+          O.map(O.fromNullOr(value), (direction) => onSortUpdate(sort.id, { direction }))
         }}
       >
         <SelectTrigger

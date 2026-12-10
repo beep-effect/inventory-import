@@ -16652,6 +16652,24 @@
       "rationale": "localRunOf builds one finished run's row from its tasks' facts: its task time and, when every path was kept, what its change could not fail. localRelevanceOf sums those rows into the window's totals and counts the unjudged runs apart. One makes a row, the other aggregates the rows."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:eaca88eaa277af018e376dcd83dfd36f2e867858b1c187e4a439c1d36a6cfb6c",
+      "review_key": "similar-code:review:v1:02e555ea7ceb2400d68d825c2f8097318189ea2279a295d4b13a5ddfbf67298c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "startedFor answers the started jobs (StartedJob) of the partitions a plan allocates; allocatedTo answers the partitions themselves that one matrix job holds. Both walk the allocated ids through the table; one maps each to its started job, the other keeps those of one matrix job, and a partition is in exactly one of the two."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ce42fa2115598ece575de2ad1175b73e2c79c69dd3d4001d0c38bf662b873e79",
+      "review_key": "similar-code:review:v1:f4a3970ca8c5eb626659f7d7cf2db59e7138f0f32216ec0c32947c942ca3b9f4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "jobsFor lists the matrix jobs a plan gives any work, by asking allocatedTo for each; allocatedTo lists one job's allocated partitions. The caller and the function it calls."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:03047f47e9bf71d280cb7ba6e1a8a86130aaa9a52a0c6decd9f9368ba1292174",
       "review_key": "similar-code:review:v1:fbc095ae1addc5b5d1b3129fc78453fe476e0c624ad1b42a401901197594e501",
       "candidate_worthy": true,
@@ -19980,6 +19998,357 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "The kit's DataTableFilterMenuContent renders the TanStack Table filter popover and sortable list UI; the scratchpad's FilterMenuRows binds FilterMenuScope atom state and facets into the scratchpad's DataTableFilterMenu primitive. Different packages, state models, and responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dc839199ddf5deb3b0a0376576f9b5d9f83d706426df0593d67b708686b551af",
+      "review_key": "similar-code:review:v1:a40306140817d3f6ac1028d42fd168b7c3eb106ee1f4d5739b5b838b2bc673e8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableSortItem drives TanStack Table; @inventory/data-table's DataTableSortItem drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2842cedf338f758a2e5781ad0d460184c278035a595df438515286b6d51b335a",
+      "review_key": "similar-code:review:v1:5460f824f5577a06936fd4ff47d8f46fdbe51b68145efa2232bba0ec01fb0404",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's FilterJoinOperator drives TanStack Table; @inventory/data-table's FilterJoinOperator drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:acbbfe4eba93e694d0203d7f868f3a75a92573863a27001feec1437f15dee932",
+      "review_key": "similar-code:review:v1:058272fdbaa46ab9a062728e8b26f3b07adc65ddc9e74bd46817543d270d7f2b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableSortMenuContent drives TanStack Table; @inventory/data-table's DataTableSortMenu drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:83e99dc4d2b79b6406a4ff38b967882aaf6d0b5df34fe32951cb251290917dee",
+      "review_key": "similar-code:review:v1:a20c852c0a9ad073483c8488a5a860ceecd83772e76ce191b7d14de65d5df075",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFacetedFilterContent drives TanStack Table; @inventory/data-table's DataTableFacetedFilter drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1dc77c3ef06c0d403ba2900800469b34a844eddb9f4b42f7270f6ac195190ecb",
+      "review_key": "similar-code:review:v1:d974cf0465d7262bc432b9b9b081421761c33a150cfd2751a6f04f28ea69df6a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFilterItem drives TanStack Table; @inventory/data-table's DataTableFilterItem drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8c8bcc8f5c5012d0d8f8550e6e117575eea1fd13c3810673f0dbc47153188d60",
+      "review_key": "similar-code:review:v1:afe720b17677cf3feed325dc277cdb14d2415ac39f245e56c50515c7a68c501b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's FilterFieldSelector drives TanStack Table; @inventory/data-table's FilterFieldSelector drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2367e2c039d889b4d1918fd14755d016c5b0c0fbacdb155680b49f7a3a5f15e5",
+      "review_key": "similar-code:review:v1:68d1fab2edffbd57575f2ed77aea6d6994e35982c008f3e590768b948aba5957",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's FilterValueInput drives TanStack Table; @inventory/data-table's FilterValueInput drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a1d118001eed642b0ee3e020cf0dad3d478c09ab09ab0eb4e0ac1bd10bbd915c",
+      "review_key": "similar-code:review:v1:600e0de5d305aff9171f75a9760efc2ab994f2435a7ce18494bee6611ef4fa49",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DateFilterValue drives TanStack Table; @inventory/data-table's DateFilterValue drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fd29d3cae36caf1f113ed0452416fddaa39868f36da221ccc978374d1e10cd26",
+      "review_key": "similar-code:review:v1:b30869a4ec9951182adea00ee2345ad217b54eef394aa2893a0cfc84d9e1d593",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's BooleanFilterValue drives TanStack Table; @inventory/data-table's BooleanFilterValue drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:78df65c60bbeb9e12a990dc3d74b2b2e924da4a82b47929c4c166c5ef074d1e4",
+      "review_key": "similar-code:review:v1:3ec181ca8854fa398728d5b81ba8fd98c9b0dc58ff82c541899b46e8316dbd0c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's SelectFilterValue drives TanStack Table; @inventory/data-table's SelectFilterValue drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4ffb6bbeffba95d102804ec96c35f5b58d80157aaaea2f76fd65151acdd0efb6",
+      "review_key": "similar-code:review:v1:7f6d843b8705da94aefdd4f9d4e3c044b02591257ae75e1b21e7d33bb1662126",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFilterMenuContent drives TanStack Table; @inventory/data-table's DataTableFilterItem drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c7173d47245ccbc089fbc0d87b1001431da0b23c725d845390b2136dbe997e3d",
+      "review_key": "similar-code:review:v1:e02cdba87bb2bce8cd18b4efc841b0867bf8ce9939178714a3f355d965f3d78f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "InputGroup wraps the group container and layout; InputGroupInput wraps the inner Input control with figures alignment."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4ba41a73a950451c75e0270ac3c24d65266ced823c7d1d5425a9798f8a39c512",
+      "review_key": "similar-code:review:v1:1d1ef0cbaa3ca5d689c2826890162900e30f1b41854cfd0159680d891f27ddea",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableSliderFilterContent drives TanStack Table; @inventory/data-table's DataTableSliderFilter drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e89d2199f08a17982e91a63f75549350de41714b39d7add2ca245373bdc26561",
+      "review_key": "similar-code:review:v1:07d8e95f7b9f812bbf3ade2552271319858b5a695e5e85bdc735aaf6fd76a3f7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's FilterOperatorSelector drives TanStack Table; @inventory/data-table's FilterOperatorSelector drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e8a670ba9b92d7f077f60fff7a444d456fc3eb9ada96f57a4923e9f7bdc765b9",
+      "review_key": "similar-code:review:v1:4da3e9439b2a1a22a00ebe8fe677cdf503fe956b43fab301ab0491e15d90834b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFilterMenuContent drives TanStack Table; @inventory/data-table's DataTableFilterMenu drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7368ebcaf7cea59b5048f43b8d3d20e94811b4ea5a825ab239024faea86e4a19",
+      "review_key": "similar-code:review:v1:5f3eee47b831d9a440822add3d5602044485d6e04926199d4002122044e6a87d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableDateFilterContent drives TanStack Table; @inventory/data-table's DataTableDateFilter drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:15211ab625b36013aa3a40ac0c2e710feeed83eaa3767be992450defc72802b1",
+      "review_key": "similar-code:review:v1:ed705ab3f91dd93c22c746e69b4b002a80d37fbdb6a1419f857a51e0f6410ac6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DayPicker and BoxEditor are distinct cell-editor states/parts inside EditableCell (box editor, day calendar, choice command list, or answered/conflicted notice)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:57a873676ef09f96ca57841ec47681c6e95acc1a20325afb81f7f74c96d52525",
+      "review_key": "similar-code:review:v1:845963779df26c0e3dbf3f1a39460c71ec82a7e0e338b188c3ab55eeec88770f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFacetedFilterContent drives TanStack Table; @inventory/data-table's SelectFilterValue drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:86f1384bcfc19dce98bcb4a5225b032363c57aa1f7bd1c62837634df18ea971b",
+      "review_key": "similar-code:review:v1:5410209c845d3b2c299e837b5948b276a820e5c6863432844eee7beb75a80829",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SelectFilterValue and DataTableFacetedFilter are distinct sibling components with different props and responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:94af7d3797dddb6691e87c71c4b292f17a96761bb8c44069a87174ac5201f474",
+      "review_key": "similar-code:review:v1:475e2227657e40a30655aeacfc34a785065fdcb6170d2611d09b3ae5d017c127",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ChoiceEditor and BoxEditor are distinct cell-editor states/parts inside EditableCell (box editor, day calendar, choice command list, or answered/conflicted notice)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:df7ff5626406ca6414a0aeceb4e07fece797224a1354060ce7a36ef6b7293c28",
+      "review_key": "similar-code:review:v1:b5bcde6b08cbb28a698c925cadf6d8eed47a8d80b10e29de78e3dfe34207ac66",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableRangeFilter drives TanStack Table; @inventory/data-table's DataTableSliderFilter drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:19ecb8e1153a08874be57aa61f44bca47d232ca56bab5a3299405f52cb807bb0",
+      "review_key": "similar-code:review:v1:a84af388265f44f74d139dcec363e6e0ab3fff77857013b0214a7f3085078b3c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableDateFilterContent drives TanStack Table; @inventory/data-table's DateFilterValue drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e2d4789cccff1d89b890d357c7e957ec641b2b7f35d9fe2905b072094f73782c",
+      "review_key": "similar-code:review:v1:65cb4d6a17a7ffb4f34e240528f2b96657439aeee9653ecaf3f6b11c79ecf44d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SelectTrigger renders the combobox button trigger; SelectContent renders the floating listbox popup."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e6bf40b6a7587040f26165592646ef2e93d210757de2c19fede9a18ff351837a",
+      "review_key": "similar-code:review:v1:2f26efa4b80c03f51a8d5ff2af80f8b1a766e1077cfa2875aa0f672090c44e9d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "FacetedContent wraps a Popover+Command searchable list; SelectContent wraps ui-sdk's SelectContentPart popup."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ca23a8dd5cf626b4dce4d929750b3e779bacfe00e6e355345506b276435c7f72",
+      "review_key": "similar-code:review:v1:e21f7cc304a9355098706bd43386b0755fa98dcf6989ebda9e89a25c2bba728b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderEntries and DataTableColumnHeaderSort are distinct sibling components with different props and responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:94a2e0b7ad131e214f97655b6130b82ceab2c69b64fc98afd3d6522be0ae9371",
+      "review_key": "similar-code:review:v1:8357c112f0eb403eeab5f1ed96c74734b33df19053f5cc12fe3cce1054bb6409",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ChoiceEditor and AnsweredCell are distinct cell-editor states/parts inside EditableCell (box editor, day calendar, choice command list, or answered/conflicted notice)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8c1b2294c07b698e6dee70b20cbcaf2fe5d47839a87c255aa2adebb28845c52f",
+      "review_key": "similar-code:review:v1:6be488cb83f477df730408474189f9d33502f204764e374cc7f08ac8fcdda0c4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DateFilterValue and DataTableDateFilter are distinct sibling components with different props and responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c45e6a2767723a0dfcccc870fe28fe03bc4ae3755dcd9a4a6855993ffbd7e15c",
+      "review_key": "similar-code:review:v1:b0a89a802e8bce9429469fea4c2775c5b61727f67c350a980f7568414ad73012",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableSortItem and GroupItem are distinct sibling components with different props and responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9712b18af0660b73a34a2405cb5260f7c23841c4db758911af99b71ca8c3c2e5",
+      "review_key": "similar-code:review:v1:ca30adcd8b292b245e80d159bab5e6f8951a1b2416eaa8e1811d044cf4fddaec",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFilterMenuContent drives TanStack Table; @inventory/data-table's FilterMenuRows drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0a683712c40b65d63fe24e689250dc0dea1d48649c139d6ea114ffc60d21a7a3",
+      "review_key": "similar-code:review:v1:a6285afc2af99f265ed315c7339e1ba3d035a19903c23e9ed92f64cec884807d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Badge is the generic kit badge primitive; FacetedBadge is the faceted filter's removable selection chip wrapper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a726b149c51637cbfeffd766a26679da976800d6a8ca19ff0fe681a21969e1e4",
+      "review_key": "similar-code:review:v1:01d08ea678373a1dbeaea731a33613bf4e19b1d754952273dc079010edd7e9c5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "AnsweredCell and BoxEditor are distinct cell-editor states/parts inside EditableCell (box editor, day calendar, choice command list, or answered/conflicted notice)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9a3fa5deb29ff3ea1748258163c750ee8214901b07eb3343e0d3ca53813ed3af",
+      "review_key": "similar-code:review:v1:e42da0804e54c3b2a7f4f17c2198923cca32ece04687c12480471652a8c712fa",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SelectFilterValue and FilterFieldSelector are distinct sibling components with different props and responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:eed63ff418b0269aaa1fde06b6bd74b347140ad7a59d4efbd1fd1ca240d232f1",
+      "review_key": "similar-code:review:v1:73f76fdb32b7fb04f6ff1b875203bb62d18fbfcb15182fbb80c519d7dbdbb49b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeader and DataTableColumnHeaderTrigger are distinct sibling components with different props and responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7f6a67528b12c769fe498385538db65172a476e84545c943f28e1aaa44416f04",
+      "review_key": "similar-code:review:v1:1e41811584f91b5837ab3c7c8ec6361a44d2f7eb6f3d8045ac29ba59e3358dd0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableViewOptionsColumns and ReorderedColumns are distinct sibling components with different props and responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f9d188821e8c17468260f4eb28ae803e024789ff8089d2f2c1171d867a2375e3",
+      "review_key": "similar-code:review:v1:c6c762df4f768cf2d1100b077706f3c9b80a3b8d6c0b93d24337a647af65e5c5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFilterItem and DataTableFilterMenu are distinct sibling components with different props and responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1613d9abf2c32518337834c82fb9c855fe3af7530abd370ac974b599b935a813",
+      "review_key": "similar-code:review:v1:3f43a3755f474a8958bbac7dd7ac79a91ecda8ef25fe26c6fb0577ef82494166",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's SelectFilterValue drives TanStack Table; @inventory/data-table's DataTableFacetedFilter drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:233b37f487f0ae4070e44e9e7b932b003d3b6177634761c90a62931d9438de19",
+      "review_key": "similar-code:review:v1:5550ea0a02b97481bb934b20aa46622053c9c62c56965ef1ee6aa3d832a45833",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableColumnHeaderMenu drives TanStack Table; @inventory/data-table's DataTableColumnHeaderEntries drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1f04929f6004a46b109f1342bcc65a376d44c88143091a6fa03758342f2ad6d9",
+      "review_key": "similar-code:review:v1:2746108c38564dfd66c87ab222d2941f36b9daa1bf9d11c857da2cd1e7300314",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableSortItem drives TanStack Table; @inventory/data-table's ReorderedRun drives the schema-driven table package's own query and view state. Different packages and state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2a93fa1462f151fb887e8e123ffe2a47b262811f2dd4cd515786b4bf83695595",
+      "review_key": "similar-code:review:v1:b8349e00ed3106fff2b0b1ee2993237064f520c6359d0a396a657c407a89081b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableSortItem drives TanStack Table; @inventory/data-table's DataTableSortMenu drives the schema-driven table package's own query and view state. Different packages and state models."
     }
   ]
 }

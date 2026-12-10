@@ -16,7 +16,7 @@ import { example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { RunnerLive } from "../Ci/Runner.service.ts"
-import { check, prepare, query, report } from "./Commits.task.ts"
+import { check, prepare, query, record, report } from "./Commits.task.ts"
 
 /**
  * `commits check <range>`.
@@ -129,6 +129,35 @@ export const commitsQueryCommand = Command.make(
 )
 
 /**
+ * `commits record [<commit>]`.
+ *
+ * @category programs
+ */
+export const commitsRecordCommand = Command.make(
+  "record",
+  {
+    commit: Argument.String("commit").pipe(
+      Argument.withDescription("The merge or regular commit to roll up (defaults to HEAD)"),
+      Argument.optional
+    ),
+    trailers: Flag.Boolean("trailers").pipe(
+      Flag.withDescription("Print Change-Class and Advances trailer lines instead of JSON"),
+      Flag.withDefault(false)
+    )
+  },
+  (input) => Effect.flatMap(record(input), emit<Line>(identity))
+).pipe(
+  Command.withShortDescription("Roll up a merge commit's Change-Class and Advances record from its branch commits"),
+  Command.withDescription(
+    "Read the rolled-up `Change-Class` and `Advances` record for `<commit>` (default `HEAD`). For a two-parent merge commit, rolls up every non-merge commit reachable from its second parent excluding its first (`p1..p2`), avoiding double-counting nested merges and falling back to path-derived classes when a commit lacks a trailer. Prints JSON by default, or git trailer lines with `--trailers`."
+  ),
+  examples([
+    { words: "HEAD", does: "Prints HEAD's rolled-up record as JSON" },
+    { words: "--trailers HEAD", does: "Prints HEAD's rolled-up record as Change-Class and Advances trailer lines" }
+  ])
+)
+
+/**
  * The `commits` group.
  *
  * @category programs
@@ -136,5 +165,5 @@ export const commitsQueryCommand = Command.make(
 export const commitsCommand = Command.make("commits").pipe(
   Command.withDescription("What a commit's message says, checked against what it changed"),
   example({ words: "--help", does: "Lists the commands that read commit messages" }),
-  Command.withSubcommands(A.make(commitsCheckCommand, commitsPrepareCommand, commitsQueryCommand))
+  Command.withSubcommands(A.make(commitsCheckCommand, commitsPrepareCommand, commitsQueryCommand, commitsRecordCommand))
 )

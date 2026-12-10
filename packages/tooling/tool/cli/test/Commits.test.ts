@@ -21,13 +21,17 @@ import {
   classOf,
   headerOf,
   matchesQuery,
+  mergeParentRange,
   placeOf,
   placeOfScope,
   preparedMessage,
   queriedCommitOf,
   refusalsOf,
   reportOf,
-  stepsOf
+  rollupOf,
+  stepsOf,
+  trailerLinesOf,
+  withRolledUpTrailers
 } from "../src/commands/Commits/Commits.rules.ts"
 import {
   Advances,
@@ -35,6 +39,7 @@ import {
   ChangeClasses,
   CheckPlaces,
   CommitHeader,
+  CommitRecord,
   ConventionalType,
   GoalPlan,
   GoalStep,
@@ -65,6 +70,7 @@ describe("the encoded sides", () => {
     expectTypeOf<RecordedCommits.Encoded>().toEqualTypeOf<typeof RecordedCommits.Encoded>()
     expectTypeOf<QueriedCommit.Encoded>().toEqualTypeOf<typeof QueriedCommit.Encoded>()
     expectTypeOf<QueryFilter.Encoded>().toEqualTypeOf<typeof QueryFilter.Encoded>()
+    expectTypeOf<CommitRecord.Encoded>().toEqualTypeOf<typeof CommitRecord.Encoded>()
   })
 })
 
@@ -426,5 +432,68 @@ describe("queriedCommitOf and matchesQuery", () => {
         })
       })
     ).toBe(false)
+  })
+})
+
+describe("rollupOf, mergeParentRange and withRolledUpTrailers", () => {
+  it("rolls up Change-Class and Advances across a PR's branch commits, including missing trailers", () => {
+    const rolled = rollupOf([
+      RecordedCommit.make({
+        commit: "c6b1033153",
+        day: "2026-12-09",
+        subject: "fix(repo-cli): lower complexity",
+        changeClass: O.some("test, tooling"),
+        advances: O.some("goals/commit-record#4"),
+        paths: ["packages/tooling/tool/cli/test/Commits.test.ts"]
+      }),
+      RecordedCommit.make({
+        commit: "1cb052d698",
+        day: "2026-12-09",
+        subject: "feat(repo-cli): add commits prepare",
+        changeClass: O.some("packet, test, tooling, generated, build"),
+        advances: O.some("goals/commit-record#4"),
+        paths: ["lefthook.yml"]
+      }),
+      RecordedCommit.make({
+        commit: "old1234567",
+        day: "2026-11-20",
+        subject: "fix(catalog-domain): legacy commit without trailers",
+        changeClass: O.none(),
+        advances: O.none(),
+        paths: ["packages/catalog/domain/src/Item/ItemText.schema.ts"]
+      })
+    ])
+    expect(rolled.classes).toEqual(["packet", "schema", "test", "tooling", "generated", "build"])
+    expect(rolled.advances).toEqual(["goals/commit-record#4"])
+    expect(trailerLinesOf(rolled)).toEqual([
+      "Change-Class: packet, schema, test, tooling, generated, build",
+      "Advances: goals/commit-record#4"
+    ])
+  })
+
+  it("returns an empty record for empty commit lists or empty trailers without paths", () => {
+    const empty = rollupOf([])
+    expect(empty.classes).toEqual([])
+    expect(empty.advances).toEqual([])
+    expect(trailerLinesOf(empty)).toEqual([])
+    expect(withRolledUpTrailers({ body: "Summary.\n", record: empty })).toBe("Summary.\n")
+  })
+
+  it("extracts p1..p2 from a two-parent merge and none for a single-parent or root commit", () => {
+    assertSome(
+      mergeParentRange("f21537e9e0943cb8 8b4d59f3dbbad026 c6b1033153e1711a\n"),
+      "8b4d59f3dbbad026..c6b1033153e1711a"
+    )
+    assertNone(mergeParentRange("c6b1033153e1711a 1cb052d6980e5048\n"))
+    assertNone(mergeParentRange("rootcommitonly\n"))
+  })
+
+  it("appends missing rolled-up trailers to a PR body without duplicating existing ones", () => {
+    const record = CommitRecord.make({ classes: ["tooling", "test"], advances: ["goals/commit-record#5"] })
+    expect(withRolledUpTrailers({ body: "## Summary\n\nBody.\n", record })).toBe(
+      "## Summary\n\nBody.\n\nChange-Class: tooling, test\nAdvances: goals/commit-record#5\n"
+    )
+    const already = "## Summary\n\nChange-Class: tooling, doc-comment\nAdvances: goals/commit-record#5\n"
+    expect(withRolledUpTrailers({ body: already, record })).toBe(already)
   })
 })

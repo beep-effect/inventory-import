@@ -63,12 +63,11 @@ const inEditor = (element: EventTarget | null): boolean =>
   element instanceof Element && isWithin(element, "[data-cell-editor]")
 
 // The drawn cell of `cell`: its row's line, its column.
+const cellSelector = (cell: CellAt): string =>
+  `tr[${gridMarks.line}="${CSS.escape(itemLine(cell.row))}"] > [${gridMarks.column}="${CSS.escape(cell.property)}"]`
+
 const cellElement = (cell: CellAt): O.Option<HTMLElement> =>
-  O.fromNullishOr(
-    document.querySelector<HTMLElement>(
-      `tr[${gridMarks.line}="${CSS.escape(itemLine(cell.row))}"] > [${gridMarks.column}="${CSS.escape(cell.property)}"]`
-    )
-  )
+  O.fromNullishOr(document.querySelector<HTMLElement>(cellSelector(cell)))
 
 const focusCell = (cell: CellAt): void => {
   O.map(cellElement(cell), (element) => element.focus({ preventScroll: true }))
@@ -139,7 +138,7 @@ const ProblemPopover = (props: { readonly id: string; readonly cell: CellAt; rea
     {...editorMark}
     id={props.id}
     role="status"
-    anchor={() => O.getOrNull(cellElement(props.cell))}
+    anchor={cellSelector(props.cell)}
     side="bottom"
     align="start"
     sideOffset={2}
@@ -332,7 +331,7 @@ const ChoiceEditor = <Row,>(
         <PopoverContent
           {...editorMark}
           aria-label={column.label}
-          anchor={() => O.getOrNull(cellElement(cell))}
+          anchor={cellSelector(cell)}
           align="start"
           sideOffset={0}
           variant="cell"
@@ -418,7 +417,7 @@ const AnsweredCell = <Row,>(
         {...editorMark}
         role="status"
         tabIndex={-1}
-        anchor={() => O.getOrNull(cellElement(cell))}
+        anchor={cellSelector(cell)}
         side="bottom"
         align="start"
         sideOffset={2}

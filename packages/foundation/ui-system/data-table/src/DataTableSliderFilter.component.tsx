@@ -202,7 +202,8 @@ export const DataTableSliderFilter = ({
     onDraftCommit()
   }
 
-  function onSliderValueChange(next: ReadonlyArray<number>) {
+  function onSliderValueChange(next: number | ReadonlyArray<number>) {
+    if (!A.isArray(next)) return
     O.match(readSliderEnds(next), {
       onNone: () => undefined,
       onSome: ([start, end]) => {

@@ -10,6 +10,7 @@
 import { useAtom } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import { cn } from "cn"
@@ -21,13 +22,7 @@ import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
 import { Faceted, FacetedTrigger } from "@inventory/ui/components/faceted"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
-import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-  SortableOverlay
-} from "@inventory/ui/components/sortable"
+import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@inventory/ui/components/sortable"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
 import { groupFieldListOf, groupMenuOpenOf } from "./DataTableGroupMenu.atoms.ts"
@@ -155,7 +150,7 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
           aria-describedby={descriptionId}
           size="menu"
           className="flex w-full max-w-(--available-width) flex-col sm:min-w-80"
-          align={props.align}
+          {...(props.align === undefined ? {} : { align: props.align })}
           collisionPadding={16}
           id={contentId}
         >
@@ -195,13 +190,6 @@ export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
           </div>
         </PopoverContent>
       </Popover>
-      <SortableOverlay>
-        <div dir={dir} className="flex items-center gap-2">
-          <div className="h-8 w-45 rounded-lg bg-primary/10" />
-          <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
-          <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
-        </div>
-      </SortableOverlay>
     </Sortable>
   )
 }
@@ -243,7 +231,8 @@ const GroupItem = (props: GroupItemProps) => {
         open={open}
         onOpenChange={setOpen}
         onValueChange={(picked) =>
-          O.fromUndefinedOr(picked).pipe(
+          O.fromNullishOr(picked).pipe(
+            O.filter(P.isString),
             O.filter(Str.isNonEmpty),
             O.match({
               onNone: () => undefined,

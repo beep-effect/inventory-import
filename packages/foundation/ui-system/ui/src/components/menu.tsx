@@ -68,12 +68,8 @@ function MenuTrigger({
   ...props
 }: Omit<React.ComponentProps<typeof MenuTriggerPart>, "className"> &
   VariantProps<typeof menuTriggerVariants> & { readonly className?: string }) {
-  return (
-    <MenuTriggerPart
-      className={variant === "default" ? className : cn(menuTriggerVariants({ variant }), className)}
-      {...props}
-    />
-  )
+  const triggerClass = variant === "default" ? className : cn(menuTriggerVariants({ variant }), className)
+  return <MenuTriggerPart {...(triggerClass === undefined ? {} : { className: triggerClass })} {...props} />
 }
 
 // A context menu's area: a right-click, a long press, Shift+F10 or the menu key opens the menu at the pointer. Give it

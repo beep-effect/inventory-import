@@ -21,6 +21,7 @@ import * as React from "react"
 import * as English from "@beep/locale/English"
 import type { LocaleTag } from "@beep/locale/LocaleTag"
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type { ConditionOperator, Join } from "@beep/table-schema/Condition"
 import { ConditionKind, NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
@@ -50,13 +51,7 @@ import {
   SelectTrigger,
   SelectValue
 } from "@inventory/ui/components/select"
-import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-  SortableOverlay
-} from "@inventory/ui/components/sortable"
+import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@inventory/ui/components/sortable"
 
 import {
   filterMenuOpenOf,
@@ -191,7 +186,7 @@ export const DataTableFilterMenu = ({
           aria-labelledby={labelId}
           size="menu"
           className="flex w-full max-w-(--available-width) flex-col sm:min-w-95"
-          align={align}
+          {...(align === undefined ? {} : { align })}
           collisionPadding={16}
         >
           <MenuHeading
@@ -210,16 +205,6 @@ export const DataTableFilterMenu = ({
           </div>
         </PopoverContent>
       </Popover>
-      <SortableOverlay>
-        <div dir={dir} className="grid size-full grid-cols-filter-drag items-center gap-2">
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="size-8 rounded-lg bg-primary/10" />
-          <div className="size-8 rounded-lg bg-primary/10" />
-        </div>
-      </SortableOverlay>
     </Sortable>
   )
 }
@@ -463,7 +448,7 @@ function FilterJoinOperator({ index, joinOperator, listboxId, onJoinOperatorChan
         { value: "Or" as const, label: joinWords.Or }
       ]}
       onValueChange={(value) => {
-        if (value !== null) onJoinOperatorChange(value)
+        O.map(O.fromNullOr(value), onJoinOperatorChange)
       }}
     >
       <SelectTrigger aria-label="Select join operator" aria-controls={listboxId} casing="lower">
@@ -585,9 +570,11 @@ function FilterOperatorSelector({
       open={open}
       onOpenChange={onOpenChange}
       value={draft.operator}
-      items={column.operators}
+      items={A.fromIterable(column.operators)}
       onValueChange={(operator) => {
-        if (operator !== null) onFilterUpdate(filterKey, { ...draft, operator, texts: textsFor(draft.texts, operator) })
+        O.map(O.fromNullOr(operator), (chosen) =>
+          onFilterUpdate(filterKey, { ...draft, operator: chosen, texts: textsFor(draft.texts, chosen) })
+        )
       }}
     >
       <SelectTrigger
@@ -716,7 +703,7 @@ function BooleanFilterValue({
         { value: "false", label: "No" }
       ]}
       onValueChange={(value) => {
-        if (value !== null) onFilterUpdate(filterKey, { ...draft, texts: [value] })
+        O.map(O.fromNullOr(value), (chosen) => onFilterUpdate(filterKey, { ...draft, texts: [chosen] }))
       }}
     >
       <SelectTrigger
@@ -813,7 +800,10 @@ function SelectFilterValue({
       onValueChange={(value) =>
         onFilterUpdate(filterKey, {
           ...draft,
-          texts: O.match(O.fromUndefinedOr(value), { onNone: (): ReadonlyArray<string> => [], onSome: A.of })
+          texts: O.fromNullishOr(value).pipe(
+            O.filter(P.isString),
+            O.match({ onNone: (): ReadonlyArray<string> => [], onSome: A.of })
+          )
         })
       }
       items={items}
@@ -841,9 +831,16 @@ function DateFilterValue({
   const dayText = O.map(startDay, (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none(), locale))
   const selectedRange = O.match(startDay, {
     onNone: () => null,
-    onSome: (from): [string, string] => [from, O.getOrElse(endDay, () => from)]
+    onSome: (from): [string, string] =>
+      O.match(endDay, {
+        onNone: (): [string, string] => [from, from],
+        onSome: (to): [string, string] => [from, to]
+      })
   })
-  const selectedDay = O.getOrNull(startDay)
+  const selectedDay = O.match(A.get(draft.texts, 0), {
+    onNone: () => null,
+    onSome: (text) => (Str.isNonEmpty(text) ? text : null)
+  })
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>

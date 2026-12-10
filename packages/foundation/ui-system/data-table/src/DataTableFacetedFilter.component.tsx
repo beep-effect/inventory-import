@@ -116,19 +116,19 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
             <FacetedValue>
               {(selected) => (
                 <FacetedBadgeList className="min-w-0 flex-nowrap">
-                  {selected.length > 2 ? (
+                  {selected.labels.length > 2 ? (
                     <FacetedBadge>
                       <bdi>
                         {O.match(labels, {
-                          onNone: () => `${selected.length} selected`,
-                          onSome: (words) => words.selected(selected.length)
+                          onNone: () => `${selected.labels.length} selected`,
+                          onSome: (words) => words.selected(selected.labels.length)
                         })}
                       </bdi>
                     </FacetedBadge>
                   ) : (
-                    A.map(selected, (item) => (
-                      <FacetedBadge key={item.value} className="max-w-40" title={item.label}>
-                        <bdi className="truncate">{item.label}</bdi>
+                    A.map(selected.labels, (label) => (
+                      <FacetedBadge key={label} className="max-w-40" title={label}>
+                        <bdi className="truncate">{label}</bdi>
                       </FacetedBadge>
                     ))
                   )}

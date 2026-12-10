@@ -44,7 +44,7 @@ export const FieldList = (props: FieldListProps) => (
       <FacetedEmpty>{props.noneWords}</FacetedEmpty>
       <FacetedGroup>
         {A.map(props.columns, (column) => (
-          <FacetedItem key={column.id} value={column.id} keywords={[column.label]}>
+          <FacetedItem key={column.id} value={column.id} label={column.label}>
             <bdi className="truncate">{column.label}</bdi>
             <FacetedItemIndicator />
           </FacetedItem>
