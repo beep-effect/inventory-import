@@ -24,6 +24,7 @@ import type { FooterPlace } from "../Pr/Provenance.rules.ts"
 import { readTwin } from "../Pr/Provenance.rules.ts"
 import type { PrNumber, Session } from "../Pr/Provenance.schema.ts"
 import { Harness, Role } from "../Pr/Provenance.schema.ts"
+import { titleOf } from "./Role.rules.ts"
 import type { MachineName, RegisterUnit, RoleRecord } from "./Role.schema.ts"
 import { RegisterKind } from "./Role.schema.ts"
 import { FooterLack, RouteFinding } from "./Route.schema.ts"
@@ -67,7 +68,10 @@ const ownerFindings = (ask: {
   readonly current: O.Option<RoleRecord>
 }): ReadonlyArray<RouteFinding> =>
   A.prepend(
-    A.map(A.fromOption(ask.session.threadId), (threadId) => RouteFinding.cases.Reach.make({ threadId })),
+    ask.session.threadId.pipe(
+      A.fromOption,
+      A.map((threadId) => RouteFinding.cases.Reach.make({ threadId }))
+    ),
     RouteFinding.cases.Owner.make({ session: ask.session, machine: machineOf(ask) })
   )
 
@@ -113,14 +117,14 @@ export const routeOf = (ask: {
   readonly record: Result.Result<O.Option<RoleRecord>, string>
 }): ReadonlyArray<RouteFinding> => {
   const current = Result.getOrElse(ask.record, (): O.Option<RoleRecord> => O.none())
-  return Result.match(footerSessions(ask.place), {
+  return ask.place.pipe(footerSessions, Result.match({
     onFailure: (footer) => fromRegister({ number: ask.number, footer, record: ask.record }),
     onSuccess: (sessions): ReadonlyArray<RouteFinding> =>
       A.prepend(
         A.flatMap(sessions, (session) => ownerFindings({ session, current })),
         RouteFinding.cases.FromFooter.make({ number: ask.number })
       )
-  })
+  }}))
 }
 
 /** Why a footer named no owner, in words. */
@@ -133,10 +137,7 @@ const lackWords = FooterLack.match({
 /** A footer session in one line: its part, title, harness, ids and model, and its machine. */
 const ownerWords = (owner: { readonly session: Session; readonly machine: O.Option<MachineName> }): string => {
   const session = owner.session
-  const title = session.threadTitle.pipe(
-    O.orElse(() => session.sessionName),
-    O.getOrElse(() => "untitled")
-  )
+  const title = titleOf(session)
   const thread = O.match(session.threadId, {
     onNone: () => "the footer names no T3 thread, so there is no thread to send to",
     onSome: (id) => `T3 thread ${id}`
