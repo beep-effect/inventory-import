@@ -11,14 +11,16 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { readScalarForm } from "@inventory/form/ScalarForm.browser"
+
 import { $I } from "../internal/identity.ts"
 import { authAnswer } from "./AuthAnswer.browser.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
 class HandoffCode extends S.Opaque<HandoffCode, { readonly brand: unique symbol }>()(
-  S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }).pipe(
-    $I.annotate("HandoffCode", { description: "The code the issuing browser displays for handoff" })
-  )
+  S.Struct({
+    token: S.NonEmptyString.pipe(S.RedactedFromValue, S.annotateKey({ description: "One-time browser handoff token" }))
+  }).pipe($I.annotate("HandoffCode", { description: "The code the issuing browser displays for handoff" }))
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 
@@ -26,6 +28,13 @@ class HandoffCode extends S.Opaque<HandoffCode, { readonly brand: unique symbol 
     withStatics((wire) => ({ encodeUnknownEffect: S.encodeUnknownEffect(wire) }))
   )
 }
+
+/**
+ * Read the token entered in the receiving browser with the same schema as the issued code.
+ *
+ * @category constructors
+ */
+export const readHandoff = readScalarForm(HandoffCode)
 
 class HandoffAccepted extends S.Opaque<HandoffAccepted, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.Literal(true) }).pipe(

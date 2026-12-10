@@ -6,14 +6,13 @@
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
-import { submitEmailCode } from "./EmailCodeFlow.rules.ts"
+import { confirmCode, submitEmailCode } from "./EmailCodeFlow.rules.ts"
 import { ask, destination, redeem } from "./EmailCodeSignIn.atoms.ts"
 import { LastLoginHint } from "./LastLoginHint.component.tsx"
 
@@ -35,11 +34,8 @@ export function EmailCodeSignIn() {
       className="mt-5 grid gap-3 border-t pt-5"
       onSubmit={submitEmailCode({
         awaitingCode,
-        onSend: (email) => send(Redacted.make(email)),
-        onCode: ({ code, form }) => {
-          form.reset()
-          submit(Redacted.make(code))
-        }
+        onSend: send,
+        onCode: confirmCode(submit)
       })}
     >
       <LastLoginHint method="email-otp" />
