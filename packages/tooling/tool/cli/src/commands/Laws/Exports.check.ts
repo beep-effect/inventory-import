@@ -18,10 +18,11 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { kitVendored } from "./internal/uiPackages.ts"
@@ -46,7 +47,23 @@ export const ExportsFinding = S.TaggedUnion({
   Unlisted: {
     file: S.String.pipe(S.annotateKey({ description: "A component or hook with no export entry, from the package" }))
   }
-}).pipe($I.annotate("ExportsFinding", { description: "Exact exports, or a refusal and each problem with them" }))
+}).pipe(
+  $I.annotate("ExportsFinding", { description: "Exact exports, or a refusal and each problem with them" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    exportsSentence: schema.match({
+      Exact: ({ name, entries }) => out(`check-exports OK  ${name}: ${entries} exact entries`),
+      Refused: ({ name }) => err(`check-exports FAIL  ${name}`),
+      Wildcard: ({ key }) => err(`  ${key}: a wildcard export`),
+      NamesNoFile: ({ key }) => err(`  ${key}: names no file`),
+      Unlisted: ({ file }) => err(`  ${file}: no export entry`)
+    })
+  }))
+)
 
 export type ExportsFinding = typeof ExportsFinding.Type
 
@@ -170,19 +187,6 @@ export declare namespace ExportsFinding {
   export type Encoded = Exact.Encoded | Refused.Encoded | Wildcard.Encoded | NamesNoFile.Encoded | Unlisted.Encoded
 }
 
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const exportsSentence: (finding: ExportsFinding) => Line = ExportsFinding.match({
-  Exact: ({ name, entries }) => out(`check-exports OK  ${name}: ${entries} exact entries`),
-  Refused: ({ name }) => err(`check-exports FAIL  ${name}`),
-  Wildcard: ({ key }) => err(`  ${key}: a wildcard export`),
-  NamesNoFile: ({ key }) => err(`  ${key}: names no file`),
-  Unlisted: ({ file }) => err(`  ${file}: no export entry`)
-})
-
 /** Whether a package-relative export target belongs to a vendored folder. */
 const intoVendored = (target: string): boolean =>
   A.some(kitVendored, (folder) => Str.startsWith(`./${folder}/`)(target) || Str.startsWith(`${folder}/`)(target))
@@ -200,16 +204,25 @@ export const exactExports = Effect.fn("Exports.exactExports")(function* (): Effe
   const repo = yield* Repo
   const root = repo.cwd
   const manifest = yield* repo.json(Manifest)(repo.join(root, "package.json"))
+  /** What a wildcard entry says: one into no vendored folder is refused. */
+  const wildcardFindings = ({
+    key,
+    target
+  }: {
+    readonly key: string
+    readonly target: unknown
+  }): ReadonlyArray<ExportsFinding> => {
+    // A wildcard key with a null target opens nothing: it denies a folder, as `"./internal/*": null` does.
+    if (Str.includes("*")(key) && P.isNull(target)) return A.empty<ExportsFinding>()
+    return !P.isString(target) || intoVendored(target)
+      ? A.of<ExportsFinding>(ExportsFinding.cases.Wildcard.make({ key }))
+      : A.empty<ExportsFinding>()
+  }
   const entries = R.toEntries(manifest.exports)
   const wrong = yield* Effect.forEach(
     entries,
     Effect.fnUntraced(function* ([key, target]): Effect.fn.Return<ReadonlyArray<ExportsFinding>, RepoError> {
-      // A wildcard key with a null target opens nothing: it denies a folder, as `"./internal/*": null` does.
-      if (Str.includes("*")(key) && P.isNull(target)) return A.empty<ExportsFinding>()
-      if (Str.includes("*")(key) || Str.includes("*")(String(target)))
-        return !P.isString(target) || intoVendored(target)
-          ? A.of<ExportsFinding>(ExportsFinding.cases.Wildcard.make({ key }))
-          : A.empty<ExportsFinding>()
+      if (Str.includes("*")(key) || Str.includes("*")(String(target))) return wildcardFindings({ key, target })
       if (!P.isString(target) || !(yield* repo.exists(repo.join(root, target))))
         return A.of<ExportsFinding>(ExportsFinding.cases.NamesNoFile.make({ key }))
       return A.empty<ExportsFinding>()

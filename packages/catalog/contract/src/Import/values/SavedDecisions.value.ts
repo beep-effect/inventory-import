@@ -10,8 +10,10 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
-import { RowDecision, nothingDecided } from "./RowDecision.value.ts"
+import { RowDecision } from "./RowDecision.value.ts"
 import { RowKey } from "./RowKey.value.ts"
 
 /**
@@ -25,7 +27,13 @@ import { RowKey } from "./RowKey.value.ts"
  */
 export const SavedDecisions = S.Record(RowKey, RowDecision)
   .check(S.isMaxProperties(50000))
-  .pipe($I.annotate("SavedDecisions", { description: "Every row's decision by row id (`row-56`)" }))
+  .pipe(
+    $I.annotate("SavedDecisions", { description: "Every row's decision by row id (`row-56`)" }),
+    withStatics((schema) => ({
+      decodeEffect: S.decodeEffect(schema),
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
 export type SavedDecisions = typeof SavedDecisions.Type
 export declare namespace SavedDecisions {
   /**
@@ -76,5 +84,5 @@ export const decisionOfRow: {
    */
   (decisions: SavedDecisions, rowId: string): RowDecision
 } = dual(2, (decisions: SavedDecisions, rowId: string): RowDecision =>
-  O.match(R.get(decisions, rowId), { onNone: () => nothingDecided, onSome: identity })
+  O.match(R.get(decisions, rowId), { onNone: () => RowDecision.empty, onSome: identity })
 )

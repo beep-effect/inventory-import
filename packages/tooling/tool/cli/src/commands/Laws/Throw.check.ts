@@ -18,7 +18,7 @@
  * Nothing turns it off: it reads no configuration, no ledger and no comment that would except a file or a line, and
  * it refuses a comment that turns a linter's rule against `throw` off.
  *
- * What is not read, each by name and each a named exception (`throwLeftOut`): `.agents/` and `scratchpad/`, as for the
+ * What is not read, each by name and each a named exception (`throwLeftOut`): `.agents/`, as for the
  * `try` law; the kit's vendored components and hooks (`packages/foundation/ui-system/ui/src/components/`,
  * `packages/foundation/ui-system/ui/src/hooks/`), whose throws fire only on a mistake the first render shows; the
  * kit's local defect helper for builder misuse during module definition, and the helper a test double calls.
@@ -31,8 +31,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { scratchpadFolder } from "../../Repo.schema.ts"
-import type { Line } from "../../Report.schema.ts"
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { silencedBy } from "./internal/directives.ts"
@@ -61,13 +61,7 @@ export const kitDefectFile = "packages/foundation/modeling/utils/src/Defect.ts"
  *
  * @category constants
  */
-export const throwLeftOut: ReadonlyArray<string> = [
-  ".agents/",
-  `${scratchpadFolder}/`,
-  ...vendoredFolders,
-  kitDefectFile,
-  throwHelperFile
-]
+export const throwLeftOut: ReadonlyArray<string> = [".agents/", ...vendoredFolders, kitDefectFile, throwHelperFile]
 
 /** Whether `file` is a test's: under a `test` folder, or named `*.test.*`. */
 const isTestFile = (file: string): boolean =>
@@ -109,7 +103,31 @@ export const ThrowFinding = S.TaggedUnion({
 }).pipe(
   $I.annotate("ThrowFinding", {
     description: "No `throw` statement is written, or a refusal and each place one is, or why that could not be told"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    throwSentence: schema.match({
+      Clean: () => out(`throw:check OK  no throw statement is written (${notRead})`),
+      Refused: () =>
+        err(`throw:check FAIL  a throw statement is written. Write what each line says instead (${notRead}):`),
+      Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
+      At: ({ inExample, place }) =>
+        err(
+          inExample
+            ? `${place}  a throw statement in a doc comment's example: show ${instead}`
+            : `${place}  a throw statement: write ${instead}`
+        ),
+      Helper: ({ place }) =>
+        err(`${place}  ${throwHelper} is named outside a test: only a test double may throw, and only through it`),
+      Silenced: ({ directive, place }) =>
+        err(`${place}  a comment that turns a rule against throw off (${directive}): no comment does. Remove it`),
+      Unread: ({ place, why }) => err(`${place}  ${why}`)
+    })
+  }))
 )
 
 export type ThrowFinding = typeof ThrowFinding.Type
@@ -132,28 +150,6 @@ export declare namespace ThrowFinding {
 
 const instead =
   "Effect.fail or Effect.die with a tagged error inside an Effect, a Result or an Option outside one; a test double that must fail as the platform does calls throwInTest from @beep/test-throw"
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const throwSentence: (finding: ThrowFinding) => Line = ThrowFinding.match({
-  Clean: () => out(`throw:check OK  no throw statement is written (${notRead})`),
-  Refused: () => err(`throw:check FAIL  a throw statement is written. Write what each line says instead (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ inExample, place }) =>
-    err(
-      inExample
-        ? `${place}  a throw statement in a doc comment's example: show ${instead}`
-        : `${place}  a throw statement: write ${instead}`
-    ),
-  Helper: ({ place }) =>
-    err(`${place}  ${throwHelper} is named outside a test: only a test double may throw, and only through it`),
-  Silenced: ({ directive, place }) =>
-    err(`${place}  a comment that turns a rule against throw off (${directive}): no comment does. Remove it`),
-  Unread: ({ place, why }) => err(`${place}  ${why}`)
-})
 
 /**
  * Reads every code file git would commit, from the repository's root, but what `throwLeftOut` names.

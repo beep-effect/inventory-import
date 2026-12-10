@@ -30,6 +30,8 @@ import * as TestConsole from "effect/testing/TestConsole"
 import type { Expiry } from "@alchemy.run/domain/RequestContext"
 import { CurrentExpiry } from "@alchemy.run/domain/RequestContext"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import * as CatalogActor from "@inventory/catalog-domain/Actor/Actor.context"
 import { actingAgentHeader } from "@inventory/catalog-domain/Actor/values/ActingAgent.value"
 import { suggester } from "@inventory/catalog-domain/Suggestion/Suggestions.handler"
@@ -83,7 +85,13 @@ const judging = (member: Member) =>
     const verdictOf: SessionLookupShape["verdictOf"] = Effect.fn("SessionLookup.verdictOf")(
       function* (): Effect.fn.Return<SessionVerdict> {
         return yield* Effect.succeed(
-          SessionVerdict.judged({ member, at: DateTime.makeUnsafe(0), sessionEnds: O.none() })
+          SessionVerdict.judged({
+            member,
+            at: DateTime.makeUnsafe(0),
+            sessionEnds: O.none(),
+            operator: false,
+            impersonator: O.none()
+          })
         )
       }
     )
@@ -242,7 +250,7 @@ layer(sessionLogging)("model session refusal telemetry", (it) => {
       )
       const lines = yield* Effect.map(TestConsole.logLines, A.drop(loggedBefore))
       expect(lines).toHaveLength(1)
-      const line = yield* S.decodeUnknownEffect(S.fromJsonString(S.Unknown))(lines[0])
+      const line = yield* UnknownValue.FromJson.decodeUnknownEffect(lines[0])
       expect(line).toMatchObject({
         level: "INFO",
         message: "Refused GET /usage/member: NotSignedIn",

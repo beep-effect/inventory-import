@@ -11,6 +11,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { TurboCounts } from "../Check/CheckRecord.schema.ts"
 
@@ -24,7 +26,8 @@ import { TurboCounts } from "../Check/CheckRecord.schema.ts"
  * @category models
  */
 export const CacheFolder = S.String.check(S.isPattern(/^\//)).pipe(
-  $I.annotate("CacheFolder", { description: "An absolute path to a folder" })
+  $I.annotate("CacheFolder", { description: "An absolute path to a folder" }),
+  withStatics((schema) => ({ is: S.is(schema) }))
 )
 
 export type CacheFolder = typeof CacheFolder.Type
@@ -117,7 +120,7 @@ export declare namespace PushCache {
 export const pushCacheOf = (variable: O.Option<string>): PushCache =>
   variable.pipe(
     O.map(Str.trim),
-    O.filter(S.is(CacheFolder)),
+    O.filter(CacheFolder.is),
     O.match({
       onNone: () => PushCache.cases.Own.make({}),
       onSome: (folder) => PushCache.cases.Shared.make({ folder })

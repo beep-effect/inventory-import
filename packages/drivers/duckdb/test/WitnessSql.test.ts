@@ -129,7 +129,7 @@ layer(NodeServices.layer)("Witness SQL", (it) => {
           }
         })
       )
-      const repo = yield* S.decodeEffect(RepositoryName)("invented/example")
+      const repo = yield* RepositoryName.decodeEffect("invented/example")
       yield* materializeWitnessSnapshot({ source: tables, target: snapshot, repository: repo })
       const context = yield* Layer.build(witnessSqlLayer(snapshot))
       const sql = Context.get(context, WitnessSql)

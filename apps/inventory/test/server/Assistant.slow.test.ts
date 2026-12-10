@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import type { BadRequestProblem, InternalServerErrorProblem } from "effect/http-api/HttpApiError"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
 import type { HttpClientError } from "effect/http/HttpClientError"
@@ -23,6 +24,7 @@ import type { RequestRejected } from "@beep/locale/RequestValidation"
 import { ModelPolicy } from "@beep/openrouter/OpenRouterConfig"
 import { ModelId } from "@beep/openrouter/OpenRouterModel"
 import { OpenRouterTest } from "@beep/openrouter/OpenRouterTest"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import type { ViewAnswer, ViewRefusal } from "@inventory/catalog-contract/Assistant/View.read"
@@ -139,12 +141,10 @@ layer(testAppWith(OpenRouterTest.off("Disabled", ModelId.make("test/model"))))(
   }
 )
 
-const toJson = S.encodeEffect(S.fromJsonString(S.Unknown))
-
 const answering = (reply: unknown) =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const text = yield* toJson(reply)
+      const text = yield* UnknownValue.FromJson.encodeEffect(reply)
       return OpenRouterTest.scripted([{ text, modelId: O.none() }], {
         model: ModelId.make("scripted/model"),
         fallbackModels: [],
@@ -239,7 +239,7 @@ layer(
 // The Items table has a search box: the request says so, and a search change is then allowed, from the rules or a
 // model. A table that says it has none still refuses one.
 const searchable = (prompt: string) => ({
-  payload: ViewRequest.make({ ...request(prompt).payload, searchable: true })
+  payload: ViewRequest.make(Struct.assign(request(prompt).payload, { searchable: true }))
 })
 
 layer(TestApp)("the table assistant filling a table's search box, with no AI key", (it) => {
@@ -346,7 +346,7 @@ layer(testAppWith(answering({ changes: [{ kind: "Sort", column: "name", directio
         expect(lastValue.changes).toEqual([{ kind: "Sort", column: "name", direction: "Asc" }])
         // The allowance is the organization's, shared: the check that the key works is refused too, in words.
         const check = yield* client.system.checkAi().pipe(as("mem_marcus"), Effect.flip)
-        expect(S.is(ModelCallsUsedUp)(check) ? check.reason : check).toBe(
+        expect(ModelCallsUsedUp.is(check) ? check.reason : check).toBe(
           `The day's ${dailyModelCalls} AI calls are used. They come back at midnight UTC.`
         )
         // Another organization has its own allowance.

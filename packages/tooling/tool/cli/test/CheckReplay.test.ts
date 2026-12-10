@@ -29,6 +29,7 @@ import {
   replayLines,
   replaySentence
 } from "../src/commands/Check/CheckReplay.schema.ts"
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
 
 const run: {
   (conclusion: O.Option<string>, completed_at: O.Option<string>): (name: string) => CheckRun
@@ -47,7 +48,7 @@ describe("a job's check on a commit", () => {
   it.effect(
     "is decoded from a page of GitHub's answer, a check still running among them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const page = yield* S.decodeEffect(S.fromJsonString(CheckRunsPage))(
+      const page = yield* CheckRunsPage.FromJson.decodeEffect(
         '{"total_count":2,"check_runs":[{"name":"Preview","conclusion":"failure","completed_at":"2026-11-29T10:00:00Z","id":1},{"name":"Fallow audit","conclusion":null,"completed_at":null}]}'
       )
       expect(A.map(page.check_runs, (each) => each.conclusion)).toEqual([O.some("failure"), O.none()])
@@ -63,6 +64,13 @@ describe("a job's check on a commit", () => {
     expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("success"))
     expect(lastConclusion({ runs, job: "fold" })).toEqual(O.some("failure"))
     expect(lastConclusion({ runs, job: "prove" })).toEqual(O.none())
+  })
+  it("reads a run that CI's plan packed with another partition as the run of each it names", () => {
+    const packed = `${jobCheckNames["two-reviewers"]} + ${jobCheckNames.web}`
+    const runs = [run(packed, O.some("failure"), O.some("2026-11-29T10:00:00Z"))]
+    expect(lastConclusion({ runs, job: "web" })).toEqual(O.some("failure"))
+    expect(lastConclusion({ runs, job: "two-reviewers" })).toEqual(O.some("failure"))
+    expect(lastConclusion({ runs, job: "slow" })).toEqual(O.none())
   })
   it("has a name for every job, no two the same", () => {
     const names = A.map(ProfileJob.literals, (job) => jobCheckNames[job])
@@ -104,17 +112,19 @@ const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provi
 
 layer(here)("on this repository", (it) => {
   it.effect(
-    "each job's check name is a job's name in a workflow, so a renamed job is not read as never run",
+    "each job's check name is a partition's name in the table or a job's name in a workflow, so a renamed job is not read as never run",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const texts = yield* Effect.forEach(
-        ["ci.yml", "deploy.yml", "fallow.yml"],
+        ["deploy.yml", "fallow.yml"],
         (file) => repo.text(repo.join(repo.root, ".github/workflows", file)),
         { concurrency: 1 }
       )
       const all = A.join(texts, "\n")
+      const partitionNames = A.map(partitions, (partition) => partition.name)
       for (const job of ProfileJob.literals) {
-        expect(Str.includes(`name: ${jobCheckNames[job]}\n`)(all), job).toBe(true)
+        const name = jobCheckNames[job]
+        expect(A.contains(partitionNames, name) || Str.includes(`name: ${name}\n`)(all), job).toBe(true)
       }
     })
   )

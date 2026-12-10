@@ -95,7 +95,9 @@ export class GroupedAfter extends Domain.Rejection(
   $I.named("GroupedAfter", {
     description: "A later act on a group is still in force: the number of the import's last group in force"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * An undo landed on the row that the sender's screen had not received: whose, and of which change
@@ -114,7 +116,9 @@ export class UndoneSince extends Domain.Rejection(
   $I.named("UndoneSince", {
     description: "An undo landed on the row that the sender's screen had not received: whose, and of which change"
   })
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 /**
  * The named row or group step is unavailable to the sender for undo
@@ -136,7 +140,10 @@ export class NotYourStep extends Domain.Rejection(
     )
   },
   $I.named("NotYourStep", { description: "The named row or group step is unavailable to the sender for undo" })
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+}
 
 /**
  * The decision was made before a confirm that stands, so it is not undone here

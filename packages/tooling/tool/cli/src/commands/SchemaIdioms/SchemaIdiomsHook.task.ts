@@ -27,7 +27,7 @@ import type { IdiomScanSource } from "../IdiomHook/IdiomHook.schema.ts"
 import { idiomHookMain, idiomHookOutput } from "../IdiomHook/IdiomHook.task.ts"
 import { isSchemaIdiomHintPath, schemaIdiomHintsOfParse } from "./SchemaIdiomHints.rules.ts"
 import type { SchemaIdiomHint } from "./SchemaIdiomHints.schema.ts"
-import { SchemaIdiomHintInput, schemaIdiomKindKey } from "./SchemaIdiomHints.schema.ts"
+import { SchemaIdiomHintInput, SchemaIdiomKind } from "./SchemaIdiomHints.schema.ts"
 import { renderSchemaIdiomHintMessage } from "./SchemaIdiomsRender.rules.ts"
 
 /**
@@ -53,7 +53,7 @@ export const schemaIdiomScanner: IdiomScanner<SchemaIdiomHint> = {
       parsed
     )
   ),
-  keyParts: (hint) => [hint.field, schemaIdiomKindKey(hint.kind)],
+  keyParts: (hint) => [hint.field, SchemaIdiomKind.schemaIdiomKindKey(hint.kind)],
   render: renderSchemaIdiomHintMessage
 }
 

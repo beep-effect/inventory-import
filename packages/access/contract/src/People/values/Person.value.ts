@@ -6,6 +6,7 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { nullAsNone } from "@beep/schema/Wire"
 
 import { MemberId } from "@inventory/kernel/Ids"
@@ -77,7 +78,25 @@ export class Person extends S.Opaque<Person, { readonly brand: unique symbol }>(
       description: "One member of the organization as the People page shows them"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  static readonly JsonValue = this.pipe(
+    S.toCodecJson,
+    withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
+  )
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((items) => ({
+      JsonValue: items.pipe(
+        S.toCodecJson,
+        withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) }))
+      )
+    }))
+  )
+}
 
 export declare namespace Person {
   /**

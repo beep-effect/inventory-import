@@ -7,7 +7,7 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import type { Report } from "../src/Report.schema.ts"
 import { render } from "../src/Report.schema.ts"
-import { tags, tagsSentence } from "../src/commands/Laws/Tags.check.ts"
+import { TagsFinding, tags } from "../src/commands/Laws/Tags.check.ts"
 import { inTree, json, printed } from "./support/tree.ts"
 
 // git answers "every file git would commit", so the folder is made a repository first.
@@ -15,7 +15,7 @@ const inRepository = Effect.gen(function* () {
   const repo = yield* Repo
   yield* repo.run("git", ["init", "-q"])
   const found = yield* tags()
-  return render(tagsSentence)(found)
+  return render(TagsFinding.tagsSentence)(found)
 })
 
 const clean = "out: tags:check OK  no _tag is told apart or built by hand"
@@ -510,7 +510,7 @@ describe("laws tags", () => {
         const repo = yield* Repo
         const found = yield* tags()
         void repo
-        return render(tagsSentence)(found)
+        return render(TagsFinding.tagsSentence)(found)
       },
       (rule) => inTree({ "packages/catalog/web/src/Step.tsx": byHand }, rule),
       Effect.map((report) => {

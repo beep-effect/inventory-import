@@ -93,9 +93,31 @@ class Active extends S.Opaque<Active, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Active", { since: CalendarDay }).pipe($I.annotate("Active", { description: "Stocked" }))
 ) {}
 
-class Retired extends S.Opaque<Retired, { readonly brand: unique symbol }>()(
+/**
+ * A row whose stocking ended for the given reason.
+ *
+ * @category fixtures
+ */
+export class Retired extends S.Opaque<Retired, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Retired", { reason: S.String }).pipe($I.annotate("Retired", { description: "Not stocked" }))
 ) {}
+
+/**
+ * Companion namespace for {@link Retired}.
+ *
+ * @category fixtures
+ */
+export declare namespace Retired {
+  /**
+   * Encoded form of {@link Retired}.
+   *
+   * @category fixtures
+   */
+  export interface Encoded {
+    readonly _tag: "Retired"
+    readonly reason: string
+  }
+}
 
 /**
  * The row: an Opaque class over a struct, as the catalog writes its rows.

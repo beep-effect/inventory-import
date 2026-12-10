@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import type { NonEmptyReadonlyArray } from "effect/Array"
 import * as A from "effect/Array"
 
 import type { Refusal } from "@beep/table-schema/QueryRefused"
@@ -21,7 +20,7 @@ import { refusalSentence, selectorLabel } from "./QueryWords.rules.ts"
  * @category models
  */
 export interface RefusalNoteProps {
-  readonly reasons: NonEmptyReadonlyArray<Refusal>
+  readonly reasons: A.NonEmptyReadonlyArray<Refusal>
   readonly table: {
     readonly metadata: Pick<Metadata<never>, "objectType">
     readonly columns: ReadonlyArray<NamedColumn>

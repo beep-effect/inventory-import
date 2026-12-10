@@ -17,7 +17,12 @@ export class RenderFailed extends S.TaggedError<RenderFailed, { readonly brand: 
     cause: S.Defect({ includeStack: true })
   },
   { description: "The server renderer failed before producing the HTML" }
-) {}
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => RenderFailed.make({ cause })
+
+  static readonly is = S.is(this)
+}
 
 export declare namespace RenderFailed {
   export interface Encoded {
@@ -34,7 +39,12 @@ export class RenderBodyFailed extends S.TaggedError<RenderBodyFailed, { readonly
     cause: S.Defect({ includeStack: true })
   },
   { description: "The rendered HTML could not be read" }
-) {}
+) {
+  /** Preserve the cause of the rejected operation. */
+  static readonly fromCause = (cause: unknown) => RenderBodyFailed.make({ cause })
+
+  static readonly is = S.is(this)
+}
 
 export declare namespace RenderBodyFailed {
   export interface Encoded {
@@ -49,10 +59,10 @@ export const rendered = Effect.fnUntraced(function* (
 ): Effect.fn.Return<string, RenderFailed | RenderBodyFailed> {
   const { prelude } = yield* Effect.tryPromise({
     try: (signal) => ReactDOMStatic.prerender(screen, { signal }),
-    catch: (cause) => RenderFailed.make({ cause })
+    catch: RenderFailed.fromCause
   })
   return yield* Effect.tryPromise({
     try: () => new Response(prelude).text(),
-    catch: (cause) => RenderBodyFailed.make({ cause })
+    catch: RenderBodyFailed.fromCause
   })
 })

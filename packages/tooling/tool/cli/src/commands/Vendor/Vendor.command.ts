@@ -12,8 +12,8 @@ import * as Flag from "effect/cli/Flag"
 import { example, examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { alchemyCommand } from "../Alchemy/Alchemy.command.ts"
-import { vendorCheck, vendorCheckSentence } from "./VendorCheck.check.ts"
-import { vendorSync, vendorSyncSentence } from "./VendorSync.task.ts"
+import { VendorCheckFinding, vendorCheck } from "./VendorCheck.check.ts"
+import { VendorSyncFinding, vendorSync } from "./VendorSync.task.ts"
 
 const source = Flag.Directory("source").pipe(
   Flag.withDescription("A beep-effect checkout: every recorded source hash is also compared with it"),
@@ -26,7 +26,7 @@ const source = Flag.Directory("source").pipe(
  * @category programs
  */
 export const vendorCheckCommand = Command.make("check", { source }, (flags) =>
-  flags.source.pipe(vendorCheck, Effect.flatMap(emit(vendorCheckSentence)))
+  flags.source.pipe(vendorCheck, Effect.flatMap(emit(VendorCheckFinding.vendorCheckSentence)))
 ).pipe(
   Command.withDescription("Every vendored kit file still matches the hash recorded when it was copied"),
   examples([
@@ -47,7 +47,7 @@ const commit = Flag.String("commit").pipe(
  * @category programs
  */
 export const vendorSyncCommand = Command.make("sync", { from, commit }, (flags) =>
-  Effect.flatMap(vendorSync(flags.from, flags.commit), emit(vendorSyncSentence))
+  Effect.flatMap(vendorSync(flags.from, flags.commit), emit(VendorSyncFinding.vendorSyncSentence))
 ).pipe(
   Command.withDescription("Copy the used subset of beep-effect's kit packages from one commit, and record it"),
   example({

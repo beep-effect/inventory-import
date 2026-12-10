@@ -50,6 +50,26 @@ export const DataTableSearch = (props: DataTableSearchProps) => {
   )
 }
 
+// The box's end: the spinner while the table works, then the cross once there is text, or the "/" key in an empty box.
+const SearchBoxEnd = (props: {
+  readonly draft: string
+  readonly busy: boolean
+  readonly waiting: boolean
+  readonly shortcutHint: boolean
+  readonly onClear: () => void
+}) => (
+  <InputGroupAddon align="inline-end">
+    {props.busy ? <Spinner aria-label={props.waiting ? "Searching" : "Updating"} /> : null}
+    {Str.isNonEmpty(props.draft) ? (
+      <InputGroupButton size="icon-xs" aria-label="Clear the search" title="Clear the search" onClick={props.onClear}>
+        <X />
+      </InputGroupButton>
+    ) : props.shortcutHint ? (
+      <Kbd aria-hidden>/</Kbd>
+    ) : null}
+  </InputGroupAddon>
+)
+
 // The field inside its scope.
 const DataTableSearchBox = (props: DataTableSearchProps & { readonly fieldId: string }) => {
   const box = useAtomValue(SearchBoxScope.use())
@@ -85,18 +105,7 @@ const DataTableSearchBox = (props: DataTableSearchProps & { readonly fieldId: st
           }
         }}
       />
-      <InputGroupAddon align="inline-end">
-        {busy ? <Spinner aria-label={waiting ? "Searching" : "Updating"} /> : null}
-        {Str.isEmpty(draft) ? (
-          props.shortcutHint ? (
-            <Kbd aria-hidden>/</Kbd>
-          ) : null
-        ) : (
-          <InputGroupButton size="icon-xs" aria-label="Clear the search" title="Clear the search" onClick={box.clear}>
-            <X />
-          </InputGroupButton>
-        )}
-      </InputGroupAddon>
+      <SearchBoxEnd draft={draft} busy={busy} waiting={waiting} shortcutHint={props.shortcutHint} onClear={box.clear} />
     </InputGroup>
   )
 }

@@ -9,6 +9,8 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { SessionStatus } from "@inventory/access-contract/Session/SessionState.read"
 import { OrganizationChoice } from "@inventory/access-contract/Session/values/OrganizationChoice.value"
 import { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
@@ -103,7 +105,11 @@ const answeredViews = SessionStatus.mapMembers(
  */
 export const SessionView = S.Union([LoadingView, ...answeredViews.members]).pipe(
   S.toTaggedUnion("status"),
-  $I.annotate("SessionView", { description: "The session state as the shell draws it, including loading." })
+  $I.annotate("SessionView", { description: "The session state as the shell draws it, including loading." }),
+  withStatics((schema) => ({
+    decodeUnknownResult: S.decodeUnknownResult(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
 
 export type SessionView = typeof SessionView.Type

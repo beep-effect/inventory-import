@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 const endpoint = S.NonEmptyString.pipe(S.annotateKey({ description: "GraphQL endpoint that received the request" }))
@@ -48,7 +50,8 @@ export type IntrospectionRecord = typeof IntrospectionRecord.Type
 export const IntrospectionFile = S.fromJsonString(IntrospectionRecord).pipe(
   $I.annotate("IntrospectionFile", {
     description: "The record file that keeps one introspection answer or its refusal"
-  })
+  }),
+  withStatics((file) => ({ decodeEffect: S.decodeEffect(file), encodeEffect: S.encodeEffect(file) }))
 )
 export type IntrospectionFile = typeof IntrospectionFile.Type
 

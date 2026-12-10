@@ -1,10 +1,11 @@
 /**
- * Configures the inventory team on the shared build cache. Pull requests read results. Main and the workstation
- * publish results with separate credentials.
+ * Configures the inventory team on the shared build cache. Pull requests read results. CI's merge groups and the
+ * workstation publish results with separate credentials.
  *
  * **Details**
  *
- * The repository stack stores CI’s write token in an environment restricted to main. Incomplete settings stop the
+ * The repository stack stores CI’s write token in an environment restricted to main and the merge queue’s branches: a
+ * merge group writes there, and so does a push to main the queue did not make. Incomplete settings stop the
  * stack before it publishes a configuration that would refuse cache requests.
  *
  * decision: 2026-11-26-repository-build-cache
@@ -60,12 +61,21 @@ export const cacheReadTokenVariable = "TURBO_CACHE_READ_TOKEN"
 export const cacheWriteTokenVariable = "TURBO_CACHE_WRITE_TOKEN"
 
 /**
- * The environment that holds the write token, which only a run for main may use: a push to main writes its results
- * there, and nothing else does.
+ * The environment that holds the write token, which only a run for main or for one of the merge queue's branches may
+ * use ({@link cacheWriteBranches}): a merge group writes its results there, and so does a push to main the queue did
+ * not make. The queue's own push to main replays what its group wrote and takes no write token.
  *
  * @category constants
  */
 export const cacheWriteEnvironment = "turbo-cache-write"
+
+/**
+ * The branches that may use {@link cacheWriteEnvironment}: main, and the merge queue's groups of main, which GitHub
+ * names `gh-readonly-queue/main/pr-<n>-<sha>` (a `*` matches no `/`).
+ *
+ * @category constants
+ */
+export const cacheWriteBranches: ReadonlyArray<string> = ["main", "gh-readonly-queue/main/*"]
 
 /**
  * A required setting of the shared turbo cache

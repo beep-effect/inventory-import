@@ -8,7 +8,6 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LogKey } from "@beep/observability/Keys"
@@ -21,7 +20,6 @@ import type { Node } from "./internal/tryCode.ts"
 import { isNode, nameOf, nodes, stringValueOf, typeIs } from "./internal/tryCode.ts"
 
 const logMethods = ["log", "logFatal", "logError", "logWarning", "logInfo", "logDebug", "logTrace"]
-const isLogKey = S.is(LogKey)
 
 const memberOf = ({
   value,
@@ -64,6 +62,31 @@ const inside =
   (inner: Node): boolean =>
     outer.start < inner.start && inner.end <= outer.end
 
+/** Whether a parameter is typed `Cause.Cause<…>`. */
+const isTypedCause = (parameter: Node): boolean => {
+  const annotation = parameter["typeAnnotation"]
+  const reference = isNode(annotation) ? annotation["typeAnnotation"] : undefined
+  const namedType = isNode(reference) ? reference["typeName"] : undefined
+  return (
+    isNode(namedType) &&
+    namedType.type === "TSQualifiedName" &&
+    isNamed(namedType["left"], ["Cause"]) &&
+    isNamed(namedType["right"], ["Cause"])
+  )
+}
+
+/** The names a reporter's destructured parameter takes its `cause` under. */
+const causeProperties = ({
+  parameter,
+  scope
+}: {
+  readonly parameter: Node
+  readonly scope: Node
+}): ReadonlyArray<{ readonly name: string; readonly scope: Node }> =>
+  A.flatMap(nodes(parameter["properties"]), (part) =>
+    isNamed(part["key"], ["cause"]) && isNode(part["value"]) ? A.of({ name: nameOf(part["value"]), scope }) : []
+  )
+
 const causeParameters = (tree: ReadonlyArray<Node>): ReadonlyArray<{ readonly name: string; readonly scope: Node }> =>
   A.flatMap(tree, (node) => {
     const causeCallback = callOf({ node, receiver: "Effect", methods: ["catchCause", "tapCause", "onError"] })
@@ -71,22 +94,11 @@ const causeParameters = (tree: ReadonlyArray<Node>): ReadonlyArray<{ readonly na
     const scopes = causeCallback || reporter ? nodes(node["arguments"]) : A.of(node)
     return A.flatMap(scopes, (scope) =>
       A.flatMap(nodes(scope["params"]), (parameter) => {
-        const annotation = parameter["typeAnnotation"]
-        const reference = isNode(annotation) ? annotation["typeAnnotation"] : undefined
-        const namedType = isNode(reference) ? reference["typeName"] : undefined
-        const typedCause =
-          isNode(namedType) &&
-          namedType.type === "TSQualifiedName" &&
-          isNamed(namedType["left"], ["Cause"]) &&
-          isNamed(namedType["right"], ["Cause"])
+        const typedCause = isTypedCause(parameter)
         if (typeIs(parameter, ["Identifier"]) && (causeCallback || typedCause)) {
           return A.of({ name: nameOf(parameter), scope })
         }
-        if (parameter.type === "ObjectPattern" && reporter) {
-          return A.flatMap(nodes(parameter["properties"]), (part) =>
-            isNamed(part["key"], ["cause"]) && isNode(part["value"]) ? A.of({ name: nameOf(part["value"]), scope }) : []
-          )
-        }
+        if (parameter.type === "ObjectPattern" && reporter) return causeProperties({ parameter, scope })
         return []
       })
     )
@@ -102,32 +114,61 @@ const propertyName = (node: Node): string => {
 
 const declaredError =
   (tree: ReadonlyArray<Node>) =>
-  (value: Node): boolean => {
-    const callee = bare(value["callee"])
-    if (value.type !== "CallExpression" || !isNode(callee) || !isNamed(callee["property"], ["make"])) return false
-    const receiver = callee["object"]
-    const fields = A.head(nodes(value["arguments"]))
-    if (!isNode(receiver) || O.isNone(fields) || fields.value.type !== "ObjectExpression") return false
-    return (
-      A.every(
-        nodes(fields.value["properties"]),
-        (property) =>
-          typeIs(property, ["Property"]) &&
-          Str.isNonEmpty(propertyName(property)) &&
-          !A.contains(unsafeErrorFields, propertyName(property))
-      ) &&
-      A.some(
-        tree,
-        (node) =>
-          node.type === "ClassDeclaration" &&
-          isNamed(node["id"], [nameOf(receiver)]) &&
-          isNode(node["superClass"]) &&
-          A.some(nodesOf(node["superClass"]), (part) =>
-            memberOf({ value: part, receiver: "S", methods: ["TaggedError", "TaggedErrorClass"] })
-          )
-      )
+  (value: Node): boolean =>
+    O.exists(
+      madeWithFields(value),
+      ({ receiver, fields }) => safeFields(fields) && declaresTaggedError({ tree, receiver })
     )
-  }
+
+/** A `X.make({ … })` call: the receiver it is made on and its record of fields. */
+const madeWithFields = (value: Node): O.Option<{ readonly receiver: Node; readonly fields: Node }> => {
+  const callee = bare(value["callee"])
+  if (value.type !== "CallExpression" || !isNode(callee) || !isNamed(callee["property"], ["make"])) return O.none()
+  const receiver = callee["object"]
+  const fields = A.head(nodes(value["arguments"]))
+  if (!isNode(receiver) || O.isNone(fields) || fields.value.type !== "ObjectExpression") return O.none()
+  return O.some({ receiver, fields: fields.value })
+}
+
+/** Whether every field of a record is a plain property, named, and none of the fields an error must not carry. */
+const safeFields = (fields: Node): boolean =>
+  A.every(
+    nodes(fields["properties"]),
+    (property) =>
+      typeIs(property, ["Property"]) &&
+      Str.isNonEmpty(propertyName(property)) &&
+      !A.contains(unsafeErrorFields, propertyName(property))
+  )
+
+/** Whether the file declares the receiver as a class of `S.TaggedError` or `S.TaggedErrorClass`. */
+const declaresTaggedError = ({
+  tree,
+  receiver
+}: {
+  readonly tree: ReadonlyArray<Node>
+  readonly receiver: Node
+}): boolean =>
+  A.some(
+    tree,
+    (node) =>
+      node.type === "ClassDeclaration" &&
+      isNamed(node["id"], [nameOf(receiver)]) &&
+      isNode(node["superClass"]) &&
+      A.some(nodesOf(node["superClass"]), (part) =>
+        memberOf({ value: part, receiver: "S", methods: ["TaggedError", "TaggedErrorClass"] })
+      )
+  )
+
+/** A template or a string literal. */
+const isText = (value: unknown): boolean =>
+  isNode(value) && (value.type === "TemplateLiteral" || O.isSome(stringValueOf(value)))
+
+/** Whether a name is typed `string`. */
+const stringTyped = (node: Node): boolean => {
+  const annotation = node["typeAnnotation"]
+  const type = isNode(annotation) ? annotation["typeAnnotation"] : undefined
+  return isNode(type) && typeIs(type, ["TSStringKeyword"])
+}
 
 /** A string literal or template, or a named message with a string declaration in this file. */
 const textMessage = ({ tree, argument }: { readonly tree: ReadonlyArray<Node>; readonly argument: Node }): boolean => {
@@ -138,14 +179,9 @@ const textMessage = ({ tree, argument }: { readonly tree: ReadonlyArray<Node>; r
   const name = nameOf(message)
   return A.some(tree, (node) => {
     if (node.start >= message.start) return false
-    if (node.type === "VariableDeclarator" && isNamed(node["id"], [name])) {
-      const initializer = bare(node["init"])
-      return isNode(initializer) && (initializer.type === "TemplateLiteral" || O.isSome(stringValueOf(initializer)))
-    }
+    if (node.type === "VariableDeclarator" && isNamed(node["id"], [name])) return isText(bare(node["init"]))
     if (!isNamed(node, [name])) return false
-    const annotation = node["typeAnnotation"]
-    const type = isNode(annotation) ? annotation["typeAnnotation"] : undefined
-    return isNode(type) && typeIs(type, ["TSStringKeyword"])
+    return stringTyped(node)
   })
 }
 
@@ -167,6 +203,54 @@ const payloadOffsets = (tree: ReadonlyArray<Node>): ReadonlyArray<number> => {
   })
 }
 
+/** The span rules' own annotation, which keeps only the attributes that are log keys. */
+const filtersSpanKeys = ({
+  read,
+  args,
+  first
+}: {
+  readonly read: ListedSource
+  readonly args: ReadonlyArray<Node>
+  readonly first: Node
+}): boolean =>
+  read.file === "packages/foundation/primitive/observability/src/Span.rules.ts" &&
+  args.length === 1 &&
+  Str.slice(first.start, first.end)(read.source) === "R.filter(attributes, (_value, key) => LogKey.is(key))"
+
+/** Where an annotation names a key that is not a log key: by its key and value, or each key of its record. */
+const annotationKeyOffsets = ({
+  node,
+  args,
+  first
+}: {
+  readonly node: Node
+  readonly args: ReadonlyArray<Node>
+  readonly first: Node
+}): ReadonlyArray<number> => {
+  if (args.length === 3) {
+    return A.get(args, 1).pipe(O.flatMap(stringValueOf), O.exists(LogKey.is)) ? [] : [node.start]
+  }
+  if (args.length === 2 && O.isSome(stringValueOf(first))) {
+    return O.exists(stringValueOf(first), LogKey.is) ? [] : [node.start]
+  }
+  return recordKeyOffsets({ node, args })
+}
+
+/** Where an annotation's record names a key that is not a log key, or it has no record to read. */
+const recordKeyOffsets = ({
+  node,
+  args
+}: {
+  readonly node: Node
+  readonly args: ReadonlyArray<Node>
+}): ReadonlyArray<number> => {
+  const record = A.last(args)
+  if (args.length > 2 || O.isNone(record) || record.value.type !== "ObjectExpression") return [node.start]
+  return A.flatMap(nodes(record.value["properties"]), (property) =>
+    typeIs(property, ["Property"]) && LogKey.is(propertyName(property)) ? [] : [property.start]
+  )
+}
+
 const keyOffsets = ({
   tree,
   read
@@ -179,24 +263,8 @@ const keyOffsets = ({
     const args = nodes(node["arguments"])
     const first = A.head(args)
     if (O.isNone(first)) return [node.start]
-    if (
-      read.file === "packages/foundation/primitive/observability/src/Span.rules.ts" &&
-      args.length === 1 &&
-      Str.slice(first.value.start, first.value.end)(read.source) ===
-        "R.filter(attributes, (_value, key) => isLogKey(key))"
-    )
-      return []
-    if (args.length === 3) {
-      return A.get(args, 1).pipe(O.flatMap(stringValueOf), O.exists(isLogKey)) ? [] : [node.start]
-    }
-    if (args.length === 2 && O.isSome(stringValueOf(first.value))) {
-      return O.exists(stringValueOf(first.value), isLogKey) ? [] : [node.start]
-    }
-    const record = A.last(args)
-    if (args.length > 2 || O.isNone(record) || record.value.type !== "ObjectExpression") return [node.start]
-    return A.flatMap(nodes(record.value["properties"]), (property) =>
-      typeIs(property, ["Property"]) && isLogKey(propertyName(property)) ? [] : [property.start]
-    )
+    if (filtersSpanKeys({ read, args, first: first.value })) return []
+    return annotationKeyOffsets({ node, args, first: first.value })
   })
 
 const explicitOpenings: Readonly<Record<string, string>> = {
@@ -246,6 +314,12 @@ const openingOffsets = ({
   })
 }
 
+/** Reformatting a form issue preserves whether its input was already present. */
+const keepsIssueInput = ({ read, value }: { readonly read: ListedSource; readonly value: unknown }): boolean =>
+  read.file === "packages/foundation/ui-system/form/src/Form.runtime.ts" &&
+  isNode(value) &&
+  Str.slice(value.start, value.end)(read.source) === "SchemaIssue.hasInput(issue)"
+
 const reportInputOffsets = ({
   tree,
   read
@@ -256,13 +330,7 @@ const reportInputOffsets = ({
   A.flatMap(tree, (node) => {
     if (!typeIs(node, ["Property"]) || propertyName(node) !== "reportInput") return []
     const value = node["value"]
-    // Reformatting a form issue preserves whether its input was already present.
-    if (
-      read.file === "packages/foundation/ui-system/form/src/Form.runtime.ts" &&
-      isNode(value) &&
-      Str.slice(value.start, value.end)(read.source) === "SchemaIssue.hasInput(issue)"
-    )
-      return []
+    if (keepsIssueInput({ read, value })) return []
     return isNode(value) && value["value"] === false ? [] : [node.start]
   })
 

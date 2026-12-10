@@ -10,11 +10,11 @@ import * as Command from "effect/cli/Command"
 
 import { example } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { patchesBuild, patchesBuildSentence } from "./PatchesBuild.task.ts"
-import { patchesCarry, patchesCarrySentence } from "./PatchesCarry.task.ts"
-import { patchesCheck, patchesCheckSentence } from "./PatchesCheck.check.ts"
-import { patchesInstalled, patchesInstalledSentence } from "./PatchesInstalled.check.ts"
-import { patchesProve, patchesProveSentence } from "./PatchesProve.task.ts"
+import { PatchesBuildFinding, patchesBuild } from "./PatchesBuild.task.ts"
+import { PatchesCarryFinding, patchesCarry } from "./PatchesCarry.task.ts"
+import { PatchesCheckFinding, patchesCheck } from "./PatchesCheck.check.ts"
+import { PatchesInstalledFinding, patchesInstalled } from "./PatchesInstalled.check.ts"
+import { PatchesProveFinding, patchesProve } from "./PatchesProve.task.ts"
 
 /**
  * `patches check`: every patch has its header and test, is for what is installed, applies, and is installed.
@@ -22,7 +22,7 @@ import { patchesProve, patchesProveSentence } from "./PatchesProve.task.ts"
  * @category programs
  */
 export const patchesCheckCommand = Command.make("check", {}, () =>
-  Effect.flatMap(patchesCheck(), emit(patchesCheckSentence))
+  Effect.flatMap(patchesCheck(), emit(PatchesCheckFinding.patchesCheckSentence))
 ).pipe(
   Command.withShortDescription(
     "Every patch has its header and its test, is for what bun.lock holds, applies, and is what is installed"
@@ -41,7 +41,7 @@ export const patchesCheckCommand = Command.make("check", {}, () =>
  * @category programs
  */
 export const patchesBuildCommand = Command.make("build", {}, () =>
-  Effect.flatMap(patchesBuild(), emit(patchesBuildSentence))
+  Effect.flatMap(patchesBuild(), emit(PatchesBuildFinding.patchesBuildSentence))
 ).pipe(
   Command.withDescription("Write the file bun reads for each patched package from the package's patches"),
   example({ does: "Writes the file bun reads for each patched package" })
@@ -53,7 +53,7 @@ export const patchesBuildCommand = Command.make("build", {}, () =>
  * @category programs
  */
 export const patchesInstalledCommand = Command.make("installed", {}, () =>
-  Effect.flatMap(patchesInstalled(), emit(patchesInstalledSentence))
+  Effect.flatMap(patchesInstalled(), emit(PatchesInstalledFinding.patchesInstalledSentence))
 ).pipe(
   Command.withShortDescription("What is in node_modules holds what every registered patch writes"),
   Command.withDescription(
@@ -68,7 +68,7 @@ export const patchesInstalledCommand = Command.make("installed", {}, () =>
  * @category programs
  */
 export const patchesProveCommand = Command.make("prove", {}, () =>
-  Effect.flatMap(patchesProve(), emit(patchesProveSentence))
+  Effect.flatMap(patchesProve(), emit(PatchesProveFinding.patchesProveSentence))
 ).pipe(
   Command.withShortDescription(
     "Each patch's test fails when it is run beside the package with that one patch left out and the others applied"
@@ -85,7 +85,7 @@ export const patchesProveCommand = Command.make("prove", {}, () =>
  * @category programs
  */
 export const patchesCarryCommand = Command.make("carry", {}, () =>
-  Effect.flatMap(patchesCarry(), emit(patchesCarrySentence))
+  Effect.flatMap(patchesCarry(), emit(PatchesCarryFinding.patchesCarrySentence))
 ).pipe(
   Command.withDescription(
     "Carry the patches of a kept package to the file it is now redirected to, or stop on one that does not apply"

@@ -118,7 +118,9 @@ export class SearchChange extends S.Opaque<SearchChange, { readonly brand: uniqu
       description: "Search the table: the words are found in any order, ignoring case and accents"
     })
   )
-) {}
+) {
+  static readonly isText = S.is(this.fields.text)
+}
 export declare namespace SearchChange {
   /**
    * `SearchChange` on the wire.

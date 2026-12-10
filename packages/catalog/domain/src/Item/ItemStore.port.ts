@@ -113,7 +113,7 @@ export interface ItemStoreShape {
      * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
      *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
      *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
-     *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null
+     *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
      * }))
      *
      * const program = Effect.gen(function* () {
@@ -146,7 +146,7 @@ export interface ItemStoreShape {
      * const edit = await Effect.runPromise(S.decodeEffect(ItemEdit)({
      *   revision: 1, name: "Steel bolt", description: null, category: "Components", uom: "EA",
      *   unitCost: "1.25", quantityOnHand: 8, reorderPoint: null,
-     *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null
+     *   stocking: { kind: "Active" }, lotTracked: false, firstReceivedOn: null, aisleLabel: null
      * }))
      *
      * const program = Effect.gen(function* () {

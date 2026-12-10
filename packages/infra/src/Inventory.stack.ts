@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -33,6 +34,7 @@ import * as Alchemy from "alchemy"
 import * as Output from "alchemy/Output"
 import * as Secrets from "alchemy/Secrets"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import * as O from "@beep/utils/Option"
 
 import ModelWorker, {
@@ -69,7 +71,14 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { authIntegration, trialEmail, trialResend, trialTurnstile } from "./internal/authIntegration.ts"
+import {
+  authIntegration,
+  integrationSiteWorker,
+  integrationSwitchRefusal,
+  integrationSwitches,
+  trialEmail,
+  trialResend
+} from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 import {
@@ -78,6 +87,15 @@ import {
   stagingCloudflareConfigLayer,
   stagingTokenVariable
 } from "./internal/staging.ts"
+
+const DocumentationHostname = Hostname.pipe(
+  S.check(
+    S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
+      expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
+    })
+  ),
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
 
 /**
  * The primary and fallback models for deployed stages. The local Worker configuration uses the same pair.
@@ -95,6 +113,14 @@ const settingFrom =
 
 const signUpFrom = settingFrom(signUpListOf)
 const secretFrom = settingFrom(secretOf)
+
+/** Google and Microsoft client credentials. A stage asks 1Password only when `env/op.env` names them. */
+const providerSecretNames = [
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "MICROSOFT_CLIENT_ID",
+  "MICROSOFT_CLIENT_SECRET"
+] as const
 
 const configuredTestPassword = (stage: string) => {
   const source = givenPasswordSource(stage)
@@ -118,8 +144,8 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
 /**
  * The settings a personal stage's site is given from the app's `.dev.vars` (`localSettingNames`), each as a secret,
  * since some are: the local stack (`InventoryLocal.stack.ts`) reads them, and they are held in memory, never in
- * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` won over
- * `wrangler.jsonc` when Vite ran the Worker alone. A deployed stage never reads them.
+ * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` wins over
+ * `cloudflare.config.ts` when Vite runs the Worker alone. A deployed stage never reads them.
  *
  * @category services
  */
@@ -169,9 +195,30 @@ const trialResources = Effect.gen(function* () {
   const email = inbox && O.isNone(resend) ? yield* Effect.asSome(trialEmail) : O.none()
   const accessOnly = StagePlan.guards.AuthAccess(plan)
   const trial = accessOnly || inbox ? yield* Effect.asSome(authIntegration) : O.none()
-  const widget = O.isSome(resend) ? yield* trialTurnstile : O.none()
-  return { resend, widget, email, accessOnly, trial }
+  // The integration stage on workers.dev turns on its own two switches: the Turnstile test keys and the plugin routes.
+  const switches = O.isSome(resend)
+  return { resend, switches, email, accessOnly, trial }
 })
+
+/**
+ * What the integration stage's own switches add to the site: its pinned Worker name, its bindings and its output.
+ * Every other stage gets nothing.
+ */
+const integrationSite = (switches: boolean) =>
+  switches
+    ? {
+        pinnedName: O.some(integrationSiteWorker),
+        bindings: integrationSwitches,
+        outputs: { authTurnstileSiteKey: integrationSwitches.AUTH_TURNSTILE_SITE_KEY }
+      }
+    : { pinnedName: O.none<string>(), bindings: {}, outputs: {} }
+
+/** Refuse a stage other than the integration stage whose site bindings carry its switches. */
+const refuseSwitches = (input: Parameters<typeof integrationSwitchRefusal>[0]) =>
+  O.match(integrationSwitchRefusal(input), {
+    onNone: () => Effect.void,
+    onSome: (message) => Effect.fail(new Config.ConfigError(new ConfigProvider.SourceError({ message })))
+  })
 
 const workerSignInSecret = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -226,6 +273,24 @@ const workerSettings = Effect.gen(function* () {
 })
 
 /**
+ * Production sends a plain-HTTP request for its address to the same address over HTTPS, path and query kept. The
+ * zone is looked up, never managed. A Page Rule matches the production host alone and is a record of its own: the
+ * zone's redirect phase holds the beep-effect website's rule for www, which a Ruleset would own and overwrite, and
+ * the zone-wide setting would change the zone's other hosts too. Every other stage declares nothing.
+ */
+const httpsRedirect = Effect.gen(function* () {
+  // decision: 2026-12-06-the-https-redirect-is-added-as-code-and-benjamin-approves-the-apply
+  const plan = yield* InfraStage
+  if (!StagePlan.guards.Production(plan)) return
+  const zone = Cloudflare.Zone.Zone.lookup({ name: plan.address.zone })
+  yield* Cloudflare.PageRule.PageRule("HttpsRedirect", {
+    zoneId: zone.zoneId,
+    target: `http://${plan.address.hostname}/*`,
+    actions: [{ id: "always_use_https" }]
+  })
+})
+
+/**
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
  *
@@ -237,7 +302,8 @@ export const inventory = Effect.gen(function* () {
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
-  const { resend, widget, email, accessOnly, trial } = yield* trialResources
+  const { resend, switches, email, accessOnly, trial } = yield* trialResources
+  const integration = integrationSite(switches)
 
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
@@ -331,6 +397,18 @@ export const inventory = Effect.gen(function* () {
   // decision: 2026-11-27-infrastructure-declares-the-shared-database
   // Hosted exports follow the site's stage rule. Local development gives both Workers the developer's collector.
   const { previewBuild, localSettings, localCollector, named, local, site } = yield* workerSettings
+  const googleClientId = yield* textOf("GOOGLE_CLIENT_ID")
+  const googleClientSecret = yield* secretOf("GOOGLE_CLIENT_SECRET")
+  const microsoftClientId = yield* textOf("MICROSOFT_CLIENT_ID")
+  const microsoftClientSecret = yield* secretOf("MICROSOFT_CLIENT_SECRET")
+  const googleEnv = O.match(O.all({ id: googleClientId, secret: googleClientSecret }), {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ GOOGLE_CLIENT_ID: id, GOOGLE_CLIENT_SECRET: secret })
+  })
+  const microsoftEnv = O.match(O.all({ id: microsoftClientId, secret: microsoftClientSecret }), {
+    onNone: () => ({}),
+    onSome: ({ id, secret }) => ({ MICROSOFT_CLIENT_ID: id, MICROSOFT_CLIENT_SECRET: secret })
+  })
   const models = yield* ModelWorker.pipe(
     // The Worker provider also uses this policy to refuse in-place deletion of a Durable Object class.
     Alchemy.RemovalPolicy.protect(staging),
@@ -356,8 +434,10 @@ export const inventory = Effect.gen(function* () {
     )
   )
 
+  // decision: 2026-12-09-pin-the-integration-worker-name
+  const websiteName = O.orElse(integration.pinnedName, () => named("website"))
   const websiteProps = {
-    ...O.match(named("website"), { onNone: () => ({}), onSome: (name) => ({ name }) }),
+    ...O.match(websiteName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
     // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
@@ -391,7 +471,7 @@ export const inventory = Effect.gen(function* () {
       // Standalone Vite development uses in-memory models when the binding is absent.
       MODEL: models,
       // The coarse limit in front of sign-in and the model (the app's `AddressLimit.service.ts`): the same two numbers as
-      // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
+      // `cloudflare.config.ts`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
       BETTER_AUTH_URL: O.match(email, {
@@ -419,11 +499,11 @@ export const inventory = Effect.gen(function* () {
         onNone: () => ({}),
         onSome: ({ from, mailbox, key }) => ({ AUTH_EMAIL_FROM: from, AUTH_RESEND_TO: mailbox, AUTH_RESEND_KEY: key })
       }),
-      ...O.match(widget, {
-        onNone: () => ({}),
-        onSome: (widget) => ({ AUTH_TURNSTILE_SITE_KEY: widget.sitekey, AUTH_TURNSTILE_SECRET: widget.secret })
-      }),
+      // decision: 2026-12-09-integration-stage-test-keys-and-routes
+      ...integration.bindings,
       BETTER_AUTH_SECRET: signInSecret,
+      ...googleEnv,
+      ...microsoftEnv,
       ...modelIds,
       TELEMETRY_TRACE_SAMPLING_RATE: String(headSamplingRate),
       ...O.match(sendsTo, {
@@ -445,12 +525,14 @@ export const inventory = Effect.gen(function* () {
       ...localSettings
     }
   }
+  yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })
   const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
         ...websiteProps,
-        main: path.join(app, "dist/inventory/index.js"),
-        assets: { ...assets, directory: path.join(app, "dist/client") },
+        // What the app's `vite build` wrote: the Cloudflare plugin's build output, the Worker's code and its assets.
+        main: path.join(app, ".cloudflare/output/v1/workers/default/bundle/index.js"),
+        assets: { ...assets, directory: path.join(app, ".cloudflare/output/v1/workers/default/assets") },
         dev: { port: 4174 }
       })
     : Cloudflare.Website.Vite("Website", {
@@ -461,16 +543,12 @@ export const inventory = Effect.gen(function* () {
         assets
       })
 
+  yield* httpsRedirect
+
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
   const docs = yield* docsHost.pipe(
     O.map((hostname) =>
-      S.decodeEffect(
-        Hostname.check(
-          S.makeFilter((name) => Str.endsWith(".beep-effect.com")(name) && name !== "inventory.beep-effect.com", {
-            expected: "DOCS_PUBLIC_HOSTNAME to be an available subdomain of beep-effect.com"
-          })
-        )
-      )(hostname).pipe(
+      DocumentationHostname.decodeEffect(hostname).pipe(
         Effect.flatMap((domain) =>
           Cloudflare.Website.StaticSite("Documentation", {
             cwd: path.resolve(import.meta.dirname, "../../.."),
@@ -492,7 +570,7 @@ export const inventory = Effect.gen(function* () {
     stage: plan.stage,
     url: website.url,
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
-    ...O.getSomesStruct({ authTurnstileSiteKey: O.map(widget, (widget) => widget.sitekey) }),
+    ...integration.outputs,
     ...O.match(trial, {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({
@@ -539,9 +617,7 @@ export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloud
   Layer.provideMerge(
     Alchemy.Stage.pipe(
       Effect.map((stage) =>
-        S.is(AuthIntegrationStageName)(stage) || S.is(AuthAccessPlan.fields.stage)(stage)
-          ? Neon.providers()
-          : Layer.empty
+        AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) ? Neon.providers() : Layer.empty
       ),
       Layer.unwrap
     )
@@ -569,12 +645,13 @@ export default Alchemy.Stack(
             StagePlan.guards.Staging(plan)
               ? [
                   ...secretNamesOf(plan),
+                  ...providerSecretNames,
                   stagingAccountVariable,
                   stagingTokenVariable,
                   previewAccountVariable,
                   productionAccountVariable
                 ]
-              : secretNamesOf(plan)
+              : [...secretNamesOf(plan), ...providerSecretNames]
         })
       )
     ]

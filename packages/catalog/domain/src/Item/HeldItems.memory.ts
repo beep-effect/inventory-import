@@ -12,7 +12,6 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as S from "effect/Schema"
 
 import type { ImportKey } from "../values/ImportKey.id.ts"
 import type { HeldItemsShape } from "./HeldItems.port.ts"
@@ -109,7 +108,7 @@ export const heldIn: {
         copy.importId === key.importId &&
         !copy.restored &&
         O.exists(
-          S.decodeUnknownOption(ItemInstanceId)(copy.item),
+          ItemInstanceId.decodeUnknownOption(copy.item),
           ([organizationId]) => organizationId === key.organizationId
         )
     )

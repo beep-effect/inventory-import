@@ -10,6 +10,7 @@ import * as Layer from "effect/Layer"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import { AuditTrailStoreD1 } from "./AuditTrailStore.adapter.ts"
+import { GroupStoreD1 } from "./GroupStore.adapter.ts"
 import { MemberDirectoryD1 } from "./MemberDirectory.adapter.ts"
 import { PeopleStoreD1 } from "./PeopleStore.adapter.ts"
 import { ReaderPreferencesD1 } from "./ReaderPreferences.adapter.ts"
@@ -20,7 +21,13 @@ import { Sessions } from "./SessionIdentity.adapter.ts"
  *
  * @category layers
  */
-export const AccessAdaptersD1 = Layer.mergeAll(MemberDirectoryD1, PeopleStoreD1, AuditTrailStoreD1, ReaderPreferencesD1)
+export const AccessAdaptersD1 = Layer.mergeAll(
+  MemberDirectoryD1,
+  PeopleStoreD1,
+  GroupStoreD1,
+  AuditTrailStoreD1,
+  ReaderPreferencesD1
+)
 
 /**
  * The session answer over whatever provides the ports: the D1 adapters in the Worker, the in-memory

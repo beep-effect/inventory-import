@@ -12,7 +12,10 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { ColumnMatch } from "@inventory/catalog-contract/Import/values/ColumnMatch.value"
@@ -47,12 +50,13 @@ const renamed: {
   (from: string, to: string): (table: StagedTable) => StagedTable
   (table: StagedTable, from: string, to: string): StagedTable
 } = dual(3, (table: StagedTable, from: string, to: string): StagedTable =>
-  StagedTable.make({
-    ...table,
-    columns: A.map(table.columns, (column) =>
-      column.label === from ? StagedColumn.make({ ...column, label: to }) : column
-    )
-  })
+  StagedTable.make(
+    Struct.assign(table, {
+      columns: A.map(table.columns, (column) =>
+        column.label === from ? StagedColumn.make(Struct.assign(column, { label: to })) : column
+      )
+    })
+  )
 )
 
 const offered = (table: StagedTable) => {
@@ -94,17 +98,19 @@ describe("Suggest fixes is offered", () => {
 
   it("for a column nobody reads beside a field with no column, and not once every field has its column", () => {
     const table = tableOf({ fileName: "ready.csv", lines: ready })
-    const noted = StagedTable.make({
-      ...table,
-      columns: [
-        ...table.columns,
-        StagedColumn.make({ index: table.columns.length, letter: "H", label: "Internal Notes" })
-      ],
-      rows: A.map(table.rows, (row) => ({
-        ...row,
-        cells: [...row.cells, StagedCell.make({ text: "ask purchasing", shown: O.none() })]
-      }))
-    })
+    const noted = StagedTable.make(
+      Struct.assign(table, {
+        columns: [
+          ...table.columns,
+          StagedColumn.make({ index: table.columns.length, letter: "H", label: "Internal Notes" })
+        ],
+        rows: A.map(table.rows, (row) =>
+          Struct.assign(row, {
+            cells: [...row.cells, StagedCell.make({ text: "ask purchasing", shown: O.none() })]
+          })
+        )
+      })
+    )
     const current = review({
       formatters: englishReviewFormatters,
       ...noHistory,
@@ -137,7 +143,7 @@ it("keeps a valid name beside an empty trimmed name and an overlong name", () =>
     decisions: {},
     storedItems: []
   })
-  const answer = S.decodeOption(SuggestAnswer)({
+  const answer = SuggestAnswer.decodeOption({
     names: [
       { rowNumber: 2, name: "Oak crate" },
       { rowNumber: 3, name: "   " },
@@ -191,7 +197,7 @@ it.effect(
       basis: ProposalEvidence.cases.Legacy.make({ text: "Earlier column suggestion" })
     })
     const source = { table, review: current, suggestions: [earlier, pendingColumn] }
-    const answer = yield* S.decodeEffect(SuggestAnswer)({
+    const answer = yield* SuggestAnswer.decodeEffect({
       names: [],
       categories: [
         { rowNumber: 6, category: "components" },
@@ -231,7 +237,7 @@ it.effect(
       ],
       unusedHeadings: [{ heading: "Stock now", filled: 5, examples: ["10", "200", "40"] }]
     }
-    const expected = yield* S.encodeEffect(S.fromJsonString(S.Unknown))(wire)
+    const expected = yield* UnknownValue.FromJson.encodeEffect(wire)
     yield* new TestSchema.Asserts(S.fromJsonString(SuggestDigest)).encoding().succeedEffect(asked, expected)
   })
 )

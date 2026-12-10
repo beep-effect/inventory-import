@@ -5,6 +5,7 @@ import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import type * as SqlError from "effect/sql/SqlError"
@@ -44,19 +45,21 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         confidence: "Medium",
         basis: ProposalEvidence.cases.NameFromDescription.make({ row: 2, description: "Winning name" })
       })
-      const losing = Suggestion.cases.Name.make({
-        ...first,
-        id: SuggestionId.make("30000000-0000-4000-8000-000000000002"),
-        to: "Losing name"
-      })
-      const newRow = Suggestion.cases.Name.make({
-        ...first,
-        id: SuggestionId.make("30000000-0000-4000-8000-000000000003"),
-        rowId: RowId.make("row-3"),
-        rowNumber: 3,
-        to: "New name",
-        confidence: "Low"
-      })
+      const losing = Suggestion.cases.Name.make(
+        Struct.assign(first, {
+          id: SuggestionId.make("30000000-0000-4000-8000-000000000002"),
+          to: "Losing name"
+        })
+      )
+      const newRow = Suggestion.cases.Name.make(
+        Struct.assign(first, {
+          id: SuggestionId.make("30000000-0000-4000-8000-000000000003"),
+          rowId: RowId.make("row-3"),
+          rowNumber: 3,
+          to: "New name",
+          confidence: "Low"
+        } as const)
+      )
       const firstAudit = yield* audit("Asked for suggestions")
       const mixedAudit = yield* audit("Asked for suggestions")
       const written = yield* store.store(StoreSuggestions.make({ draft, suggestions: [first], audit: firstAudit }))
@@ -102,13 +105,14 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         confidence: "Medium",
         basis: ProposalEvidence.cases.Legacy.make({ text: "From the description." })
       })
-      const longModel = Suggestion.cases.Name.make({
-        ...kept,
-        id: SuggestionId.make("30000000-0000-4000-8000-000000000012"),
-        rowId: RowId.make("row-3"),
-        rowNumber: 3,
-        to: "Long model name"
-      })
+      const longModel = Suggestion.cases.Name.make(
+        Struct.assign(kept, {
+          id: SuggestionId.make("30000000-0000-4000-8000-000000000012"),
+          rowId: RowId.make("row-3"),
+          rowNumber: 3,
+          to: "Long model name"
+        })
+      )
       const column = Suggestion.cases.Column.make({
         id: SuggestionId.make("30000000-0000-4000-8000-000000000013"),
         field: "unitCost",
@@ -148,19 +152,21 @@ layer(SuggestionStoreD1.pipe(Layer.provideMerge(stores)))("D1 suggestions", (it)
         confidence: "Medium",
         basis: ProposalEvidence.cases.Legacy.make({ text: "From the description." })
       })
-      const first = Suggestion.cases.Name.make({
-        ...seed,
-        id: SuggestionId.make("30000000-0000-4000-8000-000000000006"),
-        rowId: RowId.make("row-3"),
-        rowNumber: 3
-      })
-      const collision = Suggestion.cases.Category.make({
-        ...seed,
-        kind: "Category",
-        rowId: RowId.make("row-4"),
-        rowNumber: 4,
-        to: "components"
-      })
+      const first = Suggestion.cases.Name.make(
+        Struct.assign(seed, {
+          id: SuggestionId.make("30000000-0000-4000-8000-000000000006"),
+          rowId: RowId.make("row-3"),
+          rowNumber: 3
+        })
+      )
+      const collision = Suggestion.cases.Category.make(
+        Struct.assign(seed, {
+          kind: "Category",
+          rowId: RowId.make("row-4"),
+          rowNumber: 4,
+          to: "components"
+        } as const)
+      )
       const seedAudit = yield* audit("Asked for suggestions")
       yield* store.store(StoreSuggestions.make({ draft, suggestions: [seed], audit: seedAudit }))
 

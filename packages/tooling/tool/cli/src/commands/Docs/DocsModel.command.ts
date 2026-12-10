@@ -16,7 +16,7 @@ import * as Flag from "effect/cli/Flag"
 import { examples } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
 import { DocExtractorLive } from "./DocExtract.service.ts"
-import { docsModel, modelSentence } from "./DocModel.task.ts"
+import { ModelFinding, docsModel } from "./DocModel.task.ts"
 
 /**
  * `docs model [--package <folder or name>] [--force]`: the documentation model of every package, or of one, read from
@@ -63,7 +63,7 @@ export const docsModelCommand = Command.make(
           Layer.build,
           Effect.flatMap((extractor) => Effect.provideContext(model, extractor))
         ),
-      Effect.flatMap(emit(modelSentence))
+      Effect.flatMap(emit(ModelFinding.modelSentence))
     )
 ).pipe(
   Command.withShortDescription(

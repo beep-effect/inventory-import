@@ -14,6 +14,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import type * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
@@ -84,14 +85,13 @@ layer(stores)("D1 confirm", (it) => {
       )
       const line = yield* audit("Downloaded")
       const stamp = stampFor(readerTags.english)
-      const evidence = {
-        ...stamp,
+      const evidence = Struct.assign(stamp, {
         importId,
         revision: 0,
         fileName: head.fileName,
         rows: 0,
         csvHash: stamp.catalogHash
-      }
+      })
 
       const issued = yield* imports.recordDownload({ audit: line, fact: ActivityFact.cases.Downloaded.make(evidence) })
       expect(issued).toBe(false)
@@ -140,12 +140,13 @@ layer(stores)("D1 confirm", (it) => {
       })
 
       const draft = yield* startDraft
-      const item = ItemFields.make({
-        ...existing,
-        sku: "MIX-0002",
-        name: "Mount",
-        stocking: discontinued(DateTime.makeUnsafe("2025-02-26"))
-      })
+      const item = ItemFields.make(
+        Struct.assign(existing, {
+          sku: "MIX-0002",
+          name: "Mount",
+          stocking: discontinued(DateTime.makeUnsafe("2025-02-26"))
+        })
+      )
       const newItem = ItemId.make("40000000-0000-4000-8000-000000000002")
       const typed = Change.cases.Typed.make({ field: "name", from: "Old mount", to: item.name })
       const applied = Change.cases.AppliedByRule.make({
@@ -316,7 +317,7 @@ layer(stores)("D1 confirm", (it) => {
       )
       expect(outcome).toEqual(TookBack.cases.TookBack.make({}))
       const after = yield* imports.changes(organizationId)
-      expect(after).toEqual(A.map(before, (row) => ({ ...row, takenBack: true })))
+      expect(after).toEqual(A.map(before, (row) => Struct.assign(row, { takenBack: true })))
 
       yield* sql`UPDATE importBatch SET confirmedAt = '0000-invalid-legacy-timestamp'
         WHERE organizationId = ${organizationId} AND importId = ${oldDraft}`
@@ -337,7 +338,7 @@ layer(stores)("D1 confirm", (it) => {
     > {
       const imports = yield* ImportStore
       const org = editor.organizationId
-      const item = ItemFields.make({ ...existing, sku: "CNF-0001" })
+      const item = ItemFields.make(Struct.assign(existing, { sku: "CNF-0001" }))
       const originalId = ItemId.make("40000000-0000-4000-8000-000000000003")
       const source = yield* startDraft
       yield* confirm({
@@ -355,7 +356,7 @@ layer(stores)("D1 confirm", (it) => {
         ]
       })
       const draft = yield* startDraft
-      const incoming = ItemFields.make({ ...item, name: "Incoming bracket", quantityOnHand: 99 })
+      const incoming = ItemFields.make(Struct.assign(item, { name: "Incoming bracket", quantityOnHand: 99 }))
       const change = PlannedChange.make({
         change: Change.cases.Typed.make({ field: "name", from: "Bracket draft", to: incoming.name }),
         decidedByName: O.some(editor.name)
@@ -418,7 +419,7 @@ layer(stores)("D1 confirm", (it) => {
       const imports = yield* ImportStore
       const items = yield* ItemStore
       const org = editor.organizationId
-      const original = ItemFields.make({ ...existing, sku: "KPT-0001" })
+      const original = ItemFields.make(Struct.assign(existing, { sku: "KPT-0001" }))
       const originalId = ItemId.make("40000000-0000-4000-8000-000000000005")
       const source = yield* startDraft
       yield* confirm({
@@ -461,9 +462,9 @@ layer(stores)("D1 confirm", (it) => {
           })
         ]
       }))
-      const replacement = ItemFields.make({ ...original, name: "Replacement bracket" })
-      const kept = ItemFields.make({ ...original, sku: "KPT-0002", name: "New bracket" })
-      const removed = ItemFields.make({ ...original, sku: "KPT-0003", name: "Untouched bracket" })
+      const replacement = ItemFields.make(Struct.assign(original, { name: "Replacement bracket" }))
+      const kept = ItemFields.make(Struct.assign(original, { sku: "KPT-0002", name: "New bracket" }))
+      const removed = ItemFields.make(Struct.assign(original, { sku: "KPT-0003", name: "Untouched bracket" }))
       const keptId = ItemId.make("40000000-0000-4000-8000-000000000006")
       const removedId = ItemId.make("40000000-0000-4000-8000-000000000007")
       const batch = yield* confirm({
@@ -481,7 +482,11 @@ layer(stores)("D1 confirm", (it) => {
         Effect.fnUntraced(function* (id: ItemId): Effect.fn.Return<void, StorageUnavailable> {
           const found = A.findFirst(stored, (row) => row.id === id)
           assertTrue(O.isSome(found), "the edit target must exist")
-          const edited = yield* items.edit(id, editor, ItemEdit.make({ ...found.value, name: "Edited bracket" }))
+          const edited = yield* items.edit(
+            id,
+            editor,
+            ItemEdit.make(Struct.assign(found.value, { name: "Edited bracket" }))
+          )
           expect(EditOutcome.guards.Edited(edited)).toBe(true)
         }),
         { concurrency: 1, discard: true }

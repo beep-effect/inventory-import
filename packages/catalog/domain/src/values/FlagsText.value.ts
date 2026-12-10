@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 
 import { $I } from "../internal/identity.ts"
@@ -25,7 +27,14 @@ export const FlagsText = S.String.pipe(
   S.decodeTo(S.fromJsonString(RowDecision)),
   $I.annotate("FlagsText", {
     description: "A row's decision as flags text"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    encodeEffect: S.encodeEffect(schema),
+    encodeOption: S.encodeOption(schema),
+    equivalence: S.toEquivalence(schema)
+  }))
 )
 
 export type FlagsText = typeof FlagsText.Type

@@ -9,7 +9,6 @@ import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Frontmatter } from "../../Text.schema.ts"
@@ -22,21 +21,15 @@ import { Decision, DecisionFile, DecisionFileName, LogName } from "./Decisions.s
  */
 export const logNames: ReadonlyArray<string> = LogName.literals
 
-/** What a log's entries become: the folder beside it they go to, and the type each file is given. */
-const logEntries: (name: LogName) => { readonly folder: string; readonly type: string } = LogName.match({
-  "DECISIONS.md": () => ({ folder: "decisions", type: "Decision" }),
-  "VERDICTS.md": () => ({ folder: "verdicts", type: "Verdict" })
-})
-
 /**
  * What the entries of a log become, a decisions log's for a file of any other name.
  *
- * @category getters
+ * @category converting
  */
 export const logEntriesOf = (log: string): { readonly folder: string; readonly type: string } =>
-  O.match(S.decodeUnknownOption(LogName)(baseName(log)), {
-    onNone: () => logEntries("DECISIONS.md"),
-    onSome: logEntries
+  O.match(LogName.decodeUnknownOption(baseName(log)), {
+    onNone: () => LogName.logEntries("DECISIONS.md"),
+    onSome: LogName.logEntries
   })
 
 /**
@@ -78,14 +71,14 @@ export const isLog = (file: string): boolean => A.contains(logNames, baseName(fi
  *
  * @category predicates
  */
-export const isDecisionFile = (file: string): boolean => S.is(DecisionFile)(file)
+export const isDecisionFile = (file: string): boolean => DecisionFile.is(file)
 
 /**
  * Whether a decision file is named `<date>-<slug>.md`.
  *
  * @category predicates
  */
-export const isNamed = (file: string): boolean => S.is(DecisionFileName)(baseName(file))
+export const isNamed = (file: string): boolean => DecisionFileName.is(baseName(file))
 
 /**
  * The folder a log's entries go to: `decisions` beside `DECISIONS.md`, `verdicts` beside `VERDICTS.md`.
@@ -104,7 +97,7 @@ export const folderFor = (log: string): string => {
  * @category getters
  */
 export const field: (name: string) => (text: string) => O.Option<string> = (name) => (text) =>
-  O.flatMap(S.decodeOption(Frontmatter)(text), R.get(name))
+  O.flatMap(Frontmatter.decodeOption(text), R.get(name))
 
 /**
  * A decision file's frontmatter, decoded as a `Decision`; none when a field is missing or its state is no state.
@@ -118,7 +111,7 @@ export const decisionOf = (input: { readonly file: string; readonly text: string
       date: field("date")(input.text),
       state: field("state")(input.text)
     }),
-    (said) => S.decodeUnknownOption(Decision)({ file: input.file, ...said })
+    (said) => Decision.decodeUnknownOption({ file: input.file, ...said })
   )
 
 /**

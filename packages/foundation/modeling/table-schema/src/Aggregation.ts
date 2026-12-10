@@ -948,7 +948,7 @@ export declare namespace PropertyMetricKey {
  *   Property: ({ property, metric }) => `${metric} of ${property}`,
  * })
  * const key = PropertyMetricKey.make({ property: PropertyApiName.make("salary"), metric: "Avg" })
- * describe(key) // => "avg of salary"
+ * describe(key) // => "Avg of salary"
  * ```
  *
  * @category models

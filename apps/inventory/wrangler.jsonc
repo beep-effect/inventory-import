@@ -1,19 +1,15 @@
+// What `wrangler d1` reads to apply migrations to the local database (`bun run db migrate`). The Worker itself, its
+// bindings and its settings are cloudflare.config.ts; a deployed stage is the stack's (packages/infra).
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   "name": "inventory",
-  "main": "src/server/worker.main.ts",
+  // Kept in step with cloudflare.config.ts by `bun run beep version-sync`.
   "compatibility_date": "2026-11-01",
-  "compatibility_flags": ["nodejs_compat", "enable_request_signal"],
-  // The Worker answers /api/*. Everything else is the built React app.
-  "assets": {
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "inventory",
-      // Local dev and the tests ignore this id. A deployed database is the stack's (packages/infra), not this file's.
+      // The same database cloudflare.config.ts binds. Local dev and the tests ignore this id.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations",
       // One folder a migration, drizzle-kit's layout: <14 digits>_<name>/migration.sql. wrangler's ledger names each by
@@ -21,18 +17,5 @@
       // its old flat name, so a checkout from before the folders finds each applied too (cli/src/commands/Db).
       "migrations_pattern": "migrations/*/migration.sql"
     }
-  ],
-  // The coarse limit in front of sign-in and the model (src/server/AddressLimit.service.ts): 30 in 60 seconds for each key.
-  // Local development reads this; a deployed stage's binding is the stack's, with the same numbers.
-  "ratelimits": [{ "name": "ABUSE_LIMIT", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
-  // Settings that are not secret, reviewed like code. Every one is read through effect/Config (src/server/Settings.config.ts);
-  // `.dev.vars` can override any of them locally. Valid values for each are in .dev.vars.example.
-  "vars": {
-    // A small, fast model on OpenRouter.
-    "AI_MODEL": "anthropic/claude-haiku-5.5",
-    // What OpenRouter tries, in order, when AI_MODEL fails (its `models` list): another vendor, so one outage does not
-    // take both. Comma-separated vendor/model ids.
-    "AI_FALLBACK_MODELS": "google/gemini-3.8-flash"
-  },
-  "observability": { "enabled": true, "redact_query_string": true }
+  ]
 }

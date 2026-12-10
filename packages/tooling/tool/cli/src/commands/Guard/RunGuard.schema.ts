@@ -75,7 +75,9 @@ export class GuardOrder extends S.Opaque<GuardOrder, { readonly brand: unique sy
       description: "What a guard is told: whose death to watch for, which child to end, and how"
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(GuardOrder)
+}
 
 export declare namespace GuardOrder {
   /**

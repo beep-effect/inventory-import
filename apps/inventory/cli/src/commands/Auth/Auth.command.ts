@@ -11,10 +11,17 @@ import { authSchemaCommand } from "./AuthSchema.command.ts"
 import { authTrialCommand } from "./AuthTrial.command.ts"
 import { authTrialAvailableCommand } from "./AuthTrialAvailable.command.ts"
 import { authTrialChallengeCommand } from "./AuthTrialChallenge.command.ts"
+import { authTrialDirectoryCommand } from "./AuthTrialDirectory.command.ts"
+import { authTrialEmailCodeCommand } from "./AuthTrialEmailCode.command.ts"
 import { authTrialInboxCommand } from "./AuthTrialInbox.command.ts"
+import { authTrialKeysCommand } from "./AuthTrialKeys.command.ts"
+import { authTrialOperatorsCommand } from "./AuthTrialOperators.command.ts"
 import { authTrialOutputsCommand } from "./AuthTrialOutputs.command.ts"
+import { authTrialPasskeyCommand } from "./AuthTrialPasskey.command.ts"
 import { authTrialProvidersCommand } from "./AuthTrialProviders.command.ts"
+import { authTrialReferenceCommand } from "./AuthTrialReference.command.ts"
 import { authTrialRemovedCommand } from "./AuthTrialRemoved.command.ts"
+import { authTrialTokensCommand } from "./AuthTrialTokens.command.ts"
 
 /**
  * The `auth` group.
@@ -29,9 +36,16 @@ export const authCommand = Command.make("auth").pipe(
     authTrialCommand,
     authTrialAvailableCommand,
     authTrialChallengeCommand,
+    authTrialDirectoryCommand,
+    authTrialEmailCodeCommand,
     authTrialInboxCommand,
+    authTrialKeysCommand,
+    authTrialOperatorsCommand,
     authTrialOutputsCommand,
+    authTrialPasskeyCommand,
     authTrialProvidersCommand,
-    authTrialRemovedCommand
+    authTrialReferenceCommand,
+    authTrialRemovedCommand,
+    authTrialTokensCommand
   ])
 )

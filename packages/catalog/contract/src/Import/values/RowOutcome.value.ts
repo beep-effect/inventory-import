@@ -6,13 +6,14 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import type { WordsShape } from "@beep/locale/Words"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
-import { absentAsNone } from "@beep/schema/Wire"
+import { absentAsNone, codecStatics } from "@beep/schema/Wire"
 
 import { maxPart } from "../../Staging/Staged.read.ts"
 import { $I } from "../../internal/identity.ts"
@@ -23,6 +24,7 @@ import { DecidedBy } from "./DecidedBy.value.ts"
 import { OutcomeKind } from "./OutcomeKind.value.ts"
 import { ReviewFailure } from "./ReviewFailure.value.ts"
 import { RowReason } from "./RowReason.value.ts"
+import { UnsettledOutcome } from "./UnsettledOutcome.value.ts"
 
 // What every outcome says of its row: where it is in the file and what it is called.
 const outcomeRow = {
@@ -59,13 +61,27 @@ export const OutcomeReason = S.Union([
   ReviewFailure.cases.ChangedAfterConfirm,
   ReviewFailure.cases.KeptChangedSince,
   S.TaggedStruct("RowReasons", {
-    reasons: S.Array(RowReason).annotateKey({ description: "The ordered reasons from the confirmed review" })
+    reasons: S.Array(RowReason).annotateKey({ description: "The ordered reasons from the confirmed review" }),
+    // Earlier confirms stored no outcome: their reasons decode with none, and their rows cannot be split.
+    unsettled: UnsettledOutcome.pipe(
+      S.annotateKey({
+        description:
+          "What the review said of a row nobody settled: Needs a decision or Cannot import. Left out for a row a " +
+          "person left out, one already there, and every row an import confirmed before the outcome was kept"
+      }),
+      S.OptionFromOptionalKey,
+      S.withConstructorDefault(Effect.succeedNone)
+    )
   })
 ]).pipe(
   $I.annotate("OutcomeReason", {
     description: "The original wording or recorded reasons for a confirmed row outcome."
   }),
-  S.toTaggedUnion("_tag")
+  S.toTaggedUnion("_tag"),
+  withStatics((schema) => ({
+    /** The reason as the outcome rows store it: its JSON text. */
+    FromJson: S.fromJsonString(schema).pipe(withStatics(codecStatics))
+  }))
 )
 export type OutcomeReason = typeof OutcomeReason.Type
 export declare namespace OutcomeReason {
@@ -79,7 +95,11 @@ export declare namespace OutcomeReason {
         ReviewFailure.Encoded,
         { readonly _tag: "AsWritten" | "AlreadyStoredAtWrite" | "ChangedAfterConfirm" | "KeptChangedSince" }
       >
-    | { readonly _tag: "RowReasons"; readonly reasons: ReadonlyArray<RowReason.Encoded> }
+    | {
+        readonly _tag: "RowReasons"
+        readonly reasons: ReadonlyArray<RowReason.Encoded>
+        readonly unsettled?: UnsettledOutcome.Encoded
+      }
 }
 
 /**
@@ -165,6 +185,19 @@ export const RowOutcome = OutcomeKind.mapMembers(() =>
   withStatics((Cases) => {
     type Cases = typeof Cases.Type
     return {
+      Collection: Cases.pipe(
+        S.Array,
+        withStatics(() => ({
+          /** Count the rows with each of the five outcomes. */
+          countOutcomes: (values: ReadonlyArray<Cases>) => ({
+            created: A.countBy(values, Cases.isAnyOf(["Created"])),
+            updated: A.countBy(values, Cases.isAnyOf(["Updated"])),
+            already: A.countBy(values, Cases.isAnyOf(["Already"])),
+            notImported: A.countBy(values, Cases.isAnyOf(["NotImported"])),
+            takenBack: A.countBy(values, Cases.isAnyOf(["TakenBack"]))
+          })
+        }))
+      ),
       outcomeReasonOf: (row: Cases): O.Option<string> =>
         Cases.guards.Already(row) || Cases.guards.NotImported(row) ? O.some(englishOutcomeReason(row.reason)) : O.none()
     }

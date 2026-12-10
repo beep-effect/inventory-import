@@ -10,6 +10,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
@@ -142,7 +143,9 @@ const together: {
   }
   if (Notice.guards.Removed(before) && Notice.guards.Removed(now)) {
     const named = eachOnce([namedIn(before), namedIn(now)])
-    return Notice.cases.Removed.make({ ...now, fileName, ...named, theirs: named.theirs })
+    return Notice.cases.Removed.make(
+      Struct.assign(Struct.assign({ ...now, fileName }, named), { theirs: named.theirs })
+    )
   }
   return now
 })

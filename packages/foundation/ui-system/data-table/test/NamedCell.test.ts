@@ -27,20 +27,12 @@ import { ColumnProblem } from "@inventory/data-table/Resolve.rules"
 import { TableProblem } from "@inventory/data-table/Table.rules"
 import { CellProblem } from "@inventory/data-table/values/CellProblem.value"
 
+import { markup } from "./Checks.fixture.ts"
 import { Cents, CentsType, Money, Sku, catalogKit, testFloor } from "./Table.fixture.ts"
 import { TablePreview } from "./TablePreview.fixture.ts"
 
 // The moment every cell is drawn at.
 const reading = readerSettings(DateTime.makeUnsafe("2024-01-04T10:00:00.000Z"), readerTags.english)
-
-const markup = (drawn: Drawn): string =>
-  Drawn.$match(drawn, {
-    Blank: () => "Blank",
-    Missing: () => "Missing",
-    Mismatch: ({ expected }) => `Mismatch ${expected}`,
-    Refused: ({ reason }) => `Refused ${reason}`,
-    Shown: ({ element }: { readonly element: React.ReactElement }) => ReactDOMServer.renderToStaticMarkup(element)
-  })
 
 // The cells a test kit registers, each returning its value as text so a draw reads plainly.
 const AsCode = (props: CellProps<string>) => `code ${props.value}`

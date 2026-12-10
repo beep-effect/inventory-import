@@ -36,7 +36,8 @@ export const member = sqliteTable(
     name: text("name").notNull(),
     role: text("role").notNull(),
     createdAt: date("createdAt").notNull(),
-    removedAt: text("removedAt")
+    removedAt: text("removedAt"),
+    definedRole: text("definedRole")
   },
   (t) => [
     ...authChecks({ table: "member", columns: t }),

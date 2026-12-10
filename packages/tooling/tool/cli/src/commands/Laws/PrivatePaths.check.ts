@@ -17,11 +17,12 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { readGrepHits } from "../../GitAnswer.schema.ts"
 import { scratchpadFolder } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
@@ -56,6 +57,11 @@ const permitted = (record: string): boolean => {
   if (hit === null) return false
   const [, file, match] = hit
   if (file === undefined || match === undefined || Str.startsWith(file, scratchpadFolder + "/")) return false
+  return permittedMatch({ file, match })
+}
+
+/** Whether a matched line names only a home folder its file may: a fixture's own account, never a Users folder. */
+const permittedMatch = ({ file, match }: { readonly file: string; readonly match: string }): boolean => {
   const account = /(?:^|[^A-Za-z0-9_.-])\/home\/([A-Za-z0-9._-]+)/.exec(match)?.[1]
   if (account !== undefined) return A.contains(fixtureAccounts[file] ?? [], account)
   return !/(?:\/Users\/|[A-Za-z]:[\\/]Users[\\/])/.test(match)
@@ -78,7 +84,23 @@ export const PrivatePathsFinding = S.TaggedUnion({
   $I.annotate("PrivatePathsFinding", {
     description:
       "No private home path in the repository or private folder in the scratchpad, or a refusal and each place one is"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    privatePathsSentence: schema.match({
+      Clean: () =>
+        out("private-paths:check OK  no private home path in the repository or private folder in the scratchpad"),
+      Refused: () =>
+        err(
+          "private-paths:check FAIL  a private home path is named in the repository or a private folder in the scratchpad: write a path from the repository's root, or a placeholder, at:"
+        ),
+      At: ({ place }) => err(place)
+    })
+  }))
 )
 
 export type PrivatePathsFinding = typeof PrivatePathsFinding.Type
@@ -155,21 +177,6 @@ export declare namespace PrivatePathsFinding {
    */
   export type Encoded = Clean.Encoded | Refused.Encoded | At.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const privatePathsSentence: (finding: PrivatePathsFinding) => Line = PrivatePathsFinding.match({
-  Clean: () =>
-    out("private-paths:check OK  no private home path in the repository or private folder in the scratchpad"),
-  Refused: () =>
-    err(
-      "private-paths:check FAIL  a private home path is named in the repository or a private folder in the scratchpad: write a path from the repository's root, or a placeholder, at:"
-    ),
-  At: ({ place }) => err(place)
-})
 
 /**
  * Searches every text file git would commit.

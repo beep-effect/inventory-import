@@ -80,6 +80,8 @@ export class Fix extends S.Opaque<Fix, { readonly brand: unique symbol }>()(
    */
   static readonly weakGuess = (fix: Pick<Fix, "by" | "confidence">): boolean =>
     O.exists(fix.by, FixSource.is.Model) && O.exists(fix.confidence, Confidence.is.Low)
+
+  static readonly equivalence = S.toEquivalence(this)
 }
 export declare namespace Fix {
   /**

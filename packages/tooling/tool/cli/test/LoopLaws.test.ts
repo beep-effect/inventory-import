@@ -23,7 +23,7 @@ import {
 } from "../src/commands/Laws/LoopLaws.check.ts"
 import { foundIn } from "../src/commands/Laws/internal/budget.ts"
 import type { ListedSpec } from "../src/commands/Laws/internal/listed.ts"
-import { listedLaw, listedSentence, readListed } from "../src/commands/Laws/internal/listed.ts"
+import { listedLaw, listedSentence, readListed, readsFileOf } from "../src/commands/Laws/internal/listed.ts"
 import { inTree, json, ledgerOf, onMain, printed } from "./support/tree.ts"
 
 /** The lines of `source`, read as the file `file`, that `spec`'s law refuses. */
@@ -100,11 +100,30 @@ describe("the package quality loop's four laws", () => {
 
   it("option-identity refuses O.match whose onSome gives its value back, only where the defaults law does not read", () => {
     expect(lines(matches, optionIdentitySpec, "packages/tooling/x/src/a.ts")).toEqual([1, 2, 3, 7])
-    expect(lines(matches, optionIdentitySpec, "packages/foundation/ui-system/ui/src/components/a.tsx")).toEqual([
-      1, 2, 3, 7
-    ])
     expect(lines(matches, optionIdentitySpec, "packages/x/src/a.ts")).toEqual([])
   })
+
+  it("option-identity reads none of the kit's vendored components or hooks", () => {
+    const components = "packages/foundation/ui-system/ui/src/components/a.tsx"
+    const hooks = "packages/foundation/ui-system/ui/src/hooks/a.ts"
+    expect(readsFileOf(optionIdentitySpec, { file: components, hashedKit: [] })).toBe(false)
+    expect(readsFileOf(optionIdentitySpec, { file: hooks, hashedKit: [] })).toBe(false)
+    expect(readsFileOf(optionIdentitySpec, { file: "packages/foundation/ui-system/ui/src/a.ts", hashedKit: [] })).toBe(
+      true
+    )
+  })
+
+  it.effect(
+    "passes a vendored component that holds an identity O.match, which its run does not read",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const spec = { ...optionIdentitySpec, ledger: O.some("packages/tooling/x/ledgers/option-identity.json") }
+      const found = yield* inTree(
+        { "packages/foundation/ui-system/ui/src/components/a.tsx": matches },
+        inRepository(listedLaw(spec), spec)
+      )
+      expect(found).toEqual([expect.stringContaining("out: option-identity:check OK")])
+    })
+  )
 
   it("literal-aliases refuses a type alias that is a union of string literals, outside a declared namespace", () => {
     expect(lines(aliases, literalAliasesSpec, "packages/x/src/a.ts")).toEqual([1, 2, 8])

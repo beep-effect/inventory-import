@@ -141,7 +141,8 @@ describe("today's frame, carried", () => {
       scrollPaddingInlineStart: "200px",
       scrollPaddingInlineEnd: "88px"
     })
-    expect(html).toContain("scroll-padding-inline-start:200px;scroll-padding-inline-end:0px")
+    expect(html).toContain("--held-start:200px;--held-end:0px")
+    expect(html).toContain("scroll-ps-(--held-start) scroll-pe-(--held-end)")
   })
 
   it("says why there are no rows across every column", () => {
@@ -330,6 +331,6 @@ describe("a long body", () => {
     // One spacer below, as tall as the rows left out, hidden from a screen reader.
     expect(count(html, 'aria-hidden="true"')).toBe(1)
     expect(html).toContain(`height:${(2_000 - 43) * 37}px`)
-    expect(html).toContain("[overflow-anchor:none]")
+    expect(html).toContain("overflow-anchor-none")
   })
 })

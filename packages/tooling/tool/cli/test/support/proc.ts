@@ -174,45 +174,27 @@ const unknownCwd: ProcessTableShape["cwd"] = Effect.fn("ProcessTable.cwd")(funct
 })
 
 /**
- * A process table held in memory: this process (pid 100) alone, so a sample does no I/O and the test clock alone drives
- * it. Each listing of the table adds one to `listings`, so a test counts the samples taken.
+ * A process table held in memory over the reads a fixture gives: the host's uptime, boot, namespace and mounts are
+ * unknown, no process ignores a hangup, and no process's folder or open files are read.
  */
-export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTable> =>
+const heldTable = (
+  reads: Pick<ProcessTableShape, "stats" | "stat" | "memory" | "commandLine" | "self" | "gone">
+): Layer.Layer<ProcessTable> =>
   Layer.sync(ProcessTable, () => {
-    const pid = 100
-    const own = O.getOrThrow(procStatOf(statLine({ pid, name: "bun", ppid: 1 })))
-    const held = procMemoryOf(statusText({ pid, name: "bun", ppid: 1, memory: { anon: 1, resident: 2, peak: 3 } }))
-    const stats: ProcessTableShape["stats"] = listings.pipe(Ref.update(Num.increment), Effect.as(A.make(own)))
-    const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
-      _pid: number
-    ): Effect.fn.Return<O.Option<ProcStat>> {
-      return yield* Effect.succeedSome(own)
-    })
-    const memory: ProcessTableShape["memory"] = Effect.fn("ProcessTable.memory")(function* (
-      _pid: number
-    ): Effect.fn.Return<O.Option<ProcMemory>> {
-      return yield* Effect.succeedSome(held)
-    })
-    const commandLine: ProcessTableShape["commandLine"] = Effect.fn("ProcessTable.commandLine")(function* (
-      _pid: number
-    ): Effect.fn.Return<O.Option<string>> {
-      return yield* Effect.succeedNone
-    })
-    const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
-    const host: ProcessTableShape["host"] = Effect.succeedNone
-    const self: ProcessTableShape["self"] = Effect.succeed(own)
-    // Nothing of the host is read: no boot, no namespace, no mounts, and no pid ever proved gone.
-    const boot: ProcessTableShape["boot"] = Effect.succeedNone
-    const pidNamespace: ProcessTableShape["pidNamespace"] = Effect.succeedNone
-    const gone: ProcessTableShape["gone"] = Effect.fn("ProcessTable.gone")(function* (
-      _pid: number
-    ): Effect.fn.Return<boolean> {
-      return yield* Effect.succeed(false)
-    })
-    const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
-    const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
+    const stats: ProcessTableShape["stats"] = reads.stats
+    const stat: ProcessTableShape["stat"] = reads.stat
+    const memory: ProcessTableShape["memory"] = reads.memory
+    const commandLine: ProcessTableShape["commandLine"] = reads.commandLine
+    const self: ProcessTableShape["self"] = reads.self
+    const gone: ProcessTableShape["gone"] = reads.gone
     const cwd: ProcessTableShape["cwd"] = unknownCwd
     const openPaths: ProcessTableShape["openPaths"] = Effect.succeed(A.empty<string>())
+    const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
+    const host: ProcessTableShape["host"] = Effect.succeedNone
+    const boot: ProcessTableShape["boot"] = Effect.succeedNone
+    const pidNamespace: ProcessTableShape["pidNamespace"] = Effect.succeedNone
+    const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
+    const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
     return ProcessTable.of({
       stats,
       stat,
@@ -230,6 +212,46 @@ export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTab
       hangupIgnored
     })
   })
+
+/**
+ * A process table held in memory: this process (pid 100) alone, so a sample does no I/O and the test clock alone drives
+ * it. Each listing of the table adds one to `listings`, so a test counts the samples taken.
+ */
+export const tableInMemory = (listings: Ref.Ref<number>): Layer.Layer<ProcessTable> =>
+  Layer.unwrap(
+    Effect.sync(() => {
+      const pid = 100
+      const own = O.getOrThrow(procStatOf(statLine({ pid, name: "bun", ppid: 1 })))
+      const held = procMemoryOf(statusText({ pid, name: "bun", ppid: 1, memory: { anon: 1, resident: 2, peak: 3 } }))
+      const stats: ProcessTableShape["stats"] = listings.pipe(Ref.update(Num.increment), Effect.as(A.make(own)))
+      const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
+        _pid: number
+      ): Effect.fn.Return<O.Option<ProcStat>> {
+        return yield* Effect.succeedSome(own)
+      })
+      const memory: ProcessTableShape["memory"] = Effect.fn("ProcessTable.memory")(function* (
+        _pid: number
+      ): Effect.fn.Return<O.Option<ProcMemory>> {
+        return yield* Effect.succeedSome(held)
+      })
+      const commandLine: ProcessTableShape["commandLine"] = Effect.fn("ProcessTable.commandLine")(function* (
+        _pid: number
+      ): Effect.fn.Return<O.Option<string>> {
+        return yield* Effect.succeedNone
+      })
+      // Nothing of the host is read: no boot, no namespace, no mounts, and no pid ever proved gone.
+      return heldTable({
+        stats,
+        stat,
+        memory,
+        commandLine,
+        self: Effect.succeed(own),
+        gone: Effect.fn("ProcessTable.gone")(function* (_pid: number): Effect.fn.Return<boolean> {
+          return yield* Effect.succeed(false)
+        })
+      })
+    })
+  )
 
 /** The stat of each fixture process, as the kernel's line reads. */
 const statsOf = (processes: ReadonlyArray<FixtureProcess>): ReadonlyArray<ProcStat> =>
@@ -252,80 +274,62 @@ export const tableOver = (input: {
   readonly listed?: Ref.Ref<boolean>
   readonly hidden?: ReadonlyArray<number>
 }): Layer.Layer<ProcessTable> =>
-  Layer.sync(ProcessTable, () => {
-    const direct = input.direct ?? input.processes
-    const listed = input.listed ?? Ref.makeUnsafe(true)
-    const hidden = input.hidden ?? []
-    const shown = (rows: ReadonlyArray<FixtureProcess>) => A.filter(rows, (row) => !A.contains(hidden, row.pid))
-    const now = direct.pipe(
-      Ref.get,
-      Effect.map((rows) => statsOf(shown(rows)))
-    )
-    const stats: ProcessTableShape["stats"] = listed.pipe(
-      Ref.get,
-      Effect.flatMap((readable) =>
-        readable
-          ? input.processes.pipe(
-              Ref.get,
-              Effect.map((rows) => statsOf(shown(rows)))
-            )
-          : Effect.fail(ProcUnreadable.make({ reason: "/proc could not be listed" }))
+  Layer.unwrap(
+    Effect.sync(() => {
+      const direct = input.direct ?? input.processes
+      const listed = input.listed ?? Ref.makeUnsafe(true)
+      const hidden = input.hidden ?? []
+      const shown = (rows: ReadonlyArray<FixtureProcess>) => A.filter(rows, (row) => !A.contains(hidden, row.pid))
+      const now = direct.pipe(
+        Ref.get,
+        Effect.map((rows) => statsOf(shown(rows)))
       )
-    )
-    const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
-      pid: number
-    ): Effect.fn.Return<O.Option<ProcStat>> {
-      const rows = yield* now
-      return A.findFirst(rows, (row) => row.pid === pid)
-    })
-    const memory: ProcessTableShape["memory"] = Effect.fn("ProcessTable.memory")(function* (
-      _pid: number
-    ): Effect.fn.Return<O.Option<ProcMemory>> {
-      return yield* Effect.succeedNone
-    })
-    const commandLine: ProcessTableShape["commandLine"] = Effect.fn("ProcessTable.commandLine")(function* (
-      pid: number
-    ): Effect.fn.Return<O.Option<string>> {
-      const rows = yield* Ref.get(direct)
-      return O.map(
-        A.findFirst(shown(rows), (row) => row.pid === pid),
-        cmdlineOf
+      const stats: ProcessTableShape["stats"] = listed.pipe(
+        Ref.get,
+        Effect.flatMap((readable) =>
+          readable
+            ? input.processes.pipe(
+                Ref.get,
+                Effect.map((rows) => statsOf(shown(rows)))
+              )
+            : Effect.fail(ProcUnreadable.make({ reason: "/proc could not be listed" }))
+        )
       )
+      const stat: ProcessTableShape["stat"] = Effect.fn("ProcessTable.stat")(function* (
+        pid: number
+      ): Effect.fn.Return<O.Option<ProcStat>> {
+        const rows = yield* now
+        return A.findFirst(rows, (row) => row.pid === pid)
+      })
+      const memory: ProcessTableShape["memory"] = Effect.fn("ProcessTable.memory")(function* (
+        _pid: number
+      ): Effect.fn.Return<O.Option<ProcMemory>> {
+        return yield* Effect.succeedNone
+      })
+      const commandLine: ProcessTableShape["commandLine"] = Effect.fn("ProcessTable.commandLine")(function* (
+        pid: number
+      ): Effect.fn.Return<O.Option<string>> {
+        const rows = yield* Ref.get(direct)
+        return O.map(
+          A.findFirst(shown(rows), (row) => row.pid === pid),
+          cmdlineOf
+        )
+      })
+      return heldTable({
+        stats,
+        stat,
+        memory,
+        commandLine,
+        self: Effect.flatMap(stat(input.self), (own) =>
+          Effect.fromOption(own, () => ProcUnreadable.make({ reason: `${input.self}/stat could not be read` }))
+        ),
+        gone: Effect.fn("ProcessTable.gone")(function* (pid: number): Effect.fn.Return<boolean> {
+          const rows = yield* Ref.get(direct)
+          return !A.contains(hidden, pid) && !A.some(rows, (row) => row.pid === pid)
+        })
+      })
     })
-    const uptime: ProcessTableShape["uptime"] = Effect.succeedNone
-    const host: ProcessTableShape["host"] = Effect.succeedNone
-    const self: ProcessTableShape["self"] = Effect.flatMap(stat(input.self), (own) =>
-      Effect.fromOption(own, () => ProcUnreadable.make({ reason: `${input.self}/stat could not be read` }))
-    )
-    const boot: ProcessTableShape["boot"] = Effect.succeedNone
-    const pidNamespace: ProcessTableShape["pidNamespace"] = Effect.succeedNone
-    const gone: ProcessTableShape["gone"] = Effect.fn("ProcessTable.gone")(function* (
-      pid: number
-    ): Effect.fn.Return<boolean> {
-      const rows = yield* Ref.get(direct)
-      return !A.contains(hidden, pid) && !A.some(rows, (row) => row.pid === pid)
-    })
-    const mounts: ProcessTableShape["mounts"] = Effect.succeedNone
-    const hangupIgnored: ProcessTableShape["hangupIgnored"] = Effect.succeed(false)
-    const cwd: ProcessTableShape["cwd"] = unknownCwd
-    const openPaths: ProcessTableShape["openPaths"] = Effect.succeed(A.empty<string>())
-    return ProcessTable.of({
-      stats,
-      stat,
-      memory,
-      commandLine,
-      cwd,
-      openPaths,
-      uptime,
-      host,
-      self,
-      boot,
-      pidNamespace,
-      gone,
-      mounts,
-      hangupIgnored
-    })
-  })
+  )
 
 /**
  * A sender of signals that sends nothing: each call is written to `sent` as one line, `SIGINT group 200` for a group

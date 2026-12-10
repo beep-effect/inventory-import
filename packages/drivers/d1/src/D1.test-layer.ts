@@ -66,7 +66,9 @@ export class D1TestOptions extends S.Opaque<D1TestOptions, { readonly brand: uni
       S.withDecodingDefaultTypeKey(emptySeeds)
     )
   }).pipe($I.annotate("D1TestOptions", { description: "The migrations and seeds a test database is built from" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 export declare namespace D1TestOptions {
   /**
@@ -378,7 +380,7 @@ export class D1Test {
       })),
       withoutRowid: withoutRowidWords.test(created)
     }
-    return yield* S.decodeUnknownEffect(StoredTable)(read).pipe(
+    return yield* StoredTable.decodeUnknownEffect(read).pipe(
       Effect.mapBoth({ onSuccess: inOrder, onFailure: D1Error.during("Decode", 0) })
     )
   })

@@ -12,6 +12,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import type * as P from "effect/Predicate"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
 import * as React from "react"
 
@@ -616,6 +617,100 @@ const offersFrom: {
   })
 )
 
+// What is wrong with a column before any row is drawn: a value type's entry made for another data type, and a nested
+// value the floor cannot draw.
+const columnProblems: {
+  (
+    property: PropertyDescription,
+    found: O.Option<ValueEntry>,
+    drawsItself: boolean
+  ): (kit: Kit) => ReadonlyArray<ColumnProblem>
+  (
+    kit: Kit,
+    property: PropertyDescription,
+    found: O.Option<ValueEntry>,
+    drawsItself: boolean
+  ): ReadonlyArray<ColumnProblem>
+} = dual(
+  4,
+  (
+    kit: Kit,
+    property: PropertyDescription,
+    found: O.Option<ValueEntry>,
+    drawsItself: boolean
+  ): ReadonlyArray<ColumnProblem> => {
+    const tag = property.definition.dataType.type
+    return A.appendAll(
+      O.match(found, {
+        onNone: (): ReadonlyArray<ColumnProblem> => [],
+        onSome: (entry) =>
+          entry.type.dataType === tag
+            ? []
+            : property.definition.valueTypeApiName.pipe(
+                O.toArray,
+                A.map((identity) =>
+                  ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })
+                )
+              )
+      }),
+      // A nested value the floor cannot draw is a problem only when the floor draws it: a property's own cell, written
+      // or named, draws the whole value itself.
+      !drawsItself
+        ? nestedNotDrawn(kit, property.definition.dataType, [property.name]).pipe(
+            O.toArray,
+            A.map((path) => ColumnProblem.NestedNotDrawn({ path }))
+          )
+        : []
+    )
+  }
+)
+
+// The offers a column keeps of those it inherits, once its override took away what it removes.
+const remaining: {
+  (without: Removals | undefined): (offers: Offers) => Offers
+  (offers: Offers, without: Removals | undefined): Offers
+} = dual(2, (offers: Offers, without: Removals | undefined): Offers => ({
+  filters: removing(offers.filters, without?.filters),
+  metrics: removing(offers.metrics, without?.metrics),
+  groupings: removing(offers.groupings, without?.groupings)
+}))
+
+// The level a column inherits its cell and offers from: its value type's where its entry gives offers, else its data
+// type's floor.
+const inheritedLevel = (level: OffersLevel): Level =>
+  OffersLevel.match(level, {
+    FromValueType: () => Level.Enum.ValueType,
+    FromDataType: () => Level.Enum.DataType
+  })
+
+// The levels a column's cell and offers come from: the property's own where it draws itself, has a format or takes
+// offers away, else the level it inherits.
+const levelsOf: {
+  (
+    drawsItself: boolean,
+    format: O.Option<ValueFormat>,
+    without: Removals | undefined
+  ): (inherited: OffersLevel) => ResolvedColumn<unknown>["from"]
+  (
+    inherited: OffersLevel,
+    drawsItself: boolean,
+    format: O.Option<ValueFormat>,
+    without: Removals | undefined
+  ): ResolvedColumn<unknown>["from"]
+} = dual(
+  4,
+  (
+    inherited: OffersLevel,
+    drawsItself: boolean,
+    format: O.Option<ValueFormat>,
+    without: Removals | undefined
+  ): ResolvedColumn<unknown>["from"] => ({
+    // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
+    cell: drawsItself || O.isSome(format) ? Level.Enum.Property : inheritedLevel(inherited),
+    offers: O.isSome(O.fromUndefinedOr(without)) ? Level.Enum.Property : inheritedLevel(inherited)
+  })
+)
+
 /**
  * The offers a property inherits before a column takes any of them away.
  *
@@ -738,30 +833,9 @@ export const resolveReader: {
   const tag = property.definition.dataType.type
   const found = entryFor(kit, property.definition)
   const byType = matchingType(found, tag)
-  const problems = A.appendAll(
-    O.match(found, {
-      onNone: (): ReadonlyArray<ColumnProblem> => [],
-      onSome: (entry) =>
-        entry.type.dataType === tag
-          ? []
-          : property.definition.valueTypeApiName.pipe(
-              O.toArray,
-              A.map((identity) =>
-                ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })
-              )
-            )
-    }),
-    // A nested value the floor cannot draw is a problem only when the floor draws it: a property's own cell, written
-    // or named, draws the whole value itself.
-    !drawsItself
-      ? nestedNotDrawn(kit, property.definition.dataType, [property.name]).pipe(
-          O.toArray,
-          A.map((path) => ColumnProblem.NestedNotDrawn({ path }))
-        )
-      : []
-  )
+  const problems = columnProblems(kit, property, found, drawsItself)
   const offersLevel = offersLevelOf(byType)
-  const lower = offersFrom(kit, tag, offersLevel)
+  const kept = remaining(offersFrom(kit, tag, offersLevel), override.without)
   const required = property.definition.presence === "Required"
   // The column's own values: of its data type, and one of its codes where the property lists them (a literal union
   // such as the category). The reader gives `A` only for such a value, so a value this admits is read as `A`; a typed
@@ -912,7 +986,7 @@ export const resolveReader: {
                       onNone: () => property,
                       onSome: (dataType) => ({
                         name: property.name,
-                        definition: PropertyDefinition.make({ ...property.definition, dataType })
+                        definition: PropertyDefinition.make(Struct.assign(property.definition, { dataType }))
                       })
                     }),
                 reading.formatters
@@ -994,25 +1068,12 @@ export const resolveReader: {
     drawTotal,
     drawValue,
     formats: [],
-    filters: removing(lower.filters, override.without?.filters),
-    metrics: removing(lower.metrics, override.without?.metrics),
-    groupings: removing(lower.groupings, override.without?.groupings),
+    filters: kept.filters,
+    metrics: kept.metrics,
+    groupings: kept.groupings,
     words,
     sortable: orderable[tag],
-    from: {
-      // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
-      cell:
-        drawsItself || O.isSome(format)
-          ? "Property"
-          : OffersLevel.guards.FromValueType(offersLevel)
-            ? "ValueType"
-            : "DataType",
-      offers: O.isSome(O.fromUndefinedOr(override.without))
-        ? "Property"
-        : OffersLevel.guards.FromValueType(offersLevel)
-          ? "ValueType"
-          : "DataType"
-    },
+    from: levelsOf(offersLevel, drawsItself, format, override.without),
     problems
   }
 })

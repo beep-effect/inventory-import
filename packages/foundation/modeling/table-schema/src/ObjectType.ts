@@ -11,6 +11,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 
 import {
   BooleanType,
@@ -131,7 +132,9 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
               R.set(record.titleProperty, titleDefinition),
               R.set(
                 record.primaryKey,
-                PropertyDefinition.make({ ...primaryKeyDefinition, dataType: primaryKeyType(primaryKeyKind) })
+                PropertyDefinition.make(
+                  Struct.assign(primaryKeyDefinition, { dataType: primaryKeyType(primaryKeyKind) })
+                )
               )
             )
           })
@@ -162,12 +165,12 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
      * import { ObjectType } from "@beep/table-schema/ObjectType"
      *
      * const office = await Effect.runPromise(
-     *   S.decodeUnknownEffect(ObjectType)({
+     *   S.decodeEffect(ObjectType)({
      *     apiName: "Office",
      *     displayName: "Office",
      *     primaryKey: "officeId",
      *     titleProperty: "officeId",
-     *     properties: { officeId: { dataType: { type: "String" } } }
+     *     properties: { officeId: { dataType: { type: "String" }, presence: "Required" } }
      *   })
      * )
      * pipe(office, ObjectType.property(PropertyApiName.make("officeId")), O.isSome) // => true
@@ -187,12 +190,12 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
      * import { ObjectType } from "@beep/table-schema/ObjectType"
      *
      * const office = await Effect.runPromise(
-     *   S.decodeUnknownEffect(ObjectType)({
+     *   S.decodeEffect(ObjectType)({
      *     apiName: "Office",
      *     displayName: "Office",
      *     primaryKey: "officeId",
      *     titleProperty: "officeId",
-     *     properties: { officeId: { dataType: { type: "String" } } },
+     *     properties: { officeId: { dataType: { type: "String" }, presence: "Required" } },
      *   })
      * )
      * const found = [
@@ -223,14 +226,14 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    * import { ObjectType } from "@beep/table-schema/ObjectType"
    *
    * const employee = await Effect.runPromise(
-   *   S.decodeUnknownEffect(ObjectType)({
+   *   S.decodeEffect(ObjectType)({
    *     apiName: "Employee",
    *     displayName: "Employee",
    *     primaryKey: "employeeId",
    *     titleProperty: "fullName",
    *     properties: {
-   *       employeeId: { dataType: { type: "Integer" } },
-   *       fullName: { dataType: { type: "String" } },
+   *       employeeId: { dataType: { type: "Integer" }, presence: "Required" },
+   *       fullName: { dataType: { type: "String" }, presence: "Required" },
    *     },
    *   })
    * )
@@ -263,14 +266,14 @@ export class ObjectType extends S.Class<ObjectType, { readonly brand: unique sym
    * import { ObjectType } from "@beep/table-schema/ObjectType"
    *
    * const employee = await Effect.runPromise(
-   *   S.decodeUnknownEffect(ObjectType)({
+   *   S.decodeEffect(ObjectType)({
    *     apiName: "Employee",
    *     displayName: "Employee",
    *     primaryKey: "employeeId",
    *     titleProperty: "fullName",
    *     properties: {
-   *       employeeId: { dataType: { type: "Integer" } },
-   *       fullName: { dataType: { type: "String" } },
+   *       employeeId: { dataType: { type: "Integer" }, presence: "Required" },
+   *       fullName: { dataType: { type: "String" }, presence: "Required" },
    *     },
    *   })
    * )

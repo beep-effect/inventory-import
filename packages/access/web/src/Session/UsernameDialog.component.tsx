@@ -9,7 +9,6 @@ import * as Cause from "effect/Cause"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
@@ -25,7 +24,7 @@ function ClaimUsername({ previous }: { readonly previous: O.Option<Redacted.Reda
   const submit = useAtomSet(saveUsername)
   const result = useAtomValue(saveUsername)
   const failure = AsyncResult.isFailure(result) ? Cause.findErrorOption(result.cause) : O.none()
-  const unavailable = O.exists(failure, (error) => S.is(BetterAuthRefused)(error) && O.contains(error.status, 409))
+  const unavailable = O.exists(failure, (error) => BetterAuthRefused.is(error) && O.contains(error.status, 409))
   return (
     <form
       className="grid gap-4"
@@ -70,22 +69,23 @@ function ClaimUsername({ previous }: { readonly previous: O.Option<Redacted.Reda
 function UsernameSetting() {
   const current = useAtomValue(accountUsername)
   const refresh = useAtomRefresh(accountUsername)
-  if (AsyncResult.isFailure(current))
-    return (
+  return AsyncResult.match(current, {
+    onInitial: () => <p role="status">Loading username…</p>,
+    onFailure: () => (
       <div role="alert">
         Could not read your username.{" "}
         <Button variant="outline" onClick={refresh}>
           Try again
         </Button>
       </div>
+    ),
+    onSuccess: (success) => (
+      <ClaimUsername
+        key={O.match(success.value, { onNone: () => "", onSome: Redacted.value })}
+        previous={success.value}
+      />
     )
-  if (!AsyncResult.isSuccess(current)) return <p role="status">Loading username…</p>
-  return (
-    <ClaimUsername
-      key={O.match(current.value, { onNone: () => "", onSome: Redacted.value })}
-      previous={current.value}
-    />
-  )
+  })
 }
 
 /**

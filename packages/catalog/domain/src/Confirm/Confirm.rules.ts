@@ -9,14 +9,13 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
 import { englishWords, fitReasonText } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import { changeDecidedBy } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
-import type { RowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
 import { recordedRowReason } from "@inventory/catalog-contract/Import/values/RowReason.value"
+import { UnsettledOutcome } from "@inventory/catalog-contract/Import/values/UnsettledOutcome.value"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -49,9 +48,15 @@ export {
   maxSentence
 } from "@inventory/catalog-contract/Import/RowReason.catalog"
 
-/** Keep the ordered facts for the result and its download. */
-const storedReason = (reasons: ReadonlyArray<RowReason>) =>
-  OutcomeReason.cases.RowReasons.make({ reasons: A.map(reasons, recordedRowReason) })
+/**
+ * Keep the ordered facts for the result and its download, and, for a row nobody settled, the outcome the review gave
+ * it (Needs a decision or Cannot import), so the result can name the parts of what was not imported.
+ */
+const storedReason = (row: ReviewedRow) =>
+  OutcomeReason.cases.RowReasons.make({
+    reasons: A.map(row.reasons, recordedRowReason),
+    unsettled: O.liftPredicate(row.outcome, UnsettledOutcome.is)
+  })
 
 /** The row whose decision left this one out: its own, or the kept row it is left out for. */
 const leftOutBy = (row: { readonly id: string; readonly leftOutFor: O.Option<string> }): string =>
@@ -82,7 +87,7 @@ export const confirmPlan = (input: {
   readonly authors: Readonly<Record<string, string>>
 }): ConfirmPlan => {
   const { review, authors } = input
-  const who = (rowId: string): O.Option<DisplayName> => O.flatMap(R.get(authors, rowId), S.decodeOption(DisplayName))
+  const who = (rowId: string): O.Option<DisplayName> => O.flatMap(R.get(authors, rowId), DisplayName.decodeOption)
   const rows = A.map(review.rows, (row): PlannedRow => {
     const at = {
       rowNumber: row.rowNumber,
@@ -91,7 +96,7 @@ export const confirmPlan = (input: {
       name: row.values.name
     }
     // Every problem of the row, so the not-imported rows and their download name each one.
-    const why = storedReason(row.reasons)
+    const why = storedReason(row)
     if (ReviewedRow.guards.Ready(row)) {
       const made = {
         ...at,

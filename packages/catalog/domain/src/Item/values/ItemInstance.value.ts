@@ -9,6 +9,8 @@ import * as A from "effect/Array"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { OrganizationKey, SkuKey } from "../ItemText.schema.ts"
 
@@ -53,7 +55,12 @@ export const ItemInstanceId = S.TemplateLiteralParser([
 ]).pipe(
   $I.annotate("ItemInstanceId", {
     description: "An item's instance read into its organization's id and its SKU's key"
-  })
+  }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownEffect: S.decodeUnknownEffect(schema),
+    decodeUnknownOption: S.decodeUnknownOption(schema)
+  }))
 )
 export type ItemInstanceId = typeof ItemInstanceId.Type
 export declare namespace ItemInstanceId {

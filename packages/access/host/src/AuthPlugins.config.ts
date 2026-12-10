@@ -12,6 +12,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -21,8 +22,12 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { signInCodes } from "./AuthOptions.config.ts"
 import { authenticator } from "./Authenticator.config.ts"
 import { browserHandoff } from "./BrowserHandoff.config.ts"
+import { keyRuleDeclaration } from "./KeyRules.config.ts"
+import { mcpIssuer, oauthAndMcp } from "./McpIssuer.config.ts"
 import { accountOperators } from "./Operators.config.ts"
+import { organizationKeys } from "./OrganizationKeys.config.ts"
 import { stagePasskeys } from "./Passkey.config.ts"
+import { organizationSso } from "./Sso.config.ts"
 import { memberUsernames } from "./Username.config.ts"
 import { browserAccounts } from "./internal/browserAccounts.ts"
 
@@ -41,21 +46,36 @@ export const authPlugins = (input: {
   readonly challenge: O.Option<AuthPluginDeclaration>
   /** The private registry for this browser authentication handler. */
   readonly usernames: O.Option<UsernameClient>
-  /** Where sign-in codes go; none offers no sign-in by code. */
+  /** Where email codes and invitations go; none offers no email code and sends no invitation. */
   readonly signInCodes: O.Option<SignInCodeDeliveryShape>
   /** The configured directory declaration for the directory adapter. */
   readonly directory: O.Option<AuthPluginDeclaration>
+  /** The origin that signs MCP access tokens. Unset uses the loopback issuer. */
+  readonly issuer?: string
   /** Accounts named as operators. None means the stage named nobody. */
   readonly operators?: ReadonlyArray<string>
+  /** Google One Tap, present only when the Google client is configured. */
+  readonly oneTap?: O.Option<AuthPluginDeclaration>
+  /** Organization billing, present only when a test key and webhook secret are configured. */
+  readonly billing?: O.Option<AuthPluginDeclaration>
+  /** Dub lead tracking, present only when a token is configured. */
+  readonly dub?: O.Option<AuthPluginDeclaration>
 }): ReadonlyArray<AuthPluginDeclaration> => [
+  oauthAndMcp(O.fromUndefinedOr(input.issuer).pipe(mcpIssuer)),
+  organizationKeys,
+  keyRuleDeclaration,
   ...O.toArray(input.challenge),
   authenticator,
-  accountOperators({ operators: input.operators ?? [] }),
+  accountOperators({ operators: O.fromUndefinedOr(input.operators).pipe(O.toArray, A.flatten) }),
   ...O.toArray(O.fromUndefinedOr(input.recovery)),
   ...input.passkeySite.pipe(O.map(stagePasskeys), O.toArray),
   ...input.usernames.pipe(O.map(memberUsernames), O.toArray),
   browserAccounts,
   browserHandoff,
   ...input.signInCodes.pipe(O.map(signInCodes), O.toArray),
-  ...O.toArray(input.directory)
+  ...O.toArray(input.directory),
+  organizationSso,
+  ...O.fromUndefinedOr(input.oneTap).pipe(O.flatten, O.toArray),
+  ...O.fromUndefinedOr(input.billing).pipe(O.flatten, O.toArray),
+  ...O.fromUndefinedOr(input.dub).pipe(O.flatten, O.toArray)
 ]

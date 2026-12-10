@@ -14,7 +14,6 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { cn } from "cn"
 import { CalendarIcon, ChevronsUpDown, GripVertical, ListFilter, Trash2 } from "lucide-react"
 import * as React from "react"
 
@@ -25,7 +24,6 @@ import type { ConditionOperator, Join } from "@beep/table-schema/Condition"
 import { ConditionKind, NoValueOperator, SeveralValueOperator, TwoValueOperator } from "@beep/table-schema/Condition"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
-import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import { useDirection } from "@inventory/ui/components/direction"
@@ -67,8 +65,9 @@ import {
 } from "./DataTableFilterMenu.atoms.ts"
 import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
 import { draftOf, textsFor } from "./FilterMenu.rules.ts"
+import { MenuCount, MenuHeading, MenuReset } from "./Menu.component.tsx"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
-import { joinWords } from "./QueryWords.data.ts"
+import { filterMenuHeadingWords, joinWords } from "./QueryWords.data.ts"
 import { dateOfDay, dayOfDate, daysLabel } from "./RangeFilter.rules.ts"
 import { timerOf } from "./Timer.atoms.ts"
 import type { FilterMenuRow } from "./values/FilterMenuState.value.ts"
@@ -139,18 +138,14 @@ export interface DataTableFilterMenuProps {
  * @category constructors
  */
 export const DataTableFilterMenu = ({
-  columns,
   rows: filters,
-  join: joinOperator,
-  locale,
   disabled,
   align,
   onAdd,
-  onChange,
   onRemove,
   onReorder,
-  onJoin,
-  onReset
+  onReset,
+  ...rowProps
 }: DataTableFilterMenuProps) => {
   const dir = useDirection()
   const id = React.useId()
@@ -169,13 +164,10 @@ export const DataTableFilterMenu = ({
   }
 
   function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    O.match(A.last(filters), {
-      onNone: () => undefined,
-      onSome: (lastFilter) => {
-        if (!getIsRemoveKey(event)) return
-        event.preventDefault()
-        onFilterRemove(lastFilter.key)
-      }
+    if (!getIsRemoveKey(event)) return
+    O.map(A.last(filters), (lastFilter) => {
+      event.preventDefault()
+      onFilterRemove(lastFilter.key)
     })
   }
 
@@ -190,11 +182,7 @@ export const DataTableFilterMenu = ({
           <Button variant="outline" ref={setTrigger} onKeyDown={onTriggerKeyDown} disabled={disabled}>
             <ListFilter className="text-muted-foreground" />
             Filter
-            {hasFilters && (
-              <Badge variant="secondary" size="count">
-                {filters.length}
-              </Badge>
-            )}
+            <MenuCount count={filters.length} />
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -206,46 +194,19 @@ export const DataTableFilterMenu = ({
           align={align}
           collisionPadding={16}
         >
-          <div className="flex flex-col gap-1">
-            <h4 id={labelId} className="leading-none font-medium">
-              {hasFilters ? "Filters" : "No filters applied"}
-            </h4>
-            <p id={descriptionId} className={cn("text-sm text-muted-foreground", hasFilters && "sr-only")}>
-              {hasFilters ? "Modify filters to refine your rows." : "Add filters to refine your rows."}
-            </p>
-          </div>
-          {hasFilters && (
-            <SortableContent asChild>
-              <div
-                role="list"
-                className="grid max-h-75 grid-cols-filter-row gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-filter-list max-md:grid-cols-filter-row-narrow max-md:gap-y-4"
-              >
-                {A.map(filters, (filter, index) => (
-                  <DataTableFilterItem
-                    key={filter.key}
-                    filter={filter}
-                    index={index}
-                    filterItemId={`${id}-filter-${filter.key}`}
-                    joinOperator={joinOperator}
-                    columns={columns}
-                    locale={locale}
-                    onJoinOperatorChange={onJoin}
-                    onFilterUpdate={onChange}
-                    onFilterRemove={onFilterRemove}
-                  />
-                ))}
-              </div>
-            </SortableContent>
-          )}
+          <MenuHeading
+            held={hasFilters}
+            labelId={labelId}
+            descriptionId={descriptionId}
+            filled={filterMenuHeadingWords.filled}
+            empty={filterMenuHeadingWords.empty}
+          />
+          <FilterMenuRows {...rowProps} filters={filters} menuId={id} onFilterRemove={onFilterRemove} />
           <div className="flex w-full items-center gap-2">
             <Button ref={addButtonRef} onClick={onAdd}>
               Add filter
             </Button>
-            {hasFilters && (
-              <Button variant="outline" onClick={onReset}>
-                Reset filters
-              </Button>
-            )}
+            <MenuReset held={hasFilters} label="Reset filters" onReset={onReset} />
           </div>
         </PopoverContent>
       </Popover>
@@ -260,6 +221,53 @@ export const DataTableFilterMenu = ({
         </div>
       </SortableOverlay>
     </Sortable>
+  )
+}
+
+// What the rows read of the menu's props: the columns, the join, the reader's language and the edits a row makes.
+interface FilterMenuRowsProps extends Pick<
+  DataTableFilterMenuProps,
+  "columns" | "join" | "locale" | "onJoin" | "onChange"
+> {
+  readonly filters: ReadonlyArray<FilterMenuRow>
+  readonly menuId: string
+  readonly onFilterRemove: (key: string) => void
+}
+
+// The menu's rows, in the order they are dragged to; nothing while it holds none.
+function FilterMenuRows({
+  filters,
+  menuId,
+  join: joinOperator,
+  columns,
+  locale,
+  onJoin,
+  onChange,
+  onFilterRemove
+}: FilterMenuRowsProps) {
+  if (A.isReadonlyArrayEmpty(filters)) return null
+  return (
+    <SortableContent asChild>
+      <div
+        role="list"
+        className="grid max-h-75 grid-cols-filter-row gap-x-2 gap-y-2 overflow-y-auto p-1 max-md:max-h-filter-list max-md:grid-cols-filter-row-narrow max-md:gap-y-4"
+      >
+        {A.map(filters, (filter, index) => (
+          <DataTableFilterItem
+            key={filter.key}
+            filter={filter}
+            index={index}
+            filterItemId={`${menuId}-filter-${filter.key}`}
+            joinOperator={joinOperator}
+            columns={columns}
+            locale={locale}
+            onJoinOperatorChange={onJoin}
+            onFilterUpdate={onChange}
+            onFilterRemove={onFilterRemove}
+          />
+        ))}
+      </div>
+    </SortableContent>
   )
 }
 
@@ -656,6 +664,11 @@ function TypedFilterValue({ filterKey, draft, column, inputId, onFilterUpdate }:
   )
 }
 
+// A single choice's value, given from the start: "" shows the placeholder or ticks nothing, where undefined left the
+// control to keep its own value until one was chosen.
+const controlledValue = (draft: RowDraft): { readonly value: string } =>
+  O.match(A.get(draft.texts, 0), { onNone: () => ({ value: "" }), onSome: (text) => ({ value: text }) })
+
 function BooleanFilterValue({
   filterKey,
   draft,
@@ -673,7 +686,7 @@ function BooleanFilterValue({
       onOpenChange={onOpenChange}
       // Controlled from the start: "" shows the placeholder, where today's undefined made the select uncontrolled
       // until a value was chosen (React warned of the change).
-      {...O.match(A.get(draft.texts, 0), { onNone: () => ({ value: "" }), onSome: (text) => ({ value: text }) })}
+      {...controlledValue(draft)}
       onValueChange={(value) => onFilterUpdate(filterKey, { ...draft, texts: [value] })}
     >
       <SelectTrigger
@@ -764,7 +777,7 @@ function SelectFilterValue({
       onOpenChange={onOpenChange}
       // Controlled when empty too, as today's (its value is then ""): undefined made the list keep its own last pick,
       // so a value unticked showed again.
-      {...O.match(A.get(draft.texts, 0), { onNone: () => ({ value: "" }), onSome: (text) => ({ value: text }) })}
+      {...controlledValue(draft)}
       onValueChange={(value) =>
         onFilterUpdate(filterKey, {
           ...draft,
@@ -797,7 +810,7 @@ function DateFilterValue({
   const endDate = O.flatMap(endDay, dateOfDay)
   // A day the calendar picked, written as the condition holds it; an end not picked is written empty.
   const pickedDay = (picked: Date | undefined): string =>
-    O.match(O.fromUndefinedOr(picked), { onNone: () => "", onSome: dayOfDate })
+    O.match(O.fromUndefinedOr(picked), { onNone: () => "", onSome: formatFilterDate })
   const dayText = O.map(startDay, (from) => daysLabel(from, isTwo(draft.operator) ? endDay : O.none(), locale))
 
   return (
@@ -855,7 +868,7 @@ function DateFilterValue({
                 ...draft,
                 texts: O.match(O.fromUndefinedOr(date), {
                   onNone: (): ReadonlyArray<string> => [],
-                  onSome: (day) => [dayOfDate(day)]
+                  onSome: (day) => [formatFilterDate(day)]
                 })
               })
               onOpenChange(false)

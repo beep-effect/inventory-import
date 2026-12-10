@@ -42,8 +42,8 @@ describe("the table's clock", () => {
       O.flatMap(faked, (moment) => column.previewAs(row, relative, readerSettings(moment, readerTags.english)))
     ).toEqual(O.some("in 2 hours"))
     expect(
-      O.exists(faked, (moment) => Drawn.$is("Shown")(column.draw(row, readerSettings(moment, readerTags.english))))
-    ).toBe(true)
+      O.map(faked, (moment) => Drawn.$is("Shown")(column.draw(row, readerSettings(moment, readerTags.english))))
+    ).toEqual(O.some(true))
     registry.dispose()
   })
 })

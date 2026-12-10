@@ -18,7 +18,6 @@ import * as Inspectable from "effect/Inspectable"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -125,7 +124,7 @@ describe("a write pressed while who is signed in is asked again", () => {
       const result = t.registry.get(t.save)
       expect(t.got).toEqual([])
       expect(
-        AsyncResult.isFailure(result) && S.is(NotSentElsewhere)(result.cause.pipe(Cause.squash)) && !result.waiting
+        AsyncResult.isFailure(result) && NotSentElsewhere.is(result.cause.pipe(Cause.squash)) && !result.waiting
       ).toBe(true)
     })
   )
@@ -304,10 +303,10 @@ describe("a session's answer, as a page takes it", () => {
   it.effect(
     "requires a reason on the wire",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSentElsewhere> {
-      const encoded = yield* S.encodeEffect(NotSentElsewhere)(notSentElsewhere()).pipe(Effect.orDie)
+      const encoded = yield* NotSentElsewhere.encodeEffect(notSentElsewhere()).pipe(Effect.orDie)
       const missingReason = R.remove(encoded, "reason")
       // This Effect version requires an expected issue string. Obtain its formatter's text without freezing it here.
-      const error = yield* S.decodeUnknownEffect(NotSentElsewhere)(missingReason).pipe(Effect.flip)
+      const error = yield* NotSentElsewhere.decodeUnknownEffect(missingReason).pipe(Effect.flip)
       yield* new TestSchema.Asserts(NotSentElsewhere)
         .decoding()
         .failEffect(missingReason, SchemaIssue.makeFormatterDefault()(error.issue))

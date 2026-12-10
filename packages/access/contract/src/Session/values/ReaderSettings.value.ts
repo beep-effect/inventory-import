@@ -19,6 +19,7 @@ import * as Str from "effect/String"
 import { Shipped, readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
 import { canonicalTimeZone } from "@beep/locale/ReaderRequest"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -43,7 +44,10 @@ export const ZoneName = S.String.check(S.isMaxLength(64))
       ),
       encode: SchemaGetter.passthrough()
     }),
-    $I.annotate("ZoneName", { description: "A named time zone resolved from its bounded IANA spelling" })
+    $I.annotate("ZoneName", { description: "A named time zone resolved from its bounded IANA spelling" }),
+    withStatics((schema) => ({
+      decodeUnknownOption: S.decodeUnknownOption(schema)
+    }))
   )
 export type ZoneName = typeof ZoneName.Type
 export declare namespace ZoneName {
@@ -112,11 +116,13 @@ export class ReaderSettings extends S.Opaque<ReaderSettings, { readonly brand: u
   static preferences(input: ReaderRequestSettings): ResolvedDefaults {
     const language = O.flatMap(input.stored, (settings) => O.orElse(settings.language, () => settings.defaultLanguage))
     const zone = O.flatMap(input.stored, (settings) => settings.timeZone).pipe(
-      O.orElse(() => S.decodeUnknownOption(ZoneName)(input.browserZone))
+      O.orElse(() => ZoneName.decodeUnknownOption(input.browserZone))
     )
     const tag = O.orElse(language, () => negotiated(input.acceptLanguage))
     return ResolvedDefaults.make({ ...R.getSomes({ tag }), ...R.getSomes({ zone }) })
   }
+
+  static readonly decodeEffect = S.decodeEffect(this)
 }
 export declare namespace ReaderSettings {
   /**
@@ -131,7 +137,12 @@ export declare namespace ReaderSettings {
   }
 }
 
-const normalizedRange = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
+const normalizedRange = S.String.pipe(
+  S.decode(SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
+)
 
 /** A language range and its preference weight. An omitted weight denotes the highest preference. */
 class LanguageRange extends S.Opaque<LanguageRange, { readonly brand: unique symbol }>()(
@@ -142,7 +153,9 @@ class LanguageRange extends S.Opaque<LanguageRange, { readonly brand: unique sym
       S.withDecodingDefaultKey(Effect.succeed("1"))
     )
   }).pipe($I.annotate("LanguageRange", { description: "A normalized Accept-Language range and its preference weight" }))
-) {}
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 declare namespace LanguageRange {
   export interface Encoded {
     readonly tag: string
@@ -155,7 +168,7 @@ const rangePattern =
 
 /** Bound the ASCII header before splitting or decoding any ranges. */
 const withinLanguageBudget = S.is(S.String.check(S.isMaxLength(1024)))
-const mexicanRange = S.decodeOption(normalizedRange)(readerTags.mexicanSpanish)
+const mexicanRange = normalizedRange.decodeOption(readerTags.mexicanSpanish)
 const specificityFor =
   (shipped: Shipped) =>
   (tag: string): number => {
@@ -171,11 +184,10 @@ const negotiated = (header: string | null | undefined): O.Option<Shipped> => {
   if (!withinLanguageBudget(header)) return O.none()
   const parts = Str.split(header, ",")
   if (parts.length > 32) return O.none()
-  const decodeRange = S.decodeUnknownOption(LanguageRange)
   const ranges = O.all(
     Iterable.map(parts, (part) =>
       O.flatMap(Str.match(part, rangePattern), (match) =>
-        decodeRange({
+        LanguageRange.decodeUnknownOption({
           tag: match[1],
           ...R.getSomes({ weight: O.fromUndefinedOr(match[2]) })
         })

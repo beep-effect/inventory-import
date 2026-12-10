@@ -26,6 +26,11 @@ import { handoffOpen, redeemHandoff, startHandoff } from "./BrowserHandoff.atoms
 export function BrowserHandoffDialog() {
   const [open, setOpen] = useAtom(handoffOpen)
   const [issued, start] = useAtom(startHandoff)
+  const create = (pending: { readonly waiting: boolean }) => (
+    <Button type="button" disabled={pending.waiting} onClick={() => start(undefined)}>
+      Create handoff code
+    </Button>
+  )
   return (
     <Dialog
       open={open}
@@ -42,23 +47,23 @@ export function BrowserHandoffDialog() {
             sign in as you until it expires. Signing out here leaves the other browser signed in.
           </DialogDescription>
         </DialogHeader>
-        {AsyncResult.isSuccess(issued) ? (
-          <Field>
-            <FieldLabel htmlFor="issued-handoff">Your handoff code</FieldLabel>
-            <Input
-              id="issued-handoff"
-              readOnly
-              value={Redacted.value(issued.value)}
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <p className="text-sm text-muted-foreground">Use it once within three minutes.</p>
-          </Field>
-        ) : (
-          <Button type="button" disabled={issued.waiting} onClick={() => start(undefined)}>
-            Create handoff code
-          </Button>
-        )}
+        {AsyncResult.match(issued, {
+          onInitial: create,
+          onFailure: create,
+          onSuccess: (success) => (
+            <Field>
+              <FieldLabel htmlFor="issued-handoff">Your handoff code</FieldLabel>
+              <Input
+                id="issued-handoff"
+                readOnly
+                value={Redacted.value(success.value)}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <p className="text-sm text-muted-foreground">Use it once within three minutes.</p>
+            </Field>
+          )
+        })}
         {AsyncResult.isFailure(issued) ? <p role="alert">Could not create a handoff code. Try again.</p> : null}
       </DialogContent>
     </Dialog>

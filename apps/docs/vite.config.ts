@@ -11,7 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import type * as PlatformError from "effect/PlatformError"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as HtmlServer from "effect/ui/html/HtmlServer"
@@ -21,7 +21,7 @@ import { createHighlighter } from "shiki"
 import type { Plugin } from "vite"
 import { defineConfig, loadEnv } from "vite"
 
-import { DocModelJson } from "@beep/doc-model/DocModel.schema"
+import { DocModel } from "@beep/doc-model/DocModel.schema"
 
 import { languages } from "./src/Highlight.rules.ts"
 import { markdownOf, packageLlms, referenceOf, rootLlms } from "./src/Reference.rules.ts"
@@ -46,7 +46,7 @@ const emitReference = (origin: string): Plugin => ({
       const fs = yield* FileSystem.FileSystem
       const reference = yield* fs
         .readFileString(modelFile)
-        .pipe(Effect.flatMap(S.decodeEffect(DocModelJson)), Effect.map(referenceOf))
+        .pipe(Effect.flatMap(DocModel.FromJson.decodeEffect), Effect.map(referenceOf))
       if (A.isReadonlyArrayEmpty(reference.modules)) fail("The documentation model contains no public modules.")
       const highlighter = yield* Effect.acquireRelease(
         Effect.promise(() => createHighlighter({ themes: ["github-light"], langs: [...languages] })),

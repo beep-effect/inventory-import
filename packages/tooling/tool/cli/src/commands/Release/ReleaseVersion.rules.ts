@@ -17,6 +17,7 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
 import { CivilDay } from "../../internal/time.ts"
@@ -96,7 +97,10 @@ const ReleaseTag = S.Trim.pipe(
       encode: written
     })
   ),
-  $I.annotate("ReleaseTag", { description: "The version written in a release tag" })
+  $I.annotate("ReleaseTag", { description: "The version written in a release tag" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -114,12 +118,15 @@ const ReleaseTag = S.Trim.pipe(
  *
  * @category converting
  */
-export const versionOf = (text: string): O.Option<Version> => S.decodeOption(ReleaseTag)(text)
+export const versionOf = (text: string): O.Option<Version> => ReleaseTag.decodeOption(text)
 
 /** A release tag: its `v`, then the version. */
 const TagVersion = S.String.check(S.isPattern(/^v/, { expected: "a tag that starts with v" })).pipe(
   S.decodeTo(ReleaseTag),
-  $I.annotate("TagVersion", { description: "The version a release tag names, its v required" })
+  $I.annotate("TagVersion", { description: "The version a release tag names, its v required" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -137,7 +144,7 @@ const TagVersion = S.String.check(S.isPattern(/^v/, { expected: "a tag that star
  *
  * @category getters
  */
-export const tagVersionOf = (tag: string): O.Option<Version> => S.decodeOption(TagVersion)(tag)
+export const tagVersionOf = (tag: string): O.Option<Version> => TagVersion.decodeOption(tag)
 
 class ReleaseLine extends S.Opaque<ReleaseLine, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -165,7 +172,10 @@ const ReleaseBranch = S.String.pipe(
       encode: branchOf
     })
   ),
-  $I.annotate("ReleaseBranch", { description: "The Git branch name for a release line" })
+  $I.annotate("ReleaseBranch", { description: "The Git branch name for a release line" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 /**
@@ -183,7 +193,7 @@ const ReleaseBranch = S.String.pipe(
  *
  * @category getters
  */
-export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => S.decodeOption(ReleaseBranch)(branch)
+export const releaseLineOf = (branch: string): O.Option<ReleaseLine> => ReleaseBranch.decodeOption(branch)
 
 /**
  * The heading over the commits a patch carries that differ from main's (Benjamin's decision of 2026-11-22, "Accept,
@@ -196,20 +206,21 @@ export const pickedTitle = "Picked with changes"
 /** The commit kinds the notes name, in the order they are listed. */
 // literal-case: the Conventional Commits types, as commit subjects write them
 const CommitType = LiteralKit(["feat", "fix", "perf", "refactor", "docs", "test", "chore"]).pipe(
-  $I.annotate("CommitType", { description: "A conventional commit kind the release notes name" })
+  $I.annotate("CommitType", { description: "A conventional commit kind the release notes name" }),
+  withStatics((schema) => ({
+    /** The heading each commit kind is listed under. */
+    sectionTitle: schema.match({
+      feat: () => "Added",
+      fix: () => "Fixed",
+      perf: () => "Faster",
+      refactor: () => "Changed underneath",
+      docs: () => "Documents",
+      test: () => "Tests",
+      chore: () => "Upkeep"
+    })
+  }))
 )
 type CommitType = typeof CommitType.Type
-
-/** The heading each commit kind is listed under. */
-const sectionTitle = CommitType.match({
-  feat: () => "Added",
-  fix: () => "Fixed",
-  perf: () => "Faster",
-  refactor: () => "Changed underneath",
-  docs: () => "Documents",
-  test: () => "Tests",
-  chore: () => "Upkeep"
-})
 
 /** A commit's subject as the notes read it: of a kind they name, or anything else, listed under "Other". */
 type Subject = Data.TaggedEnum<{
@@ -225,7 +236,7 @@ const subjectOf = (subject: string): Subject =>
     onSome: (found) => {
       const text = `${found[2]}`
       const type = `${found[1]}`
-      return S.is(CommitType)(type) ? Subject.Typed({ type, text }) : Subject.Other({ text })
+      return CommitType.is(type) ? Subject.Typed({ type, text }) : Subject.Other({ text })
     }
   })
 
@@ -268,7 +279,11 @@ export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string
   const groups = A.append(
     A.map(
       CommitType.literals,
-      (type) => [sectionTitle(type), A.filter(typed, (one) => Subject.$is("Typed")(one) && one.type === type)] as const
+      (type) =>
+        [
+          CommitType.sectionTitle(type),
+          A.filter(typed, (one) => Subject.$is("Typed")(one) && one.type === type)
+        ] as const
     ),
     ["Other", A.filter(typed, Subject.$is("Other"))] as const
   )
@@ -304,44 +319,49 @@ export const notesOf = (request: (typeof NotesRequest)["~type.make.in"]): string
 export const linesOf = (text: string) => A.filter(Str.split("\n")(text), Str.isNonEmpty)
 
 /**
+ * A file's text with the app's version moved to another, every other byte as it was.
+ *
+ * @category models
+ */
+export interface VersionRewrite {
+  /** Data-last: the version first, for any file's text. */
+  (version: Version): (text: string) => string
+  /** Data-first: the file's text and the version. */
+  (text: string, version: Version): string
+}
+
+/** The rewrite of the version `place` holds between its two groups. */
+const versionRewrite = (place: RegExp): VersionRewrite =>
+  dual(2, (text: string, version: Version) => Str.replace(place, `$1${written(version)}$2`)(text))
+
+/**
  * The app's version file with another version, every other byte as it was.
+ *
+ * **Example** (Preserving spacing in a formatted manifest)
+ *
+ * ```ts
+ * import { withVersion } from "./ReleaseVersion.rules.ts"
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ *
+ * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+ *
+ * withVersion(version)('  "version": "0.1.0"') // => '  "version": "2.1.3"'
+ * ```
+ *
+ * **Example** (Updating the manifest version)
+ *
+ * ```ts
+ * import { withVersion } from "./ReleaseVersion.rules.ts"
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ *
+ * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+ *
+ * withVersion('{"version":"1.0.0"}', version) // => '{"version":"2.1.3"}'
+ * ```
  *
  * @category combinators
  */
-export const withVersion: {
-  /**
-   * Data-last. Preserving spacing in a formatted manifest.
-   *
-   * **Example** (Preserving spacing in a formatted manifest)
-   *
-   * ```ts
-   * import { withVersion } from "./ReleaseVersion.rules.ts"
-   * import { computedVersion } from "./ReleaseVersion.rules.ts"
-   *
-   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
-   *
-   * withVersion(version)('  "version": "0.1.0"') // => '  "version": "2.1.3"'
-   * ```
-   */
-  (version: Version): (text: string) => string
-  /**
-   * Data-first. Updating the manifest version.
-   *
-   * **Example** (Updating the manifest version)
-   *
-   * ```ts
-   * import { withVersion } from "./ReleaseVersion.rules.ts"
-   * import { computedVersion } from "./ReleaseVersion.rules.ts"
-   *
-   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
-   *
-   * withVersion('{"version":"1.0.0"}', version) // => '{"version":"2.1.3"}'
-   * ```
-   */
-  (text: string, version: Version): string
-} = dual(2, (text: string, version: Version) =>
-  Str.replace(/("version"\s*:\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
-)
+export const withVersion: VersionRewrite = versionRewrite(/("version"\s*:\s*")[^"]*(")/)
 
 /**
  * The version the app's file says, if it says one.
@@ -354,42 +374,31 @@ export const versionInFile = (text: string): O.Option<Version> =>
 /**
  * The lockfile with the app's version moved, every other byte as it was.
  *
+ * **Example** (Leaving another workspace version intact)
+ *
+ * ```ts
+ * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ *
+ * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+ *
+ * lockWithVersion(version)('"apps/model": {"version": "1.0.0"}') // => '"apps/model": {"version": "1.0.0"}'
+ * ```
+ *
+ * **Example** (Updating the inventory workspace in the lockfile)
+ *
+ * ```ts
+ * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
+ * import { computedVersion } from "./ReleaseVersion.rules.ts"
+ *
+ * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
+ *
+ * lockWithVersion('"apps/inventory": {"version": "1.0.0"}', version) // => '"apps/inventory": {"version": "2.1.3"}'
+ * ```
+ *
  * @category combinators
  */
-export const lockWithVersion: {
-  /**
-   * Data-last. Leaving another workspace version intact.
-   *
-   * **Example** (Leaving another workspace version intact)
-   *
-   * ```ts
-   * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
-   * import { computedVersion } from "./ReleaseVersion.rules.ts"
-   *
-   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
-   *
-   * lockWithVersion(version)('"apps/model": {"version": "1.0.0"}') // => '"apps/model": {"version": "1.0.0"}'
-   * ```
-   */
-  (version: Version): (text: string) => string
-  /**
-   * Data-first. Updating the inventory workspace in the lockfile.
-   *
-   * **Example** (Updating the inventory workspace in the lockfile)
-   *
-   * ```ts
-   * import { lockWithVersion } from "./ReleaseVersion.rules.ts"
-   * import { computedVersion } from "./ReleaseVersion.rules.ts"
-   *
-   * const version = computedVersion({ major: 2, minor: 1, patch: 3 })
-   *
-   * lockWithVersion('"apps/inventory": {"version": "1.0.0"}', version) // => '"apps/inventory": {"version": "2.1.3"}'
-   * ```
-   */
-  (text: string, version: Version): string
-} = dual(2, (text: string, version: Version) =>
-  Str.replace(/("apps\/inventory":\s*\{[^{}]*?"version":\s*")[^"]*(")/, `$1${written(version)}$2`)(text)
-)
+export const lockWithVersion: VersionRewrite = versionRewrite(/("apps\/inventory":\s*\{[^{}]*?"version":\s*")[^"]*(")/)
 
 /** One commit as `git cherry` lists it: its hash, and whether the upstream holds a commit with the same change. */
 class Compared extends S.Opaque<Compared, { readonly brand: unique symbol }>()(
@@ -414,7 +423,10 @@ const CherryLine = S.String.pipe(
       decode: (line) => ({ sha: Str.slice(2)(line), held: Str.startsWith("-")(line) }),
       encode: ({ sha, held }) => `${held ? "-" : "+"} ${sha}`
     })
-  )
+  ),
+  withStatics((schema) => ({
+    decodeResult: S.decodeResult(schema)
+  }))
 )
 
 /**
@@ -447,7 +459,7 @@ const CherryLine = S.String.pipe(
  * @category converting
  */
 export const comparedOf = (cherry: string): Result.Result<ReadonlyArray<Compared>, string> =>
-  Result.all(A.map(linesOf(cherry), (one) => S.decodeResult(CherryLine)(one).pipe(Result.mapError(() => one))))
+  Result.all(A.map(linesOf(cherry), (one) => CherryLine.decodeResult(one).pipe(Result.mapError(() => one))))
 
 /**
  * A commit's hash as it is printed: its first seven characters.

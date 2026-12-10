@@ -18,10 +18,12 @@ import type { SCIMOptions } from "@better-auth/scim"
 import { getSchema } from "better-auth/db"
 import { getMigrations } from "better-auth/db/migration"
 import { generateDrizzleJson, generateMigration } from "drizzle-kit/api-postgres"
+import { getTableColumns } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/node-postgres"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -109,24 +111,32 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
           A.map(["id", ...R.keys(shape.fields)], (column) => table + "." + column)
         )
       )
-      expect(R.keys(requested)).toHaveLength(17)
-      // Inventory owns the account recovery history. Better Auth only declares the fields it reads.
-      const stored = HashSet.union(
-        expected,
-        HashSet.make(
-          "user.username",
-          "accountRecovery.id",
-          "accountRecovery.memberId",
-          "accountRecovery.operatorId",
-          "accountRecovery.operatorName",
-          "accountRecovery.createdAt",
-          "operatorActivity.id",
-          "operatorActivity.operatorId",
-          "operatorActivity.operatorName",
-          "operatorActivity.memberId",
-          "operatorActivity.memberName",
-          "operatorActivity.action",
-          "operatorActivity.createdAt"
+      expect(R.keys(requested)).toHaveLength(32)
+      // Inventory owns the account recovery history. Better Auth only declares the fields it reads. Billing is off here,
+      // and its subscription table and customer columns are stored whether it is on or not.
+      const billing = HashSet.fromIterable([
+        "user.stripeCustomerId",
+        "organization.stripeCustomerId",
+        ...A.map(R.keys(getTableColumns(schema.subscription)), (column) => "subscription." + column)
+      ])
+      const stored = expected.pipe(
+        HashSet.union(billing),
+        HashSet.union(
+          HashSet.make(
+            "user.username",
+            "accountRecovery.id",
+            "accountRecovery.memberId",
+            "accountRecovery.operatorId",
+            "accountRecovery.operatorName",
+            "accountRecovery.createdAt",
+            "operatorActivity.id",
+            "operatorActivity.operatorId",
+            "operatorActivity.operatorName",
+            "operatorActivity.memberId",
+            "operatorActivity.memberName",
+            "operatorActivity.action",
+            "operatorActivity.createdAt"
+          )
         )
       )
       expect(Eq.equals(actual, stored)).toBe(true)
@@ -172,7 +182,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         readonly body?: unknown
       }): Effect.fn.Return<Response, S.SchemaError> {
         const encoded = yield* O.fromUndefinedOr(body).pipe(
-          O.map(S.encodeEffect(S.fromJsonString(S.Unknown))),
+          O.map(UnknownValue.FromJson.encodeEffect),
           Effect.transposeOption
         )
         return yield* site.serve(
@@ -199,7 +209,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         new Request(testOrigin + "/api/auth/sign-up/email", {
           method: "POST",
           headers: { "content-type": "application/json", origin: testOrigin },
-          body: yield* S.encodeEffect(S.fromJsonString(S.Unknown))({
+          body: yield* UnknownValue.FromJson.encodeEffect({
             name: "Trial Editor",
             email: "editor@example.test",
             password: SecureRandom.uuidV4Unsafe()

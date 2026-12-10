@@ -13,6 +13,8 @@ import * as O from "effect/Option"
 import * as Stream from "effect/Stream"
 import * as Zip from "effect/encoding/Zip"
 
+import { stylesWith } from "@beep/xlsx/XlsxWorkbooks"
+
 const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -26,20 +28,7 @@ export const built = (input: {
   readonly codes: ReadonlyArray<string>
   readonly strings: string
 }) => {
-  const codes = input.codes
-  const styles =
-    `${head}<styleSheet xmlns="${main}"><numFmts count="${codes.length}">` +
-    A.join(
-      A.map(codes, (code, i) => `<numFmt numFmtId="${164 + i}" formatCode="${code}"/>`),
-      ""
-    ) +
-    `</numFmts><fonts count="1"><font/></fonts><fills count="1"><fill/></fills><borders count="1"><border/></borders>` +
-    `<cellXfs count="${codes.length + 1}"><xf numFmtId="0"/>` +
-    A.join(
-      A.map(codes, (_, i) => `<xf numFmtId="${164 + i}" applyNumberFormat="1"/>`),
-      ""
-    ) +
-    "</cellXfs></styleSheet>"
+  const styles = stylesWith({ codes: input.codes, applyNumberFormat: true })
   const types =
     `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
     `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +

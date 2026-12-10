@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 const hash = S.String.check(S.isPattern(/^[a-f0-9]{64}$/)).pipe(
@@ -74,7 +76,11 @@ export class OperationsReport extends S.Opaque<OperationsReport, { readonly bran
         "Captured and bundled GraphQL operations, typed against the kept schema, with what the schema rejected"
     })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(OperationsReport).pipe(
+    withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
+  )
+}
 
 export declare namespace OperationsReport {
   /**

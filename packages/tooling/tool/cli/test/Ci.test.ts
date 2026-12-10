@@ -19,7 +19,6 @@ import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
@@ -27,7 +26,10 @@ import * as TestConsole from "effect/testing/TestConsole"
 
 import { CheckFailed, RepoError } from "../src/Cli.errors.ts"
 import { Repo, toolAnswer } from "../src/Repo.service.ts"
+import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import type { CensusCacheShape } from "../src/commands/Ci/CensusCache.service.ts"
+import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import { ciSteps } from "../src/commands/Ci/Ci.command.ts"
 import { securityMarker, sharedCache } from "../src/commands/Ci/Ci.rules.ts"
 import { IssueComment, OpenIssue } from "../src/commands/Ci/Ci.schema.ts"
@@ -35,62 +37,18 @@ import type { CiGitHubShape } from "../src/commands/Ci/CiGitHub.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import { PullRequestLabels } from "../src/commands/Ci/Hold.schema.ts"
 import { RunnerLive } from "../src/commands/Ci/Runner.service.ts"
+import { ciGitHubStandIn, jobOf } from "./support/ciGitHub.ts"
 import { inTree, json, repoRunLayer, testHost } from "./support/tree.ts"
 
 const ci = Command.runWith(Command.make("ci").pipe(Command.withSubcommands(ciSteps)), { version: "0.0.0" })
 
-/** The stand-in was asked what the test gave it no answer for: a defect with a tag. */
-class Unexpected extends S.TaggedError<Unexpected, { readonly brand: unique symbol }>()("Unexpected", {
-  message: S.String
-}) {}
-
-/** A GitHub that answers only what it is given, and keeps each write it is asked for. */
-const standIn = (input: {
-  readonly given: Partial<CiGitHubShape>
-  readonly writes: Ref.Ref<ReadonlyArray<string>>
-}) => {
-  const kept = (said: string) => Ref.update(input.writes, A.append(said))
-  const unexpected = (name: string) => () => Effect.die(Unexpected.make({ message: `${name} was not expected` }))
-  const passingPushHeads: CiGitHubShape["passingPushHeads"] = O.getOrElse(
-    O.fromUndefinedOr(input.given.passingPushHeads),
-    () => unexpected("passingPushHeads")
+/** A cache that keeps nothing: every attempt is read fresh. */
+const emptyCache = () => {
+  const kept: CensusCacheShape["kept"] = Effect.fn("CensusCache.kept")(() => Effect.succeedNone)
+  const through: CensusCacheShape["through"] = Effect.fn("CensusCache.through")(
+    (read: Parameters<CensusCacheShape["through"]>[0]) => read.fresh
   )
-  const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = O.getOrElse(
-    O.fromUndefinedOr(input.given.pullRequestLabels),
-    () => unexpected("pullRequestLabels")
-  )
-  const comments: CiGitHubShape["comments"] = O.getOrElse(O.fromUndefinedOr(input.given.comments), () =>
-    unexpected("comments")
-  )
-  const openWithLabel: CiGitHubShape["openWithLabel"] = O.getOrElse(O.fromUndefinedOr(input.given.openWithLabel), () =>
-    unexpected("openWithLabel")
-  )
-  const editComment: CiGitHubShape["editComment"] = (edit) =>
-    kept(`edit ${edit.id} in ${edit.repository}: ${edit.body}`)
-  const addComment: CiGitHubShape["addComment"] = (comment) =>
-    kept(`comment on #${comment.number} in ${comment.repository}: ${comment.body}`)
-  const openIssue: CiGitHubShape["openIssue"] = (issue) =>
-    kept(`open "${issue.title}" labelled ${issue.label} in ${issue.repository}: ${issue.body}`)
-  const repository: CiGitHubShape["repository"] = O.getOrElse(O.fromUndefinedOr(input.given.repository), () =>
-    unexpected("repository")()
-  )
-  const runsIn: CiGitHubShape["runsIn"] = O.getOrElse(O.fromUndefinedOr(input.given.runsIn), () => unexpected("runsIn"))
-  const jobsOf: CiGitHubShape["jobsOf"] = O.getOrElse(O.fromUndefinedOr(input.given.jobsOf), () => unexpected("jobsOf"))
-  return Layer.succeed(
-    CiGitHub,
-    CiGitHub.of({
-      passingPushHeads,
-      pullRequestLabels,
-      comments,
-      editComment,
-      addComment,
-      openWithLabel,
-      openIssue,
-      repository,
-      runsIn,
-      jobsOf
-    })
-  )
+  return Layer.succeed(CensusCache, CensusCache.of({ kept, through }))
 }
 
 /** What one run of a step did: its lines on each stream, the runner's two files, and how it ended. */
@@ -138,7 +96,7 @@ const step = Effect.fn("CiTest.step")(function* (
   }
   const given = O.getOrElse(O.fromUndefinedOr(run.github), () => ({}))
   // The host of a run alone, counted by nobody: no test writes under the real home.
-  const services = Layer.mergeAll(RunnerLive, standIn({ given, writes }), HostBudget.layerOf(testHost))
+  const services = Layer.mergeAll(RunnerLive, emptyCache(), HostBudget.layerOf(testHost), CheckRecorder.layerNone)
   const context = yield* O.fromUndefinedOr(run.tools).pipe(
     O.match({
       onNone: () => services,
@@ -146,14 +104,17 @@ const step = Effect.fn("CiTest.step")(function* (
     }),
     Layer.build
   )
+  // A GitHub that answers only what it is given, and keeps each write it is asked for.
+  const github = ciGitHubStandIn({ given, kept: O.some((said: string) => Ref.update(writes, A.append(said))) })
   const result = yield* ci(run.args).pipe(
     Effect.provideContext(context),
+    Effect.provideService(CiGitHub, github),
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown(vars)),
     Effect.result
   )
   const ended = Result.match(result, {
     onSuccess: () => "ok",
-    onFailure: (error) => (S.is(CheckFailed)(error) ? "stopped" : S.is(RepoError)(error) ? error.message : `${error}`)
+    onFailure: (error) => (CheckFailed.is(error) ? "stopped" : RepoError.is(error) ? error.message : `${error}`)
   })
   const logs = yield* TestConsole.logLines
   const errors = yield* TestConsole.errorLines
@@ -916,6 +877,76 @@ layer(TestConsole.layer)("ci nightly-failed", (it) => {
           ended: "GITHUB_REPOSITORY is not set: this step reads it from GitHub Actions' runner",
           writes: []
         })
+      })
+    )
+  )
+})
+
+/** A job of the red night as GitHub lists it, ended as given. */
+const nightJob = (job: { readonly name: string; readonly end: "success" | "failure" }) =>
+  jobOf({
+    name: job.name,
+    made: "2026-12-09T03:00:00Z",
+    started: "2026-12-09T03:01:00Z",
+    completed: "2026-12-09T03:20:00Z",
+    conclusion: job.end
+  })
+
+const nightJobs = [
+  nightJob({ name: "The plan of this run", end: "success" }),
+  nightJob({ name: "The root laws", end: "failure" })
+]
+
+layer(TestConsole.layer)("ci night-red", (it) => {
+  it.effect("opens the issue with the red jobs and the pull requests merged since the last green night", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        yield* git("init", "-q", "-b", "main")
+        const green = yield* commit("chore: the last green night")
+        yield* commit("Merge pull request #7 from o/first")
+        yield* commit("docs: a note pushed straight to main")
+        yield* commit("Merge pull request #9 from o/second")
+        const ran = yield* step({
+          args: ["night-red"],
+          vars: run,
+          github: {
+            jobsOf: (asked) => Effect.succeed(asked.id === 42 && asked.repository === "o/r" ? nightJobs : []),
+            greenNightHead: (branch) => Effect.succeed(branch === "main" ? O.some(green) : O.none()),
+            openWithLabel: (query) =>
+              Effect.succeed(query.label === "main-nightly" ? [OpenIssue.make({ number: 3, pullRequest: true })] : [])
+          }
+        })
+        expect(ran.ended).toBe("ok")
+        expect(ran.writes).toHaveLength(1)
+        const [written] = ran.writes
+        expect(written).toContain(
+          'open "The nightly run of everything on main is red" labelled main-nightly in o/r: The nightly run of everything on main, every task forced, is red: https://github.com/o/r/actions/runs/42'
+        )
+        expect(written).toContain('Red: "The root laws".')
+        expect(written).toContain(`Merged since the last green night (${Str.slice(0, 8)(green)}): #9, #7.`)
+      })
+    )
+  )
+
+  it.effect("comments on the open issue, and says when no green night is known yet", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        const ran = yield* step({
+          args: ["night-red"],
+          vars: run,
+          github: {
+            jobsOf: () => Effect.succeed(nightJobs),
+            greenNightHead: () => Effect.succeedNone,
+            openWithLabel: () => Effect.succeed([OpenIssue.make({ number: 11, pullRequest: false })])
+          }
+        })
+        expect(ran.ended).toBe("ok")
+        expect(ran.writes).toHaveLength(1)
+        const [written] = ran.writes
+        expect(written).toContain("comment on #11 in o/r: ")
+        expect(written).toContain("No green night of everything on main is known yet")
       })
     )
   )

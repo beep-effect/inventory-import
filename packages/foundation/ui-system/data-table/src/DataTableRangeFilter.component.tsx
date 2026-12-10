@@ -5,7 +5,6 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomValue } from "@effect/atom-react"
 import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -15,13 +14,11 @@ import * as React from "react"
 
 import { Input } from "@inventory/ui/components/input"
 
-import { boundsDraftOf } from "./DataTableSliderFilter.atoms.ts"
+import type { RangeBoxes } from "./BoundsDraft.hook.ts"
+import { useBoundsDraft } from "./BoundsDraft.hook.ts"
 import { boxText, getRangeFilterBounds, getValidRangeFilterBounds } from "./RangeFilter.rules.ts"
 import { isBlankText } from "./Text.rules.ts"
-import { timerOf } from "./Timer.atoms.ts"
-import { BoundsDraft, RangeBoxText } from "./values/BoundsDraft.value.ts"
-
-const INVALID_RING_DELAY_MS = 500
+import { RangeBoxText } from "./values/BoundsDraft.value.ts"
 
 /**
  * What {@link DataTableRangeFilter} takes.
@@ -57,35 +54,12 @@ export const DataTableRangeFilter = ({
   const [startValue, endValue] = [getInputValue(value[0]), getInputValue(value[1])]
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
   const instance = React.useId()
-  const [draft, setDraft] = useAtom(boundsDraftOf(instance))
-  const invalidTimer = useAtomValue(timerOf(instance))
-  const setBoxes: {
-    (end: RangeBoxText): (start: RangeBoxText) => void
-    (start: RangeBoxText, end: RangeBoxText): void
-  } = dual(2, (start: RangeBoxText, end: RangeBoxText): void =>
-    setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid }))
-  )
-  const setShowInvalid = (next: boolean) =>
-    setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
-  const settled = RangeBoxText.cases.Settled.make({})
-  const getInputValues: {
-    (end: RangeBoxText): (start: RangeBoxText) => [string, string]
-    (start: RangeBoxText, end: RangeBoxText): [string, string]
-  } = dual(2, (start: RangeBoxText, end: RangeBoxText): [string, string] => [
-    boxText(start, startValue),
-    boxText(end, endValue)
-  ])
-  const [startInput, endInput] = getInputValues(draft.start, draft.end)
-
-  function onInvalidChange(isInvalid: boolean) {
-    invalidTimer.cancel()
-    if (!isInvalid) {
-      setShowInvalid(false)
-      return
-    }
-    if (draft.showInvalid) return
-    invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
-  }
+  const { draft, typing, typeInto, settle, onInvalidChange } = useBoundsDraft(instance)
+  const inputValuesOf = (boxes: RangeBoxes): [string, string] => [
+    boxText(boxes.start, startValue),
+    boxText(boxes.end, endValue)
+  ]
+  const [startInput, endInput] = inputValuesOf(draft)
 
   // An end with no number is written empty.
   function onBoundsUpdate([start, end]: readonly [O.Option<number>, O.Option<number>]) {
@@ -96,21 +70,16 @@ export const DataTableRangeFilter = ({
     (text: string): (index: 0 | 1) => void
     (index: 0 | 1, text: string): void
   } = dual(2, (index: 0 | 1, text: string): void => {
-    const typed = RangeBoxText.cases.Typed.make({ text })
-    const [start, end] = index === 0 ? [typed, draft.end] : [draft.start, typed]
-    setBoxes(start, end)
-
-    const nextBounds = getValidRangeFilterBounds(getInputValues(start, end), {})
+    const nextBounds = getValidRangeFilterBounds(inputValuesOf(typeInto({ index, text })), {})
     O.match(nextBounds, { onNone: () => undefined, onSome: onBoundsUpdate })
     onInvalidChange(O.isNone(nextBounds))
   })
 
   function onDraftCommit() {
-    if (RangeBoxText.guards.Settled(draft.start) && RangeBoxText.guards.Settled(draft.end)) return
+    if (!typing) return
 
     onBoundsUpdate(getRangeFilterBounds([startInput, endInput], {}))
-    setBoxes(settled, settled)
-    onInvalidChange(false)
+    settle()
   }
 
   function onContainerBlur(event: React.FocusEvent<HTMLDivElement>) {

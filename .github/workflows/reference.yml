@@ -45,10 +45,10 @@ jobs:
       # main as the workflow runs it, not the commit CI checked: the command is the one main has now, so a run for a
       # commit older than the command (or than a fix to it) still runs it. The whole history, so the step can say
       # which history holds which; the commit it is given is found there, or is not on main.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2

@@ -117,7 +117,7 @@ type Read = ReturnType<Effect.Success<typeof clientOf>["probe"]["reader"]>
 for (const example of cases) {
   const preferences = Layer.sync(ReaderPreferences, () => {
     const read: ReaderPreferencesShape["read"] = Effect.fn("ReaderPreferences.read")(() =>
-      S.decodeEffect(ReaderSettings)(example.settings).pipe(Effect.orDie, Effect.asSome)
+      ReaderSettings.decodeEffect(example.settings).pipe(Effect.orDie, Effect.asSome)
     )
     const save: ReaderPreferencesShape["save"] = Effect.fn("ReaderPreferences.save")(() => Effect.void)
     return ReaderPreferences.of({ read, save })

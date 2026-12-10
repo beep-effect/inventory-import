@@ -20,6 +20,7 @@ import type * as SchemaAST from "effect/SchemaAST"
 import * as React from "react"
 
 import type * as Formatters from "@beep/locale/Formatters"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { CellProps, Component } from "./Kit.rules.ts"
 import type { PropertyDescription } from "./Metadata.rules.ts"
@@ -32,6 +33,21 @@ import type { PropertyDescription } from "./Metadata.rules.ts"
  */
 export interface CellReadingProps<A, Fields> extends CellProps<A> {
   readonly fields: Fields
+}
+
+// The cell drawn for a value and its row, by the column's property and the reader's formatters.
+type CellElement = {
+  (
+    property: PropertyDescription,
+    row: unknown,
+    formatters: Formatters.Formatters
+  ): (value: unknown) => O.Option<React.ReactElement>
+  (
+    value: unknown,
+    property: PropertyDescription,
+    row: unknown,
+    formatters: Formatters.Formatters
+  ): O.Option<React.ReactElement>
 }
 
 /**
@@ -53,38 +69,14 @@ export class NamedCell<A> {
    * The cell drawn for a value and its row: `None` when the value is no `A` or the row lacks a field the cell reads,
    * so the column says a mismatch rather than guessing.
    */
-  readonly element: {
-    (
-      property: PropertyDescription,
-      row: unknown,
-      formatters: Formatters.Formatters
-    ): (value: unknown) => O.Option<React.ReactElement>
-    (
-      value: unknown,
-      property: PropertyDescription,
-      row: unknown,
-      formatters: Formatters.Formatters
-    ): O.Option<React.ReactElement>
-  }
+  readonly element: CellElement
   /** The words a value reads in, where the cell says it in words: `None` for a value that is no `A`. */
   readonly words: O.Option<(value: unknown) => O.Option<string>>
   private constructor(
     schema: S.Codec<A, unknown>,
     isValue: (input: unknown) => input is A,
     reads: SchemaAST.Objects,
-    element: {
-      (
-        property: PropertyDescription,
-        row: unknown,
-        formatters: Formatters.Formatters
-      ): (value: unknown) => O.Option<React.ReactElement>
-      (
-        value: unknown,
-        property: PropertyDescription,
-        row: unknown,
-        formatters: Formatters.Formatters
-      ): O.Option<React.ReactElement>
-    },
+    element: CellElement,
     words: O.Option<(value: A) => string>
   ) {
     this.schema = schema
@@ -165,8 +157,9 @@ export class NamedCell<A> {
     words?: (value: NoInfer<A>) => string
   ): NamedCell<A> => {
     const isValue: (input: unknown) => input is A = S.is(schema)
-    const projected = S.toType(S.Struct(fields))
-    const readFields = S.decodeUnknownOption(projected)
+    const projected = S.toType(S.Struct(fields)).pipe(
+      withStatics((projection) => ({ decodeUnknownOption: S.decodeUnknownOption(projection) }))
+    )
     return new NamedCell(
       schema,
       isValue,
@@ -180,7 +173,9 @@ export class NamedCell<A> {
           formatters: Formatters.Formatters
         ): O.Option<React.ReactElement> =>
           isValue(value)
-            ? O.map(readFields(row), (read) => React.createElement(cell, { value, property, formatters, fields: read }))
+            ? O.map(projected.decodeUnknownOption(row), (read) =>
+                React.createElement(cell, { value, property, formatters, fields: read })
+              )
             : O.none()
       ),
       O.fromUndefinedOr(words)

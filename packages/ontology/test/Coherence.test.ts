@@ -31,8 +31,8 @@ import { constructsExceptions, constructsVocabulary } from "./support/constructs
 import { coverageFaults, coverageReport, coverageRows, enumSchemes, notTerms } from "./support/coverage.ts"
 
 const strict = { onExcessProperty: "error", errors: "all" } as const
-const decodeVocabulary = S.decodeUnknownEffect(Vocabulary, strict)
-const decodeExceptions = S.decodeUnknownEffect(ExceptionList, strict)
+const decodeVocabulary = (input: unknown) => Vocabulary.decodeUnknownEffect(input, strict)
+const decodeExceptions = (input: unknown) => ExceptionList.decodeUnknownEffect(input, strict)
 
 const decisions = decisionHeadings(decisionLog)
 

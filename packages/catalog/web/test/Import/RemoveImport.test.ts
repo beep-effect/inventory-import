@@ -7,8 +7,8 @@ import * as Exit from "effect/Exit"
 import type * as Layer from "effect/Layer"
 import * as MutableHashSet from "effect/MutableHashSet"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -66,14 +66,14 @@ const worldOn = (options: { readonly remove: Remove; readonly time: Layer.Layer<
         table: () =>
           Effect.sync(() => {
             asked.table++
-            return { ...emptyTable, fileName: `items-${asked.table}.csv` }
+            return Struct.assign(emptyTable, { fileName: `items-${asked.table}.csv` })
           }),
         remove: (request: Parameters<Remove>[0]) =>
           remove(request).pipe(
             Effect.tap(() => Effect.sync(() => MutableHashSet.add(asked.gone, request.params.id))),
             Effect.tapError((error) =>
               Effect.sync(() => {
-                if (S.is(ImportNotFound)(error)) MutableHashSet.add(asked.gone, request.params.id)
+                if (ImportNotFound.is(error)) MutableHashSet.add(asked.gone, request.params.id)
               })
             )
           )

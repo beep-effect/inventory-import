@@ -48,7 +48,7 @@ const isSettled = S.is(S.String.check(S.isPattern(/^(?:done|dropped)(?:\s|$)/)))
 export const specLeft = (text: string): ReadonlyArray<GoalDoneFinding> => {
   const mapping = frontmatterOf(text)
   const status = Frontmatter.guards.Mapping(mapping) ? mapping.fields.status : undefined
-  const said = S.is(GoalStatus)(status) ? status : ""
+  const said = GoalStatus.is(status) ? status : ""
   const standing =
     said === "done"
       ? []

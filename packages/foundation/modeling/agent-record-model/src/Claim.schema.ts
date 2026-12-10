@@ -10,6 +10,8 @@ import * as S from "effect/Schema"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { RepositoryName, Sha256, Writer } from "./Common.schema.ts"
 import { SessionKey } from "./Witness.schema.ts"
@@ -212,7 +214,10 @@ export declare namespace SpawnedBy {
  */
 export const Claim = ClaimKind.mapMembers(() => Tuple.make(SameRun, PartOf, SpawnedBy)).pipe(
   S.toTaggedUnion("kind"),
-  $I.annotate("Claim", { description: "A claim about two witness records" })
+  $I.annotate("Claim", { description: "A claim about two witness records" }),
+  withStatics((schema) => ({
+    Collection: jsonCollection(schema)
+  }))
 )
 export type Claim = typeof Claim.Type
 export declare namespace Claim {

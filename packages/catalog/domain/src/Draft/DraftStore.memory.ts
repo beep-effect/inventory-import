@@ -26,6 +26,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -91,7 +92,9 @@ export class DraftRowsState extends S.Opaque<DraftRowsState, { readonly brand: u
       description: "The draft projection's in-memory records and write marks."
     })
   )
-) {}
+) {
+  static readonly empty = this.make({})
+}
 export declare namespace DraftRowsState {
   /**
    * The `DraftRowsState` shape as it is encoded.
@@ -125,7 +128,7 @@ export declare namespace DraftRowsState {
  *
  * @category constructors
  */
-export const emptyDrafts: DraftRowsState = DraftRowsState.make({})
+export const emptyDrafts: DraftRowsState = DraftRowsState.empty
 
 /** What an import the test gave nothing for is compared against: no file, and nothing beside it. */
 const noFile: DraftCompared = {
@@ -201,8 +204,7 @@ const applied: {
     A.some(list, (one) => samePart(one, part)) ? list : A.append(list, part)
   )
   const activity = DraftWrite.linesOf(write)
-  const next: DraftRowsState = {
-    ...state,
+  const next: DraftRowsState = Struct.assign(state, {
     starts: O.match(DraftWrite.startOf(write), {
       onNone: () => state.starts,
       onSome: (start) => HashMap.set(state.starts, key, start)
@@ -214,10 +216,9 @@ const applied: {
     history: appended(state.history, key, write.history),
     takenBack: HashMap.set(state.takenBack, key, named),
     places: HashMap.set(state.places, key, write.at)
-  }
+  })
   if (!DraftWriteKind.guards.Removed(write.kind)) return next
-  return {
-    ...next,
+  return Struct.assign(next, {
     starts: HashMap.remove(next.starts, key),
     decisionHistory: HashMap.remove(next.decisionHistory, key),
     facts: HashMap.remove(next.facts, key),
@@ -226,7 +227,7 @@ const applied: {
     takenBack: HashMap.remove(next.takenBack, key),
     places: HashMap.remove(next.places, key),
     compared: HashMap.remove(next.compared, key)
-  }
+  })
 })
 
 /**
@@ -243,7 +244,9 @@ const matchedLines: {
     A.dedupeWith(write.matched, (one, other) => one.id === other.id),
     (line) => !A.some(held, (one) => DraftActivityLine.guards.Match(one) && one.id === line.id)
   )
-  return A.isReadonlyArrayEmpty(fresh) ? state : { ...state, activity: appended(state.activity, write.importId, fresh) }
+  return A.isReadonlyArrayEmpty(fresh)
+    ? state
+    : Struct.assign(state, { activity: appended(state.activity, write.importId, fresh) })
 })
 
 /**
@@ -330,7 +333,9 @@ export const writeOnce: {
   // The mark a write leaves is its place: its event's stream and number, as the D1 marker row is keyed.
   const mark = write.place
   const lined = matchedLines(state, write)
-  return HashSet.has(lined.marks, mark) ? lined : { ...applied(lined, write), marks: HashSet.add(lined.marks, mark) }
+  return HashSet.has(lined.marks, mark)
+    ? lined
+    : Struct.assign(applied(lined, write), { marks: HashSet.add(lined.marks, mark) })
 })
 
 /**
@@ -356,7 +361,7 @@ export class DraftRowsMemory extends Context.Service<DraftRowsMemory, DraftRowsM
   static readonly layer: Layer.Layer<DraftRowsMemory> = Layer.effect(
     DraftRowsMemory,
     Effect.gen(function* () {
-      const ref: DraftRowsMemoryShape["ref"] = yield* Ref.make(emptyDrafts)
+      const ref: DraftRowsMemoryShape["ref"] = yield* Ref.make(DraftRowsState.empty)
       return DraftRowsMemory.of({ ref })
     })
   )

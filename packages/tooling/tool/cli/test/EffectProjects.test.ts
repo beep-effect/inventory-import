@@ -11,7 +11,8 @@ import * as Digest from "effect/crypto/Digest"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { checkEffectProjects } from "../src/commands/Laws/EffectProjects.check.ts"
+import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
+import { PluginOverrides, checkEffectProjects } from "../src/commands/Laws/EffectProjects.check.ts"
 import { lintFix } from "../src/commands/Lint/LintFix.task.ts"
 import { noCheck } from "../src/commands/Scratch/ScratchDirectives.rules.ts"
 import { diagnosticDirective } from "../src/commands/Scratch/ScratchTemplates.data.ts"
@@ -84,14 +85,33 @@ describe("Effect project coverage", () => {
         yield* repo.write(repo.join(repo.root, source), dataFirst).pipe(Effect.orDie)
         const rejected = yield* Effect.flip(checkEffectProjects())
         expect(rejected.message).toContain(`${source}:5:25 effect(missedPipeableOpportunity)`)
-        yield* lintFix(false)
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
         const fixed = yield* repo.text(repo.join(repo.root, source))
         expect(fixed).toContain("key.pipe(O.filter(Str.isNonEmpty), O.map(Redacted.make))")
-        yield* lintFix(false)
+        yield* lintFix({ full: false, safeFixes: SafeFixes.layer })
         const repeated = yield* repo.text(repo.join(repo.root, source))
         expect(repeated).toBe(fixed)
         const repaired = yield* Effect.result(checkEffectProjects())
         expect(repaired).toStrictEqual(Result.succeed(undefined))
+      }).pipe(Effect.orDie)
+    }).pipe(inRepository)
+  )
+
+  it.effect("reports the findings of every failing project, not only the first", () =>
+    fixture({
+      test: Effect.gen(function* () {
+        const repo = yield* Repo
+        const packagePath = "packages/second-package/src/redacted.ts"
+        yield* repo.write(repo.join(repo.root, source), dataFirst)
+        yield* repo.write(repo.join(repo.root, packagePath), dataFirst)
+        yield* repo.write(
+          repo.join(repo.root, "packages/second-package/tsconfig.json"),
+          json({ extends: "../../tsconfig.base.json", include: ["src"] })
+        )
+        const rejected = yield* Effect.flip(checkEffectProjects())
+        expect(rejected.message).toContain("2 of 3 Effect diagnostics projects failed")
+        expect(rejected.message).toContain(`${source}:5:25 effect(missedPipeableOpportunity)`)
+        expect(rejected.message).toContain(`${packagePath}:5:25 effect(missedPipeableOpportunity)`)
       }).pipe(Effect.orDie)
     }).pipe(inRepository)
   )
@@ -129,20 +149,34 @@ describe("Effect project coverage", () => {
     }).pipe(inRepository)
   )
 
-  it.effect.each([
-    { directory: "scratchpad/experiments", directive: `${diagnosticDirective} missedPipeableOpportunity:off` },
-    { directory: ".agents/skills/new-skill", directive: noCheck }
-  ])("refuses source-level suppression in $directory", ({ directory, directive }) =>
+  it.effect("leaves a directive in an experiment to the diagnostics ledger, as it leaves a package's", () =>
     fixture({
       test: Effect.gen(function* () {
         const repo = yield* Repo
-        const path = `${directory}/redacted.ts`
-        yield* repo.write(repo.join(repo.root, path), `// ${directive}\n${dataFirst}`)
-        const rejected = yield* Effect.flip(checkEffectProjects())
-        expect(rejected.path).toBe(path)
-        expect(rejected.message).toContain("Remove the directive suppressing Effect diagnostics")
+        const path = "scratchpad/experiments/redacted.ts"
+        yield* repo.write(
+          repo.join(repo.root, path),
+          `// ${diagnosticDirective} missedPipeableOpportunity:off\n${dataFirst}`
+        )
+        const checked = yield* Effect.result(checkEffectProjects())
+        expect(checked).toStrictEqual(Result.succeed(undefined))
       }).pipe(Effect.orDie)
     }).pipe(inRepository)
+  )
+
+  it.effect.each([{ directory: ".agents/skills/new-skill", directive: noCheck }])(
+    "refuses source-level suppression in $directory",
+    ({ directory, directive }) =>
+      fixture({
+        test: Effect.gen(function* () {
+          const repo = yield* Repo
+          const path = `${directory}/redacted.ts`
+          yield* repo.write(repo.join(repo.root, path), `// ${directive}\n${dataFirst}`)
+          const rejected = yield* Effect.flip(checkEffectProjects())
+          expect(rejected.path).toBe(path)
+          expect(rejected.message).toContain("Remove the directive suppressing Effect diagnostics")
+        }).pipe(Effect.orDie)
+      }).pipe(inRepository)
   )
 
   it.effect.each([
@@ -195,4 +229,46 @@ describe("Effect project coverage", () => {
       changeProfile: patch
     }).pipe(inRepository)
   )
+})
+
+describe("the shared profile's two overrides", () => {
+  const fixture = "packages/tooling/tool/app-map/src/Playwright.fixture.ts"
+  const exact = { include: [fixture], options: { diagnosticSeverity: { missingPipeableSignature: "off" } } }
+  const specs = {
+    include: ["packages/tooling/tool/app-map/targets/specs/**/*"],
+    options: { diagnosticSeverity: { asyncFunction: "off" } }
+  }
+  const decoded = (overrides: unknown) => Result.isSuccess(PluginOverrides.decodeStrict(overrides))
+
+  it("passes the two entries exactly as written", () => {
+    expect(decoded([exact, specs])).toBe(true)
+  })
+
+  it("refuses the specs' override widened, a missing one and a third", () => {
+    expect([
+      decoded([exact, { ...specs, include: ["packages/tooling/tool/app-map/**"] }]),
+      decoded([exact, { ...specs, options: { diagnosticSeverity: { asyncFunction: "off", floatingEffect: "off" } } }]),
+      decoded([exact]),
+      decoded([specs]),
+      decoded([specs, exact]),
+      decoded([exact, specs, specs])
+    ]).toEqual([false, false, false, false, false, false])
+  })
+
+  it("refuses a second rule turned off, an extra option key, a second include and a second override", () => {
+    expect([
+      decoded([
+        {
+          ...exact,
+          options: { diagnosticSeverity: { missingPipeableSignature: "off", missedPipeableOpportunity: "off" } }
+        },
+        specs
+      ]),
+      decoded([{ ...exact, options: { ...exact.options, pipeableMinArgCount: 3 } }, specs]),
+      decoded([{ ...exact, include: [fixture, "packages/tooling/tool/app-map/src/Record.command.ts"] }, specs]),
+      decoded([{ ...exact, exclude: [] }, specs]),
+      decoded([exact, exact]),
+      decoded([])
+    ]).toEqual([false, false, false, false, false, false])
+  })
 })

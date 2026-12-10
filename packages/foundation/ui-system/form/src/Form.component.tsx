@@ -12,9 +12,7 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 
 // The one exception to the atoms lint: the fields and the form read TanStack's store here (the package's `.oxlintrc.json`).
@@ -31,14 +29,23 @@ import { Spinner } from "@inventory/ui/components/spinner"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
 
-import { boxRefOf } from "./Form.atoms.ts"
-import { useFieldContext, useFormContext } from "./Form.hook.ts"
+import { useBoxRef, useFieldContext, useFormContext } from "./Form.hook.ts"
 import { errorSentence, formSentence } from "./Form.rules.ts"
 
 /** The first thing wrong with the box this is drawn in, as TanStack holds it. */
 const useProblem = (): O.Option<string> => {
   const field = useFieldContext<unknown>()
   return useSelector(field.store, (state) => A.findFirst(state.meta.errors, (error) => errorSentence(error)))
+}
+
+/**
+ * What every bound box is drawn with: its field from TanStack's context, the first thing wrong with it and the id its
+ * label points at. Each box reads the ref that says where the form is drawn with `useBoxRef`, at the element it gives
+ * it to.
+ */
+const useBox = <Value,>() => {
+  const field = useFieldContext<Value>()
+  return { field, problem: useProblem(), id: React.useId() }
 }
 
 const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-invalid": true as const } : {})
@@ -78,16 +85,13 @@ export type FormTextFieldProps = {
  * @category constructors
  */
 export const FormTextField = (props: FormTextFieldProps) => {
-  const field = useFieldContext<string>()
-  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
-  const problem = useProblem()
-  const id = React.useId()
+  const { field, problem, id } = useBox<string>()
   return (
     <Field>
       <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
       <Input
         id={id}
-        ref={boxRefs.ref}
+        ref={useBoxRef(field.form)}
         name={field.name}
         value={field.state.value}
         type={props.type}
@@ -120,16 +124,13 @@ export type FormLongTextFieldProps = { readonly label: string; readonly rows?: n
  * @category constructors
  */
 export const FormLongTextField = (props: FormLongTextFieldProps) => {
-  const field = useFieldContext<string>()
-  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
-  const problem = useProblem()
-  const id = React.useId()
+  const { field, problem, id } = useBox<string>()
   return (
     <Field>
       <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
       <Textarea
         id={id}
-        ref={boxRefs.ref}
+        ref={useBoxRef(field.form)}
         name={field.name}
         rows={props.rows}
         value={field.state.value}
@@ -162,16 +163,13 @@ export type FormChoiceFieldProps<Choice extends string> = {
  * @category constructors
  */
 export const FormChoiceField = <Choice extends string>(props: FormChoiceFieldProps<Choice>) => {
-  const field = useFieldContext<Choice>()
-  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
-  const problem = useProblem()
-  const id = React.useId()
+  const { field, problem, id } = useBox<Choice>()
   return (
     <Field>
       <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
       <NativeSelect
         id={id}
-        ref={boxRefs.ref}
+        ref={useBoxRef(field.form)}
         name={field.name}
         value={field.state.value}
         className={props.touch === true ? "max-md:h-11" : undefined}
@@ -207,16 +205,13 @@ export type FormSwitchFieldProps = { readonly label: string }
  * @category constructors
  */
 export const FormSwitchField = (props: FormSwitchFieldProps) => {
-  const field = useFieldContext<boolean>()
-  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
-  const problem = useProblem()
-  const id = React.useId()
+  const { field, problem, id } = useBox<boolean>()
   return (
     <Field>
       <div className="flex items-center gap-2">
         <Switch
           id={id}
-          ref={boxRefs.ref}
+          ref={useBoxRef(field.form)}
           checked={field.state.value}
           onCheckedChange={field.handleChange}
           {...invalid(problem)}

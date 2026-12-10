@@ -17,6 +17,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { CalendarDay, calendarDayFromParts } from "@beep/schema/LocalDate"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { codecStatics } from "@beep/schema/Wire"
 
 import { $I } from "../../internal/identity.ts"
 
@@ -84,7 +86,8 @@ export const IsoDate = DayText.pipe(
   $I.annotate("IsoDate", {
     description:
       "A day on the calendar from year 1000, written year-month-day: a string on the wire and in the database."
-  })
+  }),
+  withStatics(codecStatics)
 )
 export type IsoDate = typeof IsoDate.Type
 export declare namespace IsoDate {
@@ -95,8 +98,6 @@ export declare namespace IsoDate {
    */
   export type Encoded = string
 }
-
-const decodeDay = S.decodeOption(IsoDate)
 
 /**
  * The ISO date for a year, month and day, or none when there is no such day or its year is before 1000.
@@ -119,4 +120,4 @@ export const isoDate = (input: {
   readonly year: number
   readonly month: number
   readonly day: number
-}): O.Option<IsoDate> => O.flatMap(calendarDayFromParts(input), decodeDay)
+}): O.Option<IsoDate> => O.flatMap(calendarDayFromParts(input), IsoDate.decodeOption)

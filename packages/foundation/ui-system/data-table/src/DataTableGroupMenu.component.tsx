@@ -19,17 +19,7 @@ import * as React from "react"
 import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
-import {
-  Faceted,
-  FacetedContent,
-  FacetedEmpty,
-  FacetedGroup,
-  FacetedInput,
-  FacetedItem,
-  FacetedItemIndicator,
-  FacetedList,
-  FacetedTrigger
-} from "@inventory/ui/components/faceted"
+import { Faceted, FacetedTrigger } from "@inventory/ui/components/faceted"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import {
   Sortable,
@@ -41,6 +31,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
 import { groupFieldListOf, groupMenuOpenOf } from "./DataTableGroupMenu.atoms.ts"
+import { FieldList } from "./FieldList.component.tsx"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
 import { groupIconAlone } from "./GroupMenu.rules.ts"
 import { groupWords } from "./GroupWords.data.ts"
@@ -227,7 +218,6 @@ interface GroupItemProps {
 
 // One column of the grouping: its field list, its Remove and its grip.
 const GroupItem = (props: GroupItemProps) => {
-  const dir = useDirection()
   const listboxId = `${props.itemId}-field-listbox`
   const [open, setOpen] = useAtom(groupFieldListOf(props.itemId))
   return (
@@ -266,20 +256,12 @@ const GroupItem = (props: GroupItemProps) => {
               <ChevronsUpDown className="opacity-50" />
             </Button>
           </FacetedTrigger>
-          <FacetedContent dir={dir} id={listboxId} className="w-auto max-w-80 min-w-(--radix-popover-trigger-width)">
-            <FacetedInput placeholder={groupWords.searchFields} />
-            <FacetedList>
-              <FacetedEmpty>{groupWords.noFields}</FacetedEmpty>
-              <FacetedGroup>
-                {A.map(props.columns, (column) => (
-                  <FacetedItem key={column.id} value={column.id} keywords={[column.label]}>
-                    <bdi className="truncate">{column.label}</bdi>
-                    <FacetedItemIndicator />
-                  </FacetedItem>
-                ))}
-              </FacetedGroup>
-            </FacetedList>
-          </FacetedContent>
+          <FieldList
+            id={listboxId}
+            columns={props.columns}
+            searchWords={groupWords.searchFields}
+            noneWords={groupWords.noFields}
+          />
         </Faceted>
         <Button
           aria-controls={props.itemId}

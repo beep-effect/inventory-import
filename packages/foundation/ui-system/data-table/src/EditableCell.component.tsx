@@ -32,6 +32,7 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import { Command, CommandGroup, CommandItem, CommandList } from "@inventory/ui/components/command"
+import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@inventory/ui/components/input-group"
 import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
@@ -45,7 +46,7 @@ import { calendarOpenOf, highlightedOf } from "./EditableCell.atoms.ts"
 import { GridScope } from "./GridFocus.atoms.ts"
 import { itemLine } from "./GridMove.rules.ts"
 import { gridMarks } from "./GridRegion.data.ts"
-import { dateOfDay, dayOfDate } from "./RangeFilter.rules.ts"
+import { dateOfDay } from "./RangeFilter.rules.ts"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { EditAccess, EditorKey } from "./values/EditorKey.value.ts"
 import { EditorKind } from "./values/EditorKind.value.ts"
@@ -151,6 +152,79 @@ const ProblemPopover = (props: { readonly id: string; readonly problem: O.Option
   </PopoverContent>
 )
 
+// The keyboard a phone shows for a box of numbers: digits for a whole number, digits and a point for a decimal.
+const inputModeOf: { readonly [K in EditorKind]: O.Option<"numeric" | "decimal"> } = {
+  Whole: O.some("numeric"),
+  Exact: O.some("decimal"),
+  Fraction: O.some("decimal"),
+  Choice: O.none(),
+  Text: O.none(),
+  Day: O.none(),
+  Words: O.none(),
+  None: O.none()
+}
+
+// A whole number or an exact decimal is typed in figures.
+const inFigures = (kind: EditorKind): boolean => EditorKind.is.Whole(kind) || EditorKind.is.Exact(kind)
+
+// A day's calendar beside its box: a picked day saves at once, and Escape closes it and gives the box its focus back.
+const DayPicker = <Row,>(
+  props: EditorProps<Row> & {
+    readonly draft: string
+    readonly after: (intents: ReadonlyArray<Intent>) => void
+  }
+) => {
+  const { kit, cell, column, after } = props
+  const key = keyOf(cell)
+  const calendar = useAtomValue(calendarOpenOf(key))
+  const setCalendar = useAtomSet(calendarOpenOf(key))
+  return (
+    <InputGroupAddon align="inline-end">
+      <Popover open={calendar} onOpenChange={setCalendar}>
+        <PopoverAnchor asChild>
+          <InputGroupButton
+            size="icon-xs"
+            aria-label={editorWords.pickDay}
+            aria-expanded={calendar}
+            onClick={() => setCalendar(!calendar)}
+          >
+            <CalendarIcon />
+          </InputGroupButton>
+        </PopoverAnchor>
+        <PopoverContent
+          {...editorMark}
+          aria-label={column.label}
+          align="end"
+          size="flush"
+          className="w-auto"
+          onEscapeKeyDown={(event) => {
+            event.preventDefault()
+            setCalendar(false)
+            O.map(cellElement(cell), (element) => element.querySelector("input")?.focus())
+          }}
+          onCloseAutoFocus={(event) => event.preventDefault()}
+        >
+          <Calendar
+            autoFocus
+            captionLayout="dropdown"
+            mode="single"
+            {...O.match(dateOfDay(props.draft), {
+              onNone: () => ({}),
+              onSome: (date) => ({ selected: date, defaultMonth: date })
+            })}
+            onSelect={(picked: Date | undefined) => {
+              O.map(O.fromUndefinedOr(picked), (date) => {
+                setCalendar(false)
+                after(kit.confirm(cell, formatFilterDate(date), "Stay"))
+              })
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+    </InputGroupAddon>
+  )
+}
+
 // A text, a number or a day typed in a box over the cell, with its unit or currency beside it, and a day's calendar.
 const BoxEditor = <Row,>(
   props: EditorProps<Row> & {
@@ -161,9 +235,7 @@ const BoxEditor = <Row,>(
 ) => {
   const { kit, cell, column } = props
   const focusedHere = useFocusedHere(cell)
-  const key = keyOf(cell)
-  const calendar = useAtomValue(calendarOpenOf(key))
-  const setCalendar = useAtomSet(calendarOpenOf(key))
+  const calendar = useAtomValue(calendarOpenOf(keyOf(cell)))
   const addons = kit.addonsOf(cell)
   const wordsId = `cell-words-${cell.row}-${cell.property}`
   const after = (intents: ReadonlyArray<Intent>) => moveAfter(cell, intents, props.edits)
@@ -182,15 +254,11 @@ const BoxEditor = <Row,>(
               aria-label={column.label}
               aria-invalid={O.isSome(props.problem)}
               {...(O.isSome(props.problem) ? { "aria-describedby": wordsId } : {})}
-              {...(EditorKind.is.Whole(props.kind)
-                ? { inputMode: "numeric" as const }
-                : EditorKind.is.Exact(props.kind) || EditorKind.is.Fraction(props.kind)
-                  ? { inputMode: "decimal" as const }
-                  : {})}
+              {...O.match(inputModeOf[props.kind], { onNone: () => ({}), onSome: (inputMode) => ({ inputMode }) })}
               autoComplete="off"
               spellCheck={false}
               value={props.draft}
-              variant={EditorKind.is.Whole(props.kind) || EditorKind.is.Exact(props.kind) ? "figures" : "default"}
+              variant={inFigures(props.kind) ? "figures" : "default"}
               onChange={(event) => kit.step(cell, Message.cases.Typed.make({ text: event.currentTarget.value }))}
               onKeyDown={(event) =>
                 O.map(editorKeyOf(props.kind, event), (pressed) => {
@@ -215,51 +283,7 @@ const BoxEditor = <Row,>(
               onNone: () => null,
               onSome: (end) => <InputGroupAddon align="inline-end">{end}</InputGroupAddon>
             })}
-            {day ? (
-              <InputGroupAddon align="inline-end">
-                <Popover open={calendar} onOpenChange={setCalendar}>
-                  <PopoverAnchor asChild>
-                    <InputGroupButton
-                      size="icon-xs"
-                      aria-label={editorWords.pickDay}
-                      aria-expanded={calendar}
-                      onClick={() => setCalendar(!calendar)}
-                    >
-                      <CalendarIcon />
-                    </InputGroupButton>
-                  </PopoverAnchor>
-                  <PopoverContent
-                    {...editorMark}
-                    aria-label={column.label}
-                    align="end"
-                    size="flush"
-                    className="w-auto"
-                    onEscapeKeyDown={(event) => {
-                      event.preventDefault()
-                      setCalendar(false)
-                      O.map(cellElement(cell), (element) => element.querySelector("input")?.focus())
-                    }}
-                    onCloseAutoFocus={(event) => event.preventDefault()}
-                  >
-                    <Calendar
-                      autoFocus
-                      captionLayout="dropdown"
-                      mode="single"
-                      {...O.match(dateOfDay(props.draft), {
-                        onNone: () => ({}),
-                        onSome: (date) => ({ selected: date, defaultMonth: date })
-                      })}
-                      onSelect={(picked: Date | undefined) => {
-                        O.map(O.fromUndefinedOr(picked), (date) => {
-                          setCalendar(false)
-                          after(kit.confirm(cell, dayOfDate(date), "Stay"))
-                        })
-                      }}
-                    />
-                  </PopoverContent>
-                </Popover>
-              </InputGroupAddon>
-            ) : null}
+            {day ? <DayPicker {...props} after={after} /> : null}
           </InputGroup>
         </div>
       </PopoverAnchor>

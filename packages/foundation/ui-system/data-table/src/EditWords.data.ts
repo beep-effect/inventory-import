@@ -107,3 +107,10 @@ export const heldWords = {
   regroups: { before: "Now in", after: "it moves when you move on." },
   reorders: "Its place in the order changes when you move on."
 } as const
+
+/**
+ * The words of a notice before an edit saves, the labels, counts and unit put in by the source's notice sentence.
+ *
+ * @category constants
+ */
+export const noticeWords = { willRead: "will read" } as const

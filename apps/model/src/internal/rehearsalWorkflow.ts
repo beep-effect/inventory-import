@@ -7,6 +7,7 @@
 
 import { WorkflowEntrypoint } from "cloudflare:workers"
 import type { WorkflowEvent, WorkflowStep } from "cloudflare:workers"
+import { NonRetryableError } from "cloudflare:workflows"
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
@@ -26,16 +27,18 @@ import { RehearsalModel, signRehearsalRequest } from "./rehearsalEnvelope.ts"
 const logicalName = S.NonEmptyString.check(S.makeFilter((value) => new TextEncoder().encode(value).length <= 1024))
 const digest = S.String.check(S.isPattern(/^[a-f0-9]{64}$/))
 const common = { runId: S.NonEmptyString, model: RehearsalModel }
-const isCapture = S.is(
+class Capture extends S.Opaque<Capture, { readonly brand: unique symbol }>()(
   S.Struct({
     ...common,
     logicalName,
     // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
     operation: S.Literal("capture"),
     sourceObjectId: digest
-  })
-)
-const isRestore = S.is(
+  }).pipe($I.annotate("Capture", { description: "A request to capture one inventoried object" }))
+) {
+  static readonly is = S.is(this)
+}
+class Restore extends S.Opaque<Restore, { readonly brand: unique symbol }>()(
   S.Struct({
     ...common,
     logicalName,
@@ -43,16 +46,20 @@ const isRestore = S.is(
     operation: S.Literal("restore"),
     schemaSha256: digest,
     capsuleSha256: digest
-  })
-)
-const isIdentify = S.is(
+  }).pipe($I.annotate("Restore", { description: "A request to restore one authenticated capsule" }))
+) {
+  static readonly is = S.is(this)
+}
+class Identify extends S.Opaque<Identify, { readonly brand: unique symbol }>()(
   S.Struct({
     ...common,
     // literal-case: the operation word the operator writes by hand in the Workflow payload, as the runbook gives it
     operation: S.Literal("identify"),
     names: S.Array(logicalName).check(S.isMinLength(1), S.isMaxLength(128))
-  })
-)
+  }).pipe($I.annotate("Identify", { description: "A request to identify inventoried objects by name" }))
+) {
+  static readonly is = S.is(this)
+}
 
 interface SnapshotObject {
   captureRehearsal(request: {
@@ -119,6 +126,32 @@ const activeRun: {
   })
 )
 
+// A capture or restore reads no clock before its step: a Workflow replays `run()` after an interruption and returns
+// the step's saved result, which an expired clock would turn into a refusal. Work not yet done still stops at expiry,
+// since the object verifies its permit's window inside the step.
+// The expiry as the model Worker's own configuration reads it: epoch milliseconds, thirteen digits.
+const expiryPattern = /^[1-9][0-9]{12}$/
+
+const ownRun: {
+  (role: OperatorBindings["REHEARSAL_ROLE"], runId: string): (env: OperatorBindings) => boolean
+  (env: OperatorBindings, role: OperatorBindings["REHEARSAL_ROLE"], runId: string): boolean
+} = dual(
+  3,
+  (env: OperatorBindings, role: OperatorBindings["REHEARSAL_ROLE"], runId: string): boolean =>
+    env.REHEARSAL_ROLE === role && env.REHEARSAL_RUN_ID === runId && expiryPattern.test(env.REHEARSAL_EXPIRES_AT)
+)
+
+// The first thing a step does that has not run yet: an expired run stops at once, with no read, and the Workflow does
+// not retry the step. A step that already finished never gets here on a replay: its saved result is returned.
+const beforeExpiry = Effect.fnUntraced(function* (env: OperatorBindings): Effect.fn.Return<void> {
+  const now = yield* DateTime.now
+  if (DateTime.toEpochMillis(now) >= Number(env.REHEARSAL_EXPIRES_AT)) {
+    return yield* Effect.die(
+      new NonRetryableError("The rehearsal run has expired. Start a new run with a new expiry.", "RehearsalRunExpired")
+    )
+  }
+})
+
 const address: {
   (request: RehearsalScope): (env: OperatorBindings) => {
     readonly scope: RehearsalScope
@@ -164,11 +197,11 @@ export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, u
     const request = event.payload
     return Effect.runPromise(
       Effect.gen(function* () {
-        if (isIdentify(request) && (yield* activeRun(env, "source", request.runId))) {
+        if (Identify.is(request) && (yield* activeRun(env, "source", request.runId))) {
           const namespace = env[request.model]
           return { ids: A.map(request.names, (name) => namespace.idFromName(name).toString()) }
         }
-        if (!isCapture(request) || !(yield* activeRun(env, "source", request.runId))) {
+        if (!Capture.is(request) || !ownRun(env, "source", request.runId)) {
           return yield* refused("Source operation requires a valid inventory request for the active run.")
         }
         const target = address(env, request)
@@ -181,6 +214,7 @@ export class CaptureStagingObject extends WorkflowEntrypoint<OperatorBindings, u
           step.do("Capture inventoried object", () =>
             Effect.runPromiseWith(services)(
               Effect.gen(function* () {
+                yield* beforeExpiry(env)
                 const token = yield* signRehearsalRequest(target.run, target.scope, {
                   operation: "capture",
                   binding: target.binding
@@ -210,7 +244,7 @@ export class RestoreStagingObject extends WorkflowEntrypoint<DestinationBindings
     const request = event.payload
     return Effect.runPromise(
       Effect.gen(function* () {
-        if (!isRestore(request) || !(yield* activeRun(env, "destination", request.runId))) {
+        if (!Restore.is(request) || !ownRun(env, "destination", request.runId)) {
           return yield* refused("Restore requires a valid isolated operation for the active run.")
         }
         const target = address(env, request)
@@ -225,6 +259,7 @@ export class RestoreStagingObject extends WorkflowEntrypoint<DestinationBindings
           step.do<RehearsalRestoreReceipt>("Restore and verify isolated object", () =>
             Effect.runPromiseWith(services)(
               Effect.gen(function* () {
+                yield* beforeExpiry(env)
                 const envelope = yield* readCapsule(capsules, request.capsuleSha256)
                 const token = yield* signRehearsalRequest(target.run, target.scope, {
                   operation: "restore",

@@ -4,21 +4,19 @@
  * @packageDocumentation
  */
 
-import * as Os from "node:os"
-
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as Path from "effect/Path"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { examplesAt } from "@beep/cli-help/Mount"
 
+import { expandHome } from "./RecordJournal.service.ts"
 import { StackError, StackReport } from "./Stack.schema.ts"
 import { readStack } from "./Stack.task.ts"
 import { StackDns } from "./StackDns.service.ts"
@@ -33,7 +31,7 @@ const services = (cache: string) =>
   Layer.unwrap(
     Effect.gen(function* () {
       const paths = yield* Path.Path
-      const folder = Str.startsWith("~/")(cache) ? paths.join(Os.homedir(), Str.slice(2)(cache)) : paths.resolve(cache)
+      const folder = paths.resolve(expandHome(paths, cache))
       return Layer.mergeAll(StackSources.layer(folder).pipe(Layer.provide(FetchHttpClient.layer)), StackDns.layer)
     })
   )
@@ -62,11 +60,11 @@ export const stackCommand = Command.make(
   }): Effect.fn.Return<void, StackError | S.SchemaError, FileSystem.FileSystem | StackSources | StackDns | Path.Path> {
     const fs = yield* FileSystem.FileSystem
     const policy = yield* fs.readFileString(target).pipe(
-      Effect.flatMap(S.decodeEffect(S.fromJsonString(Target))),
+      Effect.flatMap(Target.FromJson.decodeEffect),
       Effect.mapError(() => StackError.make({ message: "Invalid target file" }))
     )
     const report = yield* readStack({ target: policy, capture, bundles })
-    const encoded = yield* S.encodeEffect(S.fromJsonString(StackReport))(report)
+    const encoded = yield* StackReport.FromJson.encodeEffect(report)
     yield* Console.log(encoded)
   })
 ).pipe(

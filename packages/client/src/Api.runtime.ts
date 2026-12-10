@@ -602,6 +602,23 @@ export interface Query<A, E> extends Atom.Writable<AsyncResult.AsyncResult<A, E>
 }
 
 /**
+ * A write's atom made from what it sends (`self`) and the reads it asks again (`reactivityKeys`), in either order.
+ *
+ * @category models
+ */
+export interface ApiWrite<Client, Input> {
+  (options: {
+    readonly reactivityKeys: O.Option<Reactivity.KeysInput>
+  }): <A, E>(
+    self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>
+  ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
+  <A, E>(
+    self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>,
+    options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
+  ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
+}
+
+/**
  * The atoms one web package makes against its client.
  *
  * @category models
@@ -670,17 +687,7 @@ export interface ApiAtoms<Id, Client> {
    * the first); when it succeeds the reads under `reactivityKeys` are asked again. The write may read and set atoms
    * through the registry it runs in (the form it came from closed once the server took it), with no Promise to wait on.
    */
-  readonly write: <Input>() => {
-    (options: {
-      readonly reactivityKeys: O.Option<Reactivity.KeysInput>
-    }): <A, E>(
-      self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>
-    ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
-    <A, E>(
-      self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>,
-      options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }
-    ): Atom.AtomResultFn<Input, A, E | NotSentElsewhere>
-  }
+  readonly write: <Input>() => ApiWrite<Client, Input>
   /**
    * One program against the API with the write retries, to run on `apiRuntime`: for a write built of several steps
    * (the optimistic write). It requires the client's tag, which the runtime provides.
@@ -1035,11 +1042,7 @@ export const makeApiAtoms = <Id, Client>(tag: Context.Key<Id, Client>): ApiAtoms
   }
   const write = <Input>() =>
     dual<
-      (options: {
-        readonly reactivityKeys: O.Option<Reactivity.KeysInput>
-      }) => <A, E>(
-        self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>
-      ) => Atom.AtomResultFn<Input, A, E | NotSentElsewhere>,
+      ApiWrite<Client, Input>,
       <A, E>(
         self: (client: Client, input: Input) => Effect.Effect<A, E, AtomRegistry.AtomRegistry>,
         options: { readonly reactivityKeys: O.Option<Reactivity.KeysInput> }

@@ -1,0 +1,103 @@
+/**
+ * What a step of the import page draws below the steps: why the import could not be opened, the step's skeleton
+ * while it loads, or the step itself under a line when it could not be read again.
+ *
+ * @packageDocumentation
+ */
+
+import { useAtomValue } from "@effect/atom-react"
+import * as O from "effect/Option"
+
+import * as React from "react"
+
+import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
+import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { readerWording } from "@inventory/client/Reader.atoms"
+import { sayError } from "@inventory/client/SayError.rules"
+import { navigate } from "@inventory/ui/Route.browser"
+import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
+import { Button } from "@inventory/ui/components/button"
+
+import type { Opened } from "../Catalog/Drawn.rules.ts"
+import { importRefusalFor } from "./ImportWords.rules.ts"
+import { NotReadAgain } from "./NotReadAgain.component.tsx"
+
+/**
+ * The import the address names, whether the address names none it can read, the import and its table as drawn, the
+ * step's skeleton, and the step.
+ *
+ * @category models
+ */
+export type ImportPageBodyProps = {
+  readonly importId: O.Option<ImportId>
+  readonly malformed: boolean
+  readonly view: Opened<ImportView>
+  readonly table: Opened<StagedTable>
+  readonly skeleton: React.ReactNode
+  readonly drawStep: () => React.ReactNode
+}
+
+/**
+ * Why the import could not be opened: found gone, refused, or an address that names none.
+ *
+ * @category models
+ */
+type RefusedProps = { readonly refused: O.Option<unknown>; readonly gone: boolean }
+
+function Refused(props: RefusedProps) {
+  const reader = useAtomValue(readerWording)
+  const { gone } = props
+  return (
+    <div className="mx-auto max-w-2xl px-4 pt-6 sm:px-9">
+      <Alert variant="destructive">
+        <AlertTitle>{gone ? "This import is not here any more" : "This import could not be opened"}</AlertTitle>
+        <AlertDescription>
+          {gone
+            ? "Somebody removed it, or it belongs to another organization. The first screen lists the imports there are: continue one of them, or choose a file."
+            : O.match(props.refused, {
+                onNone: () => "The address does not name an import. Check the link, or choose a file.",
+                onSome: (error) => sayError(error, { fields: {}, reader, refusal: importRefusalFor(reader) }).sentence
+              })}
+          <Button variant="outline" size="sm" onClick={() => navigate("/", { replace: false })}>
+            {gone ? "Go to the first screen" : "Choose a file"}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    </div>
+  )
+}
+
+/**
+ * The import, and what failed when it was read again, if anything did.
+ *
+ * @category models
+ */
+type BehindProps = { readonly importId: O.Option<ImportId>; readonly behind: O.Option<unknown> }
+
+function Behind(props: BehindProps) {
+  const { importId, behind } = props
+  return O.isSome(importId) && O.isSome(behind) ? <NotReadAgain importId={importId.value} error={behind.value} /> : null
+}
+
+/**
+ * The step's place on the page, each case in its own boxes.
+ *
+ * @category constructors
+ */
+export function ImportPageBody(props: ImportPageBodyProps) {
+  const { view, table } = props
+  const refused = O.orElse(view.refused, () => table.refused)
+  if (O.isSome(refused) || props.malformed) return <Refused refused={refused} gone={view.gone || table.gone} />
+  if (O.isSome(props.importId) && (O.isNone(view.data) || O.isNone(table.data))) return props.skeleton
+  // The same boxes with the line above the step and without it: the step stays the one that is drawn, with whatever
+  // is being typed in it, when the line comes and goes.
+  return (
+    <div className="flex h-full flex-col">
+      <Behind importId={props.importId} behind={O.orElse(view.behind, () => table.behind)} />
+      <div className="min-h-0 flex-1">
+        <React.Suspense fallback={props.skeleton}>{props.drawStep()}</React.Suspense>
+      </div>
+    </div>
+  )
+}

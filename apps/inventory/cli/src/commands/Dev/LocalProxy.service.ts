@@ -130,15 +130,15 @@ export const localProxy = Effect.gen(function* () {
     Effect.acquireRelease(
       free(service).pipe(
         Effect.andThen(
-          Effect.try({
-            try: () => routes.addRoute(hostname(service), upstream, process.pid),
+          Effect.tryPromise({
+            try: () => routes.register({ hostnames: [hostname(service)], port: upstream, pid: process.pid }),
             catch: () => CommandFailed.make({ message: `Could not register ${origin(service)} with Portless.` })
-          })
+          }).pipe(Effect.asVoid)
         )
       ),
       () =>
         Effect.try({
-          try: () => routes.removeRoute(hostname(service), process.pid),
+          try: () => routes.remove([hostname(service)], process.pid),
           catch: () => CommandFailed.make({ message: `Could not release ${origin(service)} from Portless.` })
         }).pipe(Effect.ignore({ log: "Warn", message: "The owned Portless route could not be released" }))
     )

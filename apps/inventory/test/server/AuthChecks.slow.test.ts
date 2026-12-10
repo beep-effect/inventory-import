@@ -13,11 +13,10 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 import * as SqlClient from "effect/sql/SqlClient"
-import type * as SqlError from "effect/sql/SqlError"
 
 import { TestDatabase } from "./support/app.ts"
+import { held } from "./support/checks.ts"
 
 const runs = { arbitrary: { runs: 40 } }
 
@@ -52,18 +51,6 @@ const instantHeld = (at: string): boolean =>
   O.exists(DateTime.make(at), (instant) => DateTime.formatIso(instant) === at)
 /** The email rule: SQLite's `lower` changes ASCII letters only, so an email is held when it has no ASCII capital. */
 const emailHeld = (email: string): boolean => !/[A-Z]/.test(email)
-
-/** Whether D1 says a CHECK refused the row: the only failure these properties count as a refusal. */
-const refusedByCheck = (error: SqlError.SqlError) => Str.includes("CHECK constraint failed")(String(error.reason.cause))
-
-/** Runs one write and says whether the table took it; any failure but a CHECK's fails the test with D1's words. */
-const held = <R>(write: Effect.Effect<unknown, SqlError.SqlError, R>) =>
-  write.pipe(
-    Effect.retry({ times: 2, while: (error) => !refusedByCheck(error) }),
-    Effect.as(true),
-    Effect.catchIf(refusedByCheck, () => Effect.succeed(false)),
-    Effect.orDie
-  )
 
 /** Writes one verification row and says whether the table took it. */
 const writeVerification = Effect.fnUntraced(function* (row: {

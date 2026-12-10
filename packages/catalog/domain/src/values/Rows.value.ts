@@ -6,6 +6,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../internal/identity.ts"
 
 /**
@@ -24,7 +26,10 @@ import { $I } from "../internal/identity.ts"
 export const Rows = S.String.check(S.isMinLength(1), S.isMaxLength(1_000_000)).pipe(
   $I.annotate("Rows", {
     description: "The rows one act on a group names, as one text"
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type Rows = typeof Rows.Type
 export declare namespace Rows {

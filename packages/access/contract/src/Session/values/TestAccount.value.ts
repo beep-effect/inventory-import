@@ -40,7 +40,9 @@ export class TestAccount extends S.Opaque<TestAccount, { readonly brand: unique 
       description: "A local test account: written by `bun run dev`, never in a deployed database."
     })
   )
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+}
 
 export declare namespace TestAccount {
   /**

@@ -14,6 +14,7 @@ import * as Result from "effect/Result"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
+import { quietDelivery } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
@@ -23,10 +24,15 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { choices, secret } from "./support/authOptions.ts"
 
 const baseURL = "https://inventory.example.test"
-const binding = { baseURL, sitekey: "trial-public-key", secret: O.some(Redacted.make("trial-widget-secret")) }
+const binding = {
+  baseURL,
+  testKeys: false,
+  sitekey: "trial-public-key",
+  secret: O.some(Redacted.make("trial-widget-secret"))
+}
 
 it("refuses partial widget bindings and an insecure or missing verification origin", () => {
-  assertSuccess(trialTurnstile({ baseURL: undefined, sitekey: undefined, secret: O.none() }), O.none())
+  assertSuccess(trialTurnstile({ baseURL: undefined, testKeys: false, sitekey: undefined, secret: O.none() }), O.none())
   for (const invalid of [
     { sitekey: "" },
     { sitekey: undefined },
@@ -61,7 +67,7 @@ it.effect(
             Invariant.make({ message: "A missing challenge must stop username lookup." }).pipe(Effect.die)
           ),
           challenge,
-          signInCodes: O.some({ deliver: () => Effect.void }),
+          signInCodes: O.some(quietDelivery),
           directory: O.none()
         })
       })

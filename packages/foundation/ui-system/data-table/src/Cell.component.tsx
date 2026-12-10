@@ -144,19 +144,13 @@ export const CellTag = (props: CellTagProps) => {
 const fieldText: {
   (formatters: Formatters.Formatters): (value: unknown) => string
   (value: unknown, formatters: Formatters.Formatters): string
-} = dual(2, (value: unknown, formatters: Formatters.Formatters): string =>
-  P.isString(value)
-    ? value
-    : P.isNumber(value) || P.isBigInt(value)
-      ? formatWhole(value, formatters)
-      : P.isBoolean(value)
-        ? value
-          ? cellWords.yes
-          : cellWords.no
-        : BigDecimal.isBigDecimal(value)
-          ? formatDecimal(value, formatters)
-          : cellWords.notShown
-)
+} = dual(2, (value: unknown, formatters: Formatters.Formatters): string => {
+  if (P.isString(value)) return value
+  if (P.isNumber(value) || P.isBigInt(value)) return formatWhole(value, formatters)
+  if (P.isBoolean(value)) return value ? cellWords.yes : cellWords.no
+  if (BigDecimal.isBigDecimal(value)) return formatDecimal(value, formatters)
+  return cellWords.notShown
+})
 
 type CellFieldsProps = CellProps<{ readonly [field: string]: unknown }>
 

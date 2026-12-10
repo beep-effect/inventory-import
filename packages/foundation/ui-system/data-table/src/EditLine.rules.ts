@@ -9,7 +9,6 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { CellAt, EditValue } from "@beep/table-schema/Edit"
 
@@ -20,8 +19,6 @@ import type { ResolvedColumn } from "./Resolve.rules.ts"
 import type { EditLine } from "./values/EditLine.value.ts"
 import { Message } from "./values/Message.value.ts"
 import { RecordTitle } from "./values/RecordTitle.value.ts"
-
-const sameCell = S.toEquivalence(CellAt)
 
 /**
  * The line after a cell's editor took a message: none where the line says a refusal or a conflict of that cell and the
@@ -71,7 +68,7 @@ export const lineAfterStep: {
   (line: O.Option<EditLine>, cell: CellAt, message: Message): O.Option<EditLine>
 } = dual(3, (line: O.Option<EditLine>, cell: CellAt, message: Message): O.Option<EditLine> =>
   (Message.guards.Abandoned(message) || Message.guards.TookStored(message)) &&
-  O.exists(line, (said) => O.exists(said.about, (about) => sameCell(about, cell)))
+  O.exists(line, (said) => O.exists(said.about, (about) => CellAt.equivalence(about, cell)))
     ? O.none()
     : line
 )

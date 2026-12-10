@@ -143,3 +143,23 @@ export const familyWords = {
   Number: "a number",
   Boolean: cellWords.kinds.Boolean
 } as const satisfies { readonly [K in OperandFamily]: string }
+
+/**
+ * The filter menu's title and the line under it, for a menu with filters and for one without.
+ *
+ * @category constants
+ */
+export const filterMenuHeadingWords = {
+  filled: { title: "Filters", description: "Modify filters to refine your rows." },
+  empty: { title: "No filters applied", description: "Add filters to refine your rows." }
+} as const
+
+/**
+ * The sort menu's title and the line under it, for a menu with sort keys and for one without.
+ *
+ * @category constants
+ */
+export const sortMenuHeadingWords = {
+  filled: { title: "Sort by", description: "Modify sorting to organize your rows." },
+  empty: { title: "No sorting applied", description: "Add sorting to organize your rows." }
+} as const

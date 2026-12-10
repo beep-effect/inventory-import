@@ -7,6 +7,8 @@
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -38,7 +40,12 @@ export declare namespace Username {
 export const TypedUsername = S.String.check(S.isPattern(/^[A-Za-z0-9_.]{3,30}$/)).pipe(
   S.decode(SchemaTransformation.toLowerCase()),
   S.decodeTo(Username),
-  $I.annotate("TypedUsername", { description: "The sign-in name as typed, decoded to its canonical claim key" })
+  $I.annotate("TypedUsername", { description: "The sign-in name as typed, decoded to its canonical claim key" }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    decodeUnknownEffect: S.decodeUnknownEffect(schema)
+  }))
 )
 
 export type TypedUsername = typeof TypedUsername.Type

@@ -7,7 +7,6 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 
 import type { WordsShape } from "@beep/locale/Words"
 
@@ -26,8 +25,8 @@ import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 export const importRefusalFor =
   (reader: WordsShape) =>
   (error: unknown): O.Option<RefusalWords> => {
-    const stillWriting = S.is(DraftBusy)(error) && reviewFailures.cases.guards.StillWriting(error.detail)
-    if (!S.is(DraftMoved)(error) && !S.is(ImportNotFound)(error) && !stillWriting) return O.none()
+    const stillWriting = DraftBusy.is(error) && reviewFailures.cases.guards.StillWriting(error.detail)
+    if (!DraftMoved.is(error) && !ImportNotFound.is(error) && !stillWriting) return O.none()
     return O.some({
       title: reader.say(ReviewScreen.cases.ImportRefused.make({}), reviewScreen),
       sentence: reader.say(error.detail, reviewFailures)

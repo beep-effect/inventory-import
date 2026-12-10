@@ -68,16 +68,17 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../../internal/identity.ts"
 import { endingOf } from "../Kinds.schema.ts"
 import type { Stopped } from "./budget.ts"
-import { LawRead, Unread, unreadable } from "./budget.ts"
+import { LawRead } from "./budget.ts"
 import { linesOf } from "./lines.ts"
 import type { Node } from "./tryCode.ts"
 import {
   child,
   children,
   isNode,
+  isPipe,
   nameOf,
   nodes,
-  parsedAs,
+  readProgram,
   sourceOf,
   specifierName,
   syntaxNodeTypes
@@ -300,18 +301,20 @@ const joinBuilders = (all: ReadonlyArray<Builders>): Builders => ({
   runtimes: A.flatMap(all, (one) => one.runtimes)
 })
 
+/** The nodes that wrap an expression without changing what it stands for. */
+const wrappers: ReadonlyArray<string> = [
+  "ParenthesizedExpression",
+  "ChainExpression",
+  "TSNonNullExpression",
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+  "TSInstantiationExpression"
+]
+
 /** The node an expression stands for, read through brackets, `!`, `as`, `satisfies` and type arguments. */
 const bare = (value: unknown): unknown =>
-  isNode(value) &&
-  (value.type === "ParenthesizedExpression" ||
-    value.type === "ChainExpression" ||
-    value.type === "TSNonNullExpression" ||
-    value.type === "TSAsExpression" ||
-    value.type === "TSSatisfiesExpression" ||
-    value.type === "TSTypeAssertion" ||
-    value.type === "TSInstantiationExpression")
-    ? bare(value["expression"])
-    : value
+  isNode(value) && A.contains(wrappers, value.type) ? bare(value["expression"]) : value
 
 /** An identifier's name, or "" for any other node. */
 const identifier = (value: unknown): string =>
@@ -348,13 +351,6 @@ const builderAt =
         : O.none()
     )
   }
-
-/** Whether a callee is `<something>.pipe`. */
-const isPipe = (callee: unknown): callee is Node =>
-  isNode(callee) &&
-  callee.type === "MemberExpression" &&
-  callee["computed"] !== true &&
-  O.exists(child(callee, "property"), (name) => nameOf(name) === "pipe")
 
 /**
  * The builder an expression builds with, when it is a build: a builder itself, a call of one (or of a call of one, as
@@ -448,19 +444,19 @@ const readChildren = (node: Node): ReadonlyArray<Node> => {
     ])
   }
   return A.filter(
-    A.flatMap(R.toEntries(node), ([key, value]) =>
-      A.contains(notRead, key) || key === "parent"
-        ? []
-        : A.contains(bindings, key)
-          ? A.flatMap(A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : [], defaultsIn)
-          : A.isArray(value)
-            ? A.filter(value, isNode)
-            : isNode(value)
-              ? [value]
-              : []
-    ),
+    A.flatMap(R.toEntries(node), readEntry),
     (part) => !Str.startsWith("TS")(part.type) || A.contains(typedExpressions, part.type)
   )
+}
+
+/** The nodes a field holds: each node of a list, or the field's own node. */
+const nodesHeld = (value: unknown): ReadonlyArray<Node> =>
+  A.isArray(value) ? A.filter(value, isNode) : isNode(value) ? [value] : []
+
+/** The nodes of one field the law reads: none of a field it leaves out, and only the defaults of a binding. */
+const readEntry = ([key, value]: readonly [string, unknown]): ReadonlyArray<Node> => {
+  if (A.contains(notRead, key) || key === "parent") return []
+  return A.contains(bindings, key) ? A.flatMap(nodesHeld(value), defaultsIn) : nodesHeld(value)
 }
 
 /** Every variable declarator under a node, at any depth, with its name and its value. */
@@ -655,16 +651,8 @@ export const declaresPerKey = (program: Node): boolean => {
 }
 
 /** A file's tree, or where and why it could not be read. */
-const treeOf = (input: { readonly file: string; readonly source: string }): Result.Result<Node, Stopped> => {
-  const refused = O.fromUndefinedOr(unreadable(input.source))
-  if (O.isSome(refused)) return Result.fail(refused.value)
-  const whole = parsedAs(input)
-  if (O.isSome(whole.failed)) return Result.fail(whole.failed.value)
-  return Result.fromOption(whole.program, (): Stopped => ({
-    at: 0,
-    unread: Unread.cases.Unparsed.make({ message: "no program" })
-  }))
-}
+const treeOf = (input: { readonly file: string; readonly source: string }): Result.Result<Node, Stopped> =>
+  Result.map(readProgram(input), (whole) => whole.program)
 
 /**
  * Whether a file's source declares and exports `perKey`; a file the parser cannot read declares nothing.

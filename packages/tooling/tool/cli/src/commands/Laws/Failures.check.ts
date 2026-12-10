@@ -16,7 +16,8 @@
  *   `Effect.ignore`, `Effect.ignoreCause` or a promise's `.catch(() => {})`, where nothing is ever known of it.
  * - `reporting:check`: every error class with a 4xx `httpApiStatus` declares how it is reported,
  *   `[ErrorReporter.severity]` at Warn for a 409 and a 429 and Info for the rest, so a refusal is one line with no
- *   stack at its level.
+ *   stack at its level. Its safe fix gives an `S.TaggedError` refusal that asks Info and declares no severity the Info
+ *   getter (`reportingRewrites`); a 409, a 429, a wrong level and any other base are a person's to write.
  * - `die:check`: a defect is a tagged error, `Invariant` of `@inventory/kernel/Invariant` or one named for what
  *   broke, never a text given to `Effect.die`. Unlike the others it reads tests too: a test's defect is searched for
  *   by its tag as well.
@@ -29,6 +30,7 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import type { RewriteDraft } from "../Fix/Fix.schema.ts"
 import { shapesLeftOut } from "./Shapes.check.ts"
 import {
   causeStrings,
@@ -44,6 +46,7 @@ import {
 } from "./internal/failuresCode.ts"
 import type { ListedSource, ListedSpec } from "./internal/listed.ts"
 import { listedLawOf, listedSentence } from "./internal/listed.ts"
+import { reportingRewrites } from "./internal/reportingFix.ts"
 import type { Node } from "./internal/tryCode.ts"
 
 /**
@@ -153,6 +156,9 @@ export const reportingSpec: ListedSpec = {
   leftOut: shapesLeftOut,
   leavesHashedKit: true,
   offsets: undeclaredRefusals,
+  fix: dual(2, (program: Node, read: ListedSource): ReadonlyArray<RewriteDraft> =>
+    reportingRewrites({ program, read })
+  ),
   exceptions: []
 }
 

@@ -19,7 +19,6 @@ import * as Str from "effect/String"
 
 import type { GroupByKind } from "@beep/table-schema/Aggregation"
 import { GroupingNotAllowed, allowedGroupings } from "@beep/table-schema/AggregationPolicy"
-import { UnknownProperty } from "@beep/table-schema/FilterPolicy"
 import type { GroupLevel, GroupPath } from "@beep/table-schema/Group"
 import { GroupedValue } from "@beep/table-schema/Group"
 import type { PropertyApiName } from "@beep/table-schema/Identifier"
@@ -31,8 +30,8 @@ import { GroupNode } from "@beep/table-schema/Totals"
 
 import { sameInItsUnit } from "./Calculate.rules.ts"
 import type { Held } from "./Facet.rules.ts"
-import type { PropertyReader } from "./Metadata.rules.ts"
 import { groupOrder, isBlankFor, sortable } from "./Order.rules.ts"
+import { collect, readerOf, textOf, unknownProperty } from "./Readers.rules.ts"
 
 type Grouped<A> = Result.Result<A, A.NonEmptyReadonlyArray<Refusal>>
 
@@ -115,10 +114,6 @@ export const pathOf: {
   (above: ReadonlyArray<string>, key: GroupedValue): GroupPath
 } = dual(2, (above: ReadonlyArray<string>, key: GroupedValue): GroupPath => A.append(above, groupedValueText(key)))
 
-// A sibling's text, as a format reads a unit: a present text that is not empty.
-const textOf = (value: O.Option<unknown>): O.Option<string> =>
-  O.flatMap(value, (found) => (P.isString(found) ? O.liftPredicate(found, Str.isNonEmpty) : O.none()))
-
 /**
  * How one level reads a row: its own value (none when blank, as a calculation reads it), the unit beside it, and the
  * order its groups come in.
@@ -133,16 +128,6 @@ export interface LevelReader<Row> {
   readonly order: Order.Order<unknown>
   readonly encode: (value: unknown) => O.Option<GroupedValue>
 }
-
-const readerOf: {
-  (name: string): <Row>(held: Held<Row>) => O.Option<PropertyReader<Row, unknown>>
-  <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>>
-} = dual(2, <Row>(held: Held<Row>, name: string): O.Option<PropertyReader<Row, unknown>> =>
-  A.findFirst(held.metadata.ordered, (reader) => reader.name === name)
-)
-
-const unknownProperty = (property: PropertyApiName): A.NonEmptyReadonlyArray<Refusal> =>
-  A.of(UnknownProperty.make({ property: PropertyByName.make({ apiName: property }), operator: "IsNull" }))
 
 /**
  * How one level reads the held rows, or why the rows cannot be grouped by its column: a column the table does not
@@ -210,7 +195,7 @@ export const levelReader: {
    */
   <Row>(held: Held<Row>, level: GroupLevel): Grouped<LevelReader<Row>>
 } = dual(2, <Row>(held: Held<Row>, level: GroupLevel): Grouped<LevelReader<Row>> =>
-  O.match(readerOf(held, level.property), {
+  O.match(readerOf(held.metadata, level.property), {
     onNone: () => Result.fail(unknownProperty(level.property)),
     onSome: (reader) => {
       const type = reader.definition.dataType
@@ -228,7 +213,7 @@ export const levelReader: {
           )
         )
       }
-      const unitReader = O.flatMap(level.unit, (unit) => readerOf(held, unit))
+      const unitReader = O.flatMap(level.unit, (unit) => readerOf(held.metadata, unit))
       if (O.isSome(level.unit) && O.isNone(unitReader)) return Result.fail(unknownProperty(level.unit.value))
       const blank = isBlankFor(scalar.value.is)
       const encode = S.encodeUnknownOption(operandCodec(type))
@@ -325,11 +310,6 @@ const keyOf: {
       })
   })
 )
-
-const collect = <A>(results: ReadonlyArray<Grouped<A>>): Grouped<ReadonlyArray<A>> => {
-  const refused = A.flatten(A.getFailures(results))
-  return A.isReadonlyArrayNonEmpty(refused) ? Result.fail(refused) : Result.succeed(A.getSuccesses(results))
-}
 
 /**
  * The groups of rows by each level in turn, outermost first: at each level a group for each value its rows hold (and

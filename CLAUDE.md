@@ -36,7 +36,7 @@ before calling a screen done.
 own path under its one name (`import * as O from "effect/Option"`, `import * as HttpClient from
 "effect/http/HttpClient"`), never from `"effect"` or a folder of modules such as `effect/http`; only `pipe`, `flow`,
 `identity` and `dual` are picked by name, from `effect/Function`. `bun run check` fails on anything else and prints
-the line to write; `bun run beep laws imports --write` repairs code. The order of the imports, which path reaches which file, React and the app's `@/` follow
+the line to write; `bun run beep laws imports --write` repairs code, and so do `bun run lint:fix` and the pre-commit hook. The order of the imports, which path reaches which file, React and the app's `@/` follow
 `docs/standards/imports.md` (IM-1 to IM-9).
 
 ## How we work
@@ -60,8 +60,8 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   ported every script it listed. An exception is Benjamin's to give: ask, never add one.
 - **Commit at each working step** with a conventional message (`feat:`, `fix:`, `test:`, `docs:`, `chore:`,
   `refactor:`) that describes the change to the app. Run `bun run check:changed` before every commit and
-  the [publication checks](docs/publication.md) before publishing. The pre-push hook covers `bun run check` and the
-  checks CI selects for the prospective merge. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
+  the [publication checks](docs/publication.md) before publishing. The pre-push hook runs the first stage of CI's plan for the
+  prospective merge, the laws the change touches; the heavier checks are CI's. Run `bun run format -- <your files>` if the format check fails. If you commit while the check fails, say so with the
   reason in the commit message.
 - **Prove it, then say it.** Check a change in the running app or with a test before calling it done. Report what you
   checked and what you did not. "Not verified" is an acceptable sentence. A claim you did not check is not.
@@ -73,7 +73,8 @@ the line to write; `bun run beep laws imports --write` repairs code. The order o
   (git-ignored); what they showed is written down as text.
 - **Decisions by dialog.** Ask Benjamin through the harness's own ask tool (`AskUserQuestion` in Claude Code).
   Ask at most four questions a round, most consequential first, with two to four options each, within the tool's
-  limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it. Give the
+  limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it, in every question, and
+  mark no other; in Claude Code a hook refuses a question without it (`bun run beep hook ask`). Give the
   reason and what happens to the person's data. A question on the data is one rule about one kind of record, with
   the count of rows it touches and one example. Look in the files before asking how records match. Start everything
   no open decision blocks before asking, and build nothing his answer would change. Write each answer down at once,

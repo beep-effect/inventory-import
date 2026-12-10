@@ -18,8 +18,9 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Command from "effect/cli/Command"
+
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { SpreadsheetTable } from "@inventory/catalog-domain/values/SpreadsheetTable.value"
 import { csvCorpus } from "@inventory/catalog-web/CsvCorpus"
@@ -31,7 +32,6 @@ import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 
 /** A snapshot as it is written: the table the reader gave, or the problem it found. */
-const Snapshot = S.fromJsonString(S.Unknown)
 
 /** catalog-web's fixture folder: beside its exported corpus module, as that module finds its own files. */
 const fixtures = Effect.gen(function* () {
@@ -80,10 +80,7 @@ const filesIn = Effect.fn("parity.filesIn")(
     )
     return HashMap.fromIterable(A.flatten(read))
   },
-  (effect, folder) =>
-    Effect.mapError(effect, (cause) =>
-      CommandFailed.make({ file: folder, message: `${folder} could not be read: ${cause.message}` })
-    )
+  (effect, folder) => CommandFailed.mapReadError(effect, folder)
 )
 
 /** The bytes a corpus asks for, by its key: none for a key that is not a file, which the reader then refuses. */
@@ -101,20 +98,16 @@ const written = Effect.fn("parity.written")(function* <E>(input: {
   readonly file: string
 }): Effect.fn.Return<void, CommandFailed, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  const failed = (cause: { readonly message: string }) =>
-    CommandFailed.make({ file: input.file, message: `${input.file} could not be written: ${cause.message}` })
   const wire = yield* Result.match(input.result, {
     onSuccess: (table) =>
-      S.encodeEffect(SpreadsheetTable)(table).pipe(
-        Effect.mapBoth({
-          onSuccess: (encoded): { readonly table: unknown } | { readonly problem: E } => ({ table: encoded }),
-          onFailure: failed
-        })
+      SpreadsheetTable.encodeEffect(table).pipe(
+        Effect.map((encoded): { readonly table: unknown } | { readonly problem: E } => ({ table: encoded })),
+        CommandFailed.mapWriteError(input.file)
       ),
     onFailure: (problem) => Effect.succeed({ problem })
   })
-  const text = yield* S.encodeEffect(Snapshot)(wire).pipe(Effect.mapError(failed))
-  yield* fs.writeFileString(input.file, `${text}\n`).pipe(Effect.mapError(failed))
+  const text = yield* UnknownValue.FromJson.encodeEffect(wire).pipe(CommandFailed.mapWriteError(input.file))
+  yield* fs.writeFileString(input.file, `${text}\n`).pipe(CommandFailed.mapWriteError(input.file))
 })
 
 /**

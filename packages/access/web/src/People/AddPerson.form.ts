@@ -66,7 +66,7 @@ const EmailField = S.String.pipe(
   S.decodeTo(
     S.Trim.check(
       S.isNonEmpty({ message: emailMissing }).abort(),
-      S.makeFilter((text) => O.isSome(S.decodeOption(EmailToFind)(text)), { message: emailRefused })
+      S.makeFilter((text) => O.isSome(EmailToFind.decodeOption(text)), { message: emailRefused })
     )
   ),
   S.decodeTo(EmailToFind)

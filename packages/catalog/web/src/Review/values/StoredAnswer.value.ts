@@ -4,8 +4,6 @@
  * @packageDocumentation
  */
 
-import * as S from "effect/Schema"
-
 import { StoredChoiceKind } from "@inventory/catalog-contract/Import/values/StoredChoice.value"
 
 import { $I } from "../../internal/identity.ts"
@@ -38,4 +36,4 @@ export declare namespace StoredAnswer {
  *
  * @category predicates
  */
-export const isStoredAnswer = S.is(StoredAnswer)
+export const isStoredAnswer = StoredAnswer.is

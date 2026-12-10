@@ -9,8 +9,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import { getIsEditableTarget, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
-import { isKeyAmong } from "./Text.rules.ts"
+import { takesMenuShortcut } from "./MenuKeys.rules.ts"
 
 const sortShortcutKey = "s"
 
@@ -39,15 +38,9 @@ export const sortMenuShortcutOf = perKey((instance: string) =>
   Atom.readable((get) => {
     const registry = get.registry
     function onKeyDown(event: KeyboardEvent) {
-      const trigger = registry.get(sortMenuTriggerOf(instance))
-      if (trigger?.disabled === true) return
       const open = registry.get(sortMenuOpenOf(instance))
-      if (!open && !getIsTableShortcutTarget(trigger, event.target)) {
-        return
-      }
-      if (getIsEditableTarget(event.target)) return
-
-      if (isKeyAmong(event.key, [sortShortcutKey]) && (event.ctrlKey || event.metaKey) && event.shiftKey) {
+      const trigger = registry.get(sortMenuTriggerOf(instance))
+      if (takesMenuShortcut({ event, trigger, open, letter: sortShortcutKey })) {
         event.preventDefault()
         registry.set(sortMenuOpenOf(instance), !open)
       }

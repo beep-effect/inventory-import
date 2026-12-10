@@ -22,6 +22,7 @@
   "dependencies": {
     "@beep/agent-record-model": "workspace:*",
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
     "effect": "catalog:"
   },

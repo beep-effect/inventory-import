@@ -10,8 +10,7 @@ import * as Atom from "effect/reactivity/Atom"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import { getIsEditableTarget, getIsTableShortcutTarget } from "./MenuKeys.rules.ts"
-import { isKeyAmong } from "./Text.rules.ts"
+import { takesMenuShortcut } from "./MenuKeys.rules.ts"
 
 const filterShortcutKey = "f"
 
@@ -40,19 +39,12 @@ export const filterMenuShortcutOf = perKey((instance: string) =>
   Atom.readable((get) => {
     const registry = get.registry
     function onKeyDown(event: KeyboardEvent) {
-      const trigger = registry.get(filterMenuTriggerOf(instance))
-      if (trigger?.disabled === true) return
       const open = registry.get(filterMenuOpenOf(instance))
-      if (!open && !getIsTableShortcutTarget(trigger, event.target)) {
-        return
+      const trigger = registry.get(filterMenuTriggerOf(instance))
+      if (takesMenuShortcut({ event, trigger, open, letter: filterShortcutKey })) {
+        event.preventDefault()
+        registry.set(filterMenuOpenOf(instance), !open)
       }
-      if (getIsEditableTarget(event.target)) return
-      if (!isKeyAmong(event.key, [filterShortcutKey]) || !(event.ctrlKey || event.metaKey) || !event.shiftKey) {
-        return
-      }
-
-      event.preventDefault()
-      registry.set(filterMenuOpenOf(instance), !open)
     }
 
     window.addEventListener("keydown", onKeyDown)

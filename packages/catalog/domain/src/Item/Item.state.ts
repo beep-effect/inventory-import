@@ -7,6 +7,7 @@
  * @packageDocumentation
  */
 
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 import { $I } from "../internal/identity.ts"
@@ -119,6 +120,63 @@ export declare namespace State {
  * @category predicates
  */
 export const guards = State.guards
+
+/** A record and its version, as a replace or a restore gives them. */
+type Record = { readonly fields: Fields; readonly version: Version }
+
+/**
+ * A stored item given a record and its version, keeping whose it is and who created it; any other state is left as it
+ * was. A replace and a restore both make this of an item.
+ *
+ * @category combinators
+ */
+export const withRecord: {
+  /**
+   * Data-last: the record first, for a pipe.
+   *
+   * **Example** (Replacing a stored item's record in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   *
+   * const stored = ItemState.Stored.make({
+   *   organizationId: "org-1",
+   *   createdBy: "member-1",
+   *   fields: "BOLT-01|Bolt",
+   *   version: "v1"
+   * })
+   * const replaced = pipe(stored, ItemState.withRecord({ fields: "BOLT-01|Hex bolt", version: "v2" }))
+   * ItemState.guards.Stored(replaced) ? [replaced.fields, replaced.version, replaced.createdBy] : []
+   * // => ["BOLT-01|Hex bolt", "v2", "member-1"]
+   * ```
+   */
+  (record: Record): (s: State) => State
+  /**
+   * Data-first: the item, then the record.
+   *
+   * **Example** (Leaving a removed item as it was)
+   *
+   * ```ts
+   * import * as ItemState from "@inventory/catalog-domain/Item/Item.state"
+   *
+   * const removed = ItemState.Removed.make({ organizationId: "org-1" })
+   * ItemState.withRecord(removed, { fields: "BOLT-01|Bolt", version: "v2" }).status
+   * // => "Removed"
+   * ```
+   */
+  (s: State, record: Record): State
+} = dual(2, (s: State, record: Record): State =>
+  guards.Stored(s)
+    ? Stored.make({
+        status: "Stored",
+        organizationId: s.organizationId,
+        createdBy: s.createdBy,
+        fields: record.fields,
+        version: record.version
+      })
+    : s
+)
 /**
  * The schemas of `State`'s cases, by status.
  *

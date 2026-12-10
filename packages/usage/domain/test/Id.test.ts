@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
@@ -63,10 +64,10 @@ const idBoundary = Effect.fnUntraced(function* <T, Encoded extends object>({
 
 describe("the usage model's ids", () => {
   it("rejects malformed organization and member IDs while decoding the actor", () => {
-    assertFalse(S.is(Actor)({ ...ana, organizationId: "" }))
-    assertFalse(S.is(Actor)({ ...ana, organizationId: "org north/1" }))
-    assertFalse(S.is(Actor)({ ...ana, memberId: "" }))
-    assertFalse(S.is(Actor)({ ...ana, memberId: "invalid member id" }))
+    assertFalse(Actor.is(Struct.assign(ana, { organizationId: "" })))
+    assertFalse(Actor.is(Struct.assign(ana, { organizationId: "org north/1" })))
+    assertFalse(Actor.is(Struct.assign(ana, { memberId: "" })))
+    assertFalse(Actor.is(Struct.assign(ana, { memberId: "invalid member id" })))
   })
 
   const boundaries = [
@@ -115,7 +116,7 @@ describe("the usage model's ids", () => {
       check: idBoundary({
         schema: Actor,
         field: "organizationId",
-        make: (id) => Actor.make({ ...ana, organizationId: OrganizationId.make(id) })
+        make: (id) => Actor.make(Struct.assign(ana, { organizationId: OrganizationId.make(id) }))
       })
     },
     {
@@ -123,7 +124,7 @@ describe("the usage model's ids", () => {
       check: idBoundary({
         schema: Actor,
         field: "memberId",
-        make: (id) => Actor.make({ ...ana, memberId: MemberId.make(id) })
+        make: (id) => Actor.make(Struct.assign(ana, { memberId: MemberId.make(id) }))
       })
     },
     {
@@ -164,7 +165,7 @@ describe("the usage data schemas", () => {
   it.effect(
     "reads historical call purposes and writes them in the current vocabulary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const fields = yield* S.encodeEffect(CallTaken.Event)(
+      const fields = yield* CallTaken.Event.encodeEffect(
         CallTaken.Event.make({
           organizationId: ana.organizationId,
           day: DateTime.makeUnsafe(0),
@@ -172,16 +173,14 @@ describe("the usage data schemas", () => {
           purpose: "View"
         })
       )
-      const decode = S.decodeUnknownEffect(CallTaken.Event)
-      const encode = S.encodeEffect(CallTaken.Event)
       // literal-case: these are the three historical event encodings
       for (const [previous, current] of [
         ["view", "View"],
         ["check", "Check"],
         ["suggest", "Suggest"]
       ]) {
-        const event = yield* decode({ ...fields, purpose: previous })
-        const encoded = yield* encode(event)
+        const event = yield* CallTaken.Event.decodeUnknownEffect({ ...fields, purpose: previous })
+        const encoded = yield* CallTaken.Event.encodeEffect(event)
         expect(event.purpose).toBe(current)
         expect(encoded).toEqual({ ...fields, purpose: current })
       }
@@ -211,7 +210,7 @@ describe("the usage data schemas", () => {
         taken: 1
       })
       yield* decoding.succeedEffect(fresh)
-      yield* decoding.succeedEffect({ ...counting, day: 0 }, counting)
+      yield* decoding.succeedEffect(Struct.assign(counting, { day: 0 }), counting)
       expect(AllowanceState.guards.Fresh(fresh)).toBe(true)
       expect(AllowanceState.guards.Fresh(counting)).toBe(false)
       expect(AllowanceState.guards.Counting(counting)).toBe(true)
@@ -227,18 +226,18 @@ describe("the usage data schemas", () => {
       yield* decoding.succeedEffect(-1, DateTime.makeUnsafe("1969-12-31"))
       yield* decoding.succeedEffect(1, DateTime.makeUnsafe("1970-01-02"))
       yield* decoding.succeedEffect(20_783, DateTime.makeUnsafe("2026-11-26"))
-      const decodeDay = S.decodeEffect(AllowanceState.UtcDay)
-      const encodeDay = S.encodeEffect(AllowanceState.UtcDay)
       for (const valid of [-100_000_000, 100_000_000]) {
-        const encoded = yield* decodeDay(valid).pipe(Effect.flatMap(encodeDay))
+        const encoded = yield* AllowanceState.UtcDay.decodeEffect(valid).pipe(
+          Effect.flatMap(AllowanceState.UtcDay.encodeEffect)
+        )
         expect(encoded).toBe(valid)
       }
       for (const invalid of [-100_000_001, 0.5, 100_000_001]) {
-        const result = yield* Effect.result(decodeDay(invalid))
+        const result = yield* Effect.result(AllowanceState.UtcDay.decodeEffect(invalid))
         assertFailure(Result.mapError(result, S.isSchemaError), true)
       }
       const midday = DateTime.makeUnsafe("1970-01-01T12:00:00Z")
-      const encodedMidday = yield* midday.pipe(encodeDay, Effect.result)
+      const encodedMidday = yield* midday.pipe(AllowanceState.UtcDay.encodeEffect, Effect.result)
       assertFailure(Result.mapError(encodedMidday, S.isSchemaError), true)
     })
   )
@@ -253,7 +252,7 @@ describe("the usage data schemas", () => {
       )
       const overLimit = { day: DateTime.makeUnsafe(0), taken: dailyModelCalls + 1 }
       yield* decoding.succeedEffect({ day: 0, taken: overLimit.taken }, AllowanceTodayState.make(overLimit))
-      const negative = yield* Effect.result(S.decodeEffect(AllowanceTodayState)({ day: 0, taken: -1 }))
+      const negative = yield* Effect.result(AllowanceTodayState.decodeEffect({ day: 0, taken: -1 }))
       assertFailure(Result.mapError(negative, S.isSchemaError), true)
     })
   )

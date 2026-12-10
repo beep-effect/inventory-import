@@ -90,7 +90,7 @@ describe("what each box says", () => {
 
   it("says every problem at once: a role that is no role beside a bad email", () => {
     const both = { email: "", role: "owner" }
-    const contract = S.decodeUnknownResult(AddPerson, { errors: "all" })(both)
+    const contract = AddPerson.decodeUnknownResult(both, { errors: "all" })
     assertFailure(
       Result.mapError(contract, (error) =>
         A.map(SchemaIssue.makeFormatterStandardSchemaV1()(error.issue).issues, (issue) => issue.path)
@@ -109,13 +109,13 @@ describe("what each box says", () => {
   it("reads a good email and role into the AddPerson that is sent, trimmed and lower-cased", () => {
     assertSuccess(
       form.read(typed({ email: "  Sam@Example.TEST ", role: "viewer" })),
-      AddPerson.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")), role: "viewer" })
+      AddPerson.make({ email: Result.getOrThrow(AccountEmail.decodeResult("sam@example.test")), role: "viewer" })
     )
   })
 })
 
 describe("parity with the contract's reading of the two boxes", () => {
-  const contract = S.decodeUnknownResult(AddPerson)
+  const contract = AddPerson.decodeUnknownResult
   const longest = `${Str.repeat(249)("a")}@b.co`
   const cases: ReadonlyArray<AddPersonForm.Encoded> = [
     typed({ email: "" }),
@@ -142,7 +142,7 @@ describe("parity with the contract's reading of the two boxes", () => {
   })
 
   it("says an empty email and a missing role in the contract's own sentences", () => {
-    const formatted = Result.match(S.decodeUnknownResult(AddPerson, { errors: "all" })({}), {
+    const formatted = Result.match(AddPerson.decodeUnknownResult({}, { errors: "all" }), {
       onFailure: (error) => A.map(SchemaIssue.makeFormatterStandardSchemaV1()(error.issue).issues, (i) => i.message),
       onSuccess: () => A.empty<string>()
     })
@@ -271,7 +271,7 @@ const ourSideSentence = "It may not have gone through. Reload the page to see wh
 const sam = Person.make({
   memberId: MemberId.make("mem_sam"),
   name: "Sam Okafor",
-  email: S.decodeOption(AccountEmail)("sam@example.test"),
+  email: AccountEmail.decodeOption("sam@example.test"),
   role: "viewer",
   joinedAt: O.none()
 })
@@ -335,7 +335,7 @@ const answering = Effect.fn("AddPersonTest.answering")(function* (
   const addArrived = yield* Deferred.make<void>()
   const readsRefreshed = yield* Deferred.make<void>()
   const refreshed: Array<string> = []
-  const peopleBody = yield* S.encodeEffect(S.Array(Person).pipe(S.toCodecJson))([sam]).pipe(Effect.orDie)
+  const peopleBody = yield* Person.Collection.JsonValue.encodeEffect([sam]).pipe(Effect.orDie)
   const activityBody = yield* S.encodeEffect(S.toCodecJson(AuditTrail))([addedSam]).pipe(Effect.orDie)
   const network = HttpClient.make(
     Effect.fnUntraced(function* (
@@ -419,7 +419,7 @@ describe("Save, through the people endpoint", () => {
       assertSome(
         O.flatten(A.head(sent)),
         AddPerson.make({
-          email: Result.getOrThrow(S.decodeResult(AccountEmail)("nobody@example.test")),
+          email: Result.getOrThrow(AccountEmail.decodeResult("nobody@example.test")),
           role: "editor"
         })
       )
@@ -468,7 +468,7 @@ describe("Save, through the people endpoint", () => {
       expect(sent).toHaveLength(1)
       assertSome(
         O.flatten(A.head(sent)),
-        AddPerson.make({ email: Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test")), role: "editor" })
+        AddPerson.make({ email: Result.getOrThrow(AccountEmail.decodeResult("sam@example.test")), role: "editor" })
       )
       expect(registry.get(addOpen)).toBe(true)
       expect(success).not.toHaveBeenCalled()

@@ -78,7 +78,7 @@ export const guardCommand = Command.make(
     ProcessTable | ProcessSignals
   > {
     const launcher = yield* launcherOf({ pid: flags.launcherPid, start: flags.launcherStart })
-    const order = yield* S.decodeEffect(GuardOrder)({
+    const order = yield* GuardOrder.decodeEffect({
       owner: { pid: flags.ownerPid, startTicks: flags.ownerStart },
       ...O.match(launcher, { onNone: () => ({}), onSome: (identity) => ({ launcher: identity }) }),
       target: { pid: flags.targetPid, startTicks: flags.targetStart },

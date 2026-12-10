@@ -229,13 +229,12 @@ it.effect(
 it.effect(
   "replays legacy epoch-day JSON and preserves the wire for the next count",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | StoryFailure> {
-    const fromJson = S.decodeEffect(S.fromJsonString(CallTaken.Event))
-    const old = yield* fromJson(
+    const old = yield* CallTaken.Event.FromJson.decodeEffect(
       '{"_tag":"CallTaken","organizationId":"org_prairie","day":-1,"by":"ana","purpose":"view"}'
     )
     expect(DateTime.formatIso(old.day)).toBe("1969-12-31T00:00:00.000Z")
     expect(old.purpose).toBe("View")
-    const encoded = yield* S.encodeEffect(CallTaken.Event)(old)
+    const encoded = yield* CallTaken.Event.encodeEffect(old)
     expect(encoded.day).toBe(-1)
     const midnight = DateTime.makeUnsafe("1970-01-01")
     yield* story(

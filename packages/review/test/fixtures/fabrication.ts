@@ -6,6 +6,7 @@ import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 /**
  * Made-up stock for a small fabrication shop, for the review gallery and its tests. Development only: nothing in
@@ -164,8 +165,7 @@ export const columns: ReadonlyArray<ReviewColumn> = [
 /** The same columns with Unit tied between two file columns, so the import is blocked until the person picks. */
 export const columnsUnmatched: ReadonlyArray<ReviewColumn> = A.map(columns, (column) =>
   column.id === "unit"
-    ? {
-        ...column,
+    ? Struct.assign(column, {
         match: O.some(
           ColumnMatch.cases.Unmatched.make({
             candidates: [
@@ -174,7 +174,7 @@ export const columnsUnmatched: ReadonlyArray<ReviewColumn> = A.map(columns, (col
             ]
           })
         )
-      }
+      })
     : column
 )
 
@@ -670,7 +670,9 @@ export function makeRows(input: {
         applied = []
         problem = O.filter(problem, (value) => value.kind !== "unit")
       }
-      return { ...ReviewRow.make({ id, line, cells, applied, standing: ReviewRow.standingOf(problem) }), cells }
+      return Struct.assign(ReviewRow.make({ id, line, cells, applied, standing: ReviewRow.standingOf(problem) }), {
+        cells
+      })
     })
   )
   // The guess for "length" is made from the file, not from a sentence: which unit the other rows of the same
@@ -698,21 +700,24 @@ export function makeRows(input: {
       return tally
     })
     const [to, other] = m >= pcs ? (["m", "pcs"] as const) : (["pcs", "m"] as const)
-    const fix: Fix = Fix.make({
-      ...lengthFix,
-      to,
-      why: {
-        basis: `${Math.max(m, pcs)} other ${A.join(categories, " and ")} rows in this file use ${to}; ${Math.min(m, pcs)} use ${other}.`,
-        detail: O.some("Only the unit changes; quantities stay as they are."),
-        alternatives: [other]
-      }
-    })
+    const fix: Fix = Fix.make(
+      Struct.assign(lengthFix, {
+        to,
+        why: {
+          basis: `${Math.max(m, pcs)} other ${A.join(categories, " and ")} rows in this file use ${to}; ${Math.min(m, pcs)} use ${other}.`,
+          detail: O.some("Only the unit changes; quantities stay as they are."),
+          alternatives: [other]
+        }
+      })
+    )
     withEvidence = A.map(rows, (row) =>
       guessesLength(row)
         ? ReviewRow.withProblem(
             row,
             O.map(ReviewRow.problemOf(row), (problem) =>
-              Problem.make({ ...problem, answer: { kind: "Fix", column: Problem.columnOf(problem), fix } })
+              Problem.make(
+                Struct.assign(problem, { answer: { kind: "Fix", column: Problem.columnOf(problem), fix } } as const)
+              )
             )
           )
         : row

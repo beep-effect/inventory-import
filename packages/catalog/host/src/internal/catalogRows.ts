@@ -15,9 +15,7 @@ import { SourceHash } from "@beep/locale/Entry"
 import { LocaleTag } from "@beep/locale/LocaleTag"
 
 import { Change, ChangeHow } from "@inventory/catalog-contract/Import/values/Change.value"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
@@ -29,7 +27,6 @@ import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { ExpiringConfirmPlan } from "@inventory/catalog-domain/Confirm/values/ExpiringConfirmPlan.value"
 import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/StagedConfirmPlan.value"
 import { BatchLine } from "@inventory/catalog-domain/Draft/values/BatchLine.value"
-import { BatchOutcome } from "@inventory/catalog-domain/Draft/values/BatchOutcome.value"
 import { DecisionHistory } from "@inventory/catalog-domain/Draft/values/DecisionHistory.value"
 import { DraftStanding } from "@inventory/catalog-domain/Draft/values/DraftStanding.value"
 import { DraftStart } from "@inventory/catalog-domain/Draft/values/DraftStart.value"
@@ -46,7 +43,7 @@ import { $I } from "./identity.ts"
 import { ListName, batchReadFields, listCodecs } from "./importKit.ts"
 import { currentOutcomeFields, earlierOutcomeFields } from "./importRows.ts"
 import { itemFamilyRows } from "./itemStorageRows.ts"
-import { storedFormat } from "./storedFormat.ts"
+import { currentStoredOutcome, earlierStoredOutcome } from "./storedOutcome.ts"
 import { suggestionRows } from "./storedSuggestion.ts"
 
 /** A row of `importUploadChunk` under its stored names. */
@@ -323,9 +320,11 @@ class ImportBatchRowFields extends S.Opaque<ImportBatchRowFields, { readonly bra
     ),
     kept: S.Natural.pipe(S.annotateKey({ description: "Number of items kept by the take-back" }), S.OptionFromNullOr)
   }).pipe($I.annotate("ImportBatchRowFields", { description: "A row of `importBatchRow` under its stored names." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 type ImportBatchRowValues = S.Struct.Type<typeof ImportBatchRowFields.fields>
-const GeneratedImportBatchRow = S.declare<ImportBatchRowValues>(S.is(ImportBatchRowFields), {
+const GeneratedImportBatchRow = S.declare<ImportBatchRowValues>(ImportBatchRowFields.is, {
   description: "A projected batch with complete confirmation and take-back groups",
   toCodecArbitrary: () =>
     S.link<ImportBatchRowValues>()(ImportBatchRowFields, {
@@ -390,9 +389,11 @@ class ImportChangeRowFields extends S.Opaque<ImportChangeRowFields, { readonly b
     ),
     at: D1Instant.pipe(S.annotateKey({ description: "When the change was written" }))
   }).pipe($I.annotate("ImportChangeRowFields", { description: "A row of `importChangeRow` under its stored names." }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 type ImportChangeRowValues = S.Struct.Type<typeof ImportChangeRowFields.fields>
-const GeneratedImportChangeRow = S.declare<ImportChangeRowValues>(S.is(ImportChangeRowFields), {
+const GeneratedImportChangeRow = S.declare<ImportChangeRowValues>(ImportChangeRowFields.is, {
   description: "A projected change indexed by its own field and method",
   toCodecArbitrary: () =>
     S.link<ImportChangeRowValues>()(ImportChangeRowFields, {
@@ -504,11 +505,10 @@ const ImportOutcomeStorageRow = S.Union([
 const batchOutcomeScope = {
   organizationId: OrganizationId.annotateKey({ description: "Organization that owns the row" })
 }
-// The outcome as `StoredOutcome` reads it, built from its parts here so this module imports no table.
-const outcomeColumns = { ...BatchOutcome.fields, decidedBy: S.fromJsonString(DecidedBy), ...batchOutcomeScope }
+// The outcome as `StoredOutcome` reads it, with the organization the row is kept under.
 const ImportOutcomeRowStorageRow = S.Union([
-  S.Struct({ ...outcomeColumns, reasonFormat: storedFormat.current, reason: S.fromJsonString(OutcomeReason) }),
-  S.Struct({ ...outcomeColumns, reasonFormat: storedFormat.earlier, reason: S.String })
+  S.Struct({ ...currentStoredOutcome(), ...batchOutcomeScope }),
+  S.Struct({ ...earlierStoredOutcome(), ...batchOutcomeScope })
 ]).pipe(
   S.toTaggedUnion("reasonFormat"),
   $I.annotate("ImportOutcomeRowStorageRow", { description: "The complete stored row of importOutcomeRow" })

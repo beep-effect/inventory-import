@@ -8,10 +8,13 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -51,6 +54,60 @@ class EffectProject extends S.Opaque<EffectProject, { readonly brand: unique sym
   )
 ) {}
 
+/**
+ * The shared profile's two overrides: missingPipeableSignature off for the Playwright fixture, asyncFunction off for the example specs
+ *
+ * **Details**
+ *
+ * Playwright Test's `test`, re-exported by the guarded fixture, keeps Playwright's overloads, which have no pipeable
+ * form, so that file alone does not read `missingPipeableSignature`. The app map's example specs write `async` tests,
+ * as Playwright Test does, so their folder alone does not read `asyncFunction`; the spec check still holds them to the
+ * guarded fixture.
+ *
+ * Decoded with `onExcessProperty: "error"` (`decodeStrict`): another include, another rule turned off, any other
+ * option key, a third override or a missing one fails the decode.
+ *
+ * @category models
+ */
+export const PluginOverrides = S.Tuple([
+  S.Struct({
+    // literal-case: a file path, as the profile's include names it
+    include: S.Tuple([S.Literal("packages/tooling/tool/app-map/src/Playwright.fixture.ts")]),
+    // literal-case: the Effect language service reads these severity names
+    options: S.Struct({ diagnosticSeverity: S.Struct({ missingPipeableSignature: S.Literal("off") }) })
+  }),
+  S.Struct({
+    // literal-case: a folder's files, as the profile's include names them
+    include: S.Tuple([S.Literal("packages/tooling/tool/app-map/targets/specs/**/*")]),
+    // literal-case: the Effect language service reads these severity names
+    options: S.Struct({ diagnosticSeverity: S.Struct({ asyncFunction: S.Literal("off") }) })
+  })
+]).pipe(
+  $I.annotate("PluginOverrides", {
+    description:
+      "The shared profile's two overrides: missingPipeableSignature off for the Playwright fixture, asyncFunction off for the example specs"
+  }),
+  withStatics((schema) => ({ decodeStrict: S.decodeUnknownResult(schema, { onExcessProperty: "error" }) }))
+)
+export type PluginOverrides = typeof PluginOverrides.Type
+export declare namespace PluginOverrides {
+  /**
+   * The overrides as the profile writes them.
+   *
+   * @category models
+   */
+  export type Encoded = readonly [
+    {
+      readonly include: readonly ["packages/tooling/tool/app-map/src/Playwright.fixture.ts"]
+      readonly options: { readonly diagnosticSeverity: { readonly missingPipeableSignature: "off" } }
+    },
+    {
+      readonly include: readonly ["packages/tooling/tool/app-map/targets/specs/**/*"]
+      readonly options: { readonly diagnosticSeverity: { readonly asyncFunction: "off" } }
+    }
+  ]
+}
+
 class EffectPluginPolicy extends S.Opaque<EffectPluginPolicy, { readonly brand: unique symbol }>()(
   S.Struct({
     // literal-case: the Effect language service reads this package name
@@ -61,10 +118,13 @@ class EffectPluginPolicy extends S.Opaque<EffectPluginPolicy, { readonly brand: 
     ignoreEffectSuggestionsInTscExitCode: S.Literal(false),
     includeSuggestionsInTsc: S.Literal(true),
     pipeableMinArgCount: S.Literal(2),
-    overrides: S.Tuple([]),
+    // The two overrides, read again strictly (`PluginOverrides.decodeStrict`): no key beside their own passes.
+    overrides: PluginOverrides,
     diagnosticSeverity: S.Record(S.String, S.String)
   }).pipe($I.annotate("EffectPluginPolicy", { description: "Shared Effect plugin options required by the repository" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(EffectPluginPolicy)
+}
 
 class EffectDiagnosticInventory extends S.Opaque<EffectDiagnosticInventory, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -84,26 +144,34 @@ class EffectDiagnosticReport extends S.Opaque<EffectDiagnosticReport, { readonly
   }).pipe(
     $I.annotate("EffectDiagnosticReport", { description: "Machine-readable Effect diagnostics and file coverage" })
   )
-) {}
-
-const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn.Return<void, RepoError, Repo> {
-  const repo = yield* Repo
-  const root = yield* repo.text(repo.join(repo.root, profile))
-  const config = yield* decodeJsonc(EffectProject)(profile, root)
-  const plugins = config.compilerOptions?.plugins ?? []
-  if (config.extends !== undefined || plugins.length !== 1) {
-    return yield* RepoError.make({
-      path: profile,
-      message: "Declare exactly one Effect plugin directly in the shared profile"
-    })
-  }
-  const { diagnosticSeverity } = yield* S.decodeUnknownEffect(EffectPluginPolicy)(plugins[0]).pipe(
-    Effect.mapError((error) => RepoError.make({ path: profile, message: error.message }))
+) {
+  static readonly FromJson = S.fromJsonString(EffectDiagnosticReport).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
   )
-  const schema = yield* repo.text(repo.join(repo.root, engineSchema))
-  const inventory = yield* decodeJsonc(EffectDiagnosticInventory)(engineSchema, schema)
-  const published = inventory.definitions.effectLanguageServicePluginDiagnosticSeverityDefinition.properties
-  const active = A.flatMap(R.toEntries(published), ([name, rule]) =>
+}
+
+// The shared profile's one Effect plugin, declared directly in it.
+const onePlugin = (config: EffectProject): Effect.Effect<unknown, RepoError> => {
+  const plugins = config.compilerOptions?.plugins ?? []
+  return config.extends === undefined && plugins.length === 1
+    ? Effect.succeed(plugins[0])
+    : Effect.fail(
+        RepoError.make({ path: profile, message: "Declare exactly one Effect plugin directly in the shared profile" })
+      )
+}
+
+// Each rule the pinned engine publishes whose severity differs from the policy (off for an inactive rule, error for
+// any other), and each severity the profile sets for a rule the engine does not publish or has retired.
+const severityProblems = (input: {
+  readonly diagnosticSeverity: Readonly<Record<string, string>>
+  readonly published: Readonly<
+    Record<string, { readonly deprecated?: boolean | undefined; readonly description: string }>
+  >
+}): ReadonlyArray<string> => {
+  const { diagnosticSeverity } = input
+  const active = A.flatMap(R.toEntries(input.published), ([name, rule]) =>
     rule.deprecated === true || Str.startsWith("Deprecated:")(rule.description) ? [] : [name]
   )
   const rules = HashSet.fromIterable(active)
@@ -114,10 +182,27 @@ const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn
       : [`${name}: expected "${expected}", found ${diagnosticSeverity[name] ?? "no entry"}`]
   })
   const extra = A.filter(R.keys(diagnosticSeverity), (name) => !HashSet.has(rules, name))
-  const problems = A.appendAll(
+  return A.appendAll(
     wrong,
     A.map(extra, (name) => `${name}: unknown or retired diagnostic`)
   )
+}
+
+const checkProfile = Effect.fn("EffectProjects.profile")(function* (): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const root = yield* repo.text(repo.join(repo.root, profile))
+  const config = yield* decodeJsonc(EffectProject)(profile, root)
+  const plugin = yield* onePlugin(config)
+  const { diagnosticSeverity } = yield* EffectPluginPolicy.decodeUnknownEffect(plugin).pipe(
+    Effect.mapError((error) => RepoError.make({ path: profile, message: error.message }))
+  )
+  const overrides = PluginOverrides.decodeStrict(P.isObject(plugin) ? Reflect.get(plugin, "overrides") : undefined)
+  if (Result.isFailure(overrides))
+    return yield* RepoError.make({ path: profile, message: "The plugin's overrides: " + overrides.failure.message })
+  const schema = yield* repo.text(repo.join(repo.root, engineSchema))
+  const inventory = yield* decodeJsonc(EffectDiagnosticInventory)(engineSchema, schema)
+  const published = inventory.definitions.effectLanguageServicePluginDiagnosticSeverityDefinition.properties
+  const problems = severityProblems({ diagnosticSeverity, published })
   if (A.isReadonlyArrayNonEmpty(problems)) {
     return yield* RepoError.make({
       path: profile,
@@ -172,7 +257,7 @@ const checkProject = Effect.fn("EffectProjects.project")(function* (
     ["diagnostics", "--project", file, "--format", "json", "--list-files"],
     { env: { GOMAXPROCS: "2" } }
   )
-  const report = yield* S.decodeEffect(S.fromJsonString(EffectDiagnosticReport))(answer.stdout).pipe(
+  const report = yield* EffectDiagnosticReport.FromJson.decodeEffect(answer.stdout).pipe(
     Effect.mapError((error) =>
       RepoError.make({
         path: file,
@@ -288,7 +373,21 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
     }),
     { concurrency: 1 }
   )
-  const checked = yield* Effect.forEach(projects, ([file]) => checkProject(file), { concurrency: 2 })
+  // Every project runs to its end, so one failing project never hides another's findings.
+  const results = yield* Effect.forEach(projects, ([file]) => Effect.result(checkProject(file)), { concurrency: 2 })
+  const [checked, failed] = A.separate(results)
+  if (A.isReadonlyArrayNonEmpty(failed)) {
+    const [first] = failed
+    return yield* failed.length === 1
+      ? first
+      : RepoError.make({
+          path: first.path,
+          message: `${failed.length} of ${projects.length} Effect diagnostics projects failed.\n\n${A.join(
+            A.map(failed, (error) => `${error.path}: ${error.message}`),
+            "\n\n"
+          )}`
+        })
+  }
   const covered = HashSet.fromIterable(A.flatten(checked))
   const missing = A.filter(sources, (file) => !HashSet.has(covered, file))
   if (A.isReadonlyArrayNonEmpty(missing)) {

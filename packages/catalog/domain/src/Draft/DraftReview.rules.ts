@@ -10,7 +10,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import { englishReviewFormatters } from "@inventory/catalog-contract/Import/RowReason.catalog"
 import type { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
@@ -27,7 +26,6 @@ import { DraftFact } from "./values/DraftFact.value.ts"
 import type { DraftRead } from "./values/DraftRead.value.ts"
 
 const byMatching = Order.mapInput(Order.Number, (entry: MatchingColumns) => entry.matching)
-const readColumns = S.decodeOption(ColumnsText)
 
 /**
  * The columns at each matching the place includes, oldest first, as the facts hold them. A matching whose text does
@@ -45,7 +43,7 @@ const columnsUpTo = ({
     A.dedupeWith((a: DraftFact.Matched, b: DraftFact.Matched) => a.matching === b.matching),
     A.filterMap((fact) =>
       fact.change <= written.place.change
-        ? O.match(readColumns(fact.columns), {
+        ? O.match(ColumnsText.decodeOption(fact.columns), {
             onNone: () => Result.failVoid,
             onSome: (columns) =>
               Result.succeed(MatchingColumns.make({ matching: fact.matching, change: fact.change, columns }))

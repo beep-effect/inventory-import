@@ -11,15 +11,14 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
-import { AppendOnly, CaptureMethod, Cursor, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
+import { AppendOnly, CaptureMethod, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
 
-import { readLines } from "./CaptureFile.task.ts"
+import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
 import { GrokSessionId, GrokSummary } from "./GrokCapture.schema.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 
@@ -74,7 +73,7 @@ export const makeGrokReader = Effect.fn("makeGrokReader")(function* (input: {
     const file = path.join(source.root, id, "summary.json")
     yield* mayRead(file)
     const metadata = yield* fs.readFileString(file).pipe(
-      Effect.flatMap(S.decodeEffect(GrokSummary)),
+      Effect.flatMap(GrokSummary.decodeEffect),
       Effect.mapError(() => failed(file)("could not read Grok session metadata"))
     )
     const owners = scoped(metadata.info.cwd)
@@ -130,7 +129,7 @@ export const makeGrokReader = Effect.fn("makeGrokReader")(function* (input: {
   > {
     yield* mayRead(source.root)
     const names = yield* folders(source.root)
-    const ids = A.filter(names, S.is(GrokSessionId))
+    const ids = A.filter(names, GrokSessionId.is)
     const filesOf = Effect.fnUntraced(function* (
       id: string
     ): Effect.fn.Return<ReadonlyArray<string>, SourceUnreadable> {
@@ -163,7 +162,7 @@ export const makeGrokReader = Effect.fn("makeGrokReader")(function* (input: {
     const [id, name, extra] = Str.split(file, "/")
     const append = CaptureMethod.guards.AppendOnly(source.capture)
     if (
-      !S.is(GrokSessionId)(id) ||
+      !GrokSessionId.is(id) ||
       name === undefined ||
       extra !== undefined ||
       !evidenceName.test(name) ||
@@ -174,11 +173,7 @@ export const makeGrokReader = Effect.fn("makeGrokReader")(function* (input: {
     const full = path.join(source.root, file)
     yield* mayRead(full)
     if (append) {
-      const from = after.pipe(
-        O.filter(Cursor.guards.Bytes),
-        O.map((cursor) => cursor.to),
-        O.getOrElse(() => 0)
-      )
+      const from = bytesCaptured(after)
       return yield* readLines({ file: full, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
     const bytes = yield* fs

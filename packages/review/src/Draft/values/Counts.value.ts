@@ -8,6 +8,8 @@ import * as HashMap from "effect/HashMap"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { Count } from "./Count.value.ts"
 
@@ -41,20 +43,26 @@ const CountsData = S.Struct({
     })
   ),
   applied: Count.pipe(S.annotateKey({ description: "Rule fixes in force." }))
-}).check(
-  S.makeFilter(({ needs, cannot, ready, out, stored, total }) => needs + cannot + ready + out + stored === total, {
-    title: "Review outcome total",
-    description: "The five outcome counts add up to the file's total"
-  }),
-  S.makeFilter(({ blocked, cannot }) => blocked <= cannot, {
-    title: "Fixable blockers",
-    description: "Rows with a fixable blocker are a subset of rows that cannot import"
-  }),
-  S.makeFilter(({ kinds, needs }) => HashMap.reduce(kinds, 0, (sum, count) => sum + count) === needs, {
-    title: "Review problem-kind subtotal",
-    description: "The kind counts add up to the rows that need a decision"
-  })
-)
+})
+  .check(
+    S.makeFilter(({ needs, cannot, ready, out, stored, total }) => needs + cannot + ready + out + stored === total, {
+      title: "Review outcome total",
+      description: "The five outcome counts add up to the file's total"
+    }),
+    S.makeFilter(({ blocked, cannot }) => blocked <= cannot, {
+      title: "Fixable blockers",
+      description: "Rows with a fixable blocker are a subset of rows that cannot import"
+    }),
+    S.makeFilter(({ kinds, needs }) => HashMap.reduce(kinds, 0, (sum, count) => sum + count) === needs, {
+      title: "Review problem-kind subtotal",
+      description: "The kind counts add up to the rows that need a decision"
+    })
+  )
+  .pipe(
+    withStatics((schema) => ({
+      is: S.is(schema)
+    }))
+  )
 
 /**
  * Completes the outcome counts from the tallies collected independently.
@@ -81,7 +89,7 @@ export const completeCounts = ({
  */
 export const Counts = CountsData.pipe(
   S.decodeTo(
-    S.declare(S.is(CountsData), {
+    S.declare(CountsData.is, {
       toCodecArbitrary: () =>
         S.link<Counts.Encoded>()(
           S.Struct({
@@ -100,7 +108,10 @@ export const Counts = CountsData.pipe(
         )
     })
   ),
-  $I.annotate("Counts", { description: "How many rows stand where; the statuses add up to the total" })
+  $I.annotate("Counts", { description: "How many rows stand where; the statuses add up to the total" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**

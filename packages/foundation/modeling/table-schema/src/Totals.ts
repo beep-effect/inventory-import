@@ -122,6 +122,13 @@ export type TotalValue = typeof TotalValue.Type
 
 export declare namespace TotalValue {
   /**
+   * The total of a column whose rows carry more than one unit.
+   *
+   * @category models
+   */
+  export type MixedUnits = Extract<TotalValue, { readonly _tag: "MixedUnits" }>
+
+  /**
    * `TotalValue` on the wire.
    *
    * @category models

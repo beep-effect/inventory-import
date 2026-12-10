@@ -9,6 +9,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
+import * as Struct from "effect/Struct"
 
 import type { Arrival, QuietInput } from "./quietSchema.ts"
 import { QuietNotice } from "./quietSchema.ts"
@@ -42,7 +43,11 @@ export const quietOnes = ({ grants, receipts, now }: QuietInput): Array<QuietNot
     const key = identity(receipt)
     const previous = HashMap.get(clocks, key)
     return O.isSome(previous) && DateTime.isGreaterThanOrEqualTo(receipt.receivedAt, previous.value.since)
-      ? HashMap.set(clocks, key, QuietNotice.make({ ...previous.value, since: receipt.receivedAt, hasReceipt: true }))
+      ? HashMap.set(
+          clocks,
+          key,
+          QuietNotice.make(Struct.assign(previous.value, { since: receipt.receivedAt, hasReceipt: true }))
+        )
       : clocks
   })
   const cutoff = DateTime.subtractDuration(now, silence)

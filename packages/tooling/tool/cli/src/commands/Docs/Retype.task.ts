@@ -16,11 +16,13 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
+import type { Range, Scalar } from "yaml"
 import { CST, isMap, isScalar, parseDocument } from "yaml"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { frontmatterOf } from "./Corpus.rules.ts"
@@ -51,7 +53,21 @@ export const RetypeFinding = S.TaggedUnion({
     from: S.Array(typeKey).pipe(S.annotateKey({ description: "The types looked for" })),
     to: DocumentTypeName.pipe(S.annotateKey({ description: "The type they would have become" }))
   }
-}).pipe($I.annotate("RetypeFinding", { description: "What docs retype did to the documents" }))
+}).pipe(
+  $I.annotate("RetypeFinding", { description: "What docs retype did to the documents" }),
+  withStatics((schema) => ({
+    /**
+     * The line printed for a successful edit or a run with no matches.
+     *
+     * @category rendering
+     */
+    retypeSentence: schema.match({
+      Retyped: ({ file, line, from, to }) => out(`docs retype  ${file}:${line}  ${from} -> ${to}`),
+      Unchanged: ({ from, to }) =>
+        out(`docs retype  no document needs retyping from ${A.join(from, ", ")} to ${to}; nothing changed`)
+    })
+  }))
+)
 
 export type RetypeFinding = typeof RetypeFinding.Type
 
@@ -112,16 +128,33 @@ export declare namespace RetypeFinding {
   export type Encoded = Retyped.Encoded | Unchanged.Encoded
 }
 
-/**
- * The line printed for a successful edit or a run with no matches.
- *
- * @category formatting
- */
-export const retypeSentence: (finding: RetypeFinding) => Line = RetypeFinding.match({
-  Retyped: ({ file, line, from, to }) => out(`docs retype  ${file}:${line}  ${from} -> ${to}`),
-  Unchanged: ({ from, to }) =>
-    out(`docs retype  no document needs retyping from ${A.join(from, ", ")} to ${to}; nothing changed`)
-})
+/** Whether the frontmatter reads this `type` on this line. */
+const readsType = (input: { readonly text: string; readonly line: number; readonly from: string }): boolean => {
+  const before = frontmatterOf(input.text)
+  return Frontmatter.guards.Mapping(before) && before.keys.type === input.line && before.fields.type === input.from
+}
+
+/** The `type` scalar of the frontmatter, with its range and the offset of the frontmatter's body, when it is a plain value. */
+const typeScalar = (
+  text: string
+): O.Option<{ readonly start: number; readonly value: Scalar; readonly range: Range }> => {
+  const start = O.getOrElse(Str.indexOf("\n")(text), () => -1) + 1
+  const remainder = Str.slice(start)(text)
+  const end = Str.search(/^---\r?$/m)(remainder)
+  if (O.isNone(end)) return O.none()
+  const parsed = parseDocument(Str.slice(0, end.value)(remainder), { keepSourceTokens: true })
+  if (!isMap(parsed.contents)) return O.none()
+  const value = parsed.contents.get("type", true)
+  return isScalar(value) && value.range != null && value.anchor === undefined
+    ? O.some({ start, value, range: value.range })
+    : O.none()
+}
+
+/** What a block scalar keeps after its value: its comments and line ends. */
+const suffixOf = (value: Scalar): string => {
+  const token = value.srcToken
+  return token?.type === "block-scalar" ? A.join(A.map(A.drop(token.props, 1), CST.stringify), "") : ""
+}
 
 /**
  * Replaces only the selected YAML scalar, preserving comments and the original line endings.
@@ -134,23 +167,16 @@ export const retyped = (input: {
   readonly from: string
   readonly to: DocumentTypeName
 }): O.Option<string> => {
-  const before = frontmatterOf(input.text)
-  if (!Frontmatter.guards.Mapping(before) || before.keys.type !== input.line || before.fields.type !== input.from)
-    return O.none()
-  const start = O.getOrElse(Str.indexOf("\n")(input.text), () => -1) + 1
-  const remainder = Str.slice(start)(input.text)
-  const end = Str.search(/^---\r?$/m)(remainder)
-  if (O.isNone(end)) return O.none()
-  const parsed = parseDocument(Str.slice(0, end.value)(remainder), { keepSourceTokens: true })
-  if (!isMap(parsed.contents)) return O.none()
-  const value = parsed.contents.get("type", true)
-  if (!isScalar(value) || value.range == null || value.anchor !== undefined) return O.none()
-  const token = value.srcToken
-  const suffix = token?.type === "block-scalar" ? A.join(A.map(A.drop(token.props, 1), CST.stringify), "") : ""
-  const next =
-    Str.slice(0, start + value.range[0])(input.text) + input.to + suffix + Str.slice(start + value.range[1])(input.text)
-  const after = frontmatterOf(next)
-  return Frontmatter.guards.Mapping(after) && after.fields.type === input.to ? O.some(next) : O.none()
+  if (!readsType(input)) return O.none()
+  return typeScalar(input.text).pipe(
+    O.flatMap(({ start, value, range }) => {
+      const [begin, end] = range
+      const next =
+        Str.slice(0, start + begin)(input.text) + input.to + suffixOf(value) + Str.slice(start + end)(input.text)
+      const after = frontmatterOf(next)
+      return Frontmatter.guards.Mapping(after) && after.fields.type === input.to ? O.some(next) : O.none()
+    })
+  )
 }
 
 /** The documents to retype: those whose `type` is one of `from`, with the line of their `type` key, by path. */
@@ -217,9 +243,10 @@ export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
       const path = repo.join(root, target.file)
       if ((yield* realPath(path)) !== path)
         return yield* RepoError.make({ path, message: `${target.file}: cannot retype through a symbolic link` })
-      const ioError = (cause: { readonly message: string }) => RepoError.make({ path, message: cause.message })
-      const file = yield* fs.open(path, { flag: "r+", noFollow: true }).pipe(Effect.mapError(ioError))
-      const bytes = yield* fs.readFile(path).pipe(Effect.mapError(ioError))
+      const file = yield* fs
+        .open(path, { flag: "r+", noFollow: true })
+        .pipe(Effect.mapError(RepoError.fromPathError(path)))
+      const bytes = yield* fs.readFile(path).pipe(Effect.mapError(RepoError.fromPathError(path)))
       const text = yield* Effect.try({
         try: () => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
         catch: () => RepoError.make({ path, message: `${target.file}: invalid UTF-8` })
@@ -251,7 +278,7 @@ export const docsRetype = Effect.fn("Docs.retype")(function* (input: {
             path: edit.path,
             message: `${edit.finding.file}: write failed; this file may be partially written: ${cause.message}. Completed edits:\n${
               A.join(
-                A.map(A.take(edits, index), (one) => retypeSentence(one.finding).text),
+                A.map(A.take(edits, index), (one) => RetypeFinding.retypeSentence(one.finding).text),
                 "\n"
               ) || "none"
             }`

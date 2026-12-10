@@ -12,6 +12,7 @@ import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Story } from "@alchemy.run/domain/Story"
 
@@ -316,7 +317,7 @@ it.effect("ImportActs records a row act and both parts of a group act once befor
   const rowAct = { change: 1, step: "d1", by: "ana", flags: leftOut }
   const count = GroupCounted.Event.make({ change: 2, step: "g1", rows: 2, label: danasLabel, by: "ana", top: 2 })
   const groupAct = groupDecided({ change: 2, rows: danasRows, count: 2, label: danasLabel })
-  const undoCount = GroupCounted.Event.make({ ...count, change: 3, label: "undo", top: 0 })
+  const undoCount = GroupCounted.Event.make(Struct.assign(count, { change: 3, label: "undo", top: 0 }))
   const rowUndo = undoneToNothing({ change: 4, step: "u1", actor: "ana" })
   // After each act, what the screen follows moves with it: the stream appends exactly the act's entries (a group act
   // its two, the memory host delivering the group's record before the import's count), the import's status moves to

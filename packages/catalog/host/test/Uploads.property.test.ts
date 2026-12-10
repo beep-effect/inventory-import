@@ -27,8 +27,8 @@ describe("an upload's statements", () => {
     "a cut-off drops an upload exactly when the upload began before it",
     [Arbitrary.schema(UploadInsert), Arbitrary.schema(AbandonedBefore)],
     Effect.fnUntraced(function* ([upload, cutOff]): Effect.fn.Return<void, S.SchemaError> {
-      const { at } = yield* S.encodeEffect(UploadInsert)(upload)
-      const { before } = yield* S.encodeEffect(AbandonedBefore)(cutOff)
+      const { at } = yield* UploadInsert.encodeEffect(upload)
+      const { before } = yield* AbandonedBefore.encodeEffect(cutOff)
       const began = DateTime.toEpochMillis(upload.at)
       const cut = DateTime.toEpochMillis(cutOff.before)
       assertSome(momentOf(at), began)

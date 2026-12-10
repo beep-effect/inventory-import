@@ -83,13 +83,60 @@ export type FacetRequest = typeof FacetRequest.Type
 
 export declare namespace FacetRequest {
   /**
+   * A request for a column's values and their counts.
+   *
+   * @category models
+   */
+  export type Values = Extract<FacetRequest, { readonly _tag: "Values" }>
+
+  /**
+   * The `Values` case of `FacetRequest` on the wire. See `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Values {
+    /**
+     * `FacetRequest.Values` on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Values"
+      readonly property: string
+      readonly limit: number
+    }
+  }
+
+  /**
+   * A request for a column's lowest and highest value.
+   *
+   * @category models
+   */
+  export type Bounds = Extract<FacetRequest, { readonly _tag: "Bounds" }>
+
+  /**
+   * The `Bounds` case of `FacetRequest` on the wire. See `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Bounds {
+    /**
+     * `FacetRequest.Bounds` on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Bounds"
+      readonly property: string
+    }
+  }
+
+  /**
    * `FacetRequest` on the wire.
    *
    * @category models
    */
-  export type Encoded =
-    | { readonly _tag: "Values"; readonly property: string; readonly limit: number }
-    | { readonly _tag: "Bounds"; readonly property: string }
+  export type Encoded = Values.Encoded | Bounds.Encoded
 }
 
 /**
@@ -154,27 +201,67 @@ export type Facet = typeof Facet.Type
 
 export declare namespace Facet {
   /**
+   * A column's values, each with its count.
+   *
+   * @category models
+   */
+  export type Values = Extract<Facet, { readonly _tag: "Values" }>
+
+  /**
+   * The `Values` case of `Facet` on the wire. See `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Values {
+    /**
+     * `Facet.Values` on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Values"
+      readonly property: string
+      readonly values: readonly FacetValue.Encoded[]
+      readonly blank: number
+      readonly held: number
+      readonly distinct: number
+      readonly truncated: boolean
+    }
+  }
+
+  /**
+   * A column's lowest and highest value, and its blank rows.
+   *
+   * @category models
+   */
+  export type Bounds = Extract<Facet, { readonly _tag: "Bounds" }>
+
+  /**
+   * The `Bounds` case of `Facet` on the wire. See `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Bounds {
+    /**
+     * `Facet.Bounds` on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Bounds"
+      readonly property: string
+      readonly min: O.Option<string | number | boolean>
+      readonly max: O.Option<string | number | boolean>
+      readonly blank: number
+    }
+  }
+
+  /**
    * `Facet` on the wire.
    *
    * @category models
    */
-  export type Encoded =
-    | {
-        readonly _tag: "Values"
-        readonly property: string
-        readonly values: readonly FacetValue.Encoded[]
-        readonly blank: number
-        readonly held: number
-        readonly distinct: number
-        readonly truncated: boolean
-      }
-    | {
-        readonly _tag: "Bounds"
-        readonly property: string
-        readonly min: O.Option<string | number | boolean>
-        readonly max: O.Option<string | number | boolean>
-        readonly blank: number
-      }
+  export type Encoded = Values.Encoded | Bounds.Encoded
 }
 
 /**

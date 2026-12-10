@@ -81,7 +81,7 @@ it.effect(
     const schema = new TestSchema.Asserts(SignUpFieldRefused)
     const reason = "  Use another email.  "
     const decoded = SignUpFieldRefused.make({ field: "email", reason })
-    const encoded = yield* S.encodeEffect(SignUpFieldRefused)(decoded)
+    const encoded = yield* SignUpFieldRefused.encodeEffect(decoded)
     expect(encoded.reason).toBe(reason)
     yield* schema.decoding().failEffect({ ...encoded, reason: "" }, 'Expected a nonblank sentence\n  at ["reason"]')
     yield* schema
@@ -106,7 +106,7 @@ it("generates valid Add person values", () => {
 it.effect(
   "encodes an Add person payload back to its form fields",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const email = Result.getOrThrow(S.decodeResult(AccountEmail)("sam@example.test"))
+    const email = Result.getOrThrow(AccountEmail.decodeResult("sam@example.test"))
     const schema = new TestSchema.Asserts(AddPersonForm)
     const payload = AddPerson.make({ email, role: "editor" })
     yield* schema.decoding().succeedEffect({ email: "  Sam@Example.test ", role: "editor" }, payload)
@@ -163,14 +163,14 @@ const issuePaths = SchemaIssue.makeFormatterStandardSchemaV1()
 
 it.each(["actor", "email", "features", "organizations"] as const)("requires loading-view %s on the wire", (key) => {
   const { [key]: _omitted, ...incomplete } = loading
-  const paths = S.decodeUnknownResult(SessionView)(incomplete).pipe(
+  const paths = SessionView.decodeUnknownResult(incomplete).pipe(
     Result.mapError(({ issue }) => A.map(issuePaths(issue).issues, ({ path }) => path))
   )
   assertFailure(paths, [[key]])
 })
 
 const features = SignInFeatures.make({ pwnedPasswordCheck: false, testAccounts: O.none() })
-const email = Result.getOrThrow(S.decodeResult(AccountEmail)("dana@example.test"))
+const email = Result.getOrThrow(AccountEmail.decodeResult("dana@example.test"))
 const actor = Member.make({
   id: MemberId.make("mem_dana"),
   name: DisplayName.make("Dana"),
@@ -194,13 +194,13 @@ const answered = [
 it.effect.each(answered)(
   "round-trips the $status answer with its discriminator and settled hint",
   Effect.fnUntraced(function* (view: SessionView): Effect.fn.Return<void, S.SchemaError> {
-    const encoded = yield* S.encodeEffect(SessionView)(view)
+    const encoded = yield* SessionView.encodeEffect(view)
     expect(encoded.status).toBe(view.status)
     expect(encoded.probablySignedOut).toBe(false)
     const schema = new TestSchema.Asserts(SessionView)
     yield* schema.decoding().succeedEffect(encoded, view)
     const { status: _omitted, ...withoutStatus } = encoded
-    const read = S.decodeUnknownResult(SessionView)
+    const read = SessionView.decodeUnknownResult
     expect(Result.isFailure(read(withoutStatus))).toBe(true)
     expect(Result.isFailure(read({ ...encoded, probablySignedOut: true }))).toBe(true)
   })
@@ -215,9 +215,9 @@ it.effect.each([
 ])(
   "requires a valid account email in the $status view",
   Effect.fnUntraced(function* (view: SessionView): Effect.fn.Return<void, S.SchemaError> {
-    const encoded = yield* S.encodeEffect(SessionView)(view)
+    const encoded = yield* SessionView.encodeEffect(view)
     expect(encoded.email).toBe("dana@example.test")
-    const read = S.decodeUnknownResult(SessionView)
+    const read = SessionView.decodeUnknownResult
     expect(Result.isFailure(read({ ...encoded, email: "" }))).toBe(true)
     expect(Result.isFailure(read({ ...encoded, email: "no-at-sign" }))).toBe(true)
   })

@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
+import * as Struct from "effect/Struct"
 
 import { $I } from "../../internal/identity.ts"
 import { SheetChoice } from "./SheetChoice.value.ts"
@@ -18,7 +19,9 @@ class WorkbookFields extends S.Opaque<WorkbookFields, { readonly brand: unique s
     sheets: S.Array(SheetSummary).check(S.isNonEmpty()),
     chosen: SheetChoice
   }).pipe($I.annotate("WorkbookFields", { description: "The listed sheets and selected sheet" }))
-) {}
+) {
+  static readonly is = S.is(this)
+}
 
 class WorkbookDraw extends S.Opaque<WorkbookDraw, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -30,7 +33,7 @@ class WorkbookDraw extends S.Opaque<WorkbookDraw, { readonly brand: unique symbo
 ) {}
 
 type WorkbookShape = S.Struct.Type<typeof WorkbookFields.fields>
-const isWorkbook: (input: unknown) => input is WorkbookShape = S.is(WorkbookFields)
+const isWorkbook: (input: unknown) => input is WorkbookShape = WorkbookFields.is
 
 // Draw the choice from the same list so generation never has to guess a matching name or position.
 const GeneratedWorkbook = S.declare(isWorkbook).pipe(
@@ -42,7 +45,7 @@ const GeneratedWorkbook = S.declare(isWorkbook).pipe(
           const position = (index % sheets.length) + 1
           const selected = A.getUnsafe(sheets, position - 1)
           return WorkbookFields.make({
-            sheets: A.map(sheets, (sheet, i) => SheetSummary.make({ ...sheet, position: i + 1 })),
+            sheets: A.map(sheets, (sheet, i) => SheetSummary.make(Struct.assign(sheet, { position: i + 1 }))),
             chosen: SheetChoice.make({ name: selected.name, position, sheetCount: sheets.length, reason, explanation })
           })
         }),
@@ -85,6 +88,8 @@ export class WorkbookFormat extends S.Opaque<WorkbookFormat, { readonly brand: u
   /** Build a workbook from its listed and selected sheets. */
   static readonly fromSheets = (input: Pick<WorkbookFields, "sheets" | "chosen">): WorkbookFormat =>
     WorkbookFormat.make(WorkbookFields.make(input))
+
+  static readonly is = S.is(this)
 }
 export declare namespace WorkbookFormat {
   /**

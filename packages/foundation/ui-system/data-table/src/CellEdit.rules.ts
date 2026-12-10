@@ -9,6 +9,7 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { CellAt, CellEdit, EditValue, SavedEdit } from "@beep/table-schema/Edit"
 
@@ -110,7 +111,7 @@ const stepOf: {
         ? SaveAnswer.match(message.answer, {
             Saved: ({ saved }) => ({
               state: initial,
-              intents: [Intent.cases.Log.make({ saved: SavedEdit.make({ ...saving.edit, saved }) })]
+              intents: [Intent.cases.Log.make({ saved: SavedEdit.make(Struct.assign(saving.edit, { saved })) })]
             }),
             Refused: ({ refusal, problem }) => ({
               state: State.cases.Refused.make({ draft: saving.draft, edit: saving.edit, refusal, problem }),

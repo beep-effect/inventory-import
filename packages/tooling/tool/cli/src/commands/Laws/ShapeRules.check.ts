@@ -188,23 +188,23 @@ export const fnReturnExceptions: ReadonlyArray<ListedException> = [
   },
   {
     file: "packages/catalog/domain/src/Review/Deciding.transition.ts",
-    places: 4,
-    reason: "test/Catalog.lock.json stores the four rules' source text, so a stated return type changes a proved rule"
+    places: 1,
+    reason: "test/Catalog.lock.json stores the one rule's source text, so a stated return type changes a proved rule"
   },
   {
     file: "packages/catalog/domain/src/Review/DecidingGroup.transition.ts",
+    places: 1,
+    reason: "test/Catalog.lock.json stores the one rule's source text, so a stated return type changes a proved rule"
+  },
+  {
+    file: "packages/catalog/domain/src/Review/Undoing.transition.ts",
     places: 3,
     reason: "test/Catalog.lock.json stores the three rules' source text, so a stated return type changes a proved rule"
   },
   {
-    file: "packages/catalog/domain/src/Review/Undoing.transition.ts",
-    places: 6,
-    reason: "test/Catalog.lock.json stores the six rules' source text, so a stated return type changes a proved rule"
-  },
-  {
     file: "packages/catalog/domain/src/Review/UndoingGroup.transition.ts",
-    places: 4,
-    reason: "test/Catalog.lock.json stores the four rules' source text, so a stated return type changes a proved rule"
+    places: 2,
+    reason: "test/Catalog.lock.json stores the two rules' source text, so a stated return type changes a proved rule"
   }
 ]
 

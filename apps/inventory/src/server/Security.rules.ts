@@ -17,8 +17,8 @@
  *   a same-origin attacker could not also rewrite. A script from another origin would need one, and the policy
  *   refuses such scripts anyway.
  * - Redirects: the API answers none. A route that must send a person back somewhere takes the target through
- *   `safeRedirectPath`, so it can only be a path on this site. Plain HTTP to HTTPS is the platform's job on a
- *   deployed copy (Cloudflare's "Always Use HTTPS"), not the Worker's.
+ *   `SafeRedirectPath.decodeOption`, so it can only be a path on this site. Cloudflare redirects HTTP to HTTPS on a
+ *   deployed copy using "Always Use HTTPS".
  *
  * @packageDocumentation
  */
@@ -33,6 +33,8 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 import * as Base64 from "effect/encoding/Base64"
+
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { Invariant } from "@inventory/kernel/Invariant"
 
@@ -192,7 +194,19 @@ const redirectBase = "https://this.invalid"
  * A `return to` or `next` value read as a path on this site: it starts with one "/" (not "//" or "/\\", which a
  * browser reads as another site), and it resolves on this site's own address, kept as its path, query and fragment.
  *
- * The path `SafeRedirectPath` keeps.
+ * **Example** (Returning to an import on the same site)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { SafeRedirectPath } from "./Security.rules.ts"
+ *
+ * O.getOrNull(SafeRedirectPath.decodeOption("/imports/42?tab=review"))
+ * // => "/imports/42?tab=review"
+ * O.isNone(SafeRedirectPath.decodeOption("https://elsewhere.example/"))
+ * // => true
+ * O.isNone(SafeRedirectPath.decodeOption("//elsewhere.example/"))
+ * // => true
+ * ```
  *
  * @category models
  */
@@ -214,7 +228,8 @@ export const SafeRedirectPath = S.String.check(
     ),
     encode: SchemaGetter.passthrough()
   }),
-  $I.annotate("SafeRedirectPath", { description: "A return target that resolves to a path on this site." })
+  $I.annotate("SafeRedirectPath", { description: "A return target that resolves to a path on this site." }),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
 export type SafeRedirectPath = typeof SafeRedirectPath.Type
@@ -227,25 +242,3 @@ export declare namespace SafeRedirectPath {
    */
   export type Encoded = string
 }
-
-/**
- * A place to send a person back to, if it is a path on this site; otherwise none. Use it for any `return to` or
- * `next` value before redirecting, so a link cannot send people to another site (an open redirect).
- *
- * **Example** (Returning to an import on the same site)
- *
- * ```ts
- * import * as O from "effect/Option"
- * import { safeRedirectPath } from "./Security.rules.ts"
- *
- * O.getOrNull(safeRedirectPath("/imports/42?tab=review"))
- * // => "/imports/42?tab=review"
- * O.isNone(safeRedirectPath("https://elsewhere.example/"))
- * // => true
- * O.isNone(safeRedirectPath("//elsewhere.example/"))
- * // => true
- * ```
- *
- * @category converting
- */
-export const safeRedirectPath = (target: string): O.Option<string> => S.decodeOption(SafeRedirectPath)(target)

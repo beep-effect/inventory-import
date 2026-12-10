@@ -11,7 +11,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
+import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as TestClock from "effect/testing/TestClock"
 
@@ -39,7 +39,7 @@ export const savedBy = Effect.fn("test.savedBy")(function* (input: {
   const sent = yield* Effect.forEach(
     R.toEntries(input.set),
     ([row, decision]) =>
-      Effect.flatMap(S.encodeEffect(FlagsText)(decision), (flags) =>
+      Effect.flatMap(FlagsText.encodeEffect(decision), (flags) =>
         member
           .DecideRow(
             {

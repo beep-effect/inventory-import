@@ -67,6 +67,9 @@ it.effect(
     const sealed = yield* sealRehearsalSnapshot(source, scope, snapshot)
     const reopened = yield* openRehearsalSnapshot(target, scope, sealed)
     expect(sealed).not.toContain("a private synthetic label")
+    // The envelope's own bytes, one character a byte: the ASCII label must not appear in them either.
+    const sealedBytes = Result.getOrThrow(Base64Url.decode(sealed))
+    expect(new TextDecoder("latin1").decode(sealedBytes)).not.toContain("a private synthetic label")
     expect(reopened).toStrictEqual(snapshot)
     expect(encodeRehearsalSnapshot(reopened)).toEqual(encodeRehearsalSnapshot(snapshot))
     const resealed = yield* sealRehearsalSnapshot(source, scope, snapshot)
@@ -143,8 +146,10 @@ it.effect(
     const { source, scope } = fixture()
     const circular: Array<unknown> = []
     circular.push(circular)
+    const holed: Array<unknown> = []
+    holed.length = 1
     const repeated = { x: 1 }
-    for (const value of [HashMap.make(["x", 1]), new Uint8Array([1]), new Array(1), circular, [repeated, repeated]]) {
+    for (const value of [HashMap.make(["x", 1]), new Uint8Array([1]), holed, circular, [repeated, repeated]]) {
       Result.match(encodeRehearsalSnapshot(value), {
         onSuccess: () => fail("expected the value to be refused"),
         onFailure: (refusal) => expect(refusal.message).toContain("cannot preserve")

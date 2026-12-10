@@ -32,7 +32,9 @@ export class WitnessPartition extends S.Opaque<WitnessPartition, { readonly bran
     table: WitnessTable,
     partition
   }).pipe($I.annotate("WitnessPartition", { description: "The table and relative Parquet filename" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(WitnessPartition)
+}
 
 export declare namespace WitnessPartition {
   /**

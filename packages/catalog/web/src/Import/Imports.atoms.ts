@@ -13,7 +13,7 @@ import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -112,10 +112,11 @@ export const removeImportOf = perKey((id: ImportId) =>
         Effect.catchTag("ImportNotFound", () => Effect.void)
       ),
     changes: [
-      optimisticChange(openImports, (list: OpenImports, _view: ImportView) => ({
-        ...list,
-        views: A.filter(list.views, (entry) => entry.id !== id)
-      }))
+      optimisticChange(openImports, (list: OpenImports, _view: ImportView) =>
+        Struct.assign(list, {
+          views: A.filter(list.views, (entry) => entry.id !== id)
+        })
+      )
     ],
     failed: (view) => `${view.fileName} was not removed.`,
     onAnswer: dual(3, (_answer: void, view: ImportView, registry: AtomRegistry.AtomRegistry): void => {
@@ -207,7 +208,7 @@ export const followMatchReviewOf = perKey((id: ImportId) =>
           if (A.isReadonlyArrayNonEmpty(get.registry.get(importMatching.pending(id)))) return
           const matching = reported.pipe(
             AsyncResult.value,
-            O.flatMap(({ state }) => O.map(O.liftPredicate(state, S.is(Open)), (open) => open.matching))
+            O.flatMap(({ state }) => O.map(O.liftPredicate(state, Open.is), (open) => open.matching))
           )
           O.map(matching, (next) => {
             if (O.exists(last, (previous) => previous === next)) return

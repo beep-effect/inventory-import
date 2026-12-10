@@ -42,7 +42,7 @@ const command = Command.make(
     Config.ConfigError | S.SchemaError | WitnessSqlRefused | Cause.IllegalArgumentError,
     FileSystem.FileSystem | Path.Path | HttpClient.HttpClient | Scope.Scope | Stdio.Stdio
   > {
-    const repository = yield* S.decodeEffect(RepositoryName)(name)
+    const repository = yield* RepositoryName.decodeEffect(name)
     const token = yield* Config.Redacted("AGENT_RECORD_READ")
     const reader = yield* openWitness({ repository, worker, token })
     yield* serveWitness(reader)

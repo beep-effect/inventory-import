@@ -22,6 +22,7 @@ import * as HttpServer from "effect/http/HttpServer"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { ImportsApi } from "@inventory/catalog-contract/Catalog.contract"
 import { StagingOutcome } from "@inventory/catalog-contract/Staging/FileProblem.read"
@@ -144,14 +145,13 @@ const sendWith = (acquire: typeof acquireHandler) => (request: Request) =>
 
 const send = sendWith(acquireHandler)
 
-const JsonText = S.fromJsonString(S.Unknown)
 const uploadUrl = "http://localhost/imports/uploads"
 
 describe("the published upload routes", () => {
   it.effect(
     "encode a successful start and staging problems as HTTP 200, and reject too few pieces",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | UploadTestError> {
-      const start = yield* S.encodeEffect(UploadStart)(
+      const start = yield* UploadStart.encodeEffect(
         UploadStart.make({
           key: UploadKey.make("items-upload"),
           head: UploadHead.make({
@@ -167,27 +167,27 @@ describe("the published upload routes", () => {
         })
       )
       const headers = { "content-type": "application/json" }
-      const startBody = yield* S.encodeEffect(JsonText)(start)
+      const startBody = yield* UnknownValue.FromJson.encodeEffect(start)
       const started = yield* send(new Request(uploadUrl, { method: "POST", headers, body: startBody }))
       expect(started.status).toBe(200)
       expect(started.json).toHaveProperty("_tag", "Success")
       expect(started.json).toHaveProperty("success", { id })
 
-      const refusalBody = yield* S.encodeEffect(JsonText)({
+      const refusalBody = yield* UnknownValue.FromJson.encodeEffect({
         ...start,
         head: { ...start.head, fileName: refusedFile }
       })
       const refused = yield* send(new Request(uploadUrl, { method: "POST", headers, body: refusalBody }))
       expect(refused.status).toBe(200)
-      const expected = yield* S.decodeEffect(JsonText)(
+      const expected = yield* UnknownValue.FromJson.decodeEffect(
         String.raw`{"_tag":"Failure","failure":{"_tag":"FileProblem","kind":"TooLarge","fileName":"${refusedFile}","problem":"\"long-headings.csv\" has notes or headings too long to store.","todo":"Shorten the column names and choose it again."}}`
       )
       expect(refused.json).toEqual(expected)
 
-      const chunk = yield* S.encodeEffect(UploadChunk)(
+      const chunk = yield* UploadChunk.encodeEffect(
         UploadChunk.make({ seq: 0, rows: [StagedRow.make({ rowNumber: 2, cells: [] })] })
       )
-      const chunkBody = yield* S.encodeEffect(JsonText)(chunk)
+      const chunkBody = yield* UnknownValue.FromJson.encodeEffect(chunk)
       const problem = FileProblem.make({
         kind: "Empty",
         fileName,
@@ -202,7 +202,7 @@ describe("the published upload routes", () => {
         expect(response.json).toHaveProperty("failure", problem)
       }
 
-      const invalidBody = yield* S.encodeEffect(JsonText)({ ...start, chunkCount: 1 })
+      const invalidBody = yield* UnknownValue.FromJson.encodeEffect({ ...start, chunkCount: 1 })
       const invalid = yield* send(new Request(uploadUrl, { method: "POST", headers, body: invalidBody }))
       expect(invalid.status).toBe(400)
       expect(invalid.json).toHaveProperty("errors.0.issue._tag", "Check")
@@ -263,7 +263,7 @@ describe("a file problem", () => {
       const encoded = yield* S.encodeEffect(outcome)(Result.fail(problem))
       const decoded = yield* S.decodeEffect(outcome)(encoded)
       assertFailure(decoded, problem)
-      expect(S.is(FileProblem)(decoded.failure)).toBe(true)
+      expect(FileProblem.is(decoded.failure)).toBe(true)
     })
   )
 

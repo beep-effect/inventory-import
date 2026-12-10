@@ -8,7 +8,6 @@
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
 import { NewOrganization, readLastLoginMethod } from "@beep/better-auth/ClientSchema"
@@ -34,7 +33,7 @@ import type { ShownForm } from "./values/ShownForm.value.ts"
  *
  * @category programs
  */
-export const preloadAuth = Atom.fn((_: void) => withPageContext(auth.preload))
+export const preloadAuth = Atom.fn(() => withPageContext(auth.preload))
 
 /**
  * The method on this browser when the signed-out page mounts.
@@ -78,8 +77,6 @@ export const formPressed = Atom.fn((form: Pressable) => withPageContext(pressSig
  */
 export const organizationName = Atom.make("")
 
-const readName = S.decodeEffect(OrganizationNameField)
-
 /**
  * Creates the first organization under the name typed, read as sign-up reads it: trimmed, and refused with "Give the
  * organization a name." when nothing is left, before anything is sent. Better Auth's refusal is said in the app's
@@ -89,7 +86,7 @@ const createFirstOrganization = Effect.fn("SignIn.createOrganization")(function*
   readonly name: string
   readonly onCreated: () => void
 }): Effect.fn.Return<void, SignInRefused | OrganizationNameRefused | ChunkNotLoaded> {
-  const name = yield* readName(sent.name).pipe(
+  const name = yield* OrganizationNameField.decodeEffect(sent.name).pipe(
     Effect.mapError(() => OrganizationNameRefused.make({ message: organizationMissing }))
   )
   const slug = yield* organizationSlug(name)

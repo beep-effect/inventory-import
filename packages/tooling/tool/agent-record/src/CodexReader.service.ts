@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -28,8 +27,9 @@ import {
 } from "@beep/agent-record-model/Evidence"
 import type { SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles } from "@beep/agent-record-model/SourceReader"
+import { jsonCollection } from "@beep/schema/Wire"
 
-import { readLines } from "./CaptureFile.task.ts"
+import { bytesCaptured, jsonColumnsDecoded, readLines } from "./CaptureFile.task.ts"
 import { CodexPage, CodexThread, CodexThreadId, codexThreadOf } from "./CodexCapture.schema.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 
@@ -39,8 +39,8 @@ const realtime = SqliteChanges.make({ table: "thread_realtime_items", column: "r
 const state = Rewritten.make({})
 const rollout = AppendOnly.make({})
 const captures = [state, items, turns, realtime, rollout]
-const scopeJson = S.Tuple([S.NonEmptyString, S.NonEmptyString]).pipe(S.Array, S.fromJsonString)
-const decodePayload = S.decodeUnknownOption(S.fromJsonString(S.Unknown))
+const scopeJson = jsonCollection(S.Tuple([S.NonEmptyString, S.NonEmptyString])).FromJson
+
 const selected = `EXISTS (
   SELECT count(*) FROM (
     SELECT json_extract(value, '$[0]') AS clone, json_extract(value, '$[1]') AS repository
@@ -49,10 +49,7 @@ const selected = `EXISTS (
   HAVING min(repository) = ? AND max(repository) = ?
 )`
 
-const normalizedRow = (row: Readonly<Record<string, unknown>>) =>
-  R.map(row, (value, key) =>
-    key === "item_json" || key === "error_json" ? O.getOrElse(decodePayload(value), () => value) : value
-  )
+const normalizedRow = jsonColumnsDecoded(["item_json", "error_json"])
 
 const historyQuery = (spec: { readonly table: string; readonly order: string }): string => `
   WITH changes AS (
@@ -95,9 +92,9 @@ export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
     A.map(clones, (clone) => [clone, repository] as const)
   )
   const failed = (file: string) => (reason: string) => SourceUnreadable.make({ file, reason })
-  const encodedScope = S.encodeEffect(scopeJson)(scope).pipe(
-    Effect.mapError(() => failed(stateFile)("invalid enrolled clone roots"))
-  )
+  const encodedScope = scopeJson
+    .encodeEffect(scope)
+    .pipe(Effect.mapError(() => failed(stateFile)("invalid enrolled clone roots")))
 
   const readOnly =
     (file: string) =>
@@ -133,11 +130,7 @@ export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
       !Str.endsWith(`-${id}.jsonl`)(path.basename(absolute))
     )
       return yield* failed(stateFile)("a Codex rollout path did not match the scoped thread")
-    const from = after.pipe(
-      O.filter(Cursor.guards.Bytes),
-      O.map((cursor) => cursor.to),
-      O.getOrElse(() => 0)
-    )
+    const from = bytesCaptured(after)
     const exists = yield* fs
       .exists(absolute)
       .pipe(Effect.mapError(() => failed(absolute)("could not inspect the Codex rollout")))
@@ -170,7 +163,7 @@ export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
         .prepare(`SELECT id FROM threads WHERE ${selected} ORDER BY id`)
         .all(roots, source.repository, source.repository)
     )
-    const ids = A.filterMap(rows, (row) => S.decodeUnknownResult(CodexThreadId)(row.id))
+    const ids = A.filterMap(rows, (row) => CodexThreadId.decodeUnknownResult(row.id))
     return SourceFiles.make({
       files: A.map(ids, (id) => `${id}.codex-${suffix}`),
       unjudged: CaptureMethod.guards.Rewritten(source.capture) ? rows.length - ids.length : 0
@@ -208,7 +201,7 @@ export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
     if (recorded === undefined) return yield* failed(stateFile)("the thread no longer belongs to an enrolled clone")
     if (CaptureMethod.guards.AppendOnly(method))
       return yield* readRollout({ recorded: recorded.rollout_path, id, after })
-    const thread = yield* S.decodeUnknownEffect(CodexThread)(recorded).pipe(
+    const thread = yield* CodexThread.decodeUnknownEffect(recorded).pipe(
       Effect.mapError(() => failed(stateFile)("invalid Codex thread metadata"))
     )
     const priorCursor = O.getOrUndefined(after)
@@ -228,7 +221,7 @@ export const makeCodexReader = Effect.fn("makeCodexReader")(function* (input: {
       Rewritten: (): Effect.Effect<Cursor, SourceUnreadable> => Effect.succeed(WholeFile.make({})),
       AppendOnly: () => Effect.fail(failed(stateFile)("unsupported Codex capture method"))
     })
-    const text = yield* S.encodeEffect(CodexPage)(CodexPage.make({ thread, rows: A.map(rows, normalizedRow) })).pipe(
+    const text = yield* CodexPage.encodeEffect(CodexPage.make({ thread, rows: A.map(rows, normalizedRow) })).pipe(
       Effect.mapError(() => failed(stateFile)("could not encode Codex evidence"))
     )
     return O.some(Chunk.make({ cursor, bytes: new TextEncoder().encode(text) }))

@@ -38,20 +38,3 @@ export const ghOf = (repo: RepoShape) =>
     }
     return answer.stdout
   })
-
-/**
- * The failure for an answer of gh's that does not decode, naming the step it was for.
- *
- * **Example** (Naming the failed GitHub operation)
- *
- * ```ts
- * import { ghUndecoded } from "./Gh.task.ts"
- *
- * ghUndecoded("Listing the comments")({ message: "Expected an array" }).message
- * // => "Listing the comments: gh answered what was not expected: Expected an array"
- * ```
- *
- * @category programs
- */
-export const ghUndecoded = (step: string) => (cause: { readonly message: string }) =>
-  RepoError.make({ path: "gh", message: `${step}: gh answered what was not expected: ${cause.message}` })

@@ -15,6 +15,8 @@ import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import type { BrowserStorage } from "@beep/browser/Storage"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { RequestId } from "@inventory/kernel/Ids"
@@ -33,19 +35,17 @@ const oldStates: Readonly<Record<string, string>> = {
   held: "Held",
   notSaved: "NotSaved"
 }
-const Json = S.fromJsonString(S.Unknown)
-const queueJson = S.decodeUnknownOption(Json)
-const writeQueueJson = S.encodeOption(Json)
+
 const QueueText = S.String.pipe(
   S.decodeTo(
     S.String,
     SchemaTransformation.transform({
       decode: (text) =>
-        O.match(queueJson(text), {
+        O.match(UnknownValue.FromJson.decodeUnknownOption(text), {
           onNone: () => text,
           onSome: (value) => {
             if (!A.isArray(value)) return text
-            const rewritten = writeQueueJson(
+            const rewritten = UnknownValue.FromJson.encodeOption(
               A.map(value, (entry) => {
                 if (!P.isReadonlyObject(entry) || typeof entry.state !== "string") return entry
                 return O.match(R.get(oldStates, entry.state), {
@@ -60,16 +60,21 @@ const QueueText = S.String.pipe(
       encode: (text) => text
     })
   ),
-  S.decodeTo(S.fromJsonString(StoredReviewQueue))
+  S.decodeTo(StoredReviewQueue.FromJson),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    decodeOption: S.decodeOption(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
 )
-const decodeQueue = S.decodeOption(QueueText)
 
 /**
  * Review acts still awaiting settlement under a stored queue key.
  *
  * @category converting
  */
-export const pendingReviewActs = (text: string): O.Option<ReadonlyArray<ReviewActEntry>> => O.flatten(decodeQueue(text))
+export const pendingReviewActs = (text: string): O.Option<ReadonlyArray<ReviewActEntry>> =>
+  O.flatten(QueueText.decodeOption(text))
 
 const progressPrefix = progressKey({ organizationId: "", memberId: "", screen: "" })
 const escapedScreen = (screen: string): string =>
@@ -116,7 +121,7 @@ export const legacyReviewQueueKeys = (keys: ReadonlyArray<string>): ReadonlyArra
   A.filter(keys, (key) =>
     O.exists(screenOf(key), (encoded) => {
       const [kind, id, entry] = Str.split(screenSeparator)(encoded)
-      return kind === "import" && S.is(ImportId)(id) && entry === "waiting"
+      return kind === "import" && ImportId.is(id) && entry === "waiting"
     })
   )
 
@@ -151,7 +156,7 @@ export const otherReviewQueues = (input: {
         Filter.fromPredicateOption((key) => {
           if (key === input.key || !Str.startsWith(prefix)(key)) return O.none()
           const tab = Str.slice(Str.length(prefix))(key)
-          return S.is(RequestId)(tab) ? O.some({ tab, key }) : O.none()
+          return RequestId.is(tab) ? O.some({ tab, key }) : O.none()
         })
       )
   })
@@ -176,9 +181,9 @@ export const tabHasReviewActs = (input: {
         (screen) =>
           Str.startsWith(start)(screen) &&
           Str.endsWith(end)(screen) &&
-          S.is(ImportId)(Str.slice(Str.length(start), Str.length(screen) - Str.length(end))(screen)) &&
+          ImportId.is(Str.slice(Str.length(start), Str.length(screen) - Str.length(end))(screen)) &&
           storage.read(key).pipe(
-            O.flatMap(decodeQueue),
+            O.flatMap(QueueText.decodeOption),
             O.exists((queue) => O.exists(queue, A.isReadonlyArrayNonEmpty))
           )
       )
@@ -206,7 +211,7 @@ export const restoreReviewQueue = Effect.fn("ReviewQueue.restore")(function* (in
   const saved = yield* Effect.sync(() => input.storage.read(input.key))
   return yield* O.match(saved, {
     onNone: () => Effect.succeed(O.none<ReadonlyArray<ReviewActEntry>>()),
-    onSome: S.decodeEffect(QueueText)
+    onSome: QueueText.decodeEffect
   })
 })
 
@@ -223,7 +228,7 @@ export const saveReviewQueue = Effect.fn("ReviewQueue.save")(function* (input: {
   if (!O.exists(input.queue, A.isReadonlyArrayNonEmpty)) {
     return yield* Effect.sync(() => O.isSome(input.storage.remove(input.key)))
   }
-  const text = yield* S.encodeEffect(QueueText)(input.queue)
+  const text = yield* QueueText.encodeEffect(input.queue)
   return yield* Effect.sync(() => O.isSome(input.storage.write(input.key, text)))
 })
 

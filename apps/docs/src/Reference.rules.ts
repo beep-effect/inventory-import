@@ -9,6 +9,7 @@ import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import type { DocApi, DocExample, DocLink, DocModel, DocModule, DocSeeTag } from "@beep/doc-model/DocModel.schema"
 import { DocLinkResolution } from "@beep/doc-model/DocModel.schema"
@@ -180,7 +181,7 @@ const blockOf = (input: {
  * @category formatting
  */
 export const moduleBody = (input: { readonly page: ModulePage; readonly hrefs: Reference["hrefs"] }): string =>
-  blockOf({ ...input.page.module, hrefs: input.hrefs, heading: "##" })
+  blockOf(Struct.assign(input.page.module, { hrefs: input.hrefs, heading: "##" }))
 
 /**
  * A declaration's signature, examples, documentation and overloads as Markdown.
@@ -200,7 +201,7 @@ export const apiBody = (input: { readonly api: DocApi; readonly hrefs: Reference
           O.toArray,
           A.map((code) => codeFence({ code, language: "ts" }))
         ),
-        blockOf({ ...api, hrefs, heading: "###" }),
+        blockOf(Struct.assign(api, { hrefs, heading: "###" })),
         ...A.map(api.overloads, (overload) =>
           A.join(
             A.filter(

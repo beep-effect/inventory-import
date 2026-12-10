@@ -19,6 +19,7 @@ import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -44,8 +45,7 @@ import { FacetStart } from "../Draft/values/FacetStart.value.ts"
 import type { FixGroup } from "../Draft/values/FixGroup.value.ts"
 import type { HistoryBinding } from "../Draft/values/ReviewHistory.value.ts"
 import type { ReviewState } from "../Draft/values/ReviewState.value.ts"
-import type { RowView } from "../Draft/values/RowView.value.ts"
-import { openProblem } from "../Draft/values/RowView.value.ts"
+import { RowView } from "../Draft/values/RowView.value.ts"
 import { TotalCells } from "../Draft/values/TotalCells.value.ts"
 import type { UntickedRows } from "../SavedProgress/values/UntickedRows.value.ts"
 import { $I } from "../internal/identity.ts"
@@ -615,7 +615,7 @@ export const makeRegion: {
             O.isSome(get(activeKind))
               ? A.filterMap(
                   rows,
-                  Filter.fromPredicateOption((view) => O.flatMap(openProblem(view), Problem.columnOf))
+                  Filter.fromPredicateOption((view) => O.flatMap(RowView.openProblem(view), Problem.columnOf))
                 )
               : [],
           // The fixes made for the person are what this view is about: their cells stay in the row.
@@ -702,7 +702,7 @@ export const makeRegion: {
     change: (update) =>
       registry.update(ui, (before) => {
         const patch = update(before)
-        const now = { ...before }
+        const now = Struct.assign(before, {})
         const fields: Readonly<Record<string, unknown>> = now
         const same = A.every(R.toEntries<string, unknown>(patch), ([key, value]) => Object.is(fields[key], value))
         return same ? before : { ...now, ...patch }

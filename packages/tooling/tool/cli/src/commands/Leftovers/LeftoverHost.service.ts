@@ -26,10 +26,12 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import * as Ref from "effect/Ref"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { argvOf } from "../Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import type { LeftoverKind, LeftoverProcess, LeftoverTarget } from "./Leftover.schema.ts"
 import {
@@ -66,15 +68,6 @@ export interface LeftoverHostShape {
   readonly removeFile: (path: string) => Effect.Effect<void, RepoError>
 }
 
-/** A command line as `/proc/<pid>/cmdline` holds it, word by word: each word is ended by a NUL. */
-const wordsOf = (cmdline: string): ReadonlyArray<string> => {
-  const words = Str.split("\u0000")(cmdline)
-  return O.match(A.last(words), {
-    onNone: () => words,
-    onSome: (last) => (Str.isEmpty(last) ? A.dropRight(words, 1) : words)
-  })
-}
-
 /** How long a stack's processes have to end after `SIGTERM` before each left gets `SIGKILL`. */
 const endGrace = Duration.seconds(5)
 
@@ -109,7 +102,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
           ({ cmdline, cwd }) =>
             SeenProcess.make({
               stat,
-              args: O.match(cmdline, { onNone: () => [], onSome: wordsOf }),
+              args: O.match(cmdline, { onNone: () => [], onSome: argvOf }),
               cwd,
               residentKib: O.none()
             })
@@ -129,7 +122,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
       (process) =>
         A.contains(pids, process.stat.pid)
           ? Effect.map(table.memory(process.stat.pid), (memory) =>
-              SeenProcess.make({ ...process, residentKib: O.map(memory, (held) => held.residentKib) })
+              SeenProcess.make(Struct.assign(process, { residentKib: O.map(memory, (held) => held.residentKib) }))
             )
           : Effect.succeed(process),
       { concurrency: 16 }

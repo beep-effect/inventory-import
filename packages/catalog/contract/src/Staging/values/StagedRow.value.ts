@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 import { RowNumber } from "../../values/RowNumber.value.ts"
 import { StagedCell } from "./StagedCell.value.ts"
@@ -38,7 +40,20 @@ export class StagedRow extends S.Opaque<StagedRow, { readonly brand: unique symb
       .check(S.isMaxLength(maxColumns))
       .annotateKey({ description: `The row's cells, in the order of the file's columns: at most ${maxColumns}` })
   }).pipe($I.annotate("StagedRow", { description: "One data row of the file" }))
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(this)
+
+  /** An ordered group of staged rows. */
+  static readonly Collection = this.pipe(
+    S.Array,
+    withStatics((items) => ({
+      FromJson: items.pipe(
+        S.fromJsonString,
+        withStatics((wire) => ({ encodeEffect: S.encodeEffect(wire) }))
+      )
+    }))
+  )
+}
 export declare namespace StagedRow {
   /**
    * `StagedRow` on the wire.

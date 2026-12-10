@@ -13,24 +13,12 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
-import { cn } from "cn"
 import { ArrowDownUp, ChevronsUpDown, GripVertical, Trash2 } from "lucide-react"
 import * as React from "react"
 
-import { Badge } from "@inventory/ui/components/badge"
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
-import {
-  Faceted,
-  FacetedContent,
-  FacetedEmpty,
-  FacetedGroup,
-  FacetedInput,
-  FacetedItem,
-  FacetedItemIndicator,
-  FacetedList,
-  FacetedTrigger
-} from "@inventory/ui/components/faceted"
+import { Faceted, FacetedTrigger } from "@inventory/ui/components/faceted"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import {
   Select,
@@ -49,8 +37,11 @@ import {
 } from "@inventory/ui/components/sortable"
 
 import { sortItemListsOf, sortMenuOpenOf, sortMenuShortcutOf, sortMenuTriggerOf } from "./DataTableSortMenu.atoms.ts"
+import { FieldList } from "./FieldList.component.tsx"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
+import { MenuCount, MenuHeading, MenuReset } from "./Menu.component.tsx"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
+import { sortMenuHeadingWords } from "./QueryWords.data.ts"
 import { Said } from "./values/Said.value.ts"
 
 /** The two directions in today's words (`SORT_ORDERS`). */
@@ -166,11 +157,12 @@ export const DataTableSortMenu = ({
     focusAfterDraw(content(), ["[data-sort-add]"])
   }
 
+  const sorted = A.isReadonlyArrayNonEmpty(sorting)
+
   function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    if (getIsRemoveKey(event) && A.isReadonlyArrayNonEmpty(sorting)) {
-      event.preventDefault()
-      onSortingReset()
-    }
+    if (!getIsRemoveKey(event) || !sorted) return
+    event.preventDefault()
+    onSortingReset()
   }
 
   return (
@@ -184,11 +176,7 @@ export const DataTableSortMenu = ({
           <Button variant="outline" ref={setTrigger} onKeyDown={onTriggerKeyDown} disabled={disabled}>
             <ArrowDownUp className="text-muted-foreground" />
             Sort
-            {A.isReadonlyArrayNonEmpty(sorting) && (
-              <Badge variant="secondary" size="count">
-                {sorting.length}
-              </Badge>
-            )}
+            <MenuCount count={sorting.length} />
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -201,45 +189,26 @@ export const DataTableSortMenu = ({
           collisionPadding={16}
           id={contentId}
         >
-          <div className="flex flex-col gap-1">
-            <h4 id={labelId} className="leading-none font-medium">
-              {A.isReadonlyArrayNonEmpty(sorting) ? "Sort by" : "No sorting applied"}
-            </h4>
-            <p
-              id={descriptionId}
-              className={cn("text-sm text-muted-foreground", A.isReadonlyArrayNonEmpty(sorting) && "sr-only")}
-            >
-              {A.isReadonlyArrayNonEmpty(sorting)
-                ? "Modify sorting to organize your rows."
-                : "Add sorting to organize your rows."}
-            </p>
-          </div>
-          {A.isReadonlyArrayNonEmpty(sorting) && (
-            <SortableContent asChild>
-              <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1">
-                {A.map(sorting, (sort) => (
-                  <DataTableSortItem
-                    key={sort.id}
-                    sort={sort}
-                    label={labelOf(sort.id)}
-                    sortItemId={`${id}-sort-${sort.id}`}
-                    columns={columns}
-                    onSortUpdate={onSortUpdate}
-                    onSortRemove={onSortRemove}
-                  />
-                ))}
-              </div>
-            </SortableContent>
-          )}
+          <MenuHeading
+            held={sorted}
+            labelId={labelId}
+            descriptionId={descriptionId}
+            filled={sortMenuHeadingWords.filled}
+            empty={sortMenuHeadingWords.empty}
+          />
+          <SortMenuKeys
+            sorting={sorting}
+            menuId={id}
+            columns={columns}
+            labelOf={labelOf}
+            onSortUpdate={onSortUpdate}
+            onSortRemove={onSortRemove}
+          />
           <div className="flex w-full items-center gap-2">
             <Button data-sort-add="" onClick={onSortAdd} disabled={A.isReadonlyArrayEmpty(columns)}>
               Add sort
             </Button>
-            {A.isReadonlyArrayNonEmpty(sorting) && (
-              <Button variant="outline" onClick={onReset}>
-                Reset sorting
-              </Button>
-            )}
+            <MenuReset held={sorted} label="Reset sorting" onReset={onReset} />
           </div>
         </PopoverContent>
       </Popover>
@@ -252,6 +221,37 @@ export const DataTableSortMenu = ({
         </div>
       </SortableOverlay>
     </Sortable>
+  )
+}
+
+interface SortMenuKeysProps {
+  readonly sorting: ReadonlyArray<SortMenuKey>
+  readonly menuId: string
+  readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
+  readonly labelOf: (sortId: string) => string
+  readonly onSortUpdate: DataTableSortItemProps["onSortUpdate"]
+  readonly onSortRemove: (sortId: string) => void
+}
+
+// The menu's keys, in the order they are dragged to; nothing while it holds none.
+function SortMenuKeys({ sorting, menuId, columns, labelOf, onSortUpdate, onSortRemove }: SortMenuKeysProps) {
+  if (A.isReadonlyArrayEmpty(sorting)) return null
+  return (
+    <SortableContent asChild>
+      <div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1">
+        {A.map(sorting, (sort) => (
+          <DataTableSortItem
+            key={sort.id}
+            sort={sort}
+            label={labelOf(sort.id)}
+            sortItemId={`${menuId}-sort-${sort.id}`}
+            columns={columns}
+            onSortUpdate={onSortUpdate}
+            onSortRemove={onSortRemove}
+          />
+        ))}
+      </div>
+    </SortableContent>
   )
 }
 
@@ -268,7 +268,6 @@ interface DataTableSortItemProps {
 }
 
 function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onSortRemove }: DataTableSortItemProps) {
-  const dir = useDirection()
   const fieldListboxId = `${sortItemId}-field-listbox`
   const fieldTriggerId = `${sortItemId}-field-trigger`
   const directionListboxId = `${sortItemId}-direction-listbox`
@@ -317,24 +316,12 @@ function DataTableSortItem({ sort, label, sortItemId, columns, onSortUpdate, onS
               <ChevronsUpDown className="opacity-50" />
             </Button>
           </FacetedTrigger>
-          <FacetedContent
-            dir={dir}
+          <FieldList
             id={fieldListboxId}
-            className="w-auto max-w-80 min-w-(--radix-popover-trigger-width)"
-          >
-            <FacetedInput placeholder="Search fields..." />
-            <FacetedList>
-              <FacetedEmpty>No fields found.</FacetedEmpty>
-              <FacetedGroup>
-                {A.map(columns, (column) => (
-                  <FacetedItem key={column.id} value={column.id} keywords={[column.label]}>
-                    <bdi className="truncate">{column.label}</bdi>
-                    <FacetedItemIndicator />
-                  </FacetedItem>
-                ))}
-              </FacetedGroup>
-            </FacetedList>
-          </FacetedContent>
+            columns={columns}
+            searchWords="Search fields..."
+            noneWords="No fields found."
+          />
         </Faceted>
         <Select
           open={showDirectionSelector}

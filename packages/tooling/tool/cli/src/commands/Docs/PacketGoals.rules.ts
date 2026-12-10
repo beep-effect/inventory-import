@@ -12,7 +12,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { bodyOf } from "./Corpus.rules.ts"
@@ -59,7 +58,7 @@ export const packetGoals = (input: { readonly graph: DocumentGraph; readonly ide
         return []
       const mapping = source.value.frontmatter
       return [
-        Frontmatter.guards.Mapping(mapping) && S.is(GoalStatus)(mapping.fields.status)
+        Frontmatter.guards.Mapping(mapping) && GoalStatus.is(mapping.fields.status)
           ? Result.succeed({ path: edge.from, status: mapping.fields.status })
           : Result.fail(edge.from + ": expected the status of this goal")
       ]

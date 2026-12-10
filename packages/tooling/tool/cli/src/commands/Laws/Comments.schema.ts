@@ -13,6 +13,8 @@ import * as S from "effect/Schema"
 import * as SchemaGetter from "effect/SchemaGetter"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -90,7 +92,10 @@ export const GovernsLine = S.String.pipe(
     encode: SchemaGetter.transform(writtenOf)
   }),
   S.decodeTo(GovernsEntry),
-  $I.annotate("GovernsLine", { description: "A governs entry as written: a file, maybe with #declaration" })
+  $I.annotate("GovernsLine", { description: "A governs entry as written: a file, maybe with #declaration" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type GovernsLine = typeof GovernsLine.Type

@@ -1,0 +1,734 @@
+/**
+ * `ci relevance`'s rules over fixed runs, jobs, pull requests and turbo times: which runs belong to a merged pull
+ * request, what a job is to a change by the plan's partition rules, what a task is to it by what turbo hashed, how a
+ * job's billed minutes are shared among its tasks, each pull request's minutes by event and cause, the window's totals
+ * against the lines, and the plan of the calls the kept times cost. No test reaches GitHub.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashMap from "effect/HashMap"
+import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
+
+import { RepoError } from "../src/Cli.errors.ts"
+import {
+  HistoryRun,
+  RecordId,
+  RunSubject,
+  TurboNote,
+  coveredPathsOf
+} from "../src/commands/Check/CheckRecord.schema.ts"
+import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
+import { CensusSpan, RunRead, WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
+import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
+import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
+import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
+import {
+  allocatedFor,
+  billedShares,
+  causesTotal,
+  forcedJob,
+  fromRoot,
+  jobPart,
+  jobVerdict,
+  mergeGroupPull,
+  nearestRank,
+  overlapShares,
+  pullBilled,
+  pullIrrelevant,
+  pullRelevanceOf,
+  pushRunOf,
+  relevanceLines,
+  relevanceReportOf,
+  runsOfPull,
+  taskFactsOf,
+  taskVerdicts,
+  timesArtifactOf,
+  timesPlanOf
+} from "../src/commands/Ci/Relevance.rules.ts"
+import {
+  JobTimes,
+  KeptSummary,
+  LocalReport,
+  RunTimes,
+  TaskFacts,
+  TaskVerdict,
+  TurboGlobalInputs,
+  TurboRunCommand,
+  TurboRunTimes,
+  TurboTaskCache,
+  TurboTaskSpan,
+  TurboTimedTask
+} from "../src/commands/Ci/Relevance.schema.ts"
+import { relevance } from "../src/commands/Ci/Relevance.task.ts"
+import {
+  localLines,
+  localPathsOf,
+  localRelevanceOf,
+  localRunOf,
+  localRunsIn,
+  ownWork,
+  summariesByRun
+} from "../src/commands/Ci/RelevanceLocal.rules.ts"
+import { RelevanceTimes } from "../src/commands/Ci/RelevanceTimes.service.ts"
+import { endedLine, note, at as recordAt, startedLine } from "./support/checkRecord.ts"
+import { at, ciGitHubStandIn, jobOf, mergedPullOf, runOf } from "./support/ciGitHub.ts"
+import { consoleMark, linesSince } from "./support/console.ts"
+import { inTree } from "./support/tree.ts"
+
+/** A job that ran for the seconds given from ten o'clock. */
+const jobFor = (fields: { readonly name: string; readonly seconds: number }): WorkflowJob =>
+  jobOf({
+    name: fields.name,
+    started: "2026-12-01T10:00:00Z",
+    completed: at("2026-12-01T10:00:00Z").pipe(DateTime.add({ seconds: fields.seconds }), DateTime.formatIso)
+  })
+
+/** A timed task's facts, run from `start` to `end` milliseconds unless it never started. */
+const taskOf = (fields: {
+  readonly id: string
+  readonly task?: string
+  readonly touched?: ReadonlyArray<string>
+  readonly globalTouched?: ReadonlyArray<string>
+  readonly dependencies?: ReadonlyArray<string>
+  readonly replayed?: boolean
+  readonly forced?: boolean
+  readonly span?: readonly [number, number]
+}): TaskFacts =>
+  TaskFacts.make({
+    taskId: fields.id,
+    task: O.getOrElse(O.fromUndefinedOr(fields.task), () => "test"),
+    touched: O.getOrElse(O.fromUndefinedOr(fields.touched), () => []),
+    globalTouched: O.getOrElse(O.fromUndefinedOr(fields.globalTouched), () => []),
+    dependencies: O.getOrElse(O.fromUndefinedOr(fields.dependencies), () => []),
+    replayed: O.getOrElse(O.fromUndefinedOr(fields.replayed), () => false),
+    forced: O.getOrElse(O.fromUndefinedOr(fields.forced), () => false),
+    span: O.map(O.fromUndefinedOr(fields.span), ([startTime, endTime]) => TurboTaskSpan.make({ startTime, endTime }))
+  })
+
+const tagOf = (verdict: TaskVerdict): string => {
+  if (TaskVerdict.guards.Irrelevant(verdict)) return `Irrelevant:${verdict.cause}`
+  if (TaskVerdict.guards.WholeTree(verdict)) return "WholeTree"
+  return TaskVerdict.guards.Replayed(verdict) ? "Replayed" : "Reached"
+}
+
+const span = CensusSpan.make({ since: at("2026-12-01T00:00:00Z"), until: at("2026-12-02T00:00:00Z") })
+
+describe("the runs of a merged pull request", () => {
+  it("reads a merge group's pull request from the queue's branch", () => {
+    const group = runOf({
+      id: 1,
+      made: "2026-12-01T11:00:00Z",
+      event: "merge_group",
+      branch: "gh-readonly-queue/main/pr-1436-0123abcd"
+    })
+    expect(mergeGroupPull(group)).toStrictEqual(O.some(1436))
+    expect(mergeGroupPull(runOf({ id: 2, made: "2026-12-01T11:00:00Z", event: "push", branch: "main" }))).toStrictEqual(
+      O.none()
+    )
+  })
+
+  it("takes the first push run on main made from a minute before the merge to fifteen after", () => {
+    const pull = mergedPullOf({ number: 7, paths: ["a.md"] })
+    const runs = [
+      runOf({ id: 1, made: "2026-12-01T11:58:00Z", event: "push", branch: "main" }),
+      runOf({ id: 2, made: "2026-12-01T12:00:10Z", event: "push", branch: "main" }),
+      runOf({ id: 3, made: "2026-12-01T12:05:00Z", event: "push", branch: "main" }),
+      runOf({ id: 4, made: "2026-12-01T12:00:05Z", event: "push", branch: "release/1" })
+    ]
+    expect(O.map(pushRunOf({ pull, runs, pulls: [pull] }), (run) => run.id)).toStrictEqual(O.some(2))
+    expect(pushRunOf({ pull, runs: A.take(runs, 1), pulls: [pull] })).toStrictEqual(O.none())
+  })
+
+  it("gives a push run to the latest merge before it, so two merges never count one push twice", () => {
+    const first = mergedPullOf({ number: 7, paths: ["a.md"], merged: "2026-12-01T12:00:00Z" })
+    const second = mergedPullOf({ number: 8, paths: ["b.md"], merged: "2026-12-01T12:00:30Z" })
+    const runs = [runOf({ id: 2, made: "2026-12-01T12:00:40Z", event: "push", branch: "main" })]
+    expect(pushRunOf({ pull: first, runs, pulls: [first, second] })).toStrictEqual(O.none())
+    expect(O.map(pushRunOf({ pull: second, runs, pulls: [first, second] }), (run) => run.id)).toStrictEqual(O.some(2))
+  })
+
+  it("gathers its own runs, its merge groups' and its push, and no other pull request's", () => {
+    const pull = mergedPullOf({ number: 7, paths: ["a.md"] })
+    const other = mergedPullOf({ number: 8, paths: ["b.md"] })
+    const runs = [
+      runOf({ id: 1, made: "2026-12-01T09:00:00Z", event: "pull_request", branch: "topic-7" }),
+      runOf({ id: 2, made: "2026-12-01T09:30:00Z", event: "pull_request", branch: "topic-8" }),
+      runOf({ id: 3, made: "2026-12-01T11:50:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-7-abc" }),
+      runOf({ id: 4, made: "2026-12-01T11:51:00Z", event: "merge_group", branch: "gh-readonly-queue/main/pr-8-abc" }),
+      runOf({ id: 5, made: "2026-12-01T12:00:20Z", event: "push", branch: "main" })
+    ]
+    expect(A.map(runsOfPull({ pull, runs, pulls: [pull, other] }), (run) => run.id)).toStrictEqual([1, 3, 5])
+  })
+})
+
+describe("what a job is to a change", () => {
+  const allocated = ["laws-root", "laws-documentation"] as const
+
+  it("leaves the planning job out and counts a gate as reached", () => {
+    expect(jobVerdict({ name: "The plan of this run", allocated, table: partitions })).toBe("Planning")
+    expect(jobVerdict({ name: "Check, test and build", allocated, table: partitions })).toBe("Gate")
+  })
+
+  it("is reached when the plan allocates a partition its name holds, and not otherwise", () => {
+    expect(jobVerdict({ name: "The root laws", allocated, table: partitions })).toBe("Reached")
+    expect(jobVerdict({ name: "The search of the model", allocated, table: partitions })).toBe("NotReached")
+    expect(
+      jobVerdict({ name: "The root laws + The search of the model", allocated: ["verify"], table: partitions })
+    ).toBe("Reached")
+  })
+
+  it("names a job the table does not hold", () => {
+    expect(jobVerdict({ name: "Something new", allocated, table: partitions })).toBe("Unmapped")
+  })
+
+  it("finds the artifact a job's times are kept under", () => {
+    expect(timesArtifactOf({ name: "The root laws", table: partitions })).toStrictEqual(O.some("turbo-runs-laws"))
+    expect(
+      timesArtifactOf({ name: "The model's proofs + The reasoner on the vocabulary", table: partitions })
+    ).toStrictEqual(O.some("turbo-runs-prove"))
+    expect(timesArtifactOf({ name: "The model's proofs + The search of the model", table: partitions })).toStrictEqual(
+      O.some("turbo-runs-prove-verify")
+    )
+    expect(timesArtifactOf({ name: "Two reviewers on one draft", table: partitions })).toStrictEqual(O.none())
+  })
+
+  it("allocates the laws alone for documents, and everything when the paths were not all read", () => {
+    const facts = { packages: [], taskReads: [], table: partitions }
+    expect(allocatedFor({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"] }), ...facts })).toStrictEqual([
+      "laws-ledgers",
+      "laws-scratch",
+      "laws-heavy",
+      "laws-root",
+      "laws-documentation"
+    ])
+    expect(
+      allocatedFor({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"], fileCount: 200 }), ...facts })
+    ).toHaveLength(partitions.length)
+  })
+})
+
+describe("what a task is to a change", () => {
+  it("resolves a task's input from its folder", () => {
+    expect(fromRoot({ directory: "packages/tooling/tool/cli", path: "../../../../bunfig.toml" })).toBe("bunfig.toml")
+    expect(fromRoot({ directory: "", path: "./turbo.json" })).toBe("turbo.json")
+  })
+
+  it("keeps only the changed paths among what turbo hashed, and reads a forced run", () => {
+    const run = TurboRunTimes.make({
+      execution: TurboRunCommand.make({ command: "turbo run test --force" }),
+      globalCacheInputs: TurboGlobalInputs.make({ files: { ".gitattributes": "1" } }),
+      tasks: [
+        TurboTimedTask.make({
+          taskId: "@x/a#test",
+          task: "test",
+          directory: "packages/a",
+          inputs: { "src/a.ts": "1", "../../docs/a.md": "2" },
+          dependencies: [],
+          cache: TurboTaskCache.make({ status: "MISS" }),
+          execution: O.some(TurboTaskSpan.make({ startTime: 0, endTime: 10 }))
+        })
+      ]
+    })
+    const [facts] = taskFactsOf({ run, changed: ["docs/a.md", ".gitattributes", "bun.lock"] })
+    expect(facts?.touched).toStrictEqual(["docs/a.md"])
+    expect(facts?.globalTouched).toStrictEqual([".gitattributes", "bun.lock"])
+    expect(facts?.forced).toBe(true)
+    expect(facts?.replayed).toBe(false)
+  })
+
+  it("tells each verdict and cause apart", () => {
+    const tasks = [
+      taskOf({ id: "a#build", touched: ["packages/a/src/a.ts"] }),
+      taskOf({ id: "b#test", dependencies: ["a#build"] }),
+      taskOf({ id: "cli#private-paths:check", task: "private-paths:check" }),
+      taskOf({ id: "c#test", replayed: true }),
+      taskOf({ id: "d#test", forced: true, globalTouched: [".gitattributes"] }),
+      taskOf({ id: "e#test", globalTouched: ["bun.lock"] }),
+      taskOf({ id: "f#test" })
+    ]
+    expect(A.map(taskVerdicts({ tasks, forced: false }), tagOf)).toStrictEqual([
+      "Reached",
+      "Reached",
+      "WholeTree",
+      "Replayed",
+      "Irrelevant:ForcedRun",
+      "Irrelevant:WiderInputs",
+      "Irrelevant:NoCacheResult"
+    ])
+  })
+
+  it("counts every task not reached in a forced job as a forced run", () => {
+    const tasks = [taskOf({ id: "a#test", touched: ["packages/a/x.ts"] }), taskOf({ id: "b#test" })]
+    expect(A.map(taskVerdicts({ tasks, forced: true }), tagOf)).toStrictEqual(["Reached", "Irrelevant:ForcedRun"])
+    expect(forcedJob({ name: "The root laws", event: "merge_group", table: partitions })).toBe(true)
+    expect(forcedJob({ name: "The root laws", event: "pull_request", table: partitions })).toBe(false)
+    expect(forcedJob({ name: "The search of the model", event: "merge_group", table: partitions })).toBe(false)
+  })
+
+  it("follows a reach through a chain of tasks waited for", () => {
+    const tasks = [
+      taskOf({ id: "c#test", dependencies: ["b#build"] }),
+      taskOf({ id: "b#build", dependencies: ["a#build"] }),
+      taskOf({ id: "a#build", touched: ["packages/a/x.ts"] })
+    ]
+    expect(A.map(taskVerdicts({ tasks, forced: false }), tagOf)).toStrictEqual(["Reached", "Reached", "Reached"])
+  })
+})
+
+describe("the sharing of a job's billed minutes", () => {
+  it("shares a moment equally among the tasks running in it", () => {
+    const tasks = [taskOf({ id: "a", span: [0, 100] }), taskOf({ id: "b", span: [50, 150] }), taskOf({ id: "c" })]
+    expect(overlapShares(tasks)).toStrictEqual([75, 75, 0])
+  })
+
+  it("shares every billed minute, the time outside the tasks in the same proportions", () => {
+    const tasks = [taskOf({ id: "a", span: [0, 300] }), taskOf({ id: "b", span: [300, 400] })]
+    const shares = billedShares({ billed: 8, tasks })
+    expect(shares).toStrictEqual([6, 2])
+    expect(Num.sumAll(shares)).toBe(8)
+    expect(billedShares({ billed: 8, tasks: [taskOf({ id: "a" })] })).toStrictEqual([0])
+  })
+
+  it("counts a job the plan leaves out whole, and the planning job as billed, never irrelevant", () => {
+    const job = jobFor({ name: "The search of the model", seconds: 150 })
+    const left = jobPart({ job, verdict: "NotReached", times: O.none(), timesWanted: true, forced: false })
+    expect(left.billed).toBe(3)
+    expect(left.causes.jobNotReached).toBe(3)
+    const plan = jobPart({
+      job: jobFor({ name: "The plan of this run", seconds: 30 }),
+      verdict: "Planning",
+      times: O.none(),
+      timesWanted: false,
+      forced: false
+    })
+    expect(plan.billed).toBe(1)
+    expect(plan.planning).toBe(1)
+    expect(causesTotal(plan.causes)).toBe(0)
+  })
+
+  it("shares a reached job among its tasks by cause, and counts a whole-tree law apart", () => {
+    const times = JobTimes.make({
+      artifact: "turbo-runs-laws",
+      tasks: [
+        taskOf({ id: "cli#docs:check", task: "docs:check", touched: ["docs/a.md"], span: [0, 1000] }),
+        taskOf({ id: "cli#private-paths:check", task: "private-paths:check", span: [1000, 2000] }),
+        taskOf({ id: "cli#cycles:check", task: "cycles:check", forced: true, span: [2000, 4000] })
+      ]
+    })
+    const part = jobPart({
+      job: jobFor({ name: "The root laws", seconds: 220 }),
+      verdict: "Reached",
+      times: O.some(times),
+      timesWanted: true,
+      forced: false
+    })
+    expect(part.billed).toBe(4)
+    expect(part.wholeTree).toBe(1)
+    expect(part.causes.forcedRun).toBe(2)
+    expect(causesTotal(part.causes)).toBe(2)
+  })
+
+  it("counts a reached job whose times were not found as reached, and says so", () => {
+    const part = jobPart({
+      job: jobFor({ name: "The root laws", seconds: 60 }),
+      verdict: "Reached",
+      times: O.none(),
+      timesWanted: true,
+      forced: false
+    })
+    expect(causesTotal(part.causes)).toBe(0)
+    expect(part.timesUnread).toBe(1)
+  })
+})
+
+describe("a pull request's relevance and the window's totals", () => {
+  const docs = mergedPullOf({ number: 1436, paths: ["goals/x/PLAN.md"] })
+  const pullRun = runOf({ id: 10, made: "2026-12-01T09:00:00Z", event: "pull_request", branch: "topic-1436" })
+  const group = runOf({
+    id: 11,
+    made: "2026-12-01T11:50:00Z",
+    event: "merge_group",
+    branch: "gh-readonly-queue/main/pr-1436-abc",
+    conclusion: "cancelled"
+  })
+  const lawsTimes = RunTimes.make({
+    jobs: [
+      JobTimes.make({
+        artifact: "turbo-runs-laws",
+        tasks: [
+          taskOf({ id: "cli#docs:check", task: "docs:check", touched: ["goals/x/PLAN.md"], span: [0, 1000] }),
+          taskOf({ id: "cli#cycles:check", task: "cycles:check", span: [1000, 2000] })
+        ]
+      })
+    ],
+    missing: []
+  })
+  const relevance = pullRelevanceOf({
+    pull: docs,
+    allocated: allocatedFor({ pull: docs, packages: [], taskReads: [], table: partitions }),
+    table: partitions,
+    runs: [
+      {
+        read: RunRead.make({
+          run: pullRun,
+          jobs: [
+            jobFor({ name: "The plan of this run", seconds: 40 }),
+            jobFor({ name: "The root laws", seconds: 240 }),
+            jobFor({ name: "Check, test and build", seconds: 5 })
+          ]
+        }),
+        times: O.some(lawsTimes)
+      },
+      {
+        read: RunRead.make({
+          run: group,
+          jobs: [
+            jobFor({ name: "The root laws", seconds: 600 }),
+            jobFor({ name: "The search of the model", seconds: 700 })
+          ]
+        }),
+        times: O.none()
+      }
+    ]
+  })
+
+  it("adds each event's billed minutes and the causes, the planning job's minute among them", () => {
+    const byEvent = A.map(relevance.events, (event) => [event.event, event.billedMinutes, event.runs] as const)
+    expect(byEvent).toStrictEqual([
+      ["pull_request", 6, 1],
+      ["merge_group", 22, 1],
+      ["push", 0, 0]
+    ])
+    expect(relevance.changeClass).toBe("Documents")
+    expect(pullBilled(relevance)).toBe(28)
+    // The pull request run: 2 of the root laws' 4 minutes in a law no changed path reaches; the group's search, 12.
+    expect(pullIrrelevant(relevance)).toBe(14)
+    expect(A.map(relevance.events, (event) => event.planningMinutes)).toStrictEqual([1, 0, 0])
+    expect(A.map(relevance.events, (event) => event.cancelledMinutes)).toStrictEqual([0, 22, 0])
+    expect(relevance.timesUnread).toBe(1)
+  })
+
+  it("totals the window against the lines, documents at the median and p90", () => {
+    const code = mergedPullOf({ number: 9, paths: ["packages/a/src/a.ts"] })
+    const codeRelevance = pullRelevanceOf({
+      pull: code,
+      allocated: ["laws-root"],
+      table: partitions,
+      runs: [
+        {
+          read: RunRead.make({ run: pullRun, jobs: [jobFor({ name: "The root laws", seconds: 3540 })] }),
+          times: O.none()
+        }
+      ]
+    })
+    const local = localRelevanceOf({ file: "/h/test.ndjson", runs: [], finished: 0, pushes: 0, notEnded: 0 })
+    const report = relevanceReportOf({ span, pulls: [relevance, codeRelevance], local })
+    expect(report.totals.billedMinutes).toBe(87)
+    expect(report.totals.irrelevantMinutes).toBe(14)
+    expect(O.map(report.totals.share, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.161))
+    expect(report.totals.causes.jobNotReached).toBe(12)
+    expect(report.totals.causes.noCacheResult).toBe(2)
+    expect(report.totals.planningMinutes).toBe(1)
+    expect(report.totals.cancelledMinutes).toBe(22)
+    expect(report.documents.pulls).toBe(1)
+    expect(report.documents.p50).toStrictEqual(O.some(28))
+    const lines = relevanceLines(report)
+    expect(A.some(lines, (line) => Str.includes("16.1% against the 10% line (over the line)")(line))).toBe(true)
+  })
+
+  it("reads a percentile by nearest rank", () => {
+    expect(nearestRank({ values: [5, 1, 3, 2, 4], at: 50 })).toStrictEqual(O.some(3))
+    expect(nearestRank({ values: [5, 1, 3, 2, 4], at: 90 })).toStrictEqual(O.some(5))
+    expect(nearestRank({ values: [], at: 50 })).toStrictEqual(O.none())
+  })
+})
+
+describe("the calls the kept times cost", () => {
+  it("refuses more than half of what remains without a budget", () => {
+    const plan = timesPlanOf({ calls: [3, 3, 3], remaining: 10, budget: O.none(), spent: 0 })
+    expect(plan.refused).toBe(true)
+    expect(plan.reads).toBe(0)
+  })
+
+  it("reads the oldest that fit in a budget, less what the jobs took", () => {
+    const plan = timesPlanOf({ calls: [3, 3, 3], remaining: 4000, budget: O.some(10), spent: 3 })
+    expect(plan.refused).toBe(false)
+    expect([plan.allowed, plan.reads, plan.left]).toStrictEqual([7, 2, 1])
+  })
+
+  it("reads every run when they fit", () => {
+    const plan = timesPlanOf({ calls: [3, 3], remaining: 4000, budget: O.none(), spent: 0 })
+    expect([plan.reads, plan.left, plan.refused]).toStrictEqual([2, 0, false])
+  })
+})
+
+describe("the local runs", () => {
+  /** A finished run of the record, from `from` to `to` minutes, with one turbo run unless told none. */
+  const finishedOf = (fields: {
+    readonly id: string
+    readonly from: number
+    readonly to: number
+    readonly subject?: RunSubject
+    readonly worktree?: string
+    readonly covered?: ReadonlyArray<string>
+    readonly turbo?: boolean
+  }): HistoryRun.Finished =>
+    HistoryRun.cases.Finished.make({
+      started: startedLine({
+        id: fields.id,
+        minute: fields.from,
+        subject: fields.subject ?? RunSubject.cases.Changed.make({ base: O.none() }),
+        worktree: fields.worktree ?? "/w/baseline-1"
+      }),
+      ended: endedLine({
+        id: fields.id,
+        minute: fields.to,
+        ...(fields.covered === undefined ? {} : { covered: fields.covered }),
+        ...(fields.turbo === false ? { turbo: [] } : {})
+      })
+    })
+
+  /** A summary of a worktree written at a minute. */
+  const summaryAt = (fields: { readonly file: string; readonly minute: number; readonly worktree?: string }) =>
+    KeptSummary.make({
+      worktree: fields.worktree ?? "/w/baseline-1",
+      file: fields.file,
+      written: recordAt(fields.minute)
+    })
+
+  const none = () => O.none()
+
+  it("takes the runs that started in the window, on this workstation", () => {
+    const window = CensusSpan.make({ since: recordAt(10), until: recordAt(20) })
+    const runs = [finishedOf({ id: "a-1", from: 5, to: 12 }), finishedOf({ id: "b-1", from: 15, to: 30 })]
+    expect(A.map(localRunsIn({ runs, span: window }), (run) => run.started.id)).toStrictEqual(["b-1"])
+  })
+
+  it("judges a run only when its record kept every path of its change", () => {
+    const kept = localPathsOf({ run: finishedOf({ id: "a-1", from: 0, to: 1, covered: ["docs/a.md"] }), covered: none })
+    expect(kept.paths).toBe("Kept")
+    const many = A.makeBy(101, (index) => `docs/${index}.md`)
+    expect(localPathsOf({ run: finishedOf({ id: "b-1", from: 0, to: 1, covered: many }), covered: none }).paths).toBe(
+      "NotAllKept"
+    )
+    expect(localPathsOf({ run: finishedOf({ id: "c-1", from: 0, to: 1 }), covered: none }).paths).toBe("NotRecorded")
+    const tier = finishedOf({ id: "d-1", from: 0, to: 1, subject: RunSubject.cases.Tier.make({ tier: "loop" }) })
+    expect(localPathsOf({ run: tier, covered: none }).paths).toBe("WholeTree")
+  })
+
+  it("leaves a push's own row out, its steps' turbo runs being its notes", () => {
+    const push = finishedOf({
+      id: "p-1",
+      from: 0,
+      to: 1,
+      subject: RunSubject.cases.Push.make({ via: "Hook", destination: "refs/heads/x", head: "b", base: "a" })
+    })
+    const runs = A.filter([push, finishedOf({ id: "c-1", from: 0, to: 1 })], ownWork)
+    expect(A.map(runs, (run) => run.started.id)).toStrictEqual(["c-1"])
+  })
+
+  it("gives a push's step its push's paths", () => {
+    const step = finishedOf({
+      id: "s-1",
+      from: 0,
+      to: 1,
+      subject: RunSubject.cases.PushStep.make({
+        push: RecordId.make("p-1"),
+        step: "check",
+        index: 1,
+        of: 1,
+        checkout: "Merge"
+      })
+    })
+    const read = localPathsOf({
+      run: step,
+      covered: (id) => (id === "p-1" ? O.some(coveredPathsOf(["a.ts"])) : O.none())
+    })
+    expect(read.paths).toBe("Kept")
+    expect(O.map(read.covered, (covered) => covered.paths)).toStrictEqual(O.some(["a.ts"]))
+  })
+
+  it("gives a summary to the run of its worktree that ran when it was written, the innermost of two", () => {
+    const outer = finishedOf({ id: "outer-1", from: 0, to: 30 })
+    const inner = finishedOf({ id: "inner-1", from: 10, to: 20 })
+    const quiet = finishedOf({ id: "quiet-1", from: 0, to: 30, turbo: false })
+    const byRun = summariesByRun({
+      runs: [outer, inner, quiet],
+      kept: [
+        summaryAt({ file: "one.json", minute: 5 }),
+        summaryAt({ file: "two.json", minute: 15 }),
+        summaryAt({ file: "elsewhere.json", minute: 5, worktree: "/w/other" }),
+        summaryAt({ file: "late.json", minute: 40 })
+      ]
+    })
+    const filesOf = (id: string) =>
+      A.map(
+        byRun.pipe(
+          HashMap.get(id),
+          O.getOrElse((): ReadonlyArray<KeptSummary> => [])
+        ),
+        (summary) => summary.file
+      )
+    expect(filesOf("outer-1")).toStrictEqual(["one.json"])
+    expect(filesOf("inner-1")).toStrictEqual(["two.json"])
+    expect(filesOf("quiet-1")).toStrictEqual([])
+  })
+
+  it("counts the task time a change could not fail, and the runs it cannot judge apart, with no line", () => {
+    const tasks = [
+      taskOf({ id: "@x/a#test", touched: ["packages/a/src/a.ts"], span: [0, 120_000] }),
+      taskOf({ id: "@x/b#test", span: [0, 120_000] }),
+      taskOf({ id: "@beep/repo-cli#configs:check", task: "configs:check", span: [120_000, 180_000] })
+    ]
+    const judged = localRunOf({
+      run: finishedOf({ id: "a-1", from: 0, to: 4, covered: ["packages/a/src/a.ts"] }),
+      paths: "Kept",
+      pathCount: 1,
+      timesFound: 1,
+      tasks
+    })
+    // Two tasks share the first two minutes; the whole-tree law has the third alone.
+    expect(judged.taskMinutes).toBe(3)
+    expect(judged.causes.noCacheResult).toBe(1)
+    expect(judged.wholeTree).toBe(1)
+    expect(judged.wallMinutes).toBe(4)
+    const unrecorded = localRunOf({
+      run: finishedOf({ id: "b-1", from: 0, to: 2 }),
+      paths: "NotRecorded",
+      pathCount: 0,
+      timesFound: 0,
+      tasks
+    })
+    expect(causesTotal(unrecorded.causes)).toBe(0)
+    const local = localRelevanceOf({
+      file: "/h/test.ndjson",
+      runs: [judged, unrecorded],
+      finished: 3,
+      pushes: 1,
+      notEnded: 1
+    })
+    expect(local.totals.judged.runs).toBe(1)
+    expect(local.totals.irrelevantMinutes).toBe(1)
+    expect(O.map(local.totals.share, (share) => Num.round(share, 3))).toStrictEqual(O.some(0.333))
+    expect([local.totals.notRecorded.runs, local.totals.notRecorded.taskMinutes]).toStrictEqual([1, 3])
+    expect(local.totals.timesNotFound).toBe(1)
+    expect(local.totals.stoppedUntimed).toBe(0)
+    const lines = localLines({ span, local })
+    expect(A.some(lines, (line) => Str.includes("1 min, 33.3% (no line is set)")(line))).toBe(true)
+    expect(A.some(lines, (line) => Str.includes("paths not recorded 1 run, 3 task min")(line))).toBe(true)
+    expect(A.some(lines, (line) => Str.includes("Pushes: 1, their turbo runs counted in their steps")(line))).toBe(true)
+  })
+
+  it("counts a run stopped while turbo ran, its time from a kept summary, and says how many had none", () => {
+    const stoppedNote = Struct.assign(note, { counts: O.none(), stopped: true })
+    const stoppedRun = (id: string) =>
+      HistoryRun.cases.Finished.make({
+        started: startedLine({ id, minute: 0 }),
+        ended: endedLine({ id, minute: 2, covered: ["a.ts"], turbo: [TurboNote.make(stoppedNote)] })
+      })
+    const tasks = [taskOf({ id: "@x/b#test", span: [0, 60_000] })]
+    const timed = localRunOf({ run: stoppedRun("t-1"), paths: "Kept", pathCount: 1, timesFound: 1, tasks })
+    const untimed = localRunOf({ run: stoppedRun("u-1"), paths: "Kept", pathCount: 1, timesFound: 0, tasks: [] })
+    expect([timed.stopped, timed.taskMinutes, timed.causes.noCacheResult]).toStrictEqual([1, 1, 1])
+    const local = localRelevanceOf({
+      file: "/h/test.ndjson",
+      runs: [timed, untimed],
+      finished: 2,
+      pushes: 0,
+      notEnded: 0
+    })
+    expect([local.totals.timesNotFound, local.totals.stoppedUntimed]).toStrictEqual([1, 1])
+    expect(A.some(localLines({ span, local }), (line) => Str.includes("1 of them stopped while turbo ran")(line))).toBe(
+      true
+    )
+  })
+})
+
+describe("ci relevance --local", () => {
+  it.effect("reads this host's record and kept summaries, and asks GitHub nothing", () =>
+    inTree(
+      {},
+      Effect.gen(function* () {
+        // Each read of GitHub, of the census cache or of CI's kept times dies, so one call fails the test.
+        const asked = (name: string) =>
+          Effect.fn(name)(function* (): Effect.fn.Return<never> {
+            return yield* Effect.die(
+              RepoError.make({ path: name, message: "A local read asked GitHub or a cache of CI" })
+            )
+          })
+        const github = ciGitHubStandIn({
+          given: { coreQuota: asked("coreQuota")(), runsCount: asked("runsCount") },
+          kept: O.none()
+        })
+        const silentContext = yield* Layer.build(CheckRecorder.layerNone)
+        const silent = Context.get(silentContext, CheckRecorder)
+        const record = CheckRecorder.of({
+          recorded: silent.recorded,
+          lines: Effect.succeed({
+            lines: [
+              startedLine({
+                id: "a-1",
+                minute: 0,
+                worktree: "/w/x",
+                subject: RunSubject.cases.Changed.make({ base: O.none() })
+              }),
+              endedLine({ id: "a-1", minute: 3, covered: ["packages/a/src/a.ts"] })
+            ],
+            unread: 0,
+            file: "/h/test.ndjson",
+            archives: 0
+          })
+        })
+        const times = RelevanceTimes.of({
+          kept: asked("kept"),
+          read: asked("read"),
+          summaries: Effect.fn("summaries")(function* (): Effect.fn.Return<ReadonlyArray<KeptSummary>> {
+            return [KeptSummary.make({ worktree: "/w/x", file: "/w/x/.turbo/runs/s.json", written: recordAt(2) })]
+          }),
+          local: Effect.fn("local")(function* (): Effect.fn.Return<O.Option<ReadonlyArray<TaskFacts>>> {
+            return O.some([
+              taskOf({ id: "@x/a#test", touched: ["packages/a/src/a.ts"], span: [0, 60_000] }),
+              taskOf({ id: "@x/b#test", span: [0, 60_000] })
+            ])
+          })
+        })
+        const mark = yield* consoleMark
+        yield* relevance({
+          since: O.some(recordAt(-60)),
+          until: O.some(recordAt(60)),
+          repo: O.none(),
+          budget: O.none(),
+          lookback: 7,
+          json: true,
+          local: true
+        }).pipe(
+          Effect.provideService(CiGitHub, github),
+          Effect.provideService(
+            CensusPullsGitHub,
+            CensusPullsGitHub.of({ pullRequestsSince: asked("pullRequestsSince") })
+          ),
+          Effect.provideService(CensusCache, CensusCache.of({ kept: asked("kept"), through: asked("through") })),
+          Effect.provideService(RelevanceTimes, times),
+          Effect.provideService(CheckRecorder, record)
+        )
+        const [printed] = yield* linesSince(mark)
+        expect(printed).toHaveLength(1)
+        const report = yield* LocalReport.FromJson.decodeEffect(String(A.getUnsafe(printed, 0)))
+        expect(report.local.totals.judged).toStrictEqual({ runs: 1, taskMinutes: 1 })
+        expect(report.local.totals.irrelevantMinutes).toBe(0.5)
+        expect(A.map(report.local.runs, (run) => run.id)).toStrictEqual(["a-1"])
+      })
+    )
+  )
+})

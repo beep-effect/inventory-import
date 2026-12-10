@@ -12,9 +12,11 @@
   },
   "exports": {
     "./package.json": "./package.json",
+    "./Cap": "./src/Cap.schema.ts",
     "./Email": "./src/Email.ts",
     "./LiteralKit": "./src/LiteralKit/index.ts",
     "./LocalDate": "./src/LocalDate/index.ts",
+    "./OpenApiDocument": "./test/support/openApiDocument.ts",
     "./SchemaUtils": "./src/SchemaUtils/index.ts",
     "./SchemaUtils/collectAnnotationsAt": "./src/SchemaUtils/collectAnnotationsAt.ts",
     "./SchemaUtils/defectDiagnostics": "./src/SchemaUtils/defectDiagnostics.ts",

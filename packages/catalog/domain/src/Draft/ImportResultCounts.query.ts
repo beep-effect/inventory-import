@@ -28,11 +28,11 @@ import * as Domain from "@alchemy.run/domain"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { CurrentActor } from "../Actor/Actor.context.ts"
+import type { CurrentActor } from "../Actor/Actor.context.ts"
 import { Session } from "../Actor/Session.middleware.ts"
 import { Import } from "../Import/Import.aggregate.ts"
 import { ImportNotFound, NotPermitted } from "../Import/Import.rejection.ts"
-import { mayRead, notThere, organizationOf } from "../Import/ImportReader.rules.ts"
+import { requireReader } from "../Import/ImportReader.rules.ts"
 import { $I } from "../internal/identity.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { ImportBatches } from "./ImportBatches.projection.ts"
@@ -84,9 +84,7 @@ export const ImportResultCountsLive = ImportResultCounts.toLayer(
     return Effect.fn("ImportResultCounts.read")(function* ({
       importId
     }): Effect.fn.Return<ResultCounts, ImportNotFound | StorageUnavailable, CurrentActor> {
-      const actor = yield* CurrentActor
-      const life = yield* imports.get(Import.ref(importId))
-      if (!(yield* mayRead({ organization: organizationOf(life), actor, sessions }))) return yield* notThere
+      const actor = yield* requireReader({ state: yield* imports.get(Import.ref(importId)), sessions })
       const latest = yield* store.latest({ importId, organizationId: actor.organizationId })
       return resultCountsOf(latest)
     })

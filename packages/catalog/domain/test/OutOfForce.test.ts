@@ -21,6 +21,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { ReaderLocale } from "@beep/locale/ReaderLocale"
@@ -29,7 +30,7 @@ import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payl
 import type { ColumnMove } from "@inventory/catalog-contract/Import/values/ColumnMove.value"
 import { MappingChoice } from "@inventory/catalog-contract/Import/values/MappingChoice.value"
 import type { RowDecisionFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
-import { decisionFromFlags } from "@inventory/catalog-contract/Import/values/RowDecision.value"
+import { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
 import type { SavedDecisions } from "@inventory/catalog-contract/Import/values/SavedDecisions.value"
 import type { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
@@ -176,7 +177,7 @@ const own: {
 } = dual(2, (madeOn: number, flags: RowDecisionFlags.Encoded): OwnMade => ({
   change: madeOn * 10 + 1,
   madeOn,
-  decision: decisionFromFlags(flags)
+  decision: RowDecision.fromFlags(flags)
 }))
 const ownRows: {
   (madeOn: number): (set: Readonly<Record<string, RowDecisionFlags.Encoded>>) => Record<string, OwnMade>
@@ -264,13 +265,13 @@ describe("one part of each kind, made on matching 1, and a match at matching 2",
   it("an accept: out of force and named when its field moved, in force when it did not", () => {
     const found = read({ columnsAt: cost, own: ownRows({ "row-2": { accepted: ["unitCost", "uom"] } }, 1) })
     expect(named(found)).toEqual([["row-2", "unitCost", "Accept", 2, none]])
-    expect(found.reads).toEqual({ "row-2": decisionFromFlags({ accepted: ["uom"] }) })
+    expect(found.reads).toEqual({ "row-2": RowDecision.fromFlags({ accepted: ["uom"] }) })
   })
 
   it("an undone fix: out of force and named when its field moved, in force when it did not", () => {
     const found = read({ columnsAt: cost, own: ownRows({ "row-6": { reverted: ["unitCost", "name"] } }, 1) })
     expect(named(found)).toEqual([["row-6", "unitCost", "Undo", 2, none]])
-    expect(found.reads).toEqual({ "row-6": decisionFromFlags({ reverted: ["name"] }) })
+    expect(found.reads).toEqual({ "row-6": RowDecision.fromFlags({ reverted: ["name"] }) })
   })
 
   it("a Replace and a Keep-stored: out of force when the SKU moved, the rest of the decision in force", () => {
@@ -282,7 +283,10 @@ describe("one part of each kind, made on matching 1, and a match at matching 2",
       ["row-2", "sku", "Stored", 2, none],
       ["row-3", "sku", "Stored", 2, none]
     ])
-    expect(found.reads).toEqual({ "row-2": decisionFromFlags({ accepted: ["name"] }), "row-3": decisionFromFlags({}) })
+    expect(found.reads).toEqual({
+      "row-2": RowDecision.fromFlags({ accepted: ["name"] }),
+      "row-3": RowDecision.fromFlags({})
+    })
   })
 
   it("a keep of one of two: out of force when the SKU moved; the row is open again, or left out still", () => {
@@ -294,7 +298,7 @@ describe("one part of each kind, made on matching 1, and a match at matching 2",
       ["row-4", "sku", "Twin", 2, none],
       ["row-5", "sku", "Twin", 2, none]
     ])
-    expect(found.reads).toEqual({ "row-4": decisionFromFlags({}), "row-5": decisionFromFlags({ out: true }) })
+    expect(found.reads).toEqual({ "row-4": RowDecision.fromFlags({}), "row-5": RowDecision.fromFlags({ out: true }) })
   })
 
   it("a group's patch: the parts on a moved field out of force on each of its rows and named; the rest stands", () => {
@@ -316,7 +320,7 @@ describe("one part of each kind, made on matching 1, and a match at matching 2",
       ["row-2", "unitCost", "Accept", 2, O.some(15)],
       ["row-3", "unitCost", "Accept", 2, O.some(15)]
     ])
-    const typed = decisionFromFlags({ edits: { name: "Crate" } })
+    const typed = RowDecision.fromFlags({ edits: { name: "Crate" } })
     expect(found.reads).toEqual({ "row-2": typed, "row-3": typed })
   })
 
@@ -355,7 +359,7 @@ describe("a group in force when a match lands", () => {
       ["row-4", "sku", "Twin", 1, O.some(5)]
     ])
     // A row the group gave nothing else reads as nothing said, as the fold reads a row no part is laid on.
-    expect(found.reads).toEqual({ "row-4": decisionFromFlags({ edits: { name: "Twin" } }) })
+    expect(found.reads).toEqual({ "row-4": RowDecision.fromFlags({ edits: { name: "Twin" } }) })
   })
 
   it("a group taken back before the match gives nothing to take; one taken back after it had its parts taken", () => {
@@ -370,11 +374,11 @@ describe("a group in force when a match lands", () => {
   it("a group the row's own decision came after is not laid over it, and gives it nothing to take", () => {
     const found = read({
       columnsAt: sku,
-      own: { "row-2": { change: 7, madeOn: 0, decision: decisionFromFlags({ edits: { name: "Mine" } }) } },
+      own: { "row-2": { change: 7, madeOn: 0, decision: RowDecision.fromFlags({ edits: { name: "Mine" } }) } },
       groups: [group({ change: 5, madeOn: 0, parts: [{ patch: storedOf("Replace"), rows: ["row-2", "row-3"] }] })]
     })
     expect(named(found)).toEqual([["row-3", "sku", "Stored", 1, O.some(5)]])
-    expect(found.reads).toEqual({ "row-2": decisionFromFlags({ edits: { name: "Mine" } }) })
+    expect(found.reads).toEqual({ "row-2": RowDecision.fromFlags({ edits: { name: "Mine" } }) })
   })
 
   it("over a row's own decision, both are judged, each part named as whose it was", () => {
@@ -387,7 +391,7 @@ describe("a group in force when a match lands", () => {
       ["row-6", "uom", "Undo", 1, none],
       ["row-6", "uom", "Accept", 1, O.some(3)]
     ])
-    expect(found.reads).toEqual({ "row-6": decisionFromFlags({}) })
+    expect(found.reads).toEqual({ "row-6": RowDecision.fromFlags({}) })
   })
 })
 
@@ -406,8 +410,8 @@ describe("accepts made before their field's column was matched again", () => {
     const found = read({ columnsAt, own: ownRows(set, 1) })
     expect(named(found)).toEqual([["row-55", "unitCost", "Accept", 2, none]])
     expect(found.reads).toEqual({
-      "row-55": decisionFromFlags({ accepted: ["uom"], edits: { name: "Steel Tube 1in" } }),
-      "row-18": decisionFromFlags({ reverted: ["name"] })
+      "row-55": RowDecision.fromFlags({ accepted: ["uom"], edits: { name: "Steel Tube 1in" } }),
+      "row-18": RowDecision.fromFlags({ reverted: ["name"] })
     })
   })
 
@@ -523,7 +527,7 @@ describe("a field matched to the column it already reads, or away and back", () 
       ["row-2", "uom", "Accept", 3, none],
       ["row-6", "uom", "Undo", 3, none]
     ])
-    const undecided = decisionFromFlags({})
+    const undecided = RowDecision.fromFlags({})
     expect(found.reads).toEqual({ "row-2": undecided, "row-3": undecided, "row-4": undecided, "row-6": undecided })
   })
 })
@@ -541,8 +545,8 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
         })
         expect(named(found)).toEqual([["row-3", "unitCost", "Stored", 1, none]])
         expect(found.reads).toEqual({
-          "row-2": decisionFromFlags({ stored: "Replace" }),
-          "row-3": decisionFromFlags({})
+          "row-2": RowDecision.fromFlags({ stored: "Replace" }),
+          "row-3": RowDecision.fromFlags({})
         })
       })
     )
@@ -557,7 +561,7 @@ describe("a Replace or Keep-stored across a re-match of another column", () => {
           groups: [group({ change: 4, madeOn: 0, parts: [{ patch: storedOf("Replace"), rows: ["row-2", "row-3"] }] })]
         })
         expect(named(found)).toEqual([["row-3", "unitCost", "Stored", 1, O.some(4)]])
-        expect(found.reads).toEqual({ "row-2": decisionFromFlags({ stored: "Replace" }) })
+        expect(found.reads).toEqual({ "row-2": RowDecision.fromFlags({ stored: "Replace" }) })
       })
     )
 
@@ -707,7 +711,7 @@ describe("an undone fix, and a field moved off its column, across a re-match", (
       own: ownRows({ "row-6": { reverted: ["uom"], edits: { name: "Hemp Rope 10m" } } }, 0)
     })
     expect(named(found)).toEqual([["row-6", "uom", "Undo", 1, none]])
-    expect(found.reads).toEqual({ "row-6": decisionFromFlags({ edits: { name: "Hemp Rope 10m" } }) })
+    expect(found.reads).toEqual({ "row-6": RowDecision.fromFlags({ edits: { name: "Hemp Rope 10m" } }) })
   })
 
   it("the unit moved off when Name takes its column: its accept and undone fix are taken back", () => {
@@ -821,8 +825,7 @@ describe("the columns at each matching, from the import's events", () => {
   it.effect(
     "are the staging's, then each match's, each read by the one encoder",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | readonly MatchingColumns[]> {
-      const text = (choices: ReadonlyArray<MappingChoice>) =>
-        S.encodeEffect(ColumnsText)(columnsUnder(reviewed, choices))
+      const text = (choices: ReadonlyArray<MappingChoice>) => ColumnsText.encodeEffect(columnsUnder(reviewed, choices))
       const staged = ImportStaged.Event.make({
         organizationId: "org-1",
         fileName: "items.csv",
@@ -839,7 +842,7 @@ describe("the columns at each matching, from the import's events", () => {
       const read = yield* columnsAtOf([staged, matched])
       expect(read).toEqual(
         A.map(matchings(reviewed, [[to("sku", "Alt code")]]), (entry) =>
-          entry.matching === 1 ? MatchingColumns.make({ ...entry, change: 4 }) : entry
+          entry.matching === 1 ? MatchingColumns.make(Struct.assign(entry, { change: 4 })) : entry
         )
       )
       // A text the encoder did not write is not read as columns.
@@ -880,7 +883,6 @@ class Step extends S.Opaque<Step, { readonly brand: unique symbol }>()(
     )
   }).annotate({ description: "One step of a review: a match or a decision" })
 ) {}
-const sameColumns = S.toEquivalence(FieldColumns)
 type Taken = {
   readonly rowId: string
   readonly field: string
@@ -962,7 +964,7 @@ describe("what a match took back, read from the columns at each matching", () =>
                 const change = model.change + 1
                 const matching = model.matching + 1
                 // The same columns again are no match: the model records nothing.
-                const next = sameColumns(model.columns, columns)
+                const next = FieldColumns.equivalence(model.columns, columns)
                   ? model
                   : {
                       ...model,
@@ -980,14 +982,14 @@ describe("what a match took back, read from the columns at each matching", () =>
                     revision: planned.at,
                     takenBack: [
                       ...today.takenBack,
-                      ...A.map(planned.notApplied, (part) => ({ ...part, matching: next.matching }))
+                      ...A.map(planned.notApplied, (part) => Struct.assign(part, { matching: next.matching }))
                     ]
                   }
                 }
               }
               const rowId = `row-${step.row + 2}`
               if (R.has(model.own, rowId)) return state
-              const decision = A.get(kinds, step.kind).pipe(O.getOrThrow, decisionFromFlags)
+              const decision = A.get(kinds, step.kind).pipe(O.getOrThrow, RowDecision.fromFlags)
               const change = model.change + 1
               return {
                 model: {

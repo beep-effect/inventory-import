@@ -14,7 +14,7 @@ import * as P from "effect/Predicate"
 import { parseSync } from "oxc-parser"
 
 import type { Node } from "./tryCode.ts"
-import { isNode, nodes, nodesIn, syntaxNodeTypes } from "./tryCode.ts"
+import { isNode, nodes, nodesIn, syntaxNodeTypes, writtenText } from "./tryCode.ts"
 
 const importing = [
   "ImportDeclaration",
@@ -23,18 +23,6 @@ const importing = [
   "ImportExpression",
   "TSImportType"
 ]
-
-/** The name a specifier writes out: a string, or a template with nothing put into it (`\`./x.ts\``). */
-const writtenOf = (source: Node): O.Option<string> =>
-  source.type === "TemplateLiteral"
-    ? A.isArray(source["expressions"]) && A.isReadonlyArrayEmpty(source["expressions"])
-      ? O.flatMap(A.head(A.isArray(source["quasis"]) ? A.filter(source["quasis"], isNode) : []), (quasi) =>
-          O.flatMap(O.liftPredicate(quasi["value"], P.isObject), (value) =>
-            O.liftPredicate(value["cooked"], P.isString)
-          )
-        )
-      : O.none()
-    : O.liftPredicate(source["value"], P.isString)
 
 /**
  * One import as written: the module it names, whether it is `import type`, which loads nothing, and whether it hands
@@ -57,7 +45,7 @@ const isTypeOnly = (node: Node): boolean =>
 const writtenImportOf = (node: Node): O.Option<WrittenImport> => {
   if (A.contains(importing, node.type)) {
     return O.liftPredicate(node["source"], isNode).pipe(
-      O.flatMap(writtenOf),
+      O.flatMap(writtenText),
       O.map((specifier) => ({ specifier, typeOnly: isTypeOnly(node), reexport: A.contains(reexporting, node.type) }))
     )
   }
@@ -73,7 +61,7 @@ const writtenImportOf = (node: Node): O.Option<WrittenImport> => {
     return O.liftPredicate(node["callee"], isNode).pipe(
       O.filter((callee) => callee.type === syntaxNodeTypes.Identifier && callee["name"] === "require"),
       O.flatMap(() => A.head(nodes(node["arguments"]))),
-      O.flatMap(writtenOf),
+      O.flatMap(writtenText),
       O.map((specifier) => ({ specifier, typeOnly: false, reexport: false }))
     )
   }

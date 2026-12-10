@@ -5,12 +5,10 @@
  */
 
 import { desc, sql } from "drizzle-orm"
-import { check, foreignKey, index, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
-
-import { member } from "@inventory/access-host/Member.table"
-import { organization } from "@inventory/access-host/Organization.table"
+import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
 import { catalogChecks } from "./internal/catalogChecks.ts"
+import { actorKeys } from "./internal/organizationLinks.ts"
 
 /**
  * A staged import's file header, review progress, column matches and projection state.
@@ -44,9 +42,7 @@ export const importDraft = sqliteTable(
   },
   (t) => [
     ...catalogChecks({ table: "importDraft", columns: t }),
-    primaryKey({ columns: [t.organizationId, t.id] }),
-    foreignKey({ columns: [t.organizationId, t.actorId], foreignColumns: [member.organizationId, member.id] }),
-    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    ...actorKeys(t),
     index("importDraft_org").on(t.organizationId, t.status, desc(t.createdAt)),
     check("importDraft_status_known", sql`${t.status} IN ('Open', 'Imported', 'TakenBack')`),
     check("importDraft_draftStanding_known", sql`${t.draftStanding} IN ('Open', 'Imported', 'TakenBack', 'Removed')`)

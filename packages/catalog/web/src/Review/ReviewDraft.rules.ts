@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { WordsShape } from "@beep/locale/Words"
@@ -30,7 +29,7 @@ export const acceptsSentenceFor =
       A.map(accepts, (taken) => {
         const sayNotice = words.say(reviewNotices)
         const row = sayNotice(ReviewNotice.cases.FollowingRow.make({ place: Str.replace(/^row-/, "")(taken.rowId) }))
-        const field = O.match(S.decodeUnknownOption(Field)(taken.field), {
+        const field = O.match(Field.decodeUnknownOption(taken.field), {
           onNone: () => taken.field,
           onSome: words.say(fieldBook)
         })

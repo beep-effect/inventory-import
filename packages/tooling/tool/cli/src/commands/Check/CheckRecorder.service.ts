@@ -26,7 +26,6 @@ import * as Process from "node:process"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Cause from "effect/Cause"
-import * as Config from "effect/Config"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
@@ -48,8 +47,10 @@ import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { Repo } from "../../Repo.service.ts"
+import { onCi } from "../../internal/ci.ts"
 import { $I } from "../../internal/identity.ts"
-import type { RunStart, TurboNote } from "./CheckRecord.schema.ts"
+import { branchPaths } from "./CheckChange.task.ts"
+import type { CoveredPaths, RunStart, TurboNote } from "./CheckRecord.schema.ts"
 import {
   CheckRecordLine,
   CheckRecordText,
@@ -57,14 +58,16 @@ import {
   RunLabel,
   RunOutcome,
   archivesKept,
+  coveredPathsOf,
   labelVariable,
+  ofAChange,
   recordLimit,
   recordVariable,
   recordedByVariable,
   runSentence
 } from "./CheckRecord.schema.ts"
 import { CheckRunFailed } from "./CheckSummary.schema.ts"
-import { HostBudget } from "./HostBudget.service.ts"
+import { HostBudget, setVariable } from "./HostBudget.service.ts"
 import type { MeterWindow } from "./ProcessMeter.service.ts"
 import { ProcessMeter } from "./ProcessMeter.service.ts"
 import { ProcessTable } from "./ProcessTable.service.ts"
@@ -79,6 +82,8 @@ export interface Recording {
   readonly id: RecordId
   /** Adds one turbo run to the run's `Ended` line. */
   readonly note: (note: TurboNote) => Effect.Effect<void>
+  /** Sets the paths the run's change covered on its `Ended` line, paths only; the last one given is kept. */
+  readonly cover: (covered: CoveredPaths) => Effect.Effect<void>
 }
 
 /**
@@ -165,23 +170,15 @@ interface RecorderEnvironment {
   readonly home: O.Option<string>
 }
 
-/** A variable's value when it is set and not empty; none when it is not, or cannot be read. */
-const variable = (name: string) =>
-  Config.String(name).pipe(
-    Config.option,
-    Effect.map(O.filter(Str.isNonEmpty)),
-    Effect.orElseSucceed(() => O.none<string>())
-  )
-
 /** The environment a run starts in, as far as the recorder reads it. */
 const environment: Effect.Effect<RecorderEnvironment> = Effect.all(
   {
-    recordedBy: variable(recordedByVariable),
-    record: variable(recordVariable),
-    label: variable(labelVariable),
-    ci: variable("CI"),
-    cacheHome: variable("XDG_CACHE_HOME"),
-    home: variable("HOME")
+    recordedBy: setVariable(recordedByVariable),
+    record: setVariable(recordVariable),
+    label: setVariable(labelVariable),
+    ci: setVariable("CI"),
+    cacheHome: setVariable("XDG_CACHE_HOME"),
+    home: setVariable("HOME")
   },
   { concurrency: 1 }
 )
@@ -220,7 +217,7 @@ const outcomeOf = <A, E>(exit: Exit.Exit<A, E>): RunOutcome =>
         Cause.findErrorOption,
         O.match({
           onSome: (error) =>
-            S.is(CheckRunFailed)(error)
+            CheckRunFailed.is(error)
               ? RunOutcome.cases.Failed.make({ code: error.code })
               : RunOutcome.cases.Stopped.make({ message: causeText(cause) }),
           onNone: () =>
@@ -273,7 +270,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
     readonly folder: string
     readonly line: CheckRecordLine
   }): Effect.fn.Return<void, S.SchemaError | PlatformError.PlatformError> {
-    const text = yield* S.encodeEffect(CheckRecordText)(line.line)
+    const text = yield* CheckRecordText.encodeEffect(line.line)
     yield* fs.makeDirectory(line.folder, { recursive: true })
     yield* fs.writeFileString(path.join(line.folder, fileName), `${text}\n`, { flag: "a" })
   })
@@ -305,7 +302,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
     const random = yield* Random.nextIntBetween(0, 2_147_483_647)
     const id = RecordId.make(`${DateTime.toEpochMillis(now).toString(36)}-${random.toString(36)}`)
     const own = yield* Effect.option(table.self)
-    const label = O.flatMap(env.label, (text) => S.decodeOption(RunLabel)(text))
+    const label = O.flatMap(env.label, (text) => RunLabel.decodeOption(text))
     if (O.isSome(env.label) && O.isNone(label))
       yield* Console.error(
         `${labelVariable}=${env.label.value} is not a label (lower-case letters, digits and dashes, at most 64), so the run is recorded without one.`
@@ -329,7 +326,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
       pid: O.match(own, { onNone: () => Process.pid, onSome: (stat) => stat.pid }),
       startTicks: O.map(own, (stat) => stat.startTicks),
       host: input.host,
-      ci: O.contains(env.ci, "true"),
+      ci: onCi(env.ci),
       label,
       subject: start.subject,
       worktree: where.worktree,
@@ -347,6 +344,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
     readonly started: CheckRecordLine.Started
     readonly window: MeterWindow
     readonly notes: Ref.Ref<ReadonlyArray<TurboNote>>
+    readonly covered: Ref.Ref<O.Option<CoveredPaths>>
     readonly exit: Exit.Exit<A, E>
   }): Effect.fn.Return<void, S.SchemaError | PlatformError.PlatformError> {
     const reading = yield* run.window.end
@@ -359,7 +357,8 @@ const recorderAt = Effect.fnUntraced(function* (input: {
       memory: reading.memory,
       host: reading.host,
       besideMost: reading.besideMost,
-      turbo: yield* Ref.get(run.notes)
+      turbo: yield* Ref.get(run.notes),
+      covered: yield* Ref.get(run.covered)
     })
     // Rotation is best effort and apart from the append: when another run ending at once moved the file first, or
     // the folder refuses the move, the Ended line still goes in.
@@ -392,11 +391,23 @@ const recorderAt = Effect.fnUntraced(function* (input: {
     if (O.isNone(begun)) return yield* restore(self)
     const started = begun.value
     const notes = yield* Ref.make<ReadonlyArray<TurboNote>>(A.empty())
+    const covered = yield* Ref.make(O.none<CoveredPaths>())
+    // A run of the whole tree keeps the branch's paths against main, read at its start; a run of a change says its own.
+    if (!started.ci && !ofAChange(started.subject))
+      yield* branchPaths().pipe(
+        Effect.flatMap((paths) => Ref.set(covered, O.some(coveredPathsOf(paths)))),
+        Effect.provideService(Repo, repo),
+        Effect.ignore({ log: "Debug", message: "The branch's paths were not read; the run keeps none" })
+      )
     const scope = yield* Scope.make()
     const window = yield* meter.open.pipe(Scope.provide(scope))
-    const recording: Recording = { id: started.id, note: (note) => Ref.update(notes, A.append(note)) }
+    const recording: Recording = {
+      id: started.id,
+      note: (note) => Ref.update(notes, A.append(note)),
+      cover: (paths) => Ref.set(covered, O.some(paths))
+    }
     const exit = yield* Effect.exit(restore(Effect.provideService(self, CurrentRecording, O.some(recording))))
-    yield* endRun({ folder: folder.value, started, window, notes, exit }).pipe(
+    yield* endRun({ folder: folder.value, started, window, notes, covered, exit }).pipe(
       Effect.catchCause(notRecorded(`The end of run ${started.id}`)),
       Effect.ensuring(Scope.close(scope, Exit.void))
     )
@@ -425,7 +436,7 @@ const recorderAt = Effect.fnUntraced(function* (input: {
       A.flatMap(texts, (text) => Str.split("\n")(text)),
       (line) => Str.isNonEmpty(Str.trim(line))
     )
-    const decoded = A.map(written, (line) => S.decodeOption(CheckRecordText)(line))
+    const decoded = A.map(written, (line) => CheckRecordText.decodeOption(line))
     return { lines: A.getSomes(decoded), unread: A.filter(decoded, O.isNone).length, file, archives: archives.length }
   })
 
@@ -585,3 +596,26 @@ export const recordedWhenGiven: {
     Effect.flatMap(O.match({ onNone: () => self, onSome: (recorder) => recorder.recorded(self, start) }))
   )
 )
+
+/**
+ * Tells the run being recorded in this fiber the paths its change covered, kept as `coveredPathsOf` keeps them; outside
+ * a recorded run it does nothing. Paths only: what a file holds is never read for it.
+ *
+ * **Example** (Telling a run its paths)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { coverRecording } from "./CheckRecorder.service.ts"
+ *
+ * coverRecording(["docs/index.md"]).pipe(Effect.runSync)
+ * // => undefined
+ * ```
+ *
+ * @category combinators
+ */
+export const coverRecording = (changed: ReadonlyArray<string>): Effect.Effect<void> =>
+  CurrentRecording.pipe(
+    Effect.flatMap(
+      O.match({ onNone: () => Effect.void, onSome: (recording) => recording.cover(coveredPathsOf(changed)) })
+    )
+  )

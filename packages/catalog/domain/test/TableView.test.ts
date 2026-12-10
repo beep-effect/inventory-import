@@ -10,8 +10,8 @@ import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { ViewRequest } from "@inventory/catalog-contract/Assistant/View.payload"
 import { CatalogColumn } from "@inventory/catalog-contract/Assistant/values/CatalogColumn.value"
@@ -55,15 +55,20 @@ const check = (changes: ReadonlyArray<ViewChange>) => checkCommand({ changes, co
 
 describe("the command a model may answer", () => {
   it("decodes the shape the model is asked for, and refuses a kind of change it is not", () => {
-    const decode = S.decodeUnknownResult(ViewCommand)
     expect(
-      Result.isSuccess(decode({ changes: [{ kind: "Sort", column: "name", direction: "Desc" }], cannot: "" }))
+      Result.isSuccess(
+        ViewCommand.decodeUnknownResult({ changes: [{ kind: "Sort", column: "name", direction: "Desc" }], cannot: "" })
+      )
     ).toBe(true)
-    expect(Result.isFailure(decode({ changes: [{ kind: "group", column: "unit" }], cannot: "" }))).toBe(true)
-    expect(Result.isFailure(decode({ changes: [{ kind: "Sort", column: "name", direction: "up" }], cannot: "" }))).toBe(
-      true
-    )
-    expect(Result.isFailure(decode({ changes: [], cannot: Str.repeat(301)("x") }))).toBe(true)
+    expect(
+      Result.isFailure(ViewCommand.decodeUnknownResult({ changes: [{ kind: "group", column: "unit" }], cannot: "" }))
+    ).toBe(true)
+    expect(
+      Result.isFailure(
+        ViewCommand.decodeUnknownResult({ changes: [{ kind: "Sort", column: "name", direction: "up" }], cannot: "" })
+      )
+    ).toBe(true)
+    expect(Result.isFailure(ViewCommand.decodeUnknownResult({ changes: [], cannot: Str.repeat(301)("x") }))).toBe(true)
   })
 
   it("refuses a column the table does not have, with a sentence, and changes nothing", () => {
@@ -98,7 +103,7 @@ describe("the command a model may answer", () => {
 
   it("discards an operand supplied to an emptiness filter on Price", () => {
     const filter = FilterChange.make({ column: "price", operator: "isEmpty", values: ["10"] })
-    expect(check([filter])).toEqual(Result.succeed([{ ...filter, values: [] }]))
+    expect(check([filter])).toEqual(Result.succeed([Struct.assign(filter, { values: [] })]))
   })
 
   it("refuses a Price comparison with no operand, even after a valid sort", () => {
@@ -284,7 +289,7 @@ describe("the fixed rules", () => {
 
   it("read every request the README, the box's hint and its suggestions offer on the Items table", () => {
     const withKilogram: ColumnCatalog = A.map(items, (entry) =>
-      entry.id === "unit" ? { ...entry, values: [...entry.values, "Kilogram"] } : entry
+      entry.id === "unit" ? Struct.assign(entry, { values: [...entry.values, "Kilogram"] }) : entry
     )
     const offered = [
       // README, "What to try first"

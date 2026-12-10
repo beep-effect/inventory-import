@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { $I } from "./identity.ts"
 
@@ -161,6 +162,8 @@ export const roundedParts = (input: { readonly parts: SerialParts; readonly date
     minute = 0
     hour += 1
   }
-  if (hour < 24) return SerialParts.make({ ...parts, hour, minute, second, fraction: 0 })
-  return SerialParts.make({ ...partsOf({ serial: parts.days + 1, date1904 }), hour: 0, minute, second, fraction: 0 })
+  if (hour < 24) return SerialParts.make(Struct.assign(parts, { hour, minute, second, fraction: 0 }))
+  return SerialParts.make(
+    Struct.assign(partsOf({ serial: parts.days + 1, date1904 }), { hour: 0, minute, second, fraction: 0 })
+  )
 }

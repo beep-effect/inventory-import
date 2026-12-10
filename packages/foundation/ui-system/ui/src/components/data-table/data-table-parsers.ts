@@ -15,6 +15,8 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { stringify } from "@inventory/ui/Json.rules"
 import { createParser, parseAsNativeArrayOf } from "@inventory/ui/components/data-table/data-table-state"
 import type {
@@ -32,6 +34,8 @@ import {
   getPlainFilterOperator,
   normalizeColumnFilter
 } from "@inventory/ui/components/data-table/data-table-utils"
+
+import { $I } from "../../internal/identity.ts"
 
 const OPERATORS_BY_NAME = HashMap.fromIterable(
   A.flatMap(getKeys(FILTER_OPERATORS), (operator): [string, FilterOperator][] => [
@@ -336,12 +340,23 @@ export function getColumnFiltersKey(filters: ColumnFilterItem[]) {
   )
 }
 
-// Effect Schema instead of upstream's zod: one schema library in the app. Bad JSON and wrong shapes both read as no sort.
-const decodeSortingJson = S.decodeUnknownOption(S.fromJsonString(S.Array(S.Struct({ id: S.String, desc: S.Boolean }))))
+/** A column and its direction in a saved JSON sort. */
+class LegacyColumnSort extends S.Opaque<LegacyColumnSort, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "The sorted column" })),
+    desc: S.Boolean.pipe(S.annotateKey({ description: "Whether rows sort in descending order" }))
+  }).pipe($I.annotate("LegacyColumnSort", { description: "A column and its direction in a saved JSON sort." }))
+) {
+  static readonly Collection = S.Array(LegacyColumnSort).pipe(
+    withStatics((collection) => ({
+      FromJson: S.fromJsonString(collection).pipe(withStatics((schema) => ({ decodeOption: S.decodeOption(schema) })))
+    }))
+  )
+}
 
 function parseSorting(value: string): ColumnSortItem[] | null {
   if (pipe(value, Str.startsWith("["))) {
-    return O.match(decodeSortingJson(value), {
+    return O.match(LegacyColumnSort.Collection.FromJson.decodeOption(value), {
       onNone: () => null,
       onSome: (items) => A.map(items, ({ id, desc }) => ({ id, desc }))
     })

@@ -32,14 +32,16 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import type { RepoShape, ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { out } from "../../Report.schema.ts"
 import { ModuleSpecifierParts, packageNameOf, readModuleSpecifier } from "../../Specifier.schema.ts"
 import { entriesOf, objectOf } from "../../Sync.rules.ts"
@@ -47,7 +49,7 @@ import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { readImports } from "../Laws/internal/importsCode.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
-import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
+import { ExportsOnly, SourcePatch, VendorRecord } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
 import {
   RewriteTarget,
@@ -77,7 +79,20 @@ export const VendorSyncFinding = S.TaggedUnion({
     tests: S.Int.pipe(S.annotateKey({ description: "How many tests were copied" }))
   },
   From: { commit: S.String.pipe(S.annotateKey({ description: "The beep-effect commit the files were copied at" })) }
-}).pipe($I.annotate("VendorSyncFinding", { description: "A package that was vendored, or the commit it came from" }))
+}).pipe(
+  $I.annotate("VendorSyncFinding", { description: "A package that was vendored, or the commit it came from" }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    vendorSyncSentence: schema.match({
+      Vendored: ({ name, sources, tests: copied }) => out(`${name}: ${sources} source files, ${copied} tests`),
+      From: ({ commit }) => out(`from beep-effect ${commit}`)
+    })
+  }))
+)
 
 export type VendorSyncFinding = typeof VendorSyncFinding.Type
 export declare namespace VendorSyncFinding {
@@ -134,16 +149,6 @@ export declare namespace VendorSyncFinding {
    */
   export type Encoded = Vendored.Encoded | From.Encoded
 }
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const vendorSyncSentence: (finding: VendorSyncFinding) => Line = VendorSyncFinding.match({
-  Vendored: ({ name, sources, tests: copied }) => out(`${name}: ${sources} source files, ${copied} tests`),
-  From: ({ commit }) => out(`from beep-effect ${commit}`)
-})
 
 const decoder = new TextDecoder()
 const encoder = new TextEncoder()
@@ -224,8 +229,13 @@ class UpstreamManifest extends S.Opaque<UpstreamManifest, { readonly brand: uniq
       S.withDecodingDefaultKey(Effect.succeed({}))
     )
   }).pipe($I.annotate("UpstreamManifest", { description: "What a vendored package's package.json gives the copy" }))
-) {}
-const fromManifestJson = S.decodeEffect(S.fromJsonString(UpstreamManifest))
+) {
+  static readonly FromJson = S.fromJsonString(UpstreamManifest).pipe(
+    withStatics((codec) => ({
+      decodeEffect: S.decodeEffect(codec)
+    }))
+  )
+}
 
 const importsOf = (text: string): ReadonlyArray<string> =>
   A.map(
@@ -246,7 +256,7 @@ const upstreamManifests = Effect.fnUntraced(function* ({
     packages,
     (pkg) =>
       show(`${pkg.dir}/package.json`).pipe(
-        Effect.flatMap((bytes) => fromManifestJson(decoder.decode(bytes))),
+        Effect.flatMap((bytes) => UpstreamManifest.FromJson.decodeEffect(decoder.decode(bytes))),
         Effect.mapBoth({
           onFailure: (cause) =>
             stop(`${pkg.dir}/package.json at ${commit} could not be read: ${Formatter.format(cause)}`),
@@ -615,7 +625,7 @@ export const vendorSync: {
           A.appendAll(sources, A.filter(kept, Str.startsWith("src/")))
         )
         const dependencies = R.fromEntries(
-          A.sort(A.append(versioned(sourceDependencies), ["effect", "4.2.0"] as const), byLocale)
+          A.sort(A.append(versioned(sourceDependencies), ["effect", "4.2.1"] as const), byLocale)
         )
         const testDependencies = yield* dependenciesOf(pkg, testFiles)
         const testTexts = yield* Effect.forEach(testFiles, (file) => repo.text(repo.join(target, file)), {
@@ -625,8 +635,8 @@ export const vendorSync: {
           A.sort(
             A.flatten<ReadonlyArray<ReadonlyArray<readonly [string, string]>>>([
               versioned(A.filter(testDependencies, (name) => !R.has(dependencies, name))),
-              A.some(testTexts, Str.includes('"@effect/vitest')) ? [["@effect/vitest", "4.2.0"]] : [],
-              A.some(testTexts, Str.includes("@effect/platform-node/")) ? [["@effect/platform-node", "4.2.0"]] : [],
+              A.some(testTexts, Str.includes('"@effect/vitest')) ? [["@effect/vitest", "4.2.1"]] : [],
+              A.some(testTexts, Str.includes("@effect/platform-node/")) ? [["@effect/platform-node", "4.2.1"]] : [],
               [["@types/node", "^22.20.7"]],
               [["vitest", "^5.1.2"]]
             ]),
@@ -852,15 +862,14 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
         Effect.fnUntraced(function* (file): Effect.fn.Return<VendorFile.Encoded, RepoError> {
           const source = yield* show(`${pkg.dir}/${file}`)
           const patches = A.filter(sourcePatches, (patch) => patch.pkg === pkg.name && patch.file === file)
-          const original = decoder.decode(source)
-          const gone = A.findFirst(patches, (patch) => !Str.includes(patch.from)(original))
-          if (O.isSome(gone)) {
+          // The patches apply in order, each to the text the one before it left.
+          const patched = SourcePatch.applyAll(decoder.decode(source), patches)
+          if (Result.isFailure(patched)) {
             return yield* stop(
               `${pkg.name} ${file}: the text a patch replaces is gone upstream; remove or update the patch`
             )
           }
-          // The patches apply in order, each to the text the one before it left.
-          const text = A.reduce(patches, original, (so, patch) => Str.replace(patch.from, patch.to)(so))
+          const text = patched.success
           const body = encoder.encode(text)
           const lead = encoder.encode(header(pkg.dir, file, A.isReadonlyArrayNonEmpty(patches)))
           const whole = new Uint8Array(lead.length + body.length)
@@ -915,13 +924,13 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
           }
           // A test's patches apply to the text its rewrites left, in order, as a source file's do.
           const patches = A.filter(sourcePatches, (patch) => patch.pkg === pkg.name && patch.file === file)
-          const gone = A.findFirst(patches, (patch) => !Str.includes(patch.from)(rewritten.body))
-          if (O.isSome(gone)) {
+          const patched = SourcePatch.applyAll(rewritten.body, patches)
+          if (Result.isFailure(patched)) {
             return yield* stop(
               `${pkg.name} ${file}: the text a patch replaces is gone upstream; remove or update the patch`
             )
           }
-          const body = A.reduce(patches, rewritten.body, (so, patch) => Str.replace(patch.from, patch.to)(so))
+          const body = patched.success
           yield* repo.write(repo.join(target, file), header(pkg.dir, file, A.isReadonlyArrayNonEmpty(patches)) + body)
           const sourceSha256 = yield* repo.sha256(source)
           const sha256 = yield* repo.sha256(encoder.encode(body))

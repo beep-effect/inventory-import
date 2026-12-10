@@ -6,7 +6,8 @@
  * @packageDocumentation
  */
 
-import { useAtom, useAtomValue } from "@effect/atom-react"
+import { useAtom } from "@effect/atom-react"
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -25,7 +26,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/component
 import { Separator } from "@inventory/ui/components/separator"
 import { Slider } from "@inventory/ui/components/slider"
 
-import { boundsDraftOf, facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
+import type { RangeBoxes } from "./BoundsDraft.hook.ts"
+import { useBoundsDraft } from "./BoundsDraft.hook.ts"
+import { facetedRangeOf } from "./DataTableSliderFilter.atoms.ts"
 import {
   boundText,
   boxText,
@@ -35,14 +38,70 @@ import {
   getValidRangeFilterBounds,
   sliderSpan
 } from "./RangeFilter.rules.ts"
-import { timerOf } from "./Timer.atoms.ts"
-import { BoundsDraft, RangeBoxText } from "./values/BoundsDraft.value.ts"
+import { RangeBoxText } from "./values/BoundsDraft.value.ts"
 import { KeptBounds } from "./values/KeptBounds.value.ts"
-
-const INVALID_RING_DELAY_MS = 500
 
 // The slider's two ends, as it hands them over.
 const readSliderEnds = S.decodeUnknownOption(S.Tuple([S.Finite, S.Finite]))
+
+// A box is marked unreadable once the delay has passed, and only while it holds typed text.
+const invalidMark: {
+  (box: RangeBoxText): (showInvalid: boolean) => true | undefined
+  (showInvalid: boolean, box: RangeBoxText): true | undefined
+} = dual(
+  2,
+  (showInvalid: boolean, box: RangeBoxText): true | undefined =>
+    (showInvalid && RangeBoxText.guards.Typed(box)) || undefined
+)
+
+// Whether no typed end is a number the column does not hold; an end left empty is readable.
+const readableEnds =
+  (readable: (value: number) => boolean) =>
+  (ends: readonly [O.Option<number>, O.Option<number>]): boolean =>
+    !A.some(
+      ends,
+      O.exists((bound) => !readable(bound))
+    )
+
+interface RangeBoxProps {
+  readonly id: string
+  readonly label: string
+  readonly min: number
+  readonly max: number
+  readonly placeholder: number
+  readonly invalid: true | undefined
+  readonly value: string
+  readonly onChange: (text: string) => void
+  readonly onEnter: () => void
+}
+
+// One end's box, its label read to a screen reader only; Enter commits what the boxes hold.
+const RangeBox = (props: RangeBoxProps) => (
+  <>
+    <Label htmlFor={props.id} className="sr-only">
+      {props.label}
+    </Label>
+    <InputGroup className="w-24">
+      <InputGroupInput
+        id={props.id}
+        type="number"
+        aria-valuemin={props.min}
+        aria-valuemax={props.max}
+        aria-invalid={props.invalid}
+        inputMode="numeric"
+        pattern="[0-9]*"
+        placeholder={props.placeholder.toString()}
+        min={props.min}
+        max={props.max}
+        value={props.value}
+        onChange={(event) => props.onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") props.onEnter()
+        }}
+      />
+    </InputGroup>
+  </>
+)
 
 /**
  * What {@link DataTableSliderFilter} takes.
@@ -103,27 +162,7 @@ export const DataTableSliderFilter = ({
   const heldText = (index: 0 | 1): string =>
     O.match(value, { onNone: () => String(index === 0 ? min : max), onSome: (range) => String(range[index]) })
   // The boxes' drafts and the ring's delay are atoms of this filter's own; the delay is cleared when it leaves.
-  const [draft, setDraft] = useAtom(boundsDraftOf(id))
-  const invalidTimer = useAtomValue(timerOf(id))
-  const setBoxes: {
-    (end: RangeBoxText): (start: RangeBoxText) => void
-    (start: RangeBoxText, end: RangeBoxText): void
-  } = dual(2, (start: RangeBoxText, end: RangeBoxText): void =>
-    setDraft((previous) => BoundsDraft.make({ start, end, showInvalid: previous.showInvalid }))
-  )
-  const setShowInvalid = (next: boolean) =>
-    setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
-  const settled = RangeBoxText.cases.Settled.make({})
-
-  function onInvalidChange(isInvalid: boolean) {
-    invalidTimer.cancel()
-    if (!isInvalid) {
-      setShowInvalid(false)
-      return
-    }
-    if (draft.showInvalid) return
-    invalidTimer.start(() => setShowInvalid(true), INVALID_RING_DELAY_MS)
-  }
+  const { draft, typing, typeInto, settle, onInvalidChange } = useBoundsDraft(id)
 
   function formatValue(amount: number) {
     return boundText(amount, locale)
@@ -133,37 +172,29 @@ export const DataTableSliderFilter = ({
     onChange(chosenRange(ends, [min, max]))
   }
 
-  const getInputValues: {
-    (end: RangeBoxText): (start: RangeBoxText) => [string, string]
-    (start: RangeBoxText, end: RangeBoxText): [string, string]
-  } = dual(2, (start: RangeBoxText, end: RangeBoxText): [string, string] => [
-    boxText(start, heldText(0)),
-    boxText(end, heldText(1))
-  ])
+  const inputValuesOf = (boxes: RangeBoxes): [string, string] => [
+    boxText(boxes.start, heldText(0)),
+    boxText(boxes.end, heldText(1))
+  ]
 
   const onDraftChange: {
     (text: string): (index: 0 | 1) => void
     (index: 0 | 1, text: string): void
   } = dual(2, (index: 0 | 1, text: string): void => {
-    const typed = RangeBoxText.cases.Typed.make({ text })
-    const [start, end] = index === 0 ? [typed, draft.end] : [draft.start, typed]
-    setBoxes(start, end)
-
     // An addition to today's: a number that is not one of the column's values is unreadable too.
     const nextBounds = O.filter(
-      getValidRangeFilterBounds(getInputValues(start, end), { bounds: [min, max] }),
-      ([from, to]) => !O.exists(from, (bound) => !readable(bound)) && !O.exists(to, (bound) => !readable(bound))
+      getValidRangeFilterBounds(inputValuesOf(typeInto({ index, text })), { bounds: [min, max] }),
+      readableEnds(readable)
     )
     O.match(nextBounds, { onNone: () => undefined, onSome: setRangeFilter })
     onInvalidChange(O.isNone(nextBounds))
   })
 
   function onDraftCommit() {
-    if (RangeBoxText.guards.Settled(draft.start) && RangeBoxText.guards.Settled(draft.end)) return
+    if (!typing) return
 
-    setRangeFilter(getRangeFilterBounds(getInputValues(draft.start, draft.end), { bounds: [min, max] }))
-    setBoxes(settled, settled)
-    onInvalidChange(false)
+    setRangeFilter(getRangeFilterBounds(inputValuesOf(draft), { bounds: [min, max] }))
+    settle()
   }
 
   function onInputsBlur(event: React.FocusEvent<HTMLDivElement>) {
@@ -171,16 +202,11 @@ export const DataTableSliderFilter = ({
     onDraftCommit()
   }
 
-  function onInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") onDraftCommit()
-  }
-
   function onSliderValueChange(next: ReadonlyArray<number>) {
     O.match(readSliderEnds(next), {
       onNone: () => undefined,
       onSome: ([start, end]) => {
-        setBoxes(settled, settled)
-        onInvalidChange(false)
+        settle()
         setRangeFilter([O.some(start), O.some(end)])
       }
     })
@@ -188,8 +214,7 @@ export const DataTableSliderFilter = ({
 
   function onReset(event: React.MouseEvent) {
     event.stopPropagation()
-    setBoxes(settled, settled)
-    onInvalidChange(false)
+    settle()
     onChange(O.none())
   }
 
@@ -197,17 +222,18 @@ export const DataTableSliderFilter = ({
     <Popover onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <Button variant="outline" className="max-w-full shrink" disabled={hasNoValues && O.isNone(value)}>
-          {O.isSome(value) ? (
-            <span
-              aria-hidden="true"
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              onClick={onReset}
-            >
-              <XCircle />
-            </span>
-          ) : (
-            <PlusCircle />
-          )}
+          {O.match(value, {
+            onNone: () => <PlusCircle />,
+            onSome: () => (
+              <span
+                aria-hidden="true"
+                className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+                onClick={onReset}
+              >
+                <XCircle />
+              </span>
+            )
+          })}
           <bdi className="truncate">{title}</bdi>
           {O.match(value, {
             onNone: () => null,
@@ -236,46 +262,28 @@ export const DataTableSliderFilter = ({
             {O.match(unit, { onNone: () => "", onSome: (said) => ` (${said})` })}
           </p>
           <div className="flex items-center gap-4" onBlur={onInputsBlur}>
-            <Label htmlFor={`${id}-from`} className="sr-only">
-              From
-            </Label>
-            <InputGroup className="w-24">
-              <InputGroupInput
-                id={`${id}-from`}
-                type="number"
-                aria-valuemin={min}
-                aria-valuemax={max}
-                aria-invalid={(draft.showInvalid && RangeBoxText.guards.Typed(draft.start)) || undefined}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                placeholder={min.toString()}
-                min={min}
-                max={max}
-                value={boxText(draft.start, heldText(0))}
-                onChange={(event) => onDraftChange(0, event.target.value)}
-                onKeyDown={onInputKeyDown}
-              />
-            </InputGroup>
-            <Label htmlFor={`${id}-to`} className="sr-only">
-              to
-            </Label>
-            <InputGroup className="w-24">
-              <InputGroupInput
-                id={`${id}-to`}
-                type="number"
-                aria-valuemin={min}
-                aria-valuemax={max}
-                aria-invalid={(draft.showInvalid && RangeBoxText.guards.Typed(draft.end)) || undefined}
-                inputMode="numeric"
-                pattern="[0-9]*"
-                placeholder={max.toString()}
-                min={min}
-                max={max}
-                value={boxText(draft.end, heldText(1))}
-                onChange={(event) => onDraftChange(1, event.target.value)}
-                onKeyDown={onInputKeyDown}
-              />
-            </InputGroup>
+            <RangeBox
+              id={`${id}-from`}
+              label="From"
+              min={min}
+              max={max}
+              placeholder={min}
+              invalid={invalidMark(draft.showInvalid, draft.start)}
+              value={boxText(draft.start, heldText(0))}
+              onChange={(text) => onDraftChange(0, text)}
+              onEnter={onDraftCommit}
+            />
+            <RangeBox
+              id={`${id}-to`}
+              label="to"
+              min={min}
+              max={max}
+              placeholder={max}
+              invalid={invalidMark(draft.showInvalid, draft.end)}
+              value={boxText(draft.end, heldText(1))}
+              onChange={(text) => onDraftChange(1, text)}
+              onEnter={onDraftCommit}
+            />
           </div>
           <Label htmlFor={`${id}-slider`} className="sr-only">
             {title} slider

@@ -25,6 +25,8 @@ import * as Str from "effect/String"
 import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RecordJournalError } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
 import { RecordList, Target } from "./Target.schema.ts"
@@ -49,7 +51,11 @@ export class CleanupReport extends S.Opaque<CleanupReport, { readonly brand: uni
     ),
     pending: S.Array(RecordList.entry.cases.Pending).pipe(S.annotateKey({ description: "Outstanding write intents" }))
   }).pipe($I.annotate("CleanupReport", { description: "What one cleanup removed, retained and left pending" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CleanupReport).pipe(
+    withStatics((codec) => ({ encodeEffect: S.encodeEffect(codec) }))
+  )
+}
 
 export declare namespace CleanupReport {
   /**
@@ -84,7 +90,11 @@ export class CleanupRequest extends S.Opaque<CleanupRequest, { readonly brand: u
   S.Struct({
     policy: S.NonEmptyString.pipe(S.annotateKey({ description: "Digest of the encoded target policy" }))
   }).pipe($I.annotate("CleanupRequest", { description: "A cleanup request for one exact policy" }))
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(CleanupRequest).pipe(
+    withStatics((codec) => ({ decodeOption: S.decodeOption(codec), encodeEffect: S.encodeEffect(codec) }))
+  )
+}
 
 export declare namespace CleanupRequest {
   /**
@@ -111,7 +121,14 @@ export const CleanupReply = S.TaggedUnion({
   BadRequest: {},
   Busy: {},
   Failed: {}
-}).pipe($I.annotate("CleanupReply", { description: "The owner's answer to one cleanup request" }))
+}).pipe(
+  $I.annotate("CleanupReply", { description: "The owner's answer to one cleanup request" }),
+  withStatics((reply) => ({
+    FromJson: S.fromJsonString(reply).pipe(
+      withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec), encodeEffect: S.encodeEffect(codec) }))
+    )
+  }))
+)
 
 export type CleanupReply = typeof CleanupReply.Type
 
@@ -128,8 +145,6 @@ export declare namespace CleanupReply {
     | { readonly _tag: "Failed" }
 }
 
-const requestJson = S.fromJsonString(CleanupRequest)
-const replyJson = S.fromJsonString(CleanupReply)
 const digest = (text: string) => bytesToHex(sha256(utf8ToBytes(text)))
 const requestLimit = 4096
 // Below the shortest platform limit for a Unix socket address.
@@ -171,9 +186,7 @@ const endpoint = Effect.fn("Map.cleanupEndpoint")(function* (
 ): Effect.fn.Return<Endpoint, string | RecordJournalError, FileSystem.FileSystem | Path.Path> {
   const journal = yield* RecordJournal.location(target)
   const paths = yield* Path.Path
-  const policy = yield* S.encodeEffect(S.fromJsonString(Target))(target).pipe(
-    Effect.mapError(() => "Invalid cleanup target")
-  )
+  const policy = yield* Target.FromJson.encodeEffect(target).pipe(Effect.mapError(() => "Invalid cleanup target"))
   const name = "cleanup-" + Str.slice(0, 24)(digest(journal)) + ".sock"
   const directory = yield* socketDirectory(name)
   return { socketPath: paths.join(directory, name), policy: digest(policy) }
@@ -260,7 +273,7 @@ export const serveCleanup = Effect.fn("Map.serveCleanup")(function* <E, R>(input
   const address = yield* endpoint(target)
   yield* clearStaleSocket(address.socketPath)
   const encodeReply = (reply: CleanupReply) =>
-    S.encodeEffect(replyJson)(reply).pipe(
+    CleanupReply.FromJson.encodeEffect(reply).pipe(
       Effect.mapBoth({ onSuccess: (line) => line + "\n", onFailure: () => "Could not encode the cleanup reply" })
     )
   const badRequest = yield* encodeReply(CleanupReply.cases.BadRequest.make({}))
@@ -285,7 +298,7 @@ export const serveCleanup = Effect.fn("Map.serveCleanup")(function* <E, R>(input
         return
       }
       socket.off("data", onData)
-      const request = S.decodeOption(requestJson)(Str.slice(0, end.value)(buffered))
+      const request = CleanupRequest.FromJson.decodeOption(Str.slice(0, end.value)(buffered))
       // A trailing body after the request line is refused, as is any other policy.
       if (O.isNone(request) || request.value.policy !== address.policy || end.value + 1 !== Str.length(buffered)) {
         socket.end(badRequest)
@@ -329,7 +342,7 @@ export const requestCleanup = Effect.fn("Map.requestCleanup")(function* (
   target: Target
 ): Effect.fn.Return<CleanupReport, string | RecordJournalError, FileSystem.FileSystem | Path.Path> {
   const address = yield* endpoint(target)
-  const line = yield* S.encodeEffect(requestJson)(CleanupRequest.make({ policy: address.policy })).pipe(
+  const line = yield* CleanupRequest.FromJson.encodeEffect(CleanupRequest.make({ policy: address.policy })).pipe(
     Effect.mapError(() => "Invalid cleanup request")
   )
   const body = yield* Effect.callback<string, string>((resume) => {
@@ -345,7 +358,9 @@ export const requestCleanup = Effect.fn("Map.requestCleanup")(function* (
     // Interruption closes the connection, as aborting the request did.
     return Effect.sync(() => socket.destroy())
   })
-  const reply = yield* S.decodeEffect(replyJson)(body).pipe(Effect.mapError(() => "The cleanup report was invalid"))
+  const reply = yield* CleanupReply.FromJson.decodeEffect(body).pipe(
+    Effect.mapError(() => "The cleanup report was invalid")
+  )
   if (!CleanupReply.guards.Done(reply)) return yield* Effect.fail(unconfirmed)
   if (reply.report.target !== target.id) return yield* Effect.fail("The cleanup report belongs to another target")
   return reply.report

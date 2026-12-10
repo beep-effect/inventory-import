@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Atom from "effect/reactivity/Atom"
 
@@ -69,6 +70,35 @@ const writeOwned: {
   ).toString()
   navigate(Str.isEmpty(text) ? path : `${path}?${text}`, { replace: true })
 })
+
+/**
+ * Where a checked table keeps its query and view, as its definition says; a table its check refused keeps them in its
+ * own atoms, kept while nothing reads them.
+ *
+ * **Example** (A refused table keeps its query and view beside the page)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+ * import { keepOf } from "@inventory/data-table/TableKeep.atoms"
+ *
+ * const registry = AtomRegistry.make()
+ * registry.get(keepOf(Result.fail("refused")))._tag // => "Local"
+ * ```
+ *
+ * @category constructors
+ */
+export const keepOf = <E>(
+  table: Result.Result<{ readonly definition: { readonly keep: TableKeep } }, E>
+): Atom.Writable<TableKeep> =>
+  table.pipe(
+    Result.match({
+      onFailure: () => TableKeep.cases.Local.make({}),
+      onSuccess: ({ definition }) => definition.keep
+    }),
+    Atom.make<TableKeep>,
+    Atom.keepAlive
+  )
 
 /**
  * The atoms of one table's query: `query`, kept where `keep` says, and `refused`, what the address held that could

@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, expectTypeOf, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -30,7 +31,7 @@ const generatesOnlyValid: {
     name,
     [Arbitrary.schema(schema)],
     ([value]) => {
-      expect(S.is(schema)(value)).toBe(true)
+      assertTrue(S.is(schema)(value))
     },
     runs
   )
@@ -50,7 +51,7 @@ describe("stored note fixtures", () => {
   it.effect(
     "rejects a stored note with an empty body",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Note> {
-      const error = yield* S.decodeEffect(Note)({ id: "empty", body: "", tag: "none" }).pipe(Effect.flip)
+      const error = yield* Note.decodeEffect({ id: "empty", body: "", tag: "none" }).pipe(Effect.flip)
       expect(error.message).toContain("body")
     })
   )
@@ -58,9 +59,9 @@ describe("stored note fixtures", () => {
   it.effect(
     "rejects an empty note identifier and encodes a valid identifier as its original text",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      expect(S.is(NoteId)("")).toBe(false)
-      const id = yield* S.decodeEffect(NoteId)("fixture-id")
-      const encoded = yield* S.encodeEffect(NoteId)(id)
+      expect(NoteId.is("")).toBe(false)
+      const id = yield* NoteId.decodeEffect("fixture-id")
+      const encoded = yield* NoteId.encodeEffect(id)
       expect(encoded).toBe("fixture-id")
     })
   )

@@ -41,7 +41,7 @@ const append: {
   (character: string): (word: O.Option<string>) => O.Option<string>
   (word: O.Option<string>, character: string): O.Option<string>
 } = dual(2, (word: O.Option<string>, character: string): O.Option<string> =>
-  O.some(`${O.match(word, { onNone: () => "", onSome: (text) => text })}${character}`)
+  O.some(`${O.getOrElse(word, () => "")}${character}`)
 )
 
 const endWord = (state: Lexing): Lexing =>
@@ -59,23 +59,42 @@ const endCommand = (state: Lexing): Lexing => {
 
 const separators = ";&|\n()"
 
-/** One character more of the command. */
-const step: {
-  (character: string): (state: Lexing) => Lexing
-  (state: Lexing, character: string): Lexing
-} = dual(2, (state: Lexing, character: string): Lexing => {
-  if (state.escaped) return { ...state, word: append(state.word, character), escaped: false }
-  if (O.isSome(state.quote)) {
-    if (character === state.quote.value) return { ...state, quote: O.none() }
-    if (character === "\\" && state.quote.value === '"') return { ...state, escaped: true }
-    return { ...state, word: append(state.word, character) }
-  }
+/** A character read: the state and the character. */
+interface Read {
+  readonly state: Lexing
+  readonly character: string
+}
+
+/** The character taken into the word as it is. */
+const taken = ({ character, state }: Read): Lexing => ({ ...state, word: append(state.word, character) })
+
+/** One character inside quotes: the closing quote ends them, a backslash in double quotes escapes. */
+const stepQuoted = ({ character, quote, state }: Read & { readonly quote: "'" | '"' }): Lexing => {
+  if (character === quote) return { ...state, quote: O.none() }
+  if (character === "\\" && quote === '"') return { ...state, escaped: true }
+  return taken({ state, character })
+}
+
+/** One character outside quotes: an escape, an opening quote, a separator, a blank or a word's character. */
+const stepBare = ({ character, state }: Read): Lexing => {
   if (character === "\\") return { ...state, escaped: true }
   if (character === "'" || character === '"')
     return { ...state, quote: O.some(character), word: append(state.word, "") }
   if (Str.includes(character)(separators)) return endCommand(state)
   if (character === " " || character === "\t") return endWord(state)
-  return { ...state, word: append(state.word, character) }
+  return taken({ state, character })
+}
+
+/** One character more of the command. */
+const step: {
+  (character: string): (state: Lexing) => Lexing
+  (state: Lexing, character: string): Lexing
+} = dual(2, (state: Lexing, character: string): Lexing => {
+  if (state.escaped) return { ...taken({ state, character }), escaped: false }
+  return O.match(state.quote, {
+    onNone: () => stepBare({ state, character }),
+    onSome: (quote) => stepQuoted({ state, character, quote })
+  })
 })
 
 /**
@@ -124,17 +143,17 @@ const flagValue: {
 )
 
 /** Whether the words carry a body: `--body`, `--body-file`, `-b`, `-F`, in any of their forms. */
-const hasBody = (words: Words): boolean =>
-  A.some(
-    words,
-    (word) =>
-      word === "--body" ||
-      word === "--body-file" ||
-      Str.startsWith("--body=")(word) ||
-      Str.startsWith("--body-file=")(word) ||
-      (Str.startsWith("-b")(word) && !Str.startsWith("--")(word)) ||
-      (Str.startsWith("-F")(word) && !Str.startsWith("--")(word))
-  )
+const bodyFlags = ["--body", "--body-file"]
+
+/** Whether a word is a short flag starting `-b` or `-F`, its value joined or not. */
+const isShortBodyFlag = (word: string): boolean =>
+  (Str.startsWith("-b")(word) || Str.startsWith("-F")(word)) && !Str.startsWith("--")(word)
+
+/** Whether a word is a body flag, long or short, with or without its value joined. */
+const isBodyFlag = (word: string): boolean =>
+  A.some(bodyFlags, (flag) => word === flag || Str.startsWith(`${flag}=`)(word)) || isShortBodyFlag(word)
+
+const hasBody = (words: Words): boolean => A.some(words, isBodyFlag)
 
 /** A word for the shell, in single quotes when it needs them. */
 const quoted = (word: string): string =>
@@ -143,13 +162,24 @@ const quoted = (word: string): string =>
 const why =
   "Refused: a pull request's body is written with the repository's command, which ends it with the provenance footer naming the session that owns it (CLAUDE.md, \"Finished work becomes a pull request\")."
 
-/** The refusal of `gh pr create …`, with the line that does the same through `pr open`. */
-const createRefusal = (args: Words): string => {
-  const title = O.match(flagValue(args, "--title", "-t"), { onNone: () => "'<title>'", onSome: quoted })
-  const bodyFile = O.match(flagValue(args, "--body-file", "-F"), {
+/** The body file the command names, quoted for a shell: a placeholder when it names none or reads standard input. */
+const bodyFileOf = (args: Words): string =>
+  O.match(flagValue(args, "--body-file", "-F"), {
     onNone: () => "<file.md>",
     onSome: (file) => (file === "-" ? "<file.md>" : quoted(file))
   })
+
+/** The pull request number the command names: a placeholder when it names none. */
+const targetOf = (args: Words): string =>
+  O.getOrElse(
+    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
+    () => "<number>"
+  )
+
+/** The refusal of `gh pr create …`, with the line that does the same through `pr open`. */
+const createRefusal = (args: Words): string => {
+  const title = O.match(flagValue(args, "--title", "-t"), { onNone: () => "'<title>'", onSome: quoted })
+  const bodyFile = bodyFileOf(args)
   const base = O.match(flagValue(args, "--base", "-B"), {
     onNone: () => "",
     onSome: (name) => ` --base ${quoted(name)}`
@@ -163,14 +193,8 @@ const createRefusal = (args: Words): string => {
 
 /** The refusal of `gh pr edit … --body…`, with the line that does the same through `pr body`. */
 const editRefusal = (args: Words): string => {
-  const target = O.match(
-    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
-    { onNone: () => "<number>", onSome: (number) => number }
-  )
-  const bodyFile = O.match(flagValue(args, "--body-file", "-F"), {
-    onNone: () => "<file.md>",
-    onSome: (file) => (file === "-" ? "<file.md>" : quoted(file))
-  })
+  const target = targetOf(args)
+  const bodyFile = bodyFileOf(args)
   return `${why}\nWrite instead:\n  bun run beep pr body ${target} --body-file ${bodyFile}\nA title or a label is still changed with gh pr edit, without a body flag.`
 }
 
@@ -179,10 +203,7 @@ const editRefusal = (args: Words): string => {
  * through the gate instead.
  */
 const mergeRefusal = (args: Words): string => {
-  const target = O.match(
-    A.findFirst(args, (word) => O.isSome(Str.match(/^\d+$/)(word))),
-    { onNone: () => "<number>", onSome: (number) => number }
-  )
+  const target = targetOf(args)
   const auto = A.contains(args, "--auto")
     ? "\n--auto is gone for gated merges: it merges later, on a main nobody checked. --wait waits for the run instead."
     : ""

@@ -26,12 +26,13 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
-import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { unreadSentence } from "./internal/budget.ts"
+import { Unread } from "./internal/budget.ts"
 import { isTest } from "./internal/idiomsCode.ts"
 import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
@@ -44,13 +45,14 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
+import type { LedgerLawEncoded } from "./internal/listed.ts"
 import {
+  answeredFindings,
   codeFiles,
   ledgerFindingLines,
-  ledgerLawCases,
+  ledgerLawFindingCases,
   listedPlaces,
-  standingFindingFields,
-  unreadFindingCase
+  placeAtCase
 } from "./internal/listed.ts"
 import { isVendoredUi } from "./internal/uiPackages.ts"
 import type { UnionsRead } from "./internal/unionsCode.ts"
@@ -71,7 +73,7 @@ const standard = "docs/standards/schema-first.md"
  *
  * @category constants
  */
-export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/"]
+export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/", "scratchpad/"]
 
 /**
  * No union told apart by hand or left open, or a refusal and each place
@@ -85,17 +87,38 @@ export const unionsRead: ReadonlyArray<string> = ["apps/", "packages/"]
  */
 export const UnionsFinding = S.TaggedUnion({
   Clean: listedPlaces,
-  ...ledgerLawCases,
   At: {
-    place: S.String.pipe(S.annotateKey({ description: "The file and line, as file:line" })),
+    ...placeAtCase(),
     form: UnionsForm.pipe(S.annotateKey({ description: "Which form the place has" }))
   },
-  Standing: standingFindingFields(),
-  Unread: unreadFindingCase()
+  ...ledgerLawFindingCases()
 }).pipe(
   $I.annotate("UnionsFinding", {
     description: "No union told apart by hand or left open, or a refusal and each place"
-  })
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category rendering
+     */
+    unionsSentence: schema.match({
+      // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
+      Clean: ({ listed }) =>
+        out(
+          listed === 0
+            ? `unions:check OK  no union is told apart by hand or left open (${notRead})`
+            : `unions:check OK  no new union told apart by hand or left open: ${unionsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
+        ),
+      Broken: () =>
+        err(
+          `unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`
+        ),
+      Unheld: () => err(`unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
+      At: ({ place, form }) => err(`${place}  ${instead(form)}`),
+      ...ledgerFindingLines
+    })
+  }))
 )
 
 export type UnionsFinding = typeof UnionsFinding.Type
@@ -107,14 +130,9 @@ export declare namespace UnionsFinding {
    * @category models
    */
   export type Encoded =
+    | LedgerLawEncoded
     | { readonly _tag: "Clean"; readonly listed: number }
-    | { readonly _tag: "Broken" }
-    | { readonly _tag: "Unheld" }
-    | { readonly _tag: "Unlisted"; readonly why: string }
     | { readonly _tag: "At"; readonly place: string; readonly form: UnionsForm.Encoded }
-    | { readonly _tag: "Standing"; readonly file: string; readonly standing: Standing.Encoded; readonly words: string }
-    | { readonly _tag: "Ledger"; readonly said: string }
-    | { readonly _tag: "Unread"; readonly place: string; readonly why: string }
 }
 
 /** What each form of place is, and what to write instead. */
@@ -127,48 +145,6 @@ const instead: (form: UnionsForm) => string = UnionsForm.match({
 
 /** What the law reads, and what it leaves, as the output names them each time. */
 const notRead = `${A.join(unionsRead, " and ")} are read but tests, the vendored ui components and hooks and the kit's hashed files; the files in ${unionsLedger} are listed`
-
-/**
- * The line each finding prints.
- *
- * @category formatting
- */
-export const unionsSentence: (finding: UnionsFinding) => Line = UnionsFinding.match({
-  // While the ledger lists a file, its places are still there: the sentence says how many files hold them.
-  Clean: ({ listed }) =>
-    out(
-      listed === 0
-        ? `unions:check OK  no union is told apart by hand or left open (${notRead})`
-        : `unions:check OK  no new union told apart by hand or left open: ${unionsLedger} still lists ${listed === 1 ? "1 file that holds one" : `${listed} files that hold one`}, each at its number (${notRead})`
-    ),
-  Broken: () =>
-    err(
-      `unions:check FAIL  a union is told apart by hand or left open. Write what each line says instead (${notRead}):`
-    ),
-  Unheld: () => err(`unions:check FAIL  its ledger, or what it reads, does not hold (${notRead}):`),
-  Unlisted: ({ why }) => err(`git could not list the files, so none was checked: ${why}`),
-  At: ({ place, form }) => err(`${place}  ${instead(form)}`),
-  ...ledgerFindingLines
-})
-
-/** A refusal and its problems, or a clean answer, with how many files the ledger lists, when there are none. */
-const answered = (input: {
-  readonly problems: ReadonlyArray<UnionsFinding>
-  readonly listed: number
-}): ReadonlyArray<UnionsFinding> =>
-  A.isReadonlyArrayNonEmpty(input.problems)
-    ? A.prepend(
-        input.problems,
-        A.some(
-          input.problems,
-          (problem) =>
-            UnionsFinding.guards.At(problem) ||
-            (UnionsFinding.guards.Standing(problem) && Standing.guards.Grew(problem.standing))
-        )
-          ? UnionsFinding.cases.Broken.make({})
-          : UnionsFinding.cases.Unheld.make({})
-      )
-    : A.of(UnionsFinding.cases.Clean.make({ listed: input.listed }))
 
 /** What one file's places say against the ledger: its places when it is not listed, else how its number moved. */
 const againstLedger =
@@ -213,7 +189,7 @@ const placesIn = (input: {
       ),
     onSome: ({ line, unread }) =>
       A.of<UnionsFinding>(
-        UnionsFinding.cases.Unread.make({ place: `${input.file}:${line}`, why: unreadSentence(unread) })
+        UnionsFinding.cases.Unread.make({ place: `${input.file}:${line}`, why: Unread.unreadSentence(unread) })
       )
   })
 
@@ -260,13 +236,16 @@ export const unions = Effect.fn("Unions.unions")(function* (): Effect.fn.Return<
     A.some(places, UnionsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
   )
   const against = yield* ledgerAgainst({ path: unionsLedger, now: ledger.success, files: read })
-  return answered({
-    problems: A.appendAll(
-      A.map(against, (said) => UnionsFinding.cases.Ledger.make({ said })),
-      held
-    ),
-    listed: A.length(ledgerFiles(ledger.success))
-  })
+  return answeredFindings(
+    {
+      problems: A.appendAll(
+        A.map(against, (said) => UnionsFinding.cases.Ledger.make({ said })),
+        held
+      ),
+      clean: UnionsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    UnionsFinding
+  )
 })
 
 /**
@@ -316,5 +295,11 @@ export const unionsFiles = Effect.fn("Unions.files")(function* (
     const places = placesIn({ file, read: one, declared })
     return A.some(places, UnionsFinding.guards.Unread) ? places : againstLedger(ledger.success)({ file, found: places })
   })
-  return answered({ problems: A.filter(held, isNewBreak), listed: A.length(ledgerFiles(ledger.success)) })
+  return answeredFindings(
+    {
+      problems: A.filter(held, isNewBreak),
+      clean: UnionsFinding.cases.Clean.make({ listed: A.length(ledgerFiles(ledger.success)) })
+    },
+    UnionsFinding
+  )
 })

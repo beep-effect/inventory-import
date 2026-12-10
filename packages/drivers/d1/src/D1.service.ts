@@ -28,6 +28,7 @@ import * as Span from "@beep/observability/Span"
 
 import { D1BatchMismatch, D1CheckRefused, D1Error } from "./D1.errors.ts"
 import { $I } from "./internal/identity.ts"
+import { pendingStatement } from "./internal/pending.ts"
 
 /**
  * No rows: what a write without RETURNING answers
@@ -110,7 +111,7 @@ const runBatch = Effect.fn("D1.batch")(function* <E, R>({
   const built = yield* Effect.forEach(
     queries,
     (query, index) =>
-      query.pipe(Effect.mapError((error) => (S.is(D1Error)(error) ? D1Error.atStatement(index)(error) : error))),
+      query.pipe(Effect.mapError((error) => (D1Error.is(error) ? D1Error.atStatement(index)(error) : error))),
     { concurrency: 1 }
   )
   const results = yield* client
@@ -209,16 +210,10 @@ export class D1 extends Context.Service<D1, D1Shape>()($I.id("D1")) {
     readonly Result: Res
     readonly execute: (request: Req["Encoded"]) => Statement.Statement<unknown>
   }) =>
-    Effect.fnUntraced(function* (
-      request: Req["Type"]
-    ): Effect.fn.Return<D1Query<Res["Type"]>, D1Error, Req["EncodingServices"] | Res["DecodingServices"]> {
-      const encoded = yield* S.encodeEffect(options.Request)(request).pipe(Effect.mapError(D1Error.during("Encode", 0)))
-      const services = yield* Effect.context<Res["DecodingServices"]>()
-      const decode = S.decodeUnknownEffect(options.Result)
-      return {
-        statement: options.execute(encoded),
-        decode: (rows: ReadonlyArray<unknown>) => decode(rows).pipe(Effect.provideContext(services))
-      }
+    pendingStatement({
+      Request: options.Request,
+      Result: options.Result,
+      prepare: (encoded) => Effect.sync(() => options.execute(encoded))
     })
 
   /** `D1` over an already provided `D1Client`. */

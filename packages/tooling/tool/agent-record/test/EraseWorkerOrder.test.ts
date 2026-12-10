@@ -17,10 +17,10 @@ import * as Str from "effect/String"
 import { Miniflare, convertV4MiniflareOptions } from "miniflare"
 
 import type { EraseBatch } from "@beep/agent-record-model/EraseApi"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { workerScript } from "./support/Worker.fixture.ts"
 
-const json = S.encodeEffect(S.fromJsonString(S.Unknown))
 const digest = Str.repeat(64)("a")
 const retiring = "00000000-0000-4000-8000-000000000001"
 const published = "00000000-0000-4000-8000-000000000002"
@@ -111,7 +111,7 @@ it.effect(
       reason: "fixture cleanup",
       edits: [{ key: "evidence/example/one/2031-01-01T12-00-00-000Z-000001/receipts.json", before: digest }]
     }
-    const journal = yield* json(request)
+    const journal = yield* UnknownValue.FromJson.encodeEffect(request)
     yield* put({ key: "erase/current", text: journal, uploaded: began })
     yield* put({ key: `erase/tombstones/${digest}`, text: "present", uploaded: began })
     const olderPart = `witness/${retiring}/older`

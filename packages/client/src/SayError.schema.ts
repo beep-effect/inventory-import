@@ -8,6 +8,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "./internal/identity.ts"
 
@@ -48,7 +49,10 @@ export declare namespace HttpStatusKind {
 export const TooManyStatus = S.Literal(429).pipe(
   $I.annotate("TooManyStatus", {
     description: "The status of an answer that says too many requests."
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type TooManyStatus = typeof TooManyStatus.Type
 export declare namespace TooManyStatus {
@@ -72,7 +76,10 @@ export declare namespace TooManyStatus {
 export const ServerStatus = S.Int.check(S.isGreaterThanOrEqualTo(500)).pipe(
   $I.annotate("ServerStatus", {
     description: "The status of an answer that says the server failed."
-  })
+  }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 export type ServerStatus = typeof ServerStatus.Type
 export declare namespace ServerStatus {

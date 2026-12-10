@@ -32,6 +32,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as SchemaAST from "effect/SchemaAST"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
 import type { XsdDatatype } from "@beep/vocabulary/Model"
 import { RangeTarget } from "@beep/vocabulary/Model"
 import type { LiftRoute, NodeStepRead } from "@beep/vocabulary/Pointer"
@@ -43,18 +44,7 @@ import type { ProjectContext } from "./Project.rules.ts"
 import { conceptIri, datatypeIri, projectFields } from "./Project.rules.ts"
 import { BooleanText, misread } from "./Write.rules.ts"
 import { $I } from "./internal/identity.ts"
-import {
-  Property,
-  classOf,
-  localOf,
-  notationOf,
-  propertyOf,
-  schemaTermOf,
-  schemeOf,
-  storesNoId
-} from "./internal/terms.ts"
-
-const isIri = S.is(Iri)
+import { Property, localOf, notationOf, propertyOf, schemaTermOf, storesNoId } from "./internal/terms.ts"
 
 /**
  * A record whose marks the lift cannot follow.
@@ -144,9 +134,11 @@ const typeIri: Iri = `${RdfVocab.rdf.iri}type`
 
 /** A value that may be one segment of an IRI's path: what the kernel's ids admit, so nothing needs escaping. */
 const RecordSegment = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/)).pipe(
-  $I.annotate("RecordSegment", { description: "A record IRI path segment that needs no escaping" })
+  $I.annotate("RecordSegment", { description: "A record IRI path segment that needs no escaping" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
-const isSegment = S.is(RecordSegment)
 
 /** The object a property takes from one field's value: a concept, or a link to another record (sections 4.1, 4.3). */
 const objectOf: {
@@ -183,7 +175,7 @@ const objectOf: {
     }
     const pointed = schemaTermOf(field.ast).pipe(
       O.flatMap(localOf(context.prefix)),
-      O.flatMap((local) => schemeOf(vocabulary, local))
+      O.filter((local) => R.has(vocabulary.schemes, local))
     )
     if (O.isNone(pointed)) {
       // A link to another record: the property's range names its class, the field's value is its id.
@@ -193,7 +185,7 @@ const objectOf: {
       if (storesNoId(vocabulary, property.range.key)) {
         return yield* refused(at, `${property.key} ranges over ${property.range.key}, which stores no id to link to`)
       }
-      if (O.isNone(value) || !isSegment(value.value)) {
+      if (O.isNone(value) || !RecordSegment.is(value.value)) {
         return yield* refused(at, "the field's value is no id")
       }
       return `${vocabulary.base}/data/${organization}/${property.range.key}/${value.value}`
@@ -226,7 +218,7 @@ const textOf: {
   (datatype: XsdDatatype): (encoded: unknown) => O.Option<string>
   (encoded: unknown, datatype: XsdDatatype): O.Option<string>
 } = dual(2, (encoded: unknown, datatype: XsdDatatype): O.Option<string> =>
-  datatype === "xsd:boolean" ? S.decodeUnknownOption(BooleanText)(encoded) : S.decodeUnknownOption(S.String)(encoded)
+  datatype === "xsd:boolean" ? BooleanText.decodeUnknownOption(encoded) : S.decodeUnknownOption(S.String)(encoded)
 )
 
 /**
@@ -323,7 +315,9 @@ const organizationOf: {
         return yield* refused(at, "the record names its tenant here, and another is given beside it")
       }
       const value = valueOf(tenant.value)
-      return O.isSome(value) && isSegment(value.value) ? value.value : yield* refused(at, "the field's value is no id")
+      return O.isSome(value) && RecordSegment.is(value.value)
+        ? value.value
+        : yield* refused(at, "the field's value is no id")
     }
     if (O.isNone(context.organization)) {
       return yield* refused(
@@ -332,7 +326,7 @@ const organizationOf: {
       )
     }
     const given = context.organization.value
-    return isSegment(given) ? given : yield* refused(none, "the organization given beside the record is no id")
+    return RecordSegment.is(given) ? given : yield* refused(none, "the organization given beside the record is no id")
   })
 )
 
@@ -512,7 +506,7 @@ const pathTriples: {
       // The node is named by the field: a name no IRI can end (a space in it) is refused here, naming the field,
       // instead of a defect where the first triple is made.
       const node = `${subject}/${field.name}`
-      if (!isIri(node)) {
+      if (!Iri.is(node)) {
         return yield* refused(at, `the field's name cannot end the IRI of the node it makes: ${node}`)
       }
       const nodeClass = yield* iriOf(context, at, nodeStep.node)
@@ -626,7 +620,7 @@ export const lift: {
     const local = localOf(context.prefix)
     const own = schemaTermOf(record.ast).pipe(
       O.flatMap(local),
-      O.flatMap((key) => classOf(vocabulary, key))
+      O.filter((key) => R.has(vocabulary.classes, key))
     )
     const signatures = fieldsOf(record.ast)
     if (O.isNone(own) || O.isNone(signatures)) {
@@ -667,7 +661,7 @@ export const lift: {
     }
     const organization = yield* organizationOf(context, A.filter(fields, isTenant), valueOf)
     const identifier = valueOf(id.value)
-    if (O.isNone(identifier) || !isSegment(identifier.value)) {
+    if (O.isNone(identifier) || !RecordSegment.is(identifier.value)) {
       return yield* refused(O.some(id.value.name), "the field's value is no id")
     }
     // The record as its schema encodes it: where a literal's text is read, so a value is written as the wire writes it.

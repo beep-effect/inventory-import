@@ -13,6 +13,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { $I } from "../internal/identity.ts"
 import { Line } from "./values/Line.value.ts"
@@ -27,11 +28,12 @@ import { Waiting } from "./values/Waiting.value.ts"
 import { WaitingEntry } from "./values/WaitingEntry.value.ts"
 
 const sideFrom = (stored: StoredSide): Side =>
-  Side.make({
-    ...stored,
-    // Kept between visits, it waited.
-    live: false
-  })
+  Side.make(
+    Struct.assign(stored, {
+      // Kept between visits, it waited.
+      live: false
+    })
+  )
 
 const sideTo = ({ dates, decision, here, madeOn, overtaken, refused, seen }: Side): StoredSide =>
   StoredSide.make({ decision, madeOn, dates, seen, here, overtaken, refused })
@@ -58,7 +60,7 @@ const olderSide = (parts: {
     onNone: () => Side.make(LegacySide.make(rest)),
     onSome: (madeOn) => Side.make({ ...rest, madeOn })
   })
-  return O.match(seen, { onNone: () => initial, onSome: (seen) => Side.make({ ...initial, seen }) })
+  return O.match(seen, { onNone: () => initial, onSome: (seen) => Side.make(Struct.assign(initial, { seen })) })
 }
 
 /**
@@ -75,7 +77,7 @@ const olderLine = (input: {
   const { held, seen, waits } = input
   const closed = held.closed.pipe(
     O.match({ onNone: A.empty, onSome: identity }),
-    A.map((one) => olderSide({ ...one, madeOn: O.some(one.madeOn), here: false, overtaken: false }))
+    A.map((one) => olderSide(Struct.assign(one, { madeOn: O.some(one.madeOn), here: false, overtaken: false })))
   )
   const own = (parts: { readonly overtaken: boolean; readonly refused: O.Option<string> }): ReadonlyArray<Side> => [
     olderSide({ decision: held.mine, madeOn: O.some(held.madeOn), seen, here: true, ...parts }),
@@ -122,7 +124,10 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
         onNone: () => Named.make({ rows: entry.rows }),
         onSome: (beside) => Named.make({ rows: entry.rows, beside })
       })
-      const all = O.match(entry.theirs, { onNone: () => named, onSome: (theirs) => Named.make({ ...named, theirs }) })
+      const all = O.match(entry.theirs, {
+        onNone: () => named,
+        onSome: (theirs) => Named.make(Struct.assign(named, { theirs }))
+      })
       return Waiting.make({ rows: {}, lines: {}, confirms, leftOver: O.some(all) })
     }
     const made = entry.madeOn
@@ -140,24 +145,24 @@ export const toWaiting = (stored: StoredWaiting): O.Option<Waiting> =>
     const initial = Waiting.make({ rows: older, lines: {}, confirms, leftOver: O.none() })
     const withHeld = O.match(entry.held, {
       onNone: () => initial,
-      onSome: (held) => ({
-        ...initial,
-        lines: R.map(held, (held, rowId) => olderLine({ held, seen: seenOf(rowId), waits: R.has(older, rowId) }))
-      })
+      onSome: (held) =>
+        Struct.assign(initial, {
+          lines: R.map(held, (held, rowId) => olderLine({ held, seen: seenOf(rowId), waits: R.has(older, rowId) }))
+        })
     })
     const withLines = O.match(entry.lines, {
       onNone: () => withHeld,
-      onSome: (lines) => ({
-        ...withHeld,
-        lines: {
-          ...withHeld.lines,
-          ...R.map(lines, (line) => Line.make({ sides: A.map(line.sides, sideFrom), theirs: line.theirs }))
-        }
-      })
+      onSome: (lines) =>
+        Struct.assign(withHeld, {
+          lines: {
+            ...withHeld.lines,
+            ...R.map(lines, (line) => Line.make({ sides: A.map(line.sides, sideFrom), theirs: line.theirs }))
+          }
+        })
     })
     return O.match(entry.waits, {
       onNone: () => withLines,
-      onSome: (waits) => ({ ...withLines, rows: { ...withLines.rows, ...R.map(waits, sideFrom) } })
+      onSome: (waits) => Struct.assign(withLines, { rows: { ...withLines.rows, ...R.map(waits, sideFrom) } })
     })
   })
 
@@ -238,10 +243,6 @@ export const toStored: {
   )
 )
 
-const asText = S.fromJsonString(StoredWaiting)
-const decodeText = S.decodeUnknownOption(asText)
-const encodeText = S.encodeOption(asText)
-
 /**
  * Waiting rows read from the text this browser keeps under their key: none where there is none or it cannot be read.
  * For a read that must see the browser's storage as it is now (another tab may have changed it since this page read).
@@ -256,7 +257,7 @@ export const waitingFromText = (text: O.Option<string>): O.Option<Waiting> => te
  * @category converting
  */
 export const storedFromText = (text: O.Option<string>): StoredWaiting =>
-  O.flatMap(text, (text) => O.flatten(decodeText(text)))
+  O.flatMap(text, (text) => O.flatten(StoredWaiting.FromJson.decodeUnknownOption(text)))
 
 /**
  * The waiting rows as they come back after a reload: written as this browser keeps them, and read again.
@@ -277,6 +278,6 @@ export const storedFromText = (text: O.Option<string>): StoredWaiting =>
 export const keptForm = (waits: O.Option<Waiting>): O.Option<Waiting> =>
   waits.pipe(
     toStored(O.none()),
-    encodeText,
+    StoredWaiting.FromJson.encodeOption,
     O.flatMap((text) => waitingFromText(O.some(text)))
   )

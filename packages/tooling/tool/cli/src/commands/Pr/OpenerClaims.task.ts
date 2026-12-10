@@ -11,12 +11,13 @@ import * as S from "effect/Schema"
 
 import { LocalEnrollment } from "@beep/agent-record-model/LocalEnrollment"
 import { PullEvidence } from "@beep/agent-record-model/PullEvidence"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { findFooter, readTwin } from "./Provenance.rules.ts"
 
-const reply = S.Array(S.Tuple([S.String, S.NullOr(S.String), S.NullOr(S.String), S.String]))
+const reply = jsonCollection(S.Tuple([S.String, S.NullOr(S.String), S.NullOr(S.String), S.String]))
 
 /**
  * The inference process consumes this projection, never PR descriptions or footer titles.
@@ -43,7 +44,7 @@ export const openerClaims = Effect.fn("pr.openerClaims")(function* (input: {
   ])
   if (response.code !== 0)
     return yield* RepoError.make({ path: "gh", message: "Merged pull request evidence is unavailable." })
-  const rows = yield* S.decodeEffect(S.fromJsonString(reply))(response.stdout)
+  const rows = yield* reply.FromJson.decodeEffect(response.stdout)
   const evidence = yield* Effect.forEach(
     rows,
     ([merge, headRepository, headBranch, body]) => {
@@ -57,7 +58,7 @@ export const openerClaims = Effect.fn("pr.openerClaims")(function* (input: {
               : []
           )
       })
-      return S.decodeEffect(PullEvidence)({
+      return PullEvidence.decodeEffect({
         merge,
         ...(headRepository === null ? {} : { headRepository }),
         ...(headBranch === null ? {} : { headBranch }),
@@ -66,5 +67,5 @@ export const openerClaims = Effect.fn("pr.openerClaims")(function* (input: {
     },
     { concurrency: 1 }
   )
-  return yield* S.encodeEffect(PullEvidence.pipe(S.Array, S.fromJsonString))(evidence)
+  return yield* PullEvidence.Collection.FromJson.encodeEffect(evidence)
 })

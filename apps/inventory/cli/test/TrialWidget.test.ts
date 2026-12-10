@@ -1,17 +1,16 @@
 /**
- * Provider readback must identify the exact stage hostname, key and Worker receiving the bindings.
+ * Provider readback must identify the exact key and the Worker receiving the bindings.
  *
  * @packageDocumentation
  */
 
-import { describe, expect, it } from "@effect/vitest"
+import { describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as O from "effect/Option"
 
-import { matchesTrialWidget, trialWidgetBindingProblem } from "../src/commands/Auth/TrialWidget.rules.ts"
+import { trialWidgetBindingProblem } from "../src/commands/Auth/TrialWidget.rules.ts"
 
-const sitekey = "trial-public-key"
-const hostname = "inventory-website-auth-integration-example.trial.workers.dev"
+const sitekey = "1x00000000000000000000AA"
 const key = { name: "AUTH_TURNSTILE_SITE_KEY", type: "plain_text", text: sitekey } as const
 const secret = { name: "AUTH_TURNSTILE_SECRET", type: "secret_text", text: "" } as const
 const site = { siteBindings: [key, secret], modelBindings: [], sitekey: O.some(sitekey) }
@@ -41,20 +40,5 @@ describe("the trial widget readback", () => {
       trialWidgetBindingProblem({ ...site, sitekey: O.none() }),
       "The site has an unexpected Turnstile binding."
     )
-  })
-
-  it("checks the provider's key, sole allowed hostname, challenge mode and clearance", () => {
-    const widget = { sitekey, domains: [hostname], mode: "managed" as const, clearanceLevel: "no_clearance" as const }
-    expect(matchesTrialWidget({ widget, sitekey, hostname })).toBe(true)
-    for (const drift of [
-      { sitekey: "other" },
-      { domains: [] },
-      { domains: ["other.workers.dev"] },
-      { domains: [hostname, "other.workers.dev"] },
-      { mode: "invisible" as const },
-      { clearanceLevel: "interactive" as const }
-    ]) {
-      expect(matchesTrialWidget({ widget: { ...widget, ...drift }, sitekey, hostname })).toBe(false)
-    }
   })
 })

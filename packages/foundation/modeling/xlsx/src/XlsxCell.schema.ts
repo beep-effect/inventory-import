@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { XlsxColumn } from "./XlsxAddress.schema.ts"
 import type { XlsxDateSystem } from "./XlsxSerial.schema.ts"
@@ -375,7 +376,13 @@ export class XlsxText extends S.Opaque<XlsxText, { readonly brand: unique symbol
     kind: S.tag("Text"),
     text: cellText.pipe(S.annotateKey({ description: "The text, never trimmed or coerced" }))
   }).pipe($I.annotate("XlsxText", { description: "Text" }))
-) {}
+) {
+  static readonly Decoded = S.toType(XlsxText).pipe(
+    withStatics((codec) => ({
+      is: S.is(codec)
+    }))
+  )
+}
 
 export declare namespace XlsxText {
   /**
@@ -507,7 +514,7 @@ export class XlsxUnreadable extends S.Opaque<XlsxUnreadable, { readonly brand: u
     kind: S.tag("Unreadable"),
     raw: cellText
       .check(
-        S.makeFilter((raw: string) => !S.is(XlsxErrorCode)(raw), {
+        S.makeFilter((raw: string) => !XlsxErrorCode.is(raw), {
           title: "Unreadable cell text",
           description: "Raw text that cannot be mistaken for a recognized Excel error code",
           expected: "text that is not an error code"
@@ -540,7 +547,25 @@ export declare namespace XlsxUnreadable {
  */
 export const XlsxValue = LiteralKit(["Blank", "Text", "Number", "Boolean", "Error", "Date", "Unreadable"])
   .mapMembers(() => Tuple.make(XlsxBlank, XlsxText, XlsxNumber, XlsxBoolean, XlsxError, XlsxDate, XlsxUnreadable))
-  .pipe(S.toTaggedUnion("kind"), $I.annotate("XlsxValue", { description: "What a cell holds" }))
+  .pipe(
+    S.toTaggedUnion("kind"),
+    $I.annotate("XlsxValue", { description: "What a cell holds" }),
+    withStatics((schema) => ({
+      /** Whether the value counts as data for sheet bounds and row counts. */
+      holdsSomething: schema.matchOrElse(
+        { Blank: () => false, Unreadable: () => false, Text: ({ text }) => Str.isNonEmpty(text) },
+        () => true
+      ),
+      /** The heading contributed by a value in the first row of a record sheet. */
+      recordHeading: schema.matchOrElse(
+        {
+          Text: ({ text }) => O.liftPredicate(text, Str.isNonEmpty),
+          Number: ({ value }) => O.some(renderGeneral(value))
+        },
+        O.none<string>
+      )
+    }))
+  )
 
 export type XlsxValue = typeof XlsxValue.Type
 
@@ -560,38 +585,11 @@ export declare namespace XlsxValue {
     | XlsxUnreadable.Encoded
 }
 
-/**
- * Whether a value is something a person would count as data: not blank, not empty text, not unreadable.
- *
- * @category predicates
- */
-export const holdsSomething = (value: XlsxValue): boolean =>
-  XlsxValue.matchOrElse(
-    value,
-    {
-      Blank: () => false,
-      Unreadable: () => false,
-      Text: ({ text }) => Str.isNonEmpty(text)
-    },
-    () => true
-  )
-
-/** The heading contributed by a value in the first row of a record sheet.
- *
- * @category formatting
- */
-export const recordHeading = (value: XlsxValue): O.Option<string> =>
-  XlsxValue.matchOrElse(
-    value,
-    {
-      Text: ({ text }) => O.liftPredicate(text, Str.isNonEmpty),
-      Number: ({ value }) => O.some(renderGeneral(value))
-    },
-    O.none<string>
-  )
-
 const FormulaText = S.String.check(S.isMaxLength(MAX_FORMULA_CHARS), xmlSafe).pipe(
-  $I.annotate("FormulaText", { description: "XML-safe formula text without its equals sign" })
+  $I.annotate("FormulaText", { description: "XML-safe formula text without its equals sign" }),
+  withStatics((schema) => ({
+    is: S.is(schema)
+  }))
 )
 
 /**
@@ -636,7 +634,7 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
   }).pipe($I.annotate("XlsxCell", { description: "One cell of a worksheet" }))
 ) {
   /** Whether text can be kept as a cell formula. */
-  static readonly isFormulaText = S.is(FormulaText)
+  static readonly isFormulaText = FormulaText.is
 
   /**
    * The cell as a file gives it back: a date under a format that is not a date format gets Excel's short date
@@ -649,7 +647,7 @@ export class XlsxCell extends S.Opaque<XlsxCell, { readonly brand: unique symbol
     if (XlsxValue.guards.Date(cell.value) && !dated) {
       return XlsxCell.make({ ...cell, format: XlsxNumberFormat.shortDate })
     }
-    if (XlsxValue.guards.Number(cell.value) && dated && S.is(XlsxSerial)(cell.value.value)) {
+    if (XlsxValue.guards.Number(cell.value) && dated && XlsxSerial.is(cell.value.value)) {
       return XlsxCell.make({ ...cell, value: XlsxDate.make({ serial: cell.value.value }) })
     }
     return cell

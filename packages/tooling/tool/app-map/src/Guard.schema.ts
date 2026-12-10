@@ -29,6 +29,12 @@ export class GuardRequest extends S.Opaque<GuardRequest, { readonly brand: uniqu
     ),
     elapsedSincePreviousActionMs: S.optionalKey(S.Int.check(S.isGreaterThanOrEqualTo(0))).pipe(
       S.annotateKey({ description: "Elapsed time since the prior agent action in milliseconds" })
+    ),
+    signingIn: S.optionalKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether the person is still signing in, before the landing check succeeds" })
+    ),
+    writesHeld: S.optionalKey(S.Boolean).pipe(
+      S.annotateKey({ description: "Whether listed writes are held: the browser that sends it is not recording" })
     )
   }).pipe($I.annotate("GuardRequest", { description: "The intercepted request and its pace counters" }))
 ) {}
@@ -47,5 +53,7 @@ export declare namespace GuardRequest {
     readonly socket: boolean
     readonly apiRequestsLastMinute: number
     readonly elapsedSincePreviousActionMs?: number
+    readonly signingIn?: boolean
+    readonly writesHeld?: boolean
   }
 }

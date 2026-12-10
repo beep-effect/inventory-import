@@ -48,7 +48,8 @@ import { Usage } from "@inventory/usage-domain/Usage.model"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
 import { UsageHosted, usageLayerOptions } from "../src/Usage.host.ts"
-import { CatalogTwins, PeopleStillIn, saidPerCall } from "./support/binding.ts"
+import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
+import { saidPerCall } from "./support/throughBinding.ts"
 
 /** Every served Api of the Worker, yielded once in process, each in its own model's context, on what `layer` builds. */
 const servedOn = <E, R>(layer: Layer.Layer<HostedModels, E, R>) =>
@@ -120,6 +121,8 @@ class TrialCount extends S.Opaque<TrialCount, { readonly brand: unique symbol }>
   }).annotate({ description: "The trial view's count of calls taken" })
 ) {
   static readonly take = (state: TrialCount): TrialCount => TrialCount.make({ taken: state.taken + 1 })
+
+  static readonly decodeEffect = S.decodeEffect(TrialCount)
 }
 
 it("generates valid trial view counts", () => {
@@ -127,7 +130,7 @@ it("generates valid trial view counts", () => {
 })
 
 it.effect("refuses a negative trial view count", () =>
-  S.decodeEffect(TrialCount)({ taken: -1 }).pipe(
+  TrialCount.decodeEffect({ taken: -1 }).pipe(
     Effect.flip,
     Effect.map((error) => expect(error).toBeInstanceOf(S.SchemaError))
   )

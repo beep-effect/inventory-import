@@ -20,7 +20,7 @@ import * as SqlSchema from "effect/sql/SqlSchema"
 import { and, eq, sql } from "drizzle-orm"
 
 import type { D1Error } from "@beep/d1/D1Error"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import type { HeldItemsShape } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
@@ -31,7 +31,6 @@ import { itemRow } from "./ItemRow.table.ts"
 import { itemRowCopy } from "./ItemRowCopy.table.ts"
 import { heldItemRows } from "./internal/heldItemRows.ts"
 import { $I } from "./internal/identity.ts"
-import { drizzleReads } from "./internal/reads.ts"
 import { storageRefused } from "./internal/storage.ts"
 
 class ImportAsked extends S.Opaque<ImportAsked, { readonly brand: unique symbol }>()(

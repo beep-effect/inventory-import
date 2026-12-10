@@ -22,9 +22,12 @@ import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import * as InMemory from "@alchemy.run/domain/InMemory"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { ItemFields } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { fieldsOf } from "@inventory/catalog-contract/Item/values/StoredItem.value"
@@ -61,7 +64,7 @@ import { EveryoneStillIn } from "./session.ts"
 const organizationId = "org_prairie"
 const by = "ana"
 const owner = Actor.make({ organizationId, memberId: by, name: "Ana", role: "editor", agent: O.none() })
-const editor = Actor.make({ ...owner, memberId: "dana", name: "Dana" })
+const editor = Actor.make(Struct.assign(owner, { memberId: "dana", name: "Dana" }))
 const importId = ImportId.make("00000000-0000-4000-8000-000000000231")
 const seedImport = ImportId.make("00000000-0000-4000-8000-000000000232")
 const confirmId = ConfirmId.make("00000000-0000-4000-8000-000000000233")
@@ -71,7 +74,11 @@ const plan = confirmPlan({
   review: reviewForConfirm({ storedItems: confirmStock, out: false }),
   authors: {}
 })
-const itemText = S.fromJsonString(ItemFields)
+const itemText = S.fromJsonString(ItemFields).pipe(
+  withStatics((schema) => ({
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 /** What a run leaves to look at. */
 type Ran = {
@@ -125,7 +132,7 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
   const update = yield* A.findFirst(plan.rows, PlannedRow.guards.Update).pipe(Effect.fromOption, Effect.orDie)
   const ready = yield* A.findFirst(plan.rows, PlannedRow.guards.Ready).pipe(Effect.fromOption, Effect.orDie)
   const bolt = yield* A.findFirst(confirmStock, (item) => item.sku === update.sku).pipe(Effect.fromOption, Effect.orDie)
-  const original = yield* S.encodeEffect(itemText)(fieldsOf(bolt)).pipe(Effect.orDie)
+  const original = yield* itemText.encodeEffect(fieldsOf(bolt)).pipe(Effect.orDie)
   yield* items
     .send(
       CreateItem.Command.make({
@@ -195,9 +202,9 @@ const takenBackThenReopened = Effect.fnUntraced(function* (
   // Dana edits the item the import created: it is on a version the import did not make.
   if (edit === "InModel") {
     const stored = yield* items.get(Item.ref(`${organizationId}/${ready.sku}`))
-    const fields = yield* S.encodeEffect(itemText)(ItemFields.make({ ...ready.item, name: "Edited by Dana" })).pipe(
-      Effect.orDie
-    )
+    const fields = yield* itemText
+      .encodeEffect(ItemFields.make(Struct.assign(ready.item, { name: "Edited by Dana" })))
+      .pipe(Effect.orDie)
     yield* items
       .send(
         ReplaceItem.Command.make({

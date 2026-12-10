@@ -11,11 +11,11 @@ import type * as React from "react"
 
 import { sidebarExpanded } from "@inventory/ui/ContentWidth.atoms"
 import { barSlot } from "@inventory/ui/ShellSlots.atoms"
+import { ThemeToggle } from "@inventory/ui/ThemeToggle.component"
 import { Separator } from "@inventory/ui/components/separator"
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@inventory/ui/components/sidebar"
 
 import { BrandMark } from "./BrandMark.component.tsx"
-import { ThemeToggle } from "./ThemeToggle.component.tsx"
 
 const skipLink = (
   <a
