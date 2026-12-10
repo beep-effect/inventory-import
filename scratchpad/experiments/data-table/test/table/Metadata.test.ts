@@ -17,20 +17,20 @@ import type { PropertyType } from "@beep/table-schema/Property"
 import { PropertyDefinition } from "@beep/table-schema/Property"
 import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
 import { UntypedReason } from "@beep/table-schema/UntypedField.schema"
-import { Day } from "@beep/table-schema/Value"
 
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import type { DeriveOptions } from "@inventory/data-table/Metadata.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
+import { ValueTypeProblem } from "@inventory/data-table/values/ValueTypeProblem.value"
 
+import { refusals } from "../../../../../packages/foundation/ui-system/data-table/test/Checks.fixture.ts"
 import { $I } from "../../internal/identity.ts"
 import { catalogValueTypes } from "../../kit/CatalogValueTypes.data.ts"
 import { ScratchItems } from "../../source/ScratchItems.query.ts"
-import type { DeriveOptions } from "../../table/Metadata.ts"
-import { Metadata } from "../../table/Metadata.ts"
-import { ValueType, ValueTypeProblem, ValueTypes } from "../../table/ValueType.ts"
-import { refusals } from "./Checks.fixture.ts"
 
 // -----------------------------------------------------------------------------
 // What a test reads of a derived property
@@ -111,8 +111,7 @@ describe("the adapter's mapping", () => {
     { name: "DateTimeUtc", field: S.DateTimeUtc, type: "Timestamp" },
     { name: "DateTimeUtcFromString", field: S.DateTimeUtcFromString, type: "Timestamp" },
     { name: "BigDecimal", field: S.BigDecimal, type: "Decimal" },
-    { name: "CalendarDay", field: CalendarDay, type: "Date" },
-    { name: "Day", field: Day, type: "Date" }
+    { name: "CalendarDay", field: CalendarDay, type: "Date" }
   ])("gives $name the data type $type, Required", ({ field, type }) => {
     const definition = fieldOf(field, ValueTypes.empty)
     expect([definition.dataType.type, definition.presence, O.isNone(definition.options)]).toEqual([
@@ -604,12 +603,9 @@ describe("what does not compile", () => {
         omit: ["note"]
       })
     )
-    const key: O.Option<string> = metadata.property("key").get(PropertyReadRow.make({ key: "A-1", note: "" }))
+    const key: O.Option<string> = metadata.properties.key.get(PropertyReadRow.make({ key: "A-1", note: "" }))
     expect(key).toEqual(O.some("A-1"))
+    // @ts-expect-error "note" was left out, so it is not a property
     expect(metadata.properties.note).toBeUndefined()
-    expect(() => {
-      // @ts-expect-error "note" was omitted from the typed property names
-      metadata.property("note")
-    }).toThrow()
   })
 })

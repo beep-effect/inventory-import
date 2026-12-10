@@ -6,6 +6,7 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -20,6 +21,11 @@ import { TableQuery } from "@beep/table-schema/TableQuery"
 import type { Calculation } from "@beep/table-schema/Totals"
 import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Totals"
 
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
+import { calculationsOf, unitSiblingOf } from "@inventory/data-table/TotalChoice.rules"
+
 import {
   everyTypeMetadata,
   everyTypeRows,
@@ -27,9 +33,10 @@ import {
   everyTypeTable,
   readableEveryTypeCodes
 } from "../../EveryType.data.tsx"
-import { Drawn } from "../../table/Kit.ts"
-import { TableSource } from "../../table/TableSource.ts"
-import { calculationsOf, unitSiblingOf } from "../../table/TotalChoice.rules.ts"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 const table = Result.getOrThrow(everyTypeTable)
 const source = TableSource.held(Result.getOrThrow(everyTypeRows), Result.getOrThrow(everyTypeMetadata), {
@@ -90,7 +97,9 @@ describe("each data type's calculations in the totals row of the Every type tabl
         A.map(summary.totals, (total) =>
           TotalValue.guards.Value(total.result)
             ? O.some(
-                Drawn.$is("Shown")(column.drawTotal(total.result.value, total.result.as, O.none(), total.result.unit))
+                Drawn.$is("Shown")(
+                  column.drawTotal(total.result.value, total.result.as, O.none(), total.result.unit, reading)
+                )
               )
             : O.none()
         )

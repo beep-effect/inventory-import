@@ -1,0 +1,291 @@
+/**
+ * The Group menu, made from the sort menu's parts (`DataTableSortMenu.component.tsx`): a Group button with how many
+ * columns group the rows (its icon alone while nothing is grouped), and a popover of those columns, outermost first, each changed from a field list, removed with
+ * the bin or Backspace and dragged by the grip, then "Add grouping" and "Reset grouping". A grouping has no direction:
+ * the groups come in the column's own order. The columns are the view's own (`groupBy`); the screen writes them back.
+ *
+ * @packageDocumentation
+ */
+
+import { useAtom } from "@effect/atom-react"
+import * as A from "effect/Array"
+import * as O from "effect/Option"
+import * as Str from "effect/String"
+
+import { cn } from "cn"
+import { ChevronsUpDown, GripVertical, ListTree, Trash2 } from "lucide-react"
+import * as React from "react"
+
+import { Badge } from "@inventory/ui/components/badge"
+import { Button } from "@inventory/ui/components/button"
+import { useDirection } from "@inventory/ui/components/direction"
+import { Faceted, FacetedTrigger } from "@inventory/ui/components/faceted"
+import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
+import {
+  Sortable,
+  SortableContent,
+  SortableItem,
+  SortableItemHandle,
+  SortableOverlay
+} from "@inventory/ui/components/sortable"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
+
+import { groupFieldListOf, groupMenuOpenOf } from "./DataTableGroupMenu.atoms.ts"
+import { FieldList } from "./FieldList.component.tsx"
+import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
+import { groupIconAlone } from "./GroupMenu.rules.ts"
+import { groupWords } from "./GroupWords.data.ts"
+import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
+import { Said } from "./values/Said.value.ts"
+
+/**
+ * What {@link DataTableGroupMenu} takes.
+ *
+ * @category models
+ */
+export interface DataTableGroupMenuProps {
+  /** Every column the rows may be grouped by, with its name, in the table's order. */
+  readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
+  /** The columns grouping the rows, outermost first. */
+  readonly keys: ReadonlyArray<string>
+  readonly align?: "start" | "center" | "end"
+  /** The columns as the menu lists them next (added, changed, dragged or removed). */
+  readonly onChange: (keys: ReadonlyArray<string>) => void
+}
+
+/**
+ * The table's group menu.
+ *
+ * @category constructors
+ */
+export const DataTableGroupMenu = (props: DataTableGroupMenuProps) => {
+  const dir = useDirection()
+  const id = React.useId()
+  const labelId = React.useId()
+  const descriptionId = React.useId()
+  const [open, setOpen] = useAtom(groupMenuOpenOf(id))
+  const grouped = !groupIconAlone(props.keys)
+
+  // Worked out in each draw: the columns not grouping the rows yet, as the sort menu offers its own.
+  const columns = A.filter(props.columns, (column) => !A.contains(props.keys, column.id))
+  // A column's label, else its key as written.
+  const labelOf = (key: string) =>
+    A.findFirst(props.columns, (column) => column.id === key).pipe(
+      O.match({
+        onNone: () => Said.cases.AsWritten.make({ text: key }),
+        onSome: (column) => Said.cases.InWords.make({ text: column.label })
+      })
+    ).text
+  const removeLabel = (key: string) => `${groupWords.remove.before} ${labelOf(key)} ${groupWords.remove.after}`
+
+  const contentId = `${id}-content`
+  const content = () => document.getElementById(contentId)
+
+  function onAdd() {
+    O.match(A.head(columns), {
+      onNone: () => undefined,
+      onSome: (column) => props.onChange(A.append(props.keys, column.id))
+    })
+  }
+
+  function onRemove(key: string) {
+    const left = A.filter(props.keys, (item) => item !== key)
+    // The next grouping's Remove (the one before when the last went), else "Add grouping".
+    const next = A.findFirstIndex(props.keys, (item) => item === key).pipe(
+      O.flatMap((at) => A.get(left, at)),
+      O.orElse(() => A.last(left))
+    )
+    props.onChange(left)
+    focusAfterDraw(
+      content(),
+      A.appendAll(O.match(next, { onNone: () => [], onSome: (found) => [`[aria-label="${removeLabel(found)}"]`] }), [
+        "[data-group-add]"
+      ])
+    )
+  }
+
+  function onReset() {
+    props.onChange([])
+    focusAfterDraw(content(), ["[data-group-add]"])
+  }
+
+  return (
+    <Sortable<string>
+      value={A.fromIterable(props.keys)}
+      onValueChange={props.onChange}
+      getItemValue={(item: string) => item}
+    >
+      <Popover open={open} onOpenChange={setOpen}>
+        {grouped ? (
+          <PopoverTrigger
+            render={
+              <Button
+                variant="outline"
+                onKeyDown={(event) => {
+                  if (getIsRemoveKey(event)) {
+                    event.preventDefault()
+                    props.onChange([])
+                  }
+                }}
+              />
+            }
+          >
+            <ListTree className="text-muted-foreground" />
+            {groupWords.group}
+            <Badge variant="secondary" size="count">
+              {props.keys.length}
+            </Badge>
+          </PopoverTrigger>
+        ) : (
+          // Its icon alone while nothing is grouped (`groupIconAlone`).
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <PopoverTrigger render={<Button variant="outline" size="icon" aria-label={groupWords.group} />} />
+              }
+            >
+              <ListTree className="text-muted-foreground" />
+            </TooltipTrigger>
+            <TooltipContent>{groupWords.group}</TooltipContent>
+          </Tooltip>
+        )}
+        <PopoverContent
+          dir={dir}
+          aria-labelledby={labelId}
+          aria-describedby={descriptionId}
+          size="menu"
+          className="flex w-full max-w-(--available-width) flex-col sm:min-w-80"
+          align={props.align}
+          collisionPadding={16}
+          id={contentId}
+        >
+          <div className="flex flex-col gap-1">
+            <h4 id={labelId} className="leading-none font-medium">
+              {grouped ? groupWords.groupBy : groupWords.noGrouping}
+            </h4>
+            <p id={descriptionId} className={cn("text-sm text-muted-foreground", grouped && "sr-only")}>
+              {grouped ? groupWords.changeGrouping : groupWords.addToGroup}
+            </p>
+          </div>
+          {grouped && (
+            <SortableContent render={<div role="list" className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1" />}>
+              {A.map(props.keys, (key) => (
+                <GroupItem
+                  key={key}
+                  id={key}
+                  label={labelOf(key)}
+                  itemId={`${id}-group-${key}`}
+                  removeLabel={removeLabel(key)}
+                  columns={columns}
+                  onChange={(next) => props.onChange(A.map(props.keys, (item) => (item === key ? next : item)))}
+                  onRemove={() => onRemove(key)}
+                />
+              ))}
+            </SortableContent>
+          )}
+          <div className="flex w-full items-center gap-2">
+            <Button data-group-add="" onClick={onAdd} disabled={A.isReadonlyArrayEmpty(columns)}>
+              {groupWords.add}
+            </Button>
+            {grouped && (
+              <Button variant="outline" onClick={onReset}>
+                {groupWords.reset}
+              </Button>
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+      <SortableOverlay>
+        <div dir={dir} className="flex items-center gap-2">
+          <div className="h-8 w-45 rounded-lg bg-primary/10" />
+          <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
+          <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
+        </div>
+      </SortableOverlay>
+    </Sortable>
+  )
+}
+
+interface GroupItemProps {
+  readonly id: string
+  readonly label: string
+  readonly itemId: string
+  readonly removeLabel: string
+  readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
+  readonly onChange: (next: string) => void
+  readonly onRemove: () => void
+}
+
+// One column of the grouping: its field list, its Remove and its grip.
+const GroupItem = (props: GroupItemProps) => {
+  const listboxId = `${props.itemId}-field-listbox`
+  const [open, setOpen] = useAtom(groupFieldListOf(props.itemId))
+  return (
+    <SortableItem
+      id={props.itemId}
+      value={props.id}
+      render={
+        <div
+          role="listitem"
+          tabIndex={-1}
+          className="flex items-center gap-2"
+          onKeyDown={(event) => {
+            if (getIsEditableTarget(event.target) || open) return
+            if (getIsRemoveKey(event)) {
+              event.preventDefault()
+              props.onRemove()
+            }
+          }}
+        />
+      }
+    >
+      <Faceted
+        open={open}
+        onOpenChange={setOpen}
+        onValueChange={(picked) =>
+          O.fromUndefinedOr(picked).pipe(
+            O.filter(Str.isNonEmpty),
+            O.match({
+              onNone: () => undefined,
+              onSome: (columnId) => {
+                setOpen(false)
+                props.onChange(columnId)
+              }
+            })
+          )
+        }
+      >
+        <FacetedTrigger
+          render={
+            <Button aria-controls={listboxId} variant="outline" title={props.label} className="w-56 min-w-0 shrink" />
+          }
+        >
+          <bdi className="truncate">{props.label}</bdi>
+          <ChevronsUpDown className="opacity-50" />
+        </FacetedTrigger>
+        <FieldList
+          id={listboxId}
+          columns={props.columns}
+          searchWords={groupWords.searchFields}
+          noneWords={groupWords.noFields}
+        />
+      </Faceted>
+      <Button
+        aria-controls={props.itemId}
+        aria-label={props.removeLabel}
+        variant="outline"
+        size="icon"
+        className="shrink-0"
+        onClick={props.onRemove}
+      >
+        <Trash2 />
+      </Button>
+      <SortableItemHandle
+        aria-label={`${groupWords.reorder.before} ${props.label} ${groupWords.reorder.after}`}
+        render={<Button variant="outline" size="icon" className="shrink-0" />}
+      >
+        <GripVertical />
+      </SortableItemHandle>
+    </SortableItem>
+  )
+}

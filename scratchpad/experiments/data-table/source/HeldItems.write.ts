@@ -24,16 +24,16 @@ import { HeldRepresentation } from "@beep/table-schema/HeldRepresentation"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { heldRepresentation } from "@inventory/data-table/Classify.rules"
+import { floorReading, heldOf, rowValueOf } from "@inventory/data-table/EditReading.rules"
+import { checkWords, unreadWords } from "@inventory/data-table/EditWords.data"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import type { DefinedTable } from "@inventory/data-table/Table.rules"
+import type { TableWrite } from "@inventory/data-table/values/SaveRefused.value"
+import { SaveRefused } from "@inventory/data-table/values/SaveRefused.value"
 
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { $I } from "../internal/identity.ts"
-import { refusedWords, unreadWords } from "../primitives/EditWords.data.ts"
-import { heldRepresentation } from "../table/Classify.rules.ts"
-import { floorReading, heldOf, rowValueOf } from "../table/EditReading.rules.ts"
-import type { ResolvedColumn } from "../table/Resolve.ts"
-import type { DefinedTable } from "../table/Table.ts"
-import type { TableWrite } from "../table/TableWrite.ts"
-import { SaveRefused } from "../table/TableWrite.ts"
 import type { HeldSamples as Held } from "./HeldItems.service.ts"
 import { HeldItems } from "./HeldItems.service.ts"
 import type { ItemRow } from "./ItemsSource.service.ts"
@@ -231,10 +231,7 @@ export const heldItemsWrite = Effect.fnUntraced(function* (
         return yield* Effect.fail(SaveRefused.ChangedMeanwhile({ stored: row, revision: found.item.revision }))
       }
       const cannotHold = SaveRefused.Invalid({
-        problem: problemOf(
-          column,
-          `${column.label} ${refusedWords.cannotHold} ${floorReading(column).show(edit.after)}.`
-        )
+        problem: problemOf(column, `${column.label} ${checkWords.cannotHold} ${floorReading(column).show(edit.after)}.`)
       })
       const value = heldValue(column, edit.after)
       if (O.isNone(value)) return yield* Effect.fail(cannotHold)

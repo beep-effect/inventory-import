@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Data from "effect/Data"
@@ -39,26 +39,16 @@ import { TotalValue } from "@beep/table-schema/Totals"
 
 import { LazyScreen } from "@inventory/catalog-web/Catalog/LazyScreen.component"
 import { loadChunk } from "@inventory/client/Chunk.browser"
-import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
-import { PageHeaderLine } from "@inventory/ui/PageHeader.component"
-import { TableSearch } from "@inventory/ui/TableSearch.component"
-import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
-import { Button } from "@inventory/ui/components/button"
-import { TableCell, TableRow } from "@inventory/ui/components/table"
-
-import { HarnessRole, harnessRole, itemsMeddle } from "./DataTable.atoms.ts"
-import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
-import { HeadingMode } from "./DerivedTable.binding.ts"
-import * as Cell from "./primitives/Cell.component.tsx"
-import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
-import { CellEditorCell, CellEditorLineBar } from "./primitives/CellEditor.component.tsx"
-import { theirValue } from "./primitives/CellEditor.rules.ts"
-import { alignsRight, formatCount, formatWhole } from "./primitives/CellFormat.rules.ts"
-import type { DragStart } from "./primitives/ColumnResize.atoms.ts"
-import { resizeDraftOf } from "./primitives/ColumnResize.atoms.ts"
-import { columnWords } from "./primitives/ColumnWords.data.ts"
-import { heldLetGoSentence } from "./primitives/ColumnWords.rules.ts"
-import type { ColumnResize, DataTableLines } from "./primitives/DataTable.component.tsx"
+import { CellBlank, CellMismatch, CellMissing, CellRefused } from "@inventory/data-table/Cell.component"
+import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+import { theirValue } from "@inventory/data-table/CellEditor.rules"
+import { alignsRight, formatCount, formatWhole } from "@inventory/data-table/CellFormat.rules"
+import { clock } from "@inventory/data-table/Clock.atoms"
+import type { DragStart } from "@inventory/data-table/ColumnResize.atoms"
+import { resizeDraftOf } from "@inventory/data-table/ColumnResize.atoms"
+import { columnWords } from "@inventory/data-table/ColumnWords.data"
+import { heldLetGoSentence } from "@inventory/data-table/ColumnWords.rules"
+import type { ColumnResize, DataTableLines } from "@inventory/data-table/DataTable.component"
 import {
   DataTable,
   DataTableCell,
@@ -69,36 +59,34 @@ import {
   DataTableHead,
   DataTableRow,
   DataTableSubhead
-} from "./primitives/DataTable.component.tsx"
-import type { CardGroup, CardRow } from "./primitives/DataTableCards.component.tsx"
-import { DataTableCards } from "./primitives/DataTableCards.component.tsx"
-import type { DataTableColumnHeaderProps, HeadingFormats } from "./primitives/DataTableColumnHeader.component.tsx"
-import { DataTableColumnHeader } from "./primitives/DataTableColumnHeader.component.tsx"
-import type { FacetOption } from "./primitives/DataTableFacetedFilter.component.tsx"
-import { DataTableFacetedFilter } from "./primitives/DataTableFacetedFilter.component.tsx"
-import { DataTableToolbar } from "./primitives/DataTableToolbar.component.tsx"
-import { DataTableTotal } from "./primitives/DataTableTotal.component.tsx"
-import type { EditAccess } from "./primitives/EditKeys.ts"
-import { EditIntent } from "./primitives/EditKeys.ts"
-import { harnessWords } from "./primitives/EditWords.data.ts"
-import { groupLine, itemLine, rowKeyOfLine } from "./primitives/GridMove.rules.ts"
-import { GridLine } from "./primitives/GridMove.ts"
-import { groupIconAlone } from "./primitives/GroupMenu.rules.ts"
-import { groupWords } from "./primitives/GroupWords.data.ts"
-import { headingFactsOf, resizable } from "./primitives/HeadingMenu.rules.ts"
-import { queryWords } from "./primitives/QueryWords.data.ts"
-import type { CountNoun } from "./primitives/QueryWords.rules.ts"
-import { countSentence } from "./primitives/QueryWords.rules.ts"
-import { RefusalNote } from "./primitives/RefusalNote.component.tsx"
-import { SearchScope } from "./primitives/Search.atoms.ts"
-import { totalsWords } from "./primitives/TotalsWords.data.ts"
-import { typeIcon } from "./primitives/TypeIcon.rules.ts"
-import { withFormat, withFormats } from "./table/FormatChoice.rules.ts"
-import { groups, pathOf } from "./table/Group.rules.ts"
-import { drawKey } from "./table/GroupHeading.rules.ts"
-import type { Held } from "./table/HoldInPlace.rules.ts"
-import { heldMove, heldMoveSentence, holdInPlace } from "./table/HoldInPlace.rules.ts"
-import { Drawn } from "./table/Kit.ts"
+} from "@inventory/data-table/DataTable.component"
+import type { CardGroup, CardRow } from "@inventory/data-table/DataTableCards.component"
+import { DataTableCards } from "@inventory/data-table/DataTableCards.component"
+import type { DataTableColumnHeaderProps, HeadingFormats } from "@inventory/data-table/DataTableColumnHeader.component"
+import { DataTableColumnHeader } from "@inventory/data-table/DataTableColumnHeader.component"
+import { headingFactsOf } from "@inventory/data-table/DataTableColumnHeader.rules"
+import type { FacetOption } from "@inventory/data-table/DataTableFacetedFilter.component"
+import { DataTableFacetedFilter } from "@inventory/data-table/DataTableFacetedFilter.component"
+import { searchTextOf } from "@inventory/data-table/DataTableSearch.atoms"
+import { DataTableSearch } from "@inventory/data-table/DataTableSearch.component"
+import { DataTableToolbar } from "@inventory/data-table/DataTableToolbar.component"
+import { DataTableTotal } from "@inventory/data-table/DataTableTotal.component"
+import { marksAnEdit } from "@inventory/data-table/Definition.rules"
+import { EditLineBar } from "@inventory/data-table/EditLineBar.component"
+import { harnessWords } from "@inventory/data-table/EditWords.data"
+import { EditableCell } from "@inventory/data-table/EditableCell.component"
+import { withFormat, withFormats } from "@inventory/data-table/FormatChoice.rules"
+import type { ReaderSettings } from "@inventory/data-table/Formatted.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { groupLine, itemLine, rowKeyOfLine } from "@inventory/data-table/GridMove.rules"
+import { groups, pathOf } from "@inventory/data-table/Group.rules"
+import { drawKey } from "@inventory/data-table/GroupHeading.rules"
+import { groupIconAlone } from "@inventory/data-table/GroupMenu.rules"
+import { groupWords } from "@inventory/data-table/GroupWords.data"
+import { resizable } from "@inventory/data-table/HeadingMenu.rules"
+import type { Held } from "@inventory/data-table/HoldInPlace.rules"
+import { heldMove, heldMoveSentence, holdInPlace } from "@inventory/data-table/HoldInPlace.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
 import {
   chooseOrder,
   clearAll,
@@ -109,9 +97,14 @@ import {
   sortFirst,
   tickedChoice,
   withOrderShown
-} from "./table/QueryEdit.rules.ts"
-import type { ResolvedColumn } from "./table/Resolve.ts"
-import { Said, saidOf } from "./table/Said.ts"
+} from "@inventory/data-table/QueryEdit.rules"
+import { queryWords } from "@inventory/data-table/QueryWords.data"
+import type { CountNoun } from "@inventory/data-table/QueryWords.rules"
+import { countSentence } from "@inventory/data-table/QueryWords.rules"
+import { RefusalNote } from "@inventory/data-table/RefusalNote.component"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import { saidOf } from "@inventory/data-table/Said.rules"
+import { widthStep } from "@inventory/data-table/TableView.data"
 import {
   chooseFormat,
   chooseTotal,
@@ -140,11 +133,25 @@ import {
   toggleGroupBy,
   unpinColumn,
   widthForEdge,
-  widthRange,
-  widthStep
-} from "./table/TableView.rules.ts"
-import { titleAt } from "./table/TitleColumn.rules.ts"
-import { calculationsOf, offers } from "./table/TotalChoice.rules.ts"
+  widthRange
+} from "@inventory/data-table/TableView.rules"
+import { isTitleColumn, titleAt, titleColumnIn } from "@inventory/data-table/TitleColumn.rules"
+import { calculationsOf, offers } from "@inventory/data-table/TotalChoice.rules"
+import { totalsWords } from "@inventory/data-table/TotalsWords.data"
+import { typeIcon } from "@inventory/data-table/TypeIcon.rules"
+import type { EditAccess } from "@inventory/data-table/values/EditorKey.value"
+import { EditIntent } from "@inventory/data-table/values/EditorKey.value"
+import { Said } from "@inventory/data-table/values/Said.value"
+import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
+import { PageHeaderLine } from "@inventory/ui/PageHeader.component"
+import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
+import { Button } from "@inventory/ui/components/button"
+import { TableCell, TableRow } from "@inventory/ui/components/table"
+
+import { HarnessRole, harnessRole, itemsMeddle } from "./DataTable.atoms.ts"
+import type { DisplayColumn, TableBinding } from "./DerivedTable.binding.ts"
+import { HeadingMode } from "./DerivedTable.binding.ts"
+import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 
 const isRefused = S.is(QueryRefused)
 
@@ -161,7 +168,7 @@ const sortMenu = menus.pipe(Effect.map((module) => module.DataTableMenusSort))
 const filterMenu = menus.pipe(Effect.map((module) => module.DataTableMenusFilter))
 const rangeStrip = menus.pipe(Effect.map((module) => module.DataTableMenusRangeStrip))
 const groupMenu = menus.pipe(Effect.map((module) => module.DataTableMenusGroup))
-const viewOptions = loadChunk(() => import("./primitives/DataTableViewOptions.component.tsx")).pipe(
+const viewOptions = loadChunk(() => import("@inventory/data-table/DataTableViewOptions.component")).pipe(
   Effect.map((module) => module.DataTableViewOptions)
 )
 
@@ -172,6 +179,17 @@ const StandIn = (props: { readonly icon: React.ReactNode; readonly label: string
     {props.label}
   </Button>
 )
+
+// The Group menu's place while its code loads, drawn as the menu draws it: its icon alone while nothing is grouped
+// (`groupIconAlone`).
+const GroupStandIn = (props: { readonly groupBy: ReadonlyArray<string> }) =>
+  groupIconAlone(props.groupBy) ? (
+    <Button variant="outline" size="icon" disabled aria-label={groupWords.group}>
+      <ListTree className="text-muted-foreground" />
+    </Button>
+  ) : (
+    <StandIn icon={<ListTree className="text-muted-foreground" />} label={groupWords.group} />
+  )
 
 const columnNamed: {
   (name: string): <Row>(binding: TableBinding<Row>) => O.Option<ResolvedColumn<Row>>
@@ -186,18 +204,17 @@ const saidBy: {
   <Row>(column: O.Option<ResolvedColumn<Row>>, value: unknown): Said
 } = dual(2, <Row,>(column: O.Option<ResolvedColumn<Row>>, value: unknown): Said =>
   O.match(column, {
-    onNone: () => Said.AsWritten({ text: String(value) }),
+    onNone: () => Said.cases.AsWritten.make({ text: String(value) }),
     onSome: (found) => saidOf(found, value)
   })
 )
 
 // The search box, over the query's search.
-const BoundSearch = (props: { readonly placeholder: string }) => {
-  const searched = useAtomValue(SearchScope.use())
+const BoundSearch = (props: { readonly query: Atom.Writable<TableQuery>; readonly placeholder: string }) => {
   const narrow = useAtomValue(isNarrow)
   return (
-    <TableSearch
-      table={searched}
+    <DataTableSearch
+      text={searchTextOf(props.query)}
       placeholder={props.placeholder}
       working={false}
       maxLength={maxSearch}
@@ -262,25 +279,33 @@ const QuickFacet = <Row,>(props: { readonly binding: TableBinding<Row>; readonly
   )
 }
 
-// What a cell holds, set as today's Items cells set it: numbers at the end in figures that line up, the title in
-// semibold with the whole title on hover.
+// What a cell holds at the clock's moment, set as today's Items cells set it: numbers at the end in figures that line
+// up, the title in semibold with the whole title on hover.
 const cellContent: {
-  <Row>(column: ResolvedColumn<Row>, row: Row): (binding: TableBinding<Row>) => React.ReactNode
-  <Row>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row): React.ReactNode
-} = dual(3, <Row,>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row): React.ReactNode => {
-  const drawn = column.draw(row)
-  const inner = drawnSaying(() => <Cell.CellBlank />)(drawn)
-  return alignsRight(column.property.definition.dataType) ? (
-    <div className="text-end tabular-nums">{inner}</div>
-  ) : column.property.name === binding.metadata.objectType.titleProperty ? (
-    // The title's words as plain text, as today's: its own cell would say them on hover a second time.
-    <span className="block truncate font-semibold" title={binding.titleOf(row)}>
-      {Drawn.$is("Shown")(drawn) ? binding.titleOf(row) : inner}
-    </span>
-  ) : (
-    inner
-  )
-})
+  <Row>(column: ResolvedColumn<Row>, row: Row, reading: ReaderSettings): (binding: TableBinding<Row>) => React.ReactNode
+  <Row>(binding: TableBinding<Row>, column: ResolvedColumn<Row>, row: Row, reading: ReaderSettings): React.ReactNode
+} = dual(
+  4,
+  <Row,>(
+    binding: TableBinding<Row>,
+    column: ResolvedColumn<Row>,
+    row: Row,
+    reading: ReaderSettings
+  ): React.ReactNode => {
+    const drawn = column.draw(row, reading)
+    const inner = drawnSaying(() => <CellBlank />)(drawn)
+    return alignsRight(column.property.definition.dataType) ? (
+      <div className="text-end tabular-nums">{inner}</div>
+    ) : column.property.name === binding.metadata.objectType.titleProperty ? (
+      // The title's words as plain text, as today's: its own cell would say them on hover a second time.
+      <span className="block truncate font-semibold" title={binding.titleOf(row)}>
+        {Drawn.$is("Shown")(drawn) ? binding.titleOf(row) : inner}
+      </span>
+    ) : (
+      inner
+    )
+  }
+)
 
 // A drawn value as a cell says it: what it shows, or why not; a blank as `blank` says it.
 const drawnSaying =
@@ -288,10 +313,10 @@ const drawnSaying =
   (drawn: Drawn): React.ReactNode =>
     Drawn.$match(drawn, {
       Blank: blank,
-      Missing: () => <Cell.CellMissing />,
+      Missing: () => <CellMissing />,
       Shown: ({ element }) => element,
-      Mismatch: ({ expected }) => <Cell.CellMismatch expected={expected} />,
-      Refused: ({ reason, text }) => <Cell.CellRefused reason={reason} text={text} />
+      Mismatch: ({ expected }) => <CellMismatch expected={expected} />,
+      Refused: ({ reason, text }) => <CellRefused reason={reason} text={text} />
     })
 
 // A drawn value as a cell says it, a blank as nothing.
@@ -300,16 +325,17 @@ const drawnContent = drawnSaying(() => null)
 // What a calculation gave, as its cell reads it: a count in plain figures (PT5, `formatCount`: "133 of 155" for Filled), a value in the
 // column's format (the chosen one, else its own), or why there is no number, muted.
 const totalContent: {
-  (result: TotalValue): <Row>(column: ResolvedColumn<Row>) => React.ReactNode
-  <Row>(column: ResolvedColumn<Row>, result: TotalValue): React.ReactNode
-} = dual(2, <Row,>(column: ResolvedColumn<Row>, result: TotalValue): React.ReactNode =>
+  (result: TotalValue, reading: ReaderSettings): <Row>(column: ResolvedColumn<Row>) => React.ReactNode
+  <Row>(column: ResolvedColumn<Row>, result: TotalValue, reading: ReaderSettings): React.ReactNode
+} = dual(3, <Row,>(column: ResolvedColumn<Row>, result: TotalValue, reading: ReaderSettings): React.ReactNode =>
   TotalValue.match(result, {
     Counted: ({ count, of }) =>
       O.match(of, {
-        onNone: () => formatCount(count),
-        onSome: (rows) => `${formatCount(count)} ${totalsWords.of} ${formatCount(rows)}`
+        onNone: () => formatCount(count, reading.formatters),
+        onSome: (rows) =>
+          `${formatCount(count, reading.formatters)} ${totalsWords.of} ${formatCount(rows, reading.formatters)}`
       }),
-    Value: ({ value, as, unit }) => drawnContent(column.drawTotal(value, as, O.none(), unit)),
+    Value: ({ value, as, unit }) => drawnContent(column.drawTotal(value, as, O.none(), unit, reading)),
     NotSet: () => <span className="text-muted-foreground">{totalsWords.notSet}</span>,
     MixedUnits: ({ units }) => (
       <span className="text-muted-foreground" title={A.join(units, ", ")}>
@@ -393,17 +419,15 @@ interface EntryDefinition extends Data.TaggedEnum.WithGenerics<1> {
 
 const Entry = Data.taggedEnum<EntryDefinition>()
 
-// The shown columns in their places: the view's at their widths, then the display-only ones, each held where it says.
+// The shown columns in their places: the view's at their widths, then the display-only ones, each held where it says;
+// and the room the view's columns have in the frame, what a held column must leave for the others (`leavesRoom`).
 const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const room = useAtomValue(contentWidth)
   const displayWidth = A.reduce(binding.display, 0, (sum, display) => sum + display.width)
+  const frameRoom = room - binding.around - displayWidth
   // The held columns this frame can keep: in a frame too narrow for them, the last ones a person held scroll with the
   // rest, then the definition's (`heldInRoom`, said by `HeldLetGo`).
-  const view = heldInRoom(
-    useAtomValue(binding.view),
-    useAtomValue(binding.opened),
-    room - binding.around - displayWidth
-  ).view
+  const view = heldInRoom(useAtomValue(binding.view), useAtomValue(binding.opened), frameRoom).view
   // A column being sized is drawn at its width now; the view takes it when the gesture ends.
   const draft = useAtomValue(resizeDraftOf(binding.id))
   const properties = A.filterMap(
@@ -429,7 +453,7 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
         Result.fromOption(() => undefined)
       )
   )
-  return placeHeld(
+  const slots = placeHeld(
     A.appendAll(
       properties,
       A.map(binding.display, (display): Slot<Row> =>
@@ -442,11 +466,12 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
       )
     )
   )
+  return { slots, frameRoom }
 }
 
 // The skeleton while the rows load, in the columns and widths the table will show (`firstFits` reads them first).
 const BoundSkeleton = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
-  const slots = useSlots(props.binding)
+  const { slots } = useSlots(props.binding)
   return (
     // The skeleton frame has the page's gutters of its own.
     <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
@@ -533,6 +558,7 @@ const coverageCells = <Row,>(input: {
   readonly slots: ReadonlyArray<Slot<Row> & { readonly offset: number }>
   readonly summary: O.Option<TableSummary>
   readonly coverage: boolean
+  readonly reading: ReaderSettings
 }) =>
   Bool.match(input.coverage, {
     onFalse: () => undefined,
@@ -549,7 +575,11 @@ const coverageCells = <Row,>(input: {
                 O.flatMap((found) =>
                   O.map(
                     A.findFirst(found.coverage, (entry) => entry.property === slot.column.property.name),
-                    (entry) => `${formatWhole(entry.filled)} ${totalsWords.of} ${formatWhole(found.rows)}`
+                    (entry) =>
+                      `${formatWhole(entry.filled, input.reading.formatters)} ${totalsWords.of} ${formatWhole(
+                        found.rows,
+                        input.reading.formatters
+                      )}`
                   )
                 ),
                 O.toArray
@@ -565,6 +595,7 @@ const phoneTotalsOf = <Row,>(input: {
   readonly slots: ReadonlyArray<Slot<Row>>
   readonly chosenOf: (column: ResolvedColumn<Row>) => O.Option<Calculation>
   readonly resultOf: (column: ResolvedColumn<Row>) => O.Option<TotalValue>
+  readonly reading: ReaderSettings
 }) =>
   A.getSomes(
     A.map(input.slots, (slot) =>
@@ -576,7 +607,7 @@ const phoneTotalsOf = <Row,>(input: {
               id: slot.id,
               label: `${slot.column.label} · ${totalsWords.calculations[calculation]}`,
               // A total is a figure, or the words for why there is none: at the line's end, as the cards' numbers are.
-              content: <div className="text-end tabular-nums">{totalContent(slot.column, result)}</div>
+              content: <div className="text-end tabular-nums">{totalContent(slot.column, result, input.reading)}</div>
             })
           )
     )
@@ -602,17 +633,18 @@ const linesOf = <Row,>(input: {
     return element
   }
   return {
-    outline: A.map(input.entries, (entry) =>
-      Entry.$is("Group")(entry)
-        ? GridLine.cases.Group.make({ key: input.lineOf(entry), open: entry.open })
-        : GridLine.cases.Item.make({ key: input.lineOf(entry) })
-    ),
+    count: input.entries.length,
+    kindOf: (index) => (O.exists(A.get(input.entries, index), Entry.$is("Group")) ? "Group" : "Item"),
+    // The frame asks only for the lines it counts, so a place past the end names no line.
+    keyOf: (index) => O.match(A.get(input.entries, index), { onNone: () => "", onSome: input.lineOf }),
+    openOf: (index) => O.exists(A.get(input.entries, index), (entry) => Entry.$is("Group")(entry) && entry.open),
     // A line drawn before in this draw is given again; any other is drawn now.
-    draw: ({ index, rowIndex }) =>
+    draw: dual(2, (index: number, rowIndex: number | undefined): React.ReactNode =>
       drawnLines.pipe(
         MutableHashMap.get(index),
         O.match({ onNone: () => drawLine({ index, rowIndex }), onSome: (drawn) => drawn.element })
       )
+    )
   }
 }
 
@@ -623,22 +655,19 @@ const DerivedTable = <Row,>(props: {
   readonly held: number
   /** Editing in the cells, and who may: none draws every cell as it reads. */
   readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
+  /** The reader's settings every cell is drawn in: their language, and the clock's moment. */
+  readonly reading: ReaderSettings
 }) => {
   const binding = props.binding
-  const query = useAtomValue(binding.query)
-  const setQuery = useAtomSet(binding.query)
-  const hold = useAtomValue(binding.hold)
-  const setHold = useAtomSet(binding.hold)
+  const reading = props.reading
+  const [query, setQuery] = useAtom(binding.query)
+  const [hold, setHold] = useAtom(binding.hold)
   // Every row the table holds, once it has them.
   const all = AsyncResult.value(useAtomValue(binding.all))
-  const view = useAtomValue(binding.view)
-  const setView = useAtomSet(binding.view)
+  const [view, setView] = useAtom(binding.view)
   const opened = useAtomValue(binding.opened)
   const narrow = useAtomValue(isNarrow)
-  const slots = useSlots(binding)
-  // The room the view's columns have in the frame: what a held column must leave for the others (`leavesRoom`).
-  const frameRoom =
-    useAtomValue(contentWidth) - binding.around - A.reduce(binding.display, 0, (sum, display) => sum + display.width)
+  const { slots, frameRoom } = useSlots(binding)
   // The columns in the view's order, so the Sort, Filter and Group menus list them as the table draws them.
   const ordered = inViewOrder(binding.columns, view, (column) => column.property.name)
   // What says a column's values outside its cells (the quick filters, the filter menu) reads them in the format the
@@ -648,8 +677,7 @@ const DerivedTable = <Row,>(props: {
   const act = (next: O.Option<TableView>) => O.map(next, (found) => () => setView(found))
   // A heading's resize handle: a drag sets the width that puts the column's drawn edge under the pointer, an arrow
   // key a step; both are drawn as they go and written once, when they end, unless the width came back to where it was.
-  const draft = useAtomValue(resizeDraftOf(binding.id))
-  const setDraft = useAtomSet(resizeDraftOf(binding.id))
+  const [draft, setDraft] = useAtom(resizeDraftOf(binding.id))
   const resizeOf: {
     (label: string): (slot: Slot<Row> & { readonly offset: number }) => ColumnResize
     (slot: Slot<Row> & { readonly offset: number }, label: string): ColumnResize
@@ -674,7 +702,7 @@ const DerivedTable = <Row,>(props: {
       label,
       width: slot.width,
       range,
-      onStart: ({ x, frame }) => {
+      onStart: dual(2, (x: number, frame: number): void => {
         const shape = { before: widthsBefore, after: widthsAfter, frame }
         setDraft(
           O.some({
@@ -684,7 +712,7 @@ const DerivedTable = <Row,>(props: {
             drag: O.some({ x, edge: drawnEdge({ ...shape, own: slot.width }), frame: shape })
           })
         )
-      },
+      }),
       onMove: (x) =>
         mine.pipe(
           O.flatMap((sizing) => O.map(sizing.drag, (start) => ({ sizing, start }))),
@@ -789,19 +817,19 @@ const DerivedTable = <Row,>(props: {
     const name = column.property.name
     // The Format submenu: each choice beside the column's first value of the shown rows drawn in it, worked out here
     // so that no row reaches the heading.
-    const firstShown = A.findFirst(props.rows, (row) => Drawn.$is("Shown")(own.draw(row)))
+    const firstShown = A.findFirst(props.rows, (row) => Drawn.$is("Shown")(own.draw(row, reading)))
     const formats = (): HeadingFormats => ({
       options: A.map(own.formats, (choice) => ({
         id: choice.id,
         words: choice.words,
-        preview: O.flatMap(firstShown, (row) => own.previewAs(row, choice.rule))
+        preview: O.flatMap(firstShown, (row) => own.previewAs(row, choice.rule, reading))
       })),
       chosen: O.flatMap(
         A.findFirst(view.columns, (entry) => entry.property === name),
         (entry) => entry.format
       ),
       defaultPreview: O.flatMap(firstShown, (row) => {
-        const drawn = own.draw(row)
+        const drawn = own.draw(row, reading)
         return Drawn.$is("Shown")(drawn) ? O.some(drawn.element) : O.none()
       }),
       onChoose: (id) => setView(chooseFormat(view, PropertyApiName.make(name), O.map(id, FormatChoiceId.make)))
@@ -829,11 +857,7 @@ const DerivedTable = <Row,>(props: {
   // A list that holds no rows has nothing to search, filter or sort: no toolbar, as today's held list.
   const drawToolbar = () => (
     <DataTableToolbar
-      search={
-        <SearchScope.Provider value={binding.query}>
-          <BoundSearch placeholder={binding.words.search} />
-        </SearchScope.Provider>
-      }
+      search={<BoundSearch query={binding.query} placeholder={binding.words.search} />}
       filtered={filtered}
       onReset={() => setQuery(clearAll(query))}
       viewOptions={
@@ -911,47 +935,45 @@ const DerivedTable = <Row,>(props: {
         <LazyScreen screen={filterMenu} props={{ table: said }} />
       </React.Suspense>
       {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
-      <React.Suspense
-        fallback={
-          // Drawn as the menu draws it: its icon alone while nothing is grouped (`groupIconAlone`).
-          groupIconAlone(view.groupBy) ? (
-            <Button variant="outline" size="icon" disabled aria-label={groupWords.group}>
-              <ListTree className="text-muted-foreground" />
-            </Button>
-          ) : (
-            <StandIn icon={<ListTree className="text-muted-foreground" />} label={groupWords.group} />
-          )
-        }
-      >
+      <React.Suspense fallback={<GroupStandIn groupBy={view.groupBy} />}>
         <LazyScreen screen={groupMenu} props={{ columns: ordered, view: binding.view }} />
       </React.Suspense>
     </DataTableToolbar>
   )
-  const toolbar = props.held === 0 ? null : drawToolbar()
   // The line under the toolbar: what the last save or undo did. Nothing, and no room, until the first.
-  const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <CellEditorLineBar kit={kit} /> })
-  const empty =
-    props.held === 0 ? (
-      binding.words.none
-    ) : (
-      <NoMatch
-        noneMatch={binding.words.noneMatch}
-        search={query.search}
-        filtered={isNarrowed(query)}
-        onClear={() => setQuery(setSearch(query, ""))}
-      />
-    )
+  const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <EditLineBar kit={kit} /> })
+  // Over a list that holds rows: the toolbar and the line under it, and the words for a search or filter that matches
+  // none. Over a list that holds none: no bars, and the words for an empty list.
+  const { bars, empty } =
+    props.held === 0
+      ? { bars: O.none(), empty: binding.words.none }
+      : {
+          bars: O.some(
+            <>
+              {drawToolbar()}
+              {lineBar}
+            </>
+          ),
+          empty: (
+            <NoMatch
+              noneMatch={binding.words.noneMatch}
+              search={query.search}
+              filtered={isNarrowed(query)}
+              onClear={() => setQuery(setSearch(query, ""))}
+            />
+          )
+        }
   const drawn: {
     (row: Row): (slot: Slot<Row>) => React.ReactNode
     (slot: Slot<Row>, row: Row): React.ReactNode
   } = dual(2, (slot: Slot<Row>, row: Row): React.ReactNode =>
-    Slot.$is("Display")(slot) ? slot.display.cell(row) : cellContent(binding, slot.column, row)
+    Slot.$is("Display")(slot) ? slot.display.cell(row) : cellContent(binding, slot.column, row, reading)
   )
   const isBlank: {
     (row: Row): (slot: Slot<Row>) => boolean
     (slot: Slot<Row>, row: Row): boolean
   } = dual(2, (slot: Slot<Row>, row: Row): boolean =>
-    Slot.$is("Display")(slot) ? slot.display.blank(row) : Drawn.$is("Blank")(slot.column.draw(row))
+    Slot.$is("Display")(slot) ? slot.display.blank(row) : Drawn.$is("Blank")(slot.column.draw(row, reading))
   )
   // The calculation chosen under a column, when the column offers it (an address's other choice is refused there).
   const chosenOf = (column: ResolvedColumn<Row>): O.Option<Calculation> =>
@@ -978,7 +1000,7 @@ const DerivedTable = <Row,>(props: {
   const foot = A.map(slots, (slot, index) => (
     <DataTableFootCell key={slot.id} column={place(slot)}>
       {Slot.$is("Display")(slot) ? (
-        index === titleIndex ? (
+        isTitleColumn(titleIndex, index) ? (
           count
         ) : null
       ) : (
@@ -987,12 +1009,9 @@ const DerivedTable = <Row,>(props: {
           offered={calculationsOf(slot.column.metrics)}
           chosen={chosenOf(slot.column)}
           result={O.match(chosenOf(slot.column), {
-            onNone: () => (index === titleIndex ? count : null),
+            onNone: () => (isTitleColumn(titleIndex, index) ? O.some<React.ReactNode>(count) : O.none()),
             onSome: () =>
-              O.match(resultOf(slot.column), {
-                onNone: () => null,
-                onSome: (result) => totalContent(slot.column, result)
-              })
+              O.map(resultOf(slot.column), (result): React.ReactNode => totalContent(slot.column, result, reading))
           })}
           end={alignsRight(slot.column.property.definition.dataType)}
           twoLines={twoLines}
@@ -1003,8 +1022,8 @@ const DerivedTable = <Row,>(props: {
       )}
     </DataTableFootCell>
   ))
-  const subhead = coverageCells({ slots, summary, coverage: view.coverage })
-  const phoneTotals = phoneTotalsOf({ slots, chosenOf, resultOf })
+  const subhead = coverageCells({ slots, summary, coverage: view.coverage, reading })
+  const phoneTotals = phoneTotalsOf({ slots, chosenOf, resultOf, reading })
   // The rows grouped, when the view groups them and the summary has its groups: each group's row, then (when open) its
   // inner groups or its rows, in the query's order; else every row in that order.
   const placed = HashMap.fromIterable(A.map(props.rows, (row, at) => [binding.rowKey(row), { row, at }] as const))
@@ -1134,7 +1153,7 @@ const DerivedTable = <Row,>(props: {
     const value = O.match(column, {
       onNone: () => null,
       onSome: (found) => {
-        const drawnKey = drawKey(found, entry.node.key)
+        const drawnKey = drawKey(found, entry.node.key, reading)
         return Drawn.$is("Blank")(drawnKey) ? queryWords.notSet : drawnContent(drawnKey)
       }
     })
@@ -1156,13 +1175,13 @@ const DerivedTable = <Row,>(props: {
     if (Slot.$is("Display")(slot)) return null
     return chosenOf(slot.column).pipe(
       O.flatMap(() => A.findFirst(node.subtotals, (total) => total.property === slot.column.property.name)),
-      O.match({ onNone: () => null, onSome: (total) => totalContent(slot.column, total.result) })
+      O.match({ onNone: () => null, onSome: (total) => totalContent(slot.column, total.result, reading) })
     )
   })
   // A card's heading is the table's title column where it is shown, else the first column drawn (`titleAt`); its lines
   // are the other columns in the table's order, so a moved or pinned column moves its line and never becomes the
   // heading (decided: a card's heading stays the name and its lines follow the order).
-  const headingSlot = A.get(slots, titleIndex)
+  const headingSlot = titleColumnIn(slots, titleIndex)
   const card = (row: Row): CardRow => ({
     key: binding.rowKey(row),
     heading: O.match(headingSlot, { onNone: () => null, onSome: (slot) => drawn(slot, row) }),
@@ -1208,18 +1227,18 @@ const DerivedTable = <Row,>(props: {
             const row = entry.row
             const refused =
               Slot.$is("Property")(slot) &&
-              (Drawn.$is("Mismatch")(slot.column.draw(row)) ||
-                Drawn.$is("Missing")(slot.column.draw(row)) ||
-                Drawn.$is("Refused")(slot.column.draw(row)))
+              (Drawn.$is("Mismatch")(slot.column.draw(row, reading)) ||
+                Drawn.$is("Missing")(slot.column.draw(row, reading)) ||
+                Drawn.$is("Refused")(slot.column.draw(row, reading)))
             return (
               <DataTableCell key={slot.id} column={place(slot)} refused={refused}>
                 {Slot.$is("Property")(slot) && ColumnAccess.is.Edits(slot.column.access)
                   ? O.match(props.edit, {
                       onNone: () => drawn(slot, row),
                       onSome: ({ kit }) => (
-                        <CellEditorCell kit={kit} column={slot.column} row={binding.rowKey(row)}>
+                        <EditableCell kit={kit} column={slot.column} row={binding.rowKey(row)}>
                           {drawn(slot, row)}
-                        </CellEditorCell>
+                        </EditableCell>
                       )
                     })
                   : drawn(slot, row)}
@@ -1247,12 +1266,7 @@ const DerivedTable = <Row,>(props: {
   const cardsFrame = () => (
     // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
     <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
-      {props.held > 0 && (
-        <div className="px-3 pb-2">
-          {toolbar}
-          {lineBar}
-        </div>
-      )}
+      {O.match(bars, { onNone: () => null, onSome: (shown) => <div className="px-3 pb-2">{shown}</div> })}
       <DataTableCards
         label={binding.label}
         empty={empty}
@@ -1270,15 +1284,9 @@ const DerivedTable = <Row,>(props: {
   const tableFrame = () => (
     <DataTable
       label={binding.label}
-      toolbar={
-        props.held === 0 ? null : (
-          <>
-            {toolbar}
-            {lineBar}
-          </>
-        )
-      }
+      toolbar={O.match(bars, { onNone: () => null, onSome: (shown) => <>{shown}</> })}
       {...O.match(edit, { onNone: () => ({}), onSome: (found) => ({ edit: found }) })}
+      grid={marksAnEdit(binding.columns)}
       columns={A.map(slots, place)}
       head={head}
       foot={foot}
@@ -1331,28 +1339,52 @@ const EditingTable = <Row,>(props: {
   readonly rows: ReadonlyArray<Row>
   readonly held: number
   readonly kit: Atom.Atom<CellEditKit<Row>>
+  readonly reading: ReaderSettings
 }) => {
   const kit = useAtomValue(props.kit)
   const access = useAtomValue(kit.access)
-  return <DerivedTable binding={props.binding} rows={props.rows} held={props.held} edit={O.some({ kit, access })} />
+  return (
+    <DerivedTable
+      binding={props.binding}
+      rows={props.rows}
+      held={props.held}
+      edit={O.some({ kit, access })}
+      reading={props.reading}
+    />
+  )
 }
 
+// The table drawn at the clock's moment, in the reader's language: until the clock first answers, the skeleton the
+// table shows while its rows load, never a cell drawn at a made-up time.
 const EditedTable = <Row,>(props: {
   readonly binding: TableBinding<Row>
   readonly rows: ReadonlyArray<Row>
   readonly held: number
-}) =>
-  O.match(props.binding.edit, {
-    onNone: () => (
-      <DerivedTable
-        binding={props.binding}
-        rows={props.rows}
-        held={props.held}
-        edit={O.none<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>()}
-      />
-    ),
-    onSome: (kit) => <EditingTable binding={props.binding} rows={props.rows} held={props.held} kit={kit} />
-  })
+}) => {
+  const locale = useAtomValue(readerLocale)
+  return useAtomValue(clock).pipe(
+    AsyncResult.value,
+    O.map(readerSettings(locale)),
+    O.match({
+      onNone: () => <BoundSkeleton binding={props.binding} />,
+      onSome: (reading) =>
+        O.match(props.binding.edit, {
+          onNone: () => (
+            <DerivedTable
+              binding={props.binding}
+              rows={props.rows}
+              held={props.held}
+              edit={O.none<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>()}
+              reading={reading}
+            />
+          ),
+          onSome: (kit) => (
+            <EditingTable binding={props.binding} rows={props.rows} held={props.held} kit={kit} reading={reading} />
+          )
+        })
+    })
+  )
+}
 
 interface DataTableResultProps<Row> {
   readonly binding: TableBinding<Row>

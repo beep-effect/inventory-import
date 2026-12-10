@@ -9,12 +9,20 @@ import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
 import { Textarea } from "@inventory/ui/components/textarea"
 
+// Local addition: `variant="cell"` is an input group laid over a table cell it edits: square, over the background.
+const inputGroupVariants = cva("", {
+  variants: { variant: { default: "", cell: "rounded-none bg-background" } },
+  defaultVariants: { variant: "default" }
+})
+
 // ui-sdk's InputGroup: presses on its text, icons and addons focus the field inside, so the addon needs no click
 // handler of its own. `data-slot="input-group"` is the part's own; our controls carry `data-name="input-group-control"`.
 function InputGroup({
   className,
+  variant = "default",
   ...props
-}: Omit<React.ComponentProps<typeof InputGroupPart>, "className"> & { readonly className?: string | undefined }) {
+}: Omit<React.ComponentProps<typeof InputGroupPart>, "className"> &
+  VariantProps<typeof inputGroupVariants> & { readonly className?: string | undefined }) {
   return (
     <InputGroupPart
       role="group"
@@ -34,6 +42,7 @@ function InputGroup({
         // Error state.
         "has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-destructive/20 dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40",
 
+        inputGroupVariants({ variant }),
         className
       )}
       {...props}
@@ -119,16 +128,22 @@ function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
   )
 }
 
-function InputGroupInput({ className, ...props }: React.ComponentProps<typeof Input>) {
+// Local addition: `variant="figures"` is a number typed at the end of its box, in figures that line up.
+const inputGroupInputVariants = cva(
+  "flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent",
+  {
+    variants: { variant: { default: "", figures: "text-end tabular-nums" } },
+    defaultVariants: { variant: "default" }
+  }
+)
+
+function InputGroupInput({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<typeof Input> & VariantProps<typeof inputGroupInputVariants>) {
   return (
-    <Input
-      data-name="input-group-control"
-      className={cn(
-        "flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent",
-        className
-      )}
-      {...props}
-    />
+    <Input data-name="input-group-control" className={cn(inputGroupInputVariants({ variant }), className)} {...props} />
   )
 }
 

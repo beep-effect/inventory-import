@@ -16,10 +16,16 @@ const badgeVariants = cva(
         outline: "border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         ghost: "[a&]:hover:bg-accent [a&]:hover:text-accent-foreground",
         link: "text-primary underline-offset-4 [a&]:hover:underline"
+      },
+      // Local addition: `count` is the small count on a toolbar button (the table's Filter, Sort and Group: "2").
+      size: {
+        default: "",
+        count: "h-[18.24px] px-[5.12px] font-mono text-[10.4px]"
       }
     },
     defaultVariants: {
-      variant: "default"
+      variant: "default",
+      size: "default"
     }
   }
 )
@@ -29,12 +35,18 @@ const badgeVariants = cva(
 function Badge({
   className,
   variant = "default",
+  size = "default",
   render,
   ...props
 }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & { readonly render?: RenderProp }) {
   return renderElement(
     "span",
-    { "data-slot": "badge", "data-variant": variant, className: cn(badgeVariants({ variant }), className), ...props },
+    {
+      "data-slot": "badge",
+      "data-variant": variant,
+      className: cn(badgeVariants({ variant, size }), className),
+      ...props
+    },
     render
   )
 }

@@ -27,6 +27,8 @@ import {
   SelectValueIcon as SelectValueIconPart,
   SelectValue as SelectValuePart
 } from "@ui-sdk/react/select"
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, XIcon } from "lucide-react"
 import type * as React from "react"
@@ -55,21 +57,31 @@ function SelectLabel({
   )
 }
 
+// Local addition: `casing="lower"` sets a trigger, its list or one choice in lower case, words that read inside a
+// sentence ("and", "is not").
+const selectCasing = cva("", {
+  variants: { casing: { default: "", lower: "lowercase" } },
+  defaultVariants: { casing: "default" }
+})
+
 function SelectTrigger({
   className,
   size = "default",
+  casing = "default",
   children,
   ...props
-}: Omit<React.ComponentProps<typeof SelectTriggerPart>, "className" | "children"> & {
-  readonly className?: string
-  readonly children?: React.ReactNode
-  readonly size?: "sm" | "default"
-}) {
+}: Omit<React.ComponentProps<typeof SelectTriggerPart>, "className" | "children"> &
+  VariantProps<typeof selectCasing> & {
+    readonly className?: string
+    readonly children?: React.ReactNode
+    readonly size?: "sm" | "default"
+  }) {
   return (
     <SelectTriggerPart
       data-size={size}
       className={cn(
         "flex w-fit items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-placeholder:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        selectCasing({ casing }),
         className
       )}
       {...props}
@@ -116,14 +128,17 @@ function SelectClear({
 function SelectContent({
   className,
   alignItemWithTrigger = true,
+  casing = "default",
   ...props
-}: Omit<React.ComponentProps<typeof SelectContentPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof SelectContentPart>, "className"> &
+  VariantProps<typeof selectCasing> & { readonly className?: string }) {
   return (
     <SelectContentPart
       alignItemWithTrigger={alignItemWithTrigger}
       className={cn(
         "relative max-h-(--available-height) min-w-[8rem] origin-(--transform-origin) scroll-my-1 overflow-x-hidden overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
         !alignItemWithTrigger && "min-w-[max(8rem,var(--anchor-width))]",
+        selectCasing({ casing }),
         className
       )}
       {...props}
@@ -211,14 +226,21 @@ const itemClasses =
 function SelectItem<T = string>({
   className,
   children,
+  casing = "default",
   ...props
-}: Omit<React.ComponentProps<typeof SelectItemPart<T>>, "className" | "children"> & {
-  readonly className?: string
-  readonly children?: React.ReactNode
-}) {
+}: Omit<React.ComponentProps<typeof SelectItemPart<T>>, "className" | "children"> &
+  VariantProps<typeof selectCasing> & {
+    readonly className?: string
+    readonly children?: React.ReactNode
+  }) {
   return (
     <SelectItemPart<T>
-      className={cn(itemClasses, "*:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2", className)}
+      className={cn(
+        itemClasses,
+        "*:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        selectCasing({ casing }),
+        className
+      )}
       {...props}
     >
       <SelectItemIndicator>

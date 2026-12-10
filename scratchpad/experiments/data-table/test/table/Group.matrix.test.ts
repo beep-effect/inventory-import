@@ -21,6 +21,9 @@ import { TableQuery } from "@beep/table-schema/TableQuery"
 import type { TableSummary } from "@beep/table-schema/Totals"
 import { SummaryRequest } from "@beep/table-schema/Totals"
 
+import { groupableColumns, groups } from "@inventory/data-table/Group.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
+
 import {
   everyTypeMetadata,
   everyTypeRows,
@@ -28,8 +31,6 @@ import {
   everyTypeTable,
   readableEveryTypeCodes
 } from "../../EveryType.data.tsx"
-import { groupableColumns, groups } from "../../table/Group.rules.ts"
-import { TableSource } from "../../table/TableSource.ts"
 
 const table = Result.getOrThrow(everyTypeTable)
 const source = TableSource.held(Result.getOrThrow(everyTypeRows), Result.getOrThrow(everyTypeMetadata), {

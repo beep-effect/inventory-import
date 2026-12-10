@@ -19,6 +19,8 @@ import {
   MenuSubTrigger as MenuSubTriggerPart,
   MenuTrigger as MenuTriggerPart
 } from "@ui-sdk/react/menu"
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react"
 
@@ -44,8 +46,34 @@ function Menu({ ...props }: React.ComponentProps<typeof MenuPart>) {
   return <MenuPart {...props} />
 }
 
-function MenuTrigger({ ...props }: React.ComponentProps<typeof MenuTriggerPart>) {
-  return <MenuTriggerPart {...props} />
+// Local addition: a trigger that fills a table cell (@inventory/data-table): `heading` is a column's heading, its icons
+// quiet; `total` a totals cell's calculation, in figures that line up. Both draw the hover, the open menu and the
+// focus ring inside the cell. With no variant the trigger draws nothing of its own, as before.
+const menuTriggerVariants = cva("", {
+  variants: {
+    variant: {
+      default: "",
+      heading:
+        "gap-1.5 px-2 hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-open:bg-accent [&_svg]:text-muted-foreground",
+      total:
+        "px-2 py-2 tabular-nums hover:bg-accent focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-open:bg-accent"
+    }
+  },
+  defaultVariants: { variant: "default" }
+})
+
+function MenuTrigger({
+  className,
+  variant = "default",
+  ...props
+}: Omit<React.ComponentProps<typeof MenuTriggerPart>, "className"> &
+  VariantProps<typeof menuTriggerVariants> & { readonly className?: string }) {
+  return (
+    <MenuTriggerPart
+      className={variant === "default" ? className : cn(menuTriggerVariants({ variant }), className)}
+      {...props}
+    />
+  )
 }
 
 // A context menu's area: a right-click, a long press, Shift+F10 or the menu key opens the menu at the pointer. Give it
@@ -54,15 +82,23 @@ function MenuContextTrigger({ ...props }: React.ComponentProps<typeof MenuContex
   return <MenuContextTriggerPart {...props} />
 }
 
+// Local addition: `close="hold"` keeps a closing menu's last frame until it is gone, so it does not flash back.
+const menuContentVariants = cva("", {
+  variants: { close: { default: "", hold: "data-closed:fill-mode-forwards" } },
+  defaultVariants: { close: "default" }
+})
+
 function MenuContent({
   className,
   sideOffset = 4,
+  close = "default",
   ...props
-}: Omit<React.ComponentProps<typeof MenuContentPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof MenuContentPart>, "className"> &
+  VariantProps<typeof menuContentVariants> & { readonly className?: string }) {
   return (
     <MenuContentPart
       sideOffset={sideOffset}
-      className={cn("max-h-(--available-height) shadow-md", contentClasses, className)}
+      className={cn("max-h-(--available-height) shadow-md", contentClasses, menuContentVariants({ close }), className)}
       {...props}
     />
   )
@@ -115,16 +151,27 @@ function MenuItem({
   )
 }
 
+// Local addition: `icons="muted"` draws the item's icons quiet, as a sub-menu's trigger draws its own.
+const menuCheckboxItemVariants = cva("", {
+  variants: { icons: { default: "", muted: "[&_svg:not([class*='text-'])]:text-muted-foreground" } },
+  defaultVariants: { icons: "default" }
+})
+
 function MenuCheckboxItem({
   className,
   children,
+  icons = "default",
   ...props
-}: Omit<React.ComponentProps<typeof MenuCheckboxItemPart>, "className" | "children"> & {
-  readonly className?: string
-  readonly children?: React.ReactNode
-}) {
+}: Omit<React.ComponentProps<typeof MenuCheckboxItemPart>, "className" | "children"> &
+  VariantProps<typeof menuCheckboxItemVariants> & {
+    readonly className?: string
+    readonly children?: React.ReactNode
+  }) {
   return (
-    <MenuCheckboxItemPart className={cn(itemClasses, "pr-8", className)} {...props}>
+    <MenuCheckboxItemPart
+      className={cn(itemClasses, "pr-8", menuCheckboxItemVariants({ icons }), className)}
+      {...props}
+    >
       <MenuItemIndicatorPart className={indicatorClasses}>
         <CheckIcon className="size-4" aria-hidden="true" />
       </MenuItemIndicatorPart>

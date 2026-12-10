@@ -7,6 +7,8 @@ import {
   PopoverTitle as PopoverTitlePart,
   PopoverTrigger as PopoverTriggerPart
 } from "@ui-sdk/react/popover"
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
 
 // ui-sdk's Popover: the content opens in the browser's top layer, in place in the tree (no portal), placed against
@@ -21,20 +23,47 @@ function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverTrigger
   return <PopoverTriggerPart {...props} />
 }
 
+// Local additions. `variant`: `cell` is square, laid over a table cell it edits; `note` is a few words of text;
+// `alert` says what is wrong in red. `size`: `flush` holds a calendar or a list edge to edge; `tight` is a small note;
+// `tight-stack` a small note of several parts; `stack` a filter's parts; `menu` the table's Filter, Sort and Group
+// panels, a little closer than `stack`.
+const popoverContentVariants = cva(
+  "w-72 origin-(--transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
+  {
+    variants: {
+      variant: {
+        default: "",
+        cell: "rounded-none",
+        note: "text-sm",
+        alert: "text-sm text-destructive"
+      },
+      size: {
+        default: "",
+        flush: "p-0",
+        tight: "p-2",
+        "tight-stack": "gap-2 p-2",
+        stack: "gap-4",
+        menu: "gap-3.5"
+      }
+    },
+    defaultVariants: { variant: "default", size: "default" }
+  }
+)
+
 function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
+  variant = "default",
+  size = "default",
   ...props
-}: Omit<React.ComponentProps<typeof PopoverContentPart>, "className"> & { readonly className?: string }) {
+}: Omit<React.ComponentProps<typeof PopoverContentPart>, "className"> &
+  VariantProps<typeof popoverContentVariants> & { readonly className?: string }) {
   return (
     <PopoverContentPart
       align={align}
       sideOffset={sideOffset}
-      className={cn(
-        "w-72 origin-(--transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
-        className
-      )}
+      className={cn(popoverContentVariants({ variant, size }), className)}
       {...props}
     />
   )

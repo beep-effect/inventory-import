@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -8,20 +9,27 @@ import * as Str from "effect/String"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
 import { GroupedValue } from "@beep/table-schema/Group"
 
+import { DataTableGroupRow, DataTableGroupToggle } from "@inventory/data-table/DataTable.component"
+import { DataTableCards } from "@inventory/data-table/DataTableCards.component"
+import { DataTableGroupMenu } from "@inventory/data-table/DataTableGroupMenu.component"
+import { withFormat } from "@inventory/data-table/FormatChoice.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { drawKey } from "@inventory/data-table/GroupHeading.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import { TitlePlace } from "@inventory/data-table/values/TitlePlace.value"
 import { Table, TableBody } from "@inventory/ui/components/table"
 
 import { itemsTable } from "../../DataTable.data.tsx"
-import { DataTableGroupRow, DataTableGroupToggle } from "../../primitives/DataTable.component.tsx"
-import { DataTableCards } from "../../primitives/DataTableCards.component.tsx"
-import { DataTableGroupMenu } from "../../primitives/DataTableGroupMenu.component.tsx"
-import { withFormat } from "../../table/FormatChoice.rules.ts"
-import { drawKey } from "../../table/GroupHeading.rules.ts"
-import { Drawn } from "../../table/Kit.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
+
 const textOf = (element: React.ReactElement): string =>
   Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
 
@@ -38,7 +46,7 @@ const keyText: {
   (key: GroupedValue): (name: string) => string
   (name: string, key: GroupedValue): string
 } = dual(2, (name: string, key: GroupedValue) =>
-  Drawn.$match(drawKey(columnNamed(name), key), {
+  Drawn.$match(drawKey(columnNamed(name), key, reading), {
     Blank: () => "BLANK",
     Missing: () => "MISSING",
     Shown: ({ element }) => textOf(element),
@@ -66,7 +74,7 @@ describe("a group's row, its button and its heading", () => {
             open
             columns={[nameColumn, costColumn]}
             depth={1}
-            titleAt={0}
+            titleAt={TitlePlace.cases.Drawn.make({ at: 0 })}
             toggle={toggle(true)}
             cells={[null, "$205.67"]}
             end={[false, true]}
@@ -74,7 +82,8 @@ describe("a group's row, its button and its heading", () => {
         </TableBody>
       </Table>
     )
-    expect(html).toContain("padding-inline-start:1rem")
+    expect(html).toContain("--group-indent:1rem")
+    expect(html).toContain("ps-(--group-indent)")
     // One stop for the keys: the row names its line and whether it is open, and its button is what focus goes to.
     expect(html).toContain('data-grid-line="group:packaging" data-grid-kind="Group" data-grid-open="true"')
     expect(html).toContain('tabindex="-1" data-grid-target=""')
@@ -91,7 +100,7 @@ describe("a group's row, its button and its heading", () => {
             open
             columns={[nameColumn, costColumn]}
             depth={0}
-            titleAt={0}
+            titleAt={TitlePlace.cases.Drawn.make({ at: 0 })}
             toggle={toggle(true)}
             cells={["155 items", null]}
             end={[false, true]}
@@ -114,7 +123,7 @@ describe("a group's row, its button and its heading", () => {
             open
             columns={[activeColumn, { ...nameColumn, pin: "None" }, costColumn]}
             depth={0}
-            titleAt={1}
+            titleAt={TitlePlace.cases.Drawn.make({ at: 1 })}
             toggle={toggle(true)}
             cells={[null, null, "$205.67"]}
             end={[false, false, true]}
@@ -144,7 +153,7 @@ describe("a group's row, its button and its heading", () => {
   it("names a group's unit whatever format is chosen, so 0 BX and 0 EA never read the same", () => {
     const plain = withFormat(columnNamed("quantityOnHand"), O.some(FormatChoiceId.make("Number.Standard")))
     const heading = (unit: string) =>
-      Drawn.$match(drawKey(plain, GroupedValue.cases.Value.make({ value: 0, unit: O.some(unit) })), {
+      Drawn.$match(drawKey(plain, GroupedValue.cases.Value.make({ value: 0, unit: O.some(unit) }), reading), {
         Blank: () => "BLANK",
         Missing: () => "MISSING",
         Shown: ({ element }) => textOf(element),

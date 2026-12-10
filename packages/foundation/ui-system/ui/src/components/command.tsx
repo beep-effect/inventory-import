@@ -14,6 +14,8 @@ import {
   CommandShortcut as CommandShortcutPart,
   CommandStatus as CommandStatusPart
 } from "@ui-sdk/react/command"
+import type { VariantProps } from "class-variance-authority"
+import { cva } from "class-variance-authority"
 import { cn } from "cn"
 import { SearchIcon } from "lucide-react"
 
@@ -26,19 +28,23 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 // `"contains"`, `"startsWith"`, a function, or `false` for results already filtered. Each part writes its own
 // `data-slot`; `className` is a string here.
 
+// Local addition: `variant="bare"` is a list inside a panel that already draws the popover (a cell's choices): no
+// background or outline of its own, a pixel inside the panel's edge.
+const commandVariants = cva(
+  "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
+  {
+    variants: { variant: { default: "", bare: "bg-transparent p-px outline-none" } },
+    defaultVariants: { variant: "default" }
+  }
+)
+
 function Command({
   className,
+  variant = "default",
   ...props
-}: Omit<React.ComponentProps<typeof CommandPart>, "className"> & { readonly className?: string }) {
-  return (
-    <CommandPart
-      className={cn(
-        "flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground",
-        className
-      )}
-      {...props}
-    />
-  )
+}: Omit<React.ComponentProps<typeof CommandPart>, "className"> &
+  VariantProps<typeof commandVariants> & { readonly className?: string }) {
+  return <CommandPart className={cn(commandVariants({ variant }), className)} {...props} />
 }
 
 function CommandDialog({
@@ -129,19 +135,27 @@ function CommandGroupLabel({
   )
 }
 
+// Local addition: `size="roomy"` gives the group's choices a little more room from the list's edge.
+const commandGroupVariants = cva("overflow-hidden p-1 text-foreground", {
+  variants: { size: { default: "", roomy: "p-1.5" } },
+  defaultVariants: { size: "default" }
+})
+
 // The old `heading` prop is kept as a convenience: it renders a `CommandGroupLabel` first, which names the group.
 function CommandGroup({
   className,
+  size = "default",
   heading,
   children,
   ...props
-}: Omit<React.ComponentProps<typeof CommandGroupPart>, "className" | "children"> & {
-  readonly className?: string
-  readonly heading?: React.ReactNode
-  readonly children?: React.ReactNode
-}) {
+}: Omit<React.ComponentProps<typeof CommandGroupPart>, "className" | "children"> &
+  VariantProps<typeof commandGroupVariants> & {
+    readonly className?: string
+    readonly heading?: React.ReactNode
+    readonly children?: React.ReactNode
+  }) {
   return (
-    <CommandGroupPart className={cn("overflow-hidden p-1 text-foreground", className)} {...props}>
+    <CommandGroupPart className={cn(commandGroupVariants({ size }), className)} {...props}>
       {heading !== undefined && <CommandGroupLabel>{heading}</CommandGroupLabel>}
       {children}
     </CommandGroupPart>
