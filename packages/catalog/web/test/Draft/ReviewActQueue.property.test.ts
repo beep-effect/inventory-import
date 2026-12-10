@@ -29,8 +29,6 @@ import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { inject } from "vitest"
-
 import type { BrowserStorage } from "@beep/browser/Storage"
 
 import type { RowDecision } from "@inventory/catalog-contract/Import/values/RowDecision.value"
@@ -77,6 +75,7 @@ import { modelWorld } from "../support/modelWorld.ts"
 import type { GroupPress } from "./ReviewActQueue.data.ts"
 import {
   Plays,
+  RUNS,
   SEED,
   ana,
   dana,
@@ -85,7 +84,6 @@ import {
   importId,
   organizationId,
   rows,
-  runsBy,
   table
 } from "./ReviewActQueue.data.ts"
 
@@ -94,8 +92,6 @@ type Receipt = Effect.Success<ReturnType<typeof attemptQueuedReviewAct>>
 type World = Effect.Success<ReturnType<typeof modelWorld>>
 type Storage = Pick<BrowserStorage, "keys" | "read" | "write" | "remove">
 type Queue = ReadonlyArray<ReviewActEntry>
-
-const RUNS = runsBy[inject("propertyRuns")]
 
 /** One open page of the Review step: whose it is, the client it sends through, the read it presses on, its queue. */
 interface Tab {
@@ -146,13 +142,13 @@ interface Stage {
 }
 
 type Play = Data.TaggedEnum<{
-  PressRow: { readonly at: number; readonly row: string; readonly decision: ReviewDecision }
-  PressGroup: { readonly at: number; readonly group: GroupPress }
-  Send: { readonly at: number; readonly lost: boolean }
-  Reload: { readonly at: number }
-  CatchUp: { readonly at: number }
-  RetryHeld: { readonly at: number }
-  Close: { readonly at: number }
+  readonly PressRow: { readonly at: number; readonly row: string; readonly decision: ReviewDecision }
+  readonly PressGroup: { readonly at: number; readonly group: GroupPress }
+  readonly Send: { readonly at: number; readonly lost: boolean }
+  readonly Reload: { readonly at: number }
+  readonly CatchUp: { readonly at: number }
+  readonly RetryHeld: { readonly at: number }
+  readonly Close: { readonly at: number }
 }>
 const Play = Data.taggedEnum<Play>()
 
@@ -163,31 +159,45 @@ const tabIdOf = (n: number): string => `0190a5c2-7b1e-4c3a-9f11-${uuidEnding(n)}
 const pickOf = <X>({ from, n }: { readonly from: A.NonEmptyReadonlyArray<X>; readonly n: number }): X =>
   A.headNonEmpty(A.rotate(from, -n))
 
-/** The play a number chooses: who acts, and what they do. */
-const playOf = ({ pick, tabs, shared }: { readonly pick: number; readonly tabs: number; readonly shared: boolean }) => {
-  const at = pick % tabs
-  const kind = Math.floor(pick / 2) % 12
-  const which = Math.floor(pick / 24)
-  if (kind < 4) {
-    return Play.PressRow({
-      at,
-      row: pickOf({ from: rows, n: which }),
-      decision: pickOf({ from: decisions, n: Math.floor(which / 3) })
-    })
-  }
-  if (kind === 4) return Play.PressGroup({ at, group: pickOf({ from: groupPresses, n: which }) })
-  if (kind < 8) return Play.Send({ at, lost: kind === 7 })
-  if (kind === 8) return Play.Reload({ at })
-  if (kind === 9) return Play.CatchUp({ at })
-  if (kind === 10 || !shared) return Play.RetryHeld({ at })
-  return Play.Close({ at })
+/** What a number has chosen before its kind of play is known: which tab acts, a second number for what, and the shape. */
+interface Chosen {
+  readonly at: number
+  readonly which: number
+  readonly shared: boolean
 }
+
+const pressRow = ({ at, which }: Chosen): Play =>
+  Play.PressRow({
+    at,
+    row: pickOf({ from: rows, n: which }),
+    decision: pickOf({ from: decisions, n: Math.floor(which / 3) })
+  })
+
+/** The kinds of play, each as often as it appears: presses four times in twelve, sends three (one of them lost). */
+const kinds: A.NonEmptyReadonlyArray<(chosen: Chosen) => Play> = [
+  pressRow,
+  pressRow,
+  pressRow,
+  pressRow,
+  ({ at, which }) => Play.PressGroup({ at, group: pickOf({ from: groupPresses, n: which }) }),
+  ({ at }) => Play.Send({ at, lost: false }),
+  ({ at }) => Play.Send({ at, lost: false }),
+  ({ at }) => Play.Send({ at, lost: true }),
+  ({ at }) => Play.Reload({ at }),
+  ({ at }) => Play.CatchUp({ at }),
+  ({ at }) => Play.RetryHeld({ at }),
+  ({ at, shared }) => (shared ? Play.Close({ at }) : Play.RetryHeld({ at }))
+]
+
+/** The play a number chooses: who acts, and what they do. */
+const playOf = ({ pick, tabs, shared }: { readonly pick: number; readonly tabs: number; readonly shared: boolean }) =>
+  pickOf({ from: kinds, n: Math.floor(pick / 2) })({ at: pick % tabs, which: Math.floor(pick / 24), shared })
 
 /** One browser's storage, shared by its tabs as `localStorage` is. */
 const browserStorage = (): Storage => {
   const saved = MutableHashMap.empty<string, string>()
   return {
-    keys: () => O.some(A.fromIterable(MutableHashMap.keys(saved))),
+    keys: () => saved.pipe(MutableHashMap.keys, A.fromIterable, O.some),
     read: (key) => MutableHashMap.get(saved, key),
     write: dual(2, (key: string, text: string): O.Option<void> => {
       MutableHashMap.set(saved, key, text)
@@ -229,7 +239,7 @@ const withTab = ({ played, at, tab }: { readonly played: Played; readonly at: nu
 })
 
 const originOf = ({ played, commandId }: { readonly played: Played; readonly commandId: RequestId }) =>
-  Effect.fromOption(HashMap.get(played.origins, commandId)).pipe(Effect.orDie)
+  played.origins.pipe(HashMap.get(commandId), Effect.fromOption, Effect.orDie)
 
 /** Store the tab's queue as the atoms do after every change to it. The browser in this test always keeps it. */
 const keep = Effect.fnUntraced(function* ({
@@ -482,13 +492,21 @@ const retryHeld = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<Played> {
   const tab = yield* tabAt({ played, at })
   const held = A.flatMap(tab.queue, (entry) =>
-    ReviewActEntry.guards.Held(entry) ? A.map(O.toArray(entry.refusal), (refusal) => ({ entry, refusal })) : []
+    ReviewActEntry.guards.Held(entry)
+      ? entry.refusal.pipe(
+          O.toArray,
+          A.map((refusal) => ({ entry, refusal }))
+        )
+      : []
   )
-  const retried = yield* Effect.forEach(held, ({ entry, refusal }) =>
-    retryQueuedReviewAct({ client: tab.client, act: entry.act, refusal, read: tab.read }).pipe(
-      Effect.orDie,
-      Effect.map((retry) => ({ entry, retry }))
-    )
+  const retried = yield* Effect.forEach(
+    held,
+    ({ entry, refusal }) =>
+      retryQueuedReviewAct({ client: tab.client, act: entry.act, refusal, read: tab.read }).pipe(
+        Effect.orDie,
+        Effect.map((retry) => ({ entry, retry }))
+      ),
+    { concurrency: 1 }
   )
   if (A.isReadonlyArrayEmpty(retried)) return played
   const answerFor = (current: ReviewActEntry) => A.findFirst(retried, ({ entry }) => entry === current)
@@ -535,9 +553,9 @@ const takeUp = Effect.fnUntraced(function* ({
   readonly other: { readonly tab: string; readonly key: string }
 }): Effect.fn.Return<TakingUp> {
   const found = yield* restoreReviewQueue({ key: other.key, storage: on.storage }).pipe(Effect.orDie)
-  const unseen = A.filter(
-    O.match(found, { onNone: () => [], onSome: resumeActs }),
-    ({ act }) => !A.some(so.tab.queue, (entry) => entry.act.commandId === act.commandId)
+  const unseen = found.pipe(
+    O.match({ onNone: (): Queue => [], onSome: resumeActs }),
+    A.filter(({ act }) => !A.some(so.tab.queue, (entry) => entry.act.commandId === act.commandId))
   )
   const moved = A.map(unseen, (entry) => {
     const act = QueuedReviewAct.make(
@@ -624,7 +642,7 @@ const everyActIsSomewhere = (played: Played): void => {
   const queued = A.flatMap(played.tabs, (tab) => tab.queue)
   expect(A.filter(queued, (entry) => !HashMap.has(played.origins, entry.act.commandId))).toEqual([])
   const from = (origin: RequestId) => (commandId: RequestId) =>
-    O.contains(HashMap.get(played.origins, commandId), origin)
+    played.origins.pipe(HashMap.get(commandId), O.contains(origin))
   const places = A.map(played.pressed, (origin) => ({
     origin,
     queued: A.filter(queued, (entry) => from(origin)(entry.act.commandId)).length,
@@ -632,8 +650,9 @@ const everyActIsSomewhere = (played: Played): void => {
     dropped: HashSet.has(played.dropped, origin) ? 1 : 0
   }))
   expect(A.filter(places, (place) => place.queued + place.accepted + place.dropped !== 1)).toEqual([])
-  const refusedOrigins = A.flatMap(A.filter(queued, ReviewActEntry.isRefused), (entry) =>
-    O.toArray(HashMap.get(played.origins, entry.act.commandId))
+  const refusedOrigins = A.flatMap(
+    A.filter(queued, (entry) => ReviewActEntry.isRefused(entry)),
+    (entry) => played.origins.pipe(HashMap.get(entry.act.commandId), O.toArray)
   )
   const unsaid = A.filter(
     A.appendAll(refusedOrigins, A.fromIterable(played.dropped)),
@@ -694,7 +713,7 @@ const play = Effect.fnUntraced(function* ({
 }): Effect.fn.Return<Played, never, Scope.Scope> {
   const world = yield* modelWorld({ importId, table, owner: ana, members: [ana, dana] })
   const on: Stage = { world, storage: browserStorage(), shared }
-  const tabs = yield* Effect.forEach(people, (who, opened) => openTab({ on, who, opened }))
+  const tabs = yield* Effect.forEach(people, (who, opened) => openTab({ on, who, opened }), { concurrency: 1 })
   const start: Played = {
     tabs,
     made: 0,

@@ -92,7 +92,7 @@ export declare namespace Plays {
   export type Encoded = ReadonlyArray<number>
 }
 
-/** Runs of each shape (one tab, two tabs of one person, two people), by the sample size the run asks for. */
-export const runsBy = { full: 8, short: 3 } as const
+/** Runs of each shape: one tab, two tabs of one person, two people. */
+export const RUNS = 8
 
 export const SEED = 73_901

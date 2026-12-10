@@ -15,7 +15,7 @@ acts tried again, and, for two tabs of one person, a tab closed and its stored q
 is moved by the same rules the Review step's atoms run (`waitingReviewPress`, `claimReviewAct`,
 `attemptQueuedReviewAct`, `applyReviewReceipt`, `resumeActs`, `retryAfterRematch`, `retryQueuedReviewAct`,
 `otherReviewQueues`). A refusal is disposed of as `LiveReview.atoms.ts`'s `sendNext` disposes of it. Three shapes: one
-tab, two tabs of one person and two people. Each shape makes 8 runs (3 when `PROPERTY_RUNS=short`), and a fourth test
+tab, two tabs of one person and two people. Each shape makes 8 runs, and a fourth test
 checks that the runs reached each case.
 
 What it holds:
