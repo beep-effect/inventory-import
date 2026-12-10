@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:816d69b275604f782f8915aff889203a2518abef0138e6ebe2e91bb4c9ba3ce7",
+  "review_key": "similar-code:review:v1:d9a5f499d51e56048e8a6eac30739fc869f5f1502c1df643b6316ae0ce683075",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusedWith puts Broken or Unheld in front of a listed law's findings. answered puts Refused or Clean in front of a scripts law's findings. Same shape of a verdict, different finding types and different tests of what is broken."
+}

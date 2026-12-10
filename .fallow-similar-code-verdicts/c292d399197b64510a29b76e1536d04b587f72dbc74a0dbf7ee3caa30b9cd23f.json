@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c292d399197b64510a29b76e1536d04b587f72dbc74a0dbf7ee3caa30b9cd23f",
+  "review_key": "similar-code:review:v1:b9ed58ad40745fe0f279704cbbc8c9a7e1ea84934418de70aa57053a42d08780",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nativeCollections locates uses of the native Map and Set. typesNotDual locates function types with one signature that cannot be dual. Both walk a tree and return offsets; they look for different nodes."
+}
