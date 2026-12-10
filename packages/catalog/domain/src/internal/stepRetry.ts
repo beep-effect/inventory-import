@@ -37,6 +37,23 @@ export const NotReady = S.Union([StorageUnavailable, Domain.ConsistencyTimeout])
 
 export type NotReady = typeof NotReady.Type
 
+export declare namespace NotReady {
+  /**
+   * A failure a saga's step is tried again for, as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | StorageUnavailable.Encoded
+    | {
+        readonly _tag: "ConsistencyTimeout"
+        readonly view: string
+        readonly key: string
+        readonly stream: string
+        readonly version: number
+      }
+}
+
 /**
  * Four more tries, 10 s, 30 s, 90 s and 270 s after the one before.
  *
