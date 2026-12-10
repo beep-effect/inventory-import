@@ -11360,6 +11360,15 @@
       "rationale": "successor builds the holder a handover names from a thread and a machine, with an unknown harness; holderOn is a wake-test fixture building a Codex holder with a session id and model. One is the rule, the other a fixture."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:af9da749d79d3c6a758fbca6b5cccfcee7a093a012f1de68f01a89d1a5542bd7",
+      "review_key": "similar-code:review:v1:371861ad7a57d03b7402cc9a78908404c91e75d520bc3dae21f046f5ab441041",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "successorRow decides the register row written before a successor thread starts (only while the lease is lapsed, replacing a stale row); successorStarted points that row at the started thread's id and marks it running. Two writes of one start, in order."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:f0e87fbe1953821f60d0ff9e7d9cff94059e8f1b62a63f94e199670b6b001e08",
       "review_key": "similar-code:review:v1:b269c8dfc7d444dc2eaf15737364f6887a43645606db99d343f76f9e188722e6",
       "candidate_worthy": true,
