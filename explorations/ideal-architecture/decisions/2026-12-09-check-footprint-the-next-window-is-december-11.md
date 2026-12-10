@@ -2,7 +2,7 @@
 type: Decision
 title: "The next workstation window is December 11, 1 to 4 a.m. Central"
 date: 2026-12-09
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -11,6 +11,8 @@ options:
 recommended: "Dec 11, 1–4 AM"
 answer: "Dec 11, 1–4 AM"
 decides: goals/check-footprint#13
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-10-check-footprint-run-the-closing-window-now"
 ---
 
 I chose December 11, 1 to 4 a.m. Central (07:00 to 10:00 UTC), for the simultaneous cases, the retrospective pushes,
