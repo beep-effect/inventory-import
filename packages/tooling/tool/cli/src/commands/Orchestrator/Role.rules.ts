@@ -20,7 +20,7 @@ import * as Struct from "effect/Struct"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { Harness } from "../Pr/Provenance.schema.ts"
-import { RoleHolder, RoleFinding, RoleRecord, defaultSweepMinutes } from "./Role.schema.ts"
+import { defaultSweepMinutes, RoleFinding, RoleHolder, RoleRecord } from "./Role.schema.ts"
 
 /**
  * When a record's lease lapses: twice the sweep's interval after its last renewal.
@@ -35,16 +35,8 @@ export const lapsesAt = (record: RoleRecord): DateTime.Utc =>
  *
  * @category predicates
  */
-export const isLapsed: {
-  /**
-   * Data-last: supply the instant before the record.
-   */
-  (now: DateTime.Utc): (record: RoleRecord) => boolean
-  /**
-   * Data-first: supply the record and the instant together.
-   */
-  (record: RoleRecord, now: DateTime.Utc): boolean
-} = dual(2, (record: RoleRecord, now: DateTime.Utc): boolean => DateTime.isGreaterThanOrEqualTo(now, lapsesAt(record)))
+export const isLapsed = (at: { readonly record: RoleRecord; readonly now: DateTime.Utc }): boolean =>
+  DateTime.isGreaterThanOrEqualTo(at.now, lapsesAt(at.record))
 
 /** What names a session: its T3 thread when it runs under T3, else the harness's own session id. */
 const keyOf = (holder: RoleHolder): O.Option<string> =>
@@ -55,18 +47,8 @@ const keyOf = (holder: RoleHolder): O.Option<string> =>
  *
  * @category predicates
  */
-export const sameSession: {
-  /**
-   * Data-last: supply the holder to compare with before the other.
-   */
-  (other: RoleHolder): (one: RoleHolder) => boolean
-  /**
-   * Data-first: supply both holders together.
-   */
-  (one: RoleHolder, other: RoleHolder): boolean
-} = dual(2, (one: RoleHolder, other: RoleHolder): boolean =>
-  O.match(keyOf(one), { onNone: () => false, onSome: (key) => O.contains(keyOf(other), key) })
-)
+export const sameSession = (pair: { readonly one: RoleHolder; readonly other: RoleHolder }): boolean =>
+  O.match(keyOf(pair.one), { onNone: () => false, onSome: (key) => O.contains(keyOf(pair.other), key) })
 
 /**
  * Whether a session can hold the role at all: it has a thread id or a session id.
@@ -83,10 +65,34 @@ export const isIdentified = (holder: RoleHolder): boolean => O.isSome(keyOf(hold
 export const whoHolds: {
   /**
    * Data-last: supply the instant before the record.
+   *
+   * **Example** (Reading an empty record)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { whoHolds } from "./Role.rules.ts"
+   * import { RoleFinding } from "./Role.schema.ts"
+   *
+   * RoleFinding.guards.Empty(whoHolds(DateTime.nowUnsafe())(O.none()))
+   * // => true
+   * ```
    */
   (now: DateTime.Utc): (current: O.Option<RoleRecord>) => RoleFinding
   /**
    * Data-first: supply the record, if any, and the instant together.
+   *
+   * **Example** (Reading before the first claim)
+   *
+   * ```ts
+   * import * as DateTime from "effect/DateTime"
+   * import * as O from "effect/Option"
+   * import { whoHolds } from "./Role.rules.ts"
+   * import { RoleFinding } from "./Role.schema.ts"
+   *
+   * RoleFinding.guards.Empty(whoHolds(O.none(), DateTime.nowUnsafe()))
+   * // => true
+   * ```
    */
   (current: O.Option<RoleRecord>, now: DateTime.Utc): RoleFinding
 } = dual(2, (current: O.Option<RoleRecord>, now: DateTime.Utc): RoleFinding =>
@@ -95,7 +101,7 @@ export const whoHolds: {
     onSome: (record) =>
       record.released
         ? RoleFinding.cases.Released.make({ generation: record.generation, holder: record.holder })
-        : isLapsed(record, now)
+        : isLapsed({ record, now })
           ? RoleFinding.cases.Lapsed.make({
               generation: record.generation,
               holder: record.holder,
@@ -157,9 +163,9 @@ export const claim = (ask: Ask): Result.Result<RoleRecord, RoleFinding> => {
     onSome: (record) =>
       record.released
         ? Result.succeed(nextGeneration(ask, "Claimed"))
-        : sameSession(record.holder, ask.me)
+        : sameSession({ one: record.holder, other: ask.me })
           ? Result.succeed(renewed(record, { now: ask.now, released: false }))
-          : isLapsed(record, ask.now)
+          : isLapsed({ record, now: ask.now })
             ? Result.succeed(nextGeneration(ask, "LeaseLapsed"))
             : Result.fail(
                 RoleFinding.cases.HeldByAnother.make({
@@ -176,7 +182,7 @@ const heldByMe = (ask: Ask): Result.Result<RoleRecord, RoleFinding> =>
   O.match(ask.current, {
     onNone: () => Result.fail(RoleFinding.cases.Empty.make({})),
     onSome: (record) =>
-      !record.released && sameSession(record.holder, ask.me)
+      !record.released && sameSession({ one: record.holder, other: ask.me })
         ? Result.succeed(record)
         : Result.fail(RoleFinding.cases.NotHolder.make({ generation: record.generation, holder: record.holder }))
   })

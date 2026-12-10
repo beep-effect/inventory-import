@@ -60,7 +60,7 @@ export const orchestratorWho = Effect.fn("Orchestrator.who")(function* (): Effec
   const tip = yield* Effect.result(store.read)
   if (Result.isFailure(tip)) return A.of(RoleFinding.cases.StoreFailed.make({ said: tip.failure.said }))
   const now = yield* DateTime.now
-  return A.of(whoHolds(tip.success.record, now))
+  return tip.success.record.pipe(whoHolds(now), A.of)
 })
 
 /** One write of the role: what the rules decide, what is said when it lands, and the commit's verb. */
@@ -92,7 +92,7 @@ const act = Effect.fn("Orchestrator.act")(function* (
   return Result.match(written, {
     onFailure: (failure) =>
       A.of(
-        S.is(StaleTip)(failure)
+        StaleTip.is(failure)
           ? RoleFinding.cases.StaleTip.make({})
           : RoleFinding.cases.StoreFailed.make({ said: failure.said })
       ),

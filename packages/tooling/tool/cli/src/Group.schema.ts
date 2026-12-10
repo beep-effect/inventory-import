@@ -96,6 +96,7 @@ export declare namespace Group {
     | "map"
     | "mutants"
     | "ontology"
+    | "orchestrator"
     | "patches"
     | "pr"
     | "purge"

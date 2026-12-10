@@ -63,11 +63,9 @@ const nobody = RoleHolder.make({
 /** A claim that must win, its record. */
 const won = (outcome: Result.Result<RoleRecord, RoleFinding>): RoleRecord => Result.getOrThrow(outcome)
 
-/** Whether a write was refused with the finding the guard names. */
-const refusedAs = (
-  outcome: Result.Result<RoleRecord, RoleFinding>,
-  guard: (finding: RoleFinding) => boolean
-): boolean => Result.isFailure(outcome) && guard(outcome.failure)
+/** A write that must be refused, its finding. */
+const refusal = (outcome: Result.Result<RoleRecord, RoleFinding>): RoleFinding =>
+  Result.getOrThrow(Result.flip(outcome))
 
 describe("orchestrator role", () => {
   it("a first claim takes generation 1 and its lease lapses after two sweeps", () => {
@@ -81,22 +79,20 @@ describe("orchestrator role", () => {
   it("a second session is refused while the lease runs, naming the holder", () => {
     const record = won(claim({ current: O.none(), me: first, now: start }))
     const outcome = claim({ current: O.some(record), me: second, now: at("2026-12-10T06:59:59Z") })
-    expect(refusedAs(outcome, RoleFinding.guards.HeldByAnother)).toBe(true)
+    expect(RoleFinding.guards.HeldByAnother(refusal(outcome))).toBe(true)
   })
 
   it("a lapsed lease is claimed as the next generation, and the old holder is fenced", () => {
     const record = won(claim({ current: O.none(), me: first, now: start }))
     const later = at("2026-12-10T07:00:00Z")
-    expect(isLapsed(record, later)).toBe(true)
+    expect(isLapsed({ record, now: later })).toBe(true)
     expect(RoleFinding.guards.Lapsed(whoHolds(O.some(record), later))).toBe(true)
     const taken = won(claim({ current: O.some(record), me: second, now: later }))
     expect(taken.generation).toBe(2)
     expect(taken.taken).toBe("LeaseLapsed")
     expect(O.map(taken.predecessor, (was) => was.machine)).toStrictEqual(O.some("DankStation"))
-    expect(refusedAs(renew({ current: O.some(taken), me: first, now: later }), RoleFinding.guards.NotHolder)).toBe(true)
-    expect(refusedAs(release({ current: O.some(taken), me: first, now: later }), RoleFinding.guards.NotHolder)).toBe(
-      true
-    )
+    expect(RoleFinding.guards.NotHolder(refusal(renew({ current: O.some(taken), me: first, now: later })))).toBe(true)
+    expect(RoleFinding.guards.NotHolder(refusal(release({ current: O.some(taken), me: first, now: later })))).toBe(true)
   })
 
   it("the holder renews its generation, and a renewal moves the lapse", () => {
@@ -116,11 +112,11 @@ describe("orchestrator role", () => {
   })
 
   it("a session without an id cannot claim", () => {
-    expect(refusedAs(claim({ current: O.none(), me: nobody, now: start }), RoleFinding.guards.Unidentified)).toBe(true)
+    expect(RoleFinding.guards.Unidentified(refusal(claim({ current: O.none(), me: nobody, now: start })))).toBe(true)
   })
 
   it("renewing an empty record is refused", () => {
-    expect(refusedAs(renew({ current: O.none(), me: first, now: start }), RoleFinding.guards.Empty)).toBe(true)
+    expect(RoleFinding.guards.Empty(refusal(renew({ current: O.none(), me: first, now: start })))).toBe(true)
   })
 
   it.effect(
@@ -165,7 +161,7 @@ describe("orchestrator role store", () => {
         const beaten = yield* Effect.flip(
           store.write({ expected: empty, record: theirs, message: "orchestrator claim: generation 1" })
         )
-        expect(S.is(StaleTip)(beaten)).toBe(true)
+        expect(StaleTip.is(beaten)).toBe(true)
         const read: RoleTip = yield* store.read
         expect(O.map(read.record, (record) => record.holder.machine)).toStrictEqual(O.some("DankStation"))
         const renewed = won(renew({ current: read.record, me: first, now: at("2026-12-10T06:30:00Z") }))

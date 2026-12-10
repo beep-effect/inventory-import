@@ -19,7 +19,10 @@ export class StaleTip extends S.TaggedError<StaleTip, { readonly brand: unique s
     said: S.String.annotateKey({ description: "What git said when it refused the push, on one line" })
   },
   { description: "Another session moved the record's ref first, so this write is refused" }
-) {}
+) {
+  /** Whether a value is this refusal. */
+  static readonly is = S.is(StaleTip)
+}
 
 export declare namespace StaleTip {
   /**
