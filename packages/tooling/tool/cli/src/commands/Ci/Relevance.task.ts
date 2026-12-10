@@ -38,7 +38,7 @@ import { CensusPullsGitHub } from "./CensusPulls.service.ts"
 import { partialText, summaryLine } from "./CensusQuota.rules.ts"
 import { CiGitHub, RunsQuery } from "./CiGitHub.service.ts"
 import {
-  allocatedFor,
+  allocatedForPull,
   jobVerdict,
   pullRelevanceOf,
   relevanceLines,
@@ -217,7 +217,7 @@ export const relevance = Effect.fn("Relevance.relevance")(function* (
   const facts = yield* profileFacts()
   const allocated = A.map(merged, (pull) => ({
     pull,
-    allocated: allocatedFor({ pull, packages: facts.packages, taskReads: facts.taskReads, table: partitions })
+    allocated: allocatedForPull({ pull, packages: facts.packages, taskReads: facts.taskReads, table: partitions })
   }))
   const readsOf = (pull: PullRequestRead): ReadonlyArray<RunRead> =>
     A.filter(read.reads, (one) =>

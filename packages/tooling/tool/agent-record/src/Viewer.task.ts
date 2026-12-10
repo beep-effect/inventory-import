@@ -32,22 +32,19 @@ const headers = {
 }
 
 /**
- * Start the scoped viewer, post the trace and return the URL after it acknowledges receipt.
+ * Answer one request to the viewer: the page by `GET` at the token's path once a trace has arrived, the trace by
+ * `POST /v1/traces` with the token, once; anything else, or any other host, is a 404.
  *
  * @category programs
  */
-export const openViewer = Effect.fn("agents.openViewer")(function* (
-  trace: OtlpTracer.TraceData
-): Effect.fn.Return<string, ViewStopped, Scope.Scope | SecureRandom.SecureRandom> {
-  const server = yield* BunHttpServer.make({ hostname: "127.0.0.1", port: 0 }).pipe(
-    Effect.mapError(() => ViewStopped.make({ reason: "Could not start the local viewer. Try again." }))
-  )
-  const origin = HttpServer.formatAddress(server.address)
-  const host = new URL(origin).host
-  const token = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
+export const viewerRoute = (input: {
+  readonly host: string
+  readonly token: string
+  readonly page: Ref.Ref<O.Option<string>>
+}): Effect.Effect<HttpServerResponse.HttpServerResponse, never, HttpServerRequest.HttpServerRequest> => {
+  const { host, token, page } = input
   const pagePath = `/${token}`
-  const page = yield* Ref.make(O.none<string>())
-  const route = HttpServerRequest.HttpServerRequest.use((req) => {
+  return HttpServerRequest.HttpServerRequest.use((req) => {
     if (req.headers.host !== host) return Effect.succeed(HttpServerResponse.empty({ status: 404, headers }))
     if (req.method === "GET" && req.url === pagePath)
       return Ref.get(page).pipe(
@@ -72,6 +69,25 @@ export const openViewer = Effect.fn("agents.openViewer")(function* (
       )
     return Effect.succeed(HttpServerResponse.empty({ status: 404, headers }))
   })
+}
+
+/**
+ * Start the scoped viewer, post the trace and return the URL after it acknowledges receipt.
+ *
+ * @category programs
+ */
+export const openViewer = Effect.fn("agents.openViewer")(function* (
+  trace: OtlpTracer.TraceData
+): Effect.fn.Return<string, ViewStopped, Scope.Scope | SecureRandom.SecureRandom> {
+  const server = yield* BunHttpServer.make({ hostname: "127.0.0.1", port: 0 }).pipe(
+    Effect.mapError(() => ViewStopped.make({ reason: "Could not start the local viewer. Try again." }))
+  )
+  const origin = HttpServer.formatAddress(server.address)
+  const host = new URL(origin).host
+  const token = yield* SecureRandom.SecureRandom.use((random) => random.uuidV4())
+  const pagePath = `/${token}`
+  const page = yield* Ref.make(O.none<string>())
+  const route = viewerRoute({ host, token, page })
   yield* server.serve(route)
   const serialization = yield* Layer.build(OtlpSerialization.layerJson)
   const body = yield* OtlpSerialization.OtlpSerialization.useSync((service) => service.traces(trace)).pipe(

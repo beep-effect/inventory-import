@@ -1,5 +1,5 @@
 /**
- * `patches`: the repository's patches to its dependencies (docs/patches.md). One file a defect, each with a header
+ * `patches`: the repository's patches to its dependencies (Patching a dependency). One file a defect, each with a header
  * and a test that fails without it.
  *
  * @packageDocumentation

@@ -34,7 +34,7 @@ import { CensusCache } from "../src/commands/Ci/CensusCache.service.ts"
 import { CensusPullsGitHub } from "../src/commands/Ci/CensusPulls.service.ts"
 import { CiGitHub } from "../src/commands/Ci/CiGitHub.service.ts"
 import {
-  allocatedFor,
+  allocatedForPull,
   billedShares,
   causesTotal,
   forcedJob,
@@ -205,11 +205,11 @@ describe("what a job is to a change", () => {
 
   it("allocates `laws-root` alone for documents, and everything when the paths were not all read", () => {
     const facts = { packages: [], taskReads: [], table: partitions }
-    expect(allocatedFor({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"] }), ...facts })).toStrictEqual([
+    expect(allocatedForPull({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"] }), ...facts })).toStrictEqual([
       "laws-root"
     ])
     expect(
-      allocatedFor({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"], fileCount: 200 }), ...facts })
+      allocatedForPull({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"], fileCount: 200 }), ...facts })
     ).toHaveLength(partitions.length)
   })
 })
@@ -372,7 +372,7 @@ describe("a pull request's relevance and the window's totals", () => {
   })
   const relevance = pullRelevanceOf({
     pull: docs,
-    allocated: allocatedFor({ pull: docs, packages: [], taskReads: [], table: partitions }),
+    allocated: allocatedForPull({ pull: docs, packages: [], taskReads: [], table: partitions }),
     table: partitions,
     runs: [
       {

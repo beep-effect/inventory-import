@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ace3a7aab4bfb20b70aaad0b1134157addac5f033a7ce48da6882f0bba6a8cc5",
+  "review_key": "similar-code:review:v1:2b398ce5d2ed4a0a2aa8677019724cdb74371aad5c8ebec39e695a5a94bdc8c4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sweepOf is the rule that sorts the open pull requests into standings; swept is the test helper that calls sweepOf over fakes with a fixed clock and returns its rows. The helper wraps the rule, it does not repeat it."
+}
