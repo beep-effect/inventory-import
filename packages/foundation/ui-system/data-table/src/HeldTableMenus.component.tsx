@@ -11,8 +11,8 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as Struct from "effect/Struct"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
 
@@ -262,9 +262,7 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
       onChange={dual(2, (key: string, draft: RowDraft): void =>
         setState((now) => Struct.assign(now, { rows: replaceRow(now.rows, rowOf(key, draft)) }))
       )}
-      onRemove={(key) =>
-        setState((now) => Struct.assign(now, { rows: A.filter(now.rows, (row) => row.key !== key) }))
-      }
+      onRemove={(key) => setState((now) => Struct.assign(now, { rows: A.filter(now.rows, (row) => row.key !== key) }))}
       onReorder={(rows) => setState((now) => Struct.assign(now, { rows }))}
       onJoin={(join) => setState((now) => Struct.assign(now, { join }))}
       onReset={() => setState((now) => Struct.assign(now, { rows: [] }))}

@@ -34,5 +34,3 @@ Filled by step 7, one line for each rule or fault of the brief's Deferred: met b
 
 - 2026-12-05. Seeded from the brief, which Benjamin confirmed matches, with placement, editing, names and the day
   brand decided the same night.
-- 2026-12-09. Steps 1 (#1499, `18ffd41`), 2 (#1502, `de3acbd`), and 3 (#1506, `609cdb3`) merged into `main`; step 4
-  (People) underway.
