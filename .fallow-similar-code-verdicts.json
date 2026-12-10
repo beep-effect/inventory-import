@@ -11297,6 +11297,132 @@
       "rationale": "claim decides what a claim writes to the role's record; mergeLeave writes nothing and only decides whether a session that does not own a pull request may merge it, by whether it holds the current generation, and says the owners and holder when it may not. Both read the same record, but one returns a record and the other a leave or a sentence."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:154875067eca78a113ca607f59c21004393a206ff3ebf71822b1f5d667b432e0",
+      "review_key": "similar-code:review:v1:6107fa44043db619bdefb5a7f3c4bf0bd4f7e093624a497b5f59ca1af933e284",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both check the holder and find a unit by id, but retireUnit removes the row from the register while convertUnit rewrites its kind, address, machine, state, wait or orphan plan and resets its last contact; they return different findings."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:29a636cf17e9ede062982d482d090b0c401a374e2ca9beebff6191b0ea7246c4",
+      "review_key": "similar-code:review:v1:9097c760af7ba41f8a3485dc4529a645fbdc36dc3292c83a15fa3539ee775dda",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both pass through heldByMe and rewrite the register, but addUnit refuses a duplicate id and a first row with no orphan plan and appends a row, while retireUnit refuses an unknown id and removes one; the refusals and the record they write differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:45f9c2d1abf285b82c774fbe2d82eae3a4d2a5e99f9bb176756ede1617c8eb6c",
+      "review_key": "similar-code:review:v1:2e3b599f8af284fc78ae46a1e579a622d08c913ea487ae82cd16d845227fa2f6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sessionWords names a session in a refusal in one quoted line; ownerWords is the route's line for a footer owner, adding whether it opened or pushed, the T3 thread or that the footer names none, and the machine from the record. Same title source, different sentences."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6a57234ebe340fb8e17f294cd0842c7831f1cf613885573dd758ee5e2208515a",
+      "review_key": "similar-code:review:v1:b411d1705c3aec83157730efc0e746df522401d969d087e546658fedc1c49f8e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "routeOf chooses the source: the footer's sessions when it names any, else fromRegister; fromRegister reads only the register for units naming the pull request and says why the footer named nobody. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:85e7067a3eaa6290a9b4c6d67043c801b1423f81257be88c5407f4cb78f10707",
+      "review_key": "similar-code:review:v1:85189f598f9e7358083f27b217c89a477a560d5dbac6cfe2403586e8b707982c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The role's sessionWords names a session in a merge-fence refusal with its ids and model; the sweep's names a pull request's owner in a table cell with only its title and T3 thread. Different fields for different lines."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:93ded61e226a1774c1bbccdfdef927e2aa5183283a89bf9bc0797f37f8a34e74",
+      "review_key": "similar-code:review:v1:02b24ef7be6954d6e1a9f00b653d4258d7073a2b4903c80dd8895465ad6ac215",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Test fakes: the census support's runOf builds a census WorkflowRun; the sweep test's builds a SweepRun with its name, attempt and conclusion. They build different schemas for different services' fakes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6920d4031263d7f1b8116a2c6bfb5037db7aeee526e46bc2f5b31ce756d41665",
+      "review_key": "similar-code:review:v1:49dcc81a8e06272e74704e83fb047a69283286f3e34764314183ac40b5e559b4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "successor builds the holder a handover names from a thread and a machine, with an unknown harness; holderOn is a wake-test fixture building a Codex holder with a session id and model. One is the rule, the other a fixture."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f0e87fbe1953821f60d0ff9e7d9cff94059e8f1b62a63f94e199670b6b001e08",
+      "review_key": "similar-code:review:v1:b269c8dfc7d444dc2eaf15737364f6887a43645606db99d343f76f9e188722e6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Test fixtures in two files: the role tests' holder builds a Claude holder on this machine; the wake tests' holderOn builds a Codex holder on another machine, with or without a thread, to test delivery. Different sessions for different cases."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ace3a7aab4bfb20b70aaad0b1134157addac5f033a7ce48da6882f0bba6a8cc5",
+      "review_key": "similar-code:review:v1:2b398ce5d2ed4a0a2aa8677019724cdb74371aad5c8ebec39e695a5a94bdc8c4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sweepOf is the rule that sorts the open pull requests into standings; swept is the test helper that calls sweepOf over fakes with a fixed clock and returns its rows. The helper wraps the rule, it does not repeat it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c516e29cd0053fd82ad6692435f2c4cfe9dbac64e382b2bc2fe58e6c01ed0fdc",
+      "review_key": "similar-code:review:v1:b83edfff00db015e0c8d2c20f4ac0c9163e13b88c2e562bbb60f380834b5fd68",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Test fixtures: withLane adds a background-job unit to a record for register tests, withThreadLane adds a thread unit owning a pull request for the route's register fallback. Different kinds and owned text, each read by its own tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f763da880b88d49f3b651038891848ef9ded75cb5db7be63041f6de042f85180",
+      "review_key": "similar-code:review:v1:47c2be7ff33444ec91602bd172e8917bab6e68e2a7191d960273e8125b5ab8f7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The role's unitWords lists a register row with its state, wait and last contact for register list; the route's unitWords says a unit owns the pull request and how to reach it. Different fields for different commands."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5ce42cd7b4e81f2ee29db1c78c20c8eb813fbbb5a8361f684d347c3d131b5a93",
+      "review_key": "similar-code:review:v1:194c665f8d4f5de61d401b784a9b7212eda3051139c071e008e7aa052503ad52",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "addUnit appends a new row after refusing a duplicate id or a missing orphan plan; convertUnit changes the fields of an existing row after refusing an unknown id. They share only the holder check and the record rewrite."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8ac53adba17235da54053360e3c7d11ae2fb30dccb5a944aded49dbf0b186ed4",
+      "review_key": "similar-code:review:v1:8d235c48b9ebf5366ede3684cf156de3d8c16e2abb64b66fc6fe6ade7eb8eaec",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "claim takes the role on an empty, released or lapsed record, or refreshes the same session's holding; handover requires the current holder and writes the named successor as holder with the next generation and the old holder as predecessor. Different preconditions and records."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c22bded0ca2398a3a97ef2b42b794b141d1f4b91c6745880ed79dc079e328ac0",
+      "review_key": "similar-code:review:v1:2d39aad0ccc670884b46ebc270329e3b59729fe05e55c849434c30d0999dfcf3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both run the read-decide-write path of the role store, but one applies addUnit to a drafted unit and the other retireUnit to an id; the shared path is already the one writeRole helper, and what is left is the rule each applies."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:d302f05e148c1f4971dfbe27c1d451501248fa36a9041316350d6d8ae461e198",
       "review_key": "similar-code:review:v1:4986330f55638e30eee7166f3045301a849c39b2c965a9810ecd81ab5a365df4",
       "candidate_worthy": true,
