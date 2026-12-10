@@ -332,6 +332,16 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
             "WebSocket paths on the target's hosts that are refused and logged without counting toward the session's stop"
         })
       ),
+      // An outside host the target's own pages keep calling (an error tracker, analytics): still refused and logged,
+      // never counted toward the stop, whatever the method.
+      quietHosts: text.pipe(
+        S.Array,
+        S.optionalKey,
+        S.annotateKey({
+          description:
+            "Outside hosts and ports whose requests are refused and logged without counting toward the session's stop; never one of the target's own, record, sign-in or identity hosts"
+        })
+      ),
       // A live read over a socket: the read is named in the address's `read` parameter, and the socket carries only
       // the server's replies to it. Each frame the page sends must be one of the listed reads; nothing is written.
       readSockets: S.Struct({
@@ -430,18 +440,21 @@ export class Target extends S.Opaque<Target, { readonly brand: unique symbol }>(
               readonly identityHosts?: ReadonlyArray<string>
             }
             readonly recordHosts?: ReadonlyArray<string>
+            readonly quietHosts?: ReadonlyArray<string>
           }
-        }) =>
-          !A.some(
-            target.capture.session?.identityHosts ?? [],
-            (host) =>
-              A.contains(target.hosts, host) ||
-              A.contains(target.capture.recordHosts ?? [], host) ||
-              A.contains(target.capture.session?.signInHosts ?? [], host)
-          ),
+        }) => {
+          const { session, recordHosts = [], quietHosts = [] } = target.capture
+          const identityHosts = session?.identityHosts ?? []
+          const ownHosts = [...target.hosts, ...recordHosts, ...(session?.signInHosts ?? [])]
+          return (
+            !A.some([...identityHosts, ...quietHosts], (host) => A.contains(ownHosts, host)) &&
+            !A.some(quietHosts, (host) => A.contains(identityHosts, host))
+          )
+        },
         {
-          title: "Identity hosts outside the target",
-          description: "An identity host may not be one of the target's hosts, a record host or a sign-in host."
+          title: "Identity and quiet hosts outside the target",
+          description:
+            "An identity host or a quiet host may not be one of the target's hosts, a record host or a sign-in host, and a quiet host may not be an identity host."
         }
       )
     ),
@@ -610,6 +623,7 @@ export declare namespace Target {
       readonly recordHosts?: ReadonlyArray<string>
       readonly requestHeaders?: ReadonlyArray<string>
       readonly ignoredSockets?: ReadonlyArray<string>
+      readonly quietHosts?: ReadonlyArray<string>
       readonly readSockets?: ReadonlyArray<{ readonly path: string; readonly reads: ReadonlyArray<string> }>
       readonly denyRoutes: ReadonlyArray<string>
       readonly denyDialogs: ReadonlyArray<string>

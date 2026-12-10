@@ -5,10 +5,12 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 
@@ -69,25 +71,53 @@ export const trialResend = Effect.gen(function* () {
   return O.some({ from: Redacted.value(sender.value), mailbox, key })
 })
 
-const TrialWidgetHostname = Hostname.check(
-  S.isPattern(/^inventory-website-auth-integration-[a-z0-9-]+\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.workers\.dev$/)
-).pipe($I.annotate("TrialWidgetHostname", { description: "The generated workers.dev hostname of the inbox trial" }))
+/**
+ * The integration stage's site Worker: a pinned name, so its workers.dev origin and its OAuth callbacks stay the same
+ * between runs. Teardown still removes it.
+ *
+ * @category constants
+ */
+export const integrationSiteWorker = "inventory-website-auth-integration"
 
 /**
- * Restrict the managed Turnstile widget to the website created by the first stage apply.
+ * Cloudflare's published always-pass Turnstile test keys (the app's `@inventory/access-host/IntegrationStage` holds
+ * the same two, and `bun run beep app auth trial-outputs` refuses a stage output whose key differs from it).
  *
- * @category programs
+ * @category constants
  */
-export const trialTurnstile = Effect.gen(function* () {
-  const hostname = yield* Config.schema(TrialWidgetHostname, "AUTH_INTEGRATION_TURNSTILE_HOST").pipe(Config.option)
-  if (O.isNone(hostname)) return O.none()
-  const widget = yield* Cloudflare.Turnstile.Widget("AuthTurnstile", {
-    domains: [hostname.value],
-    mode: "managed",
-    clearanceLevel: "no_clearance"
-  })
-  return O.some(widget)
-})
+export const turnstileTestKeys = {
+  siteKey: "1x00000000000000000000AA",
+  secret: "1x0000000000000000000000000000000AA"
+} as const
+
+/** The bindings only the integration stage's own config turns on. */
+const switchNames = ["AUTH_TURNSTILE_SITE_KEY", "AUTH_TURNSTILE_SECRET", "AUTH_TRIAL_PLUGIN_ROUTES"] as const
+
+/**
+ * The integration stage's two switches as site bindings: Cloudflare's always-pass test keys, and the plugin routes
+ * with Have I Been Pwned on its trial's password routes.
+ *
+ * @category constants
+ */
+export const integrationSwitches = {
+  AUTH_TURNSTILE_SITE_KEY: turnstileTestKeys.siteKey,
+  AUTH_TURNSTILE_SECRET: Redacted.make(turnstileTestKeys.secret),
+  AUTH_TRIAL_PLUGIN_ROUTES: "on"
+} as const
+
+/**
+ * Why a stage's site bindings are refused: a stage other than the integration stage that carries the test keys, the
+ * plugin routes or any Turnstile binding at all. None when the bindings may be deployed.
+ *
+ * @category getters
+ */
+export const integrationSwitchRefusal = (input: {
+  readonly integration: boolean
+  readonly bindings: Readonly<Record<string, unknown>>
+}): O.Option<string> =>
+  !input.integration && A.some(switchNames, (name) => R.has(input.bindings, name))
+    ? O.some("Only the integration stage's own config may bind the Turnstile test keys or the plugin routes.")
+    : O.none()
 
 /**
  * Declare a synthetic PostgreSQL project and uncached connection within each trial's own stage.

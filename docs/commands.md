@@ -134,6 +134,7 @@ ledger rises once for a new rule").
 | `pattern-keys:check` | Every export key of a UI package is the pattern key of a kind its layer opens, or a named exception |
 | `plural-helpers:check` | Plural words come from the catalog |
 | `private-paths:check` | Check every repository file for private home paths and the scratchpad for private folders |
+| `process-exits:check` | No process.exit and no write to process.exitCode, through any binding of the process (the global, globalThis.process, an import of node:process under any name, its exit imported by name, require), in any first-party code file git would commit, tests and fixtures included; the skill bundles an upstream owner holds and the kit's hashed files are not read. An expected failure carries its status on the typed failure ([Runtime.errorExitCode]) and runMain applies it (`docs/standards/no-throw.md`) |
 | `promises:check` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `props-types:check` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `provenance:check` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |
@@ -296,7 +297,8 @@ What a commit's message says, checked against what it changed
 
 | Command | What it does |
 | --- | --- |
-| `bun run beep commits check` | Read every commit of `<range>`, merges left out, and check each: its header's type is a conventional one, as commitlint's parser reads it; its scope, read through the alias table, names a workspace, an exploration, `scratch` or `repo`, and a kind of change or a goal's slug is refused with the trailer it belongs in; its `Change-Class` trailer holds the classes its paths give it, `doc-comment` as the author adds it; its `Advances` trailer, when it has one, names a goal and a step that goal's plan numbers. Fails when a commit does. Writes nothing. |
+| `bun run beep commits check` | Read every commit of `<range>`, merges left out, and check each: its header's type is a conventional one, as commitlint's parser reads it; its scope, read through the alias table, names a workspace, an exploration, `scratch` or `repo`, and a kind of change or a goal's slug is refused with the trailer it belongs in; its `Change-Class` trailer holds the classes its paths give it, `doc-comment` as the author adds it; its `Advances` trailer, when it has one, names a goal and a step that goal's plan numbers. Fails when a commit does, but with `--report`: then it writes what it found to the run's summary and passes, as CI runs it on the commits a pull request adds. Writes nothing else. |
+| `bun run beep commits prepare` | Add `Change-Class:` from the staged paths and `Advances:` from a `<goal>/...` branch to `<file>` before any git comment block, keeping any trailer already written. Leaves merge, squash and amend messages alone. Run by lefthook's `prepare-commit-msg` hook. |
 
 ### `bun run beep conflicts`
 
@@ -473,6 +475,7 @@ The repository's rules over its own source
 | `bun run beep laws places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not |
 | `bun run beep laws plural-helpers` | Plural words come from the catalog |
 | `bun run beep laws private-paths` | Check every repository file for private home paths and the scratchpad for private folders |
+| `bun run beep laws process-exits` | No process.exit and no write to process.exitCode, through any binding of the process (the global, globalThis.process, an import of node:process under any name, its exit imported by name, require), in any first-party code file git would commit, tests and fixtures included; the skill bundles an upstream owner holds and the kit's hashed files are not read. An expected failure carries its status on the typed failure ([Runtime.errorExitCode]) and runMain applies it (`docs/standards/no-throw.md`) |
 | `bun run beep laws promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain |
 | `bun run beep laws props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file (`docs/standards/building-screens.md`) |
 | `bun run beep laws provenance` | No comment carries where its rule came from (a date, a person's name, a goal's path or name, a plan step, a pull request number), but in the files its ledger lists (`docs/laws.md`) |
@@ -649,7 +652,7 @@ The kit packages vendored from beep-effect, and the Alchemy packages kept as fil
 | `bun run beep vendor sync` | Copy the used subset of beep-effect's kit packages from one commit, and record it |
 | `bun run beep vendor alchemy` | The Alchemy packages kept as files in vendor/alchemy |
 | `bun run beep vendor alchemy check` | Check that the Alchemy packages kept as files match their hashes recorded in sources.json, and that the overrides, workspaces, lockfile and README agree |
-| `bun run beep vendor alchemy repin` | Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`: the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run beep vendor alchemy repin <commit>`; `bun run beep vendor alchemy check` (`beep vendor alchemy check [--install]`) checks the pin as it stands. |
+| `bun run beep vendor alchemy repin` | Move the Alchemy packages kept as files in `vendor/alchemy` to another commit of the library's `main`, or of one of its pull requests (`pr:<number>` for its head, `pr:<number>:<commit>`; `sources.json` then names the pull request): the files, the root `overrides`, the lockfile's hashes, the repository's patches to them carried to the new files (it stops on one that no longer applies, or is no longer needed), an install that is refused the library's registry, then `check:full` with nothing replayed from the cache (`vendor/alchemy/README.md`). Benjamin asks for it; it commits nothing. The root runs it as `bun run beep vendor alchemy repin <commit>`; `bun run beep vendor alchemy check` (`beep vendor alchemy check [--install]`) checks the pin as it stands. |
 | `bun run beep vendor alchemy ceiling` | Say whether npm's newest Alchemy releases hold every block the code imports, the day the pin in vendor/alchemy can go; fails while one is not held. A block is a name the code reads in a module of Alchemy (`Decision` of `Domain.Decision`, `probe` of `import { probe } from "@alchemy.run/domain/Story"`), read from each file's syntax tree; a release holds it when its declarations export it, or, for a module imported for nothing more, when its `exports` open it. Each block a release does not hold is named with the file that reads it. With `--installed` it reads the releases in the root's `node_modules` instead, with no network. |
 
 ## `bun run beep agents`
@@ -714,12 +717,18 @@ Sign-in's tables
 | `bun run beep app auth schema` | Print the SQL Better Auth still needs after migrations/, or say that nothing is missing |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
 | `bun run beep app auth trial-available` | Verify that the authentication trial can reserve its own Alchemy stage |
-| `bun run beep app auth trial-challenge` | Verify missing and invalid Turnstile responses and the trial’s closed account routes |
+| `bun run beep app auth trial-challenge` | Verify the Turnstile challenge, the closed account routes and HIBP on the integration stage |
 | `bun run beep app auth trial-directory` | Run the rest of the SCIM lifecycle on the dedicated stage and read the roster back |
+| `bun run beep app auth trial-email-code` | Check step 7's email-code rows on the integration stage, reading mail back through Resend |
 | `bun run beep app auth trial-inbox` | Verify the controlled inbox domain and record Resend account usage. |
+| `bun run beep app auth trial-keys` | Check step 17's API key rows that the stage serves over HTTP |
+| `bun run beep app auth trial-operators` | Check step 12's admin rows on the integration stage's seeded accounts |
 | `bun run beep app auth trial-outputs` | Read the authentication trial's identifiers from the deployed Alchemy stage |
+| `bun run beep app auth trial-passkey` | Check step 8's passkey rows on the integration stage in Chromium |
 | `bun run beep app auth trial-providers` | Check the configured preview Cloudflare account and free Neon organization. |
-| `bun run beep app auth trial-removed` | Verify removal of the Turnstile inbox trial's Cloudflare and Neon resources. |
+| `bun run beep app auth trial-reference` | Check step 2's OpenAPI, i18n and last-login-method rows on the integration stage |
+| `bun run beep app auth trial-removed` | Verify removal of the integration stage's Cloudflare and Neon resources. |
+| `bun run beep app auth trial-tokens` | Check step 15's JWT and MCP rows that need no client grant on the integration stage |
 
 ### `bun run beep app api`
 

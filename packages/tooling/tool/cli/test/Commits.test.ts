@@ -14,13 +14,17 @@ import * as S from "effect/Schema"
 
 import { expectTypeOf } from "vitest"
 
+import { err, out } from "../src/Report.schema.ts"
 import {
+  advancesOfBranch,
   changeClassesOf,
   classOf,
   headerOf,
   placeOf,
   placeOfScope,
+  preparedMessage,
   refusalsOf,
+  reportOf,
   stepsOf
 } from "../src/commands/Commits/Commits.rules.ts"
 import {
@@ -251,5 +255,74 @@ describe("refusalsOf", () => {
       "the scope `nowhere` names no workspace, packet, `scratch` or `repo`",
       "the Change-Class trailer says `logic`; the paths say `tooling`"
     ])
+  })
+})
+
+describe("reportOf", () => {
+  it("writes a heading naming the range, then each line the check printed, in a fenced block", () => {
+    expect(
+      reportOf({ range: "HEAD^1..HEAD^2", lines: [err("aaa fix(nowhere): a rule"), out("bbb fix: a rule: passes")] })
+    ).toBe(
+      "### Commit check, report only: HEAD^1..HEAD^2\n\n~~~\naaa fix(nowhere): a rule\nbbb fix: a rule: passes\n~~~\n"
+    )
+  })
+})
+
+describe("advancesOfBranch", () => {
+  it("reads a goal slug from a <goal>/... branch and ignores any other branch", () => {
+    const goals = ["commit-record", "check-selection"]
+    assertSome(advancesOfBranch({ branch: "commit-record/step-4-prepare", goals }), "goals/commit-record")
+    assertNone(advancesOfBranch({ branch: "feat/something", goals }))
+    assertNone(advancesOfBranch({ branch: "main", goals }))
+    assertNone(advancesOfBranch({ branch: "commit-record", goals }))
+    assertNone(advancesOfBranch({ branch: "commit-record/", goals }))
+  })
+})
+
+describe("preparedMessage", () => {
+  it("adds Change-Class and Advances after a blank line on a subject-only message", () => {
+    expect(
+      preparedMessage({
+        message: "feat(repo-cli): add prepare\n",
+        classes: ["tooling", "test"],
+        advances: O.some("goals/commit-record")
+      })
+    ).toBe("feat(repo-cli): add prepare\n\nChange-Class: tooling, test\nAdvances: goals/commit-record\n")
+  })
+
+  it("appends to an existing trailer block without inserting a blank line", () => {
+    expect(
+      preparedMessage({
+        message: "feat(repo-cli): add prepare\n\nCo-Authored-By: Alice <alice@example.com>\n",
+        classes: ["tooling"],
+        advances: O.some("goals/commit-record")
+      })
+    ).toBe(
+      "feat(repo-cli): add prepare\n\nCo-Authored-By: Alice <alice@example.com>\nChange-Class: tooling\nAdvances: goals/commit-record\n"
+    )
+  })
+
+  it("places trailers before git's comment and scissors block in an interactive commit", () => {
+    expect(
+      preparedMessage({
+        message: "\n# Please enter the commit message\n# On branch commit-record/step-4-prepare\n",
+        classes: ["tooling"],
+        advances: O.some("goals/commit-record")
+      })
+    ).toBe(
+      "\n\nChange-Class: tooling\nAdvances: goals/commit-record\n\n# Please enter the commit message\n# On branch commit-record/step-4-prepare\n"
+    )
+  })
+
+  it("leaves trailers already written by the author untouched", () => {
+    const existing =
+      "feat(repo-cli): add prepare\n\nChange-Class: tooling, doc-comment\nAdvances: goals/commit-record#4\n"
+    expect(
+      preparedMessage({
+        message: existing,
+        classes: ["tooling"],
+        advances: O.some("goals/commit-record")
+      })
+    ).toBe(existing)
   })
 })

@@ -10,6 +10,7 @@
     "./ViolationRules": "./src/ViolationRules.config.ts",
     "./package.json": "./package.json",
     "./Host": "./src/Access.host.ts",
+    "./IntegrationStage": "./src/IntegrationStage.config.ts",
     "./Http": "./src/Access.http.ts",
     "./Config": "./src/Auth.config.ts",
     "./SignIn": "./src/SignIn.route.ts",

@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
 import * as S from "effect/Schema"
@@ -64,12 +65,19 @@ export const componentsCommand = Command.make(
         "Run without a visible browser; the target's landing must come up signed in by itself. With a window, keep the system pointer off it, or a hover is not shown"
       ),
       Flag.withDefault(false)
+    ),
+    resume: Flag.String("resume").pipe(
+      Flag.withDescription(
+        "Start from the browser profile an earlier run of this target left, named by its run folder (run-AbC123), and the session it holds"
+      ),
+      Flag.optional
     )
   },
   Effect.fn("Map.componentsCommand")(function* ({
     target,
     routes,
-    headless
+    headless,
+    resume
   }): Effect.fn.Return<
     void,
     string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError | S.SchemaError | ComponentsError,
@@ -93,6 +101,7 @@ export const componentsCommand = Command.make(
       target: policy,
       targetDirectory,
       headless,
+      resume: O.getOrUndefined(resume),
       install: (input) => installCaptureHttp(input).pipe(Effect.andThen(installCaptureSocket(input))),
       finish: Effect.fnUntraced(function* ({
         page,

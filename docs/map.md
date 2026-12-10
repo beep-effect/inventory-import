@@ -153,6 +153,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not | own |
 | `plural-helpers` | Plural words come from the catalog | own |
 | `private-paths` | Check every repository file for private home paths and the scratchpad for private folders | offered to the kit |
+| `process-exits` | No process.exit and no write to process.exitCode, in any first-party code file | offered to beep-effect |
 | `promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain | offered to beep-effect |
 | `props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file | own |
 | `provenance` | No comment carries a date, a person's name, a goal's path or name, a plan step or a pull request number | offered to beep-effect |
