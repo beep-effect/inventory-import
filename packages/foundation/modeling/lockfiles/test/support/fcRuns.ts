@@ -11,12 +11,10 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
-/**
- * Default fast-check options shared across lockfile property suites.
- *
- * @category constants
- */
-export const defaultRuns = { arbitrary: { runs: 100 } } as const
+type LockfileRoundTrips = {
+  <T, E>(schema: S.Codec<T, E>): (name: string) => void
+  <T, E>(name: string, schema: S.Codec<T, E>): void
+}
 
 /**
  * Assert that a codec round-trips values produced by an explicit generator schema.
@@ -46,14 +44,17 @@ export const roundTripsWith = <T, E>(params: {
 }
 
 /**
+ * Default fast-check options shared across lockfile property suites.
+ *
+ * @category constants
+ */
+export const defaultRuns = { arbitrary: { runs: 100 } } as const
+
+/**
  * Assert that a codec round-trips values generated directly by the schema itself.
  *
  * @category combinators
  */
-export const roundTrips: {
-  <T, E>(name: string, schema: S.Codec<T, E>): void
-  <T, E>(schema: S.Codec<T, E>): (name: string) => void
-} = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
-  const options = { name, schema, generation: schema }
-  roundTripsWith(options)
+export const roundTrips: LockfileRoundTrips = dual(2, function <T, E>(name: string, schema: S.Codec<T, E>): void {
+  return roundTripsWith({ name, schema, generation: schema })
 })
