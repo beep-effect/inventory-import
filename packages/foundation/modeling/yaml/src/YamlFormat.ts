@@ -1466,7 +1466,7 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
  * guessing. Parse a stream with `Yaml.parseAll` /
  * `Yaml.parseAllResult`.
  *
- * **Directive-carrying input keeps its prologue.** The stringifier does not
+ * The stringifier does not
  * re-emit `%YAML`/`%TAG` directive lines, and re-emitting a document without
  * its `%TAG` while keeping the shorthand tags that depend on it (`!e!foo`)
  * turns a valid file into one no parser can read. So `format`/`formatToString`
@@ -1508,7 +1508,7 @@ export class YamlFormat {
    *
    * Returns the edits that bring `text` to canonical shape; apply them with `YamlEdit.applyAll`. Empty when the input cannot be formatted faithfully.
    *
-   * **Multi-document streams format whole.** Input containing more than one
+   * Input containing more than one
    * document (a `---`-separated stream — a Kubernetes manifest, a pnpm 11
    * `pnpm-lock.yaml` with a config-dependency preamble) formats every
    * document in order, re-emitting each document's own framing (`---`,
@@ -1519,8 +1519,7 @@ export class YamlFormat {
    * a fatal diagnostic in any document (the same posture as single-document
    * input) and a stream carrying `%YAML`/`%TAG` directives.
    *
-   * **Directive-carrying documents yield `[]` on the single-document path
-   * too.** Directive lines are not re-emitted, and dropping a `%TAG` while
+   * Single documents with directives also yield `[]`. Dropping a `%TAG` while
    * keeping the shorthand tags that depend on it would turn a valid document
    * into an unparseable one — so a document carrying `%YAML`/`%TAG`
    * directives is left untouched. Detection is directive-token-level: a
@@ -1683,7 +1682,7 @@ export class YamlFormat {
    *
    * **Details**
    *
-   * **`value` may be a whole object graph.** An array is written as a block
+   * The replacement may be a whole object graph. An array is written as a block
    * sequence and any other non-null object as a block mapping over its own
    * enumerable string keys, recursively — the same lowering
    * `Yaml.stringify` applies to the same value, so `modify` and
@@ -1699,7 +1698,6 @@ export class YamlFormat {
    *
    * Returns an `Effect` that succeeds with the edits to apply (via `YamlEdit.applyAll`), or fails with {@link YamlModificationError}.
    *
-   * **Scalar replacement is region-confined and quote-preserving.**
    * When the path resolves to an existing single-line `plain`,
    * `single-quoted`, or `double-quoted` scalar with no tag, and
    * the replacement is a string, number, or boolean, `modify` splices
@@ -1726,7 +1724,7 @@ export class YamlFormat {
    * reference (`CircularReference`) and one nesting deeper than 256 levels
    * (`NestingDepthExceeded`).
    *
-   * **Single-document contract.** A `path` carries no document index, so on
+   * A `path` carries no document index, so on
    * a multi-document stream there is no rule for which document it names —
    * `modify` fails with {@link YamlModificationError} carrying a
    * `MultiDocumentStream` diagnostic rather than guessing document 1 (and
@@ -1734,7 +1732,7 @@ export class YamlFormat {
    * formatting needs no target). Detection is CST-level: a `---` inside a
    * block scalar or quoted string is content, not a document boundary.
    *
-   * **Directive prologues are kept verbatim.** A document carrying
+   * A document carrying
    * `%YAML`/`%TAG` directives keeps its prologue — the directive, comment
    * and blank lines through the `---` marker that ends them — byte for byte:
    * a splice touches only its target span, and the whole-document pipeline
@@ -1747,7 +1745,7 @@ export class YamlFormat {
    * {@link YamlModificationError} carrying a `DirectiveCarryingDocument`
    * diagnostic. A literal `%TAG` inside a scalar is content, not a directive.
    *
-   * **The declared YAML version governs fresh quoting.** modify writes YAML
+   * The declared YAML version governs fresh quoting. `modify` writes YAML
    * 1.2. Under a `%YAML 1.1` directive it also quotes every string it writes
    * that a YAML 1.1 reader would resolve to a non-string (`on`, `yes`,
    * `0777`, `1:30`, a date), on the splice and the whole-document path alike

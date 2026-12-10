@@ -103,6 +103,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstDocumentStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDocumentStartEvent" }>
+  /**
+   * Encoded representation of the document start event.
+   *
+   * @category models
+   */
   export namespace CstDocumentStartEvent {
     /**
      * `CstDocumentStartEvent` as it is encoded.
@@ -121,6 +126,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstDocumentEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDocumentEndEvent" }>
+  /**
+   * Encoded representation of the document end event.
+   *
+   * @category models
+   */
   export namespace CstDocumentEndEvent {
     /**
      * `CstDocumentEndEvent` as it is encoded.
@@ -139,6 +149,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstMapStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstMapStartEvent" }>
+  /**
+   * Encoded representation of the map start event.
+   *
+   * @category models
+   */
   export namespace CstMapStartEvent {
     /**
      * `CstMapStartEvent` as it is encoded.
@@ -158,6 +173,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstMapEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstMapEndEvent" }>
+  /**
+   * Encoded representation of the map end event.
+   *
+   * @category models
+   */
   export namespace CstMapEndEvent {
     /**
      * `CstMapEndEvent` as it is encoded.
@@ -176,6 +196,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstSeqStartEvent = Extract<CstVisitorEvent, { readonly _tag: "CstSeqStartEvent" }>
+  /**
+   * Encoded representation of the seq start event.
+   *
+   * @category models
+   */
   export namespace CstSeqStartEvent {
     /**
      * `CstSeqStartEvent` as it is encoded.
@@ -195,6 +220,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstSeqEndEvent = Extract<CstVisitorEvent, { readonly _tag: "CstSeqEndEvent" }>
+  /**
+   * Encoded representation of the seq end event.
+   *
+   * @category models
+   */
   export namespace CstSeqEndEvent {
     /**
      * `CstSeqEndEvent` as it is encoded.
@@ -213,6 +243,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstKeyEvent = Extract<CstVisitorEvent, { readonly _tag: "CstKeyEvent" }>
+  /**
+   * Encoded representation of the key event.
+   *
+   * @category models
+   */
   export namespace CstKeyEvent {
     /**
      * `CstKeyEvent` as it is encoded.
@@ -232,6 +267,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstValueEvent = Extract<CstVisitorEvent, { readonly _tag: "CstValueEvent" }>
+  /**
+   * Encoded representation of the value event.
+   *
+   * @category models
+   */
   export namespace CstValueEvent {
     /**
      * `CstValueEvent` as it is encoded.
@@ -251,6 +291,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstScalarEvent = Extract<CstVisitorEvent, { readonly _tag: "CstScalarEvent" }>
+  /**
+   * Encoded representation of the scalar event.
+   *
+   * @category models
+   */
   export namespace CstScalarEvent {
     /**
      * `CstScalarEvent` as it is encoded.
@@ -270,6 +315,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstAliasEvent = Extract<CstVisitorEvent, { readonly _tag: "CstAliasEvent" }>
+  /**
+   * Encoded representation of the alias event.
+   *
+   * @category models
+   */
   export namespace CstAliasEvent {
     /**
      * `CstAliasEvent` as it is encoded.
@@ -289,6 +339,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstCommentEvent = Extract<CstVisitorEvent, { readonly _tag: "CstCommentEvent" }>
+  /**
+   * Encoded representation of the comment event.
+   *
+   * @category models
+   */
   export namespace CstCommentEvent {
     /**
      * `CstCommentEvent` as it is encoded.
@@ -308,6 +363,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstDirectiveEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDirectiveEvent" }>
+  /**
+   * Encoded representation of the directive event.
+   *
+   * @category models
+   */
   export namespace CstDirectiveEvent {
     /**
      * `CstDirectiveEvent` as it is encoded.
@@ -327,6 +387,11 @@ export declare namespace CstVisitorEvent {
    * @category models
    */
   export type CstErrorEvent = Extract<CstVisitorEvent, { readonly _tag: "CstErrorEvent" }>
+  /**
+   * Encoded representation of the error event.
+   *
+   * @category models
+   */
   export namespace CstErrorEvent {
     /**
      * `CstErrorEvent` as it is encoded.
