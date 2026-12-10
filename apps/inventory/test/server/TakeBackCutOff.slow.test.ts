@@ -14,6 +14,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as HttpApiTest from "effect/http-api/HttpApiTest"
@@ -89,7 +90,7 @@ const stored = Effect.fn("test.takeBackCutOff.stored")(function* (): Effect.fn.R
  */
 const cutOff = Effect.fn("test.takeBackCutOff.cutOff")(function* (
   view: ImportView
-): Effect.fn.Return<void, never, Models> {
+): Effect.fn.Return<void, never, Models | Scope.Scope> {
   const models = yield* Models
   const server = yield* models.catalogServer
   yield* server
@@ -113,7 +114,8 @@ const importedAndCutOff = Effect.fn("test.takeBackCutOff.importedAndCutOff")(fun
 > {
   const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
   const marcus = as("mem_marcus")
-  const staged = yield* upload({ client, table: yield* stage(new File([messy], "items_messy.csv")) }).pipe(marcus)
+  const table = yield* stage(new File([messy], "items_messy.csv"))
+  const staged = yield* upload({ client, table }).pipe(marcus)
   const confirmed = yield* client.imports
     .commit({
       params: { id: staged.id },
@@ -123,7 +125,8 @@ const importedAndCutOff = Effect.fn("test.takeBackCutOff.importedAndCutOff")(fun
   yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })
   yield* cutOff(confirmed)
   // The split: the model's rows are gone, D1 still holds every item and the import imported.
-  expect(yield* stored()).toEqual([
+  const split = yield* stored()
+  expect(split).toEqual([
     Stored.make({
       items: 155,
       itemRows: 0,
@@ -152,7 +155,8 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
       const { client, marcus, confirmed } = yield* importedAndCutOff()
       const params = { id: confirmed.id }
       const view = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect(yield* stored()).toEqual([
+      const afterRead = yield* stored()
+      expect(afterRead).toEqual([
         Stored.make({
           items: 0,
           itemRows: 0,
@@ -180,11 +184,13 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
           (line) => line.detail
         )
       ).toEqual(["items_messy.csv: removed 155 items"])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
+      const listed = yield* client.items.list().pipe(marcus)
+      expect(listed.length).toBe(0)
 
       // A second read finds nothing in force: it writes nothing and says nothing again.
       yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect(yield* stored()).toEqual([
+      const afterSecondRead = yield* stored()
+      expect(afterSecondRead).toEqual([
         Stored.make({
           items: 0,
           itemRows: 0,
@@ -212,7 +218,8 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
     > {
       const { client, marcus, confirmed } = yield* importedAndCutOff()
-      const firstOption = A.head(yield* client.items.list().pipe(marcus))
+      const written = yield* client.items.list().pipe(marcus)
+      const firstOption = A.head(written)
       assertTrue(O.isSome(firstOption), "expected the import to have written an item")
       const first = firstOption.value
       // An edit on the Items page reaches only D1: the model's walk had already removed the item.
@@ -225,7 +232,8 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       const mark = yield* logMark
       const view = yield* client.imports.get({ query: { row: [] }, params: { id: confirmed.id } }).pipe(marcus)
       const logged = yield* loggedSince(mark)
-      expect(yield* stored()).toEqual([
+      const afterEdit = yield* stored()
+      expect(afterEdit).toEqual([
         Stored.make({
           items: 1,
           itemRows: 0,
@@ -238,7 +246,8 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       ])
       // Named where the Result step lists the items a take-back kept.
       expect([view.takeBack.keptCount, A.map(view.takeBack.kept, (item) => item.sku)]).toEqual([1, [first.sku]])
-      expect(A.map(yield* client.items.list().pipe(marcus), (item) => item.sku)).toEqual([first.sku])
+      const left = yield* client.items.list().pipe(marcus)
+      expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
       expect(logged).toContain(first.sku)
       expect(logged).toContain(confirmed.id)
       expect(Str.includes("the catalog's model may hold no row")(logged)).toBe(true)
@@ -260,7 +269,8 @@ layer(TypedApp)("a take-back cut off between the model and D1, then a reopen", (
       const { client, marcus, confirmed } = yield* importedAndCutOff()
       const reopened = yield* client.imports.reopen({ params: { id: confirmed.id } }).pipe(marcus)
       expect(reopened.status).toBe("Open")
-      expect(yield* stored()).toEqual([
+      const afterReopen = yield* stored()
+      expect(afterReopen).toEqual([
         Stored.make({
           items: 0,
           itemRows: 0,
@@ -271,7 +281,8 @@ layer(TypedApp)("a take-back cut off between the model and D1, then a reopen", (
           draft: "Open"
         })
       ])
-      expect((yield* client.items.list().pipe(marcus)).length).toBe(0)
+      const remaining = yield* client.items.list().pipe(marcus)
+      expect(remaining.length).toBe(0)
     })
   )
 })
