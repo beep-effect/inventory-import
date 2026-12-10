@@ -109,12 +109,12 @@ export const noErrorScreen = always(() => errorShown.current === null)
  */
 const serverErrors = extract((state) =>
   state.window.performance.getEntriesByType("resource").flatMap((entry) => {
-    const timing = entry as PerformanceResourceTiming
-    const url = new URL(timing.name)
+    if (!(entry instanceof state.window.PerformanceResourceTiming)) return []
+    const url = new URL(entry.name)
     return url.origin === state.window.location.origin &&
       url.pathname.startsWith("/api/") &&
-      timing.responseStatus >= 500
-      ? [`${timing.responseStatus} ${url.pathname}`]
+      entry.responseStatus >= 500
+      ? [`${entry.responseStatus} ${url.pathname}`]
       : []
   })
 )
@@ -192,11 +192,15 @@ const continueDraft = registerCustomAction("continueDraft", async (document) => 
  */
 const noise = ["Copy element", "Collapse toolbar", "Expand toolbar", "Stop selecting element"]
 const leaves = ["/items", "/activity", "/people"]
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null
+
 const isNoise = (action: unknown): boolean => {
-  if (typeof action !== "object" || action === null || !("Click" in action)) return false
-  const fingerprint = (action as { Click: { fingerprint: Record<string, unknown> } }).Click.fingerprint
-  const name = String(fingerprint["accessibleName"] ?? fingerprint["accessible_name"] ?? "")
-  const href = String(fingerprint["href"] ?? "")
+  if (!isRecord(action) || !isRecord(action["Click"]) || !isRecord(action["Click"]["fingerprint"])) return false
+  const fingerprint = action["Click"]["fingerprint"]
+  const rawName = fingerprint["accessibleName"] ?? fingerprint["accessible_name"]
+  const name = typeof rawName === "string" ? rawName : ""
+  const rawHref = fingerprint["href"]
+  const href = typeof rawHref === "string" ? rawHref : ""
   if (noise.includes(name) || name.startsWith("Switch to ") || href.includes("/samples/")) return true
   return (place.current === "review" || place.current === "result") && leaves.includes(href)
 }
