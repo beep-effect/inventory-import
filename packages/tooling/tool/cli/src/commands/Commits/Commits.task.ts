@@ -210,15 +210,11 @@ const decodeClassFilter = Effect.fnUntraced(function* (
   raw: O.Option<string>
 ): Effect.fn.Return<O.Option<ChangeClass>, RepoError> {
   if (O.isNone(raw)) return O.none()
-  const parsed = yield* S.decodeEffect(ChangeClassSchema)(raw.value).pipe(
-    Effect.mapError(() =>
-      RepoError.make({
-        path: "--class",
-        message: `\`${raw.value}\` is not one of ${A.join(ChangeClassSchema.literals, ", ")}`
-      })
-    )
-  )
-  return O.some(parsed)
+  if (S.is(ChangeClassSchema)(raw.value)) return O.some(raw.value)
+  return yield* RepoError.make({
+    path: "--class",
+    message: `\`${raw.value}\` is not one of ${A.join(ChangeClassSchema.literals, ", ")}`
+  })
 })
 
 /** Builds the `git log` arguments for `commits query`. */
