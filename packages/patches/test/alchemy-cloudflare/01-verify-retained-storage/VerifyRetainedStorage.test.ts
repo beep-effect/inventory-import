@@ -192,6 +192,7 @@ type TopologyRead<A = ReadonlyArray<unknown>> = {
 
 type TopologyFixture = {
   readonly desired: ReadonlyArray<Workers.DurableObjectNamespaceWorkerBinding>
+  readonly retiringClasses: Workers.Worker["Binding"]["retiringClasses"]
   readonly stored: Workers.Worker["Attributes"]["durableObjectNamespaces"]
   readonly settings: TopologyRead
   readonly registry: TopologyRead
@@ -281,6 +282,7 @@ const foreignNamespace = {
 
 const ownedTopology = {
   desired: [ownedBinding],
+  retiringClasses: undefined,
   stored: worker.durableObjectNamespaces,
   settings: repeatedRead([ownedSettings]),
   registry: repeatedRead([sqliteNamespace]),
@@ -305,6 +307,13 @@ const externalTopology = {
   registry: repeatedRead([sqliteNamespace, foreignNamespace])
 } satisfies TopologyFixture
 
+const staleRetiringClasses: NonNullable<Workers.Worker["Binding"]["retiringClasses"]> = [
+  { group: "Legacy", className: "RetiredAggregate", binding: "RETIRED_AGGREGATE" }
+]
+const liveRetiringClasses: NonNullable<Workers.Worker["Binding"]["retiringClasses"]> = [
+  { group: "Legacy", className: "Island", binding: "ISLAND" }
+]
+
 const acceptedTopologies = [
   {
     ...ownedTopology,
@@ -324,6 +333,13 @@ const acceptedTopologies = [
     description: "does not require or upload storage metadata for an external namespace",
     storage: "sqlite",
     wireBindings: [ownedBindingPayload, foreignSettings]
+  },
+  {
+    ...ownedTopology,
+    description: "allows declared retiringClasses when none exist on the retained Worker",
+    retiringClasses: staleRetiringClasses,
+    storage: "sqlite",
+    wireBindings: [ownedBindingPayload]
   }
 ] satisfies ReadonlyArray<
   TopologyFixture & {
@@ -409,6 +425,13 @@ const refusedTopologies = [
     description: "refuses when the last registry read reports a different backend",
     registry: { ...repeatedRead([sqliteNamespace]), later: [kvNamespace] },
     refusal: unverifiedNamespaces
+  },
+  {
+    ...ownedTopology,
+    description: "refuses declared retiringClasses when a retiring class is live on the retained Worker",
+    retiringClasses: liveRetiringClasses,
+    refusal:
+      "A guarded Worker update requires an account-level script and cannot use staged rollouts or retire Durable Object classes."
   }
 ] satisfies ReadonlyArray<TopologyFixture & { readonly description: string; readonly refusal: string }>
 
@@ -560,6 +583,13 @@ const refusedAcknowledgments = [
     description: "refuses alias loss during post-upload reconciliation",
     settings: { ...aliasedTopology.settings, terminal: [ownedSettings] },
     refusal: postUploadUnverifiedNamespaces
+  },
+  {
+    ...ownedTopology,
+    description: "refuses a different Worker ID in the PUT response when stale retiringClasses are declared",
+    retiringClasses: staleRetiringClasses,
+    uploadTag: replacementWorkerId,
+    refusal: "The guarded Worker upload succeeded, but Cloudflare returned a different immutable Worker ID."
   }
 ] satisfies ReadonlyArray<TopologyFixture & { readonly description: string; readonly refusal: string }>
 
@@ -627,7 +657,12 @@ const reconcileTopology = Effect.fnUntraced(function* (fixture: TopologyFixture)
       news,
       olds: news,
       output: { ...worker, durableObjectNamespaces: fixture.stored },
-      bindings: A.map(fixture.desired, (binding) => ({ sid: binding.name, data: { bindings: [binding] } })),
+      bindings: [
+        ...A.map(fixture.desired, (binding) => ({ sid: binding.name, data: { bindings: [binding] } })),
+        ...(fixture.retiringClasses === undefined
+          ? []
+          : [{ sid: "retiring", data: { retiringClasses: fixture.retiringClasses } }])
+      ],
       session: noopSession,
       protected: true,
       retainPhysical: true
