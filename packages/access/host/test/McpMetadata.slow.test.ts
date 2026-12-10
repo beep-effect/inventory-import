@@ -12,14 +12,14 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as HttpRouter from "effect/http/HttpRouter"
 
-import { memoryAdapter } from "better-auth/adapters/memory"
+import { Memory } from "@alchemy.run/better-auth/Memory"
 
 import { BetterAuth, loopbackIssuer } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 
 import { accessMemory } from "@inventory/access-domain/Access.memory"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
-import { authOptions } from "@inventory/access-host/AuthOptions"
+import { authRules } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { mcpResourceOf } from "@inventory/access-host/McpIssuer"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
@@ -52,29 +52,11 @@ it.effect(
     const publicUrl = yield* S.decodeEffect(PublicUrl)(new URL(loopbackIssuer))
     const auth = BetterAuth.layer(
       BetterAuthSettings.make({ production: false, secret: O.some(secret), publicUrl: O.some(publicUrl) }),
-      ({ baseURL, issuer, secret: resolvedSecret }) =>
+      ({ baseURL, issuer }) =>
         composeAuth({
-          rules: authOptions({
+          rules: authRules({
             ...choices,
             baseURL,
-            database: memoryAdapter({
-              user: [],
-              account: [],
-              session: [],
-              verification: [],
-              organization: [],
-              member: [],
-              jwks: [],
-              oauthClient: [],
-              oauthResource: [],
-              oauthClientResource: [],
-              oauthClientAssertion: [],
-              oauthConsent: [],
-              oauthAccessToken: [],
-              oauthRefreshToken: [],
-              deviceCode: []
-            }),
-            secret: resolvedSecret,
             rateLimit: false
           }),
           store: AuthStore.Enum.D1,
@@ -87,7 +69,7 @@ it.effect(
             issuer
           })
         })
-    )
+    ).pipe(Layer.provide(Memory()))
     const items = Layer.sync(McpItemSource, () => {
       const list: McpItemSourceShape["list"] = Effect.fn("McpItemSource.list")(() => Effect.succeed([]))
       return McpItemSource.of({ list })
