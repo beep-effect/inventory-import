@@ -52,10 +52,26 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import { defect } from "@beep/utils/Defect"
 import * as O from "@beep/utils/Option"
 
-
-import { defect } from "@beep/utils/Defect"
+import type {
+  Break,
+  Definition,
+  Delete,
+  Emphasis,
+  FootnoteReference,
+  Html,
+  Image,
+  ImageReference,
+  InlineCode,
+  Link,
+  LinkReference,
+  PhrasingContent,
+  Position,
+  Strong,
+  Text
+} from "../MarkdownNode.ts"
 import { GuardExceeded } from "./carriers.ts"
 import type { InlineNode } from "./inlineNode.ts"
 import { appendChild, childrenOf, insertAfter, makeInlineNode, moveSiblings, unlink } from "./inlineNode.ts"
@@ -65,7 +81,6 @@ import type { Delimiter, InlineConstruct, InlineDialect, InlineScanner, InlineSo
 import { Bracket } from "./inlineTypes.ts"
 import { insertStrikethrough } from "./inlines/strikethrough.ts"
 import { MAX_NESTING_DEPTH } from "./limits.ts"
-import type { Break, Definition, Delete, Emphasis, FootnoteReference, Html, Image, ImageReference, InlineCode, Link, LinkReference, PhrasingContent, Position, Strong, Text } from "../MarkdownNode.ts"
 import { trustedNode } from "./nodes.ts"
 import { globalOf, matchFrom, unitAt } from "./patterns.ts"
 import { sourceOffsetAt } from "./segments.ts"
@@ -696,7 +711,7 @@ class InlineParser implements InlineScanner {
    */
   private materialize(parent: InlineNode, depth: number): ReadonlyArray<PhrasingContent> {
     if (depth > MAX_NESTING_DEPTH) {
-      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, this.offsetAt(parent.start))
+      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, this.offsetAt(parent.start)))
     }
 
     const children: PhrasingContent[] = []

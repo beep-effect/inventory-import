@@ -72,14 +72,36 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { defect } from "@beep/utils/Defect"
 import { replaceAllWith } from "@beep/utils/Str"
 
-import { defect } from "@beep/utils/Defect"
-
+import type {
+  Code,
+  Definition,
+  Emphasis,
+  EmphasisChar,
+  FenceChar,
+  FlowContent,
+  FootnoteDefinition,
+  Frontmatter,
+  Heading,
+  List,
+  ListItem,
+  MdxjsEsm,
+  MdxJsxAttributeContent,
+  MdxJsxFlowElement,
+  MdxJsxTextElement,
+  Paragraph,
+  PhrasingContent,
+  ReferenceType,
+  Root,
+  Strong,
+  Table,
+  TableAlign
+} from "../MarkdownNode.ts"
 import { GuardExceeded } from "./carriers.ts"
 import { $I } from "./identity.ts"
 import { MAX_NESTING_DEPTH } from "./limits.ts"
-import type { Code, Definition, Emphasis, EmphasisChar, FenceChar, FlowContent, FootnoteDefinition, Frontmatter, Heading, List, ListItem, MdxjsEsm, MdxJsxAttributeContent, MdxJsxFlowElement, MdxJsxTextElement, Paragraph, PhrasingContent, ReferenceType, Root, Strong, Table, TableAlign } from "../MarkdownNode.ts"
 import { ENTITY } from "./unescape.ts"
 
 /**
@@ -140,7 +162,7 @@ const guard: {
 } = dual(2, (state: StringifyState, node: { position: { start: { offset: number } } }): void => {
   state.depth += 1
   if (state.depth > MAX_NESTING_DEPTH) {
-    return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, state.depth, node.position.start.offset)
+    return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, state.depth, node.position.start.offset))
   }
 })
 

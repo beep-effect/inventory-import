@@ -253,7 +253,7 @@ class BlockParser implements BlockScanner {
   get tip(): BlockNode {
     const tip = this.tipNode
     if (tip === undefined) {
-      return defect(BlockParserError.make({ message: "block parser: the tip was read after the document was finalized" })
+      return defect(BlockParserError.make({ message: "block parser: the tip was read after the document was finalized" }))
     }
     return tip
   }
@@ -359,13 +359,13 @@ class BlockParser implements BlockScanner {
 
     const parent = this.tip
     const depth = parent.depth + 1
-    if (depth > MAX_NESTING_DEPTH)) {
+    if (depth > MAX_NESTING_DEPTH) {
       // The hardening guard. Container nesting is the block pass's only
       // unbounded recursion surface — the line loop itself is iterative —
       // and materialization walks whatever this builds, so refusing here
       // is what keeps the walk inside the stack. The facade materializes
       // the typed error; the engine only ever throws the raw carrier.
-      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, this.lineStart + offsetInLine)
+      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, this.lineStart + offsetInLine))
     }
 
     const child = makeBlockNode(type, this.lineStart + offsetInLine, this.lineNumber, depth)
@@ -702,7 +702,7 @@ class BlockParser implements BlockScanner {
 
   private validateDepth(node: MarkdownNode, depth: number): void {
     if (depth > MAX_NESTING_DEPTH) {
-      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, node.position.start.offset)
+      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, node.position.start.offset))
     }
     if ("children" in node) {
       for (const child of node.children) this.validateDepth(child, depth + 1)
@@ -752,7 +752,7 @@ class BlockParser implements BlockScanner {
 
     const materialized = this.materializeBlock(this.doc, context, references.definitionNodes)
     if (materialized === undefined || materialized.type !== "root") {
-      return defect(BlockParserError.make({ message: "block parser: the document construct did not materialize a root" })
+      return defect(BlockParserError.make({ message: "block parser: the document construct did not materialize a root" }))
     }
 
     const root = this.withFrontmatter(materialized)

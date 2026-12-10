@@ -64,7 +64,10 @@ const hashCollisions = (): { readonly document: string; readonly badKey: string 
 
   const [badKey, ...rest] = collisions
   if (badKey === undefined) {
-    return Result.getOrThrowWith(Result.fail(new Error("hashCollisions: no collisions found (unreachable for COUNT=50000)), identity)")
+    return Result.getOrThrowWith(
+      Result.fail(new Error("hashCollisions: no collisions found (unreachable for COUNT=50000)")),
+      identity
+    )
   }
 
   const document = A.join(
