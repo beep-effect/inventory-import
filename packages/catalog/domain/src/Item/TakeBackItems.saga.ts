@@ -35,7 +35,7 @@ import * as MarkItemsTakenBack from "../Import/commands/MarkItemsTakenBack.comma
 import { ItemKept, TakeBackWalk } from "../Import/values/TakeBackWalk.value.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { retriedStep } from "../internal/stepRetry.ts"
+import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { Change } from "../values/Change.value.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -333,7 +333,8 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
         name: "TakeBackItems.read",
         success: steps,
         execute: read(),
-        why: "the take-back's items could not be read"
+        why: "the take-back's items could not be read",
+        schedule: stepSchedule
       })
       const pieces = yield* Effect.forEach(
         A.chunksOf(toWalk, pieceSize),
@@ -342,7 +343,8 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
             name: `TakeBackItems.items/${index}`,
             success: pieceResult,
             execute: walkPiece(piece),
-            why: "ItemRows had not written the piece's rows in time"
+            why: "ItemRows had not written the piece's rows in time",
+            schedule: stepSchedule
           }),
         { concurrency: 1 }
       )

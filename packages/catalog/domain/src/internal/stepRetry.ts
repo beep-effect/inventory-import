@@ -55,7 +55,8 @@ export const stepSchedule: Schedule.Schedule<unknown, NotReady> = Schedule.max([
 ])
 
 /**
- * A saga's step as an activity tried again on `schedule` while it fails `NotReady`, then the step's defect.
+ * A saga's step as an activity tried again on `schedule` (the sagas pass `stepSchedule`) while it fails `NotReady`,
+ * then the step's defect.
  *
  * **Details**
  *
@@ -70,7 +71,7 @@ export const retriedStep = <Success extends S.Constraint, R>(options: {
   readonly success: Success
   readonly execute: Effect.Effect<Success["Type"], NotReady, R>
   readonly why: string
-  readonly schedule?: Schedule.Schedule<unknown, NotReady> | undefined
+  readonly schedule: Schedule.Schedule<unknown, NotReady>
 }): Effect.Effect<
   Success["Type"],
   never,
@@ -85,6 +86,6 @@ export const retriedStep = <Success extends S.Constraint, R>(options: {
     error: NotReady,
     execute: options.execute
   }).pipe(
-    Activity.retry({ name: options.name, schedule: options.schedule ?? stepSchedule }),
+    Activity.retry({ name: options.name, schedule: options.schedule }),
     stepDefect({ step: options.name, why: options.why })
   )

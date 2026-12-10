@@ -76,14 +76,11 @@ export class ItemRows extends Domain.Projection(
  *
  * @category combinators
  */
-export const pieceCaughtUp = <Receipt>(options: {
-  readonly progress: {
-    readonly caughtUp: (
-      receipt: Receipt,
-      options: { readonly timeout: Duration.Input }
-    ) => Effect.Effect<void, Domain.ConsistencyTimeout>
-  }
-  readonly sent: ReadonlyArray<readonly [number, { readonly receipt: O.Option<Receipt> }]>
+export const pieceCaughtUp = (options: {
+  readonly progress: Projection.Progress
+  readonly sent: ReadonlyArray<
+    readonly [number, { readonly receipt: O.Option<Parameters<Projection.Progress["caughtUp"]>[0]> }]
+  >
   readonly concurrency: number
   readonly patience: Duration.Input
 }): Effect.Effect<void, Domain.ConsistencyTimeout> =>

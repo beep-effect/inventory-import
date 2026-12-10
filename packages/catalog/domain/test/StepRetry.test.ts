@@ -12,6 +12,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertExitSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
@@ -81,9 +82,6 @@ const probe = Probe.toLayer(
   })
 ).pipe(Layer.provideMerge(Domain.InMemory))
 
-/** What a finished run returned, if it succeeded. */
-const succeeded = <A, E>(exit: Exit.Exit<A, E>): O.Option<A> => (Exit.isSuccess(exit) ? O.some(exit.value) : O.none())
-
 const awaitComplete = (id: string) =>
   Probe.poll(id).pipe(
     Effect.flatMap((result) =>
@@ -105,11 +103,9 @@ describe("retriedStep on the saga engine", () => {
         const first = yield* awaitComplete(id)
         yield* Probe.resume(id)
         const again = yield* awaitComplete(id)
-        expect({ first: succeeded(first.exit), again: succeeded(again.exit), tries }).toEqual({
-          first: O.some(3),
-          again: O.some(3),
-          tries: 3
-        })
+        assertExitSuccess(first.exit, 3)
+        assertExitSuccess(again.exit, 3)
+        expect(tries).toBe(3)
       })
     )
 

@@ -31,7 +31,7 @@ import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
-import { retriedStep } from "../internal/stepRetry.ts"
+import { retriedStep, stepSchedule } from "../internal/stepRetry.ts"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
@@ -215,7 +215,8 @@ export const CreateItemsLive = CreateItems.toLayer(
             name: `CreateItems.rows/${index}`,
             success: pieceResult,
             execute: writePiece(rows),
-            why: "ItemRows had not written the piece's rows in time"
+            why: "ItemRows had not written the piece's rows in time",
+            schedule: stepSchedule
           }),
         { concurrency: 1 }
       )
