@@ -420,16 +420,17 @@ const serverOf = (client: object): unknown => {
   return O.isSome(toImpl) ? toImpl.value(client) : undefined
 }
 
-const field = (value: unknown, key: string): unknown => (P.isObject(value) ? Reflect.get(value, key) : undefined)
+const field = (input: { readonly value: unknown; readonly key: string }): unknown =>
+  P.isObject(input.value) ? Reflect.get(input.value, input.key) : undefined
 
 const serverBrowserOf = (owner: Browser | BrowserContext): unknown => {
   const server = serverOf(owner)
-  return field(server, "_browser") ?? server
+  return field({ value: server, key: "_browser" }) ?? server
 }
 
 // The browser's own DevTools connection: a server browser holds it, a server context holds its browser.
 const browserConnectionOf = (owner: Browser | BrowserContext): Effect.Effect<object, string> => {
-  const connection = field(serverBrowserOf(owner), "_connection")
+  const connection = field({ value: serverBrowserOf(owner), key: "_connection" })
   return P.isObject(connection) && isCdpSession(Reflect.get(connection, "rootSession"))
     ? Effect.succeed(connection)
     : Effect.fail("The browser's DevTools connection cannot be reached; the browser-wide guard cannot be installed")
@@ -438,8 +439,9 @@ const browserConnectionOf = (owner: Browser | BrowserContext): Effect.Effect<obj
 // Playwright's server-side force kill for a locally launched browser: terminates the browser process group at once so
 // no renderer keeps sending while a graceful `Browser.close` tears down DevTools sessions and clears offline emulation.
 const browserKillOf = (owner: Browser | BrowserContext): O.Option<() => unknown> => {
-  const browserProcess = field(field(serverBrowserOf(owner), "options"), "browserProcess")
-  const kill = field(browserProcess, "kill")
+  const options = field({ value: serverBrowserOf(owner), key: "options" })
+  const browserProcess = field({ value: options, key: "browserProcess" })
+  const kill = field({ value: browserProcess, key: "kill" })
   return P.isFunction(kill) ? O.some(() => Reflect.apply(kill, browserProcess, [])) : O.none()
 }
 
