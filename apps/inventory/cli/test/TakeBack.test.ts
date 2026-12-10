@@ -1,0 +1,114 @@
+/**
+ * Exercises how `journey take-back` judges what it read after the sample was imported and taken back: a take-back that
+ * left nothing behind passes, one that left items listed or recorded nothing fails with the page and both numbers
+ * named. Then the command line refuses to run without a browser before it writes anything.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+
+import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
+
+import { CommandFailed } from "../src/Cli.errors.ts"
+import { countsOf } from "../src/commands/Journey/ImportSample.rules.ts"
+import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
+import { Journey } from "../src/commands/Journey/Journey.service.ts"
+import type { TookBackSeen } from "../src/commands/Journey/TakeBack.rules.ts"
+import { itemsListed, removedIn, takeBackDifferences } from "../src/commands/Journey/TakeBack.rules.ts"
+import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
+
+/** What the journey reads on the messy sample against a fresh Dev stack, imported and taken back. */
+const seen: TookBackSeen = {
+  imported: {
+    readLine: "200 rows read · 20 values fixed automatically",
+    rowsRead: O.some(200),
+    review: countsOf(["Needs a decision 24", "Cannot import 21", "Ready 155", "All 200"]),
+    confirmWords: "Import 155 items",
+    confirmed: O.some(155),
+    resultLine: "Imported items_messy.csv Dana Whitfield · Dec 10, 2026, 1:02 AM",
+    result: countsOf(["Not imported 45", "Imported 155", "Already there 0", "All 200"]),
+    problems: []
+  },
+  itemsBefore: "155 items",
+  confirmWords: "Take back 155 items",
+  heading: "Took back items_messy.csv",
+  headerLine: "Dana Whitfield · Dec 10, 2026, 1:03 AM · removed 155 items",
+  itemsAfter: "No items yet. Import a file to create them.",
+  activity: O.some("Took back an import items_messy.csv: removed 155 Dana Whitfield"),
+  problems: []
+}
+
+describe("what take-back reads", () => {
+  it("reads the Items page's line, no items as 0, and the number a line says was removed", () => {
+    expect(itemsListed("1,155 items · newest first")).toEqual(O.some(1155))
+    expect(itemsListed("No items yet. Import a file to create them.")).toEqual(O.some(0))
+    expect(removedIn("items_messy.csv: removed 155")).toEqual(O.some(155))
+    expect(removedIn("Dana Whitfield · Dec 10")).toEqual(O.none())
+  })
+})
+
+describe("how take-back judges what is stored", () => {
+  it("finds nothing wrong when every item the import created is gone and the take-back is recorded", () => {
+    expect(takeBackDifferences(seen)).toEqual([])
+  })
+
+  it("names the pages when the take-back failed and left every item listed", () => {
+    expect(
+      takeBackDifferences({
+        ...seen,
+        heading: "Imported items_messy.csv",
+        headerLine: "Dana Whitfield · Dec 10, 2026, 1:02 AM",
+        itemsAfter: "155 items",
+        activity: O.none()
+      })
+    ).toEqual([
+      'Result: its heading reads "Imported items_messy.csv" after the take-back, not "Took back items_messy.csv"',
+      'Result: its line "Dana Whitfield · Dec 10, 2026, 1:02 AM" says nothing removed',
+      "Items: it still lists 155 after the take-back; every item the import created should be gone",
+      'Activity: it shows no "Took back an import" line'
+    ])
+  })
+
+  it("names both numbers when the take-back is recorded but left items behind", () => {
+    expect(
+      takeBackDifferences({
+        ...seen,
+        headerLine: "Dana Whitfield · Dec 10, 2026, 1:03 AM · removed 91 items",
+        itemsAfter: "64 items",
+        activity: O.some("Took back an import items_messy.csv: removed 91 Dana Whitfield")
+      })
+    ).toEqual([
+      "Result: it says removed 91, but the import created 155",
+      "Items: it still lists 64 after the take-back; every item the import created should be gone",
+      "Activity: it says removed 91, but the import created 155"
+    ])
+  })
+})
+
+const journey = cliOf(journeyCommand)
+
+describe("take-back, run through its command line", () => {
+  it.effect(
+    "with CHROME_PATH naming no file says where it looked and that nothing was run",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const ran = yield* ranIn({
+        tree: {},
+        run: journey(["journey", "take-back", "--origin", "http://localhost:1337"]).pipe(built(Journey.layer)),
+        tools: noTools,
+        env: { CHROME_PATH: "/nope" }
+      })
+      expect(ran.result).toEqual(
+        Result.fail(
+          CommandFailed.make({
+            message: `take-back FAIL  no browser at ${diagnosticPath({ text: "/nope", file: "/nope" })}: set CHROME_PATH. Nothing was run.`
+          })
+        )
+      )
+      expect([ran.out, ran.err]).toEqual([[], []])
+    })
+  )
+})
