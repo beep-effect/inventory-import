@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8551c35b9dc9f61e5ecf4503f6b9cc1b7076048d5c39550593bdd7af2e4db3b6",
+  "review_key": "similar-code:review:v1:17ce04ca974af69a5f389c0ed633fb7110f60487a899f506dd8d461ab615d04a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogHeader (alert-dialog.tsx) renders `alert-dialog-header` as <div> with \"grid grid-rows-[auto_1fr] place-items-center gap-1.5\"; CardHeader (card.tsx) renders `card-header` as <div> with \"@container/card-header grid auto-rows-min grid-rows-[auto_auto]\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

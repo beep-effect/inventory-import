@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74fc7b642465d794a178d4bf9e4b93d51902c9bc29409266de10b4cdd4e23653",
+  "review_key": "similar-code:review:v1:c8eea396ee0b2cb3476e827370fe062cd8cceee81b66aa117f2f8c8786300039",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isEmptySourceScalar asks whether a scalar has no source width and an empty or null value, while rendersAsMetadataOnly asks whether its tag or a lone anchor already determines how it renders."
+}

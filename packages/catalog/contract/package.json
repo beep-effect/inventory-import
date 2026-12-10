@@ -34,6 +34,7 @@
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@beep/table-schema": "workspace:*",
     "@beep/xlsx": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "effect": "catalog:"

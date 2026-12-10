@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f6f8c073e715522db967c81f70b66d438bbb8d25f1015e99002e8e0bb116f5f",
+  "review_key": "similar-code:review:v1:12197cadcd6b46caf825439ac85fef3c52b5bfd5c601364cbe56eb068f9e5f7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "selectHeaderState in vendored data-table.tsx (order, pinning, visibility) and selectHeaderState in vendored data-grid.tsx (adds sorting, sizing, resizing) are each registry's own header selector over its own feature set; both vendored, kept as shipped."
+}

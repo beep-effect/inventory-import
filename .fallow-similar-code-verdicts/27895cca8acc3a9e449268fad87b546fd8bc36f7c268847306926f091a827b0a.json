@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:27895cca8acc3a9e449268fad87b546fd8bc36f7c268847306926f091a827b0a",
+  "review_key": "similar-code:review:v1:84e9c6dbc719fc7392dfa736091ae58b1358211f7dccfb90bd22f1131292bc6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test confirm makes a ConfirmImport command; markWritten makes a MarkItemsWritten command. Different commands."
+}

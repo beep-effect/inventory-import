@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eef0ad48f599c8ce9d1e3c533957db0b3904f91ddcb0d2ab80b307a70365d9e3",
+  "review_key": "similar-code:review:v1:34ff6cb3460293bab8666e91c276002970326614ae64bdaa290a5d2cf4526fb9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sha1 in the email-code-flows test hashes text with SHA-1 for the breach service and fails with the test's error; digest in the agent-record erase test hashes bytes with SHA-256 and dies. Different algorithms and failures, in two packages' tests."
+}

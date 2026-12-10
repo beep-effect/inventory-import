@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e46d3ff06126791341ac7e3b051ac82ea1bf99f6981618628618e1714239bda1",
+  "review_key": "similar-code:review:v1:4f16066cf85fbc6ad9a9f02586bb398ca0a1f69221f1b81381e8ea31d14b526e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode importedNames lists the local name of every import specifier. processExitsCode importMeanings classifies each specifier of one import as the process module, its exit, or something else. Names against meanings."
+}

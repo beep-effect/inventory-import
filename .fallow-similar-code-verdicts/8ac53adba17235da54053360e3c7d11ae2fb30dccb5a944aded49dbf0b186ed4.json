@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8ac53adba17235da54053360e3c7d11ae2fb30dccb5a944aded49dbf0b186ed4",
+  "review_key": "similar-code:review:v1:8d235c48b9ebf5366ede3684cf156de3d8c16e2abb64b66fc6fe6ade7eb8eaec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "claim takes the role on an empty, released or lapsed record, or refreshes the same session's holding; handover requires the current holder and writes the named successor as holder with the next generation and the old holder as predecessor. Different preconditions and records."
+}

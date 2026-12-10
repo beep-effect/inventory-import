@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d44e631e0577cc52da3a065a6bacc7e16128bedbdd9b0b9430fc5cd3f7a07f3",
+  "review_key": "similar-code:review:v1:8150e96a45912db0e48e502903b49345ae25a8f88f11aa6e604e6795fb85e0d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

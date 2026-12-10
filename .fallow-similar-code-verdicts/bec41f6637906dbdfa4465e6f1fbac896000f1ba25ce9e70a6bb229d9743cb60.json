@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bec41f6637906dbdfa4465e6f1fbac896000f1ba25ce9e70a6bb229d9743cb60",
+  "review_key": "similar-code:review:v1:7caf65a2aad459f257ec5541aa5f2929f037baba2f0a8ffe8bd0d8f42632af82",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scalarDecorations gathers a scalar's tag, anchor, chomp, block indent and header comment, while flowCollectionProps gathers only a flow collection's tag, anchor and comment."
+}

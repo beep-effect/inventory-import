@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0f8c05180686bba8b00f63d884a1f0ea19ca296b428c0fecec2d61a0fc0e388",
+  "review_key": "similar-code:review:v1:9e8ee3b36f6323d67a5db0f8a83c855a7d53a1c6204b636b5442291a04df3809",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Assistant.slow.test refusedRequest skips schema checks (disableChecks) to send a refused prompt; Endpoints.test wideRequest is a checked request over `wideColumns`."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8de2a6e49f58f4627792efc0bc7f011afbd0c193b35a70ab268862d54bebde30",
+  "review_key": "similar-code:review:v1:7b54b695bd8d28a34e59bda3a86f206419ec57c49be08d0f888106a7faecf338",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseGrok reads a Grok session from its captured summary.json and checks the supporting files. parseTranscript reads a Claude transcript line by line into turns, model calls and tool rows. Two harnesses' evidence formats with different parses."
+}

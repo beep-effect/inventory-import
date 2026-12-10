@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5fc53f1bf035962e1bef9d8e42e2817da4c1883b48902f99debadc723d3ee5df",
+  "review_key": "similar-code:review:v1:e60ce2433857b8dc10f541094186c808930ad21ddcc7625d81b6910447f28034",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "traceContextHeld wraps an RPC protocol to drop trace context when settings hold it back; catalogClientOver uses traceContextHeld to build the catalog client. Caller and callee."
+}

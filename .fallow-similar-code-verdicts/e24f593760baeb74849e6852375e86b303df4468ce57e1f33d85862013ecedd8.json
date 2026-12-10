@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e24f593760baeb74849e6852375e86b303df4468ce57e1f33d85862013ecedd8",
+  "review_key": "similar-code:review:v1:d3004ad04f3c1c58f8d5a79afe8f387f58accdb2217c8cd0de6e1d1e9722f6b8",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lineCol binary-searches cached line starts for an offset's line and column, adjusting for a byte-order mark, while lineIndentColumn scans back to the line start and counts its leading spaces and tabs."
+}

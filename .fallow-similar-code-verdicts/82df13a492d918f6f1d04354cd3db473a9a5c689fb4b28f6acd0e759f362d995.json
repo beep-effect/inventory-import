@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82df13a492d918f6f1d04354cd3db473a9a5c689fb4b28f6acd0e759f362d995",
+  "review_key": "similar-code:review:v1:c20f22ba0fe67f190b92ad74cfae995b09bc4da8324b70f0422881a13e02db64",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openTab (client StoredKeys test) stubs a session storage and the navigator.locks presence; inWindow stubs storages whose getter can throw. Different stubs."
+}

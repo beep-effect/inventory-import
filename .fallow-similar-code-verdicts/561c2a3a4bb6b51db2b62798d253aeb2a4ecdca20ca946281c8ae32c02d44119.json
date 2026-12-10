@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:561c2a3a4bb6b51db2b62798d253aeb2a4ecdca20ca946281c8ae32c02d44119",
+  "review_key": "similar-code:review:v1:775c5b4efa12573b1f8a929e435006ba342861a083e7addf02b5ae33abdd2114",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageHeader (message.tsx) renders `message-header` as <div> with \"flex max-w-full min-w-0 items-center\"; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

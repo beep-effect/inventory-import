@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3aad47be0c286359b883e51f92fc6321f8e03d23d7701f0d9ebfc80c0db87415",
+  "review_key": "similar-code:review:v1:2feb9a30f739ea5ad7d3ed7a00887cfecebd7b195aa0963701324b5d66d13f95",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "loopLawsCode calleeRoot returns the root identifier of a callee chain as a string, while identityChains stepName names one pipe step by its called member (through memberProperty) or function, the node type when it is not a call and \"call\" when unnamed."
+}

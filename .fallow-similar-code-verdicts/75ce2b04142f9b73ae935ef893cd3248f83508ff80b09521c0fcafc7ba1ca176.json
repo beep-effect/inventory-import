@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:75ce2b04142f9b73ae935ef893cd3248f83508ff80b09521c0fcafc7ba1ca176",
+  "review_key": "similar-code:review:v1:b37db691d66b88bcd764d605c5d640f7a6b6534f26414b945648b09a398ea439",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

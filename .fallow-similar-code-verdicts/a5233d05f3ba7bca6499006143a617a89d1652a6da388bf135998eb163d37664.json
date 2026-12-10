@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a5233d05f3ba7bca6499006143a617a89d1652a6da388bf135998eb163d37664",
+  "review_key": "similar-code:review:v1:70a154fd5eb042a8ca06711fa74cb0b079b3bed3c2127faa8da336c5dcd27d85",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TomlLocalTime.toString writes a time of day through formatTime and TomlLocalDate.toString writes a calendar date through formatDate; they spell different value kinds."
+}

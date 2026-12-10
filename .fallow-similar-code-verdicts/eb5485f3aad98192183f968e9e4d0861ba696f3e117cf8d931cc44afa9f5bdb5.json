@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb5485f3aad98192183f968e9e4d0861ba696f3e117cf8d931cc44afa9f5bdb5",
+  "review_key": "similar-code:review:v1:ed02e4a0f0868c030308b24d5a730b9194d73e00c73565be8c23bb3e60f38620",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "failuresCode callOf matches a call of given members on one named object (Effect.x), while wordsCode calls matches a callee that is a bare name or any member with that property, on any object."
+}

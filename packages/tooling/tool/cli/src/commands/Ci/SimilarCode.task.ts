@@ -1,6 +1,6 @@
 /**
  * The pull request's similar-code gate: every candidate a discovery of fallow's similar functions lists has a recorded
- * verdict in the committed verdicts file. A discovery fallow left partial is said as a warning, with what stopped it:
+ * verdict in the committed verdicts folder. A discovery fallow left partial is said as a warning, with what stopped it:
  * fallow fixes its run limits. One partial part fails: functions the run left without a vector, which a later run on a
  * warmer cache would compare.
  *
@@ -19,6 +19,7 @@ import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -34,16 +35,18 @@ import { $I } from "../../internal/identity.ts"
 import { gitListed } from "../Alchemy/AlchemyCheck.check.ts"
 
 /**
- * The committed verdicts file, from the root.
+ * The committed verdicts folder, from the root: one JSON file for each verdict, named by its candidate id.
  *
  * **Details**
  *
- * It sits beside `.fallowrc.jsonc`, not in `.fallow/`: fallow writes `.fallow/.gitignore` as `*` on every run, which
+ * One file for each verdict, so two pull requests that each record verdicts change different files: in one shared
+ * array, every merge made the pull requests queued behind it conflict, and the merge queue runs no merge driver. It
+ * sits beside `.fallowrc.jsonc`, not in `.fallow/`: fallow writes `.fallow/.gitignore` as `*` on every run, which
  * ignores everything in that folder, and a committed file there is then one `.gitignore` names.
  *
  * @category constants
  */
-export const verdictsFile = ".fallow-similar-code-verdicts.json"
+export const verdictsFolder = ".fallow-similar-code-verdicts"
 
 class PhaseCompletion extends S.Opaque<PhaseCompletion, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -96,7 +99,17 @@ class CandidateKeys extends S.Opaque<CandidateKeys, { readonly brand: unique sym
 
 const decided = S.NullOr(S.Boolean).pipe(S.optionalKey)
 
-class SimilarCodeVerdict extends S.Opaque<SimilarCodeVerdict, { readonly brand: unique symbol }>()(
+/**
+ * A reviewer's verdict on one similar-code candidate
+ *
+ * **Details**
+ *
+ * One file of the verdicts folder, and one entry of the document `fallow similar-code review --verdicts` reads: the
+ * candidate's two ids, fallow's outcome and the reason for it.
+ *
+ * @category models
+ */
+export class SimilarCodeVerdict extends S.Opaque<SimilarCodeVerdict, { readonly brand: unique symbol }>()(
   S.Struct({
     candidate_id: S.String.pipe(S.annotateKey({ description: "The candidate's id when the verdict was given" })),
     review_key: S.String.pipe(S.annotateKey({ description: "The candidate's review key" })),
@@ -114,6 +127,7 @@ class SimilarCodeVerdict extends S.Opaque<SimilarCodeVerdict, { readonly brand: 
  * **Details**
  *
  * The document `fallow similar-code review --verdicts` reads: its version and one verdict for each reviewed candidate.
+ * The gate builds it from the verdicts folder.
  *
  * @category models
  */
@@ -126,9 +140,26 @@ export class SimilarCodeVerdicts extends S.Opaque<SimilarCodeVerdicts, { readonl
   }).pipe($I.annotate("SimilarCodeVerdicts", { description: "The committed verdicts on similar-code candidates" }))
 ) {}
 
+export declare namespace SimilarCodeVerdict {
+  /**
+   * One verdict file, as it is committed.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly candidate_id: string
+    readonly review_key: string
+    readonly candidate_worthy?: boolean | null
+    readonly behaviorally_equivalent?: boolean | null
+    readonly refactor_safe?: boolean | null
+    readonly outcome: string
+    readonly rationale: string
+  }
+}
+
 export declare namespace SimilarCodeVerdicts {
   /**
-   * The verdicts file as fallow writes it.
+   * The verdicts document as fallow reads it.
    *
    * @category models
    */
@@ -372,7 +403,7 @@ export declare namespace SimilarCodeFinding {
 export const similarCodeSentence: (finding: SimilarCodeFinding) => Line = SimilarCodeFinding.match({
   Reviewed: ({ count, discoveries }) =>
     out(
-      `similar-code OK  each of the ${count} candidates of ${discoveries} discoveries has a verdict in ${verdictsFile}`
+      `similar-code OK  each of the ${count} candidates of ${discoveries} discoveries has a verdict in ${verdictsFolder}`
     ),
   // A partial discovery warns: fallow fixes its run limits (time, comparisons, extraction), and no flag, setting or
   // variable raises them, so a pull request is held to a verdict for every candidate it found. Functions left without
@@ -390,7 +421,7 @@ export const similarCodeSentence: (finding: SimilarCodeFinding) => Line = Simila
     ),
   Unreviewed: ({ count, candidates }) =>
     err(
-      `similar-code FAIL  ${count} candidates have no verdict in ${verdictsFile}. Inspect each (bunx fallow similar-code inspect <id> --candidates ${candidates}); consolidate a real duplicate into one implementation, or add {"candidate_id", "review_key", "candidate_worthy", "behaviorally_equivalent", "refactor_safe", "outcome", "rationale"} for it to "verdicts":`
+      `similar-code FAIL  ${count} candidates have no verdict in ${verdictsFolder}. Inspect each (bunx fallow similar-code inspect <id> --candidates ${candidates}); consolidate a real duplicate into one implementation, or record {"candidate_id", "review_key", "candidate_worthy", "behaviorally_equivalent", "refactor_safe", "outcome", "rationale"} for it as ${verdictsFolder}/<the candidate id's last part>.json:`
     ),
   Open: ({ id, key, score, left, right }) => err(`  ${id}  review_key ${key}  ${score.toFixed(3)}  ${left}  ${right}`),
   ReviewFailed: ({ file, code, why }) =>
@@ -515,9 +546,11 @@ export const joinedFindings = (
 }
 
 /**
- * The verdicts that belong to one discovery: each naming one of its candidates by id or by review key. fallow's review
- * refuses a verdict for a candidate the discovery does not list, and a discovery of a pull request, or of one shard,
- * lists only part of what the committed file reviews.
+ * The verdicts that belong to one discovery: for each of its candidates, the verdict that names its id, or, when none
+ * does, the first that names its review key (the code is unchanged and fallow matches by the key). fallow's review
+ * refuses a verdict for a candidate the discovery does not list, two verdicts that resolve to one candidate, and a
+ * review key given twice for candidates it does not list, so a verdict that only shares a key with a candidate that
+ * has its own is left out. A discovery of a pull request, or of one slice, lists only part of what the folder reviews.
  *
  * @category combinators
  */
@@ -525,18 +558,129 @@ export const verdictsOf = (input: {
   readonly verdicts: SimilarCodeVerdicts
   readonly discovery: SimilarCodeDiscovery
 }): SimilarCodeVerdicts => {
-  const ids = A.map(input.discovery.candidates, (candidate) => candidate.candidate_id)
-  const keys = A.map(input.discovery.candidates, (candidate) => candidate.review_key)
+  const all = input.verdicts.verdicts
+  const chosen = A.flatMap(input.discovery.candidates, (candidate) =>
+    A.findFirst(all, (verdict) => verdict.candidate_id === candidate.candidate_id).pipe(
+      O.orElse(() => A.findFirst(all, (verdict) => verdict.review_key === candidate.review_key)),
+      O.match({ onNone: (): ReadonlyArray<SimilarCodeVerdict> => [], onSome: (verdict) => [verdict] })
+    )
+  )
   return SimilarCodeVerdicts.make({
     schema_version: input.verdicts.schema_version,
-    verdicts: A.filter(
-      input.verdicts.verdicts,
-      (verdict) => A.contains(ids, verdict.candidate_id) || A.contains(keys, verdict.review_key)
-    )
+    verdicts: A.dedupeWith(chosen, (one, other) => one.candidate_id === other.candidate_id)
   })
 }
 
+/**
+ * The file of the verdicts folder that holds a candidate's verdict: its id's last part, which fallow writes as a hash,
+ * with `.json`. fallow needs a verdict for each candidate id, and several candidates can share one review key (ten
+ * identical one-line methods of one class), so the id, not the key, names the file.
+ *
+ * @category getters
+ */
+export const verdictFileName = (candidateId: string): string =>
+  `${O.getOrElse(A.last(Str.split(candidateId, ":")), () => candidateId)}.json`
+
+/**
+ * The verdicts document built from the files of the verdicts folder, or why it cannot be: a file whose name is not its
+ * candidate id's. One file for each candidate id keeps the candidates apart; fallow refuses a document that names one
+ * twice.
+ *
+ * @category combinators
+ */
+export const gatheredVerdicts = (
+  read: ReadonlyArray<{ readonly file: string; readonly verdict: SimilarCodeVerdict }>
+): Result.Result<SimilarCodeVerdicts, string> => {
+  const misnamed = A.findFirst(read, ({ file, verdict }) => file !== verdictFileName(verdict.candidate_id))
+  if (O.isSome(misnamed)) {
+    const { file, verdict } = misnamed.value
+    return Result.fail(
+      `${file} holds the verdict on ${verdict.candidate_id}, whose file is ${verdictFileName(verdict.candidate_id)}`
+    )
+  }
+  return Result.succeed(
+    SimilarCodeVerdicts.make({ schema_version: "1", verdicts: A.map(read, ({ verdict }) => verdict) })
+  )
+}
+
+/**
+ * Every verdict of the verdicts folder, read once for all the discoveries, in the order of the files' names.
+ */
+const committedVerdicts = Effect.fn("Ci.similarCodeVerdicts")(function* (): Effect.fn.Return<
+  SimilarCodeVerdicts,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const entries = yield* repo.entries(repo.join(repo.root, verdictsFolder))
+  const files = A.sort(
+    A.filterMap(entries, (entry) =>
+      !entry.directory && Str.endsWith(entry.name, ".json") ? Result.succeed(entry) : Result.failVoid
+    ),
+    Order.mapInput(Order.String, (entry: { readonly name: string }) => entry.name)
+  )
+  const read = yield* Effect.forEach(
+    files,
+    (entry) => Effect.map(repo.json(SimilarCodeVerdict)(entry.path), (verdict) => ({ file: entry.name, verdict })),
+    { concurrency: 1 }
+  )
+  const gathered = gatheredVerdicts(read)
+  if (Result.isFailure(gathered)) return yield* RepoError.make({ path: verdictsFolder, message: gathered.failure })
+  return gathered.success
+})
+
 const encodeVerdicts = S.encodeUnknownEffect(S.fromJsonString(SimilarCodeVerdicts))
+
+/**
+ * The verdicts file the folder replaced, from the root: one array of every verdict, which `ci similar-code-split` moves
+ * into the folder.
+ *
+ * @category constants
+ */
+export const formerVerdictsFile = ".fallow-similar-code-verdicts.json"
+
+const encodeVerdictText = S.encodeEffect(S.fromJsonString(SimilarCodeVerdict, { space: 2 }))
+
+/** Writes a verdict to its candidate's file of the folder, unless that file is there; whether it wrote it. */
+const placeVerdict = Effect.fn("Ci.similarCodePlace")(function* (
+  verdict: SimilarCodeVerdict
+): Effect.fn.Return<boolean, RepoError, Repo> {
+  const repo = yield* Repo
+  const target = repo.join(repo.root, verdictsFolder, verdictFileName(verdict.candidate_id))
+  if (yield* repo.exists(target)) return false
+  const text = yield* encodeVerdictText(verdict).pipe(
+    Effect.mapError((issue) => RepoError.make({ path: target, message: issue.message }))
+  )
+  yield* repo.write(target, `${text}\n`)
+  return true
+})
+
+/**
+ * `ci similar-code-split`: moves every verdict left in the former verdicts file into the folder, one file for each,
+ * skipping a candidate whose file is there, then deletes the former file. A branch runs it after merging `main`, so
+ * the verdicts it added to the former file are kept.
+ *
+ * @category programs
+ */
+export const similarCodeSplitStep = Effect.fn("Ci.similarCodeSplit")(function* (): Effect.fn.Return<
+  void,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const former = repo.join(repo.root, formerVerdictsFile)
+  if (!(yield* repo.exists(former))) {
+    yield* Console.log(`similar-code split: there is no ${formerVerdictsFile}; every verdict is in ${verdictsFolder}`)
+    return
+  }
+  const document = yield* repo.json(SimilarCodeVerdicts)(former)
+  const placed = yield* Effect.forEach(document.verdicts, placeVerdict, { concurrency: 1 })
+  yield* repo.remove(former)
+  const moved = A.length(A.filter(placed, (wrote) => wrote))
+  yield* Console.log(
+    `similar-code split: moved ${moved} verdicts into ${verdictsFolder}, left ${placed.length - moved} whose candidate had its file there, and deleted ${formerVerdictsFile}`
+  )
+})
 
 const review = (input: { readonly file: string; readonly verdicts: string; readonly required: boolean }) => {
   const required = input.required ? ["--require-verdict-for-each-candidate"] : []
@@ -561,12 +705,13 @@ const review = (input: { readonly file: string; readonly verdicts: string; reado
  * verdict is required", so that each open candidate can be named; when none is open, fallow's own requirement must
  * agree.
  */
-const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (
-  file: string
-): Effect.fn.Return<ReadonlyArray<SimilarCodeFinding>, RepoError, Repo> {
+const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (input: {
+  readonly file: string
+  readonly committed: SimilarCodeVerdicts
+}): Effect.fn.Return<ReadonlyArray<SimilarCodeFinding>, RepoError, Repo> {
   const repo = yield* Repo
+  const { file, committed } = input
   const discovery = yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file))
-  const committed = yield* repo.json(SimilarCodeVerdicts)(repo.join(repo.root, verdictsFile))
   const own = `${file}.verdicts.json`
   const text = yield* encodeVerdicts(verdictsOf({ verdicts: committed, discovery })).pipe(
     Effect.mapError((issue) => RepoError.make({ path: own, message: issue.message }))
@@ -584,14 +729,15 @@ const discoveryFindings = Effect.fn("Ci.similarCodeDiscovery")(function* (
 
 /**
  * `ci similar-code <candidates>...`: each discovery's JSON file, one per shard of the scan, is complete, and fallow's
- * review finds a verdict in the committed verdicts file for each of its candidates.
+ * review finds a verdict in the committed verdicts folder for each of its candidates.
  *
  * @category programs
  */
 export const similarCodeStep = Effect.fn("Ci.similarCode")(function* (
   files: ReadonlyArray<string>
 ): Effect.fn.Return<void, RepoError | CheckFailed, Repo> {
-  const found = yield* Effect.forEach(files, discoveryFindings, { concurrency: 1 })
+  const committed = yield* committedVerdicts()
+  const found = yield* Effect.forEach(files, (file) => discoveryFindings({ file, committed }), { concurrency: 1 })
   yield* emit(similarCodeSentence)(joinedFindings(found))
 })
 

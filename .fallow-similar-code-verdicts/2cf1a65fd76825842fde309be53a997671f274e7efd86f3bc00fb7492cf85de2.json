@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2cf1a65fd76825842fde309be53a997671f274e7efd86f3bc00fb7492cf85de2",
+  "review_key": "similar-code:review:v1:16117a6def5d8ff63f0b16696b6a48ef19f8bc33a34b2077688f3cc2071a5a21",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
+}

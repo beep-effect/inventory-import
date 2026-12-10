@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:20cce30c03e241d0bc4cdb287ba4010a8e9f77f89c586958d3f9c08945650942",
+  "review_key": "similar-code:review:v1:e9788b4b563d51df79c8db85c9229fb4c3d07ce248789a4fd8ebcb58a0445810",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hookBackgroundTask wraps an AuthBackgroundTasks defer function using the ambient AsyncLocalStorage HookBoundary (or standalone Effect.runPromise); makeHookRunner constructs a typed {hook, hookSync, backgroundTask} runner record bound to an explicit HookRuntime<HR>."
+}

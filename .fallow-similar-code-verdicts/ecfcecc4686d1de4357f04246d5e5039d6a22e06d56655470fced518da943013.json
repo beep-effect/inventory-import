@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ecfcecc4686d1de4357f04246d5e5039d6a22e06d56655470fced518da943013",
+  "review_key": "similar-code:review:v1:c7fec01f5d48d7005158656051164ac90576b67668804329760e55387598953b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyHeader (empty.tsx) renders `empty-header` as <div> with \"flex max-w-sm flex-col items-center\"; ItemHeader (item.tsx) renders `item-header` as <div> with \"flex basis-full items-center justify-between\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

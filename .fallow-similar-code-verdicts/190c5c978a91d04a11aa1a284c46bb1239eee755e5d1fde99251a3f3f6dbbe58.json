@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:190c5c978a91d04a11aa1a284c46bb1239eee755e5d1fde99251a3f3f6dbbe58",
+  "review_key": "similar-code:review:v1:e535433d3b2d9996f681a1b00b400b944a858b7e79ec54b139f1870207e0dc3f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandSeparator (command.tsx) renders `command-separator` as <CommandPrimitive.Separator> with \"-mx-1 h-px bg-border\"; MenubarSeparator (menubar.tsx) renders `menubar-separator` as <MenubarPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\". The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

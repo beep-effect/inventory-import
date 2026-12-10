@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd3a48de41876c4edd15cbb5e54225dbb5355d1b881a65b522b421911c2f0d80",
+  "review_key": "similar-code:review:v1:6d2cb8ffb4ba30e82fe0650f8786a736662f31e3b4e1438e71a14376ba4db7c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pickedRun validates selection and usage flags before calling pickMutants, which resolves requested keys, exclusions and selected mutants."
+}

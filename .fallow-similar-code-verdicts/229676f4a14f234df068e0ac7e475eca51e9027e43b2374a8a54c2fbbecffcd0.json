@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:229676f4a14f234df068e0ac7e475eca51e9027e43b2374a8a54c2fbbecffcd0",
+  "review_key": "similar-code:review:v1:739bf82788948d5e2690397b9018a566b9e76e467a46b6db078bd345626222c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identityCode readIdentityFile judges one identity.ts file's text, while identityPackage readPackage reads all of a package's files, merges each file's names and findings and judges the package as a whole."
+}

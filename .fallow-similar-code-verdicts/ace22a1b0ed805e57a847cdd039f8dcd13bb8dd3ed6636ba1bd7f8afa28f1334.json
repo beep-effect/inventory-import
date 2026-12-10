@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ace22a1b0ed805e57a847cdd039f8dcd13bb8dd3ed6636ba1bd7f8afa28f1334",
+  "review_key": "similar-code:review:v1:3c68b6fb0c8cf7b8a3506f15b923ed7993e87b06096042a439ab369acda216de",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both build a finished ChildProcessSpawner handle for a scripted command in tests. agent-record's finished takes the exit code; the CLI's CloudflareMint answer always exits 0. They are test support in two packages that do not share test code; a shared helper would need a test-support package for one fake handle."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:99da62321c0aed491703b557f95404bf6b878f0c21d128b83e647c9802142fca",
+  "review_key": "similar-code:review:v1:31ebd1abf2c1947a5dbb5050fa74246dc6ff213cf29e54b25ad99922566887a9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "propsTypesRewrites drafts the rewrites that move a component's props type, and reportingRewrites drafts the getters for undeclared reporting refusals. Each is its own fix's entry point; only the gather-facts-then-draft shape is shared."
+}

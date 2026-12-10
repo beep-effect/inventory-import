@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d6f913be3a1bcceade44878ad88b4ceb6ff12c12c64cdf90abfe7e0c1b5d663",
+  "review_key": "similar-code:review:v1:c1fd46aa557e9609ca88230e6d1320503cf4cdc5873668d16df554e7d88b765b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before; DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

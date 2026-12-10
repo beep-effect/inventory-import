@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a3fecc6f13a4ac413e3c3be04de8874b43a451ccd9f7b0358652801cd0243e95",
+  "review_key": "similar-code:review:v1:02106d8e544e7a9586e3631c22743fc0a408184b367ec322a38999543fa977e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Pointers literalsOf reads a union of string literals as their strings; the ontology experiment's literalsOf (scratchpad) reads any primitive literals and a single literal as a one-element list. Different inputs admitted and different results."
+}

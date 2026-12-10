@@ -40,6 +40,11 @@ import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
+import type { SweepGitHub } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
+import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
+import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import type { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
@@ -83,7 +88,13 @@ const services = Layer.mergeAll(
   LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
   // What a turbo run's cache plan reads, and the cache Worker `cache` asks: none is asked for help.
   TurboCache.layer,
-  CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer))
+  CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+  // The orchestrator role's record, read and written with git, what its sweep asks GitHub, and the T3 CLI it sends
+  // and starts threads with.
+  RoleStore.layer,
+  SweepGitHubLive,
+  ThreadSend.layer,
+  ThreadStart.layer
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -117,6 +128,7 @@ const mounted = [
   "map",
   "mutants",
   "ontology",
+  "orchestrator",
   "patches",
   "pr",
   "purge",
@@ -184,10 +196,14 @@ layer(services)("beep, the root command", (it) => {
       | Path.Path
       | RefusingProxy
       | Repo
+      | RoleStore
       | Scope.Scope
       | SessionSources
       | Stdio.Stdio
+      | SweepGitHub
       | Terminal.Terminal
+      | ThreadSend
+      | ThreadStart
       | Vitest
       | TurboCache
       | Workstation
@@ -226,10 +242,14 @@ layer(services)("beep, the root command", (it) => {
       | Path.Path
       | RefusingProxy
       | Repo
+      | RoleStore
       | Scope.Scope
       | SessionSources
       | Stdio.Stdio
+      | SweepGitHub
       | Terminal.Terminal
+      | ThreadSend
+      | ThreadStart
       | Vitest
       | TurboCache
       | Workstation

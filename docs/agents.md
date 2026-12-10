@@ -16,13 +16,14 @@ beep-effect (`.agents/skills/README.md`, "From beep-effect"): `effect-first-deve
 `turborepo`, `quality-review-fix-loop`, `unslop`, `sparql-expert` and the eight `ontology-*` skills. They still name
 beep-effect's standards and paths in places; where they disagree with this file, this file wins. The rest are other
 people's, vendored with only their commands written for bun, and `create-beep-app` is Benjamin's starter tool.
-`documentation` is this repository's own.
+`documentation` and `orchestrate` are this repository's own.
 `/in-your-own-words`, `/grill-me` and `/teach` are Benjamin's to type (`disable-model-invocation`); `grilling` is the
 one you can run yourself, to put open decisions to him as questions.
 
 | When | Skill | Here |
 | --- | --- | --- |
 | Updating dependencies and the vendored Alchemy pin | `/deps-update` | Opens a dated worktree, verifies the update and follows its PR through merge. See [sync commands](sync-commands.md) for the held packages. |
+| Taking over, running or handing off the orchestrator role, or when the sweep arrives in your thread | `orchestrate` | Every command is `bun run beep orchestrator`. A session reports to the thread `who` prints, never to one it remembers; `route <pr>` names a pull request's owner and the call that reaches it. T3 Code is the only route between sessions |
 | Before building, when a real decision is still open | `grilling` (or Benjamin types `/grill-me`) | Ask one question per decision whose prerequisites are settled, through the harness's ask tool. Put the recommendation first, with at most four questions per round and within the tool's call limits. Record each answer as it lands. Sub-agents and headless runs hand questions back under **Needs Benjamin** for the orchestrator to ask |
 | A bug survives one fix | `/diagnosing-bugs` | Reproduce first; no second guess without evidence |
 | Seeing the import work in the real app before calling a change to it done | `verify-import` | Launches a fresh Dev stack, runs `bun run beep app journey import-sample`, keeps screenshots and a record in `.scratch/shots/verify-import/`, and stops what it started. Its `features/` maps the top five features and which have a journey |
@@ -58,8 +59,24 @@ file it applies the safe fixes and repairs the Effect imports, formats the file 
 with exit 2 what the defaults, shapes and idioms laws refuse in it ([laws](laws.md)). When it wrote more than
 formatting it says so ("The hook changed this file after your edit: …"), after any refusal and before the idioms
 hint: read the file again before the next edit, since an edit built on what you wrote will not match. Each call adds
-one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir; `jq -c . "$(git rev-parse
---git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries.
+one line of counts, with no path or code, to `beep/edit-hook.ndjson` in the git common dir. The line names the
+harness (`BEEP_EDIT_HARNESS`, or `claude-code` when that is unset), the call's time (`ms.total`) and its peak memory
+when `/proc/self/status` gives one. `jq -c . "$(git rev-parse
+--git-common-dir)/beep/edit-hook.ndjson"` reads it, and [laws](laws.md) has more queries. `bun run beep check pressure`
+reads the record and `ci.yml`'s runs and prints each refusal.
+
+Codex, Cursor, Junie and the Grok terminal run that same command after an edit. Codex is
+[`.codex/hooks.json`](../.codex/hooks.json) (`PostToolUse` on Edit, Write and `apply_patch`); a machine trusts the file
+with `/hooks` or `--dangerously-bypass-hook-trust`. Cursor and the Grok Agents Window are
+[`.cursor/hooks.json`](../.cursor/hooks.json) (`afterFileEdit`); project hooks run from the checkout root with no
+separate trust step. Junie is [`.junie/config.json`](../.junie/config.json), and a machine passes
+`--config-location` to that file, because Junie skips hooks written in the project's own config. The Grok terminal is
+[`.grok/hooks/edit.json`](../.grok/hooks/edit.json) (`PostToolUse` on Edit and Write); a machine trusts the checkout
+with `/hooks-trust` or `--trust`. That terminal also loads the Claude and Cursor hook files, and those two commands
+exit at once when `GROK_HOOK_EVENT` is set, so one edit is recorded once, as `grok`. An Agents Window edit is recorded
+as `cursor`, and while third-party configs are on the Claude hook records it again as `claude-code`. Codex and Cursor
+hand exit 2 to the model and cannot undo the edit. Junie sends exit 2 as feedback after the tool has run. Whether the
+Grok terminal gives a passive exit 2 to the model is not confirmed; the hook still prints the refusal and exits 2.
 
 ## Query local telemetry from an agent
 

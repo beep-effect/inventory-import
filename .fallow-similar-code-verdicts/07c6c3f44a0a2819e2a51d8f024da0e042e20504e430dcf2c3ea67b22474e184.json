@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:07c6c3f44a0a2819e2a51d8f024da0e042e20504e430dcf2c3ea67b22474e184",
+  "review_key": "similar-code:review:v1:bd99c84ec2eaa7d0d340abd75f686033a54bfd27e39a7343400847be72418a5c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scanToken handles punctuation and rejects invalid starts before delegating identifier scanning. scanMaximalIdStringAfterIdChar requires an accepted first character and consumes the remaining identifier."
+}

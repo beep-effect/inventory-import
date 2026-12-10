@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d45adaa631e844ddcb45b55d65899c98eab797224ed0cc398e620689d070f1b0",
+  "review_key": "similar-code:review:v1:fdc153e6723dda9a5906c509fed893830433c709618710f5fe4c51930d1a5c58",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "charBefore inspects the code point immediately preceding index (handling trailing low surrogates and start-of-string), while charAfter inspects the code point at index (handling leading high surrogates and end-of-string)."
+}

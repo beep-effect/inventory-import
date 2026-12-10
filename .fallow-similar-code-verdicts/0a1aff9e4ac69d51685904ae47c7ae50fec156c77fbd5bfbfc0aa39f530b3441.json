@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a1aff9e4ac69d51685904ae47c7ae50fec156c77fbd5bfbfc0aa39f530b3441",
+  "review_key": "similar-code:review:v1:b209a41e9b0a0adbb30c6c94f5e780d574a6f9cb0fba0330499b73d21d5bcbeb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored DataTableRangeFilter is the filter menu's two number boxes; the scratchpad's DataTableSliderFilter is a toolbar chip with a slider over the column's lowest and highest value, boxes and Clear."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7cbd19e2fa6a7527e40f9b148f20e03f2aae33dd700d946a90349422550c643",
+  "review_key": "similar-code:review:v1:36f65b313a9bfd0de5644ea524320bb86e82c819c213ad0e11d5dba9043e1584",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "innerNotDual counts inner functions and object members; staticsNotDual counts static class members. Separate rules of the dual law."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cdc05a04813ddb2e2c4afe2dceb319751ef5250a44ce08d94a93b6b29e477325",
+  "review_key": "similar-code:review:v1:0cb591c6e027ab50f822d60cfb0684b976856603288951076df79d518ba4ff40",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnTheRowToo requires the decided row's change to equal the import's last change; Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

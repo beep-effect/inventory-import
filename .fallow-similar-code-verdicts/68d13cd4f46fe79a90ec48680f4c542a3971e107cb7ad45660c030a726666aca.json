@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:68d13cd4f46fe79a90ec48680f4c542a3971e107cb7ad45660c030a726666aca",
+  "review_key": "similar-code:review:v1:680f3e524861334858292a464b11e23337775794f025122181eb975636e3a761",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced and its removed+kept to equal inForce. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

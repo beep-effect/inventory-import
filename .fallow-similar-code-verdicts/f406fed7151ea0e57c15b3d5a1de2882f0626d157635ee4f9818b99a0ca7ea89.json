@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f406fed7151ea0e57c15b3d5a1de2882f0626d157635ee4f9818b99a0ca7ea89",
+  "review_key": "similar-code:review:v1:60ddbb25f3ea094850fe270ed43c8631fae433f42631110de445bd800df9e3c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "defaultsCode literalFallback combines emptyLiteral with undefined, empty collections and signed numbers; emptyLiteral is one of its parts. A caller and its helper."
+}

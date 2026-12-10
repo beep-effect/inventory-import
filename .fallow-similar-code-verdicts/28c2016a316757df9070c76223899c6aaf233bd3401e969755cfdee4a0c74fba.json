@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28c2016a316757df9070c76223899c6aaf233bd3401e969755cfdee4a0c74fba",
+  "review_key": "similar-code:review:v1:907088da6137949676a3b8f81f735679d484f865a53c896b1081f8826e68c64b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "closest walks up from a node; query searches down from a root. Different DOM lookups."
+}

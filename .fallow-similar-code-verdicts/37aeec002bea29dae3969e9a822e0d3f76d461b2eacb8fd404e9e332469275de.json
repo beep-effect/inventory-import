@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:37aeec002bea29dae3969e9a822e0d3f76d461b2eacb8fd404e9e332469275de",
+  "review_key": "similar-code:review:v1:384c395641451e45f2d0631d5b76dd2d80945bd41c96af635a0d555f86e7b94f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SavedProgress storedReview turns a ReviewState into the StoredReview schema via toDraft; DraftStart toDraft makes the ReviewDraft. One builds on the other."
+}

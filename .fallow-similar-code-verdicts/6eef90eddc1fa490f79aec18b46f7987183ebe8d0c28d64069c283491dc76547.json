@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6eef90eddc1fa490f79aec18b46f7987183ebe8d0c28d64069c283491dc76547",
+  "review_key": "similar-code:review:v1:0539c89f96a4070d7fd8ab0b0b0cfaded41467ccf88e6b6e6670666bc51b7120",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commitOf reads tabbed header and newline paths; messagedOf reads a separator-delimited message, trailers and paths."
+}

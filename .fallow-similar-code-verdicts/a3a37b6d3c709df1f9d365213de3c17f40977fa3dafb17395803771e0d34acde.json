@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a3a37b6d3c709df1f9d365213de3c17f40977fa3dafb17395803771e0d34acde",
+  "review_key": "similar-code:review:v1:901666f539e7fe0c5ffacbf48bad1321563532b41ec72b0c494ee8fc094815a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CellReading named writes a value bare; compared writes it in curly quotes, with 'empty' for none."
+}

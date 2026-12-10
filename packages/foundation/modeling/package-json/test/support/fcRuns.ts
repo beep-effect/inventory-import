@@ -2,6 +2,7 @@ import { assert, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import type * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -29,21 +30,26 @@ export const roundTripsWith = <T, E>(params: {
   readonly name: string
   readonly schema: S.Codec<T, E>
   readonly generation: S.Schema<T>
-  readonly equivalent?: (left: T, right: T) => boolean
+  readonly equivalent?: Equivalence.Equivalence<T>
 }): void => {
-  const encode = S.encodeEffect(params.schema)
-  const decode = S.decodeEffect(params.schema)
-  const equivalent = P.isUndefined(params.equivalent) ? S.toEquivalence(params.schema) : params.equivalent
+  const same = P.isUndefined(params.equivalent) ? S.toEquivalence(params.schema) : params.equivalent
   it.effect.prop(
     params.name,
     [Arbitrary.schema(params.generation)],
-    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* encode(value)
-      const decoded = yield* decode(encoded)
-      assertTrue(equivalent(decoded, value))
-      const reencoded = yield* encode(decoded)
-      assert.deepStrictEqual(reencoded, encoded)
-    }),
+    ([value]) =>
+      S.encodeEffect(params.schema)(value).pipe(
+        Effect.flatMap((encoded) =>
+          S.decodeEffect(params.schema)(encoded).pipe(
+            Effect.flatMap((decoded) => {
+              assertTrue(same(decoded, value))
+              return S.encodeEffect(params.schema)(decoded)
+            }),
+            Effect.map((reencoded) => {
+              assert.deepStrictEqual(reencoded, encoded)
+            })
+          )
+        )
+      ),
     defaultRuns
   )
 }

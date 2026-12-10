@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1386d526516c6d0d026525c26ffb558ab0532e0f4ca105f10f116bf0d47adbdb",
+  "review_key": "similar-code:review:v1:04e8bf7dec7e4c915b23c472977c8aed0339251d8ff262a344c8cc02099557f0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.equal and SemVer.gte are public comparison methods; equal is true only for 0 while gte also accepts 1."
+}

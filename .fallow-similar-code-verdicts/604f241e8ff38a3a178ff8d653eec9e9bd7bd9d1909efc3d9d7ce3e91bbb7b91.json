@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:604f241e8ff38a3a178ff8d653eec9e9bd7bd9d1909efc3d9d7ce3e91bbb7b91",
+  "review_key": "similar-code:review:v1:057ec3c1204b3e93b35a4bab3e15af04d02b590a80f3230cc3fdbca229dba6ad",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Deciding.AnActThatChangesNothingLeavesTheRow requires the decided row's change unchanged when the act changes nothing. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:49c571043162268c17b12f69b3836f8510e3e6b66655189e6c6409dc44c5be76",
+  "review_key": "similar-code:review:v1:c807c1b6cf6500eb4dc9754ea7635af2560ed7a898814fdd82a91760e0837277",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MySteps.api.test undo builds the plain UndoInput for a row's undo; Group.story.test undoGroup makes an UndoGroup command for a group. Different commands."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a2569d85c9c3d5a0daf7fe9c164f86507bf36069ca604dd9c8e0bfc4babe263",
+  "review_key": "similar-code:review:v1:1629fb72620ed676ef3454d4f1baed370787e781a94c580182b161d60b77f67e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertDecodedKeys checks a document type's required, allowed and refused keys and hands the Term vocabulary key to assertVocabulary. assertVocabulary checks only that a vocabulary is refused beside a description and kept without one. One calls the other."
+}

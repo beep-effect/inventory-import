@@ -242,14 +242,13 @@ const blockMapEntryKinds: HashSet.HashSet<YamlTokenKind> = HashSet.union(
 
 const seqEntryIndentedKinds: HashSet.HashSet<YamlTokenKind> = HashSet.union(
   blockMapEntryKinds,
-  HashSet.make<ReadonlyArray<YamlTokenKind>>("BlockSeqEntry", "BlockSeqStart")
+  HashSet.make<ReadonlyArray<YamlTokenKind>>("BlockSeqEntry", "BlockSeqStart", "BlockMapStart")
 )
 
 const seqEntryAnyColumnKinds: HashSet.HashSet<YamlTokenKind> = HashSet.make<ReadonlyArray<YamlTokenKind>>(
   "Whitespace",
   "Newline",
   "Comment",
-  "BlockMapStart",
   "FlowMapStart",
   "FlowSeqStart"
 )

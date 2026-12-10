@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1cefc0b113c15a6606842098d89e731ae7123143930393d76f1ab3285b9dcb6d",
+  "review_key": "similar-code:review:v1:4284a106984dee86c48c7ab4f4e6f6dde26da28fbfcc7b8439fc0aeae2e77cd8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Label (label.tsx) renders `label` as <LabelPrimitive.Root> with \"flex items-center gap-2 text-sm\"; FieldLabel (field.tsx) renders `field-label` as <Label> with \"group/field-label peer/field-label flex w-fit\". FieldLabel composes Label with field-specific peer and group classes; Label is the base Radix label. Wrapper over the base, vendored."
+}

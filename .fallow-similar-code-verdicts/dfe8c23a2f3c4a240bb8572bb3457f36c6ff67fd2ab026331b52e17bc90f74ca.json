@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dfe8c23a2f3c4a240bb8572bb3457f36c6ff67fd2ab026331b52e17bc90f74ca",
+  "review_key": "similar-code:review:v1:96a853cc9cd37157a82d95823cb2fc8c8930a07a4649118d83e2d6f514522593",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupTakenBackStaysTakenBack requires an undone group's standing to keep its undo change; UndoingGroup.AndTheGroupSaysWhen requires an undone group's standing.at to be the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

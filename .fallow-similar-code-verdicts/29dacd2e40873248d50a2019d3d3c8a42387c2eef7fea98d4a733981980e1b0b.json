@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29dacd2e40873248d50a2019d3d3c8a42387c2eef7fea98d4a733981980e1b0b",
+  "review_key": "similar-code:review:v1:4f3d05488cdd8c4ac2b69677ef6718ffa8018e7294ad966118bec0f5fa0641c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoStays staysAfterUndoFor words which rows of an undone group keep another decision; LeftOver leftOverLinesFor words each named row's saved decision and those from other tabs."
+}

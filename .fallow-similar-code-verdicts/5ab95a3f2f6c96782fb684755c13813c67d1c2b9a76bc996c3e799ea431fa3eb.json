@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5ab95a3f2f6c96782fb684755c13813c67d1c2b9a76bc996c3e799ea431fa3eb",
+  "review_key": "similar-code:review:v1:59c7adb67f095334c072bf141231c554060689c7c9c6fbc06a0c7e1b2fc9169d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sentenceHead in CheckRecord.schema writes the 'Recorded <id>' or 'RECORD push' head of a record sentence; subjectText in CheckHistory.schema names what each run checked (tier, base, shard, words) for the history table."
+}

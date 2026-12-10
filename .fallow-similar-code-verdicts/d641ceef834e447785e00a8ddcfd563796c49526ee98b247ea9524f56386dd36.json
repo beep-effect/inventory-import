@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d641ceef834e447785e00a8ddcfd563796c49526ee98b247ea9524f56386dd36",
+  "review_key": "similar-code:review:v1:9e647f37fe4b20337258a05f39b61c362f22d89eb5976c3da2e84121b4f3b8d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DateFilterValue writes days into one query row's draft; the kit's DataTableDateFilterContent filters a whole TanStack column from the toolbar."
+}

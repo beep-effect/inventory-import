@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad6035227ebece102536c7264e4e0b627c28070780dff5c0cb69a70dc6be658d",
+  "review_key": "similar-code:review:v1:7822d773e7bfd4397169401d67c9e1d9779958d61bbb594151e4898bcb96c6e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport; Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50d9f892f22c356e27648fb5f648fba944890832a6d5c47c0c4b91d360fdff3b",
+  "review_key": "similar-code:review:v1:66af086cca8973e7b6ea4d9fa47356e387f452a8c7a81a8d094a50b949a8385b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "givenPreviewAccess requires a preview access value; accessEmailsFor decodes access emails for a stage. Caller and callee."
+}

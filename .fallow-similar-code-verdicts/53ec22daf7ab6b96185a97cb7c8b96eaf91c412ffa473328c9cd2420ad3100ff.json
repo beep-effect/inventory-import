@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53ec22daf7ab6b96185a97cb7c8b96eaf91c412ffa473328c9cd2420ad3100ff",
+  "review_key": "similar-code:review:v1:8fd285012bbab008af61323ba0d904861a92ebcf8aa0dd80facd89540940408e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerDescription (drawer.tsx) renders `drawer-description` as <DrawerPrimitive.Description> with \"text-sm text-muted-foreground\"; AlertDialogDescription (alert-dialog.tsx) renders `alert-dialog-description` as <AlertDialogPrimitive.Description> with \"text-sm text-muted-foreground\". The same Description wrapper over two different primitives (DrawerPrimitive.Description, AlertDialogPrimitive.Description), kept as shadcn ships them."
+}

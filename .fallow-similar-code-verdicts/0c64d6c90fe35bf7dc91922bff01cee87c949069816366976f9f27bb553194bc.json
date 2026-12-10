@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c64d6c90fe35bf7dc91922bff01cee87c949069816366976f9f27bb553194bc",
+  "review_key": "similar-code:review:v1:743872460552f557f1f2fe451696744ad7e3c2723d4149d8dfae9c876d461edf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.ofAConfirmThatCloses is a guard family for a ConfirmImport closing an open import. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

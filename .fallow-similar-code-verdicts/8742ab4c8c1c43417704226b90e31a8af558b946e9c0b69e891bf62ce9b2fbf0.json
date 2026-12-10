@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8742ab4c8c1c43417704226b90e31a8af558b946e9c0b69e891bf62ce9b2fbf0",
+  "review_key": "similar-code:review:v1:11d4de0616fa76a1fad9cbf40d63be7d6443aeaff2ec7d832baa97b7bc4d5db4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RecoveryHistory renders AccountHistory for the person's own history; AccountHistory is the shared view. Caller and callee."
+}

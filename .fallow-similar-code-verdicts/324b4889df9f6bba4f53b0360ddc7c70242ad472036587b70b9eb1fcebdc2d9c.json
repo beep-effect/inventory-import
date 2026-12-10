@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:324b4889df9f6bba4f53b0360ddc7c70242ad472036587b70b9eb1fcebdc2d9c",
+  "review_key": "similar-code:review:v1:107243fe5160f00a2a8b4f99c4b3931a04202aabe3c7bf37cc99462f3d1c00a4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax propertyName reads a computed key's plain string or template, while uncheckedCode keyOf returns none for every computed key, the unchecked law counting only keys written plainly."
+}
