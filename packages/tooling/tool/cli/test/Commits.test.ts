@@ -14,14 +14,43 @@ import * as S from "effect/Schema"
 
 import { expectTypeOf } from "vitest"
 
-import { changeClassesOf, classOf, headerOf, placeOf, placeOfScope } from "../src/commands/Commits/Commits.rules.ts"
+import { err, out } from "../src/Report.schema.ts"
+import {
+  advancesOfBranch,
+  changeClassesOf,
+  classOf,
+  headerOf,
+  matchesQuery,
+  mergeParentRange,
+  placeOf,
+  placeOfScope,
+  preparedMessage,
+  queriedCommitOf,
+  refusalsOf,
+  reportOf,
+  rollupOf,
+  stepsOf,
+  trailerLinesOf,
+  withRolledUpTrailers
+} from "../src/commands/Commits/Commits.rules.ts"
 import {
   Advances,
   ChangeClass,
   ChangeClasses,
+  CheckPlaces,
+  CommitHeader,
+  CommitRecord,
+  ConventionalType,
+  GoalPlan,
   GoalStep,
   LoggedCommits,
-  PathClass
+  MessagedCommit,
+  MessagedCommits,
+  PathClass,
+  QueriedCommit,
+  QueryFilter,
+  RecordedCommit,
+  RecordedCommits
 } from "../src/commands/Commits/Commits.schema.ts"
 
 describe("the encoded sides", () => {
@@ -31,6 +60,17 @@ describe("the encoded sides", () => {
     expectTypeOf<ChangeClasses.Encoded>().toEqualTypeOf<typeof ChangeClasses.Encoded>()
     expectTypeOf<GoalStep.Encoded>().toEqualTypeOf<typeof GoalStep.Encoded>()
     expectTypeOf<Advances.Encoded>().toEqualTypeOf<typeof Advances.Encoded>()
+    expectTypeOf<ConventionalType.Encoded>().toEqualTypeOf<typeof ConventionalType.Encoded>()
+    expectTypeOf<CommitHeader.Encoded>().toEqualTypeOf<typeof CommitHeader.Encoded>()
+    expectTypeOf<MessagedCommit.Encoded>().toEqualTypeOf<typeof MessagedCommit.Encoded>()
+    expectTypeOf<MessagedCommits.Encoded>().toEqualTypeOf<typeof MessagedCommits.Encoded>()
+    expectTypeOf<GoalPlan.Encoded>().toEqualTypeOf<typeof GoalPlan.Encoded>()
+    expectTypeOf<CheckPlaces.Encoded>().toEqualTypeOf<typeof CheckPlaces.Encoded>()
+    expectTypeOf<RecordedCommit.Encoded>().toEqualTypeOf<typeof RecordedCommit.Encoded>()
+    expectTypeOf<RecordedCommits.Encoded>().toEqualTypeOf<typeof RecordedCommits.Encoded>()
+    expectTypeOf<QueriedCommit.Encoded>().toEqualTypeOf<typeof QueriedCommit.Encoded>()
+    expectTypeOf<QueryFilter.Encoded>().toEqualTypeOf<typeof QueryFilter.Encoded>()
+    expectTypeOf<CommitRecord.Encoded>().toEqualTypeOf<typeof CommitRecord.Encoded>()
   })
 })
 
@@ -144,5 +184,316 @@ describe("Advances", () => {
     assertNone(S.decodeOption(Advances)("drizzle"))
     assertNone(S.decodeOption(Advances)("goals/Drizzle#1"))
     assertNone(S.decodeOption(Advances)("goals/drizzle#step-one"))
+  })
+})
+
+describe("MessagedCommits", () => {
+  it("reads each commit's message, its two trailers and the paths it changed", () => {
+    const log =
+      "\u001eaaa\u001ffix(catalog-domain): a rule\n\nChange-Class: logic\n\u001flogic\u001f\u001f\u0000\npackages/catalog/domain/src/Item.rules.ts\u0000docs/caf\u00e9.md\u0000"
+    assertSome(
+      O.map(S.decodeOption(MessagedCommits)(log), (commits) =>
+        A.map(commits, ({ commit, changeClass, advances, paths }) => [commit, changeClass, advances, paths] as const)
+      ),
+      [["aaa", O.some("logic"), O.none(), ["packages/catalog/domain/src/Item.rules.ts", "docs/caf\u00e9.md"]]]
+    )
+  })
+})
+
+describe("stepsOf", () => {
+  it("reads the steps a plan's table numbers, and no other row", () => {
+    expect(stepsOf("| # | Step |\n| --- | --- |\n| 0 | One |\n| 3b | Two |\n- 4 is not a row\n")).toEqual(["0", "3b"])
+  })
+})
+
+describe("refusalsOf", () => {
+  const places = CheckPlaces.make({
+    places: ["catalog-domain", "repo-cli", "scratch", "repo"],
+    explorations: ["change-taxonomy"],
+    goals: [GoalPlan.make({ slug: "commit-record", steps: ["0", "1", "2"] })]
+  })
+  const commitOf = (fields: { readonly changeClass?: string; readonly advances?: string }) =>
+    MessagedCommit.make({
+      commit: "aaa",
+      message: "a message",
+      changeClass: O.fromNullishOr(fields.changeClass),
+      advances: O.fromNullishOr(fields.advances),
+      paths: ["packages/tooling/tool/cli/src/commands/Commits/Commits.rules.ts"]
+    })
+  const headerOfParts = (parts: { readonly type: string; readonly scope?: string }) =>
+    CommitHeader.make({ type: O.some(parts.type), scope: O.fromNullishOr(parts.scope), subject: "a subject" })
+
+  it("passes a commit whose type, scope and trailers agree with what it changed", () => {
+    expect(
+      refusalsOf({
+        commit: commitOf({ changeClass: "tooling, doc-comment", advances: "goals/commit-record#2" }),
+        header: headerOfParts({ type: "feat", scope: "cli" }),
+        places
+      })
+    ).toEqual([])
+  })
+
+  it("names the trailer a kind of change or a goal belongs in", () => {
+    const said = refusalsOf({
+      commit: commitOf({ changeClass: "tooling" }),
+      header: headerOfParts({ type: "docs", scope: "ci" }),
+      places
+    })
+    expect(said).toEqual(["the scope `ci` is a kind of change: leave it out, the Change-Class trailer says it"])
+    expect(
+      refusalsOf({
+        commit: commitOf({ changeClass: "tooling" }),
+        header: headerOfParts({ type: "fix", scope: "commit-record" }),
+        places
+      })
+    ).toEqual(["the scope `commit-record` is a goal: write it as `Advances: goals/commit-record`"])
+  })
+
+  it("refuses an unknown type, a missing or wrong Change-Class and an Advances naming no step", () => {
+    expect(
+      refusalsOf({
+        commit: commitOf({ advances: "goals/commit-record#9" }),
+        header: CommitHeader.make({ type: O.some("feature"), scope: O.none(), subject: "a subject" }),
+        places
+      })
+    ).toEqual([
+      "the type `feature` is not one of feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert",
+      "no Change-Class trailer: write `Change-Class: tooling`",
+      "the Advances trailer names step 9 of `commit-record`, which its plan does not number"
+    ])
+    expect(
+      refusalsOf({
+        commit: commitOf({ changeClass: "logic" }),
+        header: headerOfParts({ type: "fix", scope: "nowhere" }),
+        places
+      })
+    ).toEqual([
+      "the scope `nowhere` names no workspace, packet, `scratch` or `repo`",
+      "the Change-Class trailer says `logic`; the paths say `tooling`"
+    ])
+  })
+})
+
+describe("reportOf", () => {
+  it("writes a heading naming the range, then each line the check printed, in a fenced block", () => {
+    expect(
+      reportOf({ range: "HEAD^1..HEAD^2", lines: [err("aaa fix(nowhere): a rule"), out("bbb fix: a rule: passes")] })
+    ).toBe(
+      "### Commit check, report only: HEAD^1..HEAD^2\n\n~~~\naaa fix(nowhere): a rule\nbbb fix: a rule: passes\n~~~\n"
+    )
+  })
+})
+
+describe("advancesOfBranch", () => {
+  it("reads a goal slug from a <goal>/... branch and ignores any other branch", () => {
+    const goals = ["commit-record", "check-selection"]
+    assertSome(advancesOfBranch({ branch: "commit-record/step-4-prepare", goals }), "goals/commit-record")
+    assertNone(advancesOfBranch({ branch: "feat/something", goals }))
+    assertNone(advancesOfBranch({ branch: "main", goals }))
+    assertNone(advancesOfBranch({ branch: "commit-record", goals }))
+    assertNone(advancesOfBranch({ branch: "commit-record/", goals }))
+  })
+})
+
+describe("preparedMessage", () => {
+  it("adds Change-Class and Advances after a blank line on a subject-only message", () => {
+    expect(
+      preparedMessage({
+        message: "feat(repo-cli): add prepare\n",
+        classes: ["tooling", "test"],
+        advances: O.some("goals/commit-record")
+      })
+    ).toBe("feat(repo-cli): add prepare\n\nChange-Class: tooling, test\nAdvances: goals/commit-record\n")
+  })
+
+  it("appends to an existing trailer block without inserting a blank line", () => {
+    expect(
+      preparedMessage({
+        message: "feat(repo-cli): add prepare\n\nCo-Authored-By: Alice <alice@example.com>\n",
+        classes: ["tooling"],
+        advances: O.some("goals/commit-record")
+      })
+    ).toBe(
+      "feat(repo-cli): add prepare\n\nCo-Authored-By: Alice <alice@example.com>\nChange-Class: tooling\nAdvances: goals/commit-record\n"
+    )
+  })
+
+  it("places trailers before git's comment and scissors block in an interactive commit", () => {
+    expect(
+      preparedMessage({
+        message: "\n# Please enter the commit message\n# On branch commit-record/step-4-prepare\n",
+        classes: ["tooling"],
+        advances: O.some("goals/commit-record")
+      })
+    ).toBe(
+      "\n\nChange-Class: tooling\nAdvances: goals/commit-record\n\n# Please enter the commit message\n# On branch commit-record/step-4-prepare\n"
+    )
+  })
+
+  it("leaves trailers already written by the author untouched", () => {
+    const existing =
+      "feat(repo-cli): add prepare\n\nChange-Class: tooling, doc-comment\nAdvances: goals/commit-record#4\n"
+    expect(
+      preparedMessage({
+        message: existing,
+        classes: ["tooling"],
+        advances: O.some("goals/commit-record")
+      })
+    ).toBe(existing)
+  })
+})
+
+describe("RecordedCommits", () => {
+  it("reads each commit's day, subject, trailers and unquoted paths", () => {
+    const log =
+      "\u001eaaa\u001f2026-12-09\u001ffeat(cli): add query\u001ftooling\u001fgoals/commit-record#6\u001f\u0000\npackages/tooling/tool/cli/src/commands/Commits/Commits.task.ts\u0000"
+    assertSome(
+      O.map(S.decodeOption(RecordedCommits)(log), (commits) =>
+        A.map(commits, ({ commit, day, subject, changeClass, advances, paths }) => [
+          commit,
+          day,
+          subject,
+          changeClass,
+          advances,
+          paths
+        ])
+      ),
+      [
+        [
+          "aaa",
+          "2026-12-09",
+          "feat(cli): add query",
+          O.some("tooling"),
+          O.some("goals/commit-record#6"),
+          ["packages/tooling/tool/cli/src/commands/Commits/Commits.task.ts"]
+        ]
+      ]
+    )
+  })
+})
+
+describe("queriedCommitOf and matchesQuery", () => {
+  it("reads old history through the alias table and path rules, and keeps Change-Class trailers on new commits", () => {
+    const oldCommit = queriedCommitOf(
+      RecordedCommit.make({
+        commit: "aaa",
+        day: "2026-11-20",
+        subject: "fix(cli): tighten schema",
+        changeClass: O.none(),
+        advances: O.none(),
+        paths: ["packages/catalog/domain/src/Item/ItemText.schema.ts"]
+      })
+    )
+    expect(oldCommit.type).toEqual(O.some("fix"))
+    expect(oldCommit.scope).toEqual(O.some("repo-cli"))
+    expect(oldCommit.classes).toEqual(["schema"])
+
+    const newCommit = queriedCommitOf(
+      RecordedCommit.make({
+        commit: "bbb",
+        day: "2026-12-09",
+        subject: "feat(repo-cli): add query",
+        changeClass: O.some("tooling, doc-comment"),
+        advances: O.some("goals/commit-record#6"),
+        paths: ["packages/tooling/tool/cli/src/commands/Commits/Commits.task.ts"]
+      })
+    )
+    expect(newCommit.classes).toEqual(["tooling", "doc-comment"])
+    expect(
+      matchesQuery({
+        commit: oldCommit,
+        filter: QueryFilter.make({
+          changeClass: O.some("schema"),
+          scope: O.some("tool"),
+          goal: O.none(),
+          type: O.some("fix")
+        })
+      })
+    ).toBe(true)
+    expect(
+      matchesQuery({
+        commit: newCommit,
+        filter: QueryFilter.make({
+          changeClass: O.some("doc-comment"),
+          scope: O.none(),
+          goal: O.some("commit-record"),
+          type: O.none()
+        })
+      })
+    ).toBe(true)
+    expect(
+      matchesQuery({
+        commit: newCommit,
+        filter: QueryFilter.make({
+          changeClass: O.none(),
+          scope: O.none(),
+          goal: O.some("goals/commit-record#4"),
+          type: O.none()
+        })
+      })
+    ).toBe(false)
+  })
+})
+
+describe("rollupOf, mergeParentRange and withRolledUpTrailers", () => {
+  it("rolls up Change-Class and Advances across a PR's branch commits, including missing trailers", () => {
+    const rolled = rollupOf([
+      RecordedCommit.make({
+        commit: "c6b1033153",
+        day: "2026-12-09",
+        subject: "fix(repo-cli): lower complexity",
+        changeClass: O.some("test, tooling"),
+        advances: O.some("goals/commit-record#4"),
+        paths: ["packages/tooling/tool/cli/test/Commits.test.ts"]
+      }),
+      RecordedCommit.make({
+        commit: "1cb052d698",
+        day: "2026-12-09",
+        subject: "feat(repo-cli): add commits prepare",
+        changeClass: O.some("packet, test, tooling, generated, build"),
+        advances: O.some("goals/commit-record#4"),
+        paths: ["lefthook.yml"]
+      }),
+      RecordedCommit.make({
+        commit: "old1234567",
+        day: "2026-11-20",
+        subject: "fix(catalog-domain): legacy commit without trailers",
+        changeClass: O.none(),
+        advances: O.none(),
+        paths: ["packages/catalog/domain/src/Item/ItemText.schema.ts"]
+      })
+    ])
+    expect(rolled.classes).toEqual(["packet", "schema", "test", "tooling", "generated", "build"])
+    expect(rolled.advances).toEqual(["goals/commit-record#4"])
+    expect(trailerLinesOf(rolled)).toEqual([
+      "Change-Class: packet, schema, test, tooling, generated, build",
+      "Advances: goals/commit-record#4"
+    ])
+  })
+
+  it("returns an empty record for empty commit lists or empty trailers without paths", () => {
+    const empty = rollupOf([])
+    expect(empty.classes).toEqual([])
+    expect(empty.advances).toEqual([])
+    expect(trailerLinesOf(empty)).toEqual([])
+    expect(withRolledUpTrailers({ body: "Summary.\n", record: empty })).toBe("Summary.\n")
+  })
+
+  it("extracts p1..p2 from a two-parent merge and none for a single-parent or root commit", () => {
+    assertSome(
+      mergeParentRange("f21537e9e0943cb8 8b4d59f3dbbad026 c6b1033153e1711a\n"),
+      "8b4d59f3dbbad026..c6b1033153e1711a"
+    )
+    assertNone(mergeParentRange("c6b1033153e1711a 1cb052d6980e5048\n"))
+    assertNone(mergeParentRange("rootcommitonly\n"))
+  })
+
+  it("appends missing rolled-up trailers to a PR body without duplicating existing ones", () => {
+    const record = CommitRecord.make({ classes: ["tooling", "test"], advances: ["goals/commit-record#5"] })
+    expect(withRolledUpTrailers({ body: "## Summary\n\nBody.\n", record })).toBe(
+      "## Summary\n\nBody.\n\nChange-Class: tooling, test\nAdvances: goals/commit-record#5\n"
+    )
+    const already = "## Summary\n\nChange-Class: tooling, doc-comment\nAdvances: goals/commit-record#5\n"
+    expect(withRolledUpTrailers({ body: already, record })).toBe(already)
   })
 })

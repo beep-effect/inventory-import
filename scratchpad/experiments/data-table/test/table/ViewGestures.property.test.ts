@@ -19,10 +19,11 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { itemsAround, itemsLayout } from "../../DataTable.data.tsx"
-import { everyTypeAround, everyTypeLayout } from "../../EveryType.data.tsx"
-import { $I } from "../../internal/identity.ts"
-import { readView, writeView } from "../../table/TableAddress.rules.ts"
+import type { TableView } from "@beep/table-schema/TableView"
+import { ColumnPin, ColumnView } from "@beep/table-schema/TableView"
+
+import { readView, writeView } from "@inventory/data-table/TableAddress.rules"
+import { widthLeast, widthMost } from "@inventory/data-table/TableView.data"
 import {
   groupByPin,
   heldByDefinition,
@@ -40,12 +41,12 @@ import {
   switchTypeIcons,
   toggleColumn,
   unpinColumn,
-  widthForEdge,
-  widthLeast,
-  widthMost
-} from "../../table/TableView.rules.ts"
-import type { TableView } from "../../table/TableView.ts"
-import { ColumnPin, ColumnView } from "../../table/TableView.ts"
+  widthForEdge
+} from "@inventory/data-table/TableView.rules"
+
+import { itemsAround, itemsLayout } from "../../DataTable.data.tsx"
+import { everyTypeAround, everyTypeLayout } from "../../EveryType.data.tsx"
+import { $I } from "../../internal/identity.ts"
 
 class Gesture extends S.Opaque<Gesture, { readonly brand: unique symbol }>()(
   S.Struct({

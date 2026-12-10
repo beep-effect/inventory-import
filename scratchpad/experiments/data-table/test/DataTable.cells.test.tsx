@@ -19,27 +19,35 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { Internals } from "@alchemy.run/domain/Model"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+import { FormatParameters } from "@beep/table-schema/FormatChoice"
+import { CellName } from "@beep/table-schema/TableDefinition"
+import { PropertyOrConstant } from "@beep/table-schema/ValueFormat"
+
 import { categories, categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+import { CellCode, CellTitledText } from "@inventory/data-table/Cell.component"
+import { floorKit } from "@inventory/data-table/FloorKit.data"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import type { CellEntry } from "@inventory/data-table/Kit.rules"
+import { codeWordsOf } from "@inventory/data-table/Order.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import { searchColumnsOf } from "@inventory/data-table/Search.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
 
+import { markup } from "../../../../packages/foundation/ui-system/data-table/test/Checks.fixture.ts"
+import { TablePreview } from "../../../../packages/foundation/ui-system/data-table/test/TablePreview.fixture.ts"
 import { inUom, itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
-import { PropertyOrConstant } from "../core/ValueFormat/index.ts"
-import { experimentKit, floorKit } from "../kit/ExperimentKit.data.ts"
-import * as Cell from "../primitives/Cell.component.tsx"
+import { experimentKit } from "../kit/ExperimentKit.data.ts"
 import type { ItemRow } from "../source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { fileSamples } from "../source/ScratchItems.query.ts"
-import { FormatParameters } from "../table/FormatChoice.ts"
-import type { CellEntry } from "../table/Kit.ts"
-import { codeWordsOf } from "../table/Order.rules.ts"
-import type { ResolvedColumn } from "../table/Resolve.ts"
-import { searchColumnsOf } from "../table/Search.rules.ts"
-import { CellName } from "../table/TableDefinition.ts"
-import { markup } from "./table/Checks.fixture.ts"
-import { TablePreview } from "./table/TablePreview.fixture.ts"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 const named = (name: string): CellEntry => experimentKit.cells.pipe(HashMap.get(CellName.make(name)), O.getOrThrow)
 
@@ -63,10 +71,10 @@ const today = TablePreview.of(Result.getOrThrow(itemsMetadata), experimentKit)
     "createdAt"
   )
   .column("name", { label: labels.name })
-  .column("sku", { label: labels.sku, cell: Cell.CellCode })
+  .column("sku", { label: labels.sku, cell: CellCode })
   .column("category", {
     label: labels.category,
-    cell: ({ value }) => <Cell.CellTitledText text={categoryWords[value]} />,
+    cell: ({ value }) => <CellTitledText text={categoryWords[value]} />,
     words: (value) => categoryWords[value]
   })
   .column("uom", { label: labels.uom })
@@ -141,11 +149,11 @@ describe("the experiment's kit", () => {
   it("reads an item's category and dimensions as the catalog's value types, the category keeping its codes", () => {
     const metadata = Result.getOrThrow(itemsMetadata)
     expect([
-      metadata.property("category").definition.valueTypeApiName,
-      metadata.property("dimensions").definition.valueTypeApiName,
-      metadata.property("category").definition.dataType.type,
-      metadata.property("dimensions").definition.dataType.type,
-      metadata.property("category").definition.options
+      metadata.properties.category.definition.valueTypeApiName,
+      metadata.properties.dimensions.definition.valueTypeApiName,
+      metadata.properties.category.definition.dataType.type,
+      metadata.properties.dimensions.definition.dataType.type,
+      metadata.properties.category.definition.options
     ]).toEqual([
       O.some("@inventory/catalog-contract/Category"),
       O.some("@inventory/catalog-contract/Dimensions"),
@@ -207,8 +215,11 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       const rows = A.flatten(samples)
       const differing = A.flatMap(rows, (row) =>
         A.map(
-          A.filter(A.zip(today.columns, byName.columns), ([was, is]) => markup(was.draw(row)) !== markup(is.draw(row))),
-          ([was, is]) => [row.sku, was.property.name, markup(was.draw(row)), markup(is.draw(row))]
+          A.filter(
+            A.zip(today.columns, byName.columns),
+            ([was, is]) => markup(was.draw(row, reading)) !== markup(is.draw(row, reading))
+          ),
+          ([was, is]) => [row.sku, was.property.name, markup(was.draw(row, reading)), markup(is.draw(row, reading))]
         )
       )
       const texts = (search: typeof itemsSearch) =>
@@ -235,9 +246,9 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
         (columns: ReadonlyArray<ResolvedColumn<ItemRow>>, name: (typeof changed)[number]): string[]
       } = dual(2, (columns: ReadonlyArray<ResolvedColumn<ItemRow>>, name: (typeof changed)[number]) =>
         A.map(rows, (row) =>
-          O.match(byName.metadata.property(name).value(row), {
+          O.match(byName.metadata.properties[name].value(row), {
             onNone: () => "None",
-            onSome: (value) => markup(columnOf(columns, name).drawValue(value, O.none(), O.none()))
+            onSome: (value) => markup(columnOf(columns, name).drawValue(value, O.none(), O.none(), reading))
           })
         )
       )
@@ -248,8 +259,8 @@ layer(scratchItemsLayer)("every sample row, by name", (it) => {
       )
       // Today's heading is the override's words alone; the value type's cell says the same words, titled.
       expect([
-        markup(columnOf(today.columns, "category").drawValue("Components", O.none(), O.none())),
-        markup(columnOf(byName.columns, "category").drawValue("Components", O.none(), O.none()))
+        markup(columnOf(today.columns, "category").drawValue("Components", O.none(), O.none(), reading)),
+        markup(columnOf(byName.columns, "category").drawValue("Components", O.none(), O.none(), reading))
       ]).toEqual(["components", '<span title="components">components</span>'])
     })
   )

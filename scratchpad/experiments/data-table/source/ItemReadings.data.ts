@@ -12,15 +12,16 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { EditValue } from "@beep/table-schema/Edit"
+
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
+import type { ColumnReading, ReadColumn } from "@inventory/data-table/EditReading.rules"
+import { belowZeroSentence, ownReading } from "@inventory/data-table/EditReading.rules"
 
 import { catalogDayOf } from "../kit/CatalogValueTypes.data.ts"
-import { EditValue } from "../table/Edit.ts"
-import type { ColumnReading, ReadColumn } from "../table/EditReading.rules.ts"
-import { belowZeroSentence, ownReading } from "../table/EditReading.rules.ts"
 
 /**
  * The sentences Items' form says of a box it cannot read, as it says them.

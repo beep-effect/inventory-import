@@ -58,6 +58,7 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`match-on-the-extracted-value`](../../.agents/traits/match-on-the-extracted-value.md) | Ordered cases that parse or normalize an open input. | — |
 | [`select-paths-with-path-filter`](../../.agents/traits/select-paths-with-path-filter.md) | Selecting files by a combination of include and exclude patterns. | — |
 | [`temporal-values-stay-canonical`](../../.agents/traits/temporal-values-stay-canonical.md) | whether interpreted time values stay canonical through application logic until their consumer requires encoding | — |
+| [`match-async-results`](../../.agents/traits/match-async-results.md) | a chain of guards or `if` statements over two or more states of one `AsyncResult`, where `AsyncResult.match` names them all | — |
 | [`let-typed-failures-carry-exit-codes`](../../.agents/traits/let-typed-failures-carry-exit-codes.md) | whether a custom exit-code mapping needs the whole Effect exit | — |
 | [`compose-installed-ui-primitives`](../../.agents/traits/compose-installed-ui-primitives.md) | whether a feature reimplements an installed UI control or display component | — |
 

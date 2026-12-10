@@ -11,16 +11,18 @@ import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import * as English from "@beep/locale/English"
+
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import { labels, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { costOf, dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+import { formatWhole } from "@inventory/data-table/CellFormat.rules"
 import { Code } from "@inventory/ui/Code.component"
 import type { ListColumn } from "@inventory/ui/ListTable.component"
 import { NotSet } from "@inventory/ui/NotSet.component"
 
-import { formatWhole } from "../primitives/CellFormat.rules.ts"
 import { TodaysAddedCell } from "./TodaysAddedCell.component.tsx"
 
 const column: {
@@ -63,7 +65,7 @@ export const todaysColumns: ReadonlyArray<ListColumn<StoredItem>> = [
   column("quantityOnHand", {
     align: "right",
     value: O.some((row) => row.quantityOnHand),
-    cell: O.some((row) => `${formatWhole(row.quantityOnHand)} ${row.uom}`),
+    cell: O.some((row) => `${formatWhole(row.quantityOnHand, English.formatters)} ${row.uom}`),
     title: O.none()
   }),
   column("reorderPoint", {
@@ -76,7 +78,10 @@ export const todaysColumns: ReadonlyArray<ListColumn<StoredItem>> = [
     ),
     blank: (row) => O.isNone(row.reorderPoint),
     cell: O.some((row) =>
-      O.match(row.reorderPoint, { onNone: () => <NotSet />, onSome: (point) => `${formatWhole(point)} ${row.uom}` })
+      O.match(row.reorderPoint, {
+        onNone: () => <NotSet />,
+        onSome: (point) => `${formatWhole(point, English.formatters)} ${row.uom}`
+      })
     ),
     title: O.none()
   }),

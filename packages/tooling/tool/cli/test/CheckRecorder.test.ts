@@ -26,6 +26,7 @@ import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type { PlatformError } from "effect/PlatformError"
 import * as Ref from "effect/Ref"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -750,7 +751,7 @@ describe("the check recorder", () => {
         vi.stubEnv("PATH", `${repo.join(repo.root, "bin")}:${path}`)
         yield* recorder
           .recorded(
-            checkChanged({ base: O.none(), args: [] }),
+            checkChanged({ base: O.none(), stage: "reached", args: [] }),
             RunStart.make({
               subject: RunSubject.cases.Changed.make({ base: O.none() }),
               args: [],
@@ -761,6 +762,63 @@ describe("the check recorder", () => {
         const lines = yield* linesOf(file)
         expect(A.map(endedOf(lines), (line) => line.covered)).toEqual([
           O.some(CoveredPaths.make({ count: 2, paths: ["packages/leaf/package.json", "packages/leaf/src/new.ts"] }))
+        ])
+      }).pipe(Effect.scoped)
+    )
+  )
+
+  it.effect("keeps the branch's paths against main for a run of the whole tree, read at its start", () =>
+    inTree(
+      {
+        ".gitignore": ".proc/\n.records/\n",
+        "docs/a.md": "a\n"
+      },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        yield* onMain()
+        expect((yield* repo.run("git", ["update-ref", "refs/remotes/origin/main", "main"])).code).toBe(0)
+        yield* repo.write(repo.join(repo.root, "docs/a.md"), "b\n")
+        yield* repo.write(repo.join(repo.root, "docs/new.md"), "c\n")
+        const { recorder, file } = yield* recorderIn({})
+        yield* recorder.recorded(Effect.void, typesRun)
+        const lines = yield* linesOf(file)
+        expect(A.map(endedOf(lines), (line) => line.covered)).toEqual([
+          O.some(CoveredPaths.make({ count: 2, paths: ["docs/a.md", "docs/new.md"] }))
+        ])
+      }).pipe(withEnv({}), Effect.scoped)
+    )
+  )
+
+  it.live("notes the turbo run a run was stopped in, its counts unknown", () =>
+    inTree(
+      { ".turbo/runs/.keep": "" },
+      Effect.gen(function* () {
+        const repo = yield* Repo
+        const fs = yield* FileSystem.FileSystem
+        const { recorder, file } = yield* recorderIn({})
+        // A turbo of the test's own, first on PATH: it says it started, then waits until a signal ends it.
+        const bin = repo.join(repo.root, "bin")
+        yield* fs.makeDirectory(bin)
+        const turbo = repo.join(bin, "turbo")
+        const begun = repo.join(repo.root, "begun")
+        yield* fs.writeFileString(turbo, `#!/bin/sh\ntrap 'exit 130' INT TERM\n: > "${begun}"\nsleep 30 &\nwait\n`)
+        yield* fs.chmod(turbo, 0o755)
+        const path = yield* Config.String("PATH")
+        vi.stubEnv("PATH", `${bin}:${path}`)
+        const fiber = yield* Effect.forkChild(
+          recorder.recorded(checkRun(["turbo", "run", "check"]), typesRun).pipe(withEnv({}))
+        )
+        const started = fs.exists(begun).pipe(
+          Effect.flatMap((there) => (there ? Effect.void : Effect.fail("not yet"))),
+          Effect.retry({ times: 200, schedule: Schedule.spaced(Duration.millis(50)) })
+        )
+        yield* started
+        yield* Fiber.interrupt(fiber)
+        const lines = yield* linesOf(file)
+        const ended = yield* Effect.fromOption(A.last(endedOf(lines)))
+        expect(ended.outcome).toEqual(RunOutcome.cases.Interrupted.make({}))
+        expect(A.map(ended.turbo, (kept) => [kept.words, kept.counts, kept.stopped])).toEqual([
+          [["check"], O.none(), true]
         ])
       }).pipe(Effect.scoped)
     )

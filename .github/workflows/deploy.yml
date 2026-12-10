@@ -1,7 +1,8 @@
 name: Deploy
 
 # Trunk, with release branches and tags (decisions "releases and deploys", docs/releasing.md):
-# - a preview for each pull request, destroyed when it closes;
+# - a preview for each pull request, destroyed when it closes: the preview is a job of ci.yml, started by its plan
+#   (goals/check-relevance, step 4), and its removal is this file's;
 # - staging after a push to main whose CI run passed, unless a newer commit of main passed CI already;
 # - production after CI passed on a push to release/<major>.<minor>, only when that branch's head commit carries its
 #   release tag, v<major>.<minor>.<patch>, and only after the approval the `production` environment asks for. A tag
@@ -15,12 +16,12 @@ name: Deploy
 #
 # The environments, their secrets and variables are made by the repository's stack (packages/infra/src/GitHub.stack.ts),
 # deployed from a workstation. No job in this file destroys any stage but `pr-<number>`, and none deploys the
-# repository's stack. A pull request runs its own copy of the workflow. Its Cloudflare credential is scoped
+# repository's stack. A pull request that closes runs its own copy of the workflow. Its Cloudflare credential is scoped
 # to the preview account. The staging environment uses its own account and stays disabled until its cutover.
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [closed]
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -34,75 +35,6 @@ permissions:
 # for each group and cancels the one before it, so a group is as narrow as what must not run twice at once.
 
 jobs:
-  preview:
-    name: Preview
-    # A pull request from a fork gets no secret, so it gets no preview.
-    if: >-
-      github.event_name == 'pull_request' && github.event.action != 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    # Each of the three deploy jobs gets 45 minutes (Benjamin, 2026-11-26, "Deploy jobs to 45 minutes"): a deploy
-    # waits up to 30 for the model's new views to be filled (the model Worker's `backfillTimeout`, stated in
-    # apps/model/src/BackfillWait.data.ts), so a job cut off at 20 would end before the library could say the fill is still
-    # running. A deploy that fails with `BackfillStillRunning` is run again (re-run the job): the fill goes on on
-    # Cloudflare, and the next deploy waits on the same runs from where they are.
-    timeout-minutes: 45
-    environment: preview
-    concurrency:
-      group: deploy-pr-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-      # The one password every preview's test accounts take. A secret: never echoed, and the stack never prints it.
-      PREVIEW_TEST_ACCOUNT_PASSWORD: ${{ secrets.PREVIEW_TEST_ACCOUNT_PASSWORD }}
-      # The emails that may open a preview, behind Cloudflare Access: the preview environment's secret, set by hand.
-      # A secret, not a variable: this repository's logs are public. Without it the preview's deploy stops.
-      PREVIEW_ACCESS: ${{ secrets.PREVIEW_ACCESS }}
-      STAGE: pr-${{ github.event.pull_request.number }}
-    steps:
-      # The whole history: the profile below compares the pull request with its base.
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .tool-versions
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: .bun-version
-      - run: bun install --frozen-lockfile
-      - run: bun run --silent beep ci mask-deploy-emails
-      # What the change is, for this job (goals/change-classification), as in ci.yml: `run=false`, the last line, when the
-      # pull request changes documents only or reaches nothing this job reads. Its work below is then skipped, the job
-      # still passes, and the run's summary says why. A change that cannot be read runs it; a command that fails is red.
-      - name: What the change is
-        id: profile
-        env:
-          BASE: HEAD^1
-        run: |
-          bun run --silent beep check profile preview "$BASE" > "$RUNNER_TEMP/profile.txt"
-          cat "$RUNNER_TEMP/profile.txt"
-          head -n -2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_STEP_SUMMARY"
-          tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"
-      # What the deploy below will do, shown before it does it: the tool's `plan` and `deploy --dry-run` are one code
-      # path, and `--yes` lets this step bring the state store up to date as the deploy itself would, where `plan`
-      # would stop the job. One line for each resource and what happens to it, never `--detailed`: this log is public.
-      # The guard after it reads that text and refuses a plan that deletes or replaces the database, and one it
-      # cannot read (docs/operations.md).
-      - name: Show the plan
-        if: ${{ steps.profile.outputs.run != 'false' }}
-        run: |
-          bunx alchemy deploy --stage "$STAGE" --dry-run --yes > "$RUNNER_TEMP/plan.txt" 2>&1 && said=0 || said=$?
-          cat "$RUNNER_TEMP/plan.txt"
-          exit "$said"
-      - name: Stop a plan that loses the database
-        if: ${{ steps.profile.outputs.run != 'false' }}
-        run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"
-      - name: Deploy the preview
-        if: ${{ steps.profile.outputs.run != 'false' }}
-        run: bunx alchemy deploy --stage "$STAGE" --yes
-
   cleanup:
     name: Remove the preview
     if: >-
@@ -111,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: preview
-    # The same group as the preview's deploy: its removal waits for a deploy of it that is still running.
+    # The same group as the preview's deploy in ci.yml: its removal waits for a deploy of it that is still running.
     concurrency:
       group: deploy-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: false
@@ -149,7 +81,12 @@ jobs:
       github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    # 45 minutes, as the preview's job, for the same wait.
+    # Each of the three deploy jobs gets 45 minutes (Benjamin, 2026-11-26, "Deploy jobs to 45 minutes"): this one, the
+    # production job below and the preview's in ci.yml. A deploy waits up to 30 for the model's new views to be filled
+    # (the model Worker's `backfillTimeout`, stated in apps/model/src/BackfillWait.data.ts), so a job cut off at 20 would
+    # end before the library could say the fill is still running. A deploy that fails with `BackfillStillRunning`
+    # is run again (re-run the job): the fill goes on on Cloudflare, and the next deploy waits on the same runs from
+    # where they are.
     timeout-minutes: 45
     environment: staging
     # A job's permissions replace the workflow's: the guard asks GitHub for main's last passing push run.
@@ -274,7 +211,7 @@ jobs:
     # Only when the guard named a tag: a release branch's head with no tag deploys nothing and asks nobody.
     if: needs.release-tag.outputs.tag != ''
     runs-on: ubuntu-latest
-    # 45 minutes, as the preview's job, for the same wait.
+    # 45 minutes, as staging's, for the same wait.
     timeout-minutes: 45
     # Waits for the approval the environment asks for. Only a run whose ref is main may use it, which a run started
     # from CI's completed run is, and a pull request's or a pushed branch's own workflow is not.

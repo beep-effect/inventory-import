@@ -109,6 +109,33 @@ export declare namespace ChangedCheckPlan {
   }
 }
 
+/**
+ * How much of a change a local run checks
+ *
+ * **Details**
+ *
+ * `first` runs the plan's first stage, the laws the change touches, as `check:changed` and the pre-push hook do;
+ * `reached` also runs what the change reaches that CI's heavy jobs own: the type-check, lint, tests and proofs of
+ * `check changed`, or every step CI selects for `ci preflight`.
+ *
+ * @category models
+ */
+// literal-case: typed on the command line (`beep check changed --stage first|reached`)
+export const LocalStage = LiteralKit(["first", "reached"]).pipe(
+  $I.annotate("LocalStage", { description: "How much of a change a local run checks" })
+)
+
+export type LocalStage = typeof LocalStage.Type
+
+export declare namespace LocalStage {
+  /**
+   * `LocalStage` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded = "first" | "reached"
+}
+
 /** What changed: shared root configuration (every package), no package, or some packages. */
 const ChangedScope = LiteralKit(["Global", "None", "Some"])
 type ChangedScope = typeof ChangedScope.Type
@@ -200,25 +227,35 @@ export declare namespace TurboPackages {
   }
 }
 
+/** The command's own flags, each with its value, which stay before the separator. */
+const ownFlags: ReadonlyArray<string> = ["--base", "--stage"]
+
+/** How many leading words are the command's own flags with their values. */
+const ownWords = (rest: ReadonlyArray<string>): number =>
+  O.exists(A.head(rest), (word) => A.contains(ownFlags, word)) && rest.length >= 2 ? 2 + ownWords(A.drop(rest, 2)) : 0
+
+/** The words that, first after the command, leave its words as they are: the separator and the help flags. */
+const keptFirst: ReadonlyArray<string> = ["--", "--help", "-h", "--version", "--completions", "--wizard", "--log-level"]
+
+/** Whether the words after the command are left as they are: no flag of its own, then a separator or a help flag. */
+const leftAsIs = (rest: ReadonlyArray<string>): boolean =>
+  ownWords(rest) === 0 && O.exists(A.head(rest), (word) => A.contains(keptFirst, word))
+
+/** The words for turbo, without a separator a caller already put before them. */
+const withoutSeparator = (words: ReadonlyArray<string>): ReadonlyArray<string> =>
+  O.contains(A.head(words), "--") ? A.drop(words, 1) : words
+
 /**
- * Bun removes `run`'s separator; restore it for this forwarding command while retaining its own help. A leading
- * `--base <commit>` is the command's own flag and stays before the separator.
+ * Bun removes `run`'s separator; restore it for this forwarding command while retaining its own help. Leading
+ * `--base <commit>` and `--stage <stage>` are the command's own flags and stay before the separator.
  *
  * @category combinators
  */
 export const changedCheckArguments = (args: ReadonlyArray<string>): ReadonlyArray<string> => {
-  if (A.join(A.take(args, 2), " ") !== "check changed" || args.length < 3) return args
-  if (O.contains(A.get(args, 2), "--base") && args.length >= 4) {
-    const after = A.drop(args, 4)
-    const forwarded = O.contains(A.head(after), "--") ? A.drop(after, 1) : after
-    return [...A.take(args, 4), ...(A.isReadonlyArrayNonEmpty(forwarded) ? ["--", ...forwarded] : [])]
-  }
   const rest = A.drop(args, 2)
-  if (
-    A.some(A.take(rest, 1), (arg) =>
-      A.contains(["--", "--help", "-h", "--version", "--completions", "--wizard", "--log-level"], arg)
-    )
-  )
+  if (A.join(A.take(args, 2), " ") !== "check changed" || !A.isReadonlyArrayNonEmpty(rest) || leftAsIs(rest))
     return args
-  return ["check", "changed", "--", ...rest]
+  const own = ownWords(rest)
+  const forwarded = withoutSeparator(A.drop(rest, own))
+  return [...A.take(args, 2 + own), ...(A.isReadonlyArrayNonEmpty(forwarded) ? ["--", ...forwarded] : [])]
 }

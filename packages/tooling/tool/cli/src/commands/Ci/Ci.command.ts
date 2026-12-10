@@ -15,9 +15,9 @@
  *   head.
  * - `ci reference <commit>` (reference.yml, `move`): after a passing push run of main, the reference point moves forward
  *   to the commit it checked.
- * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
+ * - `ci security <base> [<pr>]` (ci.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
- * - `ci similar-code <candidates>...` (fallow.yml, `similar-code-review`): complete similar-code discoveries, each of
+ * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review`): complete similar-code discoveries, each of
  *   their candidates with a verdict.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
  * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
@@ -47,6 +47,7 @@ import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
+import { LocalStage } from "../Check/CheckChanged.schema.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import { ciCensusCommand } from "./Census.command.ts"
 import { ciCensusPullsCommand } from "./CensusPulls.command.ts"
@@ -235,7 +236,7 @@ export const ciSecurityCommand = Command.make(
     "fallow's security candidates on the lines changed since a commit, as Markdown in the run's summary and in a pull request's sticky comment. Advisory: never fails on a finding"
   ),
   Command.withDescription(
-    "`fallow.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it."
+    "`ci.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it."
   ),
   example({
     words: "origin/main 812",
@@ -264,7 +265,7 @@ export const ciSimilarCodeCommand = Command.make(
     `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFile}; exit 1 with what is open`
   ),
   Command.withDescription(
-    `\`fallow.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against ${verdictsFile}, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against ${verdictsFile}, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
   ),
   example({
     words: '"$RUNNER_TEMP/similar-code.json"',
@@ -341,14 +342,20 @@ const ciPreflightCommand = Command.make(
   "preflight",
   {
     head: Argument.String("head").pipe(Argument.withDescription("The commit or ref to check")),
-    remote: Flag.String("remote").pipe(Flag.withDescription("Where to fetch main"), Flag.withDefault("origin"))
+    remote: Flag.String("remote").pipe(Flag.withDescription("Where to fetch main"), Flag.withDefault("origin")),
+    stage: Flag.Literals("stage", LocalStage.literals).pipe(
+      Flag.withDescription(
+        "reached: every step CI selects for the change, CI's heavy jobs' included; first: the plan's first stage alone, the laws, as the pre-push hook runs it"
+      ),
+      Flag.withDefault("reached")
+    )
   },
-  ({ head, remote }) => preflight({ ref: head, remote })
+  ({ head, remote, stage }) => preflight({ ref: head, remote, stage })
 ).pipe(
   Command.provide(leasesLive),
   Command.withShortDescription("Check a commit merged with freshly fetched main using the publication checks"),
   Command.withDescription(
-    "Run the same offline checks as the pre-push hook in a clone in its lease folder on disk. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took."
+    "Run the offline checks CI selects for the change in a clone in its lease folder on disk, to diagnose a failed run; with `--stage first`, only the plan's first stage, the laws, which is what the pre-push hook runs. Prints the leases it removed, its lease, the tested commit, base, tree, job selections, steps that require Actions or Cloudflare, how many tasks each step and the whole check replayed from the workstation's shared turbo cache, which it reads and never writes, and how many minutes it took."
   ),
   example({ words: "HEAD", does: "Checks the checked-out commit against freshly fetched origin/main" })
 )

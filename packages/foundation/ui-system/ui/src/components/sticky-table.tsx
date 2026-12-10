@@ -173,7 +173,11 @@ function StickyTableCell({
   align,
   tone,
   ...props
-}: React.ComponentProps<typeof TableCell> & { pin?: "end"; align?: "right" | undefined; tone?: "danger" | undefined }) {
+}: Omit<React.ComponentProps<typeof TableCell>, "tone"> & {
+  pin?: "end"
+  align?: "right" | undefined
+  tone?: "danger" | undefined
+}) {
   // oxlint-disable-next-line no-restricted-properties -- the same context, as above
   const inset = gutter[React.useContext(Inset)]
   return (

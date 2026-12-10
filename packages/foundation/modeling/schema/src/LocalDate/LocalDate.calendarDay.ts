@@ -1,7 +1,7 @@
 // Vendored from beep-effect aad74bf165be:packages/foundation/modeling/schema/src/LocalDate/LocalDate.calendarDay.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
- * A day on the calendar, written year-month-day, as one pattern and as a plain
- * string schema drawn from it.
+ * A day on the calendar, written year-month-day, as one pattern and as a
+ * branded string schema drawn from it.
  *
  * **Details**
  *
@@ -57,9 +57,11 @@ export const calendarDayPattern = new RegExp(`^(?:${yearDigits}-${monthDayOfEver
 /**
  * **Details**
  *
- * The value stays a plain string, the form a database column or a wire
- * payload holds. Its arbitrary is drawn from {@link calendarDayPattern}, so
- * every drawn value is a real day.
+ * The decoded value is a string branded `CalendarDay`, so a plain string is
+ * refused where a day is asked: decode it, or build it from its parts with
+ * {@link calendarDayFromParts}. The encoded value stays a plain string, the
+ * form a database column or a wire payload holds. Its arbitrary is drawn from
+ * {@link calendarDayPattern}, so every drawn value is a real day.
  *
  * **Example** (Check written days)
  *
@@ -72,6 +74,19 @@ export const calendarDayPattern = new RegExp(`^(?:${yearDigits}-${monthDayOfEver
  * isCalendarDay("2000-02-29") // => true
  * isCalendarDay("1900-02-29") // => false
  * isCalendarDay("2024-2-3") // => false
+ * ```
+ *
+ * **Example** (Decode a written day to the branded day)
+ *
+ * ```ts import.meta.vitest name="Decode a written day to the branded day"
+ * import * as O from "effect/Option"
+ * import * as S from "effect/Schema"
+ * import { CalendarDay } from "@beep/schema/LocalDate"
+ *
+ * const day: O.Option<CalendarDay> = S.decodeOption(CalendarDay)("2024-02-29")
+ *
+ * day // => O.some("2024-02-29")
+ * O.isNone(S.decodeOption(CalendarDay)("2024-02-30")) // => true
  * ```
  *
  * @category schemas
@@ -87,6 +102,7 @@ export const CalendarDay = S.String.check(
     }
   )
 ).pipe(
+  S.brand("CalendarDay"),
   $I.annotate("CalendarDay", {
     description: "A day on the calendar, written year-month-day (YYYY-MM-DD), from 0001-01-01 to 9999-12-31.",
   })

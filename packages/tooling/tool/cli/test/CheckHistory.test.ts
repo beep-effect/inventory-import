@@ -36,18 +36,13 @@ import {
 import {
   CheckRecordLine,
   CheckRecordText,
-  CpuUsage,
   HistoryFilter,
   HistoryRun,
-  HostSpan,
   MemoryUsage,
   RecordId,
-  RecordWidth,
   RunOutcome,
   RunSubject,
-  TurboCounts,
   TurboNote,
-  coveredPathsOf,
   historyRuns,
   recordWidthOf
 } from "../src/commands/Check/CheckRecord.schema.ts"
@@ -55,39 +50,10 @@ import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { Width } from "../src/commands/Check/HostBudget.schema.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
+import { at, endedLine, startedLine } from "./support/checkRecord.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { procFiles, writeProc } from "./support/proc.ts"
 import { inTree } from "./support/tree.ts"
-
-/** A time a test names, in minutes after a fixed start. */
-const at = (minutes: number) => DateTime.makeUnsafe(Date.UTC(2026, 11, 5, 2, 0) + minutes * 60_000)
-
-/** A `Started` line of a test's run. */
-const startedLine = (run: {
-  readonly id: string
-  readonly minute: number
-  readonly subject?: RunSubject
-  readonly pid?: number
-  readonly startTicks?: number
-  readonly worktree?: string
-  readonly label?: string
-}) =>
-  CheckRecordLine.cases.Started.make({
-    v: 1,
-    id: RecordId.make(run.id),
-    pid: run.pid ?? 100,
-    startTicks: O.fromUndefinedOr(run.startTicks),
-    host: "test",
-    ci: false,
-    label: O.fromUndefinedOr(run.label),
-    subject: run.subject ?? RunSubject.cases.Tier.make({ tier: "loop" }),
-    worktree: run.worktree ?? "/w/baseline-1",
-    commit: O.some("6648fd245aa"),
-    args: [],
-    at: at(run.minute),
-    beside: 0,
-    load: O.none()
-  })
 
 /** A measured memory reading of a test's run. */
 const measured = (gib: { readonly anon: number; readonly resident: number }) =>
@@ -101,67 +67,6 @@ const measured = (gib: { readonly anon: number; readonly resident: number }) =>
     every: Duration.seconds(2),
     leftRunning: 0,
     heaviest: []
-  })
-
-/** A turbo run's note: four tasks at once from the caller, four vitest workers from the environment. */
-const note = TurboNote.make({
-  words: ["check"],
-  turbo: O.some(
-    RecordWidth.make({
-      text: "4",
-      count: O.some(4),
-      source: "Caller",
-      variable: O.none(),
-      runs: O.none(),
-      lanes: O.none(),
-      threads: O.none()
-    })
-  ),
-  vitest: O.some(
-    RecordWidth.make({
-      text: "4",
-      count: O.some(4),
-      source: "Environment",
-      variable: O.some("VITEST_MAX_WORKERS"),
-      runs: O.none(),
-      lanes: O.none(),
-      threads: O.none()
-    })
-  ),
-  runs: O.some(1),
-  counts: O.some(TurboCounts.make({ attempted: 795, cached: 311, failed: 0 }))
-})
-
-/** An `Ended` line of a test's run. */
-const endedLine = (run: {
-  readonly id: string
-  readonly minute: number
-  readonly outcome?: RunOutcome
-  readonly cpuSeconds?: number
-  readonly memory?: MemoryUsage
-  readonly turbo?: ReadonlyArray<TurboNote>
-  readonly covered?: ReadonlyArray<string>
-}) =>
-  CheckRecordLine.cases.Ended.make({
-    v: 1,
-    id: RecordId.make(run.id),
-    at: at(run.minute),
-    outcome: run.outcome ?? RunOutcome.cases.Passed.make({}),
-    cpu:
-      run.cpuSeconds === undefined
-        ? CpuUsage.cases.NotMeasured.make({ reason: "there is no /proc on this host" })
-        : CpuUsage.cases.Measured.make({ time: Duration.seconds(run.cpuSeconds) }),
-    memory: run.memory ?? MemoryUsage.cases.NotMeasured.make({ reason: "there is no /proc on this host" }),
-    host: O.some(
-      HostSpan.make({
-        leastAvailable: ByteSize.gibibytes(61),
-        mostSwapUsed: ByteSize.gibibytes(0),
-        mostMemoryPressure10: O.none()
-      })
-    ),
-    besideMost: 1,
-    turbo: run.turbo ?? [note],
-    covered: O.map(O.fromUndefinedOr(run.covered), coveredPathsOf)
   })
 
 /** The fields of a filter of everything, the newest twenty, steps hidden; a test changes what it tests. */
