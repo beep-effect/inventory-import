@@ -98,7 +98,7 @@ class CheckRunOnWire extends S.Opaque<CheckRunOnWire, { readonly brand: unique s
     steps: S.Struct({ nodes: S.Array(StepOnWire).pipe(S.annotateKey({ description: "Its first fifty steps" })) }).pipe(
       S.annotateKey({ description: "Its steps" })
     )
-  }).pipe($I.annotate("TellCheckRunOnWire", { description: "A red check run, as the tell's query gives it" }))
+  }).pipe($I.annotate("CheckRunOnWire", { description: "A red check run, as the tell's query gives it" }))
 ) {}
 
 /** The workflow run behind a check suite. */
@@ -136,7 +136,7 @@ class HeadOnWire extends S.Opaque<HeadOnWire, { readonly brand: unique symbol }>
         nodes: S.Array(SuiteOnWire).pipe(S.annotateKey({ description: "Its first ten suites" }))
       }).pipe(S.annotateKey({ description: "Its check suites" }))
     }).pipe(S.annotateKey({ description: "The head commit" }))
-  }).pipe($I.annotate("TellHeadOnWire", { description: "A pull request's head commit, with its suites" }))
+  }).pipe($I.annotate("HeadOnWire", { description: "A pull request's head commit, with its suites" }))
 ) {}
 
 /** An open pull request, as the tell's query gives it. */
@@ -147,13 +147,13 @@ class PullOnWire extends S.Opaque<PullOnWire, { readonly brand: unique symbol }>
     commits: S.Struct({
       nodes: S.Array(HeadOnWire).pipe(S.annotateKey({ description: "Its head commit, alone" }))
     }).pipe(S.annotateKey({ description: "Its last commit" }))
-  }).pipe($I.annotate("TellPullOnWire", { description: "An open pull request, as the tell's query gives it" }))
+  }).pipe($I.annotate("PullOnWire", { description: "An open pull request, as the tell's query gives it" }))
 ) {}
 
 /** A page of the tell's GraphQL answer, as one line of JSON. */
 const FailedAnswerOnWire = openPullsAnswer(PullOnWire).pipe(
-  $I.annotate("FailedAnswerOnWire", { description: "A page of the tell's GraphQL answer" }),
   S.fromJsonString,
+  $I.annotate("FailedAnswerOnWire", { description: "A page of the tell's GraphQL answer" }),
   withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
 )
 

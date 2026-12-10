@@ -127,8 +127,8 @@ export const openPullsAnswer = <Node extends S.Top>(node: Node) =>
 
 /** A page of the sweep's GraphQL answer, as one line of JSON. */
 const SweepThreadsAnswerOnWire = openPullsAnswer(SweepPullNodeOnWire).pipe(
-  $I.annotate("SweepThreadsAnswerOnWire", { description: "A page of the sweep's GraphQL answer" }),
   S.fromJsonString,
+  $I.annotate("SweepThreadsAnswerOnWire", { description: "A page of the sweep's GraphQL answer" }),
   withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
 )
 
