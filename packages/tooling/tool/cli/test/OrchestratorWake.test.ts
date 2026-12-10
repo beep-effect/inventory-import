@@ -17,6 +17,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -476,14 +477,14 @@ describe("orchestrator timer", () => {
 
   it.effect(
     "writes a setting without a T3 CLI with no key for it, and a unit file as its name and text",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const bare = TimerSetting.make({ root: "/srv/clone", t3Cli: O.none() })
-      const setting: TimerSetting.Encoded = yield* TimerSetting.encodeEffect(bare).pipe(Effect.orDie)
+      const setting: TimerSetting.Encoded = yield* TimerSetting.encodeEffect(bare)
       expect(setting).toStrictEqual({ root: "/srv/clone" })
       const file = TimerUnitFile.make({ name: "beep-orchestrator-sweep.timer", text: "[Timer]\n" })
-      const unit: TimerUnitFile.Encoded = yield* TimerUnitFile.encodeEffect(file).pipe(Effect.orDie)
+      const unit: TimerUnitFile.Encoded = yield* TimerUnitFile.encodeEffect(file)
       expect(unit).toStrictEqual({ name: "beep-orchestrator-sweep.timer", text: "[Timer]\n" })
-      const refused: ThreadSendFailed.Encoded = yield* ThreadSendFailed.encodeEffect(refusal).pipe(Effect.orDie)
+      const refused: ThreadSendFailed.Encoded = yield* ThreadSendFailed.encodeEffect(refusal)
       expect(refused.said).toBe("t3 thread send exited 1: thread not found")
     })
   )
