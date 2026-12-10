@@ -460,7 +460,7 @@ class BlockParser implements BlockScanner {
     // preprocessLines always supplies at least one line, including for
     // empty input, and the index is clamped to that nonempty table.
     const line = A.getUnsafe(this.lines, index)
-    return line.start + Num.clamp({ minimum: 0, maximum: line.text.length })(length))
+    return line.start + Num.clamp({ minimum: 0, maximum: line.text.length })(length)
   }
 
   // --- the line loop ------------------------------------------------------
