@@ -65,24 +65,23 @@ export const resultModelWith = Effect.fnUntraced(function* (stand: {
   const world = yield* modelWorld({ importId, table, owner, members: [owner] })
   const member = yield* world.memberAs(owner)
   const asked = MutableRef.make<ReadonlyArray<O.Option<string>>>([])
-  const page = (_input: Parameters<OutcomesCall>[0], options?: QueryOptions) =>
-    Effect.suspend(() => {
-      const after = O.fromUndefinedOr(options).pipe(O.flatMap((given) => O.fromUndefinedOr(given.after)))
-      MutableRef.update(asked, A.append(after))
-      const index = O.match(after, { onNone: () => 0, onSome: Number })
-      const next = index + 1
-      // A cursor this stand-in never handed out is the test's own mistake: it dies.
-      return A.get(stand.pages, index).pipe(
-        Effect.fromOption,
-        Effect.orDie,
-        Effect.map((entries) => ({ entries, cursor: next < stand.pages.length ? String(next) : null }))
-      )
-    })
   // The step reads the pages one call at a time; the client's streams of pages stay the model's own.
-  const outcomes: OutcomesCall = Object.assign(page, {
-    pages: member.ImportOutcomes.pages,
-    entries: member.ImportOutcomes.entries
-  })
+  const outcomes: OutcomesCall = Object.assign(
+    (_input: Parameters<OutcomesCall>[0], options?: QueryOptions) =>
+      Effect.suspend(() => {
+        const after = O.fromUndefinedOr(options).pipe(O.flatMap((given) => O.fromUndefinedOr(given.after)))
+        MutableRef.update(asked, A.append(after))
+        const index = O.match(after, { onNone: () => 0, onSome: Number })
+        const next = index + 1
+        // A cursor this stand-in never handed out is the test's own mistake: it dies.
+        return A.get(stand.pages, index).pipe(
+          Effect.fromOption,
+          Effect.orDie,
+          Effect.map((entries) => ({ entries, cursor: next < stand.pages.length ? String(next) : null }))
+        )
+      }),
+    { pages: member.ImportOutcomes.pages, entries: member.ImportOutcomes.entries }
+  )
   const client: MemberClient = { ...member, ImportResultCounts: () => stand.counts, ImportOutcomes: outcomes }
   return { client, asked }
 })
