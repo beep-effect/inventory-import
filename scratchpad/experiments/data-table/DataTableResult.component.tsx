@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import { useAtomSet, useAtomValue } from "@effect/atom-react"
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Data from "effect/Data"
@@ -419,17 +419,15 @@ interface EntryDefinition extends Data.TaggedEnum.WithGenerics<1> {
 
 const Entry = Data.taggedEnum<EntryDefinition>()
 
-// The shown columns in their places: the view's at their widths, then the display-only ones, each held where it says.
+// The shown columns in their places: the view's at their widths, then the display-only ones, each held where it says;
+// and the room the view's columns have in the frame, what a held column must leave for the others (`leavesRoom`).
 const useSlots = <Row,>(binding: TableBinding<Row>) => {
   const room = useAtomValue(contentWidth)
   const displayWidth = A.reduce(binding.display, 0, (sum, display) => sum + display.width)
+  const frameRoom = room - binding.around - displayWidth
   // The held columns this frame can keep: in a frame too narrow for them, the last ones a person held scroll with the
   // rest, then the definition's (`heldInRoom`, said by `HeldLetGo`).
-  const view = heldInRoom(
-    useAtomValue(binding.view),
-    useAtomValue(binding.opened),
-    room - binding.around - displayWidth
-  ).view
+  const view = heldInRoom(useAtomValue(binding.view), useAtomValue(binding.opened), frameRoom).view
   // A column being sized is drawn at its width now; the view takes it when the gesture ends.
   const draft = useAtomValue(resizeDraftOf(binding.id))
   const properties = A.filterMap(
@@ -455,7 +453,7 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
         Result.fromOption(() => undefined)
       )
   )
-  return placeHeld(
+  const slots = placeHeld(
     A.appendAll(
       properties,
       A.map(binding.display, (display): Slot<Row> =>
@@ -468,11 +466,12 @@ const useSlots = <Row,>(binding: TableBinding<Row>) => {
       )
     )
   )
+  return { slots, frameRoom }
 }
 
 // The skeleton while the rows load, in the columns and widths the table will show (`firstFits` reads them first).
 const BoundSkeleton = <Row,>(props: { readonly binding: TableBinding<Row> }) => {
-  const slots = useSlots(props.binding)
+  const { slots } = useSlots(props.binding)
   return (
     // The skeleton frame has the page's gutters of its own.
     <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
@@ -661,20 +660,14 @@ const DerivedTable = <Row,>(props: {
 }) => {
   const binding = props.binding
   const reading = props.reading
-  const query = useAtomValue(binding.query)
-  const setQuery = useAtomSet(binding.query)
-  const hold = useAtomValue(binding.hold)
-  const setHold = useAtomSet(binding.hold)
+  const [query, setQuery] = useAtom(binding.query)
+  const [hold, setHold] = useAtom(binding.hold)
   // Every row the table holds, once it has them.
   const all = AsyncResult.value(useAtomValue(binding.all))
-  const view = useAtomValue(binding.view)
-  const setView = useAtomSet(binding.view)
+  const [view, setView] = useAtom(binding.view)
   const opened = useAtomValue(binding.opened)
   const narrow = useAtomValue(isNarrow)
-  const slots = useSlots(binding)
-  // The room the view's columns have in the frame: what a held column must leave for the others (`leavesRoom`).
-  const frameRoom =
-    useAtomValue(contentWidth) - binding.around - A.reduce(binding.display, 0, (sum, display) => sum + display.width)
+  const { slots, frameRoom } = useSlots(binding)
   // The columns in the view's order, so the Sort, Filter and Group menus list them as the table draws them.
   const ordered = inViewOrder(binding.columns, view, (column) => column.property.name)
   // What says a column's values outside its cells (the quick filters, the filter menu) reads them in the format the
@@ -684,8 +677,7 @@ const DerivedTable = <Row,>(props: {
   const act = (next: O.Option<TableView>) => O.map(next, (found) => () => setView(found))
   // A heading's resize handle: a drag sets the width that puts the column's drawn edge under the pointer, an arrow
   // key a step; both are drawn as they go and written once, when they end, unless the width came back to where it was.
-  const draft = useAtomValue(resizeDraftOf(binding.id))
-  const setDraft = useAtomSet(resizeDraftOf(binding.id))
+  const [draft, setDraft] = useAtom(resizeDraftOf(binding.id))
   const resizeOf: {
     (label: string): (slot: Slot<Row> & { readonly offset: number }) => ColumnResize
     (slot: Slot<Row> & { readonly offset: number }, label: string): ColumnResize
@@ -950,27 +942,27 @@ const DerivedTable = <Row,>(props: {
   )
   // The line under the toolbar: what the last save or undo did. Nothing, and no room, until the first.
   const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <EditLineBar kit={kit} /> })
-  // The toolbar and the line under it, over a list that holds rows.
-  const bars =
+  // Over a list that holds rows: the toolbar and the line under it, and the words for a search or filter that matches
+  // none. Over a list that holds none: no bars, and the words for an empty list.
+  const { bars, empty } =
     props.held === 0
-      ? O.none()
-      : O.some(
-          <>
-            {drawToolbar()}
-            {lineBar}
-          </>
-        )
-  const empty =
-    props.held === 0 ? (
-      binding.words.none
-    ) : (
-      <NoMatch
-        noneMatch={binding.words.noneMatch}
-        search={query.search}
-        filtered={isNarrowed(query)}
-        onClear={() => setQuery(setSearch(query, ""))}
-      />
-    )
+      ? { bars: O.none(), empty: binding.words.none }
+      : {
+          bars: O.some(
+            <>
+              {drawToolbar()}
+              {lineBar}
+            </>
+          ),
+          empty: (
+            <NoMatch
+              noneMatch={binding.words.noneMatch}
+              search={query.search}
+              filtered={isNarrowed(query)}
+              onClear={() => setQuery(setSearch(query, ""))}
+            />
+          )
+        }
   const drawn: {
     (row: Row): (slot: Slot<Row>) => React.ReactNode
     (slot: Slot<Row>, row: Row): React.ReactNode
