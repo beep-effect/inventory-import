@@ -76,8 +76,81 @@ export function Overlay(props: OverlayProps) {
   )
 }
 
-function OverlayBody(props: OverlayProps) {
+/** What `OverlaySheet` draws: the trigger, the sheet's title and description, its open state and its body. */
+type OverlaySheetProps = {
+  readonly trigger: React.ReactNode
+  readonly title: string
+  readonly about: string
+  readonly open: boolean
+  readonly setOpen: (next: boolean) => void
+  readonly opened: boolean
+  readonly setOpened: (next: boolean) => void
+  readonly body: React.ReactNode
+}
+
+/** On a phone: a sheet that rises from the bottom, loaded the first time it opens, and hands focus back on closing. */
+function OverlaySheet(props: OverlaySheetProps) {
+  const { open, setOpen } = props
+  const trigger = React.useRef<HTMLElement>(null)
+  return (
+    <>
+      <Slot.Root
+        ref={trigger}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => {
+          props.setOpened(true)
+          setOpen(true)
+        }}
+      >
+        {props.trigger}
+      </Slot.Root>
+      {props.opened || open ? (
+        <React.Suspense fallback={null}>
+          <PhoneDrawerLazy
+            open={open}
+            onOpenChange={setOpen}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              trigger.current?.focus()
+            }}
+            title={props.title}
+            description={props.about}
+            quietDescription
+          >
+            <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-6 text-sm">{props.body}</div>
+          </PhoneDrawerLazy>
+        </React.Suspense>
+      ) : null}
+    </>
+  )
+}
+
+/** What `OverlayTitle` draws: the title, and whether the overlay is drawn as a card. */
+type OverlayTitleProps = { readonly title: string; readonly card: boolean }
+
+/** The popover's title; a panel that is not a card has a close button beside it. */
+function OverlayTitle(props: OverlayTitleProps) {
   const say = useControls()
+  if (props.card) return <PopoverTitle>{props.title}</PopoverTitle>
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <PopoverTitle>{props.title}</PopoverTitle>
+      <PopoverClose asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="-mt-1 -mr-1.5"
+          aria-label={say(RegionControl.cases.Close.make({}))}
+        >
+          <XIcon aria-hidden />
+        </Button>
+      </PopoverClose>
+    </div>
+  )
+}
+
+function OverlayBody(props: OverlayProps) {
   const layout = useAtomValue(regionLayout)
   const [held, setHeld] = useAtom(OverlayScope.use())
   const { timer, stopTimer, hoverTrigger } = held
@@ -92,39 +165,18 @@ function OverlayBody(props: OverlayProps) {
   const byHover = held.byHover
   const setByHover = (next: boolean) =>
     setHeld((before) => (before.byHover === next ? before : { ...before, byHover: next }))
-  const trigger = React.useRef<HTMLElement>(null)
   if (Layout.is.Narrow(layout)) {
     return (
-      <>
-        <Slot.Root
-          ref={trigger}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => {
-            setOpened(true)
-            setOpen(true)
-          }}
-        >
-          {props.trigger}
-        </Slot.Root>
-        {opened || open ? (
-          <React.Suspense fallback={null}>
-            <PhoneDrawerLazy
-              open={open}
-              onOpenChange={setOpen}
-              onCloseAutoFocus={(event) => {
-                event.preventDefault()
-                trigger.current?.focus()
-              }}
-              title={props.title}
-              description={props.about}
-              quietDescription
-            >
-              <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-6 text-sm">{body}</div>
-            </PhoneDrawerLazy>
-          </React.Suspense>
-        ) : null}
-      </>
+      <OverlaySheet
+        trigger={props.trigger}
+        title={props.title}
+        about={props.about}
+        open={open}
+        setOpen={setOpen}
+        opened={opened}
+        setOpened={setOpened}
+        body={body}
+      />
     )
   }
   const later: {
@@ -188,23 +240,7 @@ function OverlayBody(props: OverlayProps) {
         {...(props.className === undefined ? {} : { className: props.className })}
       >
         <div className="flex flex-col gap-3 text-sm">
-          {props.card === true ? (
-            <PopoverTitle>{props.title}</PopoverTitle>
-          ) : (
-            <div className="flex items-start justify-between gap-3">
-              <PopoverTitle>{props.title}</PopoverTitle>
-              <PopoverClose asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="-mt-1 -mr-1.5"
-                  aria-label={say(RegionControl.cases.Close.make({}))}
-                >
-                  <XIcon aria-hidden />
-                </Button>
-              </PopoverClose>
-            </div>
-          )}
+          <OverlayTitle title={props.title} card={props.card === true} />
           {body}
         </div>
         {props.card === true ? null : <PopoverArrow />}

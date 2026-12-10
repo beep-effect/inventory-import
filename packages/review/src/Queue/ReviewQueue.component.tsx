@@ -60,6 +60,7 @@ import { TableScope } from "../Region/RegionTable.atoms.ts"
 import type { GroupActions, RowActions } from "../Region/RegionTable.runtime.ts"
 import { RegionScope } from "../Region/ReviewRegion.atoms.ts"
 import type { ReviewRegionProps } from "../Region/ReviewRegion.component.tsx"
+import type { RowAction } from "../Region/ReviewRegion.rules.ts"
 import type { Region } from "../Region/ReviewRegion.runtime.ts"
 import type { RowActionFor } from "../Region/ReviewRegion.runtime.ts"
 import type { Fix } from "../Region/values/Fix.value.ts"
@@ -282,6 +283,103 @@ function GroupCard(props: CardProps & { readonly group: FixGroup }) {
   )
 }
 
+/** What `RowCardAnswers` draws from: the card's row, its main answer, its fix, and the caller's other answers. */
+type RowCardAnswersProps = {
+  readonly view: RowView
+  readonly actions: RowActions
+  readonly main: O.Option<React.ReactNode>
+  readonly fix: O.Option<Fix>
+  readonly others: O.Option<ReadonlyArray<OtherAnswer>>
+  readonly extra: O.Option<RowAction>
+  readonly subject: O.Option<string>
+  readonly label: string
+  readonly name: string
+}
+
+/**
+ * A card's answers, under its reason: the main answer, a Reject of the proposed fix, then Leave out, or the caller's
+ * own answers for the row in full words, as on a desk.
+ */
+function RowCardAnswers(props: RowCardAnswersProps) {
+  const say = useControls()
+  const c = RegionControl.cases
+  const { view, actions, main, fix, others, extra, subject, label, name } = props
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-2">
+      {O.match(main, { onNone: () => null, onSome: (main) => main })}
+      {O.isNone(fix) || O.isNone(actions.reject) ? null : (
+        <Button
+          variant="outline"
+          size="touch"
+          onClick={() => O.map(actions.reject, (reject) => reject(view.row.id, fix.value.column))}
+        >
+          {say(c.Reject.make({}))}
+        </Button>
+      )}
+      {O.isNone(others) || O.isNone(extra) ? (
+        <Button
+          variant="outline"
+          size="touch"
+          {...(O.isNone(main) ? first : {})}
+          onClick={() => actions.leaveOut(view.row.id)}
+        >
+          {say(c.LeaveRowOut.make({}))}
+        </Button>
+      ) : (
+        // The caller's own answer for the row: each answer in full words, as on a desk.
+        A.map(others.value, (answer) =>
+          OtherAnswer.$match(answer, {
+            Type: () =>
+              O.match(subject, {
+                onNone: () => null,
+                onSome: (present) => (
+                  <Overlay
+                    key="type"
+                    title={say(c.FieldForName.make({ field: label, name }))}
+                    about={say(c.TypeForName.make({ field: label, name }))}
+                    trigger={
+                      <Button variant="outline" size="touch">
+                        {say(c.SetField.make({ field: inSentence(label) }))}
+                      </Button>
+                    }
+                  >
+                    {(close) => (
+                      <EditForm
+                        label={label}
+                        size="touch"
+                        value=""
+                        onSave={(next) => {
+                          close()
+                          actions.edit(view.row.id, present, next)
+                        }}
+                      />
+                    )}
+                  </Overlay>
+                )
+              }),
+            LeaveOut: ({ label: words }) => (
+              <Button
+                key="leave-out"
+                variant="outline"
+                size="touch"
+                {...(O.isNone(main) ? first : {})}
+                onClick={() => actions.leaveOut(view.row.id)}
+              >
+                {words}
+              </Button>
+            ),
+            Extra: ({ label: words }) => (
+              <Button key="extra" variant="outline" size="touch" onClick={extra.value.onSelect}>
+                {words}
+              </Button>
+            )
+          })
+        )
+      )}
+    </div>
+  )
+}
+
 function RowCard(props: CardProps & { readonly view: RowView }) {
   const say = useControls()
   const c = RegionControl.cases
@@ -456,78 +554,17 @@ function RowCard(props: CardProps & { readonly view: RowView }) {
         })}
       </ItemContent>
       <ItemFooter className="min-w-0">
-        <div className="flex w-full min-w-0 flex-col gap-2">
-          {O.match(main, { onNone: () => null, onSome: (main) => main })}
-          {O.isNone(fix) || O.isNone(actions.reject) ? null : (
-            <Button
-              variant="outline"
-              size="touch"
-              onClick={() => O.map(actions.reject, (reject) => reject(view.row.id, fix.value.column))}
-            >
-              {say(c.Reject.make({}))}
-            </Button>
-          )}
-          {O.isNone(others) || O.isNone(extra) ? (
-            <Button
-              variant="outline"
-              size="touch"
-              {...(O.isNone(main) ? first : {})}
-              onClick={() => actions.leaveOut(view.row.id)}
-            >
-              {say(c.LeaveRowOut.make({}))}
-            </Button>
-          ) : (
-            // The caller's own answer for the row: each answer in full words, as on a desk.
-            A.map(others.value, (answer) =>
-              OtherAnswer.$match(answer, {
-                Type: () =>
-                  O.match(subject, {
-                    onNone: () => null,
-                    onSome: (present) => (
-                      <Overlay
-                        key="type"
-                        title={say(c.FieldForName.make({ field: label, name }))}
-                        about={say(c.TypeForName.make({ field: label, name }))}
-                        trigger={
-                          <Button variant="outline" size="touch">
-                            {say(c.SetField.make({ field: inSentence(label) }))}
-                          </Button>
-                        }
-                      >
-                        {(close) => (
-                          <EditForm
-                            label={label}
-                            size="touch"
-                            value=""
-                            onSave={(next) => {
-                              close()
-                              actions.edit(view.row.id, present, next)
-                            }}
-                          />
-                        )}
-                      </Overlay>
-                    )
-                  }),
-                LeaveOut: ({ label: words }) => (
-                  <Button
-                    key="leave-out"
-                    variant="outline"
-                    size="touch"
-                    {...(O.isNone(main) ? first : {})}
-                    onClick={() => actions.leaveOut(view.row.id)}
-                  >
-                    {words}
-                  </Button>
-                ),
-                Extra: ({ label: words }) => (
-                  <Button key="extra" variant="outline" size="touch" onClick={extra.value.onSelect}>
-                    {words}
-                  </Button>
-                )
-              })
-            )
-          )}
-        </div>
+        <RowCardAnswers
+          view={view}
+          actions={actions}
+          main={main}
+          fix={fix}
+          others={others}
+          extra={extra}
+          subject={subject}
+          label={label}
+          name={name}
+        />
       </ItemFooter>
     </Item>
   )
@@ -569,6 +606,91 @@ export function ReviewQueue(props: ReviewQueueProps) {
   )
 }
 
+/** What `QueueListItem` draws from: one row and the region it is in. */
+type QueueListItemProps = { readonly view: RowView; readonly region: Region }
+
+/** One row of the plain list: its name and reason or context, its tag, and Leave out or Put back where it applies. */
+function QueueListItem(props: QueueListItemProps) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const c = RegionControl.cases
+  const { view, region } = props
+  const table = useAtomValue(TableScope.use())
+  const columns = useAtomValue(region.input.columns)
+  const kinds = useAtomValue(region.kinds)
+  const words = useAtomValue(region.words)
+  const readOnly = useAtomValue(region.input.readOnly)
+  const actions = useAtomValue(region.rejects) ? table.actions : table.plainActions
+  return (
+    <Item size="sm" data-row-id={view.row.id}>
+      <ItemContent className="min-w-0">
+        <ItemTitle>{nameOf(view, A.head(columns), say)}</ItemTitle>
+        <ItemDescription>
+          {RowView.isAnyOf(["Needs", "Cannot", "Out"])(view)
+            ? readerReasonOf(reader.words)({ view, kinds, words })
+            : contextOf(view, columns, undefined)}
+        </ItemDescription>
+      </ItemContent>
+      {O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? RowView.openProblem(view) : O.none(), {
+        onNone: () => <DecisionTag view={view} words={words} />,
+        onSome: (problem) => (
+          <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
+        )
+      })}
+      {readOnly ||
+      RowView.isAnyOf(["Needs", "Stored", "Cannot"])(view) ||
+      O.isSome(RowView.leftOutReasonOf(view)) ? null : (
+        <Button
+          variant="quiet"
+          size="touch"
+          data-first-action=""
+          onClick={() => (RowView.guards.Out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id))}
+        >
+          {say(RowView.guards.Out(view) ? c.PutBack.make({}) : c.LeaveRowOut.make({}))}
+          <span className="sr-only"> {nameOf(view, A.head(columns), say)}</span>
+        </Button>
+      )}
+    </Item>
+  )
+}
+
+/** What `QueueList` draws from: the region, and the review's caption and empty text. */
+type QueueListProps = { readonly region: Region; readonly caption: string; readonly empty: React.ReactNode }
+
+/** The other views, read only or not deciding: a plain two-line list, a page at a time. */
+function QueueList(props: QueueListProps) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const queueOf = useAtomValue(QueueScope.use())
+  const [{ shown }, setPlace] = useAtom(queueOf.place)
+  const setShown = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { shown: next })))
+  const list = useAtomValue(props.region.list)
+  const rows = A.take(list, shown)
+  return (
+    <div
+      role="region"
+      aria-label={props.caption}
+      data-queue=""
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y"
+    >
+      {A.isReadonlyArrayEmpty(list) ? (
+        <div className="py-10 text-center text-sm text-muted-foreground">{props.empty}</div>
+      ) : (
+        <ItemGroup>
+          {A.map(rows, (view) => (
+            <QueueListItem key={view.row.id} view={view} region={props.region} />
+          ))}
+        </ItemGroup>
+      )}
+      {list.length > shown ? (
+        <Button variant="outline" size="touch" className="my-3 w-full" onClick={() => setShown(shown + page)}>
+          {say(RegionControl.cases.ShowMore.make({ count: Math.min(page, list.length - shown) }))}
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
 function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
   const reader = useRegionReader()
   const say = reader.words.say(regionControls)
@@ -576,16 +698,13 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
   const { region } = props
   const table = useAtomValue(TableScope.use())
   const queueOf = useAtomValue(QueueScope.use())
-  const [{ at, shown }, setPlace] = useAtom(queueOf.place)
+  const [{ at }, setPlace] = useAtom(queueOf.place)
   const setAt = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { at: next })))
-  const setShown = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { shown: next })))
   const decisions = useAtomValue(queueOf.decisions)
   const labels = useAtomValue(queueOf.labels)
-  const list = useAtomValue(region.list)
   const columns = useAtomValue(region.input.columns)
   const excluded = useAtomValue(region.excluded)
   const kinds = useAtomValue(region.kinds)
-  const words = useAtomValue(region.words)
   const readOnly = useAtomValue(region.input.readOnly)
   const ownAnswer = useAtomValue(region.input.rowAction)
   const rowAction = ownAnswer
@@ -607,62 +726,7 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
     )
   }
 
-  if (!props.deciding || readOnly) {
-    const rows = A.take(list, shown)
-    return (
-      <div
-        role="region"
-        aria-label={props.caption}
-        data-queue=""
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-y"
-      >
-        {A.isReadonlyArrayEmpty(list) ? (
-          <div className="py-10 text-center text-sm text-muted-foreground">{props.empty}</div>
-        ) : (
-          <ItemGroup>
-            {A.map(rows, (view) => (
-              <Item key={view.row.id} size="sm" data-row-id={view.row.id}>
-                <ItemContent className="min-w-0">
-                  <ItemTitle>{nameOf(view, A.head(columns), say)}</ItemTitle>
-                  <ItemDescription>
-                    {RowView.isAnyOf(["Needs", "Cannot", "Out"])(view)
-                      ? readerReasonOf(reader.words)({ view, kinds, words })
-                      : contextOf(view, columns, undefined)}
-                  </ItemDescription>
-                </ItemContent>
-                {O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? RowView.openProblem(view) : O.none(), {
-                  onNone: () => <DecisionTag view={view} words={words} />,
-                  onSome: (problem) => (
-                    <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
-                  )
-                })}
-                {readOnly ||
-                RowView.isAnyOf(["Needs", "Stored", "Cannot"])(view) ||
-                O.isSome(RowView.leftOutReasonOf(view)) ? null : (
-                  <Button
-                    variant="quiet"
-                    size="touch"
-                    data-first-action=""
-                    onClick={() =>
-                      RowView.guards.Out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id)
-                    }
-                  >
-                    {say(RowView.guards.Out(view) ? c.PutBack.make({}) : c.LeaveRowOut.make({}))}
-                    <span className="sr-only"> {nameOf(view, A.head(columns), say)}</span>
-                  </Button>
-                )}
-              </Item>
-            ))}
-          </ItemGroup>
-        )}
-        {list.length > shown ? (
-          <Button variant="outline" size="touch" className="my-3 w-full" onClick={() => setShown(shown + page)}>
-            {say(RegionControl.cases.ShowMore.make({ count: Math.min(page, list.length - shown) }))}
-          </Button>
-        ) : null}
-      </div>
-    )
-  }
+  if (!props.deciding || readOnly) return <QueueList region={region} caption={props.caption} empty={props.empty} />
 
   return (
     <div
