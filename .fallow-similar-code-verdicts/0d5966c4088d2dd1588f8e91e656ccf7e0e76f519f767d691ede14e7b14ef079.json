@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d5966c4088d2dd1588f8e91e656ccf7e0e76f519f767d691ede14e7b14ef079",
+  "review_key": "similar-code:review:v1:725147bb9594e54f5194f8f8496a74a3080dee41c03999bd0c6b1fde68ee43bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classifyStandardAction selects the classification for an upstream action; makeClassification constructs a classification with defaults."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:20768ac9cd9f4293df664c6f6589adc7d1b288bcd19b0ec3f9f2a8e9dbb391d7",
+  "review_key": "similar-code:review:v1:cae6dcdd1adffc2364ff24fa439692f1b37d63441744a67c3bf8d1825b679f5c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableRangeFilter is the filter menu's two boxes over a TanStack column. The package's DataTableSliderFilter is a quick filter with a slider, a popover and Clear. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+}

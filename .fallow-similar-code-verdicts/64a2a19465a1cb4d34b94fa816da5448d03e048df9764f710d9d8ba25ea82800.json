@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:64a2a19465a1cb4d34b94fa816da5448d03e048df9764f710d9d8ba25ea82800",
+  "review_key": "similar-code:review:v1:7115707a8135451e5310a58ff5bc09dc6009698098d880081fce7a3b5d404a2b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importTakeBack ofTakeBack selects a take-back's batch ids; takenBackSum sums a given count column over the same batches."
+}

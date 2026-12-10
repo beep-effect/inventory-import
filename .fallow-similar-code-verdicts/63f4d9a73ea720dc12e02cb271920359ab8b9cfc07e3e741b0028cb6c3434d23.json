@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:63f4d9a73ea720dc12e02cb271920359ab8b9cfc07e3e741b0028cb6c3434d23",
+  "review_key": "similar-code:review:v1:bfa8046ae374705b570d0aee72b53b46d72f9802d8c99a41f85bef4102f633e9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.AReplaceIsOnlyOfAStoredItemOnTheVersionItNames checks ReplaceItem against command.expect and its new fields and version; Item.ASecondCreateChangesNothing requires CreateItem on a stored item to leave its organization, creator, fields and version. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

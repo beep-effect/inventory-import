@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:058a89d15b050a23122bb6b9e67aab136a65684970808aa94060c117c85b8192",
+  "review_key": "similar-code:review:v1:dce8f3b1f6e5a9f909cf8bc769bbb9290a75e5c5c76198f67875548f45ca3b62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "BoxEditor (CellEditor.component.tsx) is an in-cell text box with numeric input modes, start/end addons, a calendar for days and a problem popover; ChoiceEditor is a popover Command list of the column's choices with highlight and a notice line. Typed versus picked editors."
+}

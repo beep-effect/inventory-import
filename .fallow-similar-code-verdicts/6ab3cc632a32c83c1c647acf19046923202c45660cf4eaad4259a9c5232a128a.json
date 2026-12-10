@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6ab3cc632a32c83c1c647acf19046923202c45660cf4eaad4259a9c5232a128a",
+  "review_key": "similar-code:review:v1:2785da5226296349636f275b8161bf64280f5ea332c224802894711ac3213b2f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "loopLawsCode unwrapped peels only parentheses, while idiomsCode bare also peels chain, non-null, as and satisfies wrappers."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:19f4af9b9b04e80c5da593629f8137acb02cdf577c4e528bd2bdce4dad893438",
+  "review_key": "similar-code:review:v1:2b633996156ed5572b08ec8cc1e36df75c4193fb9430881876955c60f2cf1bba",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

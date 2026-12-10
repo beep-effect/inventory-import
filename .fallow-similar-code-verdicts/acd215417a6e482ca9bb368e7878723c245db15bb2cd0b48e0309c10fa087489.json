@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:acd215417a6e482ca9bb368e7878723c245db15bb2cd0b48e0309c10fa087489",
+  "review_key": "similar-code:review:v1:205a8d3c2f1822b0fe9978145716a1f04a47ea84e071cf6e63a93d02f6fec489",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxValue and ComboboxItems are two parts of combobox.tsx: ComboboxValue renders <ComboboxValuePart>; ComboboxItems renders <ComboboxItemsPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

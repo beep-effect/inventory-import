@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:91e48f234d76f7ac739b96d34e69fe904deaa51a24647bfbb2f3a5f0802f8288",
+  "review_key": "similar-code:review:v1:9102a4e90ac370d9c867f06a672cf00dcf09ac8c504f8550adaa540aca4a85b9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DropdownMenuSeparator (dropdown-menu.tsx) renders `dropdown-menu-separator` as <DropdownMenuPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\"; ComboboxSeparator (combobox.tsx) renders `combobox-separator` as <ComboboxPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\". The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

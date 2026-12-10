@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:02686d369a12bf4c4fd6a229f533f821f2592caf409fb6a6dd6ea0dce830c4d3",
+  "review_key": "similar-code:review:v1:2de57b7be1a7dd7386dd49fa6bcb2ac4d53e537c04c9bdc15fe7db338824575b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AttachmentGroup (attachment.tsx) renders `attachment-group` as <div> with \"flex min-w-0 scroll-fade-x snap-x\"; BubbleGroup (bubble.tsx) renders `bubble-group` as <div> with \"flex min-w-0 flex-col gap-2\". The same Group part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

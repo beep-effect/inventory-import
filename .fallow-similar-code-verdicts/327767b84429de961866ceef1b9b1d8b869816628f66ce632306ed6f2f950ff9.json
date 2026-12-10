@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:327767b84429de961866ceef1b9b1d8b869816628f66ce632306ed6f2f950ff9",
+  "review_key": "similar-code:review:v1:0d6f87fccf824027c91d203dc323a65b60537394feed9926acf7ee2684edb9e4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TableHeader (table.tsx) renders `table-header` as <thead>; TableHead (table.tsx) renders `table-head` as <th> with \"h-9 border-l px-2 text-left\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

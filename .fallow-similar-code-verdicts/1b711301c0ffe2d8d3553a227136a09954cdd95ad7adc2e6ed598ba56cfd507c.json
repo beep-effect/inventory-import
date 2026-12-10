@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b711301c0ffe2d8d3553a227136a09954cdd95ad7adc2e6ed598ba56cfd507c",
+  "review_key": "similar-code:review:v1:81e00b4f84eb9aef3f57495fbe05092dd5e7c02e14c1c6038a00b775af51293a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode walkEntries visits children in source order (reversed onto the stack) with an Option parent, while Assertions walk visits siblings in reverse order with an undefined parent; the visit order and so the order of findings differ."
+}

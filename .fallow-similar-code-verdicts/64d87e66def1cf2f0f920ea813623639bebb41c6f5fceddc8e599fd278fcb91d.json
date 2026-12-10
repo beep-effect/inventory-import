@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:64d87e66def1cf2f0f920ea813623639bebb41c6f5fceddc8e599fd278fcb91d",
+  "review_key": "similar-code:review:v1:5d7c91c345c01d93b508e6693f04c83627daed530e62c68c61f38c4a6423fb10",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sharedWidths divides turbo and vitest widths among concurrent runs and lanes; memoryWidths caps the turbo width by the tasks available memory carries."
+}

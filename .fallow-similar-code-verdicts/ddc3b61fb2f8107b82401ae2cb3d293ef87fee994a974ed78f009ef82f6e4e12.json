@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ddc3b61fb2f8107b82401ae2cb3d293ef87fee994a974ed78f009ef82f6e4e12",
+  "review_key": "similar-code:review:v1:599210108a6eed7b82e3cdc11fce034ab61034b3b4940cb75145bdcee1125d3c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "turtleRange writes a data range as a Turtle blank node. dataRange in Manchester.ts writes it in Manchester syntax with braces and facet brackets. One range, two syntaxes."
+}

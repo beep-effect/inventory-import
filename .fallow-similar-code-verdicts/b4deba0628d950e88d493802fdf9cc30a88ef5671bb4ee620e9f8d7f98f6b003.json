@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b4deba0628d950e88d493802fdf9cc30a88ef5671bb4ee620e9f8d7f98f6b003",
+  "review_key": "similar-code:review:v1:0151d5639ebbb5e3dbc8a1d6fb6adcb667872c4422323fa1c5500f79ebb7659d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode writtenKey reads a member expression's property, computed string or number literals included; uncheckedCode keyOf reads an object property key, refusing computed keys and accepting string-literal keys."
+}

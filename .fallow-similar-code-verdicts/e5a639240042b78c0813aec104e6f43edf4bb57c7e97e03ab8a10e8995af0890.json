@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5a639240042b78c0813aec104e6f43edf4bb57c7e97e03ab8a10e8995af0890",
+  "review_key": "similar-code:review:v1:1c336c07bf0df3acd810a15828a71490b6505eee5d443043dbc76678ae0946f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DataTableSortItem edits one of the query's orderBy keys (field, Asc/Desc) through the screen; vendored DataTableSortItem edits a TanStack sorting entry via table.setSorting."
+}

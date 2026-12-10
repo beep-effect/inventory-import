@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ccf0427b1a618b0dfcc124a544c39650100bc959e03f1d5531ba0b14bb484c42",
+  "review_key": "similar-code:review:v1:83c79b64b8c2d9e7bba9338072a024a96e0deee7cd5eecf4744a089091aa0ae2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hasInspectableObjectShape checks that reflecting over an object's prototype and keys does not throw, while the JSONC isPlainObject checks that the prototype is Object.prototype or null; they answer different questions."
+}

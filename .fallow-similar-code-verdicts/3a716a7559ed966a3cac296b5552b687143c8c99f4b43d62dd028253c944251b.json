@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3a716a7559ed966a3cac296b5552b687143c8c99f4b43d62dd028253c944251b",
+  "review_key": "similar-code:review:v1:f7fa197afd0ba99b2e12a06ce088c63f4b0cf30a91e1ee8fbdbc8546df1097cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "maxSecondByte gives the UTF-8 second-byte upper bound (0x9f after 0xed, 0x8f after 0xf4); minSecondByte gives the lower bound (0xa0 after 0xe0, 0x90 after 0xf0). Different byte tables."
+}

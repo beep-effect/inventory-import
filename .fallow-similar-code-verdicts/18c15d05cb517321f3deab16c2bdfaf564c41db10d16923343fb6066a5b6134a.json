@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:18c15d05cb517321f3deab16c2bdfaf564c41db10d16923343fb6066a5b6134a",
+  "review_key": "similar-code:review:v1:7be1750324394b4512537aed6e4ec16cb65e69320c7af56d5f7b6315c957e879",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

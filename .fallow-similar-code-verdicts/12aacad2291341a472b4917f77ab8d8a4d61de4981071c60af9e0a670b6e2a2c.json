@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:12aacad2291341a472b4917f77ab8d8a4d61de4981071c60af9e0a670b6e2a2c",
+  "review_key": "similar-code:review:v1:1d997c9ebde1c4d8a2e65e6d6f956b3e9c85799755c2f55b4f6309723b5d193b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax propertyName reads an object property's key, computed strings included, while tryCode dottedProperty reads only a dotted member expression's property name."
+}

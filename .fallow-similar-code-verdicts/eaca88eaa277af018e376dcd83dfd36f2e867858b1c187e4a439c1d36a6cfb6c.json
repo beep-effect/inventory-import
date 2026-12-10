@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eaca88eaa277af018e376dcd83dfd36f2e867858b1c187e4a439c1d36a6cfb6c",
+  "review_key": "similar-code:review:v1:02e555ea7ceb2400d68d825c2f8097318189ea2279a295d4b13a5ddfbf67298c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "startedFor answers the started jobs (StartedJob) of the partitions a plan allocates; allocatedTo answers the partitions themselves that one matrix job holds. Both walk the allocated ids through the table; one maps each to its started job, the other keeps those of one matrix job, and a partition is in exactly one of the two."
+}

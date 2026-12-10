@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6308216bfdcbf6a64554eed59af8b108121a0045be7c4aac9e1ef0436718ab83",
+  "review_key": "similar-code:review:v1:bc8c49ff3656aa3998edabb4722e88bbe6e08f9ed0ef76666e310d3338f03414",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getFilterVariant (vendored data-table-utils.ts) reads the variant of typed column meta; filterVariantOfMeta reads it from unknown input after an object/property guard."
+}

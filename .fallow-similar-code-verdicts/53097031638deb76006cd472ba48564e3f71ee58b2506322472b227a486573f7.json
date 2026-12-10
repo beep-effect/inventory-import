@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53097031638deb76006cd472ba48564e3f71ee58b2506322472b227a486573f7",
+  "review_key": "similar-code:review:v1:82668f2fbf66661becf47dba9453809ac49feccbddb3208c319d0ce06a91c2c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

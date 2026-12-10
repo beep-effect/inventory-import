@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ec73d9f782374ecc5c5253cf3454ebb1ffc07ed7e71c4556ad0d04801ad0506",
+  "review_key": "similar-code:review:v1:ed943fd7eece9cce949730ca7b701ff45d2a317b847e24aa544d74118e556289",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; UndoingGroup.AndTheGroupSaysWhen requires an undone group's standing.at to be the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cfa5534c93fa9e414fb728ad5b9d9b2d8975510a0c88a5005ae69680b8c918b4",
+  "review_key": "similar-code:review:v1:c1c5562845f181d3c99f016e519a0223f6e35bb7408bb0bbc79cc20fb52ceeb5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableRangeFilter is the filter menu's two number boxes over a TanStack filter; the scratchpad's DataTableSliderFilter is a toolbar chip with a slider, boxes and Clear over bounds it is handed."
+}

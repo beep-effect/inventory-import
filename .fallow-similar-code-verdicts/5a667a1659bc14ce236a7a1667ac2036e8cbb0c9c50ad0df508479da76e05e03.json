@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5a667a1659bc14ce236a7a1667ac2036e8cbb0c9c50ad0df508479da76e05e03",
+  "review_key": "similar-code:review:v1:c770fdb66563bde97ba039a3a9d794939cb37fa76039886730e69dd641810bb8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 checks class parents, category parents and cycles; c5 checks gist parents and gist cycles. Different tables and rules."
+}

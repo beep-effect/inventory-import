@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:042d65492157122d4a6b27459e8b3e7cdcf793fc5ceca9ebb112a1e88c5ff67a",
+  "review_key": "similar-code:review:v1:7b99f122681b22ed60ae256b2303bf8c67c9d59387fc464111b7892f19d59035",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "namedStructs finds Struct declarators; helpersNotDual finds helpers that are not dual. Unrelated."
+}

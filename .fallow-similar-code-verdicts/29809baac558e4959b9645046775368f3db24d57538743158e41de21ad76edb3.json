@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29809baac558e4959b9645046775368f3db24d57538743158e41de21ad76edb3",
+  "review_key": "similar-code:review:v1:e5e871c3b3715c42e4b157d74484c9dfe07f695183068eba07f0df278c116bc4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandGroup and CommandGroupLabel are two parts of command.tsx: CommandGroup renders <CommandGroupPart> with \"overflow-hidden p-1 text-foreground\"; CommandGroupLabel renders <CommandGroupLabelPart> with \"px-2 py-1.5 text-xs font-medium text-muted-foreground\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

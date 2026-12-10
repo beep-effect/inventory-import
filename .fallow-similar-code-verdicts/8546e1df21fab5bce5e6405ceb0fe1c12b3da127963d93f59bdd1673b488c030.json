@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8546e1df21fab5bce5e6405ceb0fe1c12b3da127963d93f59bdd1673b488c030",
+  "review_key": "similar-code:review:v1:5a63dae97336a767a3894a051859c1c78a63632bb5ffd426c3b5ea174c58354a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "localDateToDateTime builds a UTC DateTime from a LocalDate; fromDateTime reads a LocalDate from a DateTime's UTC parts. Opposite directions. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

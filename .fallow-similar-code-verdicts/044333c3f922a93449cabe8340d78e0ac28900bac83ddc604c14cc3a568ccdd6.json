@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:044333c3f922a93449cabe8340d78e0ac28900bac83ddc604c14cc3a568ccdd6",
+  "review_key": "similar-code:review:v1:44c9f96f2744009150bcd04753738ec5f5e0bfefda6e1320ba2e842239cff829",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RecordsTable (data-table-records.tsx) is a read-only records table without search or toolbar; ListBody (ListTable.component.tsx) adds the search box, quick filters, sort menu on a phone and the 'Nothing matches ... Show all' row."
+}

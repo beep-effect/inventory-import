@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6dcb615d2bf9d183fadee8d6b81a1d68597f902dd523d8fb675b4a30daec6595",
+  "review_key": "similar-code:review:v1:7377f39cf6d3954ee9ea6c8135380199b1d9d1286c70e3bb10e12bf4bc3d61bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toTracedServe wraps each request in RequestTelemetry begin/done and exposes a ready effect; toServe serves without telemetry. Different serving contracts."
+}

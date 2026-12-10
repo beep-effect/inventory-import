@@ -77,12 +77,14 @@ import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { ciRelevanceCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
 import {
+  formerVerdictsFile,
   scanAttempts,
   similarCodeFullStep,
   similarCodeScanStep,
+  similarCodeSplitStep,
   similarCodeStep,
   sliceFiles,
-  verdictsFile
+  verdictsFolder
 } from "./SimilarCode.task.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
@@ -307,6 +309,21 @@ export const ciSimilarCodeFullCommand = Command.make(
 )
 
 /**
+ * `ci similar-code-split`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeSplitCommand = Command.make("similar-code-split", {}, () => similarCodeSplitStep()).pipe(
+  Command.withShortDescription(
+    `Moves the verdicts left in ${formerVerdictsFile} into ${verdictsFolder}, one file for each, and deletes the file`
+  ),
+  Command.withDescription(
+    `Run on a branch after merging \`main\`, when the branch added verdicts to ${formerVerdictsFile}: writes each verdict to ${verdictsFolder}/<its candidate id's last part>.json, skips a candidate whose file is there, and deletes ${formerVerdictsFile}. Says how many it moved and how many it left. With no ${formerVerdictsFile}, it says so and changes nothing.`
+  ),
+  example({ does: "Moves this branch's verdicts from the former file into the folder" })
+)
+
+/**
  * `ci similar-code <candidates>...`.
  *
  * @category programs
@@ -324,10 +341,10 @@ export const ciSimilarCodeCommand = Command.make(
   ({ candidates }) => similarCodeStep(candidates)
 ).pipe(
   Command.withShortDescription(
-    `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFile}; exit 1 with what is open`
+    `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFolder}; exit 1 with what is open`
   ),
   Command.withDescription(
-    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against ${verdictsFile}, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against the verdicts of ${verdictsFolder}, one file for each verdict named by its candidate id's last part (a file named otherwise fails), failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
   ),
   example({
     words: '"$RUNNER_TEMP/similar-code.json"',
@@ -474,6 +491,7 @@ export const ciSteps = A.make(
   ciFallowTestsCommand,
   ciSimilarCodeScanCommand,
   ciSimilarCodeFullCommand,
+  ciSimilarCodeSplitCommand,
   ciSimilarCodeCommand,
   ciNightlyFailedCommand,
   ciNightRedCommand,

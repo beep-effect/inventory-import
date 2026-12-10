@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a28840ff66288e1bb06d22b07e6f9f00c99a7eecaf2b865363f6e6c34569357",
+  "review_key": "similar-code:review:v1:bf725034112d714d1b261ca15f8fac60041a820ff754eeeac21ab1cfbb3834f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.OnlyTheLastGroupInForceIsTakenBack requires the undone group to be the import's topGroup; UndoingGroup.ThenTheOneUnderItIsTheLastInForce requires the import's topGroup after to be the undone group's under. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

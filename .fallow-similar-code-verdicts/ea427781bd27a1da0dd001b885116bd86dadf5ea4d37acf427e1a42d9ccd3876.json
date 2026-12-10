@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea427781bd27a1da0dd001b885116bd86dadf5ea4d37acf427e1a42d9ccd3876",
+  "review_key": "similar-code:review:v1:2c5737c7249a1322f02e4867cba5cd0c71f77a7e570fead0194df3bab97bf46e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "afterUploadRead builds on repeatedRead with a value after the upload. Caller and callee."
+}

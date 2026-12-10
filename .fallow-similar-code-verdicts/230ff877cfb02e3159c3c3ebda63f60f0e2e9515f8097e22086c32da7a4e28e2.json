@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:230ff877cfb02e3159c3c3ebda63f60f0e2e9515f8097e22086c32da7a4e28e2",
+  "review_key": "similar-code:review:v1:28a5cf8686f0a7c2150d42de29cd99cc9a73ce596488d0c580100f367e835812",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SidebarFooter (sidebar.tsx) renders `sidebar-footer` as <div> with \"flex flex-col gap-2 p-2\"; ItemFooter (item.tsx) renders `item-footer` as <div> with \"flex basis-full items-center justify-between\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

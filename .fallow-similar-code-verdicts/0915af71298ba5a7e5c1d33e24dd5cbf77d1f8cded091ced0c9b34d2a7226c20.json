@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0915af71298ba5a7e5c1d33e24dd5cbf77d1f8cded091ced0c9b34d2a7226c20",
+  "review_key": "similar-code:review:v1:501ed5a178a6b8149f68d69981bda303599faf61fa4a8bd8fbafe9fae2e74c46",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "effectImportsCode boundNames collects every top-level bound name, while shapesCode writtenEncodeds returns exported schema names whose Encoded type is written out by hand; only the walk over top-level declarations is alike."
+}

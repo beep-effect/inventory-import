@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:335d5bd249460f7b54887d1d9ad489be3afbac56d0a29a91de73ffbb0a3dfc12",
+  "review_key": "similar-code:review:v1:93d8a2601e807d95dfa0b50875c1ce40c89c7ac7355f87b406b426fcfb6d73a5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ScratchTemplates probe writes a one-function experiment and its test, while service writes a Context.Service with a memory layer and a keepOnce program; they share only the TemplateFile shape every template uses."
+}

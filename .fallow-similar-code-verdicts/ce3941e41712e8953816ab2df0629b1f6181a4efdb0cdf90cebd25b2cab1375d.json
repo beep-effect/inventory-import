@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce3941e41712e8953816ab2df0629b1f6181a4efdb0cdf90cebd25b2cab1375d",
+  "review_key": "similar-code:review:v1:e3997448005441933be7015c98e5a833f6a7c14e3a8afac765c542d9d0a86cd6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isolatedFlowColonStart reacts to a flow collection with an isolated colon in the source, while explicitIndentBlockSeqStart reacts to a block sequence root under an explicit indentation indicator in a map value; each is a separate libyaml emitter rule."
+}

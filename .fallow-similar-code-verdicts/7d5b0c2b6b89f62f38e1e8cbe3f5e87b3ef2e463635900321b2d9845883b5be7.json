@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7d5b0c2b6b89f62f38e1e8cbe3f5e87b3ef2e463635900321b2d9845883b5be7",
+  "review_key": "similar-code:review:v1:34eb23d229fdd898ea6c7799ad1f7593581a6342d604fdc1e4e4a45442aa51eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's BooleanFilterValue reads a TanStack column and writes a ColumnFilterItem; the package's writes a row draft of the table's own query. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+}

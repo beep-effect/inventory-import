@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c5b3da81ec3e8884ec8edc6b6df8767063e3ec87531cad58247e251543cf9b4",
+  "review_key": "similar-code:review:v1:2f991e0f6c90f28ee4c52e560e4e95625bebdca4a63721014cf19dea00feadf1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "proving aggregateFailures lists what a model's proof report did not prove (rules, start state, commands, code agreement); missingRules lists aggregates read with no rule and who-may-change rules not stated."
+}

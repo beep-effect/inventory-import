@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2cedea14a938b915c10fc901a126d2bf78fafbbfadf9c67e8350167ab25881bc",
+  "review_key": "similar-code:review:v1:ff396a05c6f2f4c225479f15d204c91b6c584b6792a187fd719fd01417d203c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentsCode pathOffsets returns the offsets of every file-path token in a comment line (web addresses blanked), while inlinePointerOffsets returns one offset per line that holds an inline pointer and no slug pointer."
+}

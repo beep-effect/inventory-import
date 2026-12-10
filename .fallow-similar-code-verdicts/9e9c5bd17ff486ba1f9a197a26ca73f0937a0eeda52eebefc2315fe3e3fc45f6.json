@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9e9c5bd17ff486ba1f9a197a26ca73f0937a0eeda52eebefc2315fe3e3fc45f6",
+  "review_key": "similar-code:review:v1:fba1aed5ca29c08c522c6354d3836ff8076c8397513c7264bfc55f076f1a5ff8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "WithinADayTheCountRisesByOne checks the count rises by one within a day; ANewDayStartsAtOne checks a new day starts at one. Different invariants."
+}

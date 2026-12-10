@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5c9ab2cef5d56a4be97f19aecf51c9c49286c9927901a39f6683a906c512be8",
+  "review_key": "similar-code:review:v1:c5f91f1ce78c058073cf92c78a5b69f714188945efc769ecfdddea9f9250eadf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both are one React.useContext read of each file's own RootContext: the action bar's BarScope versus the stepper's RootScope or the file upload's RootScope (those two read alike, so one review key covers both pairs)."
+}

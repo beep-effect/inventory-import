@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4132b8704182cf05178f78f92e0d0d7ff2d7a8d70ae467f693e8e263e11b95c",
+  "review_key": "similar-code:review:v1:7f832d2ded61e7f52312f2bb4b2202fdbd2400d373a642721eaee3a0bdaf845c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxStatus and ComboboxEmpty are two parts of combobox.tsx: ComboboxStatus renders <ComboboxStatusPart> with \"w-full py-2 text-center text-sm text-muted-foreground empty:hidden\"; ComboboxEmpty renders <ComboboxEmptyPart> with \"hidden w-full justify-center py-2 text-center text-sm ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

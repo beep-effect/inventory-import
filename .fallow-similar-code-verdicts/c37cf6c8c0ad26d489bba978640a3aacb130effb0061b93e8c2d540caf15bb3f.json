@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c37cf6c8c0ad26d489bba978640a3aacb130effb0061b93e8c2d540caf15bb3f",
+  "review_key": "similar-code:review:v1:28638347f2c060aa1041fec3e3c67ee16f5be9fb039c1d702032f416c02e114e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecisionsFrozen.test decision takes a body and a date with state: answered by default; DecisionsChoice.test decision takes a title and required frontmatter lines with a fixed date and a fixed question body."
+}

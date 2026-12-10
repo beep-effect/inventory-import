@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:201adfe79c23f91be25bbc57af1ef0146bf0c1762c2f0d24094d63f63a17db1e",
+  "review_key": "similar-code:review:v1:9747a48c4054f30fdedfcbaa40993f8d564ee0281a43965250fd64084eb780f0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CellEditorCell renders a cell's edit state; cellEditKit builds the edit state atoms. Different layers."
+}

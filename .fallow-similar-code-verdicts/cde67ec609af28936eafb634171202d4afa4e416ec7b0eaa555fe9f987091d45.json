@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cde67ec609af28936eafb634171202d4afa4e416ec7b0eaa555fe9f987091d45",
+  "review_key": "similar-code:review:v1:43a0c803e67f9ec149c6d409db44558d1974a4bcb2a2a9f77387883592a0a9db",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "placeLine gathers prose and opens blocks; leaveList resets list state after a less-indented line following a blank."
+}

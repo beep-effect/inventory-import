@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8af7170a5688427e24956a54efdf1e346788abcb97040281c6cdf07554434ded",
+  "review_key": "similar-code:review:v1:6fe10acb46bfaeb54129f868e8ca03ffc85a499e47aa93c8917397a08cdf19be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "strayLines flags env-file lines that are not 1Password references, while diagnosticLines returns lines carrying the scratch diagnostic directive after stripping carriage returns; different line tests."
+}

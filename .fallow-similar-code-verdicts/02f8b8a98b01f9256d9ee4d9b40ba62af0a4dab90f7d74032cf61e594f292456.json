@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:02f8b8a98b01f9256d9ee4d9b40ba62af0a4dab90f7d74032cf61e594f292456",
+  "review_key": "similar-code:review:v1:293d1a65f03803022608096ed7b63036210a458190f65aa889a8066f835c37c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkedWords in PrePushPlan.test drops everything up to turbo or beep, removes --concurrency flags and a trailing --; noteWords in CheckRecord.schema starts after turbo run, cuts at --, drops every flag and caps the list with 'and N more'."
+}

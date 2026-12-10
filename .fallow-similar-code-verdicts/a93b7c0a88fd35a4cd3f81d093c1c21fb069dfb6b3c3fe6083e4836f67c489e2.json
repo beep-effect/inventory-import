@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a93b7c0a88fd35a4cd3f81d093c1c21fb069dfb6b3c3fe6083e4836f67c489e2",
+  "review_key": "similar-code:review:v1:c4dc2362d338863cf381d70396fa60da1f43353e3c23833b01ab1a086b660a38",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseStrictBody validates the plan's resource rows (familiar, unique, resources before tasks), while strictRows finds the summary line, calls parseStrictBody and checks rows against the summary counts."
+}

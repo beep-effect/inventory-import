@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4afa5f76ab33300a37671ba85a48a2d65230fed1718f510daace8e782bdbeac6",
+  "review_key": "similar-code:review:v1:669baa072932222138042a6cd9f8855efaec3ecd20b63394ded008d17b0035ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "describeSession builds a Claude session's row from its entries: key, start, worktree, branch and run settings. parseTranscript reads every part into entries, turns, model calls and tool rows, and calls describeSession for its session row. One calls the other."
+}

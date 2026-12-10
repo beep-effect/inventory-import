@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:36142ec040968d2bd84a3c196b97bafb806e92ddbaa8f4f9e23352e2b724f5ef",
+  "review_key": "similar-code:review:v1:346ee89e02862ce751aa4737a895bebfe81d61db472cd4639a6b8130f88d0ffd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "support/proc guardSpawner is a spawner layer recording commands and events with a controllable exit; SecretCapture.test answer builds one child handle with fixed stdout, stderr and exit."
+}
