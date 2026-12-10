@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b4ef25074a194841443517184f4a8dfc0b0817d108a86c5df758843a09ed14c8",
+  "review_key": "similar-code:review:v1:ca2b4b0c511155d48fe521a76729e842621cbe940969c676e1d7b36768c78b22",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFacetedFilter (vendored) is one option filter chip; DataTableToolbarFilter (vendored data-table-toolbar.tsx) dispatches on the column's variant to a text input, slider, date or faceted filter."
+}

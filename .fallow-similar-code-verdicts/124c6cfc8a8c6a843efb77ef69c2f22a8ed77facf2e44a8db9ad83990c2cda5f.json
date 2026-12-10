@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:124c6cfc8a8c6a843efb77ef69c2f22a8ed77facf2e44a8db9ad83990c2cda5f",
+  "review_key": "similar-code:review:v1:f12cd961f62cd4f3e46eab2bd3a4023b53488c23d5d58aa0f0d5c29eef131c45",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCardTrigger (hover-card.tsx) renders `hover-card-trigger` as <HoverCardPrimitive.Trigger>; AlertDialogTrigger (alert-dialog.tsx) renders `alert-dialog-trigger` as <AlertDialogPrimitive.Trigger>. The same Trigger wrapper over two different primitives (HoverCardPrimitive.Trigger, AlertDialogPrimitive.Trigger), kept as shadcn ships them."
+}

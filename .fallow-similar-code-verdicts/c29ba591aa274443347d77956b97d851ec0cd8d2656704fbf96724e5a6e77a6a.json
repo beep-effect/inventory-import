@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c29ba591aa274443347d77956b97d851ec0cd8d2656704fbf96724e5a6e77a6a",
+  "review_key": "similar-code:review:v1:571c4d86b709e2c26f04375819cbd9353d2db4e626f887165adce94d3a8cc662",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "calleeName in DocFacets.rules reads a callee's name over the TypeScript compiler API; calleeName in shapesCode reads a call's callee name over oxc ESTree objects. Different parsers and inputs (callee versus call)."
+}

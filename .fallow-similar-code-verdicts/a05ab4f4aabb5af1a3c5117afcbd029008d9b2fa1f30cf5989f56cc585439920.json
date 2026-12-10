@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a05ab4f4aabb5af1a3c5117afcbd029008d9b2fa1f30cf5989f56cc585439920",
+  "review_key": "similar-code:review:v1:d8942928b17fe1b217678f6f86c1bb2d807b17bb5053db2ea8589feea72bd913",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FacetedList (faceted.tsx) renders <SelectListPart> with \"max-h-[min(300px,var(--list-height))] scroll-py-1 overflow-x-hidden overflow-y-auto\"; SelectList (select.tsx) renders <SelectListPart> with \"scroll-my-1\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

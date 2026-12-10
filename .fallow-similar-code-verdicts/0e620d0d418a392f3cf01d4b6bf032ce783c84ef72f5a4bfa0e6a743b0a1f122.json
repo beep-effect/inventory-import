@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0e620d0d418a392f3cf01d4b6bf032ce783c84ef72f5a4bfa0e6a743b0a1f122",
+  "review_key": "similar-code:review:v1:acba516beaca6ad81ebbe4820ecefb5ac404bc7b7793a8d87f47d769fe235a54",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change; Import.EveryChangeHasItsOwnNumber requires changes to rise by one, or by zero for four bookkeeping commands. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

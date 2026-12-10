@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed72eab64e31e69ea933d3f614a73cd07782af78a38e6bf9925ed3e352f776b8",
+  "review_key": "similar-code:review:v1:3c9b42538cfff25f585b4f574351b7d9b80d2e4fbec392769cebe165b539c337",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Inverse test assertion helpers: expectRender asserts a Result succeeded and returns the rendered string; expectRenderFailure asserts it failed and returns the SectionRenderError."
+}

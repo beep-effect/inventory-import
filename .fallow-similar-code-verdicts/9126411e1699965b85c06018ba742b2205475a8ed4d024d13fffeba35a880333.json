@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9126411e1699965b85c06018ba742b2205475a8ed4d024d13fffeba35a880333",
+  "review_key": "similar-code:review:v1:9db7f8bff77405dccbf2ee2cdedf83807a5a7aee45ef30f36929026d839b8243",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "docTags reports 'forbidden-tag:' diagnostics keyed by file and tag, while docLayout reports layout-code diagnostics keyed by file only; different codes and keys for two laws."
+}

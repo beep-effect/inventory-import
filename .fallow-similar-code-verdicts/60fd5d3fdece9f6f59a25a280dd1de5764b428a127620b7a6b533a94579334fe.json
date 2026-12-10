@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60fd5d3fdece9f6f59a25a280dd1de5764b428a127620b7a6b533a94579334fe",
+  "review_key": "similar-code:review:v1:9ecd8efdd7e6774e58afe780040b71553493bef28c66a6b28611bc47de26f439",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lawFixedIn counts files and places fixed by one law; safeFixesRun collects the run's fixed laws using lawFixedIn and the files left alone."
+}

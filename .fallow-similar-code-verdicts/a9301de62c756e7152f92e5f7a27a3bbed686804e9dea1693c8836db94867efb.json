@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a9301de62c756e7152f92e5f7a27a3bbed686804e9dea1693c8836db94867efb",
+  "review_key": "similar-code:review:v1:24672846e11a12739d9d1b45a0d0afdc95c5c9c0087b5d9c28ebc3e3558f5e35",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Diagnostics directiveLines returns one line number per directive match (two on a line count twice, for the ledger), while ScratchDirectives diagnosticLines returns each line containing the directive once."
+}

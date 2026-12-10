@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92cba7f3435d139b8c8328e590cd31377683cd5c71b66af53fa912fc16a6be7c",
+  "review_key": "similar-code:review:v1:e9b2c0a6d7bd6901c8e1e754c9f4e26fc88b508f2ab6ae71b0fd3bb9bf108688",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "replaceCategory changes an existing tag's value and preserves its closing delimiter; categoryBeforeClose inserts a new tag into a block."
+}

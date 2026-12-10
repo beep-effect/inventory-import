@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ff54b9200a68d6da758b185679689a9e66084e65648e4a7df59026ace29613b",
+  "review_key": "similar-code:review:v1:36dc7592dd3d527c76a63d8cc66faa4ec7922f38208ce6b1f2403dd73ee795e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FacetedList (faceted.tsx) renders <SelectListPart> with \"max-h-[min(300px,var(--list-height))] scroll-py-1 overflow-x-hidden overflow-y-auto\"; ComboboxList (combobox.tsx) renders <ComboboxListPart> with \"max-h-[min(calc(--spacing(96)---spacing(9)),calc(var(--list-height)---spacing(9)))] scroll-py-1 overflow-y-auto p-1 data-empty:p-0\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

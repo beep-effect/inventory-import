@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fdafc11a0b969dfca1e9663b1132ce7a0c3dc6ed179319bebfd02cc9adc1b5c3",
+  "review_key": "similar-code:review:v1:43f8d4645d474dc5e0a7761080b398c630ce380207b6e887a854362445a9eaf8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testAssertsRewrites drafts the rewrites of hand-written guard assertions to the test helpers, and reportingRewrites drafts the getters for undeclared reporting refusals. Each is its own fix's entry point; only the shape is shared."
+}

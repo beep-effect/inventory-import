@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7449172f3c7cdeaa2cc97335cba01c6d693be880cf89b829f9bf6a9cb05f798c",
+  "review_key": "similar-code:review:v1:c94fa9226620f38ad801bc5ab61fd17d9c9c4da19a724d1ed62bdfac5b94357d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode unwrapped peels satisfies, as and parentheses on unknown values, while localeCode unwrapped also peels TSTypeAssertion and only typed nodes with an expression child."
+}

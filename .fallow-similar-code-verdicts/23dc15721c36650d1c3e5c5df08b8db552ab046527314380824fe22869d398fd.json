@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:23dc15721c36650d1c3e5c5df08b8db552ab046527314380824fe22869d398fd",
+  "review_key": "similar-code:review:v1:3a8315a33073963f082ca7c6f590f4d0f236aa99aa7ac15292aa986b2a292475",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CollapsiblePanel and CollapsibleTrigger are two parts of collapsible.tsx: CollapsiblePanel renders <CollapsiblePanelPart>; CollapsibleTrigger renders <CollapsibleTriggerPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

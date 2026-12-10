@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cd3d6ef00a62ff75d479767044ccd2acb353e8994ef5fe3c66f75060ffcbe250",
+  "review_key": "similar-code:review:v1:1ea29c91e4c5bb3ab7d626be7c877e12f766a0f60bccee26370e392e8f912a47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Notices leaveRemoved leaves a Removed notice for named rows; leaveTakenUp leaves a TakenUp notice for a list of rows. Different notices."
+}

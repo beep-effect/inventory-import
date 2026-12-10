@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a11c586f400ed214fb920a3e11347b3189aaf5c9a8392a7bcf382ea44cf1ff3c",
+  "review_key": "similar-code:review:v1:9284863761b0265a2fdc05227eeb137a25101fd1c04c5e40eb0b9b598d0dad39",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test decided takes import, organization and madeOn from decidedStart; Group.story.test decided pins the story's import, org_prairie and madeOn 0."
+}

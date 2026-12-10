@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1d0d3b1101d68a1d33fbc5d591feda90d190366dc11e94c90cf585f1f844c1e",
+  "review_key": "similar-code:review:v1:202c9f6783307bea0b93d93d9da95e2fc353341c26bf21d105235726c5a110d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "NavigationMenuLink and NavigationMenuLinkIcon are two parts of navigation-menu.tsx: NavigationMenuLink renders <NavigationMenuLinkPart> with \"flex flex-col gap-1 rounded-sm p-2 text-sm ...\"; NavigationMenuLinkIcon renders <NavigationMenuLinkIconPart> with \"flex shrink-0 items-center\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

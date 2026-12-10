@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6e4254ff76e5c9fe2e0982aef5e1013c8de327246e859156ebcf95505518792",
+  "review_key": "similar-code:review:v1:1bfa21436b4a8d0e51e6b19149d2429921ccc66b8e13f71af9f401455245c019",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listTreeAnswer replies to one ls-tree of a fixture's ledger shard, including a missing base and a broken tip. ledgerGitAnswer answers the stored-ledger git commands and calls listTreeAnswer for ls-tree, and show for the shard's text. One calls the other."
+}

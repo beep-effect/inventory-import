@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dbd09154c2df2d7a4c50ce4d7d8d0e9b722cce2d2e9a67e180e69853ba8b0675",
+  "review_key": "similar-code:review:v1:47ef7c4e7012ad3fc089f180e1956387683d5bc452f311653fd8d5ef263fae1f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inItem tests list membership by indentation; inIndentedCode tracks indented code blocks and opens them after blanks."
+}

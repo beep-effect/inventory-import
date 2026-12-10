@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74e0d5678836e455c9d41e239ae586642db9b3e6be887fd289cca62ee5086859",
+  "review_key": "similar-code:review:v1:f81dce7a12251d97d054a54ce29cc0c6a70002dbf2f3d1fc62bcb29b95c43a29",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.lt and SemVer.gte are public comparison methods that are logical complements (compare === -1 versus >= 0)."
+}

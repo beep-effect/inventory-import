@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f820f78a6dc5bcf2ac81b45f82a41dd9ab282eb98ce2cefe949f5b1b2c274a47",
+  "review_key": "similar-code:review:v1:d0302e5e677cd0113e98a0526d17439e8b6f2ec17d6e0d13f4cfd60c45c67a20",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderIndicator (slider.tsx) renders <SliderIndicatorPart> with \"rounded-full bg-primary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full\"; RadioIndicator (radio.tsx) renders <RadioIndicatorPart> with \"relative flex items-center justify-center\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

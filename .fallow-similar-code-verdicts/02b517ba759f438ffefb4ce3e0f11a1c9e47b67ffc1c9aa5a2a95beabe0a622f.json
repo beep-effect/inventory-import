@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:02b517ba759f438ffefb4ce3e0f11a1c9e47b67ffc1c9aa5a2a95beabe0a622f",
+  "review_key": "similar-code:review:v1:e96bab96006ba9acf016b2b0d75a2b3b9292caa79bbabd0b0d069aeae61d2584",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "preprocessLines is the top-level dispatcher selecting NUL normalization and LF vs CR/CRLF splitting, while splitNewlineOnly is the LF-only splitter it delegates to."
+}

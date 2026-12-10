@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a14c504560fe0eca6a0e48d8d16403e46dc6de4685d12610e050c9f71b641cff",
+  "review_key": "similar-code:review:v1:a4b1d298ff721ac2c8e50a58af1dde9231a68a3deea5f0b831c1ad738c1e1395",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "named finds the count whose label matches, as an Option. namedOrNone calls it and uses 0 when the screen did not show that count. One calls the other."
+}

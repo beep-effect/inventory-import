@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f770db553cbcfda70d98f9d5d71bc3ea4d21e396d991b6696e711d89d6ce4b5a",
+  "review_key": "similar-code:review:v1:1f4d524ea18ff7414fcc3e5816c16ee68cac169917472cdba1c1df140a540efc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "planMarks computes the lane:* and skipped:* GitHub label strings from a CiPlan. planLines formats human-readable terminal log lines for each allocated and left-out partition. Different return semantics and consumers."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6a7e7bf1e4fc18885ffbf50189988d3c36b90bd4114e9c74e7aa9d28abd21aa",
+  "review_key": "similar-code:review:v1:b76372e83ccc6beafbfde7e5e4b2ff9f95aabd354c7ac7075bee94051a58bef5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withCategory edits or removes existing categories and chooses where to insert a new one; categoryBeforeClose inserts it in a normally closed block."
+}

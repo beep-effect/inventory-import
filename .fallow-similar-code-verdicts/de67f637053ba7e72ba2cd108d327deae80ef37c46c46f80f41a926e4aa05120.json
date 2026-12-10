@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de67f637053ba7e72ba2cd108d327deae80ef37c46c46f80f41a926e4aa05120",
+  "review_key": "similar-code:review:v1:6c812f246de0a227e21a57496cd01af04cac776ea41866224d359fd6d35786c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MySteps.api.test undo builds an UndoInput (next, below); row builds a RowInput (flags, label, redoes, asItReads). Different API inputs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cbad04ed78e047577a7965d9f5f7be7ec27fb172874c5b917fe97c3f19bc9e33",
+  "review_key": "similar-code:review:v1:e953fe7544f2c81b32c1d4b24ba391da62069595c11ab13977e1f9ce2c756bf3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableFacetedFilterContent filters a whole TanStack column from the toolbar; the scratchpad's SelectFilterValue picks options for one query row in the filter menu."
+}

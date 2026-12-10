@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84a6cd50d6817a891774b872c5c0d6a26e446f7e19b233256d6f1a3d1d18b1e6",
+  "review_key": "similar-code:review:v1:1dff41443e7807cc7d753eb01dfff13f7c24d350b601c592630e884db0440a79",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rematch columnAt answers which column a field read when a decision was made, from moves and choices; matchedUnkept finds the change at which a person's still-unmoved choice of a field was made."
+}

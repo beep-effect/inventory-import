@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f056edf730e035703aa4ebf2df8cedecc579635ec7a5f4838f7d8b8c756390b2",
+  "review_key": "similar-code:review:v1:e122a2ac2d0d19327c35ef61d089ec68cd99ca84a6f0aad85b42957bc0e713c8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Catalog.rules AGroupBelongsToItsImportsOrganization is a cross-aggregate organization invariant; UndoingGroup ThenTheOneUnderItIsTheLastInForce requires topGroup after an undo to be the group's under."
+}

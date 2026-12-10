@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a54323eb0746591092bb4b8a2f09c6bf9d2a5f03ed3f3e80faed856775f532b6",
+  "review_key": "similar-code:review:v1:34cb402bd8dfc9f12cfa1576a88366c614e5c1c7504a7d3ddaefa1cd34de1b3d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "canonOracleDate classifies an oracle Date by which ISO pattern it matches (datetime, date, time) and delegates the datetime case to canonOracleDateTime, which builds the datetime record with its optional offset."
+}

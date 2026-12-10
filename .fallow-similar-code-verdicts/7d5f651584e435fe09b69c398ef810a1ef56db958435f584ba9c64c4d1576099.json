@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7d5f651584e435fe09b69c398ef810a1ef56db958435f584ba9c64c4d1576099",
+  "review_key": "similar-code:review:v1:516c5a6c81c1c867b8e39486e13b6e30ed326ee5efc914cf825e3b58af9c4db2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomsHook.test contextOf decodes the hook's optional output line in an Effect and keeps an absent hint as None, failing on output that is not the hook's JSON. HookCommand.test hintOf trims printed text and gives an empty hint for anything it cannot read. Different contracts for different tests."
+}

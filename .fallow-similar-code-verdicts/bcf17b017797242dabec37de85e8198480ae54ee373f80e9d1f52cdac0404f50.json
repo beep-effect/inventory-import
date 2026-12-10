@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bcf17b017797242dabec37de85e8198480ae54ee373f80e9d1f52cdac0404f50",
+  "review_key": "similar-code:review:v1:75d6ff9ad9ee450a2e25d1e4d852c8d5fcdbd710ecc4177c70d0bef814d8ddd3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeReportOperation constructs an operation with report-specific encodings and flags; compileEntityEntry classifies an upstream entity and normalizes its path and envelope."
+}

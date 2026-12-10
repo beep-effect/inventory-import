@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:657f8b0176f0f8cd109037cfddb2347f171a4cd50e1f4cd707cac8b08ddbf59b",
+  "review_key": "similar-code:review:v1:ac1b03d6b4ddeefbdb76f40a3255409c923e65ab908b7b108fb33d8b3f339da0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review Act.value firstPartEach keeps each row only in its first part; Act.rules partsOf groups written rows into parts by patch. Different operations on parts."
+}

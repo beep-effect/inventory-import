@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:950935190ece06aa5b9443f3d966011acfa0424f6466f57e7356721005695867",
+  "review_key": "similar-code:review:v1:9948aabc00c7fde2aa6f9ed331a6637d3a40ec54c55f219160ad5ba5841340bd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarMenuButton is a menu row's button with variants and a tooltip when collapsed; SidebarMenuSubButton is a sub-menu link with its own sizes and no tooltip."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c7c082a327d7ef4eed59ea2ec7cab05cdf446f2366b667f966f3fccb2e1ef5f5",
+  "review_key": "similar-code:review:v1:c6310cb428a27d4136d1424f7aae49528d07588baccecbdd6e22ee98d7db0826",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TableSkeletonGrid (TableSkeleton.component.tsx) draws the review region's sticky table with a pinned first row-header column; DataTableFrameSkeleton (vendored data-table-frame-skeleton.tsx) draws a plain data table frame with header and bar rows."
+}

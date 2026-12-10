@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b20f6b3004592151c45985649c0c9ac50420246d9b3f63f8d468a582efa69539",
+  "review_key": "similar-code:review:v1:77c8ad39323aaf044198bdd0f863c8fe550c275a6ccdd642e2e754b71e4e3e4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review carryDecisions merges stored decisions with the first decisions, keeping held-back lossless fixes not accepted since; firstDecisions computes those held-back fixes from a fresh review."
+}

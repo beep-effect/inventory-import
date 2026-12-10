@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9cd5de0663e997e1824a739b9f230334dfbcb0cf917891a0edca7629bdc6ede7",
+  "review_key": "similar-code:review:v1:23e5278bf00f4cbd35ba7d7954f033f0b3db18fc0ba311488399a554995967d5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "skipSpaces advances past spaces only; consumeOrSeparator uses it on both sides of the two `||` characters it consumes, so it is a caller, not a copy."
+}

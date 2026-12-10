@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e427848c874acfaa1575e1011c1e55d3656e219e44eabff7e3470f26b506f2c",
+  "review_key": "similar-code:review:v1:ac88a056b11ff2b7813ef43f04d1b56f4fed0add065a335b2c402358af19ee5b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

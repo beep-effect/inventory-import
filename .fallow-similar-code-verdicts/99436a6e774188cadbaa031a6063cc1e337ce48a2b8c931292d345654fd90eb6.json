@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:99436a6e774188cadbaa031a6063cc1e337ce48a2b8c931292d345654fd90eb6",
+  "review_key": "similar-code:review:v1:36862b6b5fe80e7312cfe7655f8fe04d7b488334828fa05858fc9bf410b33c32",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Assertions silences says whether a suppression names the type-assertion or non-null rules, while Promises silencesTyped treats an empty rule list as silencing everything and matches the typed promise rules; different rule sets and empty-list meaning."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d072df180f06aaecf3acf45f38ea2a5704a37f5f44be56c1315e4eea58dd45b8",
+  "review_key": "similar-code:review:v1:98c7d8778a8ae5564f764e417a0c4a52cdb4bcd7ea59e1d85fbefd3a0a1ae941",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listed unreadFindingCase builds the place/why fields of an unread-file finding, while standingFindingFields builds the file/standing/words fields of a ledger standing finding; different schema shapes."
+}

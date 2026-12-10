@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d9ccec50994e1a15fb19af9e0b60fc51f857ffb2f96ffbc43992febb1e519e63",
+  "review_key": "similar-code:review:v1:13e01ba740980496990c5446457a5defa3d01c4e992bdbe39c00e9692cb0d407",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SheetOverlay (sheet.tsx) renders `sheet-overlay` as <SheetPrimitive.Overlay> with \"fixed inset-0 z-50 bg-black/50\"; DialogOverlay (dialog.tsx) renders `dialog-overlay` as <DialogPrimitive.Overlay> with \"fixed inset-0 z-50 bg-black/50\". The same Overlay wrapper over two different primitives (SheetPrimitive.Overlay, DialogPrimitive.Overlay), kept as shadcn ships them."
+}

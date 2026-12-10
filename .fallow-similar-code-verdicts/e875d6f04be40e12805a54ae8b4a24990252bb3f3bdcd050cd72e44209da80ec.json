@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e875d6f04be40e12805a54ae8b4a24990252bb3f3bdcd050cd72e44209da80ec",
+  "review_key": "similar-code:review:v1:5a4c40c083d0ac9be8175ce14e86dfadde73513686e092fec662ee5534782174",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "WindowedBody renders the windowed rows; DataTable renders the whole table. Part and whole."
+}

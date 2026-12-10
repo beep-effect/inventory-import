@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ba37371830a93759761fba464aa1dbecf51a5ab03c7af3de0a5180289aca3f3",
+  "review_key": "similar-code:review:v1:87585e99d219d3f165be9eba61d55eae794b95f1ddfb524fede84d39a2acf545",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemContent (item.tsx) renders `item-content` as <div> with \"flex flex-1 flex-col gap-1\"; ItemActions (item.tsx) renders `item-actions` as <div> with \"flex items-center gap-2\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

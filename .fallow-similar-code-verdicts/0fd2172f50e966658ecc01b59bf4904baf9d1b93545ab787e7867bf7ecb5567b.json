@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0fd2172f50e966658ecc01b59bf4904baf9d1b93545ab787e7867bf7ecb5567b",
+  "review_key": "similar-code:review:v1:69f879ce093a8ea409e437b034a259ee9e40b6200752490959e582d1d7a16d35",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The package's DateFilterValue writes a row draft's days and says them in the reader's language; the kit's reads and writes a TanStack ColumnFilterItem's dates. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+}

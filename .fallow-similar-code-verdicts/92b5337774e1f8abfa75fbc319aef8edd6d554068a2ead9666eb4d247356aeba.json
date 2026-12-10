@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92b5337774e1f8abfa75fbc319aef8edd6d554068a2ead9666eb4d247356aeba",
+  "review_key": "similar-code:review:v1:5c81796217227163c723ac1b07fef9f3358259e6c73c5bf91d7d41ef2888e475",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "needsLogMessage matches Effect log calls (and curried logWithLevel), while wordsCode callsEffectFn matches calls of Effect.fn or Effect.fnUntraced through curried callees; different methods and purposes."
+}

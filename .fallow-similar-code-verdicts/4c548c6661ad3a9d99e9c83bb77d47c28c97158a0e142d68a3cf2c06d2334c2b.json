@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c548c6661ad3a9d99e9c83bb77d47c28c97158a0e142d68a3cf2c06d2334c2b",
+  "review_key": "similar-code:review:v1:e6d2f2b9d0da6d4d8c3f9d57cdadc839a90b589bcde0a0b56d0e6ae604011b43",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportActivity reopenedLine words a reopen; ImportBatches takenBackLine words a take-back's counts. Different facts and sentences."
+}

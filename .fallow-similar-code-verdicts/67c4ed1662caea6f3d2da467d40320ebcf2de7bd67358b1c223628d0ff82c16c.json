@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67c4ed1662caea6f3d2da467d40320ebcf2de7bd67358b1c223628d0ff82c16c",
+  "review_key": "similar-code:review:v1:37dc83ab395835b6c9844e5b3d41713922868ccbcaaefa387d13e6e4bb83fa41",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "support/proc tableInMemory is a fixed one-process ProcessTable counting listings; tableOver serves a mutable list of processes with hidden pids and a listing switch."
+}

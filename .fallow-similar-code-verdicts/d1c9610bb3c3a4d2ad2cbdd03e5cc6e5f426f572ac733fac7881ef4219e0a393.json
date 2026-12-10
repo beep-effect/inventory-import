@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d1c9610bb3c3a4d2ad2cbdd03e5cc6e5f426f572ac733fac7881ef4219e0a393",
+  "review_key": "similar-code:review:v1:9ee033966ddd404f122e30a9c40e2f3c043c47f267845264034db152b2b289a2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax propertyName reads an object property's key as an Option, taking a computed string or plain template and a plain string-literal key, while LoggingPrivacy propertyName returns a string, reads any string-valued key even when computed and gives \"\" for a computed non-string key."
+}

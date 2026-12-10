@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e3f57f1043862d777a066fcdbaef959e0e4a59cf4cfdc9726874c702d9df35c9",
+  "review_key": "similar-code:review:v1:59cf2913152fb0a064c76b94d477f6a7024ac7aebc6d3e43ed4d4faea367bbc5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uiHoldsCode importsOf turns each specifier of one import into a tagged Imported (named, default or namespace) with its source and type-only flag, while tryCode namespaceImports lists only namespace alias names."
+}

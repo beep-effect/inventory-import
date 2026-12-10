@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f5a7d1ffff067bce03c51a664127a950abb49ee753cc3eb81b38ea88225d00d",
+  "review_key": "similar-code:review:v1:9603a8af8415b153d4c2902b36a0a966cec38ed86a4128f48e259a70aa54319e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ui PageHeader.test drawOnAPhone renders at phone width without ReaderScope; review ReviewImport.test draw renders inside ReaderScope and TooltipProvider."
+}
