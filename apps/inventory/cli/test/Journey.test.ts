@@ -14,24 +14,13 @@ import * as Str from "effect/String"
 
 import { diagnosticPath } from "@beep/cli-help/DiagnosticPath"
 
-import type { AppShape, ToolRun } from "../src/App.service.ts"
-import { CommandFailed, ToolUnstarted } from "../src/Cli.errors.ts"
+import { CommandFailed } from "../src/Cli.errors.ts"
 import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import { differences } from "../src/commands/Journey/TwoReviewers.rules.ts"
-import { built, cliOf, ranIn } from "./support/folder.ts"
+import { built, cliOf, noTools, ranIn } from "./support/folder.ts"
 
 const journey = cliOf(journeyCommand)
-
-/** Every tool the journey would start, refused: a case here must stop before any is asked, or its ending shows it. */
-const noTools = (_root: string): Effect.Effect<Partial<AppShape>> => {
-  const asked = (tool: ToolRun) =>
-    Effect.fail(ToolUnstarted.make({ tool: tool.command, reason: "a case here starts no tool" }))
-  const attach: AppShape["attach"] = asked
-  const capture: AppShape["capture"] = asked
-  const running: AppShape["running"] = asked
-  return Effect.succeed({ attach, capture, running })
-}
 
 /** `journey <args>` with `CHROME_PATH` as given and the real Journey service on the app's folder. */
 const played = (input: { readonly args: ReadonlyArray<string>; readonly chrome: string }) =>
