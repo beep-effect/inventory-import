@@ -36,7 +36,7 @@ import { emailOTP } from "better-auth/plugins/email-otp"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import type { OrganizationOptions } from "better-auth/plugins/organization"
 import { organization } from "better-auth/plugins/organization"
-import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
+import { defaultAc, memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
 import { LoginMethod, lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
@@ -70,7 +70,7 @@ import { ssoSession } from "./SsoSession.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
 import type { OrganizationAuditHooksShape } from "./internal/organizationHooks.ts"
-import { OrganizationAuditHooks } from "./internal/organizationHooks.ts"
+import { OrganizationAuditHooks, TeamAuditHooks, TeamAuditKind } from "./internal/organizationHooks.ts"
 
 /**
  * The configured sign-in address is invalid
@@ -239,6 +239,12 @@ const runOrganizationAuditHook = (
   run: (hooks: OrganizationAuditHooksShape) => Effect.Effect<void, HookRefused>
 ): Effect.Effect<void, HookRefused> =>
   OrganizationAuditHooks.pipe(Effect.serviceOption, Effect.flatMap(O.match({ onNone: () => Effect.void, onSome: run })))
+
+const runTeamAuditHook = (kind: TeamAuditKind): Effect.Effect<void, HookRefused> =>
+  TeamAuditHooks.pipe(
+    Effect.serviceOption,
+    Effect.flatMap(O.match({ onNone: () => Effect.void, onSome: (hooks) => hooks.onTeamChange(kind) }))
+  )
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so
@@ -654,11 +660,12 @@ export const authRules = (input: AuthRulesInput) => {
         customPasswordCompromisedMessage: pwnedPasswordMessage
       }),
       organization({
+        ac: defaultAc,
         roles: organizationRoles,
         creatorRole: "admin",
         allowUserToCreateOrganization: true,
         organizationLimit: 5,
-        teams: { enabled: true },
+        teams: { enabled: true, allowRemovingAllTeams: true },
         dynamicAccessControl: { enabled: true },
         schema: {
           organization: {
@@ -693,7 +700,12 @@ export const authRules = (input: AuthRulesInput) => {
           afterAddMember: ({ member, user }) =>
             hook(runOrganizationAuditHook((hooks) => hooks.onMemberAdded({ member, user }))),
           afterUpdateMemberRole: ({ member, previousRole, user }) =>
-            hook(runOrganizationAuditHook((hooks) => hooks.onMemberRoleUpdated({ member, previousRole, user })))
+            hook(runOrganizationAuditHook((hooks) => hooks.onMemberRoleUpdated({ member, previousRole, user }))),
+          afterCreateTeam: () => hook(runTeamAuditHook(TeamAuditKind.Enum.Created)),
+          afterUpdateTeam: () => hook(runTeamAuditHook(TeamAuditKind.Enum.Updated)),
+          afterDeleteTeam: () => hook(runTeamAuditHook(TeamAuditKind.Enum.Deleted)),
+          afterAddTeamMember: () => hook(runTeamAuditHook(TeamAuditKind.Enum.MemberAdded)),
+          afterRemoveTeamMember: () => hook(runTeamAuditHook(TeamAuditKind.Enum.MemberRemoved))
         },
         ...invitationSender(O.fromUndefinedOr(settings.outbound).pipe(O.flatten))
       }),
