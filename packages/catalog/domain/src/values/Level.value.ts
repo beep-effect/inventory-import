@@ -223,4 +223,6 @@ export const sizesAreTrue = (level: Level): boolean =>
  * @category converting
  */
 export const seal = (sealed: { readonly level: Level; readonly below: string }): string =>
-  `${sealed.level.change}:${sealed.level.madeOn}:${sealed.level.bySize}:${sealed.level.stepSize}:${sealed.level.labelSize}:${sealed.level.flagsSize}:${sealed.level.by}${sealed.level.step}${sealed.level.label}${sealed.level.flags}${sealed.below}`
+  // BigInt writes the same decimal text while keeping the prover's uninterpreted integer-to-string term
+  // instead of six str.from_int terms in one concatenation.
+  `${BigInt(sealed.level.change)}:${BigInt(sealed.level.madeOn)}:${BigInt(sealed.level.bySize)}:${BigInt(sealed.level.stepSize)}:${BigInt(sealed.level.labelSize)}:${BigInt(sealed.level.flagsSize)}:${sealed.level.by}${sealed.level.step}${sealed.level.label}${sealed.level.flags}${sealed.below}`
