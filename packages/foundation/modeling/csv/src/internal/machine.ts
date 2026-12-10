@@ -819,7 +819,7 @@ class Run {
   })
 
   /** Advances the position inside a quoted field, counting CRLF as one line. */
-  private readonly advanceQuoted = (d: string): void => {
+  private readonly advanceQuoted = (d: string | undefined): void => {
     if (d === "\r") {
       this.line.current += 1
       this.character.current = 0
@@ -905,10 +905,10 @@ class Run {
   })
 
   /** A delimiter or line break ends an unquoted field. */
-  private readonly isFieldEnd = (c: string): boolean => c === this.config.delimiter || c === "\r" || c === "\n"
+  private readonly isFieldEnd = (c: string | undefined): boolean => c === this.config.delimiter || c === "\r" || c === "\n"
 
   /** Closes a field after trailing spaces, unless strict quoting refuses them. */
-  private readonly closeAfterSpaces = (input: { readonly c: string; readonly i: number }): number => {
+  private readonly closeAfterSpaces = (input: { readonly c: string | undefined; readonly i: number }): number => {
     const { c, i } = input
     if (CsvQuoteRule.is.Strict(this.config.quotes)) {
       this.quoteFinding(TextAfterClosingQuote)
