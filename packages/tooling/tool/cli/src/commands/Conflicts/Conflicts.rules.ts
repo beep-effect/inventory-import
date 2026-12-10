@@ -25,6 +25,25 @@ export const kindsInOrder: ReadonlyArray<ConflictKind> = ConflictKind.literals
 
 const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)), () => file)
 
+/** A document that records the status of work. */
+const isStatusFile = ({ file, base }: { readonly file: string; readonly base: string }): boolean =>
+  file === "CLAUDE.md" ||
+  base === "PLAN.md" ||
+  base === "SPEC.md" ||
+  base === "README.md" ||
+  (Str.startsWith("docs/")(file) && Str.endsWith(".md")(file))
+
+/** A file written by a generator. */
+const isGeneratedFile = ({ file, base }: { readonly file: string; readonly base: string }): boolean =>
+  /(^|\/)ledgers\/[^/]+\.json$/.test(file) || base === "Encoded.types.test.ts" || Str.endsWith(".lock.json")(base)
+
+/** A registry of shared repository configuration. */
+const isRegistryFile = ({ file, base }: { readonly file: string; readonly base: string }): boolean =>
+  file === "package.json" ||
+  base === "turbo.json" ||
+  file === "tsconfig.base.json" ||
+  file === "defaults-baseline.json"
+
 /**
  * The kind of a file a merge conflicted in. A log is a `DECISIONS.md` or `VERDICTS.md`; a status document is
  * `CLAUDE.md`, a `PLAN.md`, `SPEC.md` or `README.md`, or a page of `docs/`; a generated file is a ledger, a drift test
@@ -45,23 +64,9 @@ const baseOf = (file: string): string => O.getOrElse(A.last(Str.split("/")(file)
 export const kindOf = (file: string): ConflictKind => {
   const base = baseOf(file)
   if (base === "DECISIONS.md" || base === "VERDICTS.md") return "Log"
-  if (
-    file === "CLAUDE.md" ||
-    base === "PLAN.md" ||
-    base === "SPEC.md" ||
-    base === "README.md" ||
-    (Str.startsWith("docs/")(file) && Str.endsWith(".md")(file))
-  )
-    return "Status"
-  if (/(^|\/)ledgers\/[^/]+\.json$/.test(file) || base === "Encoded.types.test.ts" || Str.endsWith(".lock.json")(base))
-    return "Generated"
-  if (
-    file === "package.json" ||
-    base === "turbo.json" ||
-    file === "tsconfig.base.json" ||
-    file === "defaults-baseline.json"
-  )
-    return "Registry"
+  if (isStatusFile({ file, base })) return "Status"
+  if (isGeneratedFile({ file, base })) return "Generated"
+  if (isRegistryFile({ file, base })) return "Registry"
   return "Source"
 }
 

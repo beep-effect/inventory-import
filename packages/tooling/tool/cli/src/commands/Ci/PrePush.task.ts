@@ -70,6 +70,18 @@ interface PushRow {
 const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
 const zero = /^0+$/
 
+/** Whether both object IDs and the destination have Git's expected ref-record format. */
+const validRefFields = ({
+  head,
+  destination,
+  previous
+}: {
+  readonly head: string
+  readonly destination: string
+  readonly previous: string
+}): boolean =>
+  objectId.test(head) && objectId.test(previous) && Str.startsWith("refs/")(destination)
+
 const pushRows = Effect.fn("PrePush.rows")(function* (
   input: string
 ): Effect.fn.Return<ReadonlyArray<PushRow>, RepoError> {
@@ -84,9 +96,7 @@ const pushRows = Effect.fn("PrePush.rows")(function* (
         destination === undefined ||
         previous === undefined ||
         extra !== undefined ||
-        !objectId.test(head) ||
-        !objectId.test(previous) ||
-        !Str.startsWith("refs/")(destination)
+        !validRefFields({ head, destination, previous })
       )
         return yield* RepoError.make({ path: "pre-push", message: "Git sent a malformed pre-push ref record." })
       return { head, destination }
