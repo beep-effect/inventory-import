@@ -36,8 +36,10 @@ import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
+import { TellGitHubLive } from "../src/commands/Orchestrator/TellGitHub.service.ts"
 import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
+import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
 import { MergeCheckLive } from "../src/commands/Pr/MergeCheck.service.ts"
@@ -251,6 +253,8 @@ const runRoot = Effect.gen(function* () {
     CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
     RoleStore.layer,
     SweepGitHubLive,
+    TellGitHubLive,
+    ToldRecord.layer,
     ThreadSend.layer,
     ThreadStart.layer
   ).pipe(

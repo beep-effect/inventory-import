@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a746e0074ae9d8a053416381c20ad27911ec0d3829459467156346499dd8160",
+  "review_key": "similar-code:review:v1:db659c21b6846214fcd377d0c5a9984d2f5096572bfdc44c2bbe3f051ba9f352",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Two test files' fixtures of a role record: Orchestrator.test's holder and OrchestratorTell.test's recordOn build different holders (a Claude holder on a chosen machine with no register, for the tell's machine rule). Test fixtures stay beside their tests, as the other orchestrator tests keep theirs."
+}

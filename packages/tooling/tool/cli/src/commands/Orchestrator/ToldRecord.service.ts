@@ -21,6 +21,7 @@ import * as Str from "effect/String"
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { commonDirFile } from "../Hook/EditRecords.service.ts"
 import { ToldEntry } from "./Tell.schema.ts"
 
 /**
@@ -49,14 +50,11 @@ export class ToldRecord extends Context.Service<ToldRecord, ToldRecordShape>()($
   static readonly layer: Layer.Layer<ToldRecord, never, Repo> = Effect.gen(function* () {
     const repo = yield* Repo
     const fileOf = Effect.fn("ToldRecord.file")(function* (): Effect.fn.Return<string, RepoError> {
-      const answer = yield* repo.run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
-        cwd: repo.root
-      })
-      const common = Str.trim(answer.stdout)
-      if (answer.code !== 0 || Str.isEmpty(common)) {
+      const found = yield* commonDirFile("told.ndjson").pipe(Effect.provideService(Repo, repo))
+      if (O.isNone(found)) {
         return yield* RepoError.make({ path: "git", message: "git did not name the clone's common dir" })
       }
-      return repo.join(common, "beep", "told.ndjson")
+      return found.value
     })
     const read: ToldRecordShape["read"] = Effect.gen(function* () {
       const file = yield* fileOf()
@@ -72,10 +70,13 @@ export class ToldRecord extends Context.Service<ToldRecord, ToldRecordShape>()($
       entries: ReadonlyArray<ToldEntry>
     ): Effect.fn.Return<void, RepoError> {
       const file = yield* fileOf()
-      const lines = yield* Effect.forEach(entries, (entry) =>
-        ToldEntry.FromJson.encodeEffect(entry).pipe(
-          Effect.mapError((failure) => RepoError.make({ path: file, message: failure.message }))
-        )
+      const lines = yield* Effect.forEach(
+        entries,
+        (entry) =>
+          ToldEntry.FromJson.encodeEffect(entry).pipe(
+            Effect.mapError((failure) => RepoError.make({ path: file, message: failure.message }))
+          ),
+        { concurrency: 1 }
       )
       yield* repo.write(
         file,

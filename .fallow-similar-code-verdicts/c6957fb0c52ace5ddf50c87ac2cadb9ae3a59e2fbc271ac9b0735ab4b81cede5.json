@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c6957fb0c52ace5ddf50c87ac2cadb9ae3a59e2fbc271ac9b0735ab4b81cede5",
+  "review_key": "similar-code:review:v1:453dba107ce5955c2968f82ed5aeb67e39f93bc82691d5d59693bec17557f801",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Two test files' fixtures of a role record: OrchestratorWake.test's heldBy varies the holder and its release for the delivery's cases, OrchestratorTell.test's recordOn varies the holder's machine for the tell's machine rule. Test fixtures stay beside their tests."
+}

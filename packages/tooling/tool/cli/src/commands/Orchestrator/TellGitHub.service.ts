@@ -19,7 +19,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { RepoError } from "../../Cli.errors.ts"
+import type { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
@@ -27,7 +27,7 @@ import { ghAgain } from "../Ci/Census.task.ts"
 import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
 import { coreQuotaOf } from "../Ci/CiGitHub.service.ts"
 import { PrNumber } from "../Pr/Provenance.schema.ts"
-import { pageLines } from "./SweepGitHub.service.ts"
+import { openPullNodes } from "./SweepGitHub.service.ts"
 import { FailedJob, TellPull } from "./Tell.schema.ts"
 
 /**
@@ -148,19 +148,6 @@ class PullOnWire extends S.Opaque<PullOnWire, { readonly brand: unique symbol }>
   }).pipe($I.annotate("TellPullOnWire", { description: "An open pull request, as the tell's query gives it" }))
 ) {}
 
-/** A page of the tell's GraphQL answer. */
-class FailedAnswerOnWire extends S.Opaque<FailedAnswerOnWire, { readonly brand: unique symbol }>()(
-  S.Struct({
-    data: S.Struct({
-      repository: S.Struct({
-        pullRequests: S.Struct({
-          nodes: S.Array(PullOnWire).pipe(S.annotateKey({ description: "The pull requests on this page" }))
-        }).pipe(S.annotateKey({ description: "The page of open pull requests" }))
-      }).pipe(S.annotateKey({ description: "The repository asked about" }))
-    }).pipe(S.annotateKey({ description: "What the query answered" }))
-  }).pipe($I.annotate("TellFailedAnswerOnWire", { description: "A page of the tell's GraphQL answer" }))
-) {}
-
 /** Whether a step ended red, as GraphQL writes a conclusion. */
 const stepIsRed = (step: StepOnWire): boolean =>
   O.exists(step.conclusion, (ended) => A.contains(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE"], ended))
@@ -178,9 +165,9 @@ const suiteJobs = (ask: { readonly pull: PrNumber; readonly suite: SuiteOnWire }
               FailedJob.make({
                 pull: ask.pull,
                 workflow: run.workflow.name,
-                file: O.getOrElse(
-                  O.map(run.file, (file) => file.path),
-                  () => ""
+                file: run.file.pipe(
+                  O.map((file) => file.path),
+                  O.getOrElse(() => "")
                 ),
                 runId: run.databaseId,
                 jobId: check.databaseId,
@@ -216,36 +203,13 @@ export const TellGitHubLive: Layer.Layer<TellGitHub, never, Repo> = Layer.effect
     const gh = ghOf(repo)
 
     const failedJobs: TellGitHubShape["failedJobs"] = Effect.gen(function* () {
-      const step = "Reading the red jobs of the open pull requests through GraphQL"
-      const said = yield* gh({
-        step,
-        args: [
-          "api",
-          "graphql",
-          "--paginate",
-          "-F",
-          "owner={owner}",
-          "-F",
-          "name={repo}",
-          "-f",
-          `query=${FAILED_QUERY}`,
-          "--jq",
-          "tojson"
-        ],
-        stdin: ""
-      }).pipe(ghAgain)
-      const pages = yield* Effect.forEach(
-        pageLines(said),
-        (line) =>
-          S.decodeEffect(S.fromJsonString(FailedAnswerOnWire))(line).pipe(
-            Effect.mapError(RepoError.fromGhCodecError(step))
-          ),
-        { concurrency: 1 }
-      )
-      return A.map(
-        A.flatMap(pages, (page) => page.data.repository.pullRequests.nodes),
-        pullOf
-      )
+      const nodes = yield* openPullNodes({
+        gh,
+        step: "Reading the red jobs of the open pull requests through GraphQL",
+        query: FAILED_QUERY,
+        node: PullOnWire
+      })
+      return A.map(nodes, pullOf)
     }).pipe(Effect.withSpan("TellGitHub.failedJobs"))
 
     const jobLog: TellGitHubShape["jobLog"] = Effect.fn("TellGitHub.jobLog")(function* (

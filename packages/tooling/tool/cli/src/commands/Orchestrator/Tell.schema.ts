@@ -43,7 +43,7 @@ const jobsKey = S.Array(S.Int).pipe(S.annotateKey({ description: "The ids of the
 const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or GitHub said, on one line" }))
 
 /**
- * A job that ended red on the head of an open pull request, as the tell's one query finds it
+ * A job that ended red on the head of an open pull request
  *
  * **Details**
  *
@@ -228,7 +228,7 @@ export declare namespace ToldOutcome {
 }
 
 /**
- * One line of the tell's record: a job told, so it is never told again
+ * One line of the tell's record: a job told
  *
  * **Details**
  *
@@ -269,7 +269,7 @@ export declare namespace ToldEntry {
 }
 
 /**
- * What one pass of `orchestrator tell` did
+ * What one pass of orchestrator tell did
  *
  * **Details**
  *

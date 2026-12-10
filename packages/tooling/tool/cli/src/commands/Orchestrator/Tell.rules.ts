@@ -262,10 +262,7 @@ export const recordAfter = (ask: {
   const since = DateTime.subtract(ask.now, { hours: TELL_KEEP_HOURS })
   const finals = A.getSomes(A.map(ask.deliveries, finalOf))
   const sent = HashSet.fromIterable(
-    A.flatMap(
-      A.filter(finals, ([, how]) => ToldOutcome.is.Sent(how)),
-      ([jobs]) => jobs
-    )
+    A.flatMap(finals, ([jobs, how]): ReadonlyArray<number> => (ToldOutcome.is.Sent(how) ? jobs : A.empty()))
   )
   const done = HashSet.fromIterable(A.flatMap(finals, ([jobs]) => jobs))
   const fresh = A.map(

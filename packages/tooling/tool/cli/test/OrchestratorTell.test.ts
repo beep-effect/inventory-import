@@ -11,6 +11,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
@@ -241,7 +242,7 @@ const recordOn = (machine: string): RoleRecord =>
     register: []
   })
 
-/** A pass at noon on `dankstation`, with one red job on pull request 12, whose body has no footer. */
+/** A pass at noon on `dankstation` over one red job of a pull request whose body has no provenance footer. */
 const passOn = Effect.fnUntraced(function* (
   holder: string
 ): Effect.fn.Return<
@@ -249,12 +250,15 @@ const passOn = Effect.fnUntraced(function* (
   never,
   Scope.Scope
 > {
-  yield* TestClock.setTime(DateTime.toEpochMillis(now))
+  yield* now.pipe(DateTime.toEpochMillis, TestClock.setTime)
   const posts = yield* Ref.make(A.empty<ThreadPost>())
-  const written = yield* Ref.make(A.empty<ToldEntry>())
+  const written = yield* Ref.make<ReadonlyArray<ToldEntry>>(A.empty())
   const logs = yield* Ref.make(0)
   const send: ThreadSendShape["send"] = (post) => Ref.update(posts, A.append(post))
-  const tip = RoleTip.make({ commit: O.some("abc"), record: O.some(recordOn(holder)) })
+  const tip = RoleTip.make({
+    commit: O.some("62821d867c5720dae16e48f3ee50a5cf16ae6c79"),
+    record: O.some(recordOn(holder))
+  })
   const built = yield* Layer.build(
     Layer.mergeAll(
       Layer.mock(TellGitHub)({
@@ -265,7 +269,7 @@ const passOn = Effect.fnUntraced(function* (
             failed: [failedJob({ pull: 12, jobId: 7, minutesAgo: 1, file: ciFile })]
           })
         ]),
-        jobLog: () => Ref.update(logs, (n) => n + 1).pipe(Effect.as(log)),
+        jobLog: () => Ref.update(logs, Num.increment).pipe(Effect.as(log)),
         coreQuota: Effect.succeed(CoreQuota.make({ limit: 5000, remaining: 4000, resetsAt: now }))
       }),
       Layer.sync(RoleStore, () => {
