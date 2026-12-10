@@ -60,8 +60,7 @@ const standsAlone = (cell: { readonly from: string; readonly to: string; readonl
   (Str.isEmpty(cell.from) && cell.stated) || isAlone(cell)
 
 /** A proposed change with choices to pick from: a question, not a change. */
-const asksAQuestion = (mark: CellMark): mark is CellMark.Proposed =>
-  isCellMarkProposed(mark) && O.isSome(choicesOf(mark.fix))
+const asksAQuestion = (mark: CellMark.Proposed): boolean => O.isSome(choicesOf(mark.fix))
 
 /** What `CellValueQuestion` draws: a proposed mark, its values as the column shows them. */
 type CellValueQuestionProps = { readonly mark: CellMark.Proposed }
@@ -184,7 +183,7 @@ export function CellValue(props: CellValueProps) {
     onSome: (raw) => {
       const mark = { ...raw, from: shown(raw.from), to: shown(raw.to) }
       if (mark.from === mark.to) return <>{mark.to}</>
-      if (asksAQuestion(mark)) return <CellValueQuestion mark={mark} />
+      if (isCellMarkProposed(mark) && asksAQuestion(mark)) return <CellValueQuestion mark={mark} />
       if (Str.isEmpty(mark.from) && isCellMarkApplied(mark)) return <CellValueTyped to={mark.to} />
       if (isCellMarkProposed(mark) && standsAlone({ from: mark.from, to: mark.to, stated: props.stated === true })) {
         return <CellValueAlone mark={mark} />

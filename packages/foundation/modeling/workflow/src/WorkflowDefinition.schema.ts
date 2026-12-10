@@ -82,7 +82,7 @@ export declare namespace Transition {
 }
 
 const version = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
-  $I.annotate("WorkflowVersion", { description: "The definition's version, counting from 1" })
+  $I.annotate("Version", { description: "The definition's version, counting from 1" })
 )
 
 const emptyTransitions = Effect.succeed<ReadonlyArray<Transition>>([])

@@ -95,6 +95,69 @@ const eventsOf: {
   }
 )
 
+/** Each state name given a second time, in the order the states are listed. */
+const repeatedStates = (definition: WorkflowDefinition): ReadonlyArray<DefinitionProblem> => {
+  const problems: Array<DefinitionProblem> = []
+  const seen = MutableHashSet.empty<string>()
+  for (const state of definition.states) {
+    if (MutableHashSet.has(seen, state.name)) problems.push(DuplicateStateName.make({ name: state.name }))
+    else MutableHashSet.add(seen, state.name)
+  }
+  return problems
+}
+
+/** The start, when no state has its name. */
+const unknownStart = (definition: WorkflowDefinition): ReadonlyArray<DefinitionProblem> =>
+  HashSet.has(knownNames(definition), definition.initial) ? [] : [UnknownInitial.make({ state: definition.initial })]
+
+/** Each transition's unknown ends, and each state and event pair given a second time. */
+const transitionProblems = (definition: WorkflowDefinition): ReadonlyArray<DefinitionProblem> => {
+  const problems: Array<DefinitionProblem> = []
+  const known = knownNames(definition)
+  const pairCounts = MutableHashMap.empty<string, MutableHashMap.MutableHashMap<string, number>>()
+  for (const transition of definition.transitions) {
+    if (!HashSet.has(known, transition.from)) {
+      problems.push(UnknownFrom.make({ state: transition.from, event: transition.event }))
+    }
+    if (!HashSet.has(known, transition.to)) {
+      problems.push(UnknownTo.make({ state: transition.to, event: transition.event }))
+    }
+    const count = pairCounts.pipe(eventsOf(transition.from), nextCount(transition.event))
+    if (count === 2) problems.push(DuplicateTransition.make({ from: transition.from, event: transition.event }))
+  }
+  return problems
+}
+
+/** A definition with no ending state. */
+const missingEnding = (definition: WorkflowDefinition): ReadonlyArray<DefinitionProblem> =>
+  A.some(definition.states, (state) => state.ending) ? [] : [NoEndingState.make({})]
+
+/** Each state the start cannot reach, said once. */
+const unreachableStates = (definition: WorkflowDefinition): ReadonlyArray<DefinitionProblem> => {
+  const problems: Array<DefinitionProblem> = []
+  const reached = reachableFrom(definition.transitions, definition.initial, knownNames(definition))
+  const reported = MutableHashSet.empty<string>()
+  for (const state of definition.states) {
+    if (HashSet.has(reached, state.name) || MutableHashSet.has(reported, state.name)) continue
+    MutableHashSet.add(reported, state.name)
+    problems.push(UnreachableState.make({ name: state.name }))
+  }
+  return problems
+}
+
+/** Each guard or action a transition names that the catalogue does not hold, in the order they are named. */
+const unknownOf = (offered: {
+  readonly role: UnknownName["role"]
+  readonly catalogue: ReadonlyArray<CatalogName>
+  readonly used: ReadonlyArray<CatalogName>
+}): ReadonlyArray<DefinitionProblem> => {
+  const names = HashSet.fromIterable(offered.catalogue)
+  return A.map(
+    A.filter(offered.used, (name) => !HashSet.has(names, name)),
+    (name) => UnknownName.make({ role: offered.role, name })
+  )
+}
+
 /**
  * The problems that stop a definition being saved, in a fixed order.
  *
@@ -158,52 +221,12 @@ export const checkDefinition: {
     guards: ReadonlyArray<CatalogName>,
     actions: ReadonlyArray<CatalogName>
   ): ReadonlyArray<DefinitionProblem>
-} = dual(3, (definition, guards, actions): ReadonlyArray<DefinitionProblem> => {
-  const problems: Array<DefinitionProblem> = []
-  const seenNames = MutableHashSet.empty<string>()
-  for (const state of definition.states) {
-    if (MutableHashSet.has(seenNames, state.name)) {
-      problems.push(DuplicateStateName.make({ name: state.name }))
-    } else {
-      MutableHashSet.add(seenNames, state.name)
-    }
-  }
-  const known = knownNames(definition)
-  if (!HashSet.has(known, definition.initial)) problems.push(UnknownInitial.make({ state: definition.initial }))
-
-  const pairCounts = MutableHashMap.empty<string, MutableHashMap.MutableHashMap<string, number>>()
-  for (const transition of definition.transitions) {
-    if (!HashSet.has(known, transition.from)) {
-      problems.push(UnknownFrom.make({ state: transition.from, event: transition.event }))
-    }
-    if (!HashSet.has(known, transition.to)) {
-      problems.push(UnknownTo.make({ state: transition.to, event: transition.event }))
-    }
-    const count = pairCounts.pipe(eventsOf(transition.from), nextCount(transition.event))
-    if (count === 2) problems.push(DuplicateTransition.make({ from: transition.from, event: transition.event }))
-  }
-
-  if (!A.some(definition.states, (state) => state.ending)) problems.push(NoEndingState.make({}))
-
-  const reached = reachableFrom(definition.transitions, definition.initial, known)
-  const reported = MutableHashSet.empty<string>()
-  for (const state of definition.states) {
-    if (HashSet.has(reached, state.name) || MutableHashSet.has(reported, state.name)) continue
-    MutableHashSet.add(reported, state.name)
-    problems.push(UnreachableState.make({ name: state.name }))
-  }
-
-  const guardNames = HashSet.fromIterable(guards)
-  const actionNames = HashSet.fromIterable(actions)
-  for (const transition of definition.transitions) {
-    for (const name of transition.guards) {
-      if (!HashSet.has(guardNames, name)) problems.push(UnknownName.make({ role: "Guard", name }))
-    }
-  }
-  for (const transition of definition.transitions) {
-    for (const name of transition.actions) {
-      if (!HashSet.has(actionNames, name)) problems.push(UnknownName.make({ role: "Action", name }))
-    }
-  }
-  return problems
-})
+} = dual(3, (definition, guards, actions): ReadonlyArray<DefinitionProblem> => [
+  ...repeatedStates(definition),
+  ...unknownStart(definition),
+  ...transitionProblems(definition),
+  ...missingEnding(definition),
+  ...unreachableStates(definition),
+  ...unknownOf({ role: "Guard", catalogue: guards, used: A.flatMap(definition.transitions, (t) => t.guards) }),
+  ...unknownOf({ role: "Action", catalogue: actions, used: A.flatMap(definition.transitions, (t) => t.actions) })
+])
