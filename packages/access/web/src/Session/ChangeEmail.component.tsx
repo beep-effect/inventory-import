@@ -17,7 +17,7 @@ import { Input } from "@inventory/ui/components/input"
 
 import { emailCodeWords } from "../Access/AuthWords.data.ts"
 import { codeAlert } from "../SignIn/EmailCode.rules.ts"
-import { EmailCodeFlow } from "../SignIn/EmailCodeFlow.component.tsx"
+import { EmailCodeFlow, EmailCodeFlowAlert } from "../SignIn/EmailCodeFlow.component.tsx"
 import { confirmCode } from "../SignIn/EmailCodeFlow.rules.ts"
 import {
   askCurrentCode,
@@ -49,17 +49,6 @@ const nextCopy = {
   done: emailCodeWords.changeDone
 }
 
-function CodeAlert({ alert }: { readonly alert: O.Option<string> }) {
-  return O.match(alert, {
-    onNone: () => null,
-    onSome: (sentence) => (
-      <p role="alert" className="text-sm">
-        {sentence}
-      </p>
-    )
-  })
-}
-
 function CurrentAddressCode({ email }: { readonly email: Redacted.Redacted<string> }) {
   const [asked, setAsked] = useAtom(currentCodeAsked)
   const send = useAtomSet(askCurrentCode)
@@ -74,7 +63,7 @@ function CurrentAddressCode({ email }: { readonly email: Redacted.Redacted<strin
         <p role="status" className="text-sm">
           {emailCodeWords.changeCurrentStatus}
         </p>
-        <CodeAlert alert={alert} />
+        <EmailCodeFlowAlert alert={alert} />
         <Button type="button" variant="outline" disabled={waiting} onClick={() => send(email)}>
           {emailCodeWords.changeCurrentSend}
         </Button>
@@ -109,7 +98,7 @@ function CurrentAddressCode({ email }: { readonly email: Redacted.Redacted<strin
         <FieldLabel htmlFor="change-email">{emailCodeWords.changeEmail}</FieldLabel>
         <Input id="change-email" name="email" type="email" autoComplete="email" required />
       </Field>
-      <CodeAlert alert={alert} />
+      <EmailCodeFlowAlert alert={alert} />
       <Button type="submit" variant="outline" disabled={waiting}>
         {emailCodeWords.changeCurrentSubmit}
       </Button>
