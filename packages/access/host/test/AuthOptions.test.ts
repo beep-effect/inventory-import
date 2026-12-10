@@ -68,8 +68,11 @@ describe("Better Auth configuration boundary", () => {
     "forwards rate-limit and secure-cookie flags, the configured URL and wraps the background handler",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
       const deferred = yield* Deferred.make<boolean>()
+      const testContext = yield* Effect.context<never>()
       const defer: AuthBackgroundTasks = (work) => {
-        Effect.runFork(Effect.promise(() => work).pipe(Effect.andThen(Deferred.succeed(deferred, true))))
+        Effect.runForkWith(testContext)(
+          Effect.promise(() => work).pipe(Effect.andThen(Deferred.succeed(deferred, true)))
+        )
       }
       const configured = authOptions({
         ...choices,
@@ -113,7 +116,8 @@ describe("Better Auth configuration boundary", () => {
         catch: rejectedAuthCall
       })
       expect(response.status).toBe(200)
-      expect(yield* Deferred.await(deferred)).toBe(true)
+      const settled = yield* Deferred.await(deferred)
+      expect(settled).toBe(true)
     })
   )
 

@@ -27,10 +27,11 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Scheduler from "effect/Scheduler"
 import * as S from "effect/Schema"
-import type * as Scope from "effect/Scope"
 
 import type { DatabaseService as AuthDatabaseShape } from "@alchemy.run/better-auth/Database"
 import { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
+import type { BetterAuthApiError } from "@alchemy.run/better-auth/Errors"
+import type { RuntimeContext } from "alchemy/RuntimeContext"
 import type { BetterAuthOptions } from "better-auth"
 import { APIError } from "better-auth/api"
 
@@ -168,16 +169,18 @@ const boundScheduler = (input: {
 })
 
 /**
- * Builds the per-isolate `HookRuntime` from the driver's ambient Effect context and disposes it with the owning
- * layer's scope.
+ * Builds the per-isolate `HookRuntime` from the driver's ambient Effect context.
+ *
+ * **Details**
+ *
+ * `Layer.succeedContext(context)` holds already-built services whose lifecycles remain governed by the isolate or
+ * test scope that built `context`, so the runtime stays usable when a Worker entry closes its startup scope after
+ * returning a long-lived `fetch` handler.
  *
  * @category constructors
  */
-export const makeHookRuntime = <R>(context: Context.Context<R>): Effect.Effect<HookRuntime<R>, never, Scope.Scope> =>
-  Effect.acquireRelease(
-    Effect.sync(() => ManagedRuntime.make(Layer.succeedContext(context))),
-    (runtime) => runtime.disposeEffect
-  )
+export const makeHookRuntime = <R>(context: Context.Context<R>): HookRuntime<R> =>
+  context.pipe(Layer.succeedContext, ManagedRuntime.make)
 
 /**
  * Captures one request's database and ambient Effect context alongside the isolate's hook runtime for entry via
@@ -213,7 +216,8 @@ export const makeHookRunner = <HR>(runtime: HookRuntime<HR>): HookRunner<HR> => 
     (defer: AuthBackgroundTasks): AuthBackgroundTasks =>
     (promise) => {
       const tracked = Effect.promise(() => promise).pipe(Effect.withSpan("BetterAuth.backgroundTask"))
-      defer(runHook(tracked))
+      const prepared = withBoundaryServices({ effect: tracked, boundary: O.fromUndefinedOr(hookStorage.getStore()) })
+      defer(runtime.runPromise(prepared))
     }
   return { hook: runHook, hookSync: runHookSync, backgroundTask }
 }
@@ -250,6 +254,9 @@ export const withHookBoundaryEffect = <A, E, R>(input: {
     })
   )
 
+const isBoundaryEffect = (value: unknown): value is Effect.Effect<unknown, BetterAuthApiError, RuntimeContext> =>
+  Effect.isEffect(value)
+
 /**
  * Wraps every Effect-returning method on an `auth.api` proxy so each endpoint execution enters the active hook
  * boundary.
@@ -269,7 +276,7 @@ export const wrapApiWithHookBoundary = <Api extends object>(input: {
       if (!P.isFunction(value)) return value
       const wrapper = (...args: ReadonlyArray<unknown>): unknown => {
         const result: unknown = Reflect.apply(value, target, args)
-        return Effect.isEffect(result) ? input.enter(result) : result
+        return isBoundaryEffect(result) ? input.enter(result) : result
       }
       MutableHashMap.set(wrappers, prop, wrapper)
       return wrapper
@@ -301,13 +308,10 @@ export const wrapApiWithHookBoundary = <Api extends object>(input: {
  * @category converting
  */
 export const hook = <A>(effect: Effect.Effect<A, HookRefused | APIError, AuthDatabase>): Promise<A> => {
-  const mapped = mapRefusal(effect)
-  return O.fromUndefinedOr(hookStorage.getStore()).pipe(
-    O.match({
-      onNone: () => Effect.runPromise(withBoundaryServices({ effect: mapped, boundary: O.none() })),
-      onSome: (boundary) => boundary.runPromise(withBoundaryServices({ effect: mapped, boundary: O.some(boundary) }))
-    })
-  )
+  const boundary = O.fromUndefinedOr(hookStorage.getStore())
+  const prepared = withBoundaryServices({ effect: mapRefusal(effect), boundary })
+  if (O.isSome(boundary)) return boundary.value.runPromise(prepared)
+  return Effect.runPromise(prepared)
 }
 
 /**
@@ -333,6 +337,12 @@ export const hookSync = <A>(effect: Effect.Effect<A, never, AuthDatabase>): A =>
 export const hookBackgroundTask =
   (defer: AuthBackgroundTasks): AuthBackgroundTasks =>
   (promise) => {
+    const boundary = O.fromUndefinedOr(hookStorage.getStore())
     const tracked = Effect.promise(() => promise).pipe(Effect.withSpan("BetterAuth.backgroundTask"))
-    defer(hook(tracked))
+    const prepared = withBoundaryServices({ effect: tracked, boundary })
+    if (O.isSome(boundary)) {
+      defer(boundary.value.runPromise(prepared))
+      return
+    }
+    defer(Effect.runPromise(prepared))
   }

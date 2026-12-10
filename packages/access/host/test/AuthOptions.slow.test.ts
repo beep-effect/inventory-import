@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import { betterAuth } from "better-auth"
@@ -167,7 +168,7 @@ it.effect(
 
 it.effect(
   "keeps the severity and discards SDK text on failed sign-in and duplicate sign-up",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthConfigError | BetterAuthError> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthConfigError | BetterAuthError, Scope.Scope> {
     const lines = A.empty<readonly [string, unknown]>()
     const logger = Logger.make(({ logLevel, message }) => {
       lines.push([logLevel, message])
@@ -184,6 +185,7 @@ it.effect(
       expect(rules.logger.level).toBe("warn")
       return { ...rules, logger: { ...rules.logger, level: "info" } }
     }).pipe(Layer.provide(Memory()), Layer.provideMerge(Logger.layer([logger])))
+    const authContext = yield* Layer.build(authLayer)
     yield* Effect.gen(function* () {
       const auth = yield* BetterAuth
       const first = yield* auth.handle(
@@ -215,6 +217,6 @@ it.effect(
       const logged = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect(lines))
       expect(logged).not.toContain(email)
       expect(logged).not.toContain(password)
-    }).pipe(Effect.provide(authLayer))
-  })
+    }).pipe(Effect.provideContext(authContext))
+  }, Effect.scoped)
 )

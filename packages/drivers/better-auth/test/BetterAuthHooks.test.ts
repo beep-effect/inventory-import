@@ -16,6 +16,7 @@ import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Tracer from "effect/Tracer"
 
 import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
@@ -114,7 +115,7 @@ describe("a Better Auth hook as an Effect", () => {
 describe("the per-isolate hook runtime and request boundary", () => {
   it.effect(
     "runs hooks on the isolate ManagedRuntime with the boundary Database, Tracer parent, and Logger",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { spans, tracerLayer } = makeSpanRecorder()
       const logged = A.empty<readonly [string, unknown]>()
       const logger = Logger.make(({ logLevel, message }) => {
@@ -122,10 +123,10 @@ describe("the per-isolate hook runtime and request boundary", () => {
       })
       const adapterA = memoryAdapter(emptyStore())
       const dbA: DatabaseShape = { provider: "sqlite", runtime: Effect.succeed(adapterA) }
-      const isolateContext = yield* Layer.build(
-        Layer.mergeAll(greetingLayer("hi"), tracerLayer, Logger.layer([logger]))
+      const isolateContext = yield* Layer.mergeAll(greetingLayer("hi"), tracerLayer, Logger.layer([logger])).pipe(
+        Layer.build
       )
-      const runtime = yield* makeHookRuntime(isolateContext)
+      const runtime = makeHookRuntime(isolateContext)
       const runner = makeHookRunner(runtime)
       const answer = yield* Effect.withSpan("HookParent")(
         Effect.gen(function* () {
@@ -138,7 +139,10 @@ describe("the per-isolate hook runtime and request boundary", () => {
                 Effect.gen(function* () {
                   const greeting = yield* Greeting
                   const database = yield* Database
-                  const resolved = yield* database.runtime.pipe(Effect.provide(RuntimeContext.phantom), Effect.scoped)
+                  const resolved = yield* Layer.build(RuntimeContext.phantom).pipe(
+                    Effect.flatMap((runtimeContext) => database.runtime.pipe(Effect.provideContext(runtimeContext))),
+                    Effect.scoped
+                  )
                   yield* Effect.logInfo("inside hook")
                   return { hello: greeting.hello, provider: database.provider, resolved }
                 }).pipe(Effect.withSpan("HookChild"))
@@ -146,7 +150,7 @@ describe("the per-isolate hook runtime and request boundary", () => {
             )
           })
         })
-      ).pipe(Effect.provide(tracerLayer))
+      ).pipe(Effect.provideContext(isolateContext))
       expect(answer.hello).toBe("hi")
       expect(answer.provider).toBe("sqlite")
       expect(answer.resolved).toBe(adapterA)
@@ -168,7 +172,7 @@ describe("the per-isolate hook runtime and request boundary", () => {
       const adapterB = memoryAdapter(emptyStore())
       const dbA: DatabaseShape = { provider: "sqlite", runtime: Effect.succeed(adapterA) }
       const dbB: DatabaseShape = { provider: "postgres", runtime: Effect.succeed(adapterB) }
-      const runtime = yield* makeHookRuntime(Context.empty())
+      const runtime = makeHookRuntime(Context.empty())
       const runner = makeHookRunner(runtime)
       const startedA = yield* Deferred.make<boolean>()
       const releaseA = yield* Deferred.make<boolean>()
@@ -190,7 +194,10 @@ describe("the per-isolate hook runtime and request boundary", () => {
                 const before = yield* Database
                 yield* input.interleave
                 const after = yield* Database
-                const resolved = yield* after.runtime.pipe(Effect.provide(RuntimeContext.phantom), Effect.scoped)
+                const resolved = yield* Layer.build(RuntimeContext.phantom).pipe(
+                  Effect.flatMap((runtimeContext) => after.runtime.pipe(Effect.provideContext(runtimeContext))),
+                  Effect.scoped
+                )
                 return {
                   beforeProvider: before.provider,
                   afterProvider: after.provider,
@@ -221,20 +228,20 @@ describe("the per-isolate hook runtime and request boundary", () => {
       expect(second.beforeProvider).toBe("postgres")
       expect(second.afterProvider).toBe("postgres")
       expect(second.resolved).toBe(adapterB)
-    }, Effect.scoped)
+    })
   )
 
   it.effect(
     "runs synchronous callbacks on the isolate runtime with the active Database via hookSync",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const logged = A.empty<readonly [string, unknown]>()
       const logger = Logger.make(({ logLevel, message }) => {
         logged.push([logLevel, message])
       })
       const adapter = memoryAdapter(emptyStore())
       const db: DatabaseShape = { provider: "postgres", runtime: Effect.succeed(adapter) }
-      const isolateContext = yield* Layer.build(Layer.merge(greetingLayer("sync-hi"), Logger.layer([logger])))
-      const runtime = yield* makeHookRuntime(isolateContext)
+      const isolateContext = yield* greetingLayer("sync-hi").pipe(Layer.merge(Logger.layer([logger])), Layer.build)
+      const runtime = makeHookRuntime(isolateContext)
       const runner = makeHookRunner(runtime)
       const boundary = makeHookBoundary({ runtime, database: db, requestContext: Context.empty() })
       const syncAnswer = withHookBoundary({
@@ -249,21 +256,37 @@ describe("the per-isolate hook runtime and request boundary", () => {
             })
           )
       })
+      const boundaryProvider = withHookBoundary({
+        boundary,
+        run: () =>
+          hookSync(
+            Effect.gen(function* () {
+              const database = yield* Database
+              yield* Effect.logInfo("top-level sync hook")
+              return database.provider
+            })
+          )
+      })
       expect(syncAnswer).toBe("sync-hi:postgres")
+      expect(boundaryProvider).toBe("postgres")
       expect(logged).toContainEqual(["Info", ["sync hook"]])
+      expect(logged).toContainEqual(["Info", ["top-level sync hook"]])
     }, Effect.scoped)
   )
 
   it.effect(
     "tracks background tasks in a child span on the active boundary via hookBackgroundTask",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, HookRejection> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, HookRejection, Scope.Scope> {
       const { spans, tracerLayer } = makeSpanRecorder()
       const deferred = yield* Deferred.make<boolean>()
+      const testContext = yield* Effect.context<never>()
       const defer: AuthBackgroundTasks = (work) => {
-        Effect.runFork(Effect.promise(() => work).pipe(Effect.andThen(Deferred.succeed(deferred, true))))
+        Effect.runForkWith(testContext)(
+          Effect.promise(() => work).pipe(Effect.andThen(Deferred.succeed(deferred, true)))
+        )
       }
       const isolateContext = yield* Layer.build(tracerLayer)
-      const runtime = yield* makeHookRuntime(isolateContext)
+      const runtime = makeHookRuntime(isolateContext)
       const adapter = memoryAdapter({ ...emptyStore(), user: [verifiedAda] })
       const db: DatabaseShape = { provider: "sqlite", runtime: Effect.succeed(adapter) }
       const auth = betterAuth({
@@ -296,9 +319,10 @@ describe("the per-isolate hook runtime and request boundary", () => {
             })
           })
         })
-      ).pipe(Effect.provide(tracerLayer))
+      ).pipe(Effect.provideContext(isolateContext))
       expect(response.status).toBe(200)
-      expect(yield* Deferred.await(deferred)).toBe(true)
+      const settled = yield* Deferred.await(deferred)
+      expect(settled).toBe(true)
       const bgSpan = yield* A.findFirst(spans, (span) => span.name === "BetterAuth.backgroundTask").pipe(
         Effect.fromOption,
         Effect.orDie
@@ -313,7 +337,7 @@ describe("the per-isolate hook runtime and request boundary", () => {
     "rejects HookRefused as Better Auth's FORBIDDEN inside an active boundary",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const db: DatabaseShape = { provider: "sqlite", runtime: Effect.succeed(memoryAdapter(emptyStore())) }
-      const runtime = yield* makeHookRuntime(Context.empty())
+      const runtime = makeHookRuntime(Context.empty())
       const runner = makeHookRunner(runtime)
       const boundary = makeHookBoundary({ runtime, database: db, requestContext: Context.empty() })
       const refusal = HookRefused.make({ message: "Denied at boundary." })
@@ -326,6 +350,6 @@ describe("the per-isolate hook runtime and request boundary", () => {
       }).pipe(Effect.flip)
       expect(rejected).toBeInstanceOf(APIError)
       expect(rejected).toMatchObject({ status: "FORBIDDEN", statusCode: 403, message: "Denied at boundary." })
-    }, Effect.scoped)
+    })
   )
 })

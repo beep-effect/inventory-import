@@ -39,10 +39,11 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { BetterAuthApi } from "@alchemy.run/better-auth/ApiProxy"
 import type { AuthOptions, BetterAuthProps } from "@alchemy.run/better-auth/BetterAuth"
 import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
-import type { DatabaseService } from "@alchemy.run/better-auth/Database"
+import type { DatabaseInput, DatabaseService } from "@alchemy.run/better-auth/Database"
 import { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import { apiKey } from "@better-auth/api-key"
+import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import type { Auth, InferAPI } from "better-auth"
 import { organization } from "better-auth/plugins/organization"
@@ -699,7 +700,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         const authDatabase = yield* AuthDatabase
         const context = yield* Effect.context<RuntimeContext>()
         const runtime = Context.pick(RuntimeContext)(context)
-        const hookRuntime = yield* makeHookRuntime(context)
+        const hookRuntime = makeHookRuntime(context)
         const alchemy = yield* AlchemyBetterAuth<BetterAuthProps>({ ...props, migrate: false })
         const enterBoundary = <A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
           Effect.context<never>().pipe(
@@ -712,16 +713,19 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           )
         return {
           session: tracedSession((headers) =>
-            withExecutionScope(
-              enterBoundary(
-                alchemy.getSession(headers).pipe(BetterAuthError.mapError("Session"), Effect.provideContext(runtime))
+            alchemy
+              .getSession(headers)
+              .pipe(
+                BetterAuthError.mapError("Session"),
+                Effect.provideContext(runtime),
+                enterBoundary,
+                withExecutionScope
               )
-            )
           ),
           api: P.isObjectKeyword(alchemy.api)
             ? wrapApiWithHookBoundary({
                 api: alchemy.api,
-                enter: (effect) => withExecutionScope(enterBoundary(effect))
+                enter: (effect) => effect.pipe(enterBoundary, withExecutionScope)
               })
             : alchemy.api
         }
@@ -798,56 +802,67 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             Ephemeral: ephemeralSecret
           })
           const authDatabase = yield* AuthDatabase
+          const requestRuntime = yield* makeExecutionMemo(authDatabase.runtime)
+          const memoizedDatabase: DatabaseService = { ...authDatabase, runtime: requestRuntime }
           const context = yield* Effect.context<RuntimeContext>()
           const runtime = Context.pick(RuntimeContext)(context)
-          const hookRuntime = yield* makeHookRuntime(context)
+          const hookRuntime = makeHookRuntime(context)
           const resolved = BetterAuth.publicSettings(settings)
           const publicOrigin: BetterAuthShape["publicOrigin"] = resolved.baseURL
           const issuer = resolved.issuer
           const built = options({ secret, ...resolved })
           const props: BetterAuthProps = { ...built, migrate: false, secret }
-          const alchemy = yield* AlchemyBetterAuth<BetterAuthProps>(props)
-          const requestDatabaseOf = (raw: Pick<LayerAuth, "options">): DatabaseService =>
-            O.fromUndefinedOr(raw.options.database).pipe(
-              O.match({
-                onNone: () => authDatabase,
-                onSome: (database) => ({ provider: authDatabase.provider, runtime: Effect.succeed(database) })
-              })
-            )
+          const alchemy = yield* AlchemyBetterAuth<BetterAuthProps>(props).pipe(
+            Effect.provideService(AuthDatabase, memoizedDatabase)
+          )
+          const boundaryDatabase = (resolvedDatabase: DatabaseInput): DatabaseService => ({
+            provider: authDatabase.provider,
+            runtime: Effect.succeed(resolvedDatabase)
+          })
           const inRequestBoundary = <A, E, R>(
             run: (raw: LayerAuth) => Effect.Effect<A, E, R>
           ): Effect.Effect<A, E, R> =>
-            withExecutionScope(
-              Effect.context<never>().pipe(
-                Effect.flatMap((requestContext) =>
-                  alchemy.auth.pipe(
-                    Effect.provideContext(runtime),
-                    Effect.flatMap((raw) =>
-                      withHookBoundaryEffect({
-                        boundary: makeHookBoundary({
-                          runtime: hookRuntime,
-                          database: requestDatabaseOf(raw),
-                          requestContext
-                        }),
-                        effect: run(raw)
-                      })
+            Effect.context<never>().pipe(
+              Effect.flatMap((requestContext) =>
+                requestRuntime.pipe(
+                  Effect.provideContext(runtime),
+                  Effect.flatMap((resolvedDatabase) =>
+                    alchemy.auth.pipe(
+                      Effect.provideContext(runtime),
+                      Effect.flatMap((raw) =>
+                        withHookBoundaryEffect({
+                          boundary: makeHookBoundary({
+                            runtime: hookRuntime,
+                            database: boundaryDatabase(resolvedDatabase),
+                            requestContext
+                          }),
+                          effect: run(raw)
+                        })
+                      )
                     )
                   )
                 )
-              )
+              ),
+              withExecutionScope
             )
           const runAuth = inRequestBoundary
 
           // Better Auth starts its database adapter and plugins when it is made, in a Promise it awaits only on the
           // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
-          const startup = yield* alchemy.auth.pipe(
+          const startup = yield* requestRuntime.pipe(
             Effect.provideContext(runtime),
+            Effect.flatMap((resolvedDatabase) =>
+              alchemy.auth.pipe(
+                Effect.provideContext(runtime),
+                Effect.map((raw) => ({ resolvedDatabase, raw }))
+              )
+            ),
             Effect.catchDefect((cause) => Effect.fail(BetterAuthError.make({ operation: "Start", cause }))),
-            Effect.flatMap((raw) =>
+            Effect.flatMap(({ resolvedDatabase, raw }) =>
               withHookBoundaryEffect({
                 boundary: makeHookBoundary({
                   runtime: hookRuntime,
-                  database: requestDatabaseOf(raw),
+                  database: boundaryDatabase(resolvedDatabase),
                   requestContext: context
                 }),
                 effect: Effect.tryPromise({

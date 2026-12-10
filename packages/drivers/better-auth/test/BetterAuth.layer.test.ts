@@ -775,8 +775,8 @@ const hookLayer = BetterAuth.layer(
                 const setting = yield* Config.String("HOOK_SETTING").pipe(Effect.orDie)
                 const greeting = yield* Effect.serviceOption(HookGreeting)
                 const database = yield* Database
-                const resolvedDatabase = yield* database.runtime.pipe(
-                  Effect.provide(RuntimeContext.phantom),
+                const resolvedDatabase = yield* Layer.build(RuntimeContext.phantom).pipe(
+                  Effect.flatMap((runtimeContext) => database.runtime.pipe(Effect.provideContext(runtimeContext))),
                   Effect.scoped
                 )
                 yield* Effect.logInfo("Better Auth hook observed request")
