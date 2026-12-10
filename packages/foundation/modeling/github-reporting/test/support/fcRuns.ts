@@ -29,19 +29,28 @@ export const roundTrips: {
   <T, E>(name: string, schema: S.Codec<T, E>): void
   <T, E>(schema: S.Codec<T, E>): (name: string) => void
 } = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
-  const encode = S.encodeEffect(schema)
-  const decode = S.decodeEffect(schema)
   const equivalent = S.toEquivalence(schema)
+  const checkSample = ([sample]: readonly [T]): Effect.Effect<void, S.SchemaError> =>
+    Effect.Do.pipe(
+      Effect.bind("wire", () => S.encodeEffect(schema)(sample)),
+      Effect.bind("decoded", ({ wire }) => S.decodeEffect(schema)(wire)),
+      Effect.tap(({ decoded }) =>
+        Effect.sync(() => {
+          assertTrue(equivalent(decoded, sample))
+        })
+      ),
+      Effect.bind("rewired", ({ decoded }) => S.encodeEffect(schema)(decoded)),
+      Effect.tap(({ rewired, wire }) =>
+        Effect.sync(() => {
+          assert.deepStrictEqual(rewired, wire)
+        })
+      ),
+      Effect.asVoid
+    )
   it.effect.prop(
     `${name}: decode(encode(x)) equals x and never fails`,
     [Arbitrary.schema(schema)],
-    Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, S.SchemaError> {
-      const wire = yield* encode(sample)
-      const roundTripped = yield* decode(wire)
-      assertTrue(equivalent(roundTripped, sample))
-      const rewired = yield* encode(roundTripped)
-      assert.deepStrictEqual(rewired, wire)
-    }),
+    checkSample,
     defaultRuns
   )
 })
