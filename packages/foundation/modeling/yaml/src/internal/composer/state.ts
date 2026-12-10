@@ -45,9 +45,10 @@ let singleEntryMemoLineStarts: ReadonlyArray<number> = []
  * **Example** (Locate line boundaries)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { getLineStarts } from "./state.ts"
  *
- * getLineStarts("a\nb\n").join(",") // => "0,2,4"
+ * A.join(getLineStarts("a\nb\n"), ",") // => "0,2,4"
  * ```
  *
  * @category utilities
@@ -238,10 +239,11 @@ export function lineIndentColumn(...[text, offset]: [text: string, offset: numbe
  * **Example** (Decode pending anchor metadata)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { NodeMeta } from "./state.ts"
  *
- * const meta = S.decodeUnknownSync(NodeMeta)({ anchor: "config" })
+ * const meta = await S.decodeEffect(NodeMeta)({ anchor: "config" }).pipe(Effect.runPromise)
  * meta.anchor // => "config"
  * ```
  *
@@ -320,7 +322,7 @@ export function hasMeta(m: NodeMeta): boolean {
  *
  * const meta = MutableRef.make(NodeMeta.make({ anchor: "config", comment: "settings" }))
  * clearMeta(meta)
- * hasMeta(MutableRef.get(meta)) // => false
+ * meta.pipe(MutableRef.get, hasMeta) // => false
  * ```
  *
  * @category utilities
@@ -342,12 +344,13 @@ export function clearMeta(m: MutableRef.MutableRef<NodeMeta>): void {
  * **Example** (Copy comments while omitting absent fields)
  *
  * ```ts
+ * import * as R from "effect/Record"
  * import { commentProps } from "./state.ts"
  *
  * const copied = commentProps({ comment: "settings", spaceBefore: false })
  * copied.comment // => "settings"
  * copied.spaceBefore // => false
- * Object.hasOwn(copied, "commentBefore") // => false
+ * R.has(copied, "commentBefore") // => false
  * ```
  *
  * @category utilities
@@ -505,13 +508,14 @@ type CollectionPropsView = Pick<YamlMap, "tag" | "anchor" | "commentBefore" | "c
  * **Example** (Copy collection properties)
  *
  * ```ts
+ * import * as R from "effect/Record"
  * import { collectionProps } from "./state.ts"
  * import { YamlSeq } from "@beep/yaml/YamlNode"
  *
  * const seq = YamlSeq.make({ items: [], style: "flow", anchor: "list", offset: 0, length: 2 })
  * const copied = collectionProps(seq)
  * copied.anchor // => "list"
- * Object.hasOwn(copied, "tag") // => false
+ * R.has(copied, "tag") // => false
  * ```
  *
  * @category utilities

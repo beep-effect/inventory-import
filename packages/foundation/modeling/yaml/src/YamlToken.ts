@@ -192,13 +192,14 @@ export class YamlTokens {
    * **Example** (Inspect the source text of mapping tokens)
    *
    * ```ts
+   * import { pipe } from "effect/Function"
    * import { YamlTokens } from "@beep/yaml/YamlToken";
    * import * as A from "effect/Array";
    * import * as Result from "effect/Result";
    *
    * const result = YamlTokens.tokenize("a: 1\n");
    * if (Result.isSuccess(result)) {
-   *   A.map(result.success, (token) => token.text).join("") // => "a: 1\n"
+   *   pipe(result.success, A.map((token) => token.text), A.join("")) // => "a: 1\n"
    * }
    * ```
    *
@@ -222,13 +223,14 @@ export class YamlTokens {
    * **Example** (Collect token text from a stream)
    *
    * ```ts
+   * import { pipe } from "effect/Function"
    * import { YamlTokens } from "@beep/yaml/YamlToken";
    * import * as A from "effect/Array";
    * import * as Effect from "effect/Effect";
    * import * as Stream from "effect/Stream";
    *
-   * const tokens = await Effect.runPromise(Stream.runCollect(YamlTokens.stream("hello")));
-   * A.map(tokens, (token) => token.text).join("") // => "hello"
+   * const tokens = await YamlTokens.stream("hello").pipe(Stream.runCollect, Effect.runPromise);
+   * pipe(tokens, A.map((token) => token.text), A.join("")) // => "hello"
    * ```
    *
    * @category streams

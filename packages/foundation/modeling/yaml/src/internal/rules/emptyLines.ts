@@ -32,10 +32,11 @@ import { insideScalarSpan, nonNegativeIntegerOption, walkScalars } from "./util.
  * **Example** (Decode empty-lines options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema";
  * import { emptyLinesOptions } from "./emptyLines.ts";
  *
- * const options = S.decodeUnknownSync(emptyLinesOptions)({ max: 1, maxStart: 0, maxEnd: 0 });
+ * const options = await S.decodeEffect(emptyLinesOptions)({ max: 1, maxStart: 0, maxEnd: 0 }).pipe(Effect.runPromise);
  * options.max // => 1
  * ```
  *

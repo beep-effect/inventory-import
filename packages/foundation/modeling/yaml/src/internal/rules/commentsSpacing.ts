@@ -25,10 +25,11 @@ import { nonNegativeIntegerOption } from "./util.ts"
  * **Example** (Decode comments-spacing options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { commentsSpacingOptions } from "./commentsSpacing.ts";
  * import * as S from "effect/Schema";
  *
- * const options = S.decodeUnknownSync(commentsSpacingOptions)({ minSpacesBefore: 2, requireSpaceAfter: true });
+ * const options = await S.decodeEffect(commentsSpacingOptions)({ minSpacesBefore: 2, requireSpaceAfter: true }).pipe(Effect.runPromise);
  * options.minSpacesBefore // => 2
  * ```
  *

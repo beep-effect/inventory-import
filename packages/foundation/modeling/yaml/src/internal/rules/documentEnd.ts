@@ -28,10 +28,11 @@ import { YamlTokenKind } from "../token.ts"
  * **Example** (Decode document-end options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { documentEndOptions } from "./documentEnd.ts";
  * import * as S from "effect/Schema";
  *
- * const options = S.decodeUnknownSync(documentEndOptions)({ present: false });
+ * const options = await S.decodeEffect(documentEndOptions)({ present: false }).pipe(Effect.runPromise);
  * options.present // => false
  * ```
  *

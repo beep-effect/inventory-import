@@ -28,10 +28,11 @@ import { nonNegativeIntegerOption } from "./util.ts"
  * **Example** (Decode line-length options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema";
  * import { lineLengthOptions } from "./lineLength.ts";
  *
- * const options = S.decodeUnknownSync(lineLengthOptions)({ max: 80 });
+ * const options = await S.decodeEffect(lineLengthOptions)({ max: 80 }).pipe(Effect.runPromise);
  * options.max // => 80
  * ```
  *

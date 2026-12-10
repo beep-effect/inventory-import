@@ -36,10 +36,11 @@ import { $I } from "./internal/identity.ts"
  * **Example** (Decode ScalarStyle vocabulary)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { ScalarStyle } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * S.decodeUnknownSync(ScalarStyle)("block-literal") // => "block-literal"
+ * await S.decodeEffect(ScalarStyle)("block-literal").pipe(Effect.runPromise) // => "block-literal"
  * ```
  *
  * @category models
@@ -70,10 +71,11 @@ export declare namespace ScalarStyle {
  * **Example** (Decode CollectionStyle vocabulary)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { CollectionStyle } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * S.decodeUnknownSync(CollectionStyle)("flow") // => "flow"
+ * await S.decodeEffect(CollectionStyle)("flow").pipe(Effect.runPromise) // => "flow"
  * ```
  *
  * @category models
@@ -113,11 +115,12 @@ export declare namespace CollectionStyle {
  * **Example** (Decode QuoteStyle vocabulary)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { QuoteStyle } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * S.decodeUnknownSync(QuoteStyle)("Double") // => "Double"
- * S.decodeUnknownSync(QuoteStyle)("Auto") // => "Auto"
+ * await S.decodeEffect(QuoteStyle)("Double").pipe(Effect.runPromise) // => "Double"
+ * await S.decodeEffect(QuoteStyle)("Auto").pipe(Effect.runPromise) // => "Auto"
  * ```
  *
  * @category models
@@ -151,10 +154,11 @@ export declare namespace QuoteStyle {
  * **Example** (Decode QuoteCompat vocabulary)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { QuoteCompat } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * S.decodeUnknownSync(QuoteCompat)("yaml-1.1") // => "yaml-1.1"
+ * await S.decodeEffect(QuoteCompat)("yaml-1.1").pipe(Effect.runPromise) // => "yaml-1.1"
  * ```
  *
  * @category models
@@ -185,10 +189,11 @@ export declare namespace QuoteCompat {
  * **Example** (Decode ScalarChomp vocabulary)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { ScalarChomp } from "@beep/yaml/YamlNode"
  * import * as S from "effect/Schema"
  *
- * S.decodeUnknownSync(ScalarChomp)("strip") // => "strip"
+ * await S.decodeEffect(ScalarChomp)("strip").pipe(Effect.runPromise) // => "strip"
  * ```
  *
  * @category models
@@ -476,7 +481,6 @@ export class YamlScalar extends YamlNodeBase.extend<YamlScalar, {}, { readonly b
  * ```ts
  * import { YamlAlias, YamlScalar, YamlNode } from "@beep/yaml/YamlNode"
  * import * as MutableHashMap from "effect/MutableHashMap"
- * import * as MutableRef from "effect/MutableRef"
  *
  * const anchors = MutableHashMap.empty<string, YamlNode>()
  * MutableHashMap.set(anchors, "greeting", YamlScalar.make({ value: "hello", style: "plain", offset: 0, length: 5 }))

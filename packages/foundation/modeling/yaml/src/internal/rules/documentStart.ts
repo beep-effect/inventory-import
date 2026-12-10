@@ -25,10 +25,11 @@ import { YamlTokenKind } from "../token.ts"
  * **Example** (Decode document-start options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { documentStartOptions } from "./documentStart.ts";
  * import * as S from "effect/Schema";
  *
- * const options = S.decodeUnknownSync(documentStartOptions)({ present: false });
+ * const options = await S.decodeEffect(documentStartOptions)({ present: false }).pipe(Effect.runPromise);
  * options.present // => false
  * ```
  *

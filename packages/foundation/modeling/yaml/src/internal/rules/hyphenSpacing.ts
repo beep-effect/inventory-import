@@ -39,10 +39,11 @@ import { positiveIntegerOption } from "./util.ts"
  * **Example** (Decode hyphen-spacing options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema";
  * import { hyphenSpacingOptions } from "./hyphenSpacing.ts";
  *
- * const options = S.decodeUnknownSync(hyphenSpacingOptions)({ maxSpacesAfter: 1 });
+ * const options = await S.decodeEffect(hyphenSpacingOptions)({ maxSpacesAfter: 1 }).pipe(Effect.runPromise);
  * options.maxSpacesAfter // => 1
  * ```
  *

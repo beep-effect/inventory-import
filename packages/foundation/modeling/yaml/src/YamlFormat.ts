@@ -1485,9 +1485,7 @@ const rewriteWholeDocument = Effect.fnUntraced(function* ({
  * const formatted = YamlFormat.formatToString("a:   1\nb:\n    - x\n    - y # c\n");
  * formatted // => "a: 1\nb:\n- x\n- y # c\n"
  *
- * const program = Effect.gen(function* () {
- *   return yield* YamlFormat.modifyToString("port: 3000 # dev\n", ["port"], 8080);
- * });
+ * const program = YamlFormat.modifyToString("port: 3000 # dev\n", ["port"], 8080);
  * Effect.runSync(program) // => "port: 8080 # dev\n"
  * ```
  *

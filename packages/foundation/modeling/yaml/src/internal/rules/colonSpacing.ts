@@ -30,10 +30,11 @@ import { nonNegativeIntegerOption, positiveIntegerOption } from "./util.ts"
  * **Example** (Decode colon-spacing options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { colonSpacingOptions } from "./colonSpacing.ts";
  * import * as S from "effect/Schema";
  *
- * const options = S.decodeUnknownSync(colonSpacingOptions)({ maxSpacesBefore: 0, maxSpacesAfter: 1 });
+ * const options = await S.decodeEffect(colonSpacingOptions)({ maxSpacesBefore: 0, maxSpacesAfter: 1 }).pipe(Effect.runPromise);
  * options.maxSpacesAfter // => 1
  * ```
  *

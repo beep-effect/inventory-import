@@ -36,10 +36,11 @@ import { coveringToken, isScalarContinuationLine, nonNegativeIntegerOption, walk
  * **Example** (Decode indentation options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema";
  * import { indentationOptions } from "./indentation.ts";
  *
- * const options = S.decodeUnknownSync(indentationOptions)({ spaces: 2, indentSequences: true });
+ * const options = await S.decodeEffect(indentationOptions)({ spaces: 2, indentSequences: true }).pipe(Effect.runPromise);
  * options.spaces // => 2
  * ```
  *

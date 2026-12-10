@@ -478,7 +478,10 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
         (version: SemVer, step: number): Effect.Effect<O.Option<SemVer>, VersionNotFoundError>
       } = dual(
         2,
-        Effect.fnUntraced(function* (version: SemVer, step: number): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
+        Effect.fnUntraced(function* (
+          version: SemVer,
+          step: number
+        ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
           const arr = yield* Ref.get(ref)
           const index = locate(arr, version)
           if (O.isNone(index)) {
@@ -488,11 +491,15 @@ export class VersionCache extends Context.Service<VersionCache, VersionCacheShap
         })
       )
 
-      const next: VersionCacheShape["next"] = Effect.fn("VersionCache.next")(function* (version: SemVer): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
+      const next: VersionCacheShape["next"] = Effect.fn("VersionCache.next")(function* (
+        version: SemVer
+      ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
         return yield* neighbourOf(version, 1)
       })
 
-      const prev: VersionCacheShape["prev"] = Effect.fn("VersionCache.prev")(function* (version: SemVer): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
+      const prev: VersionCacheShape["prev"] = Effect.fn("VersionCache.prev")(function* (
+        version: SemVer
+      ): Effect.fn.Return<O.Option<SemVer>, VersionNotFoundError> {
         return yield* neighbourOf(version, -1)
       })
 

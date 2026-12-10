@@ -340,11 +340,12 @@ export class YamlDocument extends S.Class<YamlDocument, { readonly brand: unique
    * **Example** (Decode YAML through a document codec)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
    * import { YamlDocument } from "@beep/yaml/YamlDocument"
    * import * as S from "effect/Schema"
    *
    * const schema = YamlDocument.schema()
-   * const document = S.decodeUnknownSync(schema)("name: Alice\n")
+   * const document = await S.decodeEffect(schema)("name: Alice\n").pipe(Effect.runPromise)
    * document.errors.length // => 0
    * ```
    *

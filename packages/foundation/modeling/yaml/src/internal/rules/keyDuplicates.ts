@@ -33,10 +33,11 @@ const isSeq = S.is(YamlSeq)
  * **Example** (Decode key-duplicates options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema";
  * import { keyDuplicatesOptions } from "./keyDuplicates.ts";
  *
- * const options = S.decodeUnknownSync(keyDuplicatesOptions)({ severity: "warning" });
+ * const options = await S.decodeEffect(keyDuplicatesOptions)({ severity: "warning" }).pipe(Effect.runPromise);
  * options.severity // => "warning"
  * ```
  *

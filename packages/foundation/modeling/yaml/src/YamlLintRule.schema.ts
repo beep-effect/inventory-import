@@ -30,10 +30,11 @@ import { $I } from "./internal/identity.ts"
  * **Example** (Decode a reporting severity)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { YamlLintSeverity } from "@beep/yaml/YamlLintRule"
  * import * as S from "effect/Schema"
  *
- * S.decodeUnknownSync(YamlLintSeverity)("warning") // => "warning"
+ * await S.decodeEffect(YamlLintSeverity)("warning").pipe(Effect.runPromise) // => "warning"
  * ```
  *
  * @category models

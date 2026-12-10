@@ -33,8 +33,9 @@ import type { ComposerState, NodeMeta } from "./state.ts"
  * import { tagPrefixFor } from "./tags.ts"
  *
  * const tagMap = MutableHashMap.make(["!e!", "tag:example.com,2000:"], ["!x!", ""])
- * O.getOrNull(tagPrefixFor(tagMap, "!e!")) // => "tag:example.com,2000:"
- * O.isNone(tagPrefixFor(tagMap, "!x!")) // => true
+ * const prefix = tagPrefixFor(tagMap, "!e!")
+ * O.getOrNull(prefix) // => "tag:example.com,2000:"
+ * tagMap.pipe(tagPrefixFor("!x!"), O.isNone) // => true
  * ```
  *
  * @category parsing
@@ -52,8 +53,8 @@ export const tagPrefixFor: {
    * import { pipe } from "effect/Function"
    *
    * const tagMap = MutableHashMap.make(["!e!", "tag:example.com,2000:"], ["!x!", ""])
-   * O.getOrNull(pipe(tagMap, tagPrefixFor("!e!"))) // => "tag:example.com,2000:"
-   * O.isNone(tagPrefixFor(tagMap, "!x!")) // => true
+   * pipe(tagMap, tagPrefixFor("!e!"), O.getOrNull) // => "tag:example.com,2000:"
+   * tagMap.pipe(tagPrefixFor("!x!"), O.isNone) // => true
    * ```
    */
   (handle: string): (tagMap: MutableHashMap.MutableHashMap<string, string>) => O.Option<string>
@@ -68,8 +69,9 @@ export const tagPrefixFor: {
    * import { tagPrefixFor } from "./tags.ts"
    *
    * const tagMap = MutableHashMap.make(["!e!", "tag:example.com,2000:"], ["!x!", ""])
-   * O.getOrNull(tagPrefixFor(tagMap, "!e!")) // => "tag:example.com,2000:"
-   * O.isNone(tagPrefixFor(tagMap, "!x!")) // => true
+   * const prefix = tagPrefixFor(tagMap, "!e!")
+   * O.getOrNull(prefix) // => "tag:example.com,2000:"
+   * tagMap.pipe(tagPrefixFor("!x!"), O.isNone) // => true
    * ```
    */
   (tagMap: MutableHashMap.MutableHashMap<string, string>, handle: string): O.Option<string>
@@ -267,12 +269,13 @@ const decodeTagSuffix: {
  * **Example** (Read directive parameters before a comment)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { parseDirective } from "./tags.ts"
  * import * as O from "effect/Option"
  *
- * const directive = O.getOrUndefined(parseDirective("%YAML 1.2 # version"))
- * directive?.name // => "YAML"
- * directive?.parameters.join(",") // => "1.2"
+ * const directive = parseDirective("%YAML 1.2 # version").pipe(O.getOrThrow)
+ * directive.name // => "YAML"
+ * A.join(directive.parameters, ",") // => "1.2"
  * O.isNone(parseDirective("plain scalar")) // => true
  * ```
  *

@@ -1034,6 +1034,7 @@ const endsWithDocEnd = (cst: CstNode): boolean => {
  * **Example** (Report a directive without a preceding end marker)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { ParseOptionsInput } from "../options.ts"
  * import * as A from "effect/Array"
  * import { validateCrossDocumentDirectives } from "./document.ts"
@@ -1045,7 +1046,7 @@ const endsWithDocEnd = (cst: CstNode): boolean => {
  * const documents: ReadonlyArray<CstNode> = [
  *   CstNode.make({ type: "Document", source: "first\n", offset: 0, length: 6, children: [] }),
  *   CstNode.make({
- *     type: "Document", source: text.slice(6), offset: 6, length: text.length - 6,
+ *     type: "Document", source: Str.slice(text, 6), offset: 6, length: text.length - 6,
  *     children: [CstNode.make({ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 })]
  *   })
  * ]
@@ -1063,6 +1064,7 @@ export const validateCrossDocumentDirectives: {
    * **Example** (Report a directive without a preceding end marker in a pipe)
    *
    * ```ts
+   * import * as Str from "effect/String"
    * import { ParseOptionsInput } from "../options.ts"
    * import * as A from "effect/Array"
    * import { validateCrossDocumentDirectives } from "./document.ts"
@@ -1075,7 +1077,7 @@ export const validateCrossDocumentDirectives: {
    * const documents: ReadonlyArray<CstNode> = [
    *   CstNode.make({ type: "Document", source: "first\n", offset: 0, length: 6, children: [] }),
    *   CstNode.make({
-   *     type: "Document", source: text.slice(6), offset: 6, length: text.length - 6,
+   *     type: "Document", source: Str.slice(text, 6), offset: 6, length: text.length - 6,
    *     children: [CstNode.make({ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 })]
    *   })
    * ]
@@ -1091,6 +1093,7 @@ export const validateCrossDocumentDirectives: {
    * **Example** (Report a directive without a preceding end marker)
    *
    * ```ts
+   * import * as Str from "effect/String"
    * import { ParseOptionsInput } from "../options.ts"
    * import * as A from "effect/Array"
    * import { validateCrossDocumentDirectives } from "./document.ts"
@@ -1102,7 +1105,7 @@ export const validateCrossDocumentDirectives: {
    * const documents: ReadonlyArray<CstNode> = [
    *   CstNode.make({ type: "Document", source: "first\n", offset: 0, length: 6, children: [] }),
    *   CstNode.make({
-   *     type: "Document", source: text.slice(6), offset: 6, length: text.length - 6,
+   *     type: "Document", source: Str.slice(text, 6), offset: 6, length: text.length - 6,
    *     children: [CstNode.make({ type: "Directive", source: "%YAML 1.2", offset: 6, length: 9 })]
    *   })
    * ]

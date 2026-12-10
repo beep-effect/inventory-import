@@ -36,10 +36,11 @@ const isSeq = S.is(YamlSeq)
  * **Example** (Validate a zero-valued rule option)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { nonNegativeIntegerOption } from "./util.ts"
  * import * as S from "effect/Schema"
  *
- * S.decodeUnknownSync(nonNegativeIntegerOption)(0) // => 0
+ * await S.decodeEffect(nonNegativeIntegerOption)(0).pipe(Effect.runPromise) // => 0
  * S.is(nonNegativeIntegerOption)(-1) // => false
  * ```
  *
@@ -94,10 +95,11 @@ export declare namespace nonNegativeIntegerOption {
  * **Example** (Require at least one separation space)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { positiveIntegerOption } from "./util.ts"
  * import * as S from "effect/Schema"
  *
- * S.decodeUnknownSync(positiveIntegerOption)(1) // => 1
+ * await S.decodeEffect(positiveIntegerOption)(1).pipe(Effect.runPromise) // => 1
  * S.is(positiveIntegerOption)(0) // => false
  * ```
  *
@@ -145,10 +147,11 @@ export declare namespace positiveIntegerOption {
  * **Example** (Decode a mapping-key role)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { ScalarRole } from "./util.ts"
  * import * as S from "effect/Schema"
  *
- * S.decodeUnknownSync(ScalarRole)("Key") // => "Key"
+ * await S.decodeEffect(ScalarRole)("Key").pipe(Effect.runPromise) // => "Key"
  * ```
  *
  * @category schemas

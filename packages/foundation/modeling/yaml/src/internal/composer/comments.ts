@@ -33,10 +33,11 @@ const isYamlSeq = S.is(YamlSeq)
  * **Example** (Decode optional node comments)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { CommentFields } from "./comments.ts"
  *
- * const fields = S.decodeUnknownSync(CommentFields)({ commentBefore: " heading", spaceBefore: true })
+ * const fields = await S.decodeEffect(CommentFields)({ commentBefore: " heading", spaceBefore: true }).pipe(Effect.runPromise)
  * fields.commentBefore // => " heading"
  * fields.spaceBefore // => true
  * ```
@@ -74,12 +75,13 @@ export declare namespace CommentFields {
  * **Example** (Build leading fields)
  *
  * ```ts
+ * import * as R from "effect/Record"
  * import * as O from "effect/Option"
  * import { leadingCommentFields } from "./comments.ts"
  *
  * const fields = leadingCommentFields(O.some(" head"), false)
  * fields.commentBefore // => " head"
- * Object.hasOwn(fields, "spaceBefore") // => false
+ * R.has(fields, "spaceBefore") // => false
  * ```
  *
  * @category constructors
@@ -91,13 +93,14 @@ export const leadingCommentFields: {
    * **Example** (Build leading fields in a pipe)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import * as O from "effect/Option"
    * import { leadingCommentFields } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
    * const fields = pipe(O.some(" head"), leadingCommentFields(false))
    * fields.commentBefore // => " head"
-   * Object.hasOwn(fields, "spaceBefore") // => false
+   * R.has(fields, "spaceBefore") // => false
    * ```
    */
   (spaceBefore: boolean): (commentBefore: O.Option<string>) => CommentFields
@@ -107,12 +110,13 @@ export const leadingCommentFields: {
    * **Example** (Build leading fields)
    *
    * ```ts
+   * import * as R from "effect/Record"
    * import * as O from "effect/Option"
    * import { leadingCommentFields } from "./comments.ts"
    *
    * const fields = leadingCommentFields(O.some(" head"), false)
    * fields.commentBefore // => " head"
-   * Object.hasOwn(fields, "spaceBefore") // => false
+   * R.has(fields, "spaceBefore") // => false
    * ```
    */
   (commentBefore: O.Option<string>, spaceBefore: boolean): CommentFields
@@ -905,10 +909,11 @@ export const columnAt: {
  * **Example** (Decode a comment escaping to an outer scope)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
  * import { EscapedComment } from "./comments.ts"
  *
- * const comment = S.decodeUnknownSync(EscapedComment)({ text: " tail", offset: 24 })
+ * const comment = await S.decodeEffect(EscapedComment)({ text: " tail", offset: 24 }).pipe(Effect.runPromise)
  * comment.text // => " tail"
  * comment.offset // => 24
  * ```

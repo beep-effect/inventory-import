@@ -597,10 +597,11 @@ export const commentItem = (child: CstNode): SemanticComment =>
  * **Example** (Decode a structural value separator)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import { SemanticItem } from "./block.ts"
  * import * as S from "effect/Schema"
  *
- * const item = S.decodeUnknownSync(SemanticItem)({ kind: "ValueSep", offset: 4 })
+ * const item = await S.decodeEffect(SemanticItem)({ kind: "ValueSep", offset: 4 }).pipe(Effect.runPromise)
  * item.kind // => "ValueSep"
  * ```
  *
@@ -1441,6 +1442,8 @@ const BLOCK_MAP_HANDLERS: Partial<Record<CstNodeType, BlockMapHandler>> = {
  * **Example** (Flatten a plain scalar token)
  *
  * ```ts
+ * import { pipe } from "effect/Function"
+ * import * as A from "effect/Array"
  * import { ParseOptionsInput } from "../options.ts"
  * import { flattenBlockMapChildren } from "./block.ts"
  * import { createState } from "./state.ts"
@@ -1450,7 +1453,7 @@ const BLOCK_MAP_HANDLERS: Partial<Record<CstNodeType, BlockMapHandler>> = {
  * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
  * const children: CstNode[] = [CstNode.make({ type: "FlowScalar", source: "name", offset: 0, length: 4 })]
  * const items = flattenBlockMapChildren(children, state)
- * items.map((item) => item.kind).join(",") // => "Node"
+ * pipe(items, A.map((item) => item.kind), A.join(",")) // => "Node"
  * ```
  *
  * @category parsing
@@ -1462,6 +1465,7 @@ export const flattenBlockMapChildren: {
    * **Example** (Flatten a plain scalar token in a pipe)
    *
    * ```ts
+   * import * as A from "effect/Array"
    * import { ParseOptionsInput } from "../options.ts"
    * import { flattenBlockMapChildren } from "./block.ts"
    * import { createState } from "./state.ts"
@@ -1472,7 +1476,7 @@ export const flattenBlockMapChildren: {
    * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const children: CstNode[] = [CstNode.make({ type: "FlowScalar", source: "name", offset: 0, length: 4 })]
    * const items = pipe(children, flattenBlockMapChildren(state, undefined, undefined))
-   * items.map((item) => item.kind).join(",") // => "Node"
+   * pipe(items, A.map((item) => item.kind), A.join(",")) // => "Node"
    * ```
    */
   (
@@ -1486,6 +1490,8 @@ export const flattenBlockMapChildren: {
    * **Example** (Flatten a plain scalar token)
    *
    * ```ts
+   * import { pipe } from "effect/Function"
+   * import * as A from "effect/Array"
    * import { ParseOptionsInput } from "../options.ts"
    * import { flattenBlockMapChildren } from "./block.ts"
    * import { createState } from "./state.ts"
@@ -1495,7 +1501,7 @@ export const flattenBlockMapChildren: {
    * const state = createState("name", { composeFlowMap, composeFlowSeq }, ParseOptionsInput.make({}))
    * const children: CstNode[] = [CstNode.make({ type: "FlowScalar", source: "name", offset: 0, length: 4 })]
    * const items = flattenBlockMapChildren(children, state, undefined, undefined)
-   * items.map((item) => item.kind).join(",") // => "Node"
+   * pipe(items, A.map((item) => item.kind), A.join(",")) // => "Node"
    * ```
    */
   (
@@ -2841,9 +2847,11 @@ export const composeBlockSeq: {
  * **Example** (List the shared attribution fields)
  *
  * ```ts
+ * import * as A from "effect/Array"
+ * import * as R from "effect/Record"
  * import { seqAttributionFields } from "./block.ts"
  *
- * Object.keys(seqAttributionFields).join(",") // => "pending,pendingSpace,lastItemEnd"
+ * A.join(R.keys(seqAttributionFields), ",") // => "pending,pendingSpace,lastItemEnd"
  * ```
  *
  * @category models

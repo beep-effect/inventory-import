@@ -336,12 +336,13 @@ export declare namespace YamlStringifyOptions {
  * **Example** (Inspect a parse error summary)
  *
  * ```ts
+ * import * as S from "effect/Schema"
  * import { Yaml, YamlParseError } from "@beep/yaml/Yaml";
  * import * as Result from "effect/Result";
  *
  * const result = Yaml.parseResult("a: [");
  * if (Result.isFailure(result)) {
- *   result.failure instanceof YamlParseError // => true
+ *   S.is(YamlParseError)(result.failure) // => true
  * }
  * Result.isFailure(result) // => true
  * ```
@@ -1368,7 +1369,7 @@ export class Yaml {
    * import * as S from "effect/Schema";
    *
    * const codec = Yaml.fromString();
-   * const value = Effect.runSync(S.decodeUnknownEffect(codec)("a: 1"));
+   * const value = Effect.runSync(S.decodeEffect(codec)("a: 1"));
    * value // => {"a":1}
    * ```
    *
@@ -1404,7 +1405,7 @@ export class Yaml {
    * import * as Effect from "effect/Effect";
    * import * as S from "effect/Schema";
    *
-   * const value = Effect.runSync(S.decodeUnknownEffect(Yaml.YamlFromString)("a: 1"));
+   * const value = Effect.runSync(S.decodeEffect(Yaml.YamlFromString)("a: 1"));
    * value // => {"a":1}
    * ```
    *
@@ -1436,7 +1437,7 @@ export class Yaml {
    * import * as S from "effect/Schema";
    *
    * const codec = Yaml.allFromString();
-   * const values = Effect.runSync(S.decodeUnknownEffect(codec)("a: 1\n---\nb: 2"));
+   * const values = Effect.runSync(S.decodeEffect(codec)("a: 1\n---\nb: 2"));
    * values // => [{"a":1},{"b":2}]
    * ```
    *
@@ -1493,7 +1494,7 @@ export class Yaml {
    *
    * const Config = S.Struct({ port: S.Finite });
    * const ConfigFromYaml = Yaml.schema(Config);
-   * const config = Effect.runSync(S.decodeUnknownEffect(ConfigFromYaml)("port: 3000"));
+   * const config = Effect.runSync(S.decodeEffect(ConfigFromYaml)("port: 3000"));
    * config.port // => 3000
    * ```
    *

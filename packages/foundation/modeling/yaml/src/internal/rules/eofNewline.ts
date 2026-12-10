@@ -31,10 +31,11 @@ import { walkScalars } from "./util.ts"
  * **Example** (Decode eof-newline options)
  *
  * ```ts
+ * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema";
  * import { eofNewlineOptions } from "./eofNewline.ts";
  *
- * const options = S.decodeUnknownSync(eofNewlineOptions)({ severity: "warning" });
+ * const options = await S.decodeEffect(eofNewlineOptions)({ severity: "warning" }).pipe(Effect.runPromise);
  * options.severity // => "warning"
  * ```
  *

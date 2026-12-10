@@ -723,10 +723,11 @@ function* walkDocument(doc: CstNode): Generator<CstVisitorEvent> {
  * **Example** (Observe document boundaries around a scalar)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { cstEvents } from "./cstVisitor.ts"
  *
  * const tags = Array.from(cstEvents("true"), event => event._tag)
- * tags.join(",") // => "CstDocumentStartEvent,CstScalarEvent,CstDocumentEndEvent"
+ * A.join(tags, ",") // => "CstDocumentStartEvent,CstScalarEvent,CstDocumentEndEvent"
  * ```
  *
  * @category parsing

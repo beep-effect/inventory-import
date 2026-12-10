@@ -61,11 +61,12 @@ const safeParseInt: {
  * **Example** (Distinguish integer and floating keys)
  *
  * ```ts
+ * import * as A from "effect/Array"
  * import { classifyPlainNumeric } from "./scalars.ts";
  *
  * import * as O from "effect/Option";
  *
- * const kinds = ["1", "1.0", "0x1"].map((raw) => O.getOrUndefined(classifyPlainNumeric(raw)))
+ * const kinds = A.map(["1", "1.0", "0x1"], (raw) => O.getOrUndefined(classifyPlainNumeric(raw)))
  * kinds // => ["int", "float", "int"]
  * ```
  *
