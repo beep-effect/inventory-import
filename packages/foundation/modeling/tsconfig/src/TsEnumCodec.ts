@@ -245,7 +245,13 @@ const decode: {
 } = dual(2, (family: EnumFamily, value: number): O.Option<string> => MutableHashMap.get(TABLES[family].reverse, value))
 
 const toAsciiLower = (value: string): string =>
-  Str.replace(/[A-Z]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 32))(value)
+  A.join(
+    A.map(Str.split("")(value), (ch) => {
+      const code = ch.charCodeAt(0)
+      return code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : ch
+    }),
+    ""
+  )
 
 const normalizeLibReference = (lib: string): string => {
   const lastSlash = Str.lastIndexOf("/")(lib)
