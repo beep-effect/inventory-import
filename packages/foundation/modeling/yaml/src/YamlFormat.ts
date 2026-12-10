@@ -1824,51 +1824,57 @@ export class YamlFormat {
       value: unknown,
       options?: YamlStringifyOptions
     ): Effect.Effect<ReadonlyArray<YamlEdit>, YamlModificationError> =>
-      Effect.gen(function* () {
+      Effect.suspend(() => {
         const index = YamlDiagnostic.positionIndex(text)
         const { document: doc, documentCount } = composeFirstDocumentCounted(text, ParseOptionsInput.make({}))
         if (documentCount > 1) {
-          return yield* YamlModificationError.make({
-            path: echoErrorPath(path),
-            diagnostics: [
-              YamlDiagnostic.fromRaw(
-                {
-                  code: "MultiDocumentStream",
-                  message: `Cannot modify a multi-document stream (${documentCount} documents): modify re-emits exactly one document`,
-                  offset: 0,
-                  length: 0
-                },
-                text,
-                index
-              )
-            ]
-          })
+          return Effect.fail(
+            YamlModificationError.make({
+              path: echoErrorPath(path),
+              diagnostics: [
+                YamlDiagnostic.fromRaw(
+                  {
+                    code: "MultiDocumentStream",
+                    message: `Cannot modify a multi-document stream (${documentCount} documents): modify re-emits exactly one document`,
+                    offset: 0,
+                    length: 0
+                  },
+                  text,
+                  index
+                )
+              ]
+            })
+          )
         }
         const fatal = A.filter(doc.errors, (e) => isFatalCode(e.code))
         if (A.isReadonlyArrayNonEmpty(fatal)) {
-          return yield* YamlModificationError.make({
-            path: echoErrorPath(path),
-            diagnostics: YamlDiagnostic.fromRawBatch(fatal, text, index)
-          })
+          return Effect.fail(
+            YamlModificationError.make({
+              path: echoErrorPath(path),
+              diagnostics: YamlDiagnostic.fromRawBatch(fatal, text, index)
+            })
+          )
         }
         const version = declaredYamlVersion(doc.directives)
         const unsupportedVersion = O.filter(version, isUnsupportedModifyVersion)
         if (O.isSome(unsupportedVersion)) {
-          return yield* modifyRefusal(
-            text,
-            index,
-            path,
-            "UnsupportedYamlVersion",
-            `Cannot modify a %YAML ${unsupportedVersion.value} document: modify writes YAML 1.2, and YAML 1.1 under a %YAML 1.1 directive`
+          return Effect.fail(
+            modifyRefusal(
+              text,
+              index,
+              path,
+              "UnsupportedYamlVersion",
+              `Cannot modify a %YAML ${unsupportedVersion.value} document: modify writes YAML 1.2, and YAML 1.1 under a %YAML 1.1 directive`
+            )
           )
         }
         const yaml11 = O.contains(version, "1.1")
 
         const regional = tryRegionalScalarEdit(text, doc, path, value, regionalEditOptions(options, yaml11))
         if (P.isNotUndefined(regional)) {
-          return A.map(regional, (e) => YamlEdit.make(e))
+          return Effect.succeed(A.map(regional, (e) => YamlEdit.make(e)))
         }
-        return yield* rewriteWholeDocument({ text, index, doc, path, value, options, yaml11 })
+        return rewriteWholeDocument({ text, index, doc, path, value, options, yaml11 })
       }).pipe(Effect.withSpan("YamlFormat.modify"))
   )
 
@@ -1949,9 +1955,9 @@ export class YamlFormat {
       value: unknown,
       options?: YamlStringifyOptions
     ): Effect.Effect<string, YamlModificationError> =>
-      Effect.gen(function* () {
-        const edits = yield* YamlFormat.modify(text, path, value, options)
-        return YamlEdit.applyAll(text, edits)
-      }).pipe(Effect.withSpan("YamlFormat.modifyToString"))
+      YamlFormat.modify(text, path, value, options).pipe(
+        Effect.map((edits) => YamlEdit.applyAll(text, edits)),
+        Effect.withSpan("YamlFormat.modifyToString")
+      )
   )
 }
