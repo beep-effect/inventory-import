@@ -6,12 +6,39 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Deferred from "effect/Deferred"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as Logger from "effect/Logger"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Tracer from "effect/Tracer"
 
+import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
+import { Database } from "@alchemy.run/better-auth/Database"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+import { betterAuth } from "better-auth"
+import { memoryAdapter } from "better-auth/adapters/memory"
 import { APIError } from "better-auth/api"
+import { emailOTP } from "better-auth/plugins/email-otp"
 
-import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
+import {
+  HookRefused,
+  hook,
+  hookBackgroundTask,
+  hookSync,
+  makeHookBoundary,
+  makeHookRunner,
+  makeHookRuntime,
+  withHookBoundary,
+  withHookBoundaryEffect
+} from "@beep/better-auth/Hooks"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { $I } from "../src/internal/identity.ts"
 
@@ -20,6 +47,34 @@ class HookRejection extends S.TaggedError<HookRejection, { readonly brand: uniqu
   { cause: S.Defect({ includeStack: true }).pipe(S.annotateKey({ description: "The original rejected value" })) },
   { description: "The rejection captured from a Better Auth hook" }
 ) {}
+
+class Greeting extends Context.Service<Greeting, { readonly hello: string }>()($I.id("Greeting")) {}
+
+const makeSpanRecorder = () => {
+  const spans: Array<Tracer.NativeSpan> = []
+  const tracerLayer = Layer.succeed(
+    Tracer.Tracer,
+    Tracer.make({
+      span: (options) => {
+        const span = new Tracer.NativeSpan(options)
+        spans.push(span)
+        return span
+      }
+    })
+  )
+  return { spans, tracerLayer }
+}
+
+const emptyStore = () => ({ user: [], session: [], account: [], verification: [] })
+
+const verifiedAda = {
+  id: "user_ada",
+  name: "Ada Lovelace",
+  email: "ada@example.test",
+  emailVerified: true,
+  createdAt: DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc),
+  updatedAt: DateTime.makeUnsafe(0).pipe(DateTime.toDateUtc)
+}
 
 describe("a Better Auth hook as an Effect", () => {
   it.effect(
@@ -43,5 +98,210 @@ describe("a Better Auth hook as an Effect", () => {
       expect(rejected).toBeInstanceOf(APIError)
       expect(rejected).toMatchObject({ status: "FORBIDDEN", statusCode: 403, message: "New accounts are closed." })
     })
+  )
+})
+
+describe("the per-isolate hook runtime and request boundary", () => {
+  it.effect(
+    "runs hooks on the isolate ManagedRuntime with the boundary Database, Tracer parent, and Logger",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const { spans, tracerLayer } = makeSpanRecorder()
+      const logged = A.empty<readonly [string, unknown]>()
+      const logger = Logger.make(({ logLevel, message }) => {
+        logged.push([logLevel, message])
+      })
+      const adapterA = memoryAdapter(emptyStore())
+      const dbA: DatabaseShape = { provider: "sqlite", runtime: Effect.succeed(adapterA) }
+      const isolateContext = yield* Layer.build(
+        Layer.mergeAll(Layer.succeed(Greeting, { hello: "hi" }), tracerLayer, Logger.layer([logger]))
+      )
+      const runtime = yield* makeHookRuntime(isolateContext)
+      const runner = makeHookRunner(runtime)
+      const answer = yield* Effect.withSpan("HookParent")(
+        Effect.gen(function* () {
+          const requestContext = yield* Effect.context<never>()
+          const boundary = makeHookBoundary({ runtime, database: dbA, requestContext })
+          return yield* withHookBoundaryEffect({
+            boundary,
+            effect: Effect.promise(() =>
+              runner.hook(
+                Effect.gen(function* () {
+                  const greeting = yield* Greeting
+                  const database = yield* Database
+                  const resolved = yield* database.runtime.pipe(Effect.provide(RuntimeContext.phantom), Effect.scoped)
+                  yield* Effect.logInfo("inside hook")
+                  return { hello: greeting.hello, provider: database.provider, resolved }
+                }).pipe(Effect.withSpan("HookChild"))
+              )
+            )
+          })
+        })
+      ).pipe(Effect.provide(tracerLayer))
+      expect(answer.hello).toBe("hi")
+      expect(answer.provider).toBe("sqlite")
+      expect(answer.resolved).toBe(adapterA)
+      expect(logged).toContainEqual(["Info", ["inside hook"]])
+      const childSpan = A.findFirst(spans, (span) => span.name === "HookChild")
+      assertTrue(O.isSome(childSpan))
+      assertTrue(O.isSome(childSpan.value.parent))
+      assertTrue(childSpan.value.parent.value._tag === "Span")
+      expect(childSpan.value.parent.value.name).toBe("HookParent")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "isolates concurrent request databases across async boundaries",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const adapterA = memoryAdapter(emptyStore())
+      const adapterB = memoryAdapter(emptyStore())
+      const dbA: DatabaseShape = { provider: "sqlite", runtime: Effect.succeed(adapterA) }
+      const dbB: DatabaseShape = { provider: "postgres", runtime: Effect.succeed(adapterB) }
+      const runtime = yield* makeHookRuntime(Context.empty())
+      const runner = makeHookRunner(runtime)
+      const startedA = yield* Deferred.make<boolean>()
+      const releaseA = yield* Deferred.make<boolean>()
+      const readDatabase = (database: DatabaseShape, interleave: Effect.Effect<void>) =>
+        Effect.gen(function* () {
+          const requestContext = yield* Effect.context<never>()
+          const boundary = makeHookBoundary({ runtime, database, requestContext })
+          return yield* withHookBoundaryEffect({
+            boundary,
+            effect: Effect.promise(() =>
+              runner.hook(
+                Effect.gen(function* () {
+                  const before = yield* Database
+                  yield* interleave
+                  const after = yield* Database
+                  const resolved = yield* after.runtime.pipe(Effect.provide(RuntimeContext.phantom), Effect.scoped)
+                  return {
+                    beforeProvider: before.provider,
+                    afterProvider: after.provider,
+                    resolved
+                  }
+                })
+              )
+            )
+          })
+        })
+      const interleaveA = Deferred.succeed(startedA, true).pipe(Effect.andThen(Deferred.await(releaseA)), Effect.asVoid)
+      const interleaveB = Deferred.await(startedA).pipe(
+        Effect.andThen(Deferred.succeed(releaseA, true)),
+        Effect.andThen(Effect.yieldNow)
+      )
+      const [first, second] = yield* Effect.all([readDatabase(dbA, interleaveA), readDatabase(dbB, interleaveB)], {
+        concurrency: 2
+      })
+      expect(first.beforeProvider).toBe("sqlite")
+      expect(first.afterProvider).toBe("sqlite")
+      expect(first.resolved).toBe(adapterA)
+      expect(second.beforeProvider).toBe("postgres")
+      expect(second.afterProvider).toBe("postgres")
+      expect(second.resolved).toBe(adapterB)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "runs synchronous callbacks on the isolate runtime with the active Database via hookSync",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const logged = A.empty<readonly [string, unknown]>()
+      const logger = Logger.make(({ logLevel, message }) => {
+        logged.push([logLevel, message])
+      })
+      const adapter = memoryAdapter(emptyStore())
+      const db: DatabaseShape = { provider: "postgres", runtime: Effect.succeed(adapter) }
+      const isolateContext = yield* Layer.build(
+        Layer.merge(Layer.succeed(Greeting, { hello: "sync-hi" }), Logger.layer([logger]))
+      )
+      const runtime = yield* makeHookRuntime(isolateContext)
+      const runner = makeHookRunner(runtime)
+      const boundary = makeHookBoundary({ runtime, database: db, requestContext: Context.empty() })
+      const syncAnswer = withHookBoundary({
+        boundary,
+        run: () =>
+          runner.hookSync(
+            Effect.gen(function* () {
+              const greeting = yield* Greeting
+              const database = yield* Database
+              yield* Effect.logInfo("sync hook")
+              return `${greeting.hello}:${database.provider}`
+            })
+          )
+      })
+      expect(syncAnswer).toBe("sync-hi:postgres")
+      expect(logged).toContainEqual(["Info", ["sync hook"]])
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "tracks background tasks in a child span on the active boundary via hookBackgroundTask",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, HookRejection> {
+      const { spans, tracerLayer } = makeSpanRecorder()
+      const deferred = yield* Deferred.make<boolean>()
+      const defer: AuthBackgroundTasks = (work) => {
+        Effect.runFork(Effect.promise(() => work).pipe(Effect.andThen(Deferred.succeed(deferred, true))))
+      }
+      const isolateContext = yield* Layer.build(tracerLayer)
+      const runtime = yield* makeHookRuntime(isolateContext)
+      const adapter = memoryAdapter({ ...emptyStore(), user: [verifiedAda] })
+      const db: DatabaseShape = { provider: "sqlite", runtime: Effect.succeed(adapter) }
+      const auth = betterAuth({
+        baseURL: "http://localhost",
+        database: adapter,
+        secret: "a-memory-secret-long-enough-for-better-auth",
+        logger: { disabled: true },
+        plugins: [emailOTP({ sendVerificationOTP: () => hook(Effect.void) })],
+        advanced: { backgroundTasks: { handler: hookBackgroundTask(defer) } }
+      })
+      const body = yield* Effect.orDie(
+        UnknownValue.FromJson.encodeEffect({ email: verifiedAda.email, type: "sign-in" })
+      )
+      const response = yield* Effect.withSpan("BackgroundParent")(
+        Effect.gen(function* () {
+          const requestContext = yield* Effect.context<never>()
+          const boundary = makeHookBoundary({ runtime, database: db, requestContext })
+          return yield* withHookBoundaryEffect({
+            boundary,
+            effect: Effect.tryPromise({
+              try: () =>
+                auth.handler(
+                  new Request("http://localhost/api/auth/email-otp/send-verification-otp", {
+                    method: "POST",
+                    headers: { "content-type": "application/json", origin: "http://localhost" },
+                    body
+                  })
+                ),
+              catch: (cause) => HookRejection.make({ cause })
+            })
+          })
+        })
+      ).pipe(Effect.provide(tracerLayer))
+      expect(response.status).toBe(200)
+      expect(yield* Deferred.await(deferred)).toBe(true)
+      const bgSpan = A.findFirst(spans, (span) => span.name === "BetterAuth.backgroundTask")
+      assertTrue(O.isSome(bgSpan))
+      assertTrue(O.isSome(bgSpan.value.parent))
+      assertTrue(bgSpan.value.parent.value._tag === "Span")
+      expect(bgSpan.value.parent.value.name).toBe("BackgroundParent")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "rejects HookRefused as Better Auth's FORBIDDEN inside an active boundary",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const db: DatabaseShape = { provider: "sqlite", runtime: Effect.succeed(memoryAdapter(emptyStore())) }
+      const runtime = yield* makeHookRuntime(Context.empty())
+      const runner = makeHookRunner(runtime)
+      const boundary = makeHookBoundary({ runtime, database: db, requestContext: Context.empty() })
+      const refusal = HookRefused.make({ message: "Denied at boundary." })
+      const { cause: rejected } = yield* withHookBoundaryEffect({
+        boundary,
+        effect: Effect.tryPromise({
+          try: () => runner.hook(refusal.pipe(Effect.fail)),
+          catch: (cause) => HookRejection.make({ cause })
+        })
+      }).pipe(Effect.flip)
+      expect(rejected).toBeInstanceOf(APIError)
+      expect(rejected).toMatchObject({ status: "FORBIDDEN", statusCode: 403, message: "Denied at boundary." })
+    }, Effect.scoped)
   )
 })

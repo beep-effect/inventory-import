@@ -7,7 +7,10 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertDefined, assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Console from "effect/Console"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
@@ -48,6 +51,7 @@ import {
 } from "@beep/better-auth/BetterAuthSession"
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { Credentials } from "@beep/better-auth/ClientSchema"
+import { hook } from "@beep/better-auth/Hooks"
 import { throwInTest } from "@beep/test-throw"
 
 import { $I } from "../src/internal/identity.ts"
@@ -729,6 +733,114 @@ layer(Layer.merge(BetterAuthTest.signedOut, RuntimeContext.phantom))("sessionsOn
       }).pipe(Effect.scoped, Effect.asVoid, Effect.flip)
       expect(memberFailed).toBeInstanceOf(BetterAuthApiError)
       expect(memberFailed.statusCode).toBe(400)
+    })
+  )
+})
+
+class HookGreeting extends Context.Service<HookGreeting, { readonly banner: string }>()($I.id("HookGreeting")) {}
+
+interface HookObservation {
+  readonly banner: O.Option<string>
+  readonly setting: string
+  readonly provider: string
+  readonly resolvedDatabase: unknown
+}
+
+const hookSpans: Array<Tracer.NativeSpan> = []
+const hookObservations: Array<HookObservation> = []
+const graceSignup = { name: "Grace Hopper", email: "grace@example.test", password: "a valid local password" }
+const hookLayer = BetterAuth.layer(
+  BetterAuthSettings.make({
+    production: false,
+    secret: O.some(Redacted.make("a-hook-test-secret-long-enough-1234"))
+  }),
+  () => ({
+    ...authLayerOptions(),
+    databaseHooks: {
+      user: {
+        create: {
+          before: () =>
+            hook(
+              Effect.gen(function* () {
+                const setting = yield* Config.String("HOOK_SETTING").pipe(Effect.orDie)
+                const greeting = yield* Effect.serviceOption(HookGreeting)
+                const database = yield* Database
+                const resolvedDatabase = yield* database.runtime.pipe(
+                  Effect.provide(RuntimeContext.phantom),
+                  Effect.scoped
+                )
+                yield* Effect.logInfo("Better Auth hook observed request")
+                hookObservations.push({
+                  banner: O.map(greeting, ({ banner }) => banner),
+                  setting,
+                  provider: database.provider,
+                  resolvedDatabase
+                })
+              }).pipe(Effect.withSpan("BetterAuth.testHook"))
+            )
+        }
+      }
+    }
+  })
+).pipe(
+  Layer.provide(Memory()),
+  Layer.provideMerge(
+    Layer.mergeAll(
+      recording(hookSpans),
+      structuredLogs,
+      ConfigProvider.layer(ConfigProvider.fromUnknown({ HOOK_SETTING: "from-isolate" })),
+      Layer.succeed(HookGreeting, { banner: "isolate-greeting" }),
+      RuntimeContext.phantom
+    )
+  )
+)
+
+const hookSignupSchema = S.fromJsonString(S.Struct({ name: S.String, email: S.String, password: S.String }))
+
+layer(hookLayer)("hook runtime across BetterAuth.handle and BetterAuth.api", (it) => {
+  it.effect(
+    "provides isolate settings, services, request Database, and request parent spans to hooks",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      BetterAuthError | BetterAuthApiError | S.SchemaError,
+      BetterAuth | RuntimeContext
+    > {
+      const auth = yield* BetterAuth
+      const observedBefore = A.length(hookObservations)
+      const spansBefore = A.length(namedSpans(hookSpans, "BetterAuth.testHook"))
+      const payload = yield* S.encodeEffect(hookSignupSchema)(adaSignup)
+      const response = yield* auth.handle(
+        new Request(`${origin}/api/auth/sign-up/email`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: payload
+        })
+      )
+      expect(response.status).toBe(200)
+      const created = yield* auth.api
+        .signUpEmail({ body: graceSignup })
+        .pipe(Effect.withSpan("outer.apiSignUp"), Effect.scoped)
+      expect(created.user.email).toBe("grace@example.test")
+      const observed = A.drop(hookObservations, observedBefore)
+      expect(observed).toHaveLength(2)
+      for (const entry of observed) {
+        assertSome(entry.banner, "isolate-greeting")
+        expect(entry.setting).toBe("from-isolate")
+        expect(entry.provider).toBe("sqlite")
+        assertDefined(entry.resolvedDatabase)
+      }
+      const recorded = A.drop(namedSpans(hookSpans, "BetterAuth.testHook"), spansBefore)
+      expect(recorded).toHaveLength(2)
+      const firstSpan = A.get(recorded, 0)
+      const secondSpan = A.get(recorded, 1)
+      assertTrue(O.isSome(firstSpan))
+      assertTrue(O.isSome(secondSpan))
+      assertTrue(O.isSome(firstSpan.value.parent))
+      assertTrue(firstSpan.value.parent.value._tag === "Span")
+      expect(firstSpan.value.parent.value.name).toBe("BetterAuth.handle")
+      assertTrue(O.isSome(secondSpan.value.parent))
+      assertTrue(secondSpan.value.parent.value._tag === "Span")
+      expect(secondSpan.value.parent.value.name).toBe("outer.apiSignUp")
     })
   )
 })
