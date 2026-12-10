@@ -6,7 +6,6 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as Layer from "effect/Layer"
@@ -32,7 +31,7 @@ import {
 } from "@beep/workflow/WorkflowErrors"
 import { CustomerRun, WorkflowRunner } from "@beep/workflow/WorkflowRunner"
 
-class ActionDied extends Data.TaggedError("ActionDied") {}
+class ActionDied extends S.TaggedError<ActionDied, { readonly brand: unique symbol }>()("ActionDied", {}) {}
 
 const allow = CatalogName.make("allow")
 const record = CatalogName.make("record")
