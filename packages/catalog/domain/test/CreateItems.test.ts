@@ -530,8 +530,8 @@ it.effect(
       agent: O.none()
     })
     // The retry's 10 s wait is a sleep inside an activity, which `drain` waits out: it drains on its own fiber while
-    // this one moves the clock, each step giving the drain a moment of real time.
-    const moment = TestClock.withLive(Effect.sleep("5 millis"))
+    // this one moves the clock, each step yielding to the drain.
+    const moment = Effect.yieldNow
     yield* memory.control.drain.pipe(Effect.andThen(moment), Effect.forever, Effect.forkScoped)
     // Twenty steps of five seconds: the first piece's wait gives up at its minute, and `stepSchedule` tries the piece
     // again 10 s later. Before the retry schedule, that give-up failed the run and the import was never marked written.

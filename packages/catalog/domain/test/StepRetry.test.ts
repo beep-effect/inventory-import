@@ -12,8 +12,9 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertExitSuccess } from "@effect/vitest/utils"
+import { assertExitFailure, assertExitSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
 import * as Clock from "effect/Clock"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
@@ -46,7 +47,7 @@ describe("stepSchedule", () => {
       yield* TestClock.adjust("400 seconds")
       const exit = yield* Fiber.join(fiber)
       const tries = yield* Ref.get(at)
-      expect(Exit.isFailure(exit)).toBe(true)
+      assertExitFailure(exit, Cause.fail(StorageUnavailable.make({ during: "Read" })))
       expect(tries).toEqual([0, 10_000, 40_000, 130_000, 400_000])
     })
   )
