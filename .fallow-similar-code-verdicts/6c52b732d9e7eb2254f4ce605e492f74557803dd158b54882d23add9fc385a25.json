@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c52b732d9e7eb2254f4ce605e492f74557803dd158b54882d23add9fc385a25",
+  "review_key": "similar-code:review:v1:ce3eb61e73c7c2bbd1dd4de1349029fd6fe526e5972f87990dae4aa2761df044",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "digest in EraseWorker.test hashes bytes it is given; hashOf in agent-record-ingest erase.ts reads an R2 object body first and turns both steps' failures into the module's typed failure."
+}

@@ -546,9 +546,11 @@ export const joinedFindings = (
 }
 
 /**
- * The verdicts that belong to one discovery: each naming one of its candidates by id or by review key. fallow's review
- * refuses a verdict for a candidate the discovery does not list, and a discovery of a pull request, or of one shard,
- * lists only part of what the committed file reviews.
+ * The verdicts that belong to one discovery: for each of its candidates, the verdict that names its id, or, when none
+ * does, the first that names its review key (the code is unchanged and fallow matches by the key). fallow's review
+ * refuses a verdict for a candidate the discovery does not list, two verdicts that resolve to one candidate, and a
+ * review key given twice for candidates it does not list, so a verdict that only shares a key with a candidate that
+ * has its own is left out. A discovery of a pull request, or of one slice, lists only part of what the folder reviews.
  *
  * @category combinators
  */
@@ -556,14 +558,19 @@ export const verdictsOf = (input: {
   readonly verdicts: SimilarCodeVerdicts
   readonly discovery: SimilarCodeDiscovery
 }): SimilarCodeVerdicts => {
-  const ids = A.map(input.discovery.candidates, (candidate) => candidate.candidate_id)
-  const keys = A.map(input.discovery.candidates, (candidate) => candidate.review_key)
+  const all = input.verdicts.verdicts
+  const chosen = A.flatMap(input.discovery.candidates, (candidate) =>
+    O.match(
+      O.orElse(
+        A.findFirst(all, (verdict) => verdict.candidate_id === candidate.candidate_id),
+        () => A.findFirst(all, (verdict) => verdict.review_key === candidate.review_key)
+      ),
+      { onNone: () => [], onSome: (verdict) => [verdict] }
+    )
+  )
   return SimilarCodeVerdicts.make({
     schema_version: input.verdicts.schema_version,
-    verdicts: A.filter(
-      input.verdicts.verdicts,
-      (verdict) => A.contains(ids, verdict.candidate_id) || A.contains(keys, verdict.review_key)
-    )
+    verdicts: A.dedupeWith(chosen, (one, other) => one.candidate_id === other.candidate_id)
   })
 }
 

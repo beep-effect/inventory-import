@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ead3181467ae3e530ec8a620e66789de69a49c96b135d4fc6cee16e31ba358c1",
+  "review_key": "similar-code:review:v1:f366fd44101bc64ced60decfe02d93436ed5404fd8b7b6855fcb5bfc60587355",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog-domain memoryState line makes an Activity from any input for the in-memory store; AccessD1.slow.test audit makes a fixed test Activity (Dana, Prairie, fixed date) for one id."
+}

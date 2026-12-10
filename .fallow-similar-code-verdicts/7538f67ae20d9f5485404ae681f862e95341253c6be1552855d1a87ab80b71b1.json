@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7538f67ae20d9f5485404ae681f862e95341253c6be1552855d1a87ab80b71b1",
+  "review_key": "similar-code:review:v1:ad62902c74b180a34e3da2e16a9786118566307d0248a66e3a26cebe57782c20",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PermissionResource lists one resource's actions; PermissionList lists every resource. Row and container."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0cffbbf4306e4e9b150d667528d8c0cfe7e42485c17859ed833ef7a4153953dd",
+  "review_key": "similar-code:review:v1:6451828c364be425937d18fa67087e14d3ce71c73af5dbc4da20291b0e216607",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode memberRoot gives the module and member at the root of a call chain, recursing through chainRoot. loopLawsCode memberNames gives the owner and name of one non-computed member. Chain root against one member."
+}

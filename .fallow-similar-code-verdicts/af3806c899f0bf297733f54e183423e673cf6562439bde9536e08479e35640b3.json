@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af3806c899f0bf297733f54e183423e673cf6562439bde9536e08479e35640b3",
+  "review_key": "similar-code:review:v1:896932b19ca62e2833aa65753f17c5f25290be2860c32780fb4e8adbafe1a0db",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ontologyTermsCode declared extracts names, nodes and const flags from each declarator; shapesCode ownDeclaration only unwraps an export to return the inner declaration node."
+}

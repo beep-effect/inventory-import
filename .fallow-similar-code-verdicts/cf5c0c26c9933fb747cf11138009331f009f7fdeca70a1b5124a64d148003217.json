@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf5c0c26c9933fb747cf11138009331f009f7fdeca70a1b5124a64d148003217",
+  "review_key": "similar-code:review:v1:be9a1953f0f239ad9ac9d7e67dd006d70ab448f3753482a82a7a867e59026542",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxValue (combobox.tsx) renders <ComboboxValuePart>; SelectValue (select.tsx) renders <SelectValuePart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

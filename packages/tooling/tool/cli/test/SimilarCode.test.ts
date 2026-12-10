@@ -191,7 +191,7 @@ describe("ci similar-code", () => {
     assertTrue(SimilarCodeFinding.guards.Open(open[1]))
   })
 
-  it("keeps only the verdicts that name a candidate of the discovery, by id or by review key", () => {
+  it("keeps, for each candidate of the discovery, the verdict on its id, else the first on its review key", () => {
     const listed = discovery({
       status: "complete",
       phases: [],
@@ -213,6 +213,7 @@ describe("ci similar-code", () => {
     const verdicts = S.decodeResult(SimilarCodeVerdicts)({
       schema_version: "1",
       verdicts: [
+        verdict({ id: "sc_stale", key: "scr_1" }),
         verdict({ id: "sc_1", key: "scr_1" }),
         verdict({ id: "sc_moved", key: "scr_2" }),
         verdict({ id: "sc_gone", key: "scr_gone" })

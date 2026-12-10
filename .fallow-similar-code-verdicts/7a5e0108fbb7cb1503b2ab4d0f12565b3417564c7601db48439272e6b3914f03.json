@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a5e0108fbb7cb1503b2ab4d0f12565b3417564c7601db48439272e6b3914f03",
+  "review_key": "similar-code:review:v1:ab5ac9bdc27f1aa1ca1777a4dfeb8b688c91742089bb2e5e8ffd8cfe2f54ec4a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AttachmentGroup (attachment.tsx) renders `attachment-group` as <div> with \"flex min-w-0 scroll-fade-x snap-x\"; AttachmentContent (attachment.tsx) renders `attachment-content` as <div> with \"max-w-full min-w-0 flex-1 leading-tight\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

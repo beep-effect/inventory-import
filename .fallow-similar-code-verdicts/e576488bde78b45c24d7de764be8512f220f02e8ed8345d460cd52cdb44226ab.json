@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e576488bde78b45c24d7de764be8512f220f02e8ed8345d460cd52cdb44226ab",
+  "review_key": "similar-code:review:v1:b110487c4d7b8f0e60f0ea5cc1919a24de5f34fdbe15771b23aabe791ead02ca",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourTitle and TourArrow are two parts of tour.tsx: TourTitle renders <PopoverTitlePart> with \"text-base leading-snug font-semibold tracking-tight\"; TourArrow renders <PopoverArrowPart> with \"size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

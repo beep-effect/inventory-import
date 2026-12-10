@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7decd45b75184dcffa51fec26f2ec0712ab2c7f26c661185434bd1f63685f03",
+  "review_key": "similar-code:review:v1:f560225ea20e0ef99c342e8c75dd39a6882f76dcdde73d16d5497097c6a73c0a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isWordsRead reads all non-test UI sources under src/, while componentNamesRead requires a named component file and uses sourceRootOf (the app folder for apps); different file sets."
+}
