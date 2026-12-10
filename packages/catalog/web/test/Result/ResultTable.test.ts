@@ -39,7 +39,8 @@ import { NotSet } from "@inventory/ui/NotSet.component"
 import type { Tone } from "@inventory/ui/StatusPill.component"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
 
-vi.mock("sonner", () => ({ toast: {} }))
+vi.mock("@inventory/ui/components/toast", () => ({ toast: {}, Toaster: () => null }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: {} }))
 
 vi.hoisted(() => {
   vi.stubGlobal("document", { cookie: "" })
