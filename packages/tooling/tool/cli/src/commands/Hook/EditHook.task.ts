@@ -451,10 +451,23 @@ export const sayAnswer = Effect.fn("EditHook.sayAnswer")(function* (
       IdiomHookOutput.make({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: hint } })
     )
   )
-  if (O.isNone(line)) return
+  yield* sayOnStandardOutput({ line, what: "The idioms hint" })
+})
+
+/**
+ * Prints one line on standard output, when there is one; a line that cannot be printed is logged and the hook goes
+ * on, since a hook never stops an edit.
+ *
+ * @category programs
+ */
+export const sayOnStandardOutput = Effect.fn("EditHook.sayOnStandardOutput")(function* (said: {
+  readonly line: O.Option<string>
+  readonly what: string
+}): Effect.fn.Return<void, never, Stdio.Stdio> {
+  if (O.isNone(said.line)) return
   const stdio = yield* Stdio.Stdio
-  yield* Stream.run(Stream.make(`${line.value}\n`), stdio.stdout()).pipe(
-    Effect.catchCause((cause) => Effect.logDebug("The idioms hint could not be printed", cause))
+  yield* Stream.run(Stream.make(`${said.line.value}\n`), stdio.stdout()).pipe(
+    Effect.catchCause((cause) => Effect.logDebug(`${said.what} could not be printed`, cause))
   )
 })
 

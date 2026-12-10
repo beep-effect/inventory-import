@@ -43,8 +43,7 @@ import type * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import * as Stdio from "effect/Stdio"
-import * as Stream from "effect/Stream"
+import type * as Stdio from "effect/Stdio"
 import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -68,7 +67,8 @@ import {
   fromHere,
   idiomHints,
   lawHooksAnswerOn,
-  sayAnswer
+  sayAnswer,
+  sayOnStandardOutput
 } from "./EditHook.task.ts"
 import type { EditOutcome, FixStageEnd } from "./EditOnce.schema.ts"
 import { EditDone, EditEnding, EditRecord, EditTimes, LawFixed, editNotice, lawCountsOf } from "./EditOnce.schema.ts"
@@ -550,11 +550,7 @@ const replyToCursor = Effect.fn("EditOnce.replyToCursor")(function* (
   answers: ReadonlyArray<O.Option<LawHookAnswer>>
 ): Effect.fn.Return<void, never, Stdio.Stdio> {
   const line = cursorReplyOf(A.filterMap(A.getSomes(answers), Filter.fromPredicateOption(answerWords)))
-  if (O.isNone(line)) return
-  const stdio = yield* Stdio.Stdio
-  yield* Stream.run(Stream.make(`${line.value}\n`), stdio.stdout()).pipe(
-    Effect.catchCause((cause) => Effect.logDebug("The reply to Cursor could not be printed", cause))
-  )
+  yield* sayOnStandardOutput({ line, what: "The reply to Cursor" })
 })
 
 /**
