@@ -19,7 +19,7 @@ Status is `todo`, `doing`, `done` or `dropped`.
 | 2 | `checkDefinition` and `step`, pure, with property tests over generated definitions and event sequences, and the version rule of objective 4 in the snapshot | The tests of the SPEC's second, third and fifth acceptance lines; the two broken variants seen to fail | 1 | done |
 | 3 | The contracts `WorkflowCatalog`, `WorkflowDefinitions` and `WorkflowRunner` with in-memory adapters and a test catalogue; the first vertical slice as a story test | The SPEC's fourth acceptance line | 2 | done |
 | 4 | The runner as an Effect workflow on the engine, each catalogue action an activity, on the engine's test layer | The SPEC's sixth acceptance line | 0, 3 | done |
-| 5 | Retry schedules on the platform's sagas; the threshold lowered in the vendored build or proposed upstream, as step 0's reading allows | The history file of the SPEC's seventh acceptance line; the sagas' tests | 0; `goals/alchemy-off-the-pin` for any patch to the vendored build | doing |
+| 5 | Retry schedules on the platform's sagas; the threshold lowered in the vendored build or proposed upstream, as step 0's reading allows | The history file of the SPEC's seventh acceptance line; the sagas' tests | 0; `goals/alchemy-off-the-pin` for any patch to the vendored build | done |
 | 6 | Close: SPEC `status: done`, Acceptance checked, the closing note below, in a Markdown-only pull request | `bun run beep goals done workflow-table` prints complete | 1 to 5 | todo |
 
 ## What the design left unchecked
