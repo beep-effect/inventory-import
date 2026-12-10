@@ -23,6 +23,7 @@ import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
 import { rendered } from "../support/render.ts"
 
 vi.hoisted(() => {
+  vi.stubGlobal("HTMLElement", class {})
   vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal(
     "window",
