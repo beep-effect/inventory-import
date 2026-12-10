@@ -7,6 +7,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { CanonicalForm } from "@beep/rdf/Canonical"
 import { CanonicalWorkBound, CanonicalizationLimitExceeded, canonicalize } from "@beep/rdf/Canonical"
 import { makeDataset } from "@beep/rdf/Rdf"
 
@@ -21,10 +22,12 @@ const fixtures: Readonly<Record<string, string>> = import.meta.glob<string>("./f
 const fixture = (name: string): O.Option<string> => R.get(fixtures, `./fixtures/rdfc10/${name}`)
 
 const testIds = R.keys(fixtures).pipe(
-  A.filterMap((path) => {
-    const match = /test(\d{3})-in\.nq$/u.exec(path)
-    return match?.[1] === undefined ? Result.failVoid : Result.succeed(match[1])
-  }),
+  A.filterMap((path) =>
+    O.fromNullishOr(/test(\d{3})-in\.nq$/u.exec(path)).pipe(
+      O.flatMap((match) => O.fromUndefinedOr(match[1])),
+      Result.fromOption(() => undefined)
+    )
+  ),
   A.sort(Str.Order)
 )
 
@@ -38,8 +41,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("RDFC-1.0 W3C fixture
     })
   )
 
-  it.effect("relates blank nodes through a blank graph name", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "relates blank nodes through a blank graph name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CanonicalizationLimitExceeded, Digest.Digest> {
       const form = yield* canonicalizeText(
         A.join(
           [
@@ -62,8 +66,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("RDFC-1.0 W3C fixture
     })
   )
 
-  it.effect("labels K4 in order, permuting three related nodes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "labels K4 in order, permuting three related nodes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CanonicalizationLimitExceeded, Digest.Digest> {
       const labels = ["x0", "x1", "x2", "x3"]
       const edges = A.flatMap(labels, (from) =>
         A.map(
@@ -82,8 +87,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("RDFC-1.0 W3C fixture
     })
   )
 
-  it.effect("sorts lines in code point order, not UTF-16 order", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "sorts lines in code point order, not UTF-16 order",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CanonicalizationLimitExceeded, Digest.Digest> {
       const form = yield* canonicalizeText(
         A.join(
           [
@@ -103,15 +109,17 @@ it.layer(Digest.layerWebCrypto, { timeout: "60 seconds" })("RDFC-1.0 W3C fixture
     const input = O.getOrThrow(fixture(`test${id}-in.nq`))
     O.match(fixture(`test${id}-rdfc10.nq`), {
       onSome: (expected) =>
-        it.effect(`test${id} canonicalizes to the expected N-Quads`, () =>
-          Effect.gen(function* () {
+        it.effect(
+          `test${id} canonicalizes to the expected N-Quads`,
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, CanonicalizationLimitExceeded, Digest.Digest> {
             const form = yield* canonicalizeText(input)
             expect(form.nquads).toBe(expected)
           })
         ),
       onNone: () =>
-        it.effect(`test${id} is refused at the work bound`, () =>
-          Effect.gen(function* () {
+        it.effect(
+          `test${id} is refused at the work bound`,
+          Effect.fnUntraced(function* (): Effect.fn.Return<void, CanonicalForm, Digest.Digest> {
             const refusal = yield* Effect.flip(canonicalizeText(input))
             expect(refusal).toStrictEqual(
               CanonicalizationLimitExceeded.make({ limit: CanonicalWorkBound, reached: CanonicalWorkBound + 1 })

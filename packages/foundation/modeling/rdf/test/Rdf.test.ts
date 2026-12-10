@@ -162,8 +162,9 @@ const encodePrefixMap = S.encodeEffect(PrefixMap)
 const LiteralFromJson = S.fromJsonString(Literal)
 
 describe("@beep/rdf URI schemas and helpers", () => {
-  it.effect("publishes a canonical arbitrary for URI values", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "publishes a canonical arbitrary for URI values",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const sampleEffect2 = yield* Arbitrary.sampleEffect(Arbitrary.schema(URI), { count: 20, seed: 0x5eed })
       pipe(A.every(sampleEffect2, S.is(URI)), assertTrue)
     })
@@ -219,8 +220,9 @@ describe("@beep/rdf RDF term and dataset models", () => {
   const label = Literal.langTagged("Alice", "EN")
   const typed = makeLiteral("Alice")
 
-  it.effect("decodes scalar RDF helpers and rejects malformed labels", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes scalar RDF helpers and rejects malformed labels",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       expect(Result.getOrThrow(S.decodeResult(PrefixLabel)("schema"))).toBe("schema")
       expect(Result.getOrThrow(S.decodeResult(PrefixLabel)(""))).toBe("")
       expect(Result.getOrThrow(S.decodeResult(LanguageTag)("en-US"))).toBe("en-us")
@@ -233,16 +235,17 @@ describe("@beep/rdf RDF term and dataset models", () => {
       expect(() => makeBlankNode("")).toThrow("Blank node labels must not be empty")
       const emptyBlank = yield* Effect.exit(decodeBlankNode({ termType: "BlankNode", value: "" }))
       assertExitFailure(mapFailureTags(emptyBlank), Cause.fail("SchemaError"))
-      if (Exit.isFailure(emptyBlank)) {
-        expect(Cause.pretty(emptyBlank.cause)).toContain("Blank node labels must not be empty")
-      }
+      Exit.match(emptyBlank, {
+        onSuccess: () => expect.unreachable(),
+        onFailure: (cause) => expect(Cause.pretty(cause)).toContain("Blank node labels must not be empty")
+      })
       const whitespaceBlank = yield* Effect.exit(decodeBlankNode({ termType: "BlankNode", value: " b0" }))
       assertExitFailure(mapFailureTags(whitespaceBlank), Cause.fail("SchemaError"))
-      if (Exit.isFailure(whitespaceBlank)) {
-        expect(Cause.pretty(whitespaceBlank.cause)).toContain(
-          "Blank node labels must not contain leading or trailing whitespace"
-        )
-      }
+      Exit.match(whitespaceBlank, {
+        onSuccess: () => expect.unreachable(),
+        onFailure: (cause) =>
+          expect(Cause.pretty(cause)).toContain("Blank node labels must not contain leading or trailing whitespace")
+      })
     })
   )
 
@@ -326,8 +329,9 @@ describe("@beep/rdf RDF term and dataset models", () => {
     )
   })
 
-  it.effect("decodes namespace bindings and prefix maps", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes namespace bindings and prefix maps",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const prefixMap = {
         "": "https://default.example/",
         ex: "https://example.com/",
@@ -363,8 +367,9 @@ describe("@beep/rdf RDF term and dataset models", () => {
 })
 
 describe("@beep/rdf JSON-LD models", () => {
-  it.effect("decodes keyword, context, identifier, value, document, and frame shapes", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes keyword, context, identifier, value, document, and frame shapes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const rawContext = {
         "@base": "https://example.com/",
         "@vocab": "https://schema.org/",
@@ -446,8 +451,9 @@ describe("@beep/rdf semantic metadata", () => {
     expect(metadata.canonicalName).toBe("ExampleIdentifier")
   })
 
-  it.effect("rejects unknown semantic schema metadata kinds", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects unknown semantic schema metadata kinds",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const invalid = yield* Effect.exit(
         decodeSemanticSchemaMetadata({
           ...semanticMetadataInput,
@@ -455,9 +461,10 @@ describe("@beep/rdf semantic metadata", () => {
         })
       )
       assertExitFailure(mapFailureTags(invalid), Cause.fail("SchemaError"))
-      if (Exit.isFailure(invalid)) {
-        expect(Cause.pretty(invalid.cause)).toContain("SemanticSchemaMetadataKind")
-      }
+      Exit.match(invalid, {
+        onSuccess: () => expect.unreachable(),
+        onFailure: (cause) => expect(Cause.pretty(cause)).toContain("SemanticSchemaMetadataKind")
+      })
     })
   )
 
@@ -470,11 +477,17 @@ describe("@beep/rdf semantic metadata", () => {
     const wrapped = S.Array(curried)
 
     assertSome(
-      O.map(getSemanticSchemaMetadata(direct), (m) => m.canonicalName),
+      direct.pipe(
+        getSemanticSchemaMetadata,
+        O.map((m) => m.canonicalName)
+      ),
       "ExampleIdentifier"
     )
     assertSome(
-      O.map(getSemanticSchemaMetadata(wrapped), (m) => m.canonicalName),
+      wrapped.pipe(
+        getSemanticSchemaMetadata,
+        O.map((m) => m.canonicalName)
+      ),
       "NestedIdentifier"
     )
     pipe(S.String, S.Array, getSemanticSchemaMetadata, assertNone)
@@ -484,21 +497,21 @@ describe("@beep/rdf semantic metadata", () => {
   it.effect.prop(
     "round-trips decode/encode for metadata derived from the source schema",
     [Arbitrary.schema(SemanticSchemaMetadata)],
-    ([metadata]) =>
-      Effect.gen(function* () {
-        const encodedSemanticSchemaMetadata = yield* encodeSemanticSchemaMetadata(metadata)
-        const decodedSemanticSchemaMetadata = yield* decodeSemanticSchemaMetadata(encodedSemanticSchemaMetadata)
-        expect(decodedSemanticSchemaMetadata).toEqual(metadata)
+    Effect.fnUntraced(function* ([metadata]): Effect.fn.Return<boolean, S.SchemaError> {
+      const encodedSemanticSchemaMetadata = yield* encodeSemanticSchemaMetadata(metadata)
+      const decodedSemanticSchemaMetadata = yield* decodeSemanticSchemaMetadata(encodedSemanticSchemaMetadata)
+      expect(decodedSemanticSchemaMetadata).toEqual(metadata)
 
-        return true
-      }),
+      return true
+    }),
     { arbitrary: fcRuns(50) }
   )
 })
 
 describe("@beep/rdf crispening parity", () => {
-  it.effect("keeps constructor-defaulted encoded shapes byte-identical", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps constructor-defaulted encoded shapes byte-identical",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const literal = makeLiteral("Alice")
       const specification = SemanticSchemaSpecification.make({
         name: "RDF 1.1 Concepts",
@@ -531,122 +544,113 @@ describe("@beep/rdf crispening parity", () => {
     it.effect.prop(
       "LanguageTag",
       [Arbitrary.schema(LanguageTag)],
-      ([input]) =>
-        Effect.gen(function* () {
-          const firstEncoded = yield* LanguageTagEncodeEffect(input)
-          const decoded = yield* LanguageTagDecodeEffect(firstEncoded)
-          const encoded = yield* LanguageTagEncodeEffect(decoded)
-          const decodedAgain = yield* LanguageTagDecodeEffect(encoded)
-          pipe(Eq.equals(decodedAgain, decoded), assertTrue)
+      Effect.fnUntraced(function* ([input]): Effect.fn.Return<boolean, S.SchemaError> {
+        const firstEncoded = yield* LanguageTagEncodeEffect(input)
+        const decoded = yield* LanguageTagDecodeEffect(firstEncoded)
+        const encoded = yield* LanguageTagEncodeEffect(decoded)
+        const decodedAgain = yield* LanguageTagDecodeEffect(encoded)
+        pipe(Eq.equals(decodedAgain, decoded), assertTrue)
 
-          return true
-        }),
+        return true
+      }),
       { arbitrary: fcRuns(25) }
     )
     it.effect.prop(
       "PrefixMap",
       [Arbitrary.schema(PrefixMap)],
-      ([value]) =>
-        Effect.gen(function* () {
-          const encoded = yield* encodePrefixMap(value)
-          const decoded = yield* PrefixMapDecodeEffect(encoded)
-          pipe(Eq.equals(decoded, value), assertTrue)
+      Effect.fnUntraced(function* ([value]): Effect.fn.Return<boolean, S.SchemaError> {
+        const encoded = yield* encodePrefixMap(value)
+        const decoded = yield* PrefixMapDecodeEffect(encoded)
+        pipe(Eq.equals(decoded, value), assertTrue)
 
-          return true
-        }),
+        return true
+      }),
       { arbitrary: fcRuns(25) }
     )
     it.effect.prop(
       "Literal",
       [Arbitrary.schema(Literal)],
-      ([input]) =>
-        Effect.gen(function* () {
-          const firstEncoded = yield* encodeLiteral(input)
-          const decoded = yield* LiteralDecodeEffect(firstEncoded)
-          const encoded = yield* encodeLiteral(decoded)
-          const decodedAgain = yield* LiteralDecodeEffect(encoded)
-          pipe(Eq.equals(decodedAgain, decoded), assertTrue)
+      Effect.fnUntraced(function* ([input]): Effect.fn.Return<boolean, S.SchemaError> {
+        const firstEncoded = yield* encodeLiteral(input)
+        const decoded = yield* LiteralDecodeEffect(firstEncoded)
+        const encoded = yield* encodeLiteral(decoded)
+        const decodedAgain = yield* LiteralDecodeEffect(encoded)
+        pipe(Eq.equals(decodedAgain, decoded), assertTrue)
 
-          return true
-        }),
+        return true
+      }),
       { arbitrary: fcRuns(25) }
     )
     it.effect.prop(
       "Term",
       [Arbitrary.schema(Term)],
-      ([value]) =>
-        Effect.gen(function* () {
-          const encoded = yield* TermEncodeEffect(value)
-          const decoded = yield* TermDecodeEffect(encoded)
-          pipe(Eq.equals(decoded, value), assertTrue)
+      Effect.fnUntraced(function* ([value]): Effect.fn.Return<boolean, S.SchemaError> {
+        const encoded = yield* TermEncodeEffect(value)
+        const decoded = yield* TermDecodeEffect(encoded)
+        pipe(Eq.equals(decoded, value), assertTrue)
 
-          return true
-        }),
+        return true
+      }),
       { arbitrary: fcRuns(25) }
     )
     it.effect.prop(
       "Subject",
       [Arbitrary.schema(Subject)],
-      ([value]) =>
-        Effect.gen(function* () {
-          const encoded = yield* SubjectEncodeEffect(value)
-          const decoded = yield* SubjectDecodeEffect(encoded)
-          pipe(Eq.equals(decoded, value), assertTrue)
+      Effect.fnUntraced(function* ([value]): Effect.fn.Return<boolean, S.SchemaError> {
+        const encoded = yield* SubjectEncodeEffect(value)
+        const decoded = yield* SubjectDecodeEffect(encoded)
+        pipe(Eq.equals(decoded, value), assertTrue)
 
-          return true
-        }),
+        return true
+      }),
       { arbitrary: fcRuns(25) }
     )
     it.effect.prop(
       "ObjectTerm",
       [Arbitrary.schema(ObjectTerm)],
-      ([value]) =>
-        Effect.gen(function* () {
-          const encoded = yield* ObjectTermEncodeEffect(value)
-          const decoded = yield* ObjectTermDecodeEffect(encoded)
-          pipe(Eq.equals(decoded, value), assertTrue)
+      Effect.fnUntraced(function* ([value]): Effect.fn.Return<boolean, S.SchemaError> {
+        const encoded = yield* ObjectTermEncodeEffect(value)
+        const decoded = yield* ObjectTermDecodeEffect(encoded)
+        pipe(Eq.equals(decoded, value), assertTrue)
 
-          return true
-        }),
+        return true
+      }),
       { arbitrary: fcRuns(25) }
     )
     it.effect.prop(
       "GraphTerm",
       [Arbitrary.schema(GraphTerm)],
-      ([value]) =>
-        Effect.gen(function* () {
-          const encoded = yield* GraphTermEncodeEffect(value)
-          const decoded = yield* GraphTermDecodeEffect(encoded)
-          pipe(Eq.equals(decoded, value), assertTrue)
+      Effect.fnUntraced(function* ([value]): Effect.fn.Return<boolean, S.SchemaError> {
+        const encoded = yield* GraphTermEncodeEffect(value)
+        const decoded = yield* GraphTermDecodeEffect(encoded)
+        pipe(Eq.equals(decoded, value), assertTrue)
 
-          return true
-        }),
+        return true
+      }),
       { arbitrary: fcRuns(25) }
     )
     it.effect.prop(
       "JsonLdDocument",
       [Arbitrary.schema(JsonLdDocument)],
-      ([value]) =>
-        Effect.gen(function* () {
-          const encoded = yield* encodeJsonLdDocument(value)
-          const decoded = yield* JsonLdDocumentDecodeEffect(encoded)
-          pipe(Eq.equals(decoded, value), assertTrue)
+      Effect.fnUntraced(function* ([value]): Effect.fn.Return<boolean, S.SchemaError> {
+        const encoded = yield* encodeJsonLdDocument(value)
+        const decoded = yield* JsonLdDocumentDecodeEffect(encoded)
+        pipe(Eq.equals(decoded, value), assertTrue)
 
-          return true
-        }),
+        return true
+      }),
       { arbitrary: fcRuns(25) }
     )
     it.effect.prop(
       "SemanticSchemaMetadata",
       [Arbitrary.schema(SemanticSchemaMetadata)],
-      ([value]) =>
-        Effect.gen(function* () {
-          const encoded = yield* encodeSemanticSchemaMetadata(value)
-          const decoded = yield* SemanticSchemaMetadataDecodeEffect(encoded)
-          pipe(Eq.equals(decoded, value), assertTrue)
+      Effect.fnUntraced(function* ([value]): Effect.fn.Return<boolean, S.SchemaError> {
+        const encoded = yield* encodeSemanticSchemaMetadata(value)
+        const decoded = yield* SemanticSchemaMetadataDecodeEffect(encoded)
+        pipe(Eq.equals(decoded, value), assertTrue)
 
-          return true
-        }),
+        return true
+      }),
       { arbitrary: fcRuns(25) }
     )
   })

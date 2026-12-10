@@ -11,10 +11,13 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Digest from "effect/crypto/Digest"
 
+import type { CanonicalizationLimitExceeded } from "@beep/rdf/Canonical"
 import type { ProvRecord } from "@beep/rdf/Prov"
 import { Activity, Agent, Entity, ObjectRef, ProvBundle, SoftwareAgent } from "@beep/rdf/Prov"
+import type { ProvRdfCodecError } from "@beep/rdf/ProvRdf"
 import { datasetToProvBundle, provBundleToDataset } from "@beep/rdf/ProvRdf"
 import type { Dataset } from "@beep/rdf/Rdf"
+import type { SourceTextEntityError } from "@beep/rdf/SourceTextEntity"
 import { fromDataset, toDataset } from "@beep/rdf/SourceTextEntity"
 import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 
@@ -34,7 +37,14 @@ const poolIndex = Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum
 const links = Arbitrary.map(
   Arbitrary.array(poolIndex, { maxLength: 3 }),
   flow(
-    A.map((index) => ObjectRef.make(O.getOrElse(A.get(refPool, index), () => "ref:a"))),
+    A.map((index) =>
+      A.get(refPool, index).pipe(
+        O.match({
+          onNone: () => ObjectRef.make("ref:a"),
+          onSome: ObjectRef.make
+        })
+      )
+    ),
     A.match({ onEmpty: O.none, onNonEmpty: O.some })
   )
 )
@@ -42,9 +52,9 @@ const links = Arbitrary.map(
 const optional = <T>(item: Arbitrary.Arbitrary<T>): Arbitrary.Arbitrary<O.Option<T>> =>
   Arbitrary.map(Arbitrary.array(item, { maxLength: 1 }), A.head)
 
-const instant = Arbitrary.map(
-  Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: 4_102_444_800_000 }))),
-  (millis) => DateTime.makeUnsafe(millis)
+const instant = S.Int.check(S.isBetween({ minimum: 0, maximum: 4_102_444_800_000 })).pipe(
+  Arbitrary.schema,
+  Arbitrary.map((millis) => DateTime.makeUnsafe(millis))
 )
 
 const scalar = Arbitrary.schema(S.Union([S.String, S.Int, S.Boolean]))
@@ -121,36 +131,44 @@ const sourceTextLens = {
   get: toDataset,
   put: fromDataset,
   omitted: (source: SourceTextIdentity) => source.scopeRef,
-  quotient: Eq.equals
+  quotient: (pair: { readonly left: SourceTextIdentity; readonly right: SourceTextIdentity }) =>
+    Eq.equals(pair.left, pair.right)
 }
 
 const provBundleLens = {
   get: (source: ProvBundle) => Effect.fromResult(provBundleToDataset(source)),
   put: () => (view: Dataset) => Effect.fromResult(datasetToProvBundle(view)),
   omitted: () => undefined,
-  quotient: (left: ProvBundle, right: ProvBundle) => Eq.equals(recordSet(left), recordSet(right))
+  quotient: (pair: { readonly left: ProvBundle; readonly right: ProvBundle }) =>
+    Eq.equals(recordSet(pair.left), recordSet(pair.right))
 }
 
 it.layer(Digest.layerWebCrypto, { timeout: "120 seconds" })(L62, (it) => {
   it.effect.prop(
     `${L62}: SourceTextEntity`,
     [identity, identity],
-    ([source, other]) =>
-      Effect.gen(function* () {
-        const { accepted } = yield* checkPartialLens({ lens: sourceTextLens, source, other })
-        expect(accepted).toBeGreaterThanOrEqual(1)
-      }),
+    Effect.fnUntraced(function* ([source, other]): Effect.fn.Return<
+      void,
+      SourceTextEntityError | S.SchemaError | CanonicalizationLimitExceeded,
+      Digest.Digest
+    > {
+      const { accepted } = yield* checkPartialLens({ lens: sourceTextLens, source, other })
+      expect(accepted).toBeGreaterThanOrEqual(1)
+    }),
     runs
   )
 
   it.effect.prop(
     `${L62}: ProvBundle and Dataset`,
     [bundle, bundle],
-    ([source, other]) =>
-      Effect.gen(function* () {
-        const { accepted } = yield* checkPartialLens({ lens: provBundleLens, source, other })
-        expect(accepted).toBeGreaterThanOrEqual(1)
-      }),
+    Effect.fnUntraced(function* ([source, other]): Effect.fn.Return<
+      void,
+      ProvRdfCodecError | CanonicalizationLimitExceeded,
+      Digest.Digest
+    > {
+      const { accepted } = yield* checkPartialLens({ lens: provBundleLens, source, other })
+      expect(accepted).toBeGreaterThanOrEqual(1)
+    }),
     runs
   )
 })

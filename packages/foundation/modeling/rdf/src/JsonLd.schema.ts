@@ -13,29 +13,24 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { makeSemanticSchemaMetadata } from "./SemanticSchemaMetadata.ts"
 import { $I } from "./internal/identity.ts"
 
-const $JsonLd = $I.create("jsonld")
-
 const JsonLdScalar = S.Union([S.String, S.Finite, S.Boolean]).pipe(
-  $JsonLd.annotate("JsonLdScalar", {
+  $I.annotate("JsonLdScalar", {
     description: "Scalar JSON-LD literal value input used by bounded document helpers."
   })
 )
 
 const jsonLdBlankNodeIdentifierChecks = S.makeFilterGroup(
   [
-    S.isPattern(
-      /^_:\S+$/,
-      $JsonLd.annotate("JsonLdBlankNodeIdentifierPatternCheck", {
-        title: "JSON-LD Blank Node Identifier Pattern",
-        description: "A JSON-LD blank-node identifier beginning with `_:` and containing no whitespace.",
-        message: "Blank-node identifiers must begin with `_:`, and must not contain whitespace"
-      })
-    )
+    S.isPattern(/^_:\S+$/, {
+      title: "JSON-LD Blank Node Identifier Pattern",
+      description: "A JSON-LD blank-node identifier beginning with `_:` and containing no whitespace.",
+      message: "Blank-node identifiers must begin with `_:`, and must not contain whitespace"
+    })
   ],
-  $JsonLd.annotate("JsonLdBlankNodeIdentifierChecks", {
+  {
     title: "JSON-LD Blank Node Identifier",
     description: "Checks for bounded JSON-LD blank-node identifiers."
-  })
+  }
 )
 
 /**
@@ -53,25 +48,18 @@ const jsonLdBlankNodeIdentifierChecks = S.makeFilterGroup(
  *
  * @category models
  */
+// literal-case: JSON-LD 1.1 keywords kept as published
 export const JsonLdKeyword = LiteralKit([
-  // literal-case: JSON-LD 1.1 keyword
   "@base",
-  // literal-case: JSON-LD 1.1 keyword
   "@context",
-  // literal-case: JSON-LD 1.1 keyword
   "@graph",
-  // literal-case: JSON-LD 1.1 keyword
   "@id",
-  // literal-case: JSON-LD 1.1 keyword
   "@language",
-  // literal-case: JSON-LD 1.1 keyword
   "@type",
-  // literal-case: JSON-LD 1.1 keyword
   "@value",
-  // literal-case: JSON-LD 1.1 keyword
   "@vocab"
 ]).pipe(
-  $JsonLd.annotate("JsonLdKeyword", {
+  $I.annotate("JsonLdKeyword", {
     description: "JSON-LD keyword surface used by the bounded v1 model."
   })
 )
@@ -93,14 +81,15 @@ export declare namespace JsonLdKeyword {
  * **Example** (Decode term definition)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdTermDefinition } from "@beep/rdf/JsonLd"
  *
- * const term = S.decodeUnknownSync(JsonLdTermDefinition)({
+ * const term = S.decodeResult(JsonLdTermDefinition)({
  *   "@id": "https://schema.org/name",
  *   "@type": "http://www.w3.org/2001/XMLSchema#string"
  * })
- * term["@id"] // => "https://schema.org/name"
+ * Result.isSuccess(term) // => true
  * ```
  *
  * @category models
@@ -110,7 +99,7 @@ export class JsonLdTermDefinition extends S.Opaque<JsonLdTermDefinition, { reado
     "@id": S.String,
     "@type": S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $JsonLd.annotate("JsonLdTermDefinition", {
+    $I.annotate("JsonLdTermDefinition", {
       description: "Normalized JSON-LD term definition used by the bounded context model.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "JsonldConstruct",
@@ -143,17 +132,18 @@ export declare namespace JsonLdTermDefinition {
  * **Example** (Decode context model)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdContext } from "@beep/rdf/JsonLd"
  *
- * const context = S.decodeUnknownSync(JsonLdContext)({
+ * const context = S.decodeResult(JsonLdContext)({
  *   "@base": "https://example.org/",
  *   "@vocab": "https://schema.org/",
  *   terms: {
  *     name: "https://schema.org/name"
  *   }
  * })
- * context.terms.name // => "https://schema.org/name"
+ * Result.isSuccess(context) // => true
  * ```
  *
  * @category models
@@ -164,7 +154,7 @@ export class JsonLdContext extends S.Opaque<JsonLdContext, { readonly brand: uni
     "@vocab": S.OptionFromOptionalKey(IRI).pipe(S.withConstructorDefault(Effect.succeedNone)),
     terms: S.Record(S.String, S.Union([S.String, JsonLdTermDefinition]))
   }).pipe(
-    $JsonLd.annotate("JsonLdContext", {
+    $I.annotate("JsonLdContext", {
       description: "Normalized JSON-LD context model with bounded base, vocab, and term bindings.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "JsonldConstruct",
@@ -199,18 +189,18 @@ export declare namespace JsonLdContext {
  * **Example** (Decode blank-node id)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdBlankNodeIdentifier } from "@beep/rdf/JsonLd"
  *
- * const identifier = S.decodeUnknownSync(JsonLdBlankNodeIdentifier)("_:b0")
- * identifier // => "_:b0"
+ * Result.isSuccess(S.decodeResult(JsonLdBlankNodeIdentifier)("_:b0")) // => true
  * ```
  *
  * @category models
  */
 export const JsonLdBlankNodeIdentifier = S.String.check(jsonLdBlankNodeIdentifierChecks).pipe(
   S.brand("JsonLdBlankNodeIdentifier"),
-  $JsonLd.annotate("JsonLdBlankNodeIdentifier", {
+  $I.annotate("JsonLdBlankNodeIdentifier", {
     description: "JSON-LD blank-node identifier used by the bounded document model.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "Identifier",
@@ -242,17 +232,17 @@ export declare namespace JsonLdBlankNodeIdentifier {
  * **Example** (Decode node identifier)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdNodeIdentifier } from "@beep/rdf/JsonLd"
  *
- * const identifier = S.decodeUnknownSync(JsonLdNodeIdentifier)("https://example.org/person/alice")
- * identifier // => "https://example.org/person/alice"
+ * Result.isSuccess(S.decodeResult(JsonLdNodeIdentifier)("https://example.org/person/alice")) // => true
  * ```
  *
  * @category models
  */
 export const JsonLdNodeIdentifier = S.Union([IRIReference, JsonLdBlankNodeIdentifier]).pipe(
-  $JsonLd.annotate("JsonLdNodeIdentifier", {
+  $I.annotate("JsonLdNodeIdentifier", {
     description: "JSON-LD node identifier used by the bounded document model.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "Identifier",
@@ -284,13 +274,14 @@ export declare namespace JsonLdNodeIdentifier {
  * **Example** (Decode reference value)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdReferenceValue } from "@beep/rdf/JsonLd"
  *
- * const reference = S.decodeUnknownSync(JsonLdReferenceValue)({
+ * const reference = S.decodeResult(JsonLdReferenceValue)({
  *   "@id": "https://example.org/person/alice"
  * })
- * reference["@id"] // => "https://example.org/person/alice"
+ * Result.isSuccess(reference) // => true
  * ```
  *
  * @category models
@@ -299,7 +290,7 @@ export class JsonLdReferenceValue extends S.Opaque<JsonLdReferenceValue, { reado
   S.Struct({
     "@id": JsonLdNodeIdentifier
   }).pipe(
-    $JsonLd.annotate("JsonLdReferenceValue", {
+    $I.annotate("JsonLdReferenceValue", {
       description: "JSON-LD node reference value.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "JsonldConstruct",
@@ -332,14 +323,15 @@ export declare namespace JsonLdReferenceValue {
  * **Example** (Decode literal value)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdLiteralValue } from "@beep/rdf/JsonLd"
  *
- * const value = S.decodeUnknownSync(JsonLdLiteralValue)({
+ * const value = S.decodeResult(JsonLdLiteralValue)({
  *   "@value": "Alice",
  *   "@language": "en"
  * })
- * value["@value"] // => "Alice"
+ * Result.isSuccess(value) // => true
  * ```
  *
  * @category models
@@ -350,7 +342,7 @@ export class JsonLdLiteralValue extends S.Opaque<JsonLdLiteralValue, { readonly 
     "@type": S.OptionFromOptionalKey(IRIReference).pipe(S.withConstructorDefault(Effect.succeedNone)),
     "@language": S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $JsonLd.annotate("JsonLdLiteralValue", {
+    $I.annotate("JsonLdLiteralValue", {
       description: "JSON-LD literal value object.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "JsonldConstruct",
@@ -384,19 +376,20 @@ export declare namespace JsonLdLiteralValue {
  * **Example** (Decode property value)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdLiteralValue, JsonLdPropertyValue } from "@beep/rdf/JsonLd"
  *
- * const propertyValue = S.decodeUnknownSync(JsonLdPropertyValue)({
+ * const propertyValue = S.decodeResult(JsonLdPropertyValue)({
  *   "@value": "Alice"
  * })
- * S.is(JsonLdLiteralValue)(propertyValue) // => true
+ * Result.isSuccess(propertyValue) && S.is(JsonLdLiteralValue)(propertyValue.success) // => true
  * ```
  *
  * @category models
  */
 export const JsonLdPropertyValue = S.Union([JsonLdReferenceValue, JsonLdLiteralValue]).pipe(
-  $JsonLd.annotate("JsonLdPropertyValue", {
+  $I.annotate("JsonLdPropertyValue", {
     description: "JSON-LD property value union used by bounded node objects."
   })
 )
@@ -418,17 +411,18 @@ export declare namespace JsonLdPropertyValue {
  * **Example** (Decode node object)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdNodeObject } from "@beep/rdf/JsonLd"
  *
- * const node = S.decodeUnknownSync(JsonLdNodeObject)({
+ * const node = S.decodeResult(JsonLdNodeObject)({
  *   "@id": "https://example.org/person/alice",
  *   "@type": ["https://schema.org/Person"],
  *   properties: {
  *     "https://schema.org/name": [{ "@value": "Alice" }]
  *   }
  * })
- * Object.keys(node.properties).length // => 1
+ * Result.isSuccess(node) // => true
  * ```
  *
  * @category models
@@ -439,7 +433,7 @@ export class JsonLdNodeObject extends S.Opaque<JsonLdNodeObject, { readonly bran
     "@type": IRIReference.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone)),
     properties: S.Record(S.String, S.Array(JsonLdPropertyValue))
   }).pipe(
-    $JsonLd.annotate("JsonLdNodeObject", {
+    $I.annotate("JsonLdNodeObject", {
       description: "JSON-LD node object used by bounded document and framing helpers.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "JsonldConstruct",
@@ -474,11 +468,12 @@ export declare namespace JsonLdNodeObject {
  * **Example** (Decode empty document)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdDocument } from "@beep/rdf/JsonLd"
  *
- * const doc = S.decodeUnknownSync(JsonLdDocument)({ "@graph": [] })
- * doc["@graph"].length // => 0
+ * const doc = S.decodeResult(JsonLdDocument)({ "@graph": [] })
+ * Result.isSuccess(doc) // => true
  * ```
  *
  * @category models
@@ -488,7 +483,7 @@ export class JsonLdDocument extends S.Opaque<JsonLdDocument, { readonly brand: u
     "@context": S.OptionFromOptionalKey(JsonLdContext).pipe(S.withConstructorDefault(Effect.succeedNone)),
     "@graph": S.Array(JsonLdNodeObject)
   }).pipe(
-    $JsonLd.annotate("JsonLdDocument", {
+    $I.annotate("JsonLdDocument", {
       description: "Bounded JSON-LD document model with normalized context and graph content.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "JsonldConstruct",
@@ -523,15 +518,15 @@ export declare namespace JsonLdDocument {
  * **Example** (Decode frame model)
  *
  * ```ts
- * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { JsonLdFrame } from "@beep/rdf/JsonLd"
  *
- * const frame = S.decodeUnknownSync(JsonLdFrame)({
+ * const frame = S.decodeResult(JsonLdFrame)({
  *   "@type": "https://schema.org/Person",
  *   includeProperties: ["https://schema.org/name"]
  * })
- * O.isSome(frame.includeProperties) // => true
+ * Result.isSuccess(frame) // => true
  * ```
  *
  * @category models
@@ -541,7 +536,7 @@ export class JsonLdFrame extends S.Opaque<JsonLdFrame, { readonly brand: unique 
     "@type": S.OptionFromOptionalKey(IRIReference).pipe(S.withConstructorDefault(Effect.succeedNone)),
     includeProperties: S.String.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $JsonLd.annotate("JsonLdFrame", {
+    $I.annotate("JsonLdFrame", {
       description: "Bounded JSON-LD frame model.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "JsonldConstruct",

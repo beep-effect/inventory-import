@@ -25,6 +25,7 @@ import {
   SoftwareAgent,
   Usage
 } from "@beep/rdf/Prov"
+import type { ProvRdfCodecError } from "@beep/rdf/ProvRdf"
 import { ProvRdfCodecOptions, datasetToProvBundle, provBundleToDataset, provSlice } from "@beep/rdf/ProvRdf"
 import { Literal, NamedNode, makeBlankNode, makeDataset, makeLiteral, makeNamedNode, makeQuad } from "@beep/rdf/Rdf"
 import * as ProvVocabulary from "@beep/rdf/Vocab/Prov"
@@ -160,7 +161,7 @@ describe("ProvRdf", () => {
 
   it.effect(
     "round-trips the supported core through a named audit graph",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ProvRdfCodecError> {
       const bundle = yield* Effect.fromResult(ProvBundle.decodeUnknownResult(rawCoreBundle))
       const auditGraph = makeNamedNode("urn:example:audit")
       const options = ProvRdfCodecOptions.make({ graph: O.some(auditGraph) })
@@ -187,7 +188,7 @@ describe("ProvRdf", () => {
 
   it.effect(
     "keeps local object references reversible",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | ProvRdfCodecError> {
       const bundle = yield* Effect.fromResult(ProvBundle.decodeUnknownResult(rawCoreBundle))
       const dataset = yield* Effect.fromResult(provBundleToDataset(bundle))
       const decoded = yield* Effect.fromResult(datasetToProvBundle(dataset))
@@ -224,7 +225,7 @@ describe("ProvRdf", () => {
 
   it.effect(
     "preserves scalar and qualified-relation variants across the RDF boundary",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ProvRdfCodecError> {
       const bundle = ProvBundle.make({
         records: [
           Entity.make({ value: O.some(12.5) }),
@@ -264,7 +265,7 @@ describe("ProvRdf", () => {
 
   it.effect(
     "rejects extension records instead of dropping them",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const bundle = yield* Effect.fromResult(
         decodeProvBundleResult({ records: [{ provType: "Plan", id: "plan:unsupported" }] })
       )
@@ -342,7 +343,7 @@ describe("ProvRdf", () => {
 
   it.effect(
     "preserves external named-node record identifiers",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ProvRdfCodecError> {
       const subject = makeNamedNode("urn:example:external-entity")
       const dataset = makeDataset([makeQuad(subject, RDF_TYPE, ProvVocabulary.PROV_ENTITY)])
       const decoded = yield* Effect.fromResult(datasetToProvBundle(dataset))
@@ -354,7 +355,7 @@ describe("ProvRdf", () => {
 
   it.effect(
     "preserves external named-node references and escapes reserved internal identifiers",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ProvRdfCodecError> {
       const subject = makeNamedNode("urn:example:external-entity")
       const source = makeNamedNode("urn:example:source-entity")
       const externalDataset = makeDataset([
@@ -494,7 +495,7 @@ describe("ProvRdf", () => {
 
   it.effect(
     "accepts a matching qualified target among multiple direct relations",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ProvRdfCodecError> {
       const activity = makeNamedNode("urn:example:multi-target-activity")
       const relation = makeNamedNode("urn:example:multi-target-usage")
       const qualifiedEntity = makeNamedNode("urn:example:qualified-entity")
@@ -515,7 +516,7 @@ describe("ProvRdf", () => {
 
   it.effect(
     "accepts a qualified relation without an optional direct shortcut",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ProvRdfCodecError> {
       const activity = makeNamedNode("urn:example:qualified-only-activity")
       const relation = makeNamedNode("urn:example:qualified-only-usage")
       const entity = makeNamedNode("urn:example:qualified-only-entity")

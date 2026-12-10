@@ -180,14 +180,17 @@ describe("semantic schema conformance", () => {
       ...semanticMetadata,
       canonicalName: "ChildIdentifier"
     })
-    const Root = annotateSemanticSchema(S.Array(Child), semanticMetadata)
+    const Root = Child.pipe(S.Array, annotateSemanticSchema(semanticMetadata))
 
     expect(A.map(collectSemanticSchemaMetadata(Root), ({ canonicalName }) => canonicalName)).toEqual([
       "RootIdentifier",
       "ChildIdentifier"
     ])
     assertSome(
-      O.map(getSemanticSchemaMetadata(Root), ({ canonicalName }) => canonicalName),
+      Root.pipe(
+        getSemanticSchemaMetadata,
+        O.map(({ canonicalName }) => canonicalName)
+      ),
       "RootIdentifier"
     )
     deepStrictEqual(
@@ -203,14 +206,16 @@ describe("semantic schema conformance", () => {
     const metadataResult = makeSemanticSchemaMetadataResult({ kind: "Unknown" })
 
     assertFailure(mapResultFailureTag(collectedResult), "SchemaError")
-    if (Result.isFailure(collectedResult)) {
-      expect(collectedResult.failure).toBeInstanceOf(S.SchemaError)
-    }
+    Result.match(collectedResult, {
+      onSuccess: () => expect.unreachable(),
+      onFailure: (failure) => expect(failure).toBeInstanceOf(S.SchemaError)
+    })
     expect(() => collectSemanticSchemaMetadata(Invalid)).toThrow(S.SchemaError)
     assertFailure(mapResultFailureTag(metadataResult), "SchemaError")
-    if (Result.isFailure(metadataResult)) {
-      expect(metadataResult.failure).toBeInstanceOf(S.SchemaError)
-    }
+    Result.match(metadataResult, {
+      onSuccess: () => expect.unreachable(),
+      onFailure: (failure) => expect(failure).toBeInstanceOf(S.SchemaError)
+    })
     expect(() => makeSemanticSchemaMetadata({ ...semanticMetadata, canonicalName: "" })).toThrow(S.SchemaError)
   })
 
@@ -220,9 +225,10 @@ describe("semantic schema conformance", () => {
     const result = collectSemanticSchemaMetadataResult(Broken)
 
     assertFailure(mapResultFailureTag(result), "SchemaError")
-    if (Result.isFailure(result)) {
-      expect(result.failure).toBeInstanceOf(S.SchemaError)
-    }
+    Result.match(result, {
+      onSuccess: () => expect.unreachable(),
+      onFailure: (failure) => expect(failure).toBeInstanceOf(S.SchemaError)
+    })
     expect(() => collectSemanticSchemaMetadata(Broken)).toThrow(S.SchemaError)
   })
 

@@ -32,8 +32,6 @@ import { TextAnchor } from "@beep/text/TextAnchor"
 import { makeSemanticSchemaMetadata } from "../SemanticSchemaMetadata.ts"
 import { $I } from "../internal/identity.ts"
 
-const $Web = $I.create("adapters/web-annotation")
-
 const adapterMetadata = (options: { readonly canonicalName: string; readonly overview: string }) =>
   makeSemanticSchemaMetadata({
     kind: "AdapterBoundary",
@@ -52,14 +50,15 @@ const adapterMetadata = (options: { readonly canonicalName: string; readonly ove
  * **Example** (Decode text-quote selector)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { WebAnnotationTextQuoteSelector } from "@beep/rdf/Adapters/WebAnnotation"
  *
- * const selector = S.decodeUnknownSync(WebAnnotationTextQuoteSelector)({
+ * const selector = S.decodeResult(WebAnnotationTextQuoteSelector)({
  *   type: "TextQuoteSelector",
  *   exact: "quoted text"
  * })
- * selector.exact // => "quoted text"
+ * Result.isSuccess(selector) // => true
  * ```
  *
  * @category models
@@ -74,7 +73,7 @@ export class WebAnnotationTextQuoteSelector extends S.Opaque<
     prefix: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
     suffix: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Web.annotate("WebAnnotationTextQuoteSelector", {
+    $I.annotate("WebAnnotationTextQuoteSelector", {
       description: "Web Annotation text-quote selector DTO.",
       semanticSchemaMetadata: adapterMetadata({
         canonicalName: "WebAnnotationTextQuoteSelector",
@@ -104,15 +103,16 @@ export declare namespace WebAnnotationTextQuoteSelector {
  * **Example** (Decode text-position selector)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { WebAnnotationTextPositionSelector } from "@beep/rdf/Adapters/WebAnnotation"
  *
- * const selector = S.decodeUnknownSync(WebAnnotationTextPositionSelector)({
+ * const selector = S.decodeResult(WebAnnotationTextPositionSelector)({
  *   type: "TextPositionSelector",
  *   start: 10,
  *   end: 21
  * })
- * selector.start // => 10
+ * Result.isSuccess(selector) // => true
  * ```
  *
  * @category models
@@ -126,7 +126,7 @@ export class WebAnnotationTextPositionSelector extends S.Opaque<
     start: S.Natural,
     end: S.Natural
   }).pipe(
-    $Web.annotate("WebAnnotationTextPositionSelector", {
+    $I.annotate("WebAnnotationTextPositionSelector", {
       description: "Web Annotation text-position selector DTO.",
       semanticSchemaMetadata: adapterMetadata({
         canonicalName: "WebAnnotationTextPositionSelector",
@@ -155,14 +155,15 @@ export declare namespace WebAnnotationTextPositionSelector {
  * **Example** (Decode fragment selector)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { WebAnnotationFragmentSelector } from "@beep/rdf/Adapters/WebAnnotation"
  *
- * const selector = S.decodeUnknownSync(WebAnnotationFragmentSelector)({
+ * const selector = S.decodeResult(WebAnnotationFragmentSelector)({
  *   type: "FragmentSelector",
  *   value: "section-1"
  * })
- * selector.value // => "section-1"
+ * Result.isSuccess(selector) // => true
  * ```
  *
  * @category models
@@ -176,7 +177,7 @@ export class WebAnnotationFragmentSelector extends S.Opaque<
     value: S.NonEmptyString,
     conformsTo: S.OptionFromOptionalKey(IRIReference).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Web.annotate("WebAnnotationFragmentSelector", {
+    $I.annotate("WebAnnotationFragmentSelector", {
       description: "Web Annotation fragment selector DTO.",
       semanticSchemaMetadata: adapterMetadata({
         canonicalName: "WebAnnotationFragmentSelector",
@@ -205,15 +206,16 @@ export declare namespace WebAnnotationFragmentSelector {
  * **Example** (Decode selector union)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { WebAnnotationSelector } from "@beep/rdf/Adapters/WebAnnotation"
  *
- * const selector = S.decodeUnknownSync(WebAnnotationSelector)({
+ * const selector = S.decodeResult(WebAnnotationSelector)({
  *   type: "TextPositionSelector",
  *   start: 0,
  *   end: 5
  * })
- * selector.type // => "TextPositionSelector"
+ * Result.isSuccess(selector) // => true
  * ```
  *
  * @category models
@@ -224,7 +226,7 @@ export const WebAnnotationSelector = S.Union([
   WebAnnotationFragmentSelector
 ]).pipe(
   S.toTaggedUnion("type"),
-  $Web.annotate("WebAnnotationSelector", {
+  $I.annotate("WebAnnotationSelector", {
     description: "Web Annotation selector union."
   })
 )
@@ -244,25 +246,26 @@ export declare namespace WebAnnotationSelector {
 }
 
 /**
- * Web Annotation target DTO with one or more selectors of the same source.
+ * Web Annotation target DTO.
  *
  * **Details**
  *
- * `selector` decodes one selector object or an array of them to a non-empty
- * array, and a one-member array encodes back to the bare object, so a
- * single-selector annotation keeps its wire bytes.
+ * Holds one or more selectors of the same source. `selector` decodes one selector object or an array of them to a
+ * non-empty array, and a one-member array encodes back to the bare object, so a single-selector annotation keeps its
+ * wire bytes.
  *
  * **Example** (Decode annotation target)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { WebAnnotationTarget } from "@beep/rdf/Adapters/WebAnnotation"
  *
- * const target = S.decodeUnknownSync(WebAnnotationTarget)({
+ * const target = S.decodeResult(WebAnnotationTarget)({
  *   source: "https://example.org/document",
  *   selector: { type: "FragmentSelector", value: "section-1" }
  * })
- * target.selector.length // => 1
+ * Result.isSuccess(target) // => true
  * ```
  *
  * @category models
@@ -272,7 +275,7 @@ export class WebAnnotationTarget extends S.Opaque<WebAnnotationTarget, { readonl
     source: IRIReference,
     selector: S.ArrayEnsure(WebAnnotationSelector).check(S.isMinLength(1))
   }).pipe(
-    $Web.annotate("WebAnnotationTarget", {
+    $I.annotate("WebAnnotationTarget", {
       description: "Web Annotation target DTO.",
       semanticSchemaMetadata: adapterMetadata({
         canonicalName: "WebAnnotationTarget",
@@ -300,10 +303,11 @@ export declare namespace WebAnnotationTarget {
  * **Example** (Decode web annotation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { WebAnnotation } from "@beep/rdf/Adapters/WebAnnotation"
  *
- * const annotation = S.decodeUnknownSync(WebAnnotation)({
+ * const annotation = S.decodeResult(WebAnnotation)({
  *   id: "https://example.org/annotation/1",
  *   type: "Annotation",
  *   bodyValue: "supports the claim",
@@ -312,7 +316,7 @@ export declare namespace WebAnnotationTarget {
  *     selector: { type: "TextQuoteSelector", exact: "quoted text" }
  *   }
  * })
- * annotation.type // => "Annotation"
+ * Result.isSuccess(annotation) // => true
  * ```
  *
  * @category models
@@ -324,7 +328,7 @@ export class WebAnnotation extends S.Opaque<WebAnnotation, { readonly brand: uni
     bodyValue: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone)),
     target: WebAnnotationTarget
   }).pipe(
-    $Web.annotate("WebAnnotation", {
+    $I.annotate("WebAnnotation", {
       description: "Web Annotation DTO.",
       semanticSchemaMetadata: adapterMetadata({
         canonicalName: "WebAnnotation",
@@ -380,7 +384,7 @@ export const WebAnnotationAnchorRefusal = LiteralKit([
   "NotFound",
   "NoTextSelector"
 ]).pipe(
-  $Web.annotate("WebAnnotationAnchorRefusal", {
+  $I.annotate("WebAnnotationAnchorRefusal", {
     description: "Reason a TextAnchor and a Web Annotation target could not be mapped.",
     semanticSchemaMetadata: adapterMetadata({
       canonicalName: "WebAnnotationAnchorRefusal",
@@ -409,7 +413,7 @@ export declare namespace WebAnnotationAnchorRefusal {
 }
 
 /**
- * Typed refusal of the `TextAnchor` to Web Annotation codec.
+ * A TextAnchor and a Web Annotation target that could not be mapped onto each other.
  *
  * **Example** (Read a refusal)
  *
@@ -425,7 +429,7 @@ export declare namespace WebAnnotationAnchorRefusal {
 export class WebAnnotationAnchorRefused extends S.TaggedError<
   WebAnnotationAnchorRefused,
   { readonly brand: unique symbol }
->($Web.id("WebAnnotationAnchorRefused"))(
+>($I.id("WebAnnotationAnchorRefused"))(
   "WebAnnotationAnchorRefused",
   { reason: WebAnnotationAnchorRefusal },
   {
@@ -579,7 +583,7 @@ export const textAnchorToWebAnnotationTarget: {
    * import { TextAnchor } from "@beep/text/TextAnchor"
    *
    * const anchor = TextAnchor.make({ startChar: 3, endChar: 4, quote: "B" })
-   * const source = S.decodeUnknownSync(IRIReference)("https://example.org/document")
+   * const source = IRIReference.make("https://example.org/document")
    * const target = Result.getOrThrow(pipe(anchor, textAnchorToWebAnnotationTarget({ source, sourceText: "A😀B" })))
    * target.selector.length // => 2
    * ```
@@ -601,9 +605,9 @@ export const textAnchorToWebAnnotationTarget: {
    * import { TextAnchor } from "@beep/text/TextAnchor"
    *
    * const anchor = TextAnchor.make({ startChar: 3, endChar: 4, quote: "B" })
-   * const source = S.decodeUnknownSync(IRIReference)("https://example.org/document")
+   * const source = IRIReference.make("https://example.org/document")
    * const target = Result.getOrThrow(textAnchorToWebAnnotationTarget(anchor, { source, sourceText: "A😀B" }))
-   * JSON.stringify(S.encodeSync(WebAnnotationTarget)(target).selector)
+   * Result.isSuccess(S.encodeResult(WebAnnotationTarget)(target)) // => true
    * ```
    */
   (
@@ -670,10 +674,12 @@ export const webAnnotationTargetToTextAnchor: {
    * import * as S from "effect/Schema"
    * import { WebAnnotationTarget, webAnnotationTargetToTextAnchor } from "@beep/rdf/Adapters/WebAnnotation"
    *
-   * const target = S.decodeUnknownSync(WebAnnotationTarget)({
-   *   source: "https://example.org/document",
-   *   selector: { type: "TextQuoteSelector", exact: "B" }
-   * })
+   * const target = Result.getOrThrow(
+   *   S.decodeResult(WebAnnotationTarget)({
+   *     source: "https://example.org/document",
+   *     selector: { type: "TextQuoteSelector", exact: "B" }
+   *   })
+   * )
    * const anchor = Result.getOrThrow(pipe(target, webAnnotationTargetToTextAnchor("A😀B")))
    * anchor.startChar // => 3
    * ```
@@ -689,10 +695,12 @@ export const webAnnotationTargetToTextAnchor: {
    * import * as S from "effect/Schema"
    * import { WebAnnotationTarget, webAnnotationTargetToTextAnchor } from "@beep/rdf/Adapters/WebAnnotation"
    *
-   * const target = S.decodeUnknownSync(WebAnnotationTarget)({
-   *   source: "https://example.org/document",
-   *   selector: { type: "TextQuoteSelector", exact: "B" }
-   * })
+   * const target = Result.getOrThrow(
+   *   S.decodeResult(WebAnnotationTarget)({
+   *     source: "https://example.org/document",
+   *     selector: { type: "TextQuoteSelector", exact: "B" }
+   *   })
+   * )
    * const anchor = Result.getOrThrow(webAnnotationTargetToTextAnchor(target, "A😀B"))
    * anchor.startChar // => 3
    * ```

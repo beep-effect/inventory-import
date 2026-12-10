@@ -17,8 +17,9 @@ const encodeWebAnnotationTarget = S.encodeEffect(WebAnnotationTarget)
 const SOURCE = "https://example.org/document"
 
 describe("@beep/rdf Web Annotation DTOs", () => {
-  it.effect("rejects an encoded Web Annotation selector that violates the DTO schema", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects an encoded Web Annotation selector that violates the DTO schema",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WebAnnotationSelector> {
       const invalid: ReadonlyArray<WebAnnotationSelector.Encoded> = [
         { type: "TextQuoteSelector", exact: "" },
         { type: "TextPositionSelector", start: -1, end: 2 }
@@ -31,8 +32,9 @@ describe("@beep/rdf Web Annotation DTOs", () => {
     })
   )
 
-  it.effect("reads one selector or several and writes several back as an array", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "reads one selector or several and writes several back as an array",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const selectors = [
         { type: "TextPositionSelector", start: 0, end: 5 },
         { type: "TextQuoteSelector", exact: "quote" }
@@ -47,18 +49,18 @@ describe("@beep/rdf Web Annotation DTOs", () => {
   it.effect.prop(
     "returns every target unchanged after an encode and decode",
     [Arbitrary.schema(WebAnnotationTarget)],
-    ([target]) =>
-      Effect.gen(function* () {
-        const encoded = yield* encodeWebAnnotationTarget(target)
-        const decoded = yield* decodeWebAnnotationTarget(encoded)
-        expect(decoded.selector.length).toBeGreaterThan(0)
-        expect(Eq.equals(decoded, target)).toBe(true)
-      }),
+    Effect.fnUntraced(function* ([target]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* encodeWebAnnotationTarget(target)
+      const decoded = yield* decodeWebAnnotationTarget(encoded)
+      expect(decoded.selector.length).toBeGreaterThan(0)
+      expect(Eq.equals(decoded, target)).toBe(true)
+    }),
     { arbitrary: fcRuns(25) }
   )
 
-  it.effect("refuses a target with no selector", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a target with no selector",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, WebAnnotationTarget> {
       const failure = yield* Effect.flip(decodeWebAnnotationTarget({ source: SOURCE, selector: [] }))
       assertTrue(S.isSchemaError(failure))
     })

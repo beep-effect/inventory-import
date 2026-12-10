@@ -189,7 +189,7 @@ export const SKOS_HISTORY_NOTE = makeNamedNode(`${SKOS_NAMESPACE}historyNote`)
 export const SKOS_BROADER = makeNamedNode(`${SKOS_NAMESPACE}broader`)
 
 /**
- * Named node for `skos:narrower`.
+ * Named node for the SKOS `narrower` term.
  *
  * **Example** (Inspect `SKOS_NARROWER`)
  *
@@ -309,7 +309,7 @@ export const SKOS_RELATED_MATCH = makeNamedNode(`${SKOS_NAMESPACE}relatedMatch`)
 export const SKOS_IN_SCHEME = makeNamedNode(`${SKOS_NAMESPACE}inScheme`)
 
 /**
- * Named node for `skos:hasTopConcept`.
+ * Named node for the SKOS `hasTopConcept` term.
  *
  * **Example** (Inspect `SKOS_HAS_TOP_CONCEPT`)
  *

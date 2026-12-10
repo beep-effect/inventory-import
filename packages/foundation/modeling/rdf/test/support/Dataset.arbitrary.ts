@@ -11,24 +11,28 @@ const blankPool = ["x0", "x1", "x2", "x3"]
 
 const poolIndex = Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: 3 })))
 
-const poolLabel = (index: number): string => O.getOrElse(A.get(blankPool, index), () => "x0")
-
 const blankWith = (value: string): BlankNode => BlankNode.make({ termType: "BlankNode", value })
+
+const poolBlank = (index: number): BlankNode =>
+  O.match(A.get(blankPool, index), {
+    onNone: () => blankWith("x0"),
+    onSome: blankWith
+  })
 
 const intoPoolSubject =
   (index: number) =>
   (term: Subject): Subject =>
-    BlankNode.is(term) ? blankWith(poolLabel(index)) : term
+    BlankNode.is(term) ? poolBlank(index) : term
 
 const intoPoolObject =
   (index: number) =>
   (term: ObjectTerm): ObjectTerm =>
-    BlankNode.is(term) ? blankWith(poolLabel(index)) : term
+    BlankNode.is(term) ? poolBlank(index) : term
 
 const intoPoolGraph =
   (index: number) =>
   (term: GraphTerm): GraphTerm =>
-    BlankNode.is(term) ? blankWith(poolLabel(index)) : term
+    BlankNode.is(term) ? poolBlank(index) : term
 
 const pooledQuad = Arbitrary.map(
   Arbitrary.all([Arbitrary.schema(Quad), poolIndex, poolIndex, poolIndex]),
@@ -55,9 +59,9 @@ const blankEdge = Arbitrary.map(
   Arbitrary.all([Arbitrary.schema(Quad), poolIndex, poolIndex]),
   ([quad, subject, object]) =>
     Quad.make({
-      subject: blankWith(poolLabel(subject)),
+      subject: poolBlank(subject),
       predicate: quad.predicate,
-      object: blankWith(poolLabel(object)),
+      object: poolBlank(object),
       graph: intoPoolGraph(subject)(quad.graph)
     })
 )
@@ -67,19 +71,22 @@ export const datasetWithBlankEdge: Arbitrary.Arbitrary<Dataset> = Arbitrary.map(
   ([edge, rest]) => makeDataset(A.prepend(rest, edge))
 )
 
-const renameLabel =
+const renameBlank =
   (labels: HashMap.HashMap<string, string>) =>
-  (value: string): string =>
+  (value: string): BlankNode =>
     labels.pipe(
       HashMap.get(value),
-      O.getOrElse(() => value)
+      O.match({
+        onNone: () => blankWith(value),
+        onSome: blankWith
+      })
     )
 
 const relabelWith = (labels: HashMap.HashMap<string, string>) => {
-  const rename = renameLabel(labels)
-  const renameSubject = (term: Subject): Subject => (BlankNode.is(term) ? blankWith(rename(term.value)) : term)
-  const renameObject = (term: ObjectTerm): ObjectTerm => (BlankNode.is(term) ? blankWith(rename(term.value)) : term)
-  const renameGraph = (term: GraphTerm): GraphTerm => (BlankNode.is(term) ? blankWith(rename(term.value)) : term)
+  const rename = renameBlank(labels)
+  const renameSubject = (term: Subject): Subject => (BlankNode.is(term) ? rename(term.value) : term)
+  const renameObject = (term: ObjectTerm): ObjectTerm => (BlankNode.is(term) ? rename(term.value) : term)
+  const renameGraph = (term: GraphTerm): GraphTerm => (BlankNode.is(term) ? rename(term.value) : term)
   return (target: Dataset): Dataset =>
     target.quads.pipe(
       A.fromIterable,
@@ -106,12 +113,16 @@ const poolPermutations = permutations(blankPool)
 
 export const relabelledCase: Arbitrary.Arbitrary<{ readonly original: Dataset; readonly relabelled: Dataset }> =
   Arbitrary.flatMap(dataset, (original) =>
-    Arbitrary.map(
-      Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0, maximum: poolPermutations.length - 1 }))),
-      (choice) => {
-        const target = O.getOrElse(A.get(poolPermutations, choice), () => blankPool)
-        const labels = HashMap.fromIterable(A.zip(blankPool, target))
-        return { original, relabelled: relabelWith(labels)(original) }
-      }
+    S.Int.check(S.isBetween({ minimum: 0, maximum: poolPermutations.length - 1 })).pipe(
+      Arbitrary.schema,
+      Arbitrary.map((choice) =>
+        O.match(A.get(poolPermutations, choice), {
+          onNone: () => ({ original, relabelled: original }),
+          onSome: (target) => ({
+            original,
+            relabelled: relabelWith(HashMap.fromIterable(A.zip(blankPool, target)))(original)
+          })
+        })
+      )
     )
   )

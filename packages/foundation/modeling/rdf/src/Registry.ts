@@ -220,7 +220,11 @@ const makeView = (data: {
       )
     )
 
-  const expandCurie = (curie: string): O.Option<TermIri> => O.map(HashMap.get(termByCurie, curie), (term) => term.iri)
+  const expandCurie = (curie: string): O.Option<TermIri> =>
+    termByCurie.pipe(
+      HashMap.get(curie),
+      O.map((term) => term.iri)
+    )
 
   return {
     namespaceOf: (prefix) => HashMap.get(namespaceByPrefix, prefix),
@@ -236,7 +240,7 @@ const makeView = (data: {
         ExpandedPredicate.make({ inverse, iri })
       )
     },
-    contract: (iri) => O.map(HashMap.get(termByIri, iri), curieOf),
+    contract: (iri) => termByIri.pipe(HashMap.get(iri), O.map(curieOf)),
     bindingOf: (code) =>
       pipe(
         HashMap.get(bindingByCode, code),
@@ -560,21 +564,41 @@ const joinUnder = (args: { readonly base: string; readonly tail: string }): stri
  * or trailing `/`, and the `IRI` schema error when a segment holds a
  * character an IRI refuses, such as a space; {@link mintEncoded} takes free
  * text. Throws {@link RegistryMintError} when the result is an IRI
- * the registry publishes, such as `mint("dcterms", "Agent")`, which is the
+ * the registry publishes, such as `mint("dcterms", ["Agent"])`, which is the
  * term `dcterms:Agent`.
- *
- * **Example** (Mint an instance under a term)
- *
- * ```ts
- * import { mint } from "@beep/rdf/Registry"
- *
- * mint("skos:Concept", "legal", "patent") // => "http://www.w3.org/2004/02/skos/core#Concept/legal/patent"
- * mint("dcterms", "agents", "alice") // => "http://purl.org/dc/terms/agents/alice"
- * ```
  *
  * @category constructors
  */
-export const mint = (base: RegistryCurie | RegistryPrefix, ...segments: A.NonEmptyReadonlyArray<string>): string =>
+export const mint: {
+  /**
+   * Data-last: segments first, returning a minter over a base CURIE or prefix.
+   *
+   * **Example** (Mint an instance under a term in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { mint } from "@beep/rdf/Registry"
+   * import type { RegistryCurie } from "@beep/rdf/Registry"
+   *
+   * const base: RegistryCurie = "skos:Concept"
+   * pipe(base, mint(["legal", "patent"])) // => "http://www.w3.org/2004/02/skos/core#Concept/legal/patent"
+   * ```
+   */
+  (segments: A.NonEmptyReadonlyArray<string>): (base: RegistryCurie | RegistryPrefix) => string
+  /**
+   * Data-first: base CURIE or prefix and segments in one call.
+   *
+   * **Example** (Mint an instance under a term)
+   *
+   * ```ts
+   * import { mint } from "@beep/rdf/Registry"
+   *
+   * mint("skos:Concept", ["legal", "patent"]) // => "http://www.w3.org/2004/02/skos/core#Concept/legal/patent"
+   * mint("dcterms", ["agents", "alice"]) // => "http://purl.org/dc/terms/agents/alice"
+   * ```
+   */
+  (base: RegistryCurie | RegistryPrefix, segments: A.NonEmptyReadonlyArray<string>): string
+} = dual(2, (base: RegistryCurie | RegistryPrefix, segments: A.NonEmptyReadonlyArray<string>): string =>
   joinUnder({
     base,
     tail: A.join(
@@ -582,6 +606,7 @@ export const mint = (base: RegistryCurie | RegistryPrefix, ...segments: A.NonEmp
       "/"
     )
   })
+)
 
 /**
  * Mint an instance IRI under a registry term or namespace from one raw key, percent-encoded.

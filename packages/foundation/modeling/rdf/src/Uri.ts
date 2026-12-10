@@ -11,9 +11,8 @@ import * as Str from "effect/String"
 import { replaceWith } from "@beep/utils/Str"
 
 import { makeSemanticSchemaMetadata } from "./SemanticSchemaMetadata.ts"
+import { toAsciiLower, toAsciiUpperHex } from "./internal/asciiCase.ts"
 import { $I } from "./internal/identity.ts"
-
-const $Uri = $I.create("uri")
 
 const SCHEME_PREFIX = /^[A-Za-z][A-Za-z0-9+.-]*:/
 const UNRESERVED = /^[A-Za-z0-9._~-]$/
@@ -67,61 +66,50 @@ const makeUriChecks = (options: {
   readonly nonEmpty: boolean
   readonly predicate: (value: string) => boolean
 }) => {
-  const scope = $Uri.create(options.identifier)
-  const trimmed = S.isTrimmed(
-    scope.annotate("TrimmedCheck", {
-      title: `${options.title} Trimmed`,
-      description: `${options.description} Values must not contain leading or trailing whitespace.`,
-      message: `${options.title} values must not contain leading or trailing whitespace`
-    })
-  )
-  const format = S.makeFilter(
-    options.predicate,
-    scope.annotate("FormatCheck", {
-      title: options.title,
-      description: options.description,
-      message: options.message,
-      arbitraryConstraint: {
-        patterns: [
-          !options.nonEmpty && Str.startsWith("Relative")(options.identifier)
-            ? /^[a-z][a-z0-9/]{0,30}$/
-            : /^https:\/\/example\.org\/[a-z0-9]{1,30}$/
-        ]
-      }
-    })
-  )
+  const trimmed = S.isTrimmed({
+    title: `${options.title} Trimmed`,
+    description: `${options.description} Values must not contain leading or trailing whitespace.`,
+    message: `${options.title} values must not contain leading or trailing whitespace`
+  })
+  const format = S.makeFilter(options.predicate, {
+    title: options.title,
+    description: options.description,
+    message: options.message,
+    arbitraryConstraint: {
+      patterns: [
+        !options.nonEmpty && Str.startsWith("Relative")(options.identifier)
+          ? /^[a-z][a-z0-9/]{0,30}$/
+          : /^https:\/\/example\.org\/[a-z0-9]{1,30}$/
+      ]
+    }
+  })
   const checks = options.nonEmpty
-    ? [
-        S.isNonEmpty(
-          scope.annotate("NonEmptyCheck", {
-            title: `${options.title} Non Empty`,
-            description: `${options.description} Values must not be empty.`,
-            message: `${options.title} values must not be empty`
-          })
-        ),
+    ? ([
+        S.isNonEmpty({
+          title: `${options.title} Non Empty`,
+          description: `${options.description} Values must not be empty.`,
+          message: `${options.title} values must not be empty`
+        }),
         trimmed,
         format
-      ]
-    : [trimmed, format]
+      ] as const)
+    : ([trimmed, format] as const)
 
-  return S.makeFilterGroup(
-    checks,
-    scope.annotate("Checks", {
-      title: options.title,
-      description: options.description
-    })
-  )
+  return S.makeFilterGroup(checks, {
+    title: options.title,
+    description: options.description
+  })
 }
 
 const normalizePercentEncoding: (value: string) => string = replaceWith(/%[0-9a-fA-F]{2}/g, (token) => {
   const decoded = String.fromCharCode(Number.parseInt(pipe(token, Str.slice(1)), 16))
-  return UNRESERVED.test(decoded) ? decoded : Str.toUpperCase(token)
+  return UNRESERVED.test(decoded) ? decoded : toAsciiUpperHex(token)
 })
 
 const normalizeAbsoluteUri = (value: string): string => {
   const url = new URL(value)
-  const scheme = Str.toLowerCase(url.protocol)
-  const hostWithoutDefaultPort = Str.toLowerCase(url.host)
+  const scheme = toAsciiLower(url.protocol)
+  const hostWithoutDefaultPort = toAsciiLower(url.host)
   const pathname = normalizePercentEncoding(url.pathname)
   const search = normalizePercentEncoding(url.search)
   const hash = normalizePercentEncoding(url.hash)
@@ -135,15 +123,15 @@ const normalizeAbsoluteUri = (value: string): string => {
 
 const looksLikeAbsoluteUri = (value: string): boolean => SCHEME_PREFIX.test(value)
 
-const isUriReference = (value: string): boolean => value === "" || URL.canParse(value, "https://example.invalid")
+const isUriReference = (value: string): boolean => Str.isEmpty(value) || URL.canParse(value, "https://example.invalid")
 
 const isRelativeUriReference = (value: string): boolean =>
-  value === "" || (isUriReference(value) && !looksLikeAbsoluteUri(value))
+  Str.isEmpty(value) || (isUriReference(value) && !looksLikeAbsoluteUri(value))
 
 const isAbsoluteUri = (value: string): boolean =>
-  value.length > 0 && looksLikeAbsoluteUri(value) && URL.canParse(value) && !pipe(value, Str.includes("#"))
+  Str.isNonEmpty(value) && looksLikeAbsoluteUri(value) && URL.canParse(value) && !pipe(value, Str.includes("#"))
 
-const isUri = (value: string): boolean => value.length > 0 && looksLikeAbsoluteUri(value) && URL.canParse(value)
+const isUri = (value: string): boolean => Str.isNonEmpty(value) && looksLikeAbsoluteUri(value) && URL.canParse(value)
 
 const uriReferenceChecks = makeUriChecks({
   identifier: "URIReference",
@@ -187,18 +175,18 @@ const uriChecks = makeUriChecks({
  * **Example** (Decode absolute URI reference)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { URIReference } from "@beep/rdf/Uri"
  *
- * const decoded = S.decodeUnknownSync(URIReference)("https://example.com/path")
- * decoded // => "https://example.com/path"
+ * Result.isSuccess(S.decodeResult(URIReference)("https://example.com/path")) // => true
  * ```
  *
  * @category models
  */
 export const URIReference = S.String.check(uriReferenceChecks).pipe(
   S.brand("URIReference"),
-  $Uri.annotate("URIReference", {
+  $I.annotate("URIReference", {
     description: "RFC 3986 URI reference syntax, including both absolute and relative forms.",
     semanticSchemaMetadata: uriReferenceMetadata
   })
@@ -221,18 +209,18 @@ export declare namespace URIReference {
  * **Example** (Decode relative path reference)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { RelativeURIReference } from "@beep/rdf/Uri"
  *
- * const decoded = S.decodeUnknownSync(RelativeURIReference)("/path/to/resource")
- * decoded // => "/path/to/resource"
+ * Result.isSuccess(S.decodeResult(RelativeURIReference)("/path/to/resource")) // => true
  * ```
  *
  * @category models
  */
 export const RelativeURIReference = S.String.check(relativeUriReferenceChecks).pipe(
   S.brand("RelativeURIReference"),
-  $Uri.annotate("RelativeURIReference", {
+  $I.annotate("RelativeURIReference", {
     description: "RFC 3986 relative URI reference syntax (`relative-ref`).",
     semanticSchemaMetadata: relativeUriReferenceMetadata
   })
@@ -255,18 +243,18 @@ export declare namespace RelativeURIReference {
  * **Example** (Decode absolute URI)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { AbsoluteURI } from "@beep/rdf/Uri"
  *
- * const decoded = S.decodeUnknownSync(AbsoluteURI)("https://example.com")
- * decoded // => "https://example.com"
+ * Result.isSuccess(S.decodeResult(AbsoluteURI)("https://example.com")) // => true
  * ```
  *
  * @category models
  */
 export const AbsoluteURI = S.String.check(absoluteUriChecks).pipe(
   S.brand("AbsoluteURI"),
-  $Uri.annotate("AbsoluteURI", {
+  $I.annotate("AbsoluteURI", {
     description: "RFC 3986 absolute URI syntax without a fragment component.",
     semanticSchemaMetadata: absoluteUriMetadata
   })
@@ -289,18 +277,18 @@ export declare namespace AbsoluteURI {
  * **Example** (Decode URI with fragment)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { URI } from "@beep/rdf/Uri"
  *
- * const decoded = S.decodeUnknownSync(URI)("https://example.com/page#anchor")
- * decoded // => "https://example.com/page#anchor"
+ * Result.isSuccess(S.decodeResult(URI)("https://example.com/page#anchor")) // => true
  * ```
  *
  * @category models
  */
 export const URI = S.String.check(uriChecks).pipe(
   S.brand("URI"),
-  $Uri.annotate("URI", {
+  $I.annotate("URI", {
     description: "RFC 3986 URI syntax.",
     semanticSchemaMetadata: uriMetadata
   })

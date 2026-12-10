@@ -31,16 +31,18 @@ const decodeContentHash = S.decodeUnknownOption(ContentHash)
  * **Example** (Print an id)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { instanceIri } from "@beep/rdf/InstanceIri"
  * import { ContentHash } from "@beep/schema/ContentHash"
  *
- * instanceIri(ContentHash.make(`sha256:${"a".repeat(64)}`)) ===
- *   `https://beep-effect.com/ns/instance/sha256-${"a".repeat(64)}` // => true
+ * const hex = Str.repeat(64)("a")
+ * instanceIri(ContentHash.make(`sha256:${hex}`)) ===
+ *   `https://beep-effect.com/ns/instance/sha256-${hex}` // => true
  * ```
  *
  * @category converting
  */
-export const instanceIri = (hash: ContentHash): IRI => IRI.make(mint("instance", instanceSegment(hash)))
+export const instanceIri = (hash: ContentHash): IRI => IRI.make(mint("instance", [instanceSegment(hash)]))
 
 /**
  * The content id an instance IRI prints, or none for any other IRI.
@@ -49,11 +51,12 @@ export const instanceIri = (hash: ContentHash): IRI => IRI.make(mint("instance",
  *
  * ```ts
  * import * as O from "effect/Option"
+ * import * as Str from "effect/String"
  * import { IRI } from "@beep/iri/Iri"
  * import { instanceHash, instanceIri } from "@beep/rdf/InstanceIri"
  * import { ContentHash } from "@beep/schema/ContentHash"
  *
- * const hash = ContentHash.make(`sha256:${"a".repeat(64)}`)
+ * const hash = ContentHash.make(`sha256:${Str.repeat(64)("a")}`)
  * O.contains(instanceHash(instanceIri(hash)), hash) // => true
  * O.isNone(instanceHash(IRI.make("https://example.org/activity/1"))) // => true
  * ```

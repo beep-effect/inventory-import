@@ -41,9 +41,13 @@ const edges = (pairs: ReadonlyArray<readonly [string, string]>): Dataset =>
   makeDataset(A.map(pairs, ([from, to]) => makeQuad(makeBlankNode(from), p, makeBlankNode(to))))
 
 const cycle = (labels: ReadonlyArray<string>): ReadonlyArray<readonly [string, string]> =>
-  A.map(
-    labels,
-    (label, index) => [label, O.getOrElse(A.get(labels, (index + 1) % labels.length), () => label)] as const
+  A.map(labels, (label, index) =>
+    A.get(labels, (index + 1) % labels.length).pipe(
+      O.match({
+        onNone: () => [label, label] as const,
+        onSome: (next) => [label, next] as const
+      })
+    )
   )
 
 const clique = (size: number): Dataset => {
@@ -112,7 +116,10 @@ const structuralChange = (target: Dataset): O.Option<Dataset> =>
     (candidate) => A.join(blankDegrees(candidate), ",") !== A.join(blankDegrees(target), ",")
   )
 
-const separated = Effect.fn("separated")(function* (pair: { readonly left: Dataset; readonly right: Dataset }) {
+const separated = Effect.fn("separated")(function* (pair: {
+  readonly left: Dataset
+  readonly right: Dataset
+}): Effect.fn.Return<void, CanonicalizationLimitExceeded, Digest.Digest> {
   const isomorphic = yield* isIsomorphic(pair.left, pair.right)
   const leftDigest = yield* canonicalDigest(pair.left)
   const rightDigest = yield* canonicalDigest(pair.right)
@@ -124,46 +131,48 @@ it.layer(Digest.layerWebCrypto, { timeout: "120 seconds" })(L61, (it) => {
   it.effect.prop(
     `${L61}: invariance under relabelling and listing order`,
     [relabelledCase],
-    ([{ original, relabelled }]) =>
-      Effect.gen(function* () {
-        const relabelledDigest = yield* canonicalDigest(reversed(relabelled))
-        const originalDigest = yield* canonicalDigest(original)
-        const isomorphic = yield* isIsomorphic(original, relabelled)
-        expect(relabelledDigest).toBe(originalDigest)
-        expect(isomorphic).toBe(true)
-      }),
+    Effect.fnUntraced(function* ([{ original, relabelled }]): Effect.fn.Return<
+      void,
+      CanonicalizationLimitExceeded,
+      Digest.Digest
+    > {
+      const relabelledDigest = yield* canonicalDigest(reversed(relabelled))
+      const originalDigest = yield* canonicalDigest(original)
+      const isomorphic = yield* isIsomorphic(original, relabelled)
+      expect(relabelledDigest).toBe(originalDigest)
+      expect(isomorphic).toBe(true)
+    }),
     runs
   )
 
   it.effect.prop(
     `${L61}: replacing one IRI separates the datasets`,
     [nonEmptyDataset],
-    ([target]) =>
-      Effect.gen(function* () {
-        const quads = A.fromIterable(target.quads)
-        const first = O.getOrThrow(A.head(quads))
-        const rest = A.drop(quads, 1)
-        const changed = Quad.make({
-          subject: first.subject,
-          predicate: makeNamedNode("https://absent.example.test/replaced"),
-          object: first.object,
-          graph: first.graph
-        })
-        yield* separated({ left: target, right: makeDataset(A.append(rest, changed)) })
-      }),
+    Effect.fnUntraced(function* ([target]): Effect.fn.Return<void, CanonicalizationLimitExceeded, Digest.Digest> {
+      const quads = A.fromIterable(target.quads)
+      const first = O.getOrThrow(A.head(quads))
+      const rest = A.drop(quads, 1)
+      const changed = Quad.make({
+        subject: first.subject,
+        predicate: makeNamedNode("https://absent.example.test/replaced"),
+        object: first.object,
+        graph: first.graph
+      })
+      yield* separated({ left: target, right: makeDataset(A.append(rest, changed)) })
+    }),
     runs
   )
 
   it.effect.prop(
     `${L61}: rewiring a blank-to-blank edge separates the datasets`,
     [datasetWithBlankEdge],
-    ([target]) =>
-      Effect.gen(function* () {
-        const changed = structuralChange(target)
-        if (O.isSome(changed)) {
-          yield* separated({ left: target, right: changed.value })
-        }
-      }),
+    Effect.fnUntraced(function* ([target]): Effect.fn.Return<void, CanonicalizationLimitExceeded, Digest.Digest> {
+      const changed = structuralChange(target)
+      yield* O.match(changed, {
+        onNone: () => Effect.void,
+        onSome: (right) => separated({ left: target, right })
+      })
+    }),
     runs
   )
 
@@ -184,37 +193,36 @@ it.layer(Digest.layerWebCrypto, { timeout: "120 seconds" })(L61, (it) => {
   it.effect.prop(
     `${L61}: the encoding is deduplicated, sorted and decodes to an equal dataset`,
     [dataset],
-    ([target]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(Dataset)(target)
-        const decoded = yield* S.decodeEffect(Dataset)(encoded)
-        assertEquals(decoded, target)
-        const decodedQuads = yield* Effect.forEach(encoded.quads, (quad) => S.decodeEffect(Quad)(quad), {
-          concurrency: 1
-        })
-        const lines = A.map(decodedQuads, serializeQuad)
-        expect(lines).toStrictEqual(lines.pipe(A.sort(Order.String), A.dedupe))
-        expect(lines.length).toBe(HashSet.size(target.quads))
-      }),
+    Effect.fnUntraced(function* ([target]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(Dataset)(target)
+      const decoded = yield* S.decodeEffect(Dataset)(encoded)
+      assertEquals(decoded, target)
+      const decodedQuads = yield* Effect.forEach(encoded.quads, (quad) => S.decodeEffect(Quad)(quad), {
+        concurrency: 1
+      })
+      const lines = A.map(decodedQuads, serializeQuad)
+      expect(lines).toStrictEqual(lines.pipe(A.sort(Order.String), A.dedupe))
+      expect(lines.length).toBe(HashSet.size(target.quads))
+    }),
     runs
   )
 
   it.effect.prop(
     `${L61}: the digest is the SHA-256 of the canonical N-Quads`,
     [dataset],
-    ([target]) =>
-      Effect.gen(function* () {
-        const form = yield* canonicalize(target)
-        const crypto = yield* Digest.Digest
-        const bytes = yield* crypto.digest(Digest.sha256, new TextEncoder().encode(form.nquads))
-        const digest = yield* canonicalDigest(target)
-        expect(digest).toBe(`sha256:${Hex.encode(bytes)}`)
-      }),
+    Effect.fnUntraced(function* ([target]): Effect.fn.Return<void, CanonicalizationLimitExceeded, Digest.Digest> {
+      const form = yield* canonicalize(target)
+      const crypto = yield* Digest.Digest
+      const bytes = yield* crypto.digest(Digest.sha256, new TextEncoder().encode(form.nquads))
+      const digest = yield* canonicalDigest(target)
+      expect(digest).toBe(`sha256:${Hex.encode(bytes)}`)
+    }),
     runs
   )
 
-  it.effect(`${L61}: K4 is within the bound and K6 is refused the same way twice`, () =>
-    Effect.gen(function* () {
+  it.effect(
+    `${L61}: K4 is within the bound and K6 is refused the same way twice`,
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CanonicalizationLimitExceeded | unknown, Digest.Digest> {
       const k4 = yield* canonicalize(clique(4))
       expect(HashSet.size(k4.dataset.quads)).toBe(12)
       const refusals = yield* Effect.all([Effect.flip(canonicalize(clique(6))), Effect.flip(canonicalize(clique(6)))], {
@@ -231,19 +239,19 @@ it.layer(Digest.layerWebCrypto, { timeout: "120 seconds" })(L61, (it) => {
   it.effect.prop(
     `${L61}: the bound does not depend on blank-node labels`,
     [relabelledCase],
-    ([{ original, relabelled }]) =>
-      Effect.gen(function* () {
-        const [left, right] = yield* Effect.all(
-          [Effect.result(canonicalize(original)), Effect.result(canonicalize(relabelled))],
-          { concurrency: 1 }
-        )
-        deepStrictEqual(Result.isFailure(left), Result.isFailure(right))
-      }),
+    Effect.fnUntraced(function* ([{ original, relabelled }]): Effect.fn.Return<void, never, Digest.Digest> {
+      const [left, right] = yield* Effect.all(
+        [Effect.result(canonicalize(original)), Effect.result(canonicalize(relabelled))],
+        { concurrency: 1 }
+      )
+      deepStrictEqual(Result.isFailure(left), Result.isFailure(right))
+    }),
     runs
   )
 
-  it.effect(`${L61}: ground datasets compare with Equal`, () =>
-    Effect.gen(function* () {
+  it.effect(
+    `${L61}: ground datasets compare with Equal`,
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CanonicalizationLimitExceeded, Digest.Digest> {
       const ground = makeDataset([
         makeQuad(makeNamedNode("https://example.test/s"), p, makeNamedNode("https://example.test/o"))
       ])

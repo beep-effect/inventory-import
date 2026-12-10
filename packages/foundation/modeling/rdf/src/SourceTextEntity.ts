@@ -18,6 +18,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Digest from "effect/crypto/Digest"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { mintCaptureId } from "@beep/text/Capture"
@@ -32,8 +33,6 @@ import { Literal, NamedNode, SimpleLiteralForm, makeDataset, makeLiteral, makeNa
 import { iri } from "./Registry.ts"
 import { RDF_TYPE } from "./Vocab/Rdf.ts"
 import { $I } from "./internal/identity.ts"
-
-const $Ste = $I.create("SourceTextEntity")
 
 /**
  * Why a dataset was refused as the interchange projection of a source-text identity.
@@ -60,7 +59,7 @@ export const SourceTextEntityRefusalReason = LiteralKit([
   "NotACapture",
   "IntegrityMismatch"
 ]).pipe(
-  $Ste.annotate("SourceTextEntityRefusalReason", {
+  $I.annotate("SourceTextEntityRefusalReason", {
     description: "Why a dataset was refused as the interchange projection of a source-text identity."
   })
 )
@@ -77,7 +76,7 @@ export declare namespace SourceTextEntityRefusalReason {
 }
 
 /**
- * A dataset is not the `prov:Entity` projection of a source-text identity under the reader's scope.
+ * A dataset is not the prov:Entity projection of a source-text identity under the reader's scope.
  *
  * **Example** (Describe a refusal)
  *
@@ -90,7 +89,7 @@ export declare namespace SourceTextEntityRefusalReason {
  * @category errors
  */
 export class SourceTextEntityRefused extends S.TaggedError<SourceTextEntityRefused, { readonly brand: unique symbol }>(
-  $Ste.id("SourceTextEntityRefused")
+  $I.id("SourceTextEntityRefused")
 )(
   "SourceTextEntityRefused",
   {
@@ -199,27 +198,31 @@ const keptValue =
  * import * as Effect from "effect/Effect"
  * import * as HashSet from "effect/HashSet"
  * import * as S from "effect/Schema"
+ * import * as Str from "effect/String"
  * import { toDataset } from "@beep/rdf/SourceTextEntity"
  * import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
  *
- * const identity = S.decodeUnknownSync(SourceTextIdentity)({
- *   scopeRef: "matter:example",
- *   sourceRef: "source:example",
- *   locator: "documents/source.txt",
- *   sourceDigest: `sha256:${"a".repeat(64)}`,
- *   textDigest: `sha256:${"b".repeat(64)}`,
- *   extractor: { name: "utf8", version: "1" },
- *   normalizationVersion: "1"
- * })
- *
- * Effect.runPromise(toDataset(identity).pipe(Effect.provide(Digest.layerWebCrypto))).then((dataset) =>
- *   console.log(HashSet.size(dataset.quads))
- * )
+ * const program = Effect.gen(function* () {
+ *   const identity = yield* S.decodeEffect(SourceTextIdentity)({
+ *     scopeRef: "matter:example",
+ *     sourceRef: "source:example",
+ *     locator: "documents/source.txt",
+ *     sourceDigest: `sha256:${Str.repeat(64)("a")}`,
+ *     textDigest: `sha256:${Str.repeat(64)("b")}`,
+ *     extractor: { name: "utf8", version: "1" },
+ *     normalizationVersion: "1"
+ *   })
+ *   const dataset = yield* toDataset(identity)
+ *   yield* Effect.log(HashSet.size(dataset.quads))
+ * }).pipe(Effect.provide(Digest.layerWebCrypto))
+ * void program
  * ```
  *
  * @category converting
  */
-export const toDataset = Effect.fn("SourceTextEntity.toDataset")(function* (identity: SourceTextIdentity) {
+export const toDataset = Effect.fn("SourceTextEntity.toDataset")(function* (
+  identity: SourceTextIdentity
+): Effect.fn.Return<Dataset, SourceTextEntityError | S.SchemaError, Digest.Digest> {
   const captureId = yield* mintCaptureId(identity)
   const subjectIri = instanceIri(captureId)
   const subject = makeNamedNode(subjectIri)
@@ -247,29 +250,32 @@ export const toDataset = Effect.fn("SourceTextEntity.toDataset")(function* (iden
  * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect"
  * import * as S from "effect/Schema"
+ * import * as Str from "effect/String"
  * import { fromDataset, toDataset } from "@beep/rdf/SourceTextEntity"
  * import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
  *
- * const identity = S.decodeUnknownSync(SourceTextIdentity)({
- *   scopeRef: "matter:example",
- *   sourceRef: "source:example",
- *   locator: "documents/source.txt",
- *   sourceDigest: `sha256:${"a".repeat(64)}`,
- *   textDigest: `sha256:${"b".repeat(64)}`,
- *   extractor: { name: "utf8", version: "1" },
- *   normalizationVersion: "1"
- * })
- *
- * const program = toDataset(identity).pipe(Effect.flatMap(fromDataset("matter:example")))
- * Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto))).then((decoded) =>
- *   console.log(decoded.sourceRef)
- * )
+ * const program = Effect.gen(function* () {
+ *   const identity = yield* S.decodeEffect(SourceTextIdentity)({
+ *     scopeRef: "matter:example",
+ *     sourceRef: "source:example",
+ *     locator: "documents/source.txt",
+ *     sourceDigest: `sha256:${Str.repeat(64)("a")}`,
+ *     textDigest: `sha256:${Str.repeat(64)("b")}`,
+ *     extractor: { name: "utf8", version: "1" },
+ *     normalizationVersion: "1"
+ *   })
+ *   const decoded = yield* toDataset(identity).pipe(Effect.flatMap(fromDataset("matter:example")))
+ *   yield* Effect.log(decoded.sourceRef)
+ * }).pipe(Effect.provide(Digest.layerWebCrypto))
+ * void program
  * ```
  *
  * @category converting
  */
 export const fromDataset = (scopeRef: string) =>
-  Effect.fn("SourceTextEntity.fromDataset")(function* (dataset: Dataset) {
+  Effect.fn("SourceTextEntity.fromDataset")(function* (
+    dataset: Dataset
+  ): Effect.fn.Return<SourceTextIdentity, SourceTextEntityError | S.SchemaError, Digest.Digest> {
     const quads = A.fromIterable(dataset.quads)
     const subject = yield* Effect.fromResult(captureSubject(quads))
     const field = keptValue({ quads, subject })

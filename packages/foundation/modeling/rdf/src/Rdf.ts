@@ -24,9 +24,8 @@ import { replaceAllWith } from "@beep/utils/Str"
 import type { RegistryPrefix } from "./Registry.ts"
 import { namespace } from "./Registry.ts"
 import { makeSemanticSchemaMetadata } from "./SemanticSchemaMetadata.ts"
+import { toAsciiUpperHex } from "./internal/asciiCase.ts"
 import { $I } from "./internal/identity.ts"
-
-const $Rdf = $I.create("rdf")
 
 const namespaceBindingMetadata = makeSemanticSchemaMetadata({
   kind: "RdfConstruct",
@@ -123,64 +122,54 @@ const datasetMetadata = makeSemanticSchemaMetadata({
 
 const PrefixLabelChecks = S.makeFilterGroup(
   [
-    S.isPattern(
-      /^(?:|[A-Za-z][A-Za-z0-9._-]*)$/,
-      $Rdf.annotate("PrefixLabelPatternCheck", {
-        title: "Prefix Label Pattern",
-        description: "A prefixed-name label or empty default-prefix label used in RDF namespace bindings.",
-        message:
-          "Prefix labels must be empty for the default prefix or begin with an ASCII letter and then use letters, digits, dot, underscore, or hyphen"
-      })
-    )
+    S.isPattern(/^(?:|[A-Za-z][A-Za-z0-9._-]*)$/, {
+      title: "Prefix Label Pattern",
+      description: "A prefixed-name label or empty default-prefix label used in RDF namespace bindings.",
+      message:
+        "Prefix labels must be empty for the default prefix or begin with an ASCII letter and then use letters, digits, dot, underscore, or hyphen"
+    })
   ],
-  $Rdf.annotate("PrefixLabelChecks", {
+  {
     title: "Prefix Label",
     description: "Checks for RDF prefix labels."
-  })
+  }
 )
 
 const LanguageTagChecks = S.makeFilterGroup(
   [
-    S.isPattern(
-      /^[a-z]+(?:-[a-z0-9]+)*$/,
-      $Rdf.annotate("LanguageTagPatternCheck", {
-        title: "Language Tag Pattern",
-        description: "A simple BCP 47-style language tag in the lowercase RDF value space.",
-        message: "Language tags must use lowercase alphanumeric subtags separated by hyphens"
-      })
-    )
+    S.isPattern(/^[a-z]+(?:-[a-z0-9]+)*$/, {
+      title: "Language Tag Pattern",
+      description: "A simple BCP 47-style language tag in the lowercase RDF value space.",
+      message: "Language tags must use lowercase alphanumeric subtags separated by hyphens"
+    })
   ],
-  $Rdf.annotate("LanguageTagChecks", {
+  {
     title: "Language Tag",
     description: "Checks for RDF literal language tags."
-  })
+  }
 )
 
 const BlankNodeLabelChecks = S.makeFilterGroup(
   [
-    S.isNonEmpty(
-      $Rdf.annotate("BlankNodeLabelNonEmptyCheck", {
-        title: "Blank Node Label Non Empty",
-        description: "Blank node labels must not be empty.",
-        message: "Blank node labels must not be empty"
-      })
-    ),
-    S.isTrimmed(
-      $Rdf.annotate("BlankNodeLabelTrimmedCheck", {
-        title: "Blank Node Label Trimmed",
-        description: "Blank node labels must not contain leading or trailing whitespace.",
-        message: "Blank node labels must not contain leading or trailing whitespace"
-      })
-    )
+    S.isNonEmpty({
+      title: "Blank Node Label Non Empty",
+      description: "Blank node labels must not be empty.",
+      message: "Blank node labels must not be empty"
+    }),
+    S.isTrimmed({
+      title: "Blank Node Label Trimmed",
+      description: "Blank node labels must not contain leading or trailing whitespace.",
+      message: "Blank node labels must not contain leading or trailing whitespace"
+    })
   ],
-  $Rdf.annotate("BlankNodeLabelChecks", {
+  {
     title: "Blank Node Label",
     description: "Checks for blank node labels."
-  })
+  }
 )
 
 const BlankNodeLabel = S.String.check(BlankNodeLabelChecks).pipe(
-  $Rdf.annotate("BlankNodeLabel", {
+  $I.annotate("BlankNodeLabel", {
     description: "Blank node label accepted by RDF/JS blank nodes."
   })
 )
@@ -191,20 +180,19 @@ const BlankNodeLabel = S.String.check(BlankNodeLabelChecks).pipe(
  * **Example** (Decode prefix labels)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { PrefixLabel } from "@beep/rdf/Rdf"
  *
- * const decoded = S.decodeUnknownSync(PrefixLabel)("schema")
- * const defaultPrefix = S.decodeUnknownSync(PrefixLabel)("")
- * decoded // => "schema"
- * defaultPrefix // => ""
+ * Result.isSuccess(S.decodeResult(PrefixLabel)("schema")) // => true
+ * Result.isSuccess(S.decodeResult(PrefixLabel)("")) // => true
  * ```
  *
  * @category models
  */
 export const PrefixLabel = S.String.check(PrefixLabelChecks).pipe(
   S.brand("PrefixLabel"),
-  $Rdf.annotate("PrefixLabel", {
+  $I.annotate("PrefixLabel", {
     description: "Prefix label used by RDF namespace bindings.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "Identifier",
@@ -238,18 +226,18 @@ const PrefixMapKeyChecks = S.makeFilterGroup(
     S.makeFilter(
       (prefixes: Readonly<Record<string, unknown>>) =>
         R.every(prefixes, (_namespace, prefix) => S.is(PrefixLabel)(prefix)),
-      $Rdf.annotate("PrefixMapKeyCheck", {
+      {
         title: "Prefix Map Keys",
         description: "Prefix maps must use RDF prefix labels for every key.",
         message:
           "Prefix labels must be empty for the default prefix or begin with an ASCII letter and then use letters, digits, dot, underscore, or hyphen"
-      })
+      }
     )
   ],
-  $Rdf.annotate("PrefixMapKeyChecks", {
+  {
     title: "Prefix Map Keys",
     description: "Checks for RDF prefix map keys."
-  })
+  }
 )
 
 /**
@@ -263,21 +251,18 @@ const PrefixMapKeyChecks = S.makeFilterGroup(
  * **Example** (Decode language tag)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { LanguageTag } from "@beep/rdf/Rdf"
  *
- * const tag = S.decodeUnknownSync(LanguageTag)("en-US")
- * tag // => "en-us"
+ * Result.isSuccess(S.decodeResult(LanguageTag)("en-US")) // => true
  * ```
  *
  * @category models
  */
 export const LanguageTag = S.String.pipe(
-  S.decodeTo(
-    S.String.check(LanguageTagChecks).pipe(S.brand("LanguageTag")),
-    SchemaTransformation.transform({ decode: Str.toLowerCase, encode: identity })
-  ),
-  $Rdf.annotate("LanguageTag", {
+  S.decodeTo(S.String.check(LanguageTagChecks).pipe(S.brand("LanguageTag")), SchemaTransformation.toLowerCase()),
+  $I.annotate("LanguageTag", {
     description: "RDF literal language tag, lowercased on decode.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "RdfConstruct",
@@ -313,14 +298,15 @@ export declare namespace LanguageTag {
  * **Example** (Decode named node)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { NamedNode } from "@beep/rdf/Rdf"
  *
- * const node = S.decodeUnknownSync(NamedNode)({
+ * const node = S.decodeResult(NamedNode)({
  *   termType: "NamedNode",
  *   value: "https://example.org/person/alice"
  * })
- * node.termType // => "NamedNode"
+ * Result.isSuccess(node) // => true
  * ```
  *
  * @category models
@@ -330,7 +316,7 @@ export class NamedNode extends S.Opaque<NamedNode, { readonly brand: unique symb
     termType: S.tag("NamedNode"),
     value: IRI
   }).pipe(
-    $Rdf.annotate("NamedNode", {
+    $I.annotate("NamedNode", {
       description: "RDF named node value aligned with RDF/JS.",
       semanticSchemaMetadata: namedNodeMetadata
     })
@@ -359,14 +345,15 @@ export declare namespace NamedNode {
  * **Example** (Decode blank node)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { BlankNode } from "@beep/rdf/Rdf"
  *
- * const node = S.decodeUnknownSync(BlankNode)({
+ * const node = S.decodeResult(BlankNode)({
  *   termType: "BlankNode",
  *   value: "b0"
  * })
- * node.value // => "b0"
+ * Result.isSuccess(node) // => true
  * ```
  *
  * @category models
@@ -376,7 +363,7 @@ export class BlankNode extends S.Opaque<BlankNode, { readonly brand: unique symb
     termType: S.tag("BlankNode"),
     value: BlankNodeLabel
   }).pipe(
-    $Rdf.annotate("BlankNode", {
+    $I.annotate("BlankNode", {
       description: "RDF blank node value aligned with RDF/JS.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "RdfConstruct",
@@ -416,7 +403,7 @@ const XSD_STRING_IRI = "http://www.w3.org/2001/XMLSchema#string"
 const RDF_LANG_STRING_IRI = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString"
 
 /**
- * Form of a simple literal, whose datatype is `xsd:string`.
+ * Form of a simple literal, whose datatype is xsd:string.
  *
  * **Example** (Construct simple literal form)
  *
@@ -430,10 +417,8 @@ const RDF_LANG_STRING_IRI = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langStri
  * @category models
  */
 export class SimpleLiteralForm extends S.Opaque<SimpleLiteralForm, { readonly brand: unique symbol }>()(
-  S.Struct({
-    _tag: S.tag("Simple")
-  }).pipe(
-    $Rdf.annotate("SimpleLiteralForm", {
+  S.TaggedStruct("Simple", {}).pipe(
+    $I.annotate("SimpleLiteralForm", {
       description: "Form of a simple literal, whose datatype is xsd:string."
     })
   )
@@ -457,21 +442,21 @@ const TypedLiteralFormChecks = S.makeFilterGroup(
     S.makeFilter(
       (form: { readonly datatype: { readonly value: string } }) =>
         form.datatype.value !== XSD_STRING_IRI && form.datatype.value !== RDF_LANG_STRING_IRI,
-      $Rdf.annotate("TypedLiteralFormDatatypeCheck", {
+      {
         title: "Typed Literal Datatype",
         description: "A typed literal names neither xsd:string nor rdf:langString.",
         message: "Typed literals must not use xsd:string or rdf:langString; use the Simple or LangTagged form"
-      })
+      }
     )
   ],
-  $Rdf.annotate("TypedLiteralFormChecks", {
+  {
     title: "Typed Literal Form",
     description: "Checks for typed literal forms."
-  })
+  }
 )
 
 /**
- * Form of a typed literal, whose datatype is neither `xsd:string` nor `rdf:langString`.
+ * Form of a typed literal, whose datatype is neither xsd:string nor rdf:langString.
  *
  * **Example** (Construct typed literal form)
  *
@@ -487,12 +472,11 @@ const TypedLiteralFormChecks = S.makeFilterGroup(
  * @category models
  */
 export class TypedLiteralForm extends S.Opaque<TypedLiteralForm, { readonly brand: unique symbol }>()(
-  S.Struct({
-    _tag: S.tag("Typed"),
+  S.TaggedStruct("Typed", {
     datatype: NamedNode
   }).pipe(
     S.check(TypedLiteralFormChecks),
-    $Rdf.annotate("TypedLiteralForm", {
+    $I.annotate("TypedLiteralForm", {
       description: "Form of a typed literal, whose datatype is neither xsd:string nor rdf:langString."
     })
   )
@@ -513,26 +497,26 @@ export declare namespace TypedLiteralForm {
 }
 
 /**
- * Form of a language-tagged literal, whose datatype is `rdf:langString`.
+ * Form of a language-tagged literal, whose datatype is rdf:langString.
  *
  * **Example** (Construct language-tagged literal form)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { LangTaggedLiteralForm, LanguageTag } from "@beep/rdf/Rdf"
  *
- * const form = LangTaggedLiteralForm.make({ language: S.decodeUnknownSync(LanguageTag)("EN") })
- * form.language // => "en"
+ * const form = Result.map(S.decodeResult(LanguageTag)("EN"), (language) => LangTaggedLiteralForm.make({ language }))
+ * Result.isSuccess(form) // => true
  * ```
  *
  * @category models
  */
 export class LangTaggedLiteralForm extends S.Opaque<LangTaggedLiteralForm, { readonly brand: unique symbol }>()(
-  S.Struct({
-    _tag: S.tag("LangTagged"),
+  S.TaggedStruct("LangTagged", {
     language: LanguageTag
   }).pipe(
-    $Rdf.annotate("LangTaggedLiteralForm", {
+    $I.annotate("LangTaggedLiteralForm", {
       description: "Form of a language-tagged literal, whose datatype is rdf:langString."
     })
   )
@@ -571,7 +555,7 @@ export declare namespace LangTaggedLiteralForm {
  */
 export const LiteralForm = S.Union([SimpleLiteralForm, TypedLiteralForm, LangTaggedLiteralForm]).pipe(
   S.toTaggedUnion("_tag"),
-  $Rdf.annotate("LiteralForm", {
+  $I.annotate("LiteralForm", {
     description: "The simple, typed or language-tagged form of an RDF literal."
   })
 )
@@ -607,7 +591,7 @@ export declare namespace LiteralForm {
  * @category errors
  */
 export class LiteralFormRefused extends S.TaggedError<LiteralFormRefused, { readonly brand: unique symbol }>(
-  $Rdf.id("LiteralFormRefused")
+  $I.id("LiteralFormRefused")
 )(
   "LiteralFormRefused",
   {
@@ -654,7 +638,7 @@ export class LiteralParts extends S.Opaque<LiteralParts, { readonly brand: uniqu
     datatype: S.String,
     language: S.optionalKey(S.String)
   }).pipe(
-    $Rdf.annotate("LiteralParts", {
+    $I.annotate("LiteralParts", {
       description: "Lexical form, datatype IRI and optional language tag of a literal as an RDF engine reports them."
     })
   )
@@ -739,7 +723,7 @@ export class Literal extends S.Opaque<Literal, { readonly brand: unique symbol }
     value: S.String,
     form: LiteralForm
   }).pipe(
-    $Rdf.annotate("Literal", {
+    $I.annotate("Literal", {
       description: "RDF literal value aligned with RDF/JS, with a simple, typed or language-tagged form.",
       semanticSchemaMetadata: literalMetadata
     })
@@ -801,7 +785,9 @@ export class Literal extends S.Opaque<Literal, { readonly brand: unique symbol }
      * ```
      */
     (value: string, datatype: string): Literal
-  } = dual(2, (value: string, datatype: string): Literal => Result.getOrThrow(Literal.fromParts({ value, datatype })))
+  } = dual(2, (value: string, datatype: string): Literal =>
+    pipe(Literal.fromParts({ value, datatype }), Result.getOrThrowWith(identity))
+  )
 
   /**
    * Build a language-tagged RDF literal from its lexical value and language tag.
@@ -839,7 +825,7 @@ export class Literal extends S.Opaque<Literal, { readonly brand: unique symbol }
      */
     (value: string, language: string): Literal
   } = dual(2, (value: string, language: string): Literal =>
-    Result.getOrThrow(Literal.fromParts({ value, datatype: RDF_LANG_STRING_IRI, language }))
+    pipe(Literal.fromParts({ value, datatype: RDF_LANG_STRING_IRI, language }), Result.getOrThrowWith(identity))
   )
 
   /**
@@ -903,14 +889,15 @@ export declare namespace Literal {
  * **Example** (Decode default graph)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { DefaultGraph } from "@beep/rdf/Rdf"
  *
- * const graph = S.decodeUnknownSync(DefaultGraph)({
+ * const graph = S.decodeResult(DefaultGraph)({
  *   termType: "DefaultGraph",
  *   value: ""
  * })
- * graph.value // => ""
+ * Result.isSuccess(graph) // => true
  * ```
  *
  * @category models
@@ -920,7 +907,7 @@ export class DefaultGraph extends S.Opaque<DefaultGraph, { readonly brand: uniqu
     termType: S.tag("DefaultGraph"),
     value: S.tag("")
   }).pipe(
-    $Rdf.annotate("DefaultGraph", {
+    $I.annotate("DefaultGraph", {
       description: "RDF default graph term aligned with RDF/JS.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "RdfConstruct",
@@ -952,9 +939,28 @@ export declare namespace DefaultGraph {
   }
 }
 
-const TermDefinition = S.Union([NamedNode, BlankNode, Literal, DefaultGraph])
-const TermUntagged = TermDefinition.pipe(
-  $Rdf.annotate("Term", {
+/**
+ * RDF term union aligned with RDF/JS.
+ *
+ * **Example** (Decode term union)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { Term } from "@beep/rdf/Rdf"
+ *
+ * const term = S.decodeResult(Term)({
+ *   termType: "NamedNode",
+ *   value: "https://example.org/person/alice"
+ * })
+ * Result.isSuccess(term) // => true
+ * ```
+ *
+ * @category models
+ */
+export const Term = S.Union([NamedNode, BlankNode, Literal, DefaultGraph]).pipe(
+  S.toTaggedUnion("termType"),
+  $I.annotate("Term", {
     description: "RDF term union aligned with RDF/JS.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "RdfConstruct",
@@ -975,26 +981,6 @@ const TermUntagged = TermDefinition.pipe(
   })
 )
 
-/**
- * RDF term union aligned with RDF/JS.
- *
- * **Example** (Decode term union)
- *
- * ```ts
- * import * as S from "effect/Schema"
- * import { Term } from "@beep/rdf/Rdf"
- *
- * const term = S.decodeUnknownSync(Term)({
- *   termType: "NamedNode",
- *   value: "https://example.org/person/alice"
- * })
- * term.termType // => "NamedNode"
- * ```
- *
- * @category models
- */
-export const Term = TermUntagged.pipe(S.toTaggedUnion("termType"))
-
 export type Term = typeof Term.Type
 
 export declare namespace Term {
@@ -1006,28 +992,29 @@ export declare namespace Term {
   export type Encoded = NamedNode.Encoded | BlankNode.Encoded | Literal.Encoded | DefaultGraph.Encoded
 }
 
-const SubjectDefinition = S.Union([NamedNode, BlankNode])
-const SubjectUntagged = SubjectDefinition.pipe($Rdf.annotate("Subject", { description: "RDF subject term union." }))
-
 /**
  * RDF subject term union.
  *
  * **Example** (Decode subject term)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Subject } from "@beep/rdf/Rdf"
  *
- * const subject = S.decodeUnknownSync(Subject)({
+ * const subject = S.decodeResult(Subject)({
  *   termType: "BlankNode",
  *   value: "subject0"
  * })
- * subject.termType // => "BlankNode"
+ * Result.isSuccess(subject) // => true
  * ```
  *
  * @category models
  */
-export const Subject = SubjectUntagged.pipe(S.toTaggedUnion("termType"))
+export const Subject = S.Union([NamedNode, BlankNode]).pipe(
+  S.toTaggedUnion("termType"),
+  $I.annotate("Subject", { description: "RDF subject term union." })
+)
 
 export type Subject = typeof Subject.Type
 
@@ -1040,29 +1027,27 @@ export declare namespace Subject {
   export type Encoded = NamedNode.Encoded | BlankNode.Encoded
 }
 
-const ObjectTermDefinition = S.Union([NamedNode, BlankNode, Literal])
-const ObjectTermUntagged = ObjectTermDefinition.pipe(
-  $Rdf.annotate("ObjectTerm", {
-    description: "RDF object term union."
-  })
-)
-
 /**
  * RDF object term union.
  *
  * **Example** (Decode object term)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { ObjectTerm, makeLiteral } from "@beep/rdf/Rdf"
  *
- * const object = S.decodeUnknownSync(ObjectTerm)(makeLiteral("Alice"))
- * object.termType // => "Literal"
+ * Result.isSuccess(S.decodeResult(ObjectTerm)(makeLiteral("Alice"))) // => true
  * ```
  *
  * @category models
  */
-export const ObjectTerm = ObjectTermUntagged.pipe(S.toTaggedUnion("termType"))
+export const ObjectTerm = S.Union([NamedNode, BlankNode, Literal]).pipe(
+  S.toTaggedUnion("termType"),
+  $I.annotate("ObjectTerm", {
+    description: "RDF object term union."
+  })
+)
 
 export type ObjectTerm = typeof ObjectTerm.Type
 
@@ -1075,32 +1060,31 @@ export declare namespace ObjectTerm {
   export type Encoded = NamedNode.Encoded | BlankNode.Encoded | Literal.Encoded
 }
 
-const GraphTermDefinition = S.Union([NamedNode, BlankNode, DefaultGraph])
-const GraphTermUntagged = GraphTermDefinition.pipe(
-  $Rdf.annotate("GraphTerm", {
-    description: "RDF graph term union."
-  })
-)
-
 /**
  * RDF graph term union.
  *
  * **Example** (Decode graph term)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { GraphTerm } from "@beep/rdf/Rdf"
  *
- * const graph = S.decodeUnknownSync(GraphTerm)({
+ * const graph = S.decodeResult(GraphTerm)({
  *   termType: "DefaultGraph",
  *   value: ""
  * })
- * graph.termType // => "DefaultGraph"
+ * Result.isSuccess(graph) // => true
  * ```
  *
  * @category models
  */
-export const GraphTerm = GraphTermUntagged.pipe(S.toTaggedUnion("termType"))
+export const GraphTerm = S.Union([NamedNode, BlankNode, DefaultGraph]).pipe(
+  S.toTaggedUnion("termType"),
+  $I.annotate("GraphTerm", {
+    description: "RDF graph term union."
+  })
+)
 
 export type GraphTerm = typeof GraphTerm.Type
 
@@ -1138,7 +1122,7 @@ export class Quad extends S.Opaque<Quad, { readonly brand: unique symbol }>()(
     object: ObjectTerm,
     graph: GraphTerm
   }).pipe(
-    $Rdf.annotate("Quad", {
+    $I.annotate("Quad", {
       description: "RDF quad value aligned with RDF/JS.",
       semanticSchemaMetadata: quadMetadata
     })
@@ -1204,7 +1188,7 @@ export class Dataset extends S.Opaque<Dataset, { readonly brand: unique symbol }
   S.Struct({
     quads: QuadSet
   }).pipe(
-    $Rdf.annotate("Dataset", {
+    $I.annotate("Dataset", {
       description: "Set of RDF quads whose encoded form is sorted by canonical N-Quads line.",
       semanticSchemaMetadata: datasetMetadata
     })
@@ -1230,14 +1214,15 @@ export declare namespace Dataset {
  * **Example** (Decode namespace binding)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { NamespaceBinding } from "@beep/rdf/Rdf"
  *
- * const binding = S.decodeUnknownSync(NamespaceBinding)({
+ * const binding = S.decodeResult(NamespaceBinding)({
  *   prefix: "schema",
  *   namespace: "https://schema.org/"
  * })
- * binding.prefix // => "schema"
+ * Result.isSuccess(binding) // => true
  * ```
  *
  * @category models
@@ -1247,7 +1232,7 @@ export class NamespaceBinding extends S.Opaque<NamespaceBinding, { readonly bran
     prefix: PrefixLabel,
     namespace: IRI
   }).pipe(
-    $Rdf.annotate("NamespaceBinding", {
+    $I.annotate("NamespaceBinding", {
       description: "Prefix-to-namespace binding for RDF compaction and expansion.",
       semanticSchemaMetadata: namespaceBindingMetadata
     })
@@ -1272,13 +1257,14 @@ export declare namespace NamespaceBinding {
  * **Example** (Decode prefix map)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { PrefixMap } from "@beep/rdf/Rdf"
  *
- * const prefixes = S.decodeUnknownSync(PrefixMap)({
+ * const prefixes = S.decodeResult(PrefixMap)({
  *   schema: "https://schema.org/"
  * })
- * Object.keys(prefixes) // => ["schema"]
+ * Result.isSuccess(prefixes) // => true
  * ```
  *
  * @category models
@@ -1286,7 +1272,7 @@ export declare namespace NamespaceBinding {
 export const PrefixMap = S.Record(S.String, IRI).pipe(
   S.check(PrefixMapKeyChecks),
   S.decodeTo(S.Record(PrefixLabel, IRI)),
-  $Rdf.annotate("PrefixMap", {
+  $I.annotate("PrefixMap", {
     description: "Prefix map keyed by RDF prefix labels.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "RdfConstruct",
@@ -1360,7 +1346,7 @@ export const makeNamedNode = (value: string): NamedNode =>
       termType: "NamedNode",
       value
     }),
-    Result.getOrThrow
+    Result.getOrThrowWith(identity)
   )
 
 /**
@@ -1381,7 +1367,7 @@ export const makeNamedNode = (value: string): NamedNode =>
 export const makeBlankNode = (value: string): BlankNode =>
   BlankNode.make({
     termType: "BlankNode",
-    value: Result.getOrThrow(S.decodeResult(BlankNodeLabel)(value))
+    value: pipe(S.decodeResult(BlankNodeLabel)(value), Result.getOrThrowWith(identity))
   })
 
 /**
@@ -1407,7 +1393,7 @@ export const makeLiteral = (value: string): Literal =>
   Literal.make({ termType: "Literal", value, form: SimpleLiteralForm.make({}) })
 
 /**
- * Object and optional graph settings for {@link makeQuad}.
+ * Object and optional graph settings for makeQuad.
  *
  * **Example** (Construct quad options)
  *
@@ -1425,7 +1411,7 @@ export class MakeQuadOptions extends S.Opaque<MakeQuadOptions, { readonly brand:
     object: ObjectTerm,
     graph: GraphTerm.pipe(S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Rdf.annotate("MakeQuadOptions", {
+    $I.annotate("MakeQuadOptions", {
       description: "Object and optional graph settings for makeQuad."
     })
   )
@@ -1444,7 +1430,7 @@ export declare namespace MakeQuadOptions {
 }
 
 /**
- * In-memory object and optional graph input accepted by {@link makeQuad}.
+ * In-memory object and optional graph input accepted by makeQuad.
  *
  * **Example** (Type quad options input)
  *
@@ -1464,7 +1450,7 @@ export class MakeQuadOptionsInput extends S.Opaque<MakeQuadOptionsInput, { reado
     object: ObjectTerm,
     graph: GraphTerm.pipe(S.optionalKey)
   }).pipe(
-    $Rdf.annotate("MakeQuadOptionsInput", {
+    $I.annotate("MakeQuadOptionsInput", {
       description: "In-memory object and optional graph input accepted by makeQuad."
     })
   )
@@ -1574,15 +1560,30 @@ export const makeQuad: {
    * ```
    */
   (predicate: NamedNode, options: MakeQuadOptionsInput): (subject: Subject) => Quad
-} = dual(3, (subject: Subject, predicate: NamedNode, input: ObjectTerm | MakeQuadOptionsInput): Quad =>
-  Quad.make({
-    subject,
-    predicate,
-    object: isMakeQuadOptions(input) ? input.object : input,
-    graph: isMakeQuadOptions(input)
-      ? pipe(input.graph, O.fromUndefinedOr, O.getOrElse(makeDefaultGraph))
-      : makeDefaultGraph()
-  })
+} = dual(3, (subject: Subject, predicate: NamedNode, objectOrOptions: ObjectTerm | MakeQuadOptionsInput): Quad =>
+  isMakeQuadOptions(objectOrOptions)
+    ? O.match(O.fromUndefinedOr(objectOrOptions.graph), {
+        onNone: () =>
+          Quad.make({
+            subject,
+            predicate,
+            object: objectOrOptions.object,
+            graph: makeDefaultGraph()
+          }),
+        onSome: (graph) =>
+          Quad.make({
+            subject,
+            predicate,
+            object: objectOrOptions.object,
+            graph
+          })
+      })
+    : Quad.make({
+        subject,
+        predicate,
+        object: objectOrOptions,
+        graph: makeDefaultGraph()
+      })
 )
 
 /**
@@ -1607,7 +1608,7 @@ export const makeQuad: {
  */
 export const makeDataset = (quads: Iterable<Quad>): Dataset => Dataset.make({ quads: HashSet.fromIterable(quads) })
 
-const toUchar = (code: number): string => `\\u${pipe(code.toString(16), Str.toUpperCase, Str.padStart(4, "0"))}`
+const toUchar = (code: number): string => `\\u${pipe(code.toString(16), toAsciiUpperHex, Str.padStart(4, "0"))}`
 
 const escapeLiteralLexical: (value: string) => string = replaceAllWith(/[\u0000-\u001F\u007F"\\]/g, (ch) =>
   Match.value(ch).pipe(
@@ -1618,16 +1619,15 @@ const escapeLiteralLexical: (value: string) => string = replaceAllWith(/[\u0000-
     Match.when("\r", () => "\\r"),
     Match.when('"', () => '\\"'),
     Match.when("\\", () => "\\\\"),
-    Match.orElse((other) => pipe(Str.charCodeAt(0)(other), O.map(toUchar), O.getOrElse(constant(other))))
+    Match.orElse((other) => O.match(Str.charCodeAt(0)(other), { onNone: () => other, onSome: toUchar }))
   )
 )
 
 const toBlankNodeEscape = (ch: string): string =>
-  pipe(
-    Str.codePointAt(0)(ch),
-    O.map((code) => `_u${pipe(code.toString(16), Str.toUpperCase, Str.padStart(4, "0"))}`),
-    O.getOrElse(constant(ch))
-  )
+  O.match(Str.codePointAt(0)(ch), {
+    onNone: () => ch,
+    onSome: (code) => `_u${pipe(code.toString(16), toAsciiUpperHex, Str.padStart(4, "0"))}`
+  })
 
 const encodeBlankNodeLabel: (value: string) => string = replaceAllWith(/[^A-Za-z0-9]/g, toBlankNodeEscape)
 

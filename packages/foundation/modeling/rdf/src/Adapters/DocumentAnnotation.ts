@@ -53,22 +53,21 @@ export const DOCUMENT_ANNOTATION_CONTEXT = [
   }
 ] as const
 
-const $Doc = $I.create("Adapters/DocumentAnnotation")
 const DocoTerm = LiteralKit(DOCO_TERMS)
 const DeoTerm = LiteralKit(DEO_TERMS)
 const FabioTerm = LiteralKit(FABIO_TERMS)
 const CitoTerm = LiteralKit(CITO_TERMS)
 const DeoType = S.TemplateLiteral([DEO_NAMESPACE, DeoTerm]).pipe(
-  $Doc.annotate("DeoType", { description: "Curated DEO discourse class IRI." })
+  $I.annotate("DeoType", { description: "Curated DEO discourse class IRI." })
 )
 const StructuralType = S.Union([S.TemplateLiteral([DOCO_NAMESPACE, DocoTerm]), DeoType]).pipe(
-  $Doc.annotate("StructuralType", { description: "Curated DOCO or DEO type of the annotated node." })
+  $I.annotate("StructuralType", { description: "Curated DOCO or DEO type of the annotated node." })
 )
 const DocumentType = S.TemplateLiteral([FABIO_NAMESPACE, FabioTerm]).pipe(
-  $Doc.annotate("DocumentType", { description: "Curated FaBiO type of the containing document." })
+  $I.annotate("DocumentType", { description: "Curated FaBiO type of the containing document." })
 )
 const CitationPredicate = S.TemplateLiteral([CITO_NAMESPACE, CitoTerm]).pipe(
-  $Doc.annotate("CitationPredicate", { description: "Curated CiTO predicate carried by a citation statement." })
+  $I.annotate("CitationPredicate", { description: "Curated CiTO predicate carried by a citation statement." })
 )
 const optionalIri = S.OptionFromOptionalKey(IRIReference).pipe(S.withConstructorDefault(Effect.succeedNone))
 
@@ -108,7 +107,7 @@ export class DocumentCitation extends S.Opaque<DocumentCitation, { readonly bran
     predicate: CitationPredicate,
     object: IRIReference
   }).pipe(
-    $Doc.annotate("DocumentCitation", {
+    $I.annotate("DocumentCitation", {
       description: "RDF statement carrying an optional citation intent without inference."
     })
   )
@@ -164,7 +163,7 @@ export class DocumentAnnotationBody extends S.Opaque<DocumentAnnotationBody, { r
     wasAttributedTo: optionalIri,
     wasGeneratedBy: optionalIri
   }).pipe(
-    $Doc.annotate("DocumentAnnotationBody", {
+    $I.annotate("DocumentAnnotationBody", {
       description: "SPAR structural/document typing with per-instance refinement and PROV."
     })
   )
@@ -192,7 +191,7 @@ class NodeTarget extends S.Opaque<NodeTarget, { readonly brand: unique symbol }>
     type: S.tag("SpecificResource"),
     selector: WebAnnotationFragmentSelector
   }).pipe(
-    $Doc.annotate("NodeTarget", {
+    $I.annotate("NodeTarget", {
       description: "Web Annotation SpecificResource target selecting a document fragment."
     })
   )
@@ -242,20 +241,44 @@ export class DocumentAnnotation extends S.Opaque<DocumentAnnotation, { readonly 
         rdf: S.tag("http://www.w3.org/1999/02/22-rdf-syntax-ns#"),
         // literal-case: W3C PROV namespace IRI
         prov: S.tag("http://www.w3.org/ns/prov#"),
-        // literal-case: W3C RDF/JSON-LD keyword
-        discourseType: S.Struct({ "@id": S.tag("rdf:type"), "@type": S.tag("@id") }),
+        discourseType: S.Struct({
+          // literal-case: W3C RDF CURIE
+          "@id": S.tag("rdf:type"),
+          // literal-case: W3C JSON-LD keyword
+          "@type": S.tag("@id")
+        }),
         pattern: S.tag(documentPatternIri),
         citation: S.tag(documentCitationIri),
-        // literal-case: W3C RDF/JSON-LD keyword
-        subject: S.Struct({ "@id": S.tag("rdf:subject"), "@type": S.tag("@id") }),
-        // literal-case: W3C RDF/JSON-LD keyword
-        predicate: S.Struct({ "@id": S.tag("rdf:predicate"), "@type": S.tag("@id") }),
-        // literal-case: W3C RDF/JSON-LD keyword
-        object: S.Struct({ "@id": S.tag("rdf:object"), "@type": S.tag("@id") }),
-        // literal-case: W3C PROV/JSON-LD keyword
-        wasAttributedTo: S.Struct({ "@id": S.tag("prov:wasAttributedTo"), "@type": S.tag("@id") }),
-        // literal-case: W3C PROV/JSON-LD keyword
-        wasGeneratedBy: S.Struct({ "@id": S.tag("prov:wasGeneratedBy"), "@type": S.tag("@id") })
+        subject: S.Struct({
+          // literal-case: W3C RDF CURIE
+          "@id": S.tag("rdf:subject"),
+          // literal-case: W3C JSON-LD keyword
+          "@type": S.tag("@id")
+        }),
+        predicate: S.Struct({
+          // literal-case: W3C RDF CURIE
+          "@id": S.tag("rdf:predicate"),
+          // literal-case: W3C JSON-LD keyword
+          "@type": S.tag("@id")
+        }),
+        object: S.Struct({
+          // literal-case: W3C RDF CURIE
+          "@id": S.tag("rdf:object"),
+          // literal-case: W3C JSON-LD keyword
+          "@type": S.tag("@id")
+        }),
+        wasAttributedTo: S.Struct({
+          // literal-case: W3C PROV CURIE
+          "@id": S.tag("prov:wasAttributedTo"),
+          // literal-case: W3C JSON-LD keyword
+          "@type": S.tag("@id")
+        }),
+        wasGeneratedBy: S.Struct({
+          // literal-case: W3C PROV CURIE
+          "@id": S.tag("prov:wasGeneratedBy"),
+          // literal-case: W3C JSON-LD keyword
+          "@type": S.tag("@id")
+        })
       })
     ]).pipe(
       S.withConstructorDefault(Effect.succeed(DOCUMENT_ANNOTATION_CONTEXT)),
@@ -266,7 +289,7 @@ export class DocumentAnnotation extends S.Opaque<DocumentAnnotation, { readonly 
     target: NodeTarget,
     body: DocumentAnnotationBody
   }).pipe(
-    $Doc.annotate("DocumentAnnotation", {
+    $I.annotate("DocumentAnnotation", {
       description: "OA document annotation with stable node selector and SPAR/PROV body."
     })
   )

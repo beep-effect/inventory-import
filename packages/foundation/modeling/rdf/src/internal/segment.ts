@@ -14,7 +14,7 @@ import { $I } from "./identity.ts"
 
 const SegmentCheck = S.makeFilterGroup(
   [
-    S.makeFilter((segment: string) => (Str.length(segment) > 0 ? undefined : "Identity segments cannot be empty."), {
+    S.makeFilter((segment: string) => (Str.isNonEmpty(segment) ? undefined : "Identity segments cannot be empty."), {
       description: "Identity segments are non-empty."
     }),
     S.makeFilter(

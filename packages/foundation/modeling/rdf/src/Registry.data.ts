@@ -3,6 +3,7 @@
  *
  * @packageDocumentation
  */
+
 import { IdentityAuthority } from "./Authority.ts"
 
 /**

@@ -16,9 +16,11 @@ describe("failure tag projection keeps the complete cause, unlike a lossy Exit.m
     "retains typed failure, defect and interruption reasons together",
     { tag: S.String, defect: S.String, fiberId: S.Int },
     ({ tag, defect, fiberId }) => {
-      const input = Exit.failCause(
-        Cause.combine(Cause.fail(taggedFailure(tag)), Cause.combine(Cause.die(defect), Cause.interrupt(fiberId)))
+      const cause = Cause.combine(
+        Cause.fail(taggedFailure(tag)),
+        Cause.combine(Cause.die(defect), Cause.interrupt(fiberId))
       )
+      const input = Exit.failCause(cause)
       const expected = Cause.combine(Cause.fail(tag), Cause.combine(Cause.die(defect), Cause.interrupt(fiberId)))
       assertExitFailure(mapFailureTags(input), expected)
     },

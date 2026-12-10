@@ -2,10 +2,11 @@ import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
-import type { GraphTerm, NamedNode, ObjectTerm, Quad, Subject } from "@beep/rdf/Rdf"
+import type { NamedNode, ObjectTerm, Quad, Subject } from "@beep/rdf/Rdf"
 import { Literal, MakeQuadOptionsInput, makeBlankNode, makeNamedNode, makeQuad } from "@beep/rdf/Rdf"
 import { replaceAllWith } from "@beep/utils/Str"
 
@@ -30,14 +31,24 @@ const echar: Readonly<Record<string, string>> = {
   "\\": "\\"
 }
 
+const stripEdgeWhitespace: (text: string) => string = replaceAllWith(/^\s+|\s+$/g, () => "")
+
+const matchGroup =
+  (match: O.Option<RegExpExecArray>) =>
+  (index: number): O.Option<string> =>
+    O.flatMap(match, (parts) => O.fromUndefinedOr(parts[index]))
+
+const optionText = (value: O.Option<string>): string => A.join(A.fromOption(value), "")
+
 const unescape: (text: string) => string = replaceAllWith(
   /\\(?:u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8})|(.))/gu,
   (_match, ...groups) => {
-    const [short, long, single] = A.map(A.take(groups, 3), (group) => (P.isString(group) ? group : undefined))
-    return pipe(
-      O.fromUndefinedOr(short ?? long),
-      O.map((hex) => String.fromCodePoint(Number.parseInt(hex, 16))),
-      O.getOrElse(() => echar[single ?? ""] ?? "")
+    const [short, long, single] = A.map(A.take(groups, 3), (group) => (P.isString(group) ? O.some(group) : O.none()))
+    return O.orElse(O.flatten(A.get([short, long], 0)), () => O.flatten(A.get([short, long], 1))).pipe(
+      O.match({
+        onSome: (hex) => String.fromCodePoint(Number.parseInt(hex, 16)),
+        onNone: () => optionText(O.flatMap(O.flatten(A.get([short, long, single], 2)), (key) => R.get(echar, key)))
+      })
     )
   }
 )
@@ -51,36 +62,42 @@ const objectOf = (token: string): ObjectTerm => {
   if (!Str.startsWith('"')(token)) {
     return subjectOf(token)
   }
-  const [, value = "", datatype, language] = literalParts.exec(token) ?? []
-  const lexical = unescape(value)
+  const match = O.fromNullishOr(literalParts.exec(token))
+  const group = matchGroup(match)
+  const lexical = unescape(optionText(group(1)))
   return Result.getOrThrow(
-    Literal.fromParts(
-      language === undefined
-        ? { value: lexical, datatype: datatype ?? "http://www.w3.org/2001/XMLSchema#string" }
-        : { value: lexical, datatype: "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString", language }
-    )
+    O.match(group(3), {
+      onSome: (language) =>
+        Literal.fromParts({
+          value: lexical,
+          datatype: "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString",
+          language
+        }),
+      onNone: () =>
+        O.match(group(2), {
+          onSome: (datatype) => Literal.fromParts({ value: lexical, datatype }),
+          onNone: () => Literal.fromParts({ value: lexical, datatype: "http://www.w3.org/2001/XMLSchema#string" })
+        })
+    })
   )
 }
 
-const graphOf = (token: string | undefined): GraphTerm | undefined =>
-  token === undefined ? undefined : subjectOf(token)
-
 const quadOf = (line: string): Quad => {
-  const [, subject = "", predicate = "", object = "", graph] = linePattern.exec(line) ?? []
-  const graphTerm = graphOf(graph)
-  return makeQuad(
-    subjectOf(subject),
-    iriOf(predicate),
-    graphTerm === undefined
-      ? MakeQuadOptionsInput.make({ object: objectOf(object) })
-      : MakeQuadOptionsInput.make({ object: objectOf(object), graph: graphTerm })
-  )
+  const match = O.fromNullishOr(linePattern.exec(line))
+  const group = matchGroup(match)
+  const subject = subjectOf(optionText(group(1)))
+  const predicate = iriOf(optionText(group(2)))
+  const object = objectOf(optionText(group(3)))
+  return O.match(O.map(group(4), subjectOf), {
+    onNone: () => makeQuad(subject, predicate, MakeQuadOptionsInput.make({ object })),
+    onSome: (graph) => makeQuad(subject, predicate, MakeQuadOptionsInput.make({ object, graph }))
+  })
 }
 
 export const parseNQuads = (text: string): ReadonlyArray<Quad> =>
   pipe(
     Str.split("\n")(text),
-    A.map(Str.trim),
+    A.map(stripEdgeWhitespace),
     A.filter((line) => Str.isNonEmpty(line) && !Str.startsWith("#")(line)),
     A.map(quadOf)
   )

@@ -11,7 +11,6 @@ import { dual, pipe } from "effect/Function"
 import type * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import type * as AST from "effect/SchemaAST"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaParser from "effect/SchemaParser"
 
@@ -22,8 +21,6 @@ import * as Sha256 from "@beep/schema/Sha256"
 import { URLStr } from "@beep/schema/URL"
 
 import { $I } from "./internal/identity.ts"
-
-const $Meta = $I.create("semantic-schema-metadata")
 
 /**
  * Closed v1 metadata kind domain for semantic-web schemas.
@@ -50,7 +47,7 @@ export const SemanticSchemaMetadataKind = LiteralKit([
   "ServiceContract",
   "AdapterBoundary"
 ]).pipe(
-  $Meta.annotate("SemanticSchemaMetadataKind", {
+  $I.annotate("SemanticSchemaMetadataKind", {
     description: "Closed v1 metadata kind domain for semantic-web schemas."
   })
 )
@@ -90,7 +87,7 @@ export declare namespace SemanticSchemaMetadataKind {
  * @category models
  */
 export const SemanticSchemaStatus = LiteralKit(["Experimental", "Stable", "Deprecated"]).pipe(
-  $Meta.annotate("SemanticSchemaStatus", {
+  $I.annotate("SemanticSchemaStatus", {
     description: "Stability classification for semantic-web schema metadata."
   })
 )
@@ -112,17 +109,17 @@ export declare namespace SemanticSchemaStatus {
  * **Example** (Decode disposition value)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { SemanticSchemaSpecificationDisposition } from "@beep/rdf/SemanticSchemaMetadata"
  *
- * const disposition = S.decodeUnknownSync(SemanticSchemaSpecificationDisposition)("Normative")
- * disposition // => "Normative"
+ * Result.isSuccess(S.decodeResult(SemanticSchemaSpecificationDisposition)("Normative")) // => true
  * ```
  *
  * @category models
  */
 export const SemanticSchemaSpecificationDisposition = LiteralKit(["Normative", "Informative"]).pipe(
-  $Meta.annotate("SemanticSchemaSpecificationDisposition", {
+  $I.annotate("SemanticSchemaSpecificationDisposition", {
     description: "Specification disposition attached to a semantic schema reference."
   })
 )
@@ -153,19 +150,16 @@ export declare namespace SemanticSchemaSpecificationDisposition {
  *
  * @category models
  */
+// literal-case: external W3C and JSON format names kept as published
 export const SemanticRepresentationKind = LiteralKit([
-  // literal-case: external W3C/JSON format name
   "RDF/JS",
-  // literal-case: external W3C/JSON format name
   "JSON-LD",
   "Turtle",
   "TriG",
-  // literal-case: external W3C/JSON format name
   "RDF/XML",
-  // literal-case: external W3C/JSON format name
   "JSON Schema"
 ]).pipe(
-  $Meta.annotate("SemanticRepresentationKind", {
+  $I.annotate("SemanticRepresentationKind", {
     description: "Representation label for semantic-web values."
   })
 )
@@ -187,15 +181,16 @@ export declare namespace SemanticRepresentationKind {
  * **Example** (Decode specification reference)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { SemanticSchemaSpecification } from "@beep/rdf/SemanticSchemaMetadata"
  *
- * const specification = S.decodeUnknownSync(SemanticSchemaSpecification)({
+ * const specification = S.decodeResult(SemanticSchemaSpecification)({
  *   name: "RDF 1.1 Concepts",
  *   section: "Graph Data Model",
  *   disposition: "Normative"
  * })
- * specification.name // => "RDF 1.1 Concepts"
+ * Result.isSuccess(specification) // => true
  * ```
  *
  * @category models
@@ -220,7 +215,7 @@ export class SemanticSchemaSpecification extends S.Opaque<
     license: S.OptionFromOptionalKey(S.NonEmptyString).pipe(S.withConstructorDefault(Effect.succeedNone)),
     scope: S.OptionFromOptionalKey(S.NonEmptyString).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Meta.annotate("SemanticSchemaSpecification", {
+    $I.annotate("SemanticSchemaSpecification", {
       description:
         "Single specification reference with optional lossless provenance attached to public semantic-web schemas."
     })
@@ -261,14 +256,15 @@ export declare namespace SemanticSchemaSpecification {
  * **Example** (Decode representation note)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { SemanticRepresentation } from "@beep/rdf/SemanticSchemaMetadata"
  *
- * const representation = S.decodeUnknownSync(SemanticRepresentation)({
+ * const representation = S.decodeResult(SemanticRepresentation)({
  *   kind: "JSON-LD",
  *   note: "Compacted document shape."
  * })
- * representation.kind // => "JSON-LD"
+ * Result.isSuccess(representation) // => true
  * ```
  *
  * @category models
@@ -278,7 +274,7 @@ export class SemanticRepresentation extends S.Opaque<SemanticRepresentation, { r
     kind: SemanticRepresentationKind,
     note: S.OptionFromOptionalKey(S.NonEmptyString).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Meta.annotate("SemanticRepresentation", {
+    $I.annotate("SemanticRepresentation", {
       description: "Single representation note attached to semantic-web schemas."
     })
   )
@@ -297,15 +293,16 @@ export declare namespace SemanticRepresentation {
 }
 
 /**
- * Typed metadata payload stored in the `semanticSchemaMetadata` annotation key.
+ * Typed metadata payload stored in the semanticSchemaMetadata annotation key.
  *
  * **Example** (Decode full metadata payload)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { SemanticSchemaMetadata } from "@beep/rdf/SemanticSchemaMetadata"
  *
- * const metadata = S.decodeUnknownSync(SemanticSchemaMetadata)({
+ * const metadata = S.decodeResult(SemanticSchemaMetadata)({
  *   kind: "RdfConstruct",
  *   canonicalName: "NamedNode",
  *   overview: "RDF named node metadata.",
@@ -313,7 +310,7 @@ export declare namespace SemanticRepresentation {
  *   specifications: [{ name: "RDF/JS Data Model", disposition: "Normative" }],
  *   equivalenceBasis: "IRI equality."
  * })
- * metadata.canonicalName // => "NamedNode"
+ * Result.isSuccess(metadata) // => true
  * ```
  *
  * @category models
@@ -359,15 +356,12 @@ export class SemanticSchemaMetadata extends S.Opaque<SemanticSchemaMetadata, { r
     ),
     nonGoals: S.NonEmptyString.pipe(S.Array, S.OptionFromOptionalKey, S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Meta.annotate("SemanticSchemaMetadata", {
+    $I.annotate("SemanticSchemaMetadata", {
       description: "Typed metadata payload stored in the semanticSchemaMetadata annotation key."
     })
   )
 ) {
-  static readonly decodeUnknownResult: (
-    input: unknown,
-    options?: AST.ParseOptions
-  ) => Result.Result<SemanticSchemaMetadata, S.SchemaError> = S.decodeUnknownResult(this)
+  static readonly decodeUnknownResult = S.decodeUnknownResult(SemanticSchemaMetadata)
 }
 
 export declare namespace SemanticSchemaMetadata {
@@ -383,7 +377,7 @@ export declare namespace SemanticSchemaMetadata {
     readonly status: SemanticSchemaStatus.Encoded
     readonly specifications: readonly [
       SemanticSchemaSpecification.Encoded,
-      ...Array<SemanticSchemaSpecification.Encoded>
+      ...ReadonlyArray<SemanticSchemaSpecification.Encoded>
     ]
     readonly equivalenceBasis: string
     readonly canonicalIri?: string
@@ -498,7 +492,7 @@ export const annotateSemanticSchema: {
    *     equivalenceBasis: "String equality."
    *   })
    * )
-   * console.log(MySchema)
+   * void MySchema
    * ```
    */
   <Schema extends S.Top>(metadata: SemanticSchemaMetadata.Encoded): (schema: Schema) => Rebuilt<Schema>
@@ -519,7 +513,7 @@ export const annotateSemanticSchema: {
    *   specifications: [{ name: "Example Profile", disposition: "Informative" }],
    *   equivalenceBasis: "String equality."
    * })
-   * console.log(MySchema)
+   * void MySchema
    * ```
    */
   <Schema extends S.Top>(schema: Schema, metadata: SemanticSchemaMetadata.Encoded): Rebuilt<Schema>
@@ -549,7 +543,7 @@ const annotationTraversalError = (): S.SchemaError =>
  * import * as S from "effect/Schema"
  * import { collectSemanticSchemaMetadataResult } from "@beep/rdf/SemanticSchemaMetadata"
  *
- * const result = collectSemanticSchemaMetadataResult(S.Array(S.String))
+ * const result = collectSemanticSchemaMetadataResult(S.String.pipe(S.Array))
  * Result.isSuccess(result) && result.success.length === 0 // => true
  * ```
  *
@@ -586,7 +580,7 @@ export const collectSemanticSchemaMetadataResult = (
  * import * as S from "effect/Schema"
  * import { collectSemanticSchemaMetadata } from "@beep/rdf/SemanticSchemaMetadata"
  *
- * collectSemanticSchemaMetadata(S.Array(S.String)).length // => 0
+ * collectSemanticSchemaMetadata(S.String.pipe(S.Array)).length // => 0
  * ```
  *
  * @category getters

@@ -93,8 +93,9 @@ const rawBundle = {
 } as const
 
 describe("ProvO", () => {
-  it.effect("decodes bounded provenance bundles through the current public entrypoint", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes bounded provenance bundles through the current public entrypoint",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeProvO(rawBundle)
 
       pipe("records" in decoded, assertTrue)
@@ -105,8 +106,9 @@ describe("ProvO", () => {
     })
   )
 
-  it.effect("decodes stable record variants and timestamp adjuncts", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes stable record variants and timestamp adjuncts",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decodedEntity = yield* decodeEntity({
         generatedAtTime: "2026-03-08T12:00:00Z",
         id: "thing:alice",
@@ -130,8 +132,9 @@ describe("ProvO", () => {
     })
   )
 
-  it.effect("decodes extension-tier records that remain on the public semantic-web surface", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes extension-tier records that remain on the public semantic-web surface",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decodedPlan = yield* decodePlan({ id: "plan:1", name: "Normalize bundle", provType: "Plan" })
       expect(decodedPlan).toBeDefined()
       const decodedCollection = yield* decodeCollection({
@@ -153,8 +156,9 @@ describe("ProvO", () => {
     })
   )
 
-  it.effect("decodes stable and extension-tier relations with object references", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes stable and extension-tier relations with object references",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decodedUsage = yield* decodeUsage({
         provType: "Usage",
         activity: "activity:ingest",
@@ -226,8 +230,9 @@ describe("ProvO", () => {
     })
   )
 
-  it.effect("rejects invalid provenance values for the current schema surface", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects invalid provenance values for the current schema surface",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit1 = yield* Effect.exit(decodeProvO({ provType: "Bundle" }))
       assertExitFailure(mapFailureTags(exit1), Cause.fail("SchemaError"))
       const exit2 = yield* Effect.exit(decodeCollection({ id: "collection:1", provType: "Collection" }))
@@ -239,8 +244,9 @@ describe("ProvO", () => {
     })
   )
 
-  it.effect("accepts direct bundle decoding without going through the union entrypoint", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "accepts direct bundle decoding without going through the union entrypoint",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decodeProvBundle(rawBundle)
 
       expect(decoded.records).toHaveLength(3)

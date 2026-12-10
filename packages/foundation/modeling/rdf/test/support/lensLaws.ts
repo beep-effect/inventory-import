@@ -2,8 +2,10 @@ import { expect } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as Num from "effect/Number"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
+import type * as Digest from "effect/crypto/Digest"
 
 import { canonicalDigest } from "@beep/rdf/Canonical"
 import type { Dataset } from "@beep/rdf/Rdf"
@@ -36,11 +38,11 @@ export const checkPartialLens = Effect.fnUntraced(function* <S, Omitted, E, R>(o
     readonly get: (source: S) => Effect.Effect<Dataset, E, R>
     readonly put: (omitted: Omitted) => (view: Dataset) => Effect.Effect<S, E, R>
     readonly omitted: (source: S) => Omitted
-    readonly quotient: (left: S, right: S) => boolean
+    readonly quotient: (pair: { readonly left: S; readonly right: S }) => boolean
   }
   readonly source: S
   readonly other: S
-}) {
+}): Effect.fn.Return<{ readonly candidates: number; readonly accepted: number }, E, R | Digest.Digest> {
   const { lens, source, other } = options
   const view = yield* lens.get(source)
   const again = yield* lens.get(source)
@@ -51,7 +53,7 @@ export const checkPartialLens = Effect.fnUntraced(function* <S, Omitted, E, R>(o
 
   const put = lens.put(lens.omitted(source))
   const restored = yield* put(view)
-  expect(lens.quotient(restored, source)).toBe(true)
+  expect(lens.quotient({ left: restored, right: source })).toBe(true)
 
   const otherView = yield* lens.get(other)
   const candidates = [view, otherView, ...perturbations(view)]
@@ -59,13 +61,15 @@ export const checkPartialLens = Effect.fnUntraced(function* <S, Omitted, E, R>(o
   const accepted = yield* Effect.forEach(
     A.zip(candidates, outcomes),
     ([candidate, outcome]) =>
-      Result.isSuccess(outcome)
-        ? Effect.map(lens.get(outcome.success), (reprojected) => {
+      Result.match(outcome, {
+        onFailure: () => Effect.succeed(0),
+        onSuccess: (restoredValue) =>
+          Effect.map(lens.get(restoredValue), (reprojected) => {
             expect(Eq.equals(reprojected, candidate)).toBe(true)
             return 1
           })
-        : Effect.succeed(0),
+      }),
     { concurrency: 1 }
   )
-  return { candidates: candidates.length, accepted: A.reduce(accepted, 0, (total, count) => total + count) }
+  return { candidates: candidates.length, accepted: Num.sumAll(accepted) }
 })

@@ -17,7 +17,9 @@ import { NamespacePinRows } from "@beep/rdf/Vocab/generated/NamespacePins.data"
 
 const pins = Result.getOrThrow(namespacePins())
 
-const termsDigest = Effect.fn("termsDigest")(function* (terms: ReadonlyArray<string>) {
+const termsDigest = Effect.fn("termsDigest")(function* (
+  terms: ReadonlyArray<string>
+): Effect.fn.Return<string, never, Digest.Digest> {
   const crypto = yield* Digest.Digest
   const bytes = new TextEncoder().encode(terms.pipe(A.sort(Str.Order), A.join("\n")))
   const digest = yield* crypto.digest(Digest.sha256, bytes)
@@ -25,8 +27,9 @@ const termsDigest = Effect.fn("termsDigest")(function* (terms: ReadonlyArray<str
 })
 
 it.layer(Digest.layerWebCrypto)("namespace pin digests", (it) => {
-  it.effect("matches each pin's terms digest to the registry terms of its namespace", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "matches each pin's terms digest to the registry terms of its namespace",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
       for (const pin of pins) {
         const [, entry] = O.getOrThrow(A.findFirst(R.toEntries(RegistryVocab), ([prefix]) => prefix === pin.prefix))
         const digest = yield* termsDigest(entry.terms)

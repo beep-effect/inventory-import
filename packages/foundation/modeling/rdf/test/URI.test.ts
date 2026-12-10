@@ -38,8 +38,9 @@ const decodeUriReference = S.decodeUnknownEffect(URIReference)
 const decodeRelativeUriReference = S.decodeUnknownEffect(RelativeURIReference)
 
 describe("URI", () => {
-  it.effect("accepts representative absolute and relative URI forms", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "accepts representative absolute and relative URI forms",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decodedUri = yield* decodeUri("https://example.com/path?q=1#frag")
       expect(decodedUri).toBe("https://example.com/path?q=1#frag")
       const decodedAbsoluteUri = yield* decodeAbsoluteUri("mailto:user@example.com")
@@ -66,27 +67,30 @@ describe("URI", () => {
     pipe(areUrisEquivalent("https://example.com/a", "https://example.com/b"), assertFalse)
   })
 
-  it.effect("rejects malformed absolute and relative URI values", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects malformed absolute and relative URI values",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const invalidAbsolute = yield* Effect.exit(decodeAbsoluteUri("folder/child"))
       assertExitFailure(mapFailureTags(invalidAbsolute), Cause.fail("SchemaError"))
-      if (Exit.isFailure(invalidAbsolute)) {
-        expect(Cause.pretty(invalidAbsolute.cause)).toContain("Expected a valid RFC 3986 absolute URI")
-      }
+      Exit.match(invalidAbsolute, {
+        onSuccess: () => expect.unreachable(),
+        onFailure: (cause) => expect(Cause.pretty(cause)).toContain("Expected a valid RFC 3986 absolute URI")
+      })
 
       const leadingWhitespace = yield* Effect.exit(decodeUri(" https://example.com"))
       assertExitFailure(mapFailureTags(leadingWhitespace), Cause.fail("SchemaError"))
-      if (Exit.isFailure(leadingWhitespace)) {
-        expect(Cause.pretty(leadingWhitespace.cause)).toContain(
-          "URI values must not contain leading or trailing whitespace"
-        )
-      }
+      Exit.match(leadingWhitespace, {
+        onSuccess: () => expect.unreachable(),
+        onFailure: (cause) =>
+          expect(Cause.pretty(cause)).toContain("URI values must not contain leading or trailing whitespace")
+      })
 
       const invalidRelative = yield* Effect.exit(decodeRelativeUriReference("scheme://example.com"))
       assertExitFailure(mapFailureTags(invalidRelative), Cause.fail("SchemaError"))
-      if (Exit.isFailure(invalidRelative)) {
-        expect(Cause.pretty(invalidRelative.cause)).toContain("Expected a valid RFC 3986 relative URI reference")
-      }
+      Exit.match(invalidRelative, {
+        onSuccess: () => expect.unreachable(),
+        onFailure: (cause) => expect(Cause.pretty(cause)).toContain("Expected a valid RFC 3986 relative URI reference")
+      })
     })
   )
 })

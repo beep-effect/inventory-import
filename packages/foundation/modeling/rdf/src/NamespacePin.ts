@@ -17,11 +17,10 @@ import { Sha256PrefixedDigest } from "@beep/schema/Sha256"
 import { SpdxExpression } from "@beep/spdx/SpdxExpression"
 
 import { SafePnPrefix } from "./PnLocal.ts"
+import type { SemanticSchemaSpecification } from "./SemanticSchemaMetadata.ts"
 import { NamespaceIri } from "./Term.ts"
 import { NamespacePinRows } from "./Vocab/generated/NamespacePins.data.ts"
 import { $I } from "./internal/identity.ts"
-
-const $Pin = $I.create("NamespacePin")
 
 /**
  * Retrieval location and upstream revision of a pinned vocabulary artifact.
@@ -35,14 +34,15 @@ const $Pin = $I.create("NamespacePin")
  * **Example** (Decode a pinned source)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { PinnedSource } from "@beep/rdf/NamespacePin"
  *
- * const source = S.decodeUnknownSync(PinnedSource)({
+ * const source = S.decodeResult(PinnedSource)({
  *   location: "https://www.w3.org/ns/oa.ttl",
  *   revision: { kind: "retrievedSnapshot", retrievedOn: "2026-11-19" }
  * })
- * source.revision.kind // => "retrievedSnapshot"
+ * Result.isSuccess(source) // => true
  * ```
  *
  * @category models
@@ -52,7 +52,7 @@ export class PinnedSource extends S.Opaque<PinnedSource, { readonly brand: uniqu
     location: IRI.annotateKey({ description: "Retrieval IRI of the vocabulary artifact." }),
     revision: SpecificationRevision.annotateKey({ description: "Upstream revision the pin names." })
   }).pipe(
-    $Pin.annotate("PinnedSource", {
+    $I.annotate("PinnedSource", {
       description: "Retrieval location and upstream revision of a pinned vocabulary artifact."
     })
   )
@@ -66,13 +66,7 @@ export declare namespace PinnedSource {
    */
   export interface Encoded {
     readonly location: IRI.Encoded
-    readonly revision:
-      | { readonly kind: "gitCommit"; readonly repository: string; readonly commit: string }
-      | { readonly kind: "release"; readonly version: string }
-      | { readonly kind: "datedSnapshot"; readonly date: string }
-      | { readonly kind: "registryVersion"; readonly registry: string; readonly version: string }
-      | { readonly kind: "retrievedSnapshot"; readonly retrievedOn: string }
-      | { readonly kind: "packageRevision"; readonly packageName: string; readonly version: string }
+    readonly revision: NonNullable<SemanticSchemaSpecification.Encoded["revision"]>
   }
 }
 
@@ -115,7 +109,7 @@ export class NamespacePin extends S.Opaque<NamespacePin, { readonly brand: uniqu
       description: "SHA-256 of the sorted curated term locals, joined by a line feed."
     })
   }).pipe(
-    $Pin.annotate("NamespacePin", {
+    $I.annotate("NamespacePin", {
       description: "Source, license, version and digests of one external registry namespace."
     })
   )
@@ -166,17 +160,14 @@ const isStrictlyAscendingByPrefix = (pins: ReadonlyArray<NamespacePin>): boolean
  */
 export const NamespacePins = S.Array(NamespacePin)
   .check(
-    S.makeFilter(
-      isStrictlyAscendingByPrefix,
-      $Pin.annotate("NamespacePinsStrictlyAscending", {
-        title: "Namespace Pins Strictly Ascending",
-        description: "Pins are strictly ascending by prefix, so they are sorted and each prefix is pinned once.",
-        message: "Expected namespace pins strictly ascending by prefix, with no duplicate prefix."
-      })
-    )
+    S.makeFilter(isStrictlyAscendingByPrefix, {
+      title: "Namespace Pins Strictly Ascending",
+      description: "Pins are strictly ascending by prefix, so they are sorted and each prefix is pinned once.",
+      message: "Expected namespace pins strictly ascending by prefix, with no duplicate prefix."
+    })
   )
   .pipe(
-    $Pin.annotate("NamespacePins", {
+    $I.annotate("NamespacePins", {
       description: "The external namespace pins, strictly ascending by registry prefix."
     })
   )
@@ -209,7 +200,10 @@ const decodeNamespacePins = S.decodeUnknownResult(NamespacePins)
  * import * as Result from "effect/Result"
  * import { namespacePins } from "@beep/rdf/NamespacePin"
  *
- * const prefixes = A.map(Result.getOrThrow(namespacePins()), (pin) => pin.prefix)
+ * const prefixes = namespacePins().pipe(
+ *   Result.getOrThrow,
+ *   A.map((pin) => pin.prefix)
+ * )
  * A.contains(prefixes, "oa") // => true
  * ```
  *

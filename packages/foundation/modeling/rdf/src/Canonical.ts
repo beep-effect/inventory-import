@@ -21,8 +21,6 @@ import { BlankNode, Dataset, makeDataset, serializeQuad } from "./Rdf.ts"
 import { $I } from "./internal/identity.ts"
 import { issueCanonicalLabels, relabelQuad, sortByCodePoint } from "./internal/rdfc10/rdfc10.ts"
 
-const $Can = $I.create("Canonical")
-
 /**
  * The most Hash N-Degree Quads calls one canonicalization may make.
  *
@@ -61,7 +59,7 @@ export const CanonicalWorkBound = 1024
 export class CanonicalizationLimitExceeded extends S.TaggedError<
   CanonicalizationLimitExceeded,
   { readonly brand: unique symbol }
->($Can.id("CanonicalizationLimitExceeded"))(
+>($I.id("CanonicalizationLimitExceeded"))(
   "CanonicalizationLimitExceeded",
   {
     limit: S.Int.annotateKey({
@@ -110,7 +108,7 @@ export declare namespace CanonicalizationLimitExceeded {
  */
 export const CanonicalNQuads = S.String.pipe(
   S.brand("CanonicalNQuads"),
-  $Can.annotate("CanonicalNQuads", {
+  $I.annotate("CanonicalNQuads", {
     description: "RDFC-1.0 canonical N-Quads text, newline-terminated lines in code point order."
   })
 )
@@ -148,7 +146,7 @@ export declare namespace CanonicalNQuads {
  */
 export const DatasetDigest = ContentHash.pipe(
   S.brand("DatasetDigest"),
-  $Can.annotate("DatasetDigest", {
+  $I.annotate("DatasetDigest", {
     description: "SHA-256 content hash of a dataset's RDFC-1.0 canonical N-Quads."
   })
 )
@@ -184,7 +182,7 @@ export class CanonicalForm extends S.Opaque<CanonicalForm, { readonly brand: uni
     nquads: CanonicalNQuads,
     dataset: Dataset
   }).pipe(
-    $Can.annotate("CanonicalForm", {
+    $I.annotate("CanonicalForm", {
       description: "RDFC-1.0 canonical N-Quads and the dataset relabelled with canonical blank-node labels."
     })
   )
@@ -225,14 +223,18 @@ const encoder = new TextEncoder()
  *   makeQuad(makeBlankNode("x"), makeNamedNode("https://example.test/p"), makeLiteral("v"))
  * ])
  *
- * Effect.runPromise(canonicalize(dataset).pipe(Effect.provide(Digest.layerWebCrypto))).then((form) =>
- *   console.log(form.nquads)
+ * const program = canonicalize(dataset).pipe(
+ *   Effect.flatMap((form) => Effect.log(form.nquads)),
+ *   Effect.provide(Digest.layerWebCrypto)
  * )
+ * void program
  * ```
  *
  * @category programs
  */
-export const canonicalize = Effect.fn("Canonical.canonicalize")(function* (dataset: Dataset) {
+export const canonicalize = Effect.fn("Canonical.canonicalize")(function* (
+  dataset: Dataset
+): Effect.fn.Return<CanonicalForm, CanonicalizationLimitExceeded, Digest.Digest> {
   const quads: ReadonlyArray<Quad> = A.fromIterable(dataset.quads)
   const labels = yield* issueCanonicalLabels({
     quads,
@@ -261,13 +263,18 @@ export const canonicalize = Effect.fn("Canonical.canonicalize")(function* (datas
  * const labelled = (label: string) =>
  *   makeDataset([makeQuad(makeBlankNode(label), makeNamedNode("https://example.test/p"), makeLiteral("v"))])
  *
- * const program = Effect.all([canonicalDigest(labelled("a")), canonicalDigest(labelled("b"))], { concurrency: 1 })
- * Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto))).then(([a, b]) => console.log(a === b))
+ * const program = Effect.all([canonicalDigest(labelled("a")), canonicalDigest(labelled("b"))], { concurrency: 1 }).pipe(
+ *   Effect.flatMap(([a, b]) => Effect.log(a === b)),
+ *   Effect.provide(Digest.layerWebCrypto)
+ * )
+ * void program
  * ```
  *
  * @category programs
  */
-export const canonicalDigest = Effect.fn("Canonical.canonicalDigest")(function* (dataset: Dataset) {
+export const canonicalDigest = Effect.fn("Canonical.canonicalDigest")(function* (
+  dataset: Dataset
+): Effect.fn.Return<DatasetDigest, CanonicalizationLimitExceeded, Digest.Digest> {
   const form = yield* canonicalize(dataset)
   const digest = yield* Digest.Digest
   const hex = yield* digest.digestHex(Digest.sha256, encoder.encode(form.nquads))
@@ -300,9 +307,13 @@ export const isIsomorphic: {
    * const labelled = (label: string) =>
    *   makeDataset([makeQuad(makeBlankNode(label), makeNamedNode("https://example.test/p"), makeLiteral("v"))])
    *
-   * Effect.runPromise(pipe(labelled("a"), isIsomorphic(labelled("b")), Effect.provide(Digest.layerWebCrypto))).then(
-   *   console.log
+   * const program = pipe(
+   *   labelled("a"),
+   *   isIsomorphic(labelled("b")),
+   *   Effect.flatMap(Effect.log),
+   *   Effect.provide(Digest.layerWebCrypto)
    * )
+   * void program
    * ```
    */
   (right: Dataset): (left: Dataset) => Effect.Effect<boolean, CanonicalizationLimitExceeded, Digest.Digest>
@@ -320,15 +331,20 @@ export const isIsomorphic: {
    * const labelled = (label: string) =>
    *   makeDataset([makeQuad(makeBlankNode(label), makeNamedNode("https://example.test/p"), makeLiteral("v"))])
    *
-   * Effect.runPromise(isIsomorphic(labelled("a"), labelled("b")).pipe(Effect.provide(Digest.layerWebCrypto))).then(
-   *   console.log
+   * const program = isIsomorphic(labelled("a"), labelled("b")).pipe(
+   *   Effect.flatMap(Effect.log),
+   *   Effect.provide(Digest.layerWebCrypto)
    * )
+   * void program
    * ```
    */
   (left: Dataset, right: Dataset): Effect.Effect<boolean, CanonicalizationLimitExceeded, Digest.Digest>
 } = dual(
   2,
-  Effect.fn("Canonical.isIsomorphic")(function* (left: Dataset, right: Dataset) {
+  Effect.fn("Canonical.isIsomorphic")(function* (
+    left: Dataset,
+    right: Dataset
+  ): Effect.fn.Return<boolean, CanonicalizationLimitExceeded, Digest.Digest> {
     if (isGround(left) && isGround(right)) {
       return Eq.equals(left, right)
     }

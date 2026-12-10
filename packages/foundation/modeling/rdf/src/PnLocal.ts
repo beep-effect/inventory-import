@@ -120,7 +120,7 @@ const isSafePrefixMiddle = (character: string): boolean => isPnChars(character) 
 
 const isSafeLocalInternal = (local: string): boolean =>
   acceptsFirstMiddleFinal({
-    units: [...local],
+    units: A.fromIterable(local),
     isFirst: isSafeFirst,
     isMiddle: isSafeMiddle,
     isFinal: isSafeFinal
@@ -128,17 +128,24 @@ const isSafeLocalInternal = (local: string): boolean =>
 
 const isSafePrefixInternal = (prefix: string): boolean =>
   acceptsFirstMiddleFinal({
-    units: [...prefix],
+    units: A.fromIterable(prefix),
     isFirst: isPnCharsBase,
     isMiddle: isSafePrefixMiddle,
     isFinal: isPnChars
   })
 
 const percentEncodeCharacter = (character: string): string =>
-  O.match(Str.codePointAt(0)(character), {
-    onNone: () => "%00",
-    onSome: (codePoint) => `%${HEX_DIGITS.charAt((codePoint >> 4) & 0xf)}${HEX_DIGITS.charAt(codePoint & 0xf)}`
-  })
+  O.match(
+    Str.codePointAt(0)(character).pipe(
+      O.flatMap((codePoint) =>
+        O.all([Str.charAt((codePoint >> 4) & 0xf)(HEX_DIGITS), Str.charAt(codePoint & 0xf)(HEX_DIGITS)])
+      )
+    ),
+    {
+      onNone: () => "%00",
+      onSome: ([hi, lo]) => `%${hi}${lo}`
+    }
+  )
 
 const iriReferenceValue = (iri: string): string =>
   A.join(

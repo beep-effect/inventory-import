@@ -12,8 +12,6 @@ import * as S from "effect/Schema"
 import { makeSemanticSchemaMetadata } from "./SemanticSchemaMetadata.ts"
 import { $I } from "./internal/identity.ts"
 
-const $Prov = $I.create("prov")
-
 const iriRegExp = /^\w+:\/*([^:<>{}|\\^`"\s/]+[^<>{}|\\^`"\s]*(?::[^:<>{}|\\^`"\s]+)?)?$/
 const curieRegExp = /^[A-Za-z_][^\s:/]*:[^:<>{}|\\^`"\s]*(\?[^<>{}|\\^`" ]*)?(#[^<>{}|\\^`"\s]*)?$/
 const localPartRegExp = /^[^:<>{}|\\^`"\s]*(\?[^<>{}|\\^`"\s]*)?(#[^<>{}|\\^`"\s]*)?$/
@@ -21,19 +19,16 @@ const dateTimeRegExp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\
 
 const provObjectRefChecks = S.makeFilterGroup(
   [
-    S.makeFilter(
-      (value: string) => iriRegExp.test(value) || curieRegExp.test(value) || localPartRegExp.test(value),
-      $Prov.annotate("ProvObjectRefPatternCheck", {
-        title: "PROV Object Reference Pattern",
-        description: "A PROV object reference encoded as an IRI, CURIE, or local identifier.",
-        message: "Object references must be valid IRIs, CURIEs, or local identifiers"
-      })
-    )
+    S.makeFilter((value: string) => iriRegExp.test(value) || curieRegExp.test(value) || localPartRegExp.test(value), {
+      title: "PROV Object Reference Pattern",
+      description: "A PROV object reference encoded as an IRI, CURIE, or local identifier.",
+      message: "Object references must be valid IRIs, CURIEs, or local identifiers"
+    })
   ],
-  $Prov.annotate("ProvObjectRefChecks", {
+  {
     title: "PROV Object Reference",
     description: "Checks for PROV object references."
-  })
+  }
 )
 
 const provDateTimeCanonicalYearCheck = S.makeIsBetween<DateTime.Utc>({
@@ -44,36 +39,30 @@ const provDateTimeCanonicalYearCheck = S.makeIsBetween<DateTime.Utc>({
     minimum: DateTime.makeUnsafe("0000-01-01T00:00:00.000Z"),
     maximum: DateTime.makeUnsafe("9999-12-31T23:59:59.999Z")
   },
-  $Prov.annotate("ProvDateTimeCanonicalYearCheck", {
+  {
     title: "PROV Canonical Timestamp Year",
     description: "A UTC instant whose canonical encoding fits the existing four-digit PROV timestamp wire format.",
     message: "Expected a UTC instant with a canonical year from 0000 through 9999"
-  })
+  }
 )
 
 const provDateTimeChecks = S.makeFilterGroup(
   [
-    S.isPattern(
-      dateTimeRegExp,
-      $Prov.annotate("ProvDateTimePatternCheck", {
-        title: "PROV Date Time Pattern",
-        description: "An ISO 8601 date-time with optional fractional seconds and timezone offset.",
-        message: "Expected an ISO 8601 date-time string"
-      })
-    ),
-    S.makeFilter(
-      (value: string) => O.isSome(DateTime.make(value)),
-      $Prov.annotate("ProvDateTimeParseableCheck", {
-        title: "PROV Date Time Parseable",
-        description: "A date-time string that can be parsed into an Effect DateTime value.",
-        message: "Expected a parseable date-time string"
-      })
-    )
+    S.isPattern(dateTimeRegExp, {
+      title: "PROV Date Time Pattern",
+      description: "An ISO 8601 date-time with optional fractional seconds and timezone offset.",
+      message: "Expected an ISO 8601 date-time string"
+    }),
+    S.makeFilter((value: string) => O.isSome(DateTime.make(value)), {
+      title: "PROV Date Time Parseable",
+      description: "A date-time string that can be parsed into an Effect DateTime value.",
+      message: "Expected a parseable date-time string"
+    })
   ],
-  $Prov.annotate("ProvDateTimeChecks", {
+  {
     title: "PROV Date Time",
     description: "Checks for PROV timestamp fields."
-  })
+  }
 )
 
 /**
@@ -82,18 +71,19 @@ const provDateTimeChecks = S.makeFilterGroup(
  * **Example** (Decode CURIE object ref)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { ObjectRef } from "@beep/rdf/Prov"
  *
- * const ref = S.decodeUnknownSync(ObjectRef)("prov:entity1")
- * ref // => "prov:entity1"
+ * const ref = S.decodeResult(ObjectRef)("prov:entity1")
+ * Result.isSuccess(ref) // => true
  * ```
  *
  * @category models
  */
 export const ObjectRef = S.String.check(provObjectRefChecks).pipe(
   S.brand("ProvObjectRef"),
-  $Prov.annotate("ObjectRef", {
+  $I.annotate("ObjectRef", {
     description: "PROV object reference encoded as an IRI, CURIE, or local identifier.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "ProvenanceConstruct",
@@ -124,18 +114,19 @@ export declare namespace ObjectRef {
  * **Example** (Decode encoded timestamp)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { ProvDateTimeEncoded } from "@beep/rdf/Prov"
  *
- * const encoded = S.decodeUnknownSync(ProvDateTimeEncoded)("2024-01-02T03:04:05Z")
- * encoded // => "2024-01-02T03:04:05Z"
+ * const encoded = S.decodeResult(ProvDateTimeEncoded)("2024-01-02T03:04:05Z")
+ * Result.isSuccess(encoded) // => true
  * ```
  *
  * @category models
  */
 export const ProvDateTimeEncoded = S.String.check(provDateTimeChecks).pipe(
   S.brand("ProvDateTimeEncoded"),
-  $Prov.annotate("ProvDateTimeEncoded", {
+  $I.annotate("ProvDateTimeEncoded", {
     description: "Encoded PROV timestamp string.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "ProvenanceConstruct",
@@ -173,18 +164,19 @@ export declare namespace ProvDateTimeEncoded {
  * **Example** (Decode to `DateTime.Utc`)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { ProvDateTime } from "@beep/rdf/Prov"
  *
- * const instant = S.decodeUnknownSync(ProvDateTime)("2024-01-02T03:04:05Z")
- * console.log(instant)
+ * const instant = S.decodeResult(ProvDateTime)("2024-01-02T03:04:05Z")
+ * Result.isSuccess(instant) // => true
  * ```
  *
  * @category models
  */
 export const ProvDateTime = ProvDateTimeEncoded.pipe(
   S.decodeTo(S.DateTimeUtcFromString.check(provDateTimeCanonicalYearCheck)),
-  $Prov.annotate("ProvDateTime", {
+  $I.annotate("ProvDateTime", {
     description: "PROV timestamp decoded to DateTime.Utc.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "ProvenanceConstruct",
@@ -215,14 +207,14 @@ export declare namespace ProvDateTime {
  * **Example** (Decode observedAt option)
  *
  * ```ts
- * import * as O from "effect/Option"
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { LifecycleTimes } from "@beep/rdf/Prov"
  *
- * const times = S.decodeUnknownSync(LifecycleTimes)({
+ * const times = S.decodeResult(LifecycleTimes)({
  *   observedAt: "2024-01-02T03:04:05Z"
  * })
- * O.isSome(times.observedAt) // => true
+ * Result.isSuccess(times) // => true
  * ```
  *
  * @category models
@@ -237,7 +229,7 @@ export class LifecycleTimes extends S.Opaque<LifecycleTimes, { readonly brand: u
     effectiveAt: S.OptionFromOptionalKey(ProvDateTime).pipe(S.withConstructorDefault(Effect.succeedNone)),
     supersededAt: S.OptionFromOptionalKey(ProvDateTime).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Prov.annotate("LifecycleTimes", {
+    $I.annotate("LifecycleTimes", {
       description: "Explicit lifecycle time fields retained outside plain PROV activity timestamps.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "ProvenanceConstruct",
@@ -294,14 +286,15 @@ const constructMetadata = (options: {
  * **Example** (Decode PROV entity)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Entity } from "@beep/rdf/Prov"
  *
- * const entity = S.decodeUnknownSync(Entity)({
+ * const entity = S.decodeResult(Entity)({
  *   provType: "Entity",
  *   id: "entity:artifact"
  * })
- * entity.provType // => "Entity"
+ * Result.isSuccess(entity) // => true
  * ```
  *
  * @category models
@@ -322,7 +315,7 @@ export class Entity extends S.Opaque<Entity, { readonly brand: unique symbol }>(
       S.withConstructorDefault(Effect.succeedNone)
     )
   }).pipe(
-    $Prov.annotate("Entity", {
+    $I.annotate("Entity", {
       description: "PROV entity.",
       semanticSchemaMetadata: constructMetadata({
         canonicalName: "Entity",
@@ -362,14 +355,15 @@ export declare namespace Entity {
  * **Example** (Decode PROV activity)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Activity } from "@beep/rdf/Prov"
  *
- * const activity = S.decodeUnknownSync(Activity)({
+ * const activity = S.decodeResult(Activity)({
  *   provType: "Activity",
  *   id: "activity:build"
  * })
- * activity.provType // => "Activity"
+ * Result.isSuccess(activity) // => true
  * ```
  *
  * @category models
@@ -383,7 +377,7 @@ export class Activity extends S.Opaque<Activity, { readonly brand: unique symbol
     startedAtTime: S.OptionFromOptionalKey(ProvDateTime).pipe(S.withConstructorDefault(Effect.succeedNone)),
     endedAtTime: S.OptionFromOptionalKey(ProvDateTime).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Prov.annotate("Activity", {
+    $I.annotate("Activity", {
       description: "PROV activity.",
       semanticSchemaMetadata: constructMetadata({
         canonicalName: "Activity",
@@ -418,25 +412,29 @@ export declare namespace Activity {
  * **Example** (Decode PROV agent)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Agent } from "@beep/rdf/Prov"
  *
- * const agent = S.decodeUnknownSync(Agent)({
+ * const agent = S.decodeResult(Agent)({
  *   provType: "Agent",
  *   name: "CI"
  * })
- * agent.provType // => "Agent"
+ * Result.isSuccess(agent) // => true
  * ```
  *
  * @category models
  */
-export class Agent extends S.Opaque<Agent, { readonly brand: unique symbol }>()(
+const namedProvStruct = <const Tag extends string>(provType: Tag) =>
   S.Struct({
-    provType: S.tag("Agent"),
+    provType: S.tag(provType),
     id: S.OptionFromOptionalKey(ObjectRef).pipe(S.withConstructorDefault(Effect.succeedNone)),
     name: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).pipe(
-    $Prov.annotate("Agent", {
+  })
+
+export class Agent extends S.Opaque<Agent, { readonly brand: unique symbol }>()(
+  namedProvStruct("Agent").pipe(
+    $I.annotate("Agent", {
       description: "PROV agent.",
       semanticSchemaMetadata: constructMetadata({
         canonicalName: "Agent",
@@ -468,26 +466,23 @@ export declare namespace Agent {
  * **Example** (Decode software agent)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { SoftwareAgent } from "@beep/rdf/Prov"
  *
- * const agent = S.decodeUnknownSync(SoftwareAgent)({
+ * const agent = S.decodeResult(SoftwareAgent)({
  *   provType: "SoftwareAgent",
  *   id: "agent:ingest-worker",
  *   name: "ingest-worker"
  * })
- * agent.provType // => "SoftwareAgent"
+ * Result.isSuccess(agent) // => true
  * ```
  *
  * @category models
  */
 export class SoftwareAgent extends S.Opaque<SoftwareAgent, { readonly brand: unique symbol }>()(
-  S.Struct({
-    provType: S.tag("SoftwareAgent"),
-    id: S.OptionFromOptionalKey(ObjectRef).pipe(S.withConstructorDefault(Effect.succeedNone)),
-    name: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).pipe(
-    $Prov.annotate("SoftwareAgent", {
+  namedProvStruct("SoftwareAgent").pipe(
+    $I.annotate("SoftwareAgent", {
       description: "PROV software agent.",
       semanticSchemaMetadata: constructMetadata({
         canonicalName: "SoftwareAgent",
@@ -519,26 +514,23 @@ export declare namespace SoftwareAgent {
  * **Example** (Decode PROV plan)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Plan } from "@beep/rdf/Prov"
  *
- * const plan = S.decodeUnknownSync(Plan)({
+ * const plan = S.decodeResult(Plan)({
  *   provType: "Plan",
  *   id: "plan:refresh",
  *   name: "Refresh dataset"
  * })
- * plan.provType // => "Plan"
+ * Result.isSuccess(plan) // => true
  * ```
  *
  * @category models
  */
 export class Plan extends S.Opaque<Plan, { readonly brand: unique symbol }>()(
-  S.Struct({
-    provType: S.tag("Plan"),
-    id: S.OptionFromOptionalKey(ObjectRef).pipe(S.withConstructorDefault(Effect.succeedNone)),
-    name: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).pipe(
-    $Prov.annotate("Plan", {
+  namedProvStruct("Plan").pipe(
+    $I.annotate("Plan", {
       description: "PROV plan in the early extension tier.",
       semanticSchemaMetadata: constructMetadata({
         canonicalName: "Plan",
@@ -570,15 +562,16 @@ export declare namespace Plan {
  * **Example** (Decode collection members)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Collection } from "@beep/rdf/Prov"
  *
- * const collection = S.decodeUnknownSync(Collection)({
+ * const collection = S.decodeResult(Collection)({
  *   provType: "Collection",
  *   id: "collection:bundle",
  *   hadMember: ["entity:source", "entity:derived"]
  * })
- * collection.hadMember.length // => 2
+ * Result.isSuccess(collection) // => true
  * ```
  *
  * @category models
@@ -589,7 +582,7 @@ export class Collection extends S.Opaque<Collection, { readonly brand: unique sy
     id: S.OptionFromOptionalKey(ObjectRef).pipe(S.withConstructorDefault(Effect.succeedNone)),
     hadMember: S.Array(ObjectRef)
   }).pipe(
-    $Prov.annotate("Collection", {
+    $I.annotate("Collection", {
       description: "PROV collection in the early extension tier.",
       semanticSchemaMetadata: constructMetadata({
         canonicalName: "Collection",
@@ -621,26 +614,23 @@ export declare namespace Collection {
  * **Example** (Decode PROV person)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Person } from "@beep/rdf/Prov"
  *
- * const person = S.decodeUnknownSync(Person)({
+ * const person = S.decodeResult(Person)({
  *   provType: "Person",
  *   id: "person:ada",
  *   name: "Ada"
  * })
- * person.provType // => "Person"
+ * Result.isSuccess(person) // => true
  * ```
  *
  * @category models
  */
 export class Person extends S.Opaque<Person, { readonly brand: unique symbol }>()(
-  S.Struct({
-    provType: S.tag("Person"),
-    id: S.OptionFromOptionalKey(ObjectRef).pipe(S.withConstructorDefault(Effect.succeedNone)),
-    name: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).pipe(
-    $Prov.annotate("Person", {
+  namedProvStruct("Person").pipe(
+    $I.annotate("Person", {
       description: "PROV person in the early extension tier.",
       semanticSchemaMetadata: constructMetadata({
         canonicalName: "Person",
@@ -672,26 +662,23 @@ export declare namespace Person {
  * **Example** (Decode PROV organization)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Organization } from "@beep/rdf/Prov"
  *
- * const organization = S.decodeUnknownSync(Organization)({
+ * const organization = S.decodeResult(Organization)({
  *   provType: "Organization",
  *   id: "org:beep",
  *   name: "Beep"
  * })
- * organization.provType // => "Organization"
+ * Result.isSuccess(organization) // => true
  * ```
  *
  * @category models
  */
 export class Organization extends S.Opaque<Organization, { readonly brand: unique symbol }>()(
-  S.Struct({
-    provType: S.tag("Organization"),
-    id: S.OptionFromOptionalKey(ObjectRef).pipe(S.withConstructorDefault(Effect.succeedNone)),
-    name: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).pipe(
-    $Prov.annotate("Organization", {
+  namedProvStruct("Organization").pipe(
+    $I.annotate("Organization", {
       description: "PROV organization in the early extension tier.",
       semanticSchemaMetadata: constructMetadata({
         canonicalName: "Organization",
@@ -738,15 +725,16 @@ const relationMetadata = (options: {
  * **Example** (Decode usage relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Usage } from "@beep/rdf/Prov"
  *
- * const usage = S.decodeUnknownSync(Usage)({
+ * const usage = S.decodeResult(Usage)({
  *   provType: "Usage",
  *   activity: "activity:build",
  *   entity: "entity:source"
  * })
- * usage.activity // => "activity:build"
+ * Result.isSuccess(usage) // => true
  * ```
  *
  * @category models
@@ -758,7 +746,7 @@ export class Usage extends S.Opaque<Usage, { readonly brand: unique symbol }>()(
     entity: ObjectRef,
     atTime: S.OptionFromOptionalKey(ProvDateTime).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Prov.annotate("Usage", {
+    $I.annotate("Usage", {
       description: "PROV usage relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "Usage",
@@ -789,15 +777,16 @@ export declare namespace Usage {
  * **Example** (Decode generation relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Generation } from "@beep/rdf/Prov"
  *
- * const generation = S.decodeUnknownSync(Generation)({
+ * const generation = S.decodeResult(Generation)({
  *   provType: "Generation",
  *   entity: "entity:artifact",
  *   activity: "activity:build"
  * })
- * generation.entity // => "entity:artifact"
+ * Result.isSuccess(generation) // => true
  * ```
  *
  * @category models
@@ -809,7 +798,7 @@ export class Generation extends S.Opaque<Generation, { readonly brand: unique sy
     activity: ObjectRef,
     atTime: S.OptionFromOptionalKey(ProvDateTime).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Prov.annotate("Generation", {
+    $I.annotate("Generation", {
       description: "PROV generation relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "Generation",
@@ -840,16 +829,17 @@ export declare namespace Generation {
  * **Example** (Decode association with plan)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Association } from "@beep/rdf/Prov"
  *
- * const association = S.decodeUnknownSync(Association)({
+ * const association = S.decodeResult(Association)({
  *   provType: "Association",
  *   activity: "activity:build",
  *   agent: "agent:ci",
  *   hadPlan: "plan:refresh"
  * })
- * association.agent // => "agent:ci"
+ * Result.isSuccess(association) // => true
  * ```
  *
  * @category models
@@ -861,7 +851,7 @@ export class Association extends S.Opaque<Association, { readonly brand: unique 
     agent: ObjectRef,
     hadPlan: S.OptionFromOptionalKey(ObjectRef).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Prov.annotate("Association", {
+    $I.annotate("Association", {
       description: "PROV association relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "Association",
@@ -892,15 +882,16 @@ export declare namespace Association {
  * **Example** (Decode attribution relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Attribution } from "@beep/rdf/Prov"
  *
- * const attribution = S.decodeUnknownSync(Attribution)({
+ * const attribution = S.decodeResult(Attribution)({
  *   provType: "Attribution",
  *   entity: "entity:artifact",
  *   agent: "agent:ci"
  * })
- * attribution.entity // => "entity:artifact"
+ * Result.isSuccess(attribution) // => true
  * ```
  *
  * @category models
@@ -911,7 +902,7 @@ export class Attribution extends S.Opaque<Attribution, { readonly brand: unique 
     entity: ObjectRef,
     agent: ObjectRef
   }).pipe(
-    $Prov.annotate("Attribution", {
+    $I.annotate("Attribution", {
       description: "PROV attribution relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "Attribution",
@@ -941,16 +932,17 @@ export declare namespace Attribution {
  * **Example** (Decode delegation relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Delegation } from "@beep/rdf/Prov"
  *
- * const delegation = S.decodeUnknownSync(Delegation)({
+ * const delegation = S.decodeResult(Delegation)({
  *   provType: "Delegation",
  *   delegate: "agent:worker",
  *   responsible: "agent:service",
  *   activity: "activity:build"
  * })
- * delegation.delegate // => "agent:worker"
+ * Result.isSuccess(delegation) // => true
  * ```
  *
  * @category models
@@ -962,7 +954,7 @@ export class Delegation extends S.Opaque<Delegation, { readonly brand: unique sy
     responsible: ObjectRef,
     activity: S.OptionFromOptionalKey(ObjectRef).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Prov.annotate("Delegation", {
+    $I.annotate("Delegation", {
       description: "PROV delegation relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "Delegation",
@@ -993,15 +985,16 @@ export declare namespace Delegation {
  * **Example** (Decode derivation relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Derivation } from "@beep/rdf/Prov"
  *
- * const derivation = S.decodeUnknownSync(Derivation)({
+ * const derivation = S.decodeResult(Derivation)({
  *   provType: "Derivation",
  *   generatedEntity: "entity:derived",
  *   usedEntity: "entity:source"
  * })
- * derivation.usedEntity // => "entity:source"
+ * Result.isSuccess(derivation) // => true
  * ```
  *
  * @category models
@@ -1012,7 +1005,7 @@ export class Derivation extends S.Opaque<Derivation, { readonly brand: unique sy
     generatedEntity: ObjectRef,
     usedEntity: ObjectRef
   }).pipe(
-    $Prov.annotate("Derivation", {
+    $I.annotate("Derivation", {
       description: "PROV derivation relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "Derivation",
@@ -1042,15 +1035,16 @@ export declare namespace Derivation {
  * **Example** (Decode primary-source relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { PrimarySource } from "@beep/rdf/Prov"
  *
- * const source = S.decodeUnknownSync(PrimarySource)({
+ * const source = S.decodeResult(PrimarySource)({
  *   provType: "PrimarySource",
  *   entity: "entity:claim",
  *   source: "entity:record"
  * })
- * source.source // => "entity:record"
+ * Result.isSuccess(source) // => true
  * ```
  *
  * @category models
@@ -1061,7 +1055,7 @@ export class PrimarySource extends S.Opaque<PrimarySource, { readonly brand: uni
     entity: ObjectRef,
     source: ObjectRef
   }).pipe(
-    $Prov.annotate("PrimarySource", {
+    $I.annotate("PrimarySource", {
       description: "PROV primary-source relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "PrimarySource",
@@ -1091,15 +1085,16 @@ export declare namespace PrimarySource {
  * **Example** (Decode quotation relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Quotation } from "@beep/rdf/Prov"
  *
- * const quotation = S.decodeUnknownSync(Quotation)({
+ * const quotation = S.decodeResult(Quotation)({
  *   provType: "Quotation",
  *   entity: "entity:quote",
  *   source: "entity:transcript"
  * })
- * quotation.entity // => "entity:quote"
+ * Result.isSuccess(quotation) // => true
  * ```
  *
  * @category models
@@ -1110,7 +1105,7 @@ export class Quotation extends S.Opaque<Quotation, { readonly brand: unique symb
     entity: ObjectRef,
     source: ObjectRef
   }).pipe(
-    $Prov.annotate("Quotation", {
+    $I.annotate("Quotation", {
       description: "PROV quotation relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "Quotation",
@@ -1140,15 +1135,16 @@ export declare namespace Quotation {
  * **Example** (Decode revision relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Revision } from "@beep/rdf/Prov"
  *
- * const revision = S.decodeUnknownSync(Revision)({
+ * const revision = S.decodeResult(Revision)({
  *   provType: "Revision",
  *   entity: "entity:v2",
  *   source: "entity:v1"
  * })
- * revision.source // => "entity:v1"
+ * Result.isSuccess(revision) // => true
  * ```
  *
  * @category models
@@ -1159,7 +1155,7 @@ export class Revision extends S.Opaque<Revision, { readonly brand: unique symbol
     entity: ObjectRef,
     source: ObjectRef
   }).pipe(
-    $Prov.annotate("Revision", {
+    $I.annotate("Revision", {
       description: "PROV revision relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "Revision",
@@ -1189,16 +1185,17 @@ export declare namespace Revision {
  * **Example** (Decode start relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Start } from "@beep/rdf/Prov"
  *
- * const start = S.decodeUnknownSync(Start)({
+ * const start = S.decodeResult(Start)({
  *   provType: "Start",
  *   activity: "activity:build",
  *   trigger: "entity:commit",
  *   atTime: "2024-01-02T03:04:05Z"
  * })
- * start.activity // => "activity:build"
+ * Result.isSuccess(start) // => true
  * ```
  *
  * @category models
@@ -1210,7 +1207,7 @@ export class Start extends S.Opaque<Start, { readonly brand: unique symbol }>()(
     trigger: ObjectRef,
     atTime: S.OptionFromOptionalKey(ProvDateTime).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Prov.annotate("Start", {
+    $I.annotate("Start", {
       description: "PROV start relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "Start",
@@ -1241,16 +1238,17 @@ export declare namespace Start {
  * **Example** (Decode end relation)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { End } from "@beep/rdf/Prov"
  *
- * const end = S.decodeUnknownSync(End)({
+ * const end = S.decodeResult(End)({
  *   provType: "End",
  *   activity: "activity:build",
  *   trigger: "entity:artifact",
  *   atTime: "2024-01-02T03:05:06Z"
  * })
- * end.trigger // => "entity:artifact"
+ * Result.isSuccess(end) // => true
  * ```
  *
  * @category models
@@ -1262,7 +1260,7 @@ export class End extends S.Opaque<End, { readonly brand: unique symbol }>()(
     trigger: ObjectRef,
     atTime: S.OptionFromOptionalKey(ProvDateTime).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Prov.annotate("End", {
+    $I.annotate("End", {
       description: "PROV end relation.",
       semanticSchemaMetadata: relationMetadata({
         canonicalName: "End",
@@ -1293,11 +1291,12 @@ export declare namespace End {
  * **Example** (Narrow `ProvRecord` union)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { Agent, ProvRecord } from "@beep/rdf/Prov"
  *
- * const decoded = S.decodeUnknownSync(ProvRecord)({ provType: "Agent", name: "bob" })
- * S.is(Agent)(decoded) // => true
+ * const decoded = S.decodeResult(ProvRecord)({ provType: "Agent", name: "bob" })
+ * Result.isSuccess(decoded) && S.is(Agent)(decoded.success) // => true
  * ```
  *
  * @category models
@@ -1324,7 +1323,7 @@ export const ProvRecord = S.Union([
   End
 ]).pipe(
   S.toTaggedUnion("provType"),
-  $Prov.annotate("ProvRecord", {
+  $I.annotate("ProvRecord", {
     description: "Public PROV record union for the stable semantic-web surface.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "ProvenanceConstruct",
@@ -1374,11 +1373,12 @@ export declare namespace ProvRecord {
  * **Example** (Decode empty `ProvBundle`)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { ProvBundle } from "@beep/rdf/Prov"
  *
- * const bundle = S.decodeUnknownSync(ProvBundle)({ records: [] })
- * bundle.records.length // => 0
+ * const bundle = S.decodeResult(ProvBundle)({ records: [] })
+ * Result.isSuccess(bundle) // => true
  * ```
  *
  * @category models
@@ -1388,7 +1388,7 @@ export class ProvBundle extends S.Opaque<ProvBundle, { readonly brand: unique sy
     records: S.Array(ProvRecord),
     lifecycle: S.OptionFromOptionalKey(LifecycleTimes).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $Prov.annotate("ProvBundle", {
+    $I.annotate("ProvBundle", {
       description: "Bounded provenance bundle exported by the semantic-web surface.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
         kind: "ProvenanceConstruct",
@@ -1426,17 +1426,18 @@ export declare namespace ProvBundle {
  * **Example** (Narrow `ProvO` to bundle)
  *
  * ```ts
+ * import * as Result from "effect/Result"
  * import * as S from "effect/Schema"
  * import { ProvBundle, ProvO } from "@beep/rdf/Prov"
  *
- * const provenance = S.decodeUnknownSync(ProvO)({ records: [] })
- * S.is(ProvBundle)(provenance) // => true
+ * const provenance = S.decodeResult(ProvO)({ records: [] })
+ * Result.isSuccess(provenance) && S.is(ProvBundle)(provenance.success) // => true
  * ```
  *
  * @category models
  */
 export const ProvO = S.Union([ProvBundle, ProvRecord]).pipe(
-  $Prov.annotate("ProvO", {
+  $I.annotate("ProvO", {
     description: "Public provenance entrypoint union.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({
       kind: "ProvenanceConstruct",

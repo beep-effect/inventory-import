@@ -43,8 +43,9 @@ const annotationWire = (fragment: string) => ({
 })
 
 describe("SPAR document annotation profile", () => {
-  it.effect("round-trips a node-target annotation whose selector value is the fragment string", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "round-trips a node-target annotation whose selector value is the fragment string",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const annotation = yield* S.decodeUnknownEffect(DocumentAnnotation)(annotationWire("md-v1/b/2"))
       const encoded = yield* S.encodeEffect(DocumentAnnotation)(annotation)
       expect(encoded.type).toBe("Annotation")
@@ -57,8 +58,9 @@ describe("SPAR document annotation profile", () => {
     })
   )
 
-  it.effect("allows two instance refinements of the same multi-pattern Title", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "allows two instance refinements of the same multi-pattern Title",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       for (const pattern of ["field", "block"]) {
         const body = yield* S.decodeUnknownEffect(DocumentAnnotationBody)({
           type: [DOCO_TITLE.value, FABIO_REPORT.value],
@@ -70,8 +72,9 @@ describe("SPAR document annotation profile", () => {
     })
   )
 
-  it.effect("rejects an empty fragment and an uncurated citation predicate", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects an empty fragment and an uncurated citation predicate",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const badCitation = annotationWire("md-v1/b/0")
       const rejectedCitation = yield* S.decodeUnknownEffect(DocumentAnnotation)({
         ...badCitation,
@@ -89,12 +92,11 @@ describe("SPAR document annotation profile", () => {
   it.effect.prop(
     "every generated annotation body survives its codec unchanged",
     [Arbitrary.schema(DocumentAnnotationBody)],
-    ([body]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(DocumentAnnotationBody)(body)
-        const decoded = yield* S.decodeEffect(DocumentAnnotationBody)(encoded)
-        assertTrue(S.toEquivalence(DocumentAnnotationBody)(decoded, body))
-      }),
+    Effect.fnUntraced(function* ([body]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(DocumentAnnotationBody)(body)
+      const decoded = yield* S.decodeEffect(DocumentAnnotationBody)(encoded)
+      assertTrue(S.toEquivalence(DocumentAnnotationBody)(decoded, body))
+    }),
     { arbitrary: fcRuns(50) }
   )
 })

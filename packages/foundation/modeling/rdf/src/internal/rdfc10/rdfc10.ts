@@ -1,7 +1,6 @@
 /**
  * The RDFC-1.0 canonical labelling of blank nodes, ported from `rdf-canonize`
- * 5.0.0 (`lib/RDFC10.js`, `lib/IdentifierIssuer.js`, `lib/Permuter.js`),
- * under the BSD 3-Clause licence in `LICENSE.rdf-canonize` beside this module.
+ * 5.0.0 under the BSD 3-Clause licence in `LICENSE.rdf-canonize` beside this module.
  *
  * **Details**
  *
@@ -11,7 +10,6 @@
  * machine. First-degree N-Quads are sorted in Unicode code point order, the
  * order the W3C Recommendation states, where upstream sorts UTF-16 code units.
  *
- * @internal
  * @packageDocumentation
  */
 
@@ -30,8 +28,6 @@ import type { GraphTerm, ObjectTerm, Subject } from "../../Rdf.ts"
 import { BlankNode, Quad, serializeQuad } from "../../Rdf.ts"
 import { $I } from "../identity.ts"
 
-const $Rdfc = $I.create("internal/rdfc10/rdfc10")
-
 const encoder = new TextEncoder()
 
 const utf8Of = (value: string): ReadonlyArray<number> => A.fromIterable(encoder.encode(value))
@@ -46,7 +42,6 @@ const byCodePoint: Order.Order<string> = Order.mapInput(Order.Array(Order.Number
  * It differs from JavaScript's default UTF-16 order only when a
  * supplementary-plane character meets a character in U+E000 to U+FFFF.
  *
- * @internal
  * @category formatting
  */
 export const sortByCodePoint = (lines: Iterable<string>): Array<string> => A.sort(lines, byCodePoint)
@@ -58,7 +53,7 @@ class Issuer extends S.Opaque<Issuer, { readonly brand: unique symbol }>()(
     issued: S.HashMap(S.String, S.String),
     order: S.Array(S.String)
   }).pipe(
-    $Rdfc.annotate("Issuer", {
+    $I.annotate("Issuer", {
       description: "An identifier issuer: the prefix, the next counter and the identifiers issued in issue order."
     })
   )
@@ -92,7 +87,7 @@ class Permutations extends S.Opaque<Permutations, { readonly brand: unique symbo
     leftward: S.HashSet(S.String),
     done: S.Boolean
   }).pipe(
-    $Rdfc.annotate("Permutations", {
+    $I.annotate("Permutations", {
       description: "Steinhaus-Johnson-Trotter permutation state: the current order and the elements moving left."
     })
   )
@@ -105,7 +100,7 @@ class Mobile extends S.Opaque<Mobile, { readonly brand: unique symbol }>()(
     swap: S.Int,
     neighbour: S.String
   }).pipe(
-    $Rdfc.annotate("Mobile", {
+    $I.annotate("Mobile", {
       description: "A mobile permutation element, its position and the neighbour it swaps with."
     })
   )
@@ -168,12 +163,22 @@ const blankLabelsOf = (quad: Quad): HashSet.HashSet<string> =>
 
 const groupBy = <K, V>(entries: ReadonlyArray<readonly [K, V]>): HashMap.HashMap<K, ReadonlyArray<V>> =>
   A.reduce(entries, HashMap.empty<K, ReadonlyArray<V>>(), (groups, [key, value]) => {
-    const next: ReadonlyArray<V> = groups.pipe(HashMap.get(key), O.getOrElse(A.empty<V>), A.append(value))
+    const next: ReadonlyArray<V> = groups.pipe(
+      HashMap.get(key),
+      O.match({ onNone: () => A.of(value), onSome: A.append(value) })
+    )
     return groups.pipe(HashMap.set(key, next))
   })
 
 const quadsByBlankLabel = (quads: ReadonlyArray<Quad>): HashMap.HashMap<string, ReadonlyArray<Quad>> =>
-  groupBy(A.flatMap(quads, (quad) => A.map(A.fromIterable(blankLabelsOf(quad)), (label) => [label, quad] as const)))
+  groupBy(
+    A.flatMap(quads, (quad) =>
+      blankLabelsOf(quad).pipe(
+        A.fromIterable,
+        A.map((label) => [label, quad] as const)
+      )
+    )
+  )
 
 const relabelBlank =
   (label: (value: string) => string) =>
@@ -198,11 +203,16 @@ const relabelGraph =
 /**
  * Rename every blank node of a quad through a label function.
  *
- * @internal
  * @category converting
  */
 export const relabelQuad: {
+  /**
+   * Data-last: label function first, returning a relabeller over a quad.
+   */
   (label: (value: string) => string): (quad: Quad) => Quad
+  /**
+   * Data-first: quad and label function in one call.
+   */
   (quad: Quad, label: (value: string) => string): Quad
 } = dual(2, (quad: Quad, label: (value: string) => string): Quad =>
   Quad.make({
@@ -213,7 +223,7 @@ export const relabelQuad: {
   })
 )
 
-const sha256Hex = Effect.fnUntraced(function* (input: string) {
+const sha256Hex = Effect.fnUntraced(function* (input: string): Effect.fn.Return<string, never, Digest.Digest> {
   const digest = yield* Digest.Digest
   return yield* digest.digestHex(Digest.sha256, encoder.encode(input))
 })
@@ -225,7 +235,7 @@ class HashPath extends S.Opaque<HashPath, { readonly brand: unique symbol }>()(
     hash: S.String,
     issuer: Issuer
   }).pipe(
-    $Rdfc.annotate("HashPath", {
+    $I.annotate("HashPath", {
       description: "A Hash N-Degree Quads result: the hash and the issuer that produced its chosen path."
     })
   )
@@ -237,7 +247,7 @@ class PathAttempt extends S.Opaque<PathAttempt, { readonly brand: unique symbol 
     issuer: Issuer,
     pruned: S.Boolean
   }).pipe(
-    $Rdfc.annotate("PathAttempt", {
+    $I.annotate("PathAttempt", {
       description: "One permutation's path, the issuer copy that built it and whether it was pruned."
     })
   )
@@ -249,7 +259,7 @@ class PermutationWalk extends S.Opaque<PermutationWalk, { readonly brand: unique
     issuer: Issuer,
     recursion: S.Array(S.String)
   }).pipe(
-    $Rdfc.annotate("PermutationWalk", {
+    $I.annotate("PermutationWalk", {
       description:
         "A permutation walk so far: the path, the issuer copy and the related labels still to hash recursively."
     })
@@ -317,17 +327,16 @@ interface CanonState<E> {
   readonly refuse: (reached: number) => E
 }
 
-const quadsOf = (options: {
-  readonly byLabel: HashMap.HashMap<string, ReadonlyArray<Quad>>
-  readonly label: string
-}): ReadonlyArray<Quad> => options.byLabel.pipe(HashMap.get(options.label), O.getOrElse(A.empty<Quad>))
-
 const firstDegreeHashFor = Effect.fnUntraced(function* (options: {
   readonly byLabel: HashMap.HashMap<string, ReadonlyArray<Quad>>
   readonly label: string
-}) {
-  const lines = A.map(quadsOf(options), (quad) =>
-    nquadLine(relabelQuad(quad, (value) => (value === options.label ? "a" : "z")))
+}): Effect.fn.Return<string, never, Digest.Digest> {
+  const lines = options.byLabel.pipe(
+    HashMap.get(options.label),
+    O.match({
+      onNone: A.empty<string>,
+      onSome: A.map((quad) => nquadLine(relabelQuad(quad, (value) => (value === options.label ? "a" : "z"))))
+    })
   )
   return yield* sha256Hex(A.join(sortByCodePoint(lines), ""))
 })
@@ -338,7 +347,7 @@ const hashRelated = Effect.fnUntraced(function* <E>(options: {
   readonly quad: Quad
   readonly issuer: Issuer
   readonly position: string
-}) {
+}): Effect.fn.Return<string, never, Digest.Digest> {
   const issuedCanonical = yield* Ref.get(options.state.canonical)
   const identifier = issuedCanonical.issued.pipe(
     HashMap.get(options.related),
@@ -353,11 +362,14 @@ const hashToRelated = Effect.fnUntraced(function* <E>(options: {
   readonly state: CanonState<E>
   readonly label: string
   readonly issuer: Issuer
-}) {
-  const positioned = relatedPositionsOf({
-    quads: quadsOf({ byLabel: options.state.byLabel, label: options.label }),
-    label: options.label
-  })
+}): Effect.fn.Return<HashMap.HashMap<string, ReadonlyArray<string>>, never, Digest.Digest> {
+  const positioned = options.state.byLabel.pipe(
+    HashMap.get(options.label),
+    O.match({
+      onNone: () => A.empty<readonly [string, Quad, "s" | "o" | "g"]>(),
+      onSome: (quads) => relatedPositionsOf({ quads, label: options.label })
+    })
+  )
   const hashed = yield* Effect.forEach(
     positioned,
     ([related, quad, position]) =>
@@ -386,42 +398,41 @@ const walkPermutation = (options: {
   return [walk, false]
 }
 
-const tryPermutation = <E>(options: {
+const tryPermutation = Effect.fnUntraced(function* <E>(options: {
   readonly state: CanonState<E>
   readonly permutation: ReadonlyArray<string>
   readonly issuer: Issuer
   readonly bound: O.Option<string>
-}): Effect.Effect<PathAttempt, E, Digest.Digest> =>
-  Effect.gen(function* () {
-    const issuedCanonical = yield* Ref.get(options.state.canonical)
-    const [walk, earlyPruned] = walkPermutation({
-      canonicalIssued: issuedCanonical.issued,
-      permutation: options.permutation,
-      issuer: options.issuer,
-      bound: options.bound
-    })
-    if (earlyPruned) {
-      return PathAttempt.make({ path: walk.path, issuer: walk.issuer, pruned: true })
-    }
-    let copy = walk.issuer
-    let path = walk.path
-    for (const related of walk.recursion) {
-      const result = yield* hashNDegree({ state: options.state, label: related, start: copy })
-      const [id] = issue({ issuer: copy, old: related })
-      path += `_:${id}<${result.hash}>`
-      copy = result.issuer
-      if (exceedsBound({ path, bound: options.bound })) {
-        return PathAttempt.make({ path, issuer: copy, pruned: true })
-      }
-    }
-    return PathAttempt.make({ path, issuer: copy, pruned: false })
+}): Effect.fn.Return<PathAttempt, E, Digest.Digest> {
+  const issuedCanonical = yield* Ref.get(options.state.canonical)
+  const [walk, earlyPruned] = walkPermutation({
+    canonicalIssued: issuedCanonical.issued,
+    permutation: options.permutation,
+    issuer: options.issuer,
+    bound: options.bound
   })
+  if (earlyPruned) {
+    return PathAttempt.make({ path: walk.path, issuer: walk.issuer, pruned: true })
+  }
+  let copy = walk.issuer
+  let path = walk.path
+  for (const related of walk.recursion) {
+    const result = yield* hashNDegree({ state: options.state, label: related, start: copy })
+    const [id] = issue({ issuer: copy, old: related })
+    path += `_:${id}<${result.hash}>`
+    copy = result.issuer
+    if (exceedsBound({ path, bound: options.bound })) {
+      return PathAttempt.make({ path, issuer: copy, pruned: true })
+    }
+  }
+  return PathAttempt.make({ path, issuer: copy, pruned: false })
+})
 
 const bestPermutation = Effect.fnUntraced(function* <E>(options: {
   readonly state: CanonState<E>
   readonly list: ReadonlyArray<string>
   readonly issuer: Issuer
-}) {
+}): Effect.fn.Return<PathAttempt, E, Digest.Digest> {
   let permutations = startPermutations(options.list)
   let chosen = yield* tryPermutation({
     state: options.state,
@@ -445,36 +456,35 @@ const bestPermutation = Effect.fnUntraced(function* <E>(options: {
   return chosen
 })
 
-const hashNDegree = <E>(options: {
+const hashNDegree = Effect.fnUntraced(function* <E>(options: {
   readonly state: CanonState<E>
   readonly label: string
   readonly start: Issuer
-}): Effect.Effect<HashPath, E, Digest.Digest> =>
-  Effect.gen(function* () {
-    const allowed = yield* Ref.modify(options.state.remaining, (left) => (left === 0 ? [false, 0] : [true, left - 1]))
-    if (!allowed) {
-      return yield* Effect.fail(options.state.refuse(options.state.bound + 1))
-    }
-    const related = yield* hashToRelated({ state: options.state, label: options.label, issuer: options.start })
-    const groups = A.sort(
-      A.fromIterable(related),
-      Order.mapInput(Order.String, ([hash]: readonly [string, ReadonlyArray<string>]) => hash)
-    )
-    let issuer = options.start
-    let data = ""
-    for (const [hash, list] of groups) {
-      data += hash
-      const chosen = yield* bestPermutation({ state: options.state, list, issuer })
-      data += chosen.path
-      issuer = chosen.issuer
-    }
-    return HashPath.make({ hash: yield* sha256Hex(data), issuer })
-  })
+}): Effect.fn.Return<HashPath, E, Digest.Digest> {
+  const allowed = yield* Ref.modify(options.state.remaining, (left) => (left === 0 ? [false, 0] : [true, left - 1]))
+  if (!allowed) {
+    return yield* Effect.fail(options.state.refuse(options.state.bound + 1))
+  }
+  const related = yield* hashToRelated({ state: options.state, label: options.label, issuer: options.start })
+  const groups = related.pipe(
+    A.fromIterable,
+    A.sort(Order.mapInput(Order.String, ([hash]: readonly [string, ReadonlyArray<string>]) => hash))
+  )
+  let issuer = options.start
+  let data = ""
+  for (const [hash, list] of groups) {
+    data += hash
+    const chosen = yield* bestPermutation({ state: options.state, list, issuer })
+    data += chosen.path
+    issuer = chosen.issuer
+  }
+  return HashPath.make({ hash: yield* sha256Hex(data), issuer })
+})
 
 const resolveSharedGroup = Effect.fnUntraced(function* <E>(options: {
   readonly state: CanonState<E>
   readonly group: ReadonlyArray<string>
-}) {
+}): Effect.fn.Return<void, E, Digest.Digest> {
   const issuedCanonical = yield* Ref.get(options.state.canonical)
   const pending = A.filter(options.group, (label) => !HashMap.has(issuedCanonical.issued, label))
   const paths = yield* Effect.forEach(
@@ -507,7 +517,6 @@ const resolveSharedGroup = Effect.fnUntraced(function* <E>(options: {
  * `refuse(reached)` when Hash N-Degree Quads would run more than `bound`
  * times; `reached` is `bound + 1`.
  *
- * @internal
  * @category programs
  */
 export const issueCanonicalLabels = Effect.fnUntraced(function* <E>(options: {
@@ -537,7 +546,7 @@ export const issueCanonicalLabels = Effect.fnUntraced(function* <E>(options: {
 
   const byFirstDegree = groupBy(A.map(labels, (label) => [HashMap.getUnsafe(firstDegree, label), label] as const))
   const firstDegreeHashes = byFirstDegree.pipe(HashMap.keys, A.sort(Order.String))
-  const groups = A.map(firstDegreeHashes, (hash) => byFirstDegree.pipe(HashMap.get(hash), O.getOrElse(A.empty<string>)))
+  const groups = A.getSomes(A.map(firstDegreeHashes, (hash) => HashMap.get(byFirstDegree, hash)))
   const unique = A.filter(groups, (group) => group.length === 1)
   const shared = A.filter(groups, (group) => group.length > 1)
 

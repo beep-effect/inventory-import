@@ -3,6 +3,7 @@ import { assertEquals } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
@@ -10,6 +11,7 @@ import * as Digest from "effect/crypto/Digest"
 import { instanceIri } from "@beep/rdf/InstanceIri"
 import type { Dataset } from "@beep/rdf/Rdf"
 import { Literal, Quad, makeDataset, makeLiteral, makeNamedNode, makeQuad } from "@beep/rdf/Rdf"
+import type { SourceTextEntityError } from "@beep/rdf/SourceTextEntity"
 import { SourceTextEntityRefused, fromDataset, toDataset } from "@beep/rdf/SourceTextEntity"
 import { mintCaptureId } from "@beep/text/Capture"
 import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
@@ -51,13 +53,18 @@ const replacing = (options: {
 const isSourceTextEntityRefused = S.is(SourceTextEntityRefused)
 
 const refusal = (options: { readonly dataset: Dataset; readonly scope?: string }) =>
-  Effect.map(Effect.flip(fromDataset(options.scope ?? scopeRef)(options.dataset)), (error) =>
-    isSourceTextEntityRefused(error) ? error.reason : "OtherError"
+  O.match(O.fromUndefinedOr(options.scope), {
+    onNone: () => fromDataset(scopeRef)(options.dataset),
+    onSome: (scope) => fromDataset(scope)(options.dataset)
+  }).pipe(
+    Effect.flip,
+    Effect.map((error) => (isSourceTextEntityRefused(error) ? error.reason : "OtherError"))
   )
 
 it.layer(Digest.layerWebCrypto)("@beep/rdf/SourceTextEntity", (it) => {
-  it.effect("projects to a prov:Entity at the capture id and round-trips under the same scope", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "projects to a prov:Entity at the capture id and round-trips under the same scope",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, SourceTextEntityError | S.SchemaError, Digest.Digest> {
       const identity = yield* decodeIdentity(encoded)
       const dataset = yield* toDataset(identity)
       const captureId = yield* mintCaptureId(identity)
@@ -69,8 +76,13 @@ it.layer(Digest.layerWebCrypto)("@beep/rdf/SourceTextEntity", (it) => {
     })
   )
 
-  it.effect("refuses a tampered digest and a decode under another scope", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a tampered digest and a decode under another scope",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SourceTextEntityError | S.SchemaError | SourceTextIdentity,
+      Digest.Digest
+    > {
       const identity = yield* decodeIdentity(encoded)
       const dataset = yield* toDataset(identity)
       const tampered = replacing({
@@ -102,8 +114,13 @@ it.layer(Digest.layerWebCrypto)("@beep/rdf/SourceTextEntity", (it) => {
     })
   )
 
-  it.effect("refuses missing, repeated and unknown quads", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses missing, repeated and unknown quads",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SourceTextEntityError | S.SchemaError | SourceTextIdentity,
+      Digest.Digest
+    > {
       const identity = yield* decodeIdentity(encoded)
       const dataset = yield* toDataset(identity)
       const captureId = yield* mintCaptureId(identity)
@@ -126,8 +143,13 @@ it.layer(Digest.layerWebCrypto)("@beep/rdf/SourceTextEntity", (it) => {
     })
   )
 
-  it.effect("refuses a dataset with no capture subject or two", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "refuses a dataset with no capture subject or two",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      SourceTextEntityError | S.SchemaError | SourceTextIdentity,
+      Digest.Digest
+    > {
       const identity = yield* decodeIdentity(encoded)
       const dataset = yield* toDataset(identity)
       const otherIdentity = yield* decodeIdentity({ ...encoded, sourceRef: "source:other" })

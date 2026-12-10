@@ -82,7 +82,6 @@ import { RDFS_LABEL } from "./Vocab/Rdfs.ts"
 import { XSD_BOOLEAN, XSD_DATE_TIME, XSD_DOUBLE, XSD_STRING } from "./Vocab/Xsd.ts"
 import { $I } from "./internal/identity.ts"
 
-const $ProvRdf = $I.create("prov-rdf")
 const REF_IRI_PREFIX = "urn:beep:rdf:prov:ref:"
 const RECORD_IRI_PREFIX = "urn:beep:rdf:prov:record:"
 const RELATION_IRI_PREFIX = "urn:beep:rdf:prov:relation:"
@@ -103,7 +102,7 @@ const defaultGraph = DefaultGraph.make({ termType: "DefaultGraph", value: "" })
  * @category errors
  */
 export class ProvRdfCodecError extends S.TaggedError<ProvRdfCodecError, { readonly brand: unique symbol }>(
-  $ProvRdf.id("ProvRdfCodecError")
+  $I.id("ProvRdfCodecError")
 )(
   "ProvRdfCodecError",
   { message: S.String },
@@ -146,7 +145,7 @@ export class ProvRdfCodecOptions extends S.Opaque<ProvRdfCodecOptions, { readonl
   S.Struct({
     graph: S.OptionFromOptionalKey(NamedNode).pipe(S.withConstructorDefault(Effect.succeedNone))
   }).pipe(
-    $ProvRdf.annotate("ProvRdfCodecOptions", {
+    $I.annotate("ProvRdfCodecOptions", {
       description: "Selects the RDF graph that owns the projected provenance quads."
     })
   )
@@ -163,9 +162,15 @@ export declare namespace ProvRdfCodecOptions {
   }
 }
 
-const defaultOptions = ProvRdfCodecOptions.make({})
 const codecError = (message: string): ProvRdfCodecError => ProvRdfCodecError.make({ message })
-const selectGraph = (options: ProvRdfCodecOptions): GraphTerm => O.getOrElse(options.graph, () => defaultGraph)
+
+const withSelectedGraph =
+  (options: O.Option<ProvRdfCodecOptions>) =>
+  <A>(run: (graph: GraphTerm) => A): A =>
+    options.pipe(
+      O.flatMap((value) => value.graph),
+      O.match({ onNone: () => run(defaultGraph), onSome: (graph) => run(graph) })
+    )
 
 const makeNamedNodeResult = (value: string): Result.Result<NamedNode, ProvRdfCodecError> =>
   pipe(
@@ -230,11 +235,15 @@ const optionalLinks = (options: {
   readonly refs: O.Option<ReadonlyArray<ObjectRef>>
   readonly graph: GraphTerm
 }): Result.Result<ReadonlyArray<Quad>, ProvRdfCodecError> =>
-  links({
-    subject: options.subject,
-    predicate: options.predicate,
-    refs: O.getOrElse(options.refs, A.empty),
-    graph: options.graph
+  O.match(options.refs, {
+    onNone: () => Result.succeed(A.empty<Quad>()),
+    onSome: (refs) =>
+      links({
+        subject: options.subject,
+        predicate: options.predicate,
+        refs,
+        graph: options.graph
+      })
   })
 
 const optionalTimestamp = (options: {
@@ -273,115 +282,133 @@ const encodeScalar = (value: string | number | boolean): Result.Result<Literal, 
     )
   )(value)
 
-const encodeEntity = (options: { readonly record: Entity; readonly index: number; readonly graph: GraphTerm }) =>
+const encodeTypedNode = (options: {
+  readonly id: O.Option<ObjectRef>
+  readonly index: number
+  readonly classNode: NamedNode
+  readonly graph: GraphTerm
+  readonly parts: (subject: NamedNode) => Result.Result<ReadonlyArray<ReadonlyArray<Quad>>, ProvRdfCodecError>
+  readonly timestamps: (subject: NamedNode) => ReadonlyArray<Quad>
+}): Result.Result<ReadonlyArray<Quad>, ProvRdfCodecError> =>
   pipe(
-    optionalIdSubject({ id: options.record.id, index: options.index }),
+    optionalIdSubject({ id: options.id, index: options.index }),
     Result.flatMap((subject) =>
       pipe(
-        Result.all([
-          optionalLinks({
-            subject,
-            predicate: PROV_WAS_GENERATED_BY,
-            refs: options.record.wasGeneratedBy,
-            graph: options.graph
-          }),
-          optionalLinks({
-            subject,
-            predicate: PROV_WAS_ATTRIBUTED_TO,
-            refs: options.record.wasAttributedTo,
-            graph: options.graph
-          }),
-          optionalLinks({
-            subject,
-            predicate: PROV_HAD_PRIMARY_SOURCE,
-            refs: options.record.hadPrimarySource,
-            graph: options.graph
-          }),
-          optionalLinks({
-            subject,
-            predicate: PROV_WAS_QUOTED_FROM,
-            refs: options.record.wasQuotedFrom,
-            graph: options.graph
-          }),
-          optionalLinks({
-            subject,
-            predicate: PROV_WAS_REVISION_OF,
-            refs: options.record.wasRevisionOf,
-            graph: options.graph
-          }),
-          optionalLinks({
-            subject,
-            predicate: PROV_WAS_DERIVED_FROM,
-            refs: options.record.wasDerivedFrom,
-            graph: options.graph
-          }),
-          pipe(
-            options.record.value,
-            O.match({
-              onNone: () => Result.succeed(A.empty<Quad>()),
-              onSome: (value) =>
-                pipe(
-                  encodeScalar(value),
-                  Result.map((object) => [
-                    makeStatement({ subject, predicate: PROV_VALUE, object, graph: options.graph })
-                  ])
-                )
-            })
-          )
-        ]),
+        options.parts(subject),
         Result.map((parts) => [
-          makeStatement({ subject, predicate: RDF_TYPE, object: PROV_ENTITY, graph: options.graph }),
+          makeStatement({ subject, predicate: RDF_TYPE, object: options.classNode, graph: options.graph }),
           ...A.flatten(parts),
-          ...optionalTimestamp({
-            subject,
-            predicate: PROV_GENERATED_AT_TIME,
-            value: options.record.generatedAtTime,
-            graph: options.graph
-          }),
-          ...optionalTimestamp({
-            subject,
-            predicate: PROV_INVALIDATED_AT_TIME,
-            value: options.record.invalidatedAtTime,
-            graph: options.graph
-          })
+          ...options.timestamps(subject)
         ])
       )
     )
   )
 
+const encodeEntity = (options: { readonly record: Entity; readonly index: number; readonly graph: GraphTerm }) =>
+  encodeTypedNode({
+    id: options.record.id,
+    index: options.index,
+    classNode: PROV_ENTITY,
+    graph: options.graph,
+    parts: (subject) =>
+      Result.all([
+        optionalLinks({
+          subject,
+          predicate: PROV_WAS_GENERATED_BY,
+          refs: options.record.wasGeneratedBy,
+          graph: options.graph
+        }),
+        optionalLinks({
+          subject,
+          predicate: PROV_WAS_ATTRIBUTED_TO,
+          refs: options.record.wasAttributedTo,
+          graph: options.graph
+        }),
+        optionalLinks({
+          subject,
+          predicate: PROV_HAD_PRIMARY_SOURCE,
+          refs: options.record.hadPrimarySource,
+          graph: options.graph
+        }),
+        optionalLinks({
+          subject,
+          predicate: PROV_WAS_QUOTED_FROM,
+          refs: options.record.wasQuotedFrom,
+          graph: options.graph
+        }),
+        optionalLinks({
+          subject,
+          predicate: PROV_WAS_REVISION_OF,
+          refs: options.record.wasRevisionOf,
+          graph: options.graph
+        }),
+        optionalLinks({
+          subject,
+          predicate: PROV_WAS_DERIVED_FROM,
+          refs: options.record.wasDerivedFrom,
+          graph: options.graph
+        }),
+        pipe(
+          options.record.value,
+          O.match({
+            onNone: () => Result.succeed(A.empty<Quad>()),
+            onSome: (value) =>
+              pipe(
+                encodeScalar(value),
+                Result.map((object) => [
+                  makeStatement({ subject, predicate: PROV_VALUE, object, graph: options.graph })
+                ])
+              )
+          })
+        )
+      ]),
+    timestamps: (subject) => [
+      ...optionalTimestamp({
+        subject,
+        predicate: PROV_GENERATED_AT_TIME,
+        value: options.record.generatedAtTime,
+        graph: options.graph
+      }),
+      ...optionalTimestamp({
+        subject,
+        predicate: PROV_INVALIDATED_AT_TIME,
+        value: options.record.invalidatedAtTime,
+        graph: options.graph
+      })
+    ]
+  })
+
 const encodeActivity = (options: { readonly record: Activity; readonly index: number; readonly graph: GraphTerm }) =>
-  pipe(
-    optionalIdSubject({ id: options.record.id, index: options.index }),
-    Result.flatMap((subject) =>
-      pipe(
-        Result.all([
-          optionalLinks({ subject, predicate: PROV_USED, refs: options.record.used, graph: options.graph }),
-          optionalLinks({
-            subject,
-            predicate: PROV_WAS_ASSOCIATED_WITH,
-            refs: options.record.wasAssociatedWith,
-            graph: options.graph
-          })
-        ]),
-        Result.map((parts) => [
-          makeStatement({ subject, predicate: RDF_TYPE, object: PROV_ACTIVITY, graph: options.graph }),
-          ...A.flatten(parts),
-          ...optionalTimestamp({
-            subject,
-            predicate: PROV_STARTED_AT_TIME,
-            value: options.record.startedAtTime,
-            graph: options.graph
-          }),
-          ...optionalTimestamp({
-            subject,
-            predicate: PROV_ENDED_AT_TIME,
-            value: options.record.endedAtTime,
-            graph: options.graph
-          })
-        ])
-      )
-    )
-  )
+  encodeTypedNode({
+    id: options.record.id,
+    index: options.index,
+    classNode: PROV_ACTIVITY,
+    graph: options.graph,
+    parts: (subject) =>
+      Result.all([
+        optionalLinks({ subject, predicate: PROV_USED, refs: options.record.used, graph: options.graph }),
+        optionalLinks({
+          subject,
+          predicate: PROV_WAS_ASSOCIATED_WITH,
+          refs: options.record.wasAssociatedWith,
+          graph: options.graph
+        })
+      ]),
+    timestamps: (subject) => [
+      ...optionalTimestamp({
+        subject,
+        predicate: PROV_STARTED_AT_TIME,
+        value: options.record.startedAtTime,
+        graph: options.graph
+      }),
+      ...optionalTimestamp({
+        subject,
+        predicate: PROV_ENDED_AT_TIME,
+        value: options.record.endedAtTime,
+        graph: options.graph
+      })
+    ]
+  })
 
 const encodeAgent = (options: {
   readonly record: Agent | SoftwareAgent
@@ -421,13 +448,16 @@ const encodeQualified = (options: {
   readonly directPredicate: NamedNode
   readonly targetPredicate: NamedNode
   readonly target: Result.Result<NamedNode, ProvRdfCodecError>
-  readonly extras?: (node: NamedNode) => Result.Result<ReadonlyArray<Quad>, ProvRdfCodecError>
+  readonly extras: O.Option<(node: NamedNode) => Result.Result<ReadonlyArray<Quad>, ProvRdfCodecError>>
 }) =>
   pipe(
     Result.all({ node: relationNode(options.index), parent: options.parent, target: options.target }),
     Result.flatMap(({ node, parent, target }) =>
       pipe(
-        options.extras === undefined ? Result.succeed(A.empty<Quad>()) : options.extras(node),
+        O.match(options.extras, {
+          onNone: () => Result.succeed(A.empty<Quad>()),
+          onSome: (buildExtras) => buildExtras(node)
+        }),
         Result.map((extraQuads) => [
           makeStatement({ subject: node, predicate: RDF_TYPE, object: options.classNode, graph: options.graph }),
           makeStatement({ subject: parent, predicate: options.qualifiedPredicate, object: node, graph: options.graph }),
@@ -449,7 +479,7 @@ const encodeUsage = (options: { readonly record: Usage; readonly index: number; 
     directPredicate: PROV_USED,
     targetPredicate: PROV_ENTITY_PROPERTY,
     target: refNode(options.record.entity),
-    extras: (node) =>
+    extras: O.some((node) =>
       Result.succeed(
         optionalTimestamp({
           subject: node,
@@ -458,6 +488,7 @@ const encodeUsage = (options: { readonly record: Usage; readonly index: number; 
           graph: options.graph
         })
       )
+    )
   })
 
 const encodeGeneration = (options: {
@@ -474,7 +505,7 @@ const encodeGeneration = (options: {
     directPredicate: PROV_WAS_GENERATED_BY,
     targetPredicate: PROV_ACTIVITY_PROPERTY,
     target: refNode(options.record.activity),
-    extras: (node) =>
+    extras: O.some((node) =>
       Result.succeed(
         optionalTimestamp({
           subject: node,
@@ -483,6 +514,7 @@ const encodeGeneration = (options: {
           graph: options.graph
         })
       )
+    )
   })
 
 const encodeAssociation = (options: {
@@ -499,7 +531,7 @@ const encodeAssociation = (options: {
     directPredicate: PROV_WAS_ASSOCIATED_WITH,
     targetPredicate: PROV_AGENT_PROPERTY,
     target: refNode(options.record.agent),
-    extras: (node) =>
+    extras: O.some((node) =>
       pipe(
         options.record.hadPlan,
         O.match({
@@ -507,6 +539,7 @@ const encodeAssociation = (options: {
           onSome: (plan) => links({ subject: node, predicate: PROV_HAD_PLAN, refs: [plan], graph: options.graph })
         })
       )
+    )
   })
 
 const encodeAttribution = (options: {
@@ -522,7 +555,8 @@ const encodeAttribution = (options: {
     qualifiedPredicate: PROV_QUALIFIED_ATTRIBUTION,
     directPredicate: PROV_WAS_ATTRIBUTED_TO,
     targetPredicate: PROV_AGENT_PROPERTY,
-    target: refNode(options.record.agent)
+    target: refNode(options.record.agent),
+    extras: O.none()
   })
 
 const encodeDerivation = (options: {
@@ -538,7 +572,8 @@ const encodeDerivation = (options: {
     qualifiedPredicate: PROV_QUALIFIED_DERIVATION,
     directPredicate: PROV_WAS_DERIVED_FROM,
     targetPredicate: PROV_ENTITY_PROPERTY,
-    target: refNode(options.record.usedEntity)
+    target: refNode(options.record.usedEntity),
+    extras: O.none()
   })
 
 const encodePrimarySource = (options: {
@@ -554,7 +589,8 @@ const encodePrimarySource = (options: {
     qualifiedPredicate: PROV_QUALIFIED_PRIMARY_SOURCE,
     directPredicate: PROV_HAD_PRIMARY_SOURCE,
     targetPredicate: PROV_ENTITY_PROPERTY,
-    target: refNode(options.record.source)
+    target: refNode(options.record.source),
+    extras: O.none()
   })
 
 type RecordEncoder = (options: {
@@ -722,17 +758,19 @@ export const provBundleToDataset: {
   (options: ProvRdfCodecOptions): (bundle: ProvBundle) => Result.Result<Dataset, ProvRdfCodecError>
 } = dual(
   isProvBundleDataFirst,
-  (bundle: ProvBundle, options: ProvRdfCodecOptions = defaultOptions): Result.Result<Dataset, ProvRdfCodecError> =>
+  (bundle: ProvBundle, options?: ProvRdfCodecOptions): Result.Result<Dataset, ProvRdfCodecError> =>
     pipe(
       bundle.lifecycle,
       O.match({
         onNone: () =>
-          pipe(
-            bundle.records,
-            A.map((record, index) => encodeRecord(record)({ index, graph: selectGraph(options) })),
-            Result.all,
-            Result.flatMap(ensureUniqueRecordSubjects),
-            Result.map((parts) => makeDataset(A.flatten(parts)))
+          withSelectedGraph(O.fromUndefinedOr(options))((graph) =>
+            pipe(
+              bundle.records,
+              A.map((record, index) => encodeRecord(record)({ index, graph })),
+              Result.all,
+              Result.flatMap(ensureUniqueRecordSubjects),
+              Result.map((parts) => makeDataset(A.flatten(parts)))
+            )
           ),
         onSome: () =>
           Result.fail(codecError("ProvBundle lifecycle adjuncts are not part of the core PROV-O RDF projection"))
@@ -1018,41 +1056,59 @@ const decodeQualifiedRefs = (options: {
     )
   )
 
-const decodeUsage: RecordDecoder = ({ quads, subject }) =>
+const decodeTimedQualified = (options: {
+  readonly quads: ReadonlyArray<Quad>
+  readonly subject: Subject
+  readonly qualified: NamedNode
+  readonly direct: NamedNode
+  readonly target: NamedNode
+  readonly build: (fields: {
+    readonly parent: ObjectRef
+    readonly target: ObjectRef
+    readonly atTime: O.Option<ProvDateTime>
+  }) => ProvRecordType
+}): Result.Result<ProvRecordType, ProvRdfCodecError> =>
   pipe(
     decodeQualifiedRefs({
-      quads,
-      node: subject,
-      qualified: PROV_QUALIFIED_USAGE,
-      direct: PROV_USED,
-      target: PROV_ENTITY_PROPERTY
+      quads: options.quads,
+      node: options.subject,
+      qualified: options.qualified,
+      direct: options.direct,
+      target: options.target
     }),
     Result.flatMap(({ parent, target }) =>
       pipe(
-        singleObject({ quads, subject, predicate: PROV_AT_TIME, label: "prov:atTime value" }),
+        singleObject({
+          quads: options.quads,
+          subject: options.subject,
+          predicate: PROV_AT_TIME,
+          label: "prov:atTime value"
+        }),
         Result.flatMap(decodeTimestamp),
-        Result.map((atTime) => Usage.make({ activity: parent, entity: target, atTime }))
+        Result.map((atTime) => options.build({ parent, target, atTime }))
       )
     )
   )
 
+const decodeUsage: RecordDecoder = ({ quads, subject }) =>
+  decodeTimedQualified({
+    quads,
+    subject,
+    qualified: PROV_QUALIFIED_USAGE,
+    direct: PROV_USED,
+    target: PROV_ENTITY_PROPERTY,
+    build: ({ parent, target, atTime }) => Usage.make({ activity: parent, entity: target, atTime })
+  })
+
 const decodeGeneration: RecordDecoder = ({ quads, subject }) =>
-  pipe(
-    decodeQualifiedRefs({
-      quads,
-      node: subject,
-      qualified: PROV_QUALIFIED_GENERATION,
-      direct: PROV_WAS_GENERATED_BY,
-      target: PROV_ACTIVITY_PROPERTY
-    }),
-    Result.flatMap(({ parent, target }) =>
-      pipe(
-        singleObject({ quads, subject, predicate: PROV_AT_TIME, label: "prov:atTime value" }),
-        Result.flatMap(decodeTimestamp),
-        Result.map((atTime) => Generation.make({ entity: parent, activity: target, atTime }))
-      )
-    )
-  )
+  decodeTimedQualified({
+    quads,
+    subject,
+    qualified: PROV_QUALIFIED_GENERATION,
+    direct: PROV_WAS_GENERATED_BY,
+    target: PROV_ACTIVITY_PROPERTY,
+    build: ({ parent, target, atTime }) => Generation.make({ entity: parent, activity: target, atTime })
+  })
 
 const decodeAssociation: RecordDecoder = ({ quads, subject }) =>
   pipe(
@@ -1245,12 +1301,18 @@ const relationClaims = (options: {
 const recordClaims =
   (quads: ReadonlyArray<Quad>) =>
   (typeQuad: Quad & { readonly object: NamedNode }): ReadonlyArray<Quad> => {
-    const predicates = recordPredicates.pipe(HashMap.get(typeQuad.object.value), O.getOrElse(A.empty<NamedNode>))
-    const own = A.filter(
-      quads,
-      (value) =>
-        sameTerm(typeQuad.subject)(value.subject) &&
-        A.some(predicates, (predicate) => samePredicate(predicate)(value.predicate))
+    const own = recordPredicates.pipe(
+      HashMap.get(typeQuad.object.value),
+      O.match({
+        onNone: A.empty<Quad>,
+        onSome: (predicates) =>
+          A.filter(
+            quads,
+            (value) =>
+              sameTerm(typeQuad.subject)(value.subject) &&
+              A.some(predicates, (predicate) => samePredicate(predicate)(value.predicate))
+          )
+      })
     )
     const relation = relationPredicates.pipe(
       HashMap.get(typeQuad.object.value),
@@ -1285,9 +1347,11 @@ const ensureUniqueTypeSubjects = <TypeQuad extends Quad>(
 
 const sortedGraphQuads = (options: {
   readonly dataset: Dataset
-  readonly options: ProvRdfCodecOptions
+  readonly options: O.Option<ProvRdfCodecOptions>
 }): ReadonlyArray<Quad> =>
-  options.dataset.quads.pipe(A.sort(byQuadLine), A.filter(inSelectedGraph(selectGraph(options.options))))
+  withSelectedGraph(options.options)((graph) =>
+    options.dataset.quads.pipe(A.sort(byQuadLine), A.filter(inSelectedGraph(graph)))
+  )
 
 const isDatasetDataFirst = (args: IArguments): boolean => Dataset.is(args[0])
 
@@ -1346,8 +1410,8 @@ export const datasetToProvBundle: {
   (options: ProvRdfCodecOptions): (dataset: Dataset) => Result.Result<ProvBundle, ProvRdfCodecError>
 } = dual(
   isDatasetDataFirst,
-  (dataset: Dataset, options: ProvRdfCodecOptions = defaultOptions): Result.Result<ProvBundle, ProvRdfCodecError> => {
-    const quads = sortedGraphQuads({ dataset, options })
+  (dataset: Dataset, options?: ProvRdfCodecOptions): Result.Result<ProvBundle, ProvRdfCodecError> => {
+    const quads = sortedGraphQuads({ dataset, options: O.fromUndefinedOr(options) })
     const typeQuads = A.filter(quads, isProvTypeQuad)
     return pipe(
       typeQuads,
@@ -1433,7 +1497,7 @@ export const provSlice: {
    * ```
    */
   (options: ProvRdfCodecOptions): (dataset: Dataset) => Dataset
-} = dual(isDatasetDataFirst, (dataset: Dataset, options: ProvRdfCodecOptions = defaultOptions): Dataset => {
-  const quads = sortedGraphQuads({ dataset, options })
+} = dual(isDatasetDataFirst, (dataset: Dataset, options?: ProvRdfCodecOptions): Dataset => {
+  const quads = sortedGraphQuads({ dataset, options: O.fromUndefinedOr(options) })
   return makeDataset(A.flatMap(A.filter(quads, isProvTypeQuad), recordClaims(quads)))
 })

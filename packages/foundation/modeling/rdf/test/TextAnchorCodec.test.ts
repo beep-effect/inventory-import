@@ -54,8 +54,8 @@ const quote = (options: { readonly exact: string; readonly prefix?: string; read
   ({
     type: "TextQuoteSelector",
     exact: options.exact,
-    ...(options.prefix === undefined ? {} : { prefix: options.prefix }),
-    ...(options.suffix === undefined ? {} : { suffix: options.suffix })
+    ...O.match(O.fromUndefinedOr(options.prefix), { onNone: () => ({}), onSome: (prefix) => ({ prefix }) }),
+    ...O.match(O.fromUndefinedOr(options.suffix), { onNone: () => ({}), onSome: (suffix) => ({ suffix }) })
   }) as const
 
 const FRAGMENT = { type: "FragmentSelector", value: "section-1" } as const
