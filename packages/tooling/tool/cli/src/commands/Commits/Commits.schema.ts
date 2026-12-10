@@ -562,6 +562,20 @@ const encodeZRecord = (input: {
     ""
   )}`
 
+/** The decode/encode transforms for a `-z` log codec split on `separator`. */
+const zLogTransforms = <E>(input: {
+  readonly decodeOne: (record: string) => O.Option<E>
+  readonly encodeOne: (item: E) => { readonly fields: ReadonlyArray<string>; readonly paths: ReadonlyArray<string> }
+}) => ({
+  decode: SchemaGetter.transform((text: string) => A.getSomes(A.map(Str.split(separator)(text), input.decodeOne))),
+  encode: SchemaGetter.transform((commits: ReadonlyArray<E>) =>
+    A.join(
+      A.map(commits, (commit) => encodeZRecord(input.encodeOne(commit))),
+      ""
+    )
+  )
+})
+
 /**
  * The commits of a log, each with its message, its trailers and the paths it changed
  *
@@ -572,20 +586,16 @@ const encodeZRecord = (input: {
  * @category models
  */
 export const MessagedCommits = S.String.pipe(
-  S.decodeTo(S.Array(MessagedCommit), {
-    decode: SchemaGetter.transform((text: string) => A.getSomes(A.map(Str.split(separator)(text), messagedOf))),
-    encode: SchemaGetter.transform((commits: ReadonlyArray<MessagedCommit.Encoded>) =>
-      A.join(
-        A.map(commits, ({ commit, message, changeClass, advances, paths }) =>
-          encodeZRecord({
-            fields: [commit, message, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
-            paths
-          })
-        ),
-        ""
-      )
-    )
-  }),
+  S.decodeTo(
+    S.Array(MessagedCommit),
+    zLogTransforms<MessagedCommit.Encoded>({
+      decodeOne: messagedOf,
+      encodeOne: ({ commit, message, changeClass, advances, paths }) => ({
+        fields: [commit, message, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
+        paths
+      })
+    })
+  ),
   $I.annotate("MessagedCommits", {
     description: "The commits of a log, each with its message, its trailers and the paths it changed"
   })
@@ -735,20 +745,16 @@ export const recordedFormat =
  * @category models
  */
 export const RecordedCommits = S.String.pipe(
-  S.decodeTo(S.Array(RecordedCommit), {
-    decode: SchemaGetter.transform((text: string) => A.getSomes(A.map(Str.split(separator)(text), recordedOf))),
-    encode: SchemaGetter.transform((commits: ReadonlyArray<RecordedCommit.Encoded>) =>
-      A.join(
-        A.map(commits, ({ commit, day, subject, changeClass, advances, paths }) =>
-          encodeZRecord({
-            fields: [commit, day, subject, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
-            paths
-          })
-        ),
-        ""
-      )
-    )
-  }),
+  S.decodeTo(
+    S.Array(RecordedCommit),
+    zLogTransforms<RecordedCommit.Encoded>({
+      decodeOne: recordedOf,
+      encodeOne: ({ commit, day, subject, changeClass, advances, paths }) => ({
+        fields: [commit, day, subject, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
+        paths
+      })
+    })
+  ),
   $I.annotate("RecordedCommits", {
     description: "The commits of a log read for querying, each with its day, subject, trailers and changed paths"
   })

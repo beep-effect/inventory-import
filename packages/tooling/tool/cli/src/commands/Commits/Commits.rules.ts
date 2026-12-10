@@ -514,9 +514,9 @@ export const queriedCommitOf = (commit: RecordedCommit): QueriedCommit => {
   const header = headerOf(commit.subject)
   const type = O.map(header, ([one]) => one)
   const scope = O.flatMap(header, ([, one]) => O.map(one, placeOfScope))
-  const classes = O.getOrElse(
-    O.flatMap(commit.changeClass, (written) => S.decodeOption(ChangeClasses)(written)),
-    () => changeClassesOf(commit.paths)
+  const classes = commit.changeClass.pipe(
+    O.flatMap(S.decodeOption(ChangeClasses)),
+    O.getOrElse(() => changeClassesOf(commit.paths))
   )
   return QueriedCommit.make({
     commit: commit.commit,
@@ -532,9 +532,9 @@ export const queriedCommitOf = (commit: RecordedCommit): QueriedCommit => {
 
 /** Whether an `Advances` trailer value matches a requested goal slug or goal-step reference. */
 const matchesGoal = (input: { readonly advances: O.Option<string>; readonly wanted: string }): boolean =>
-  O.exists(
-    O.flatMap(input.advances, (value) => S.decodeOption(Advances)(value)),
-    (actual) =>
+  input.advances.pipe(
+    O.flatMap(S.decodeOption(Advances)),
+    O.exists((actual) =>
       O.match(S.decodeOption(Advances)(input.wanted), {
         onNone: () => actual.goal === input.wanted,
         onSome: (expected) =>
@@ -544,6 +544,7 @@ const matchesGoal = (input: { readonly advances: O.Option<string>; readonly want
             onSome: (step) => O.contains(actual.step, step)
           })
       })
+    )
   )
 
 /**
