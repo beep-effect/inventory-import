@@ -167,7 +167,7 @@ describe("what the review is worked out from", () => {
       yield* opened(registry)
       const first = registry.get(reviewInputOf(importId))
       registry.refresh(importReviewOf(importId))
-      yield* AtomRegistry.getResult(registry, importReviewOf(importId), { suspendOnWaiting: true })
+      yield* AtomRegistry.getResult(registry, importReviewOf(importId), { suspendOnWaiting: true }).pipe(Effect.orDie)
       yield* settle
       const second = registry.get(reviewInputOf(importId))
       // Read twice, decoded anew each time: the 50,000 rows are not worked out again.
