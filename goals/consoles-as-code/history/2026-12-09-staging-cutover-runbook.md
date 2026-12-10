@@ -174,8 +174,16 @@ Each step below records what ran on 2026-12-09/10 UTC and where phase 2 paused.
      - **Endpoint:** `PUT /accounts/86180979…/workflows/inventory-confirmplansweep-staging-odzixagulfczah4y`
      - **HTTP status:** `403`, **`cf-ray`:** `a6782db58dcc8569-MSP`
      - **Body:** `{"success":false,"messages":[],"errors":[{"code":10208,"message":"workflows.api.error.workflow.cron_requires_paid_plan"}],"result":null}`
-   - Deploy attempts are paused here. Restored `Database` (`4373ed9c…`) and `ModelWorker` (`4be8373d…`) remain intact in
-     `86180979…`; `Website` is not deployed yet.
+   - More than three hours later, Benjamin authorized one additional propagation check and directed staying paused for
+     Cloudflare support if `10208` persisted
+     ([decision](../../../explorations/agent-autonomy/decisions/2026-12-09-retry-step-5-once-then-pause-for-cloudflare-support.md)).
+     Both the Alchemy deploy (`2026-12-10T03:56:51Z`) and a direct witness call returned the same `10208` refusal:
+     - **UTC:** `2026-12-10T03:57:23.483Z`
+     - **Endpoint:** `PUT /accounts/86180979…/workflows/inventory-confirmplansweep-staging-odzixagulfczah4y`
+     - **HTTP status:** `403`, **`cf-ray`:** `a679533e1c288569-MSP`
+     - **Body:** `{"success":false,"messages":[],"errors":[{"code":10208,"message":"workflows.api.error.workflow.cron_requires_paid_plan"}],"result":null}`
+   - Deploy attempts remain paused here pending Cloudflare support. Restored `Database` (`4373ed9c…`) and
+     `ModelWorker` (`4be8373d…`) remain intact in `86180979…`; `Website` is not deployed yet.
 6. **Deploy** (not started — waits on Cloudflare `10208` resolution): run the full isolated stage deploy with
    `--retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker`.
 7. **Verify** (not started): sign-in with the staging test account, tenant isolation between the two test organizations,

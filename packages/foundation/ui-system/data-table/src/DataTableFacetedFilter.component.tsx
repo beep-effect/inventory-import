@@ -97,48 +97,46 @@ export const DataTableFacetedFilter = (props: DataTableFacetedFilterProps) => {
       items={A.map(props.options, (option) => ({ label: option.label, value: option.value }))}
       multiple
     >
-      <FacetedTrigger asChild>
-        <Button variant="outline" className="max-w-full shrink">
-          {hasSelection ? (
-            <span
-              aria-hidden="true"
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              onClick={onReset}
-            >
-              <XCircle />
-            </span>
-          ) : (
-            <PlusCircle />
-          )}
-          <bdi className="truncate">{props.title}</bdi>
-          {hasSelection && (
-            <>
-              <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
-              <FacetedValue>
-                {(selected) => (
-                  <FacetedBadgeList className="min-w-0 flex-nowrap">
-                    {selected.length > 2 ? (
-                      <FacetedBadge>
-                        <bdi>
-                          {O.match(labels, {
-                            onNone: () => `${selected.length} selected`,
-                            onSome: (words) => words.selected(selected.length)
-                          })}
-                        </bdi>
+      <FacetedTrigger render={<Button variant="outline" className="max-w-full shrink" />}>
+        {hasSelection ? (
+          <span
+            aria-hidden="true"
+            className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+            onClick={onReset}
+          >
+            <XCircle />
+          </span>
+        ) : (
+          <PlusCircle />
+        )}
+        <bdi className="truncate">{props.title}</bdi>
+        {hasSelection && (
+          <>
+            <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
+            <FacetedValue>
+              {(selected) => (
+                <FacetedBadgeList className="min-w-0 flex-nowrap">
+                  {selected.labels.length > 2 ? (
+                    <FacetedBadge>
+                      <bdi>
+                        {O.match(labels, {
+                          onNone: () => `${selected.labels.length} selected`,
+                          onSome: (words) => words.selected(selected.labels.length)
+                        })}
+                      </bdi>
+                    </FacetedBadge>
+                  ) : (
+                    A.map(selected.labels, (label) => (
+                      <FacetedBadge key={label} className="max-w-40" title={label}>
+                        <bdi className="truncate">{label}</bdi>
                       </FacetedBadge>
-                    ) : (
-                      A.map(selected, (item) => (
-                        <FacetedBadge key={item.value} className="max-w-40" title={item.label}>
-                          <bdi className="truncate">{item.label}</bdi>
-                        </FacetedBadge>
-                      ))
-                    )}
-                  </FacetedBadgeList>
-                )}
-              </FacetedValue>
-            </>
-          )}
-        </Button>
+                    ))
+                  )}
+                </FacetedBadgeList>
+              )}
+            </FacetedValue>
+          </>
+        )}
       </FacetedTrigger>
       <FacetedContent
         aria-label={O.match(labels, { onNone: () => `${props.title} filter`, onSome: (words) => words.dialog })}

@@ -15,6 +15,7 @@ import * as Command from "effect/cli/Command"
 
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
+import type { ToolAnswer } from "../../App.service.ts"
 import { App } from "../../App.service.ts"
 import { example } from "../../Door.data.ts"
 import { workersFolder } from "./Identity.command.ts"
@@ -65,6 +66,16 @@ const profiled = (input: { readonly worker: BuiltWorker; readonly bundle: string
     rules: [{ type: "ESModule", globs: ["**/*.js"] }]
   })
 
+/** The summary line for one Wrangler run: its active CPU time, or why there is none. */
+const startupLine = (result: O.Option<ToolAnswer>): string => {
+  if (O.isNone(result)) return "Unavailable. Wrangler could not run."
+  if (result.value.code !== 0) return `Unavailable. Wrangler exited with code ${result.value.code}.`
+  const match = activeTime.exec(result.value.stdout)
+  return match?.[1] === undefined
+    ? "Unavailable. Wrangler did not report active CPU time."
+    : `Active CPU time: **${match[1]} ms** (local Wrangler profile).`
+}
+
 const profile = Effect.fn("build.startup")(function* (): Effect.fn.Return<
   string,
   never,
@@ -110,14 +121,7 @@ const profile = Effect.fn("build.startup")(function* (): Effect.fn.Return<
       env: { NO_COLOR: "1", WRANGLER_SEND_METRICS: "false" }
     })
     .pipe(Effect.option)
-
-  if (O.isNone(result)) return "Unavailable. Wrangler could not run."
-  if (result.value.code !== 0) return `Unavailable. Wrangler exited with code ${result.value.code}.`
-
-  const match = activeTime.exec(result.value.stdout)
-  return match?.[1] === undefined
-    ? "Unavailable. Wrangler did not report active CPU time."
-    : `Active CPU time: **${match[1]} ms** (local Wrangler profile).`
+  return startupLine(result)
 })
 
 const record = Effect.fn("build.startup.record")(function* (): Effect.fn.Return<

@@ -23,17 +23,20 @@ export function ThemeToggle() {
   const setTheme = useAtomSet(theme)
   const next = useAtomValue(resolvedTheme) === "Dark" ? "Light" : "Dark"
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Switch to ${themeWords[next]} theme`}
-          onClick={() => setTheme(next)}
-        >
-          <SunIcon className="hidden dark:block" />
-          <MoonIcon className="dark:hidden" />
-        </Button>
+    // The tip repeats the button's name, so it names the button rather than describing it a second time.
+    <Tooltip type="label">
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={`Switch to ${themeWords[next]} theme`}
+            onClick={() => setTheme(next)}
+          />
+        }
+      >
+        <SunIcon className="hidden dark:block" />
+        <MoonIcon className="dark:hidden" />
       </TooltipTrigger>
       <TooltipContent>Switch to {themeWords[next]} theme</TooltipContent>
     </Tooltip>

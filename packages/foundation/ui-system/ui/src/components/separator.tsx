@@ -1,15 +1,15 @@
+import { Separator as SeparatorPart } from "@ui-sdk/react/separator"
 import { cn } from "cn"
-import { Separator as SeparatorPrimitive } from "radix-ui"
 
+// ui-sdk's Separator writes `data-slot="separator"` and `data-orientation` itself; decorative renders `role="none"`.
 function Separator({
   className,
   orientation = "horizontal",
   decorative = true,
   ...props
-}: React.ComponentProps<typeof SeparatorPrimitive.Root>) {
+}: Omit<React.ComponentProps<typeof SeparatorPart>, "className"> & { readonly className?: string }) {
   return (
-    <SeparatorPrimitive.Root
-      data-slot="separator"
+    <SeparatorPart
       decorative={decorative}
       orientation={orientation}
       className={cn(

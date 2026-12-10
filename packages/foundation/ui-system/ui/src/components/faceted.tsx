@@ -1,247 +1,54 @@
 /**
- * A faceted selector tracks its open state and selection independently for each mounted control.
+ * A faceted selector: a button that shows the chosen values and opens a searchable list of checkable options.
  *
  * **Details**
  *
- * Callers can control either value. Child parts read the current render’s props through context so they see a controlled change on the same render.
+ * It is ui-sdk's Select with `multiple` (or without, for one value) and a `SelectInput` in its popup. The value is the
+ * chosen item's value, `null` when single and empty, and an array with `multiple`; the select holds it while the
+ * caller does not, and filters the list as the person types.
  *
  * @packageDocumentation
  */
 
 "use client"
 
-import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
-import * as HashMap from "effect/HashMap"
-import * as O from "effect/Option"
-import * as Str from "effect/String"
-import * as Tuple from "effect/Tuple"
-import * as Atom from "effect/reactivity/Atom"
 
-import { Command as CommandPrimitive } from "cmdk"
+import type { RenderProp } from "@ui-sdk/react/primitive"
+import { renderElement } from "@ui-sdk/react/primitive"
+import {
+  SelectClear as SelectClearPart,
+  SelectContent as SelectContentPart,
+  SelectEmpty as SelectEmptyPart,
+  SelectGroupLabel as SelectGroupLabelPart,
+  SelectGroup as SelectGroupPart,
+  SelectInput as SelectInputPart,
+  SelectItemIndicator as SelectItemIndicatorPart,
+  SelectItem as SelectItemPart,
+  SelectList as SelectListPart,
+  Select as SelectPart,
+  SelectSeparator as SelectSeparatorPart,
+  SelectStatus as SelectStatusPart,
+  SelectTrigger as SelectTriggerPart,
+  SelectValue as SelectValuePart
+} from "@ui-sdk/react/select"
 import { cn } from "cn"
 import { Check, ChevronDown, SearchIcon } from "lucide-react"
-import { Slot } from "radix-ui"
-import * as React from "react"
 
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandList,
-  CommandSeparator
-} from "@inventory/ui/components/command"
-import { drawnRefs, refKey } from "@inventory/ui/components/data-grid/data-grid-state"
-import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
+// The root renders no element and takes the select's options (`value`, `defaultValue`, `onValueChange`, `multiple`,
+// `open`, `onOpenChange`, `items`, `query`, `onQueryChange`, `filter`, `loop`, ...). It is ui-sdk's own, so its types
+// still infer the value type and `multiple`. Pass the choices as `items` so the trigger shows their labels before the
+// list first opens.
+const Faceted = SelectPart
 
-type FacetedSelectedValue<Multiple extends boolean> = Multiple extends true ? string[] : string
-
-interface FacetedOption {
-  label: string
-  value: string
-}
-
-const NO_ITEMS: FacetedOption[] = []
-
-/** What the parts of one `Faceted` read: the value as it stands, the items, and what choosing does. */
-interface FacetedState {
-  readonly value: string | string[] | undefined
-  readonly items: FacetedOption[]
-  readonly multiple: boolean
-  readonly selectItem: (value: string) => void
-  readonly clear: () => void
-}
-
-/** Whether one `Faceted` is open, when its caller does not say: nothing until it is opened or closed. */
-const facetedOpen = Atom.family((_instance: string) => Atom.make<O.Option<boolean>>(O.none()))
-
-/** The value one `Faceted` holds, when its caller does not hold it: nothing until something is chosen. */
-const facetedValue = Atom.family((_instance: string) => Atom.make<O.Option<string | string[] | undefined>>(O.none()))
-
-const getIsValueSelected: {
-  (multiple: boolean, itemValue: string): (value: string | string[] | undefined) => boolean
-  (value: string | string[] | undefined, multiple: boolean, itemValue: string): boolean
-} = dual(3, (value: string | string[] | undefined, multiple: boolean, itemValue: string): boolean => {
-  if (multiple) return A.isArray(value) && A.contains(value, itemValue)
-  return value === itemValue
-})
-
-const labelsCache = new WeakMap<FacetedOption[], HashMap.HashMap<string, string>>()
-
-function getLabels(items: FacetedOption[]) {
-  let labels = labelsCache.get(items)
-  if (labels === undefined) {
-    labels = HashMap.fromIterable(A.map(items, (item) => Tuple.make(item.value, item.label)))
-    labelsCache.set(items, labels)
-  }
-  return labels
-}
-
-function getSelectedValues(value: string | string[] | undefined) {
-  if (A.isArray(value)) return value
-  return value !== undefined && Str.isNonEmpty(value) ? [value] : []
-}
-
-const getSelectedItems: {
-  (items: FacetedOption[]): (values: string[]) => FacetedOption[]
-  (values: string[], items: FacetedOption[]): FacetedOption[]
-} = dual(2, (values: string[], items: FacetedOption[]): FacetedOption[] => {
-  const labels = getLabels(items)
-
-  return A.map(values, (value) => ({
-    label: labels.pipe(HashMap.get(value), O.match({ onNone: () => value, onSome: (label) => label })),
-    value
-  }))
-})
-
-const getIsFacetedSelectedValue: {
-  <Multiple extends boolean>(
-    multiple: Multiple
-  ): (value: string | string[] | undefined) => value is FacetedSelectedValue<Multiple> | undefined
-  <Multiple extends boolean>(
-    value: string | string[] | undefined,
-    multiple: Multiple
-  ): value is FacetedSelectedValue<Multiple> | undefined
-} = dual(
-  2,
-  <Multiple extends boolean>(
-    value: string | string[] | undefined,
-    multiple: Multiple
-  ): value is FacetedSelectedValue<Multiple> | undefined => {
-    if (value === undefined) return true
-    return multiple ? A.isArray(value) : typeof value === "string"
-  }
-)
-
-/** Calls the caller's handler, then ours unless the caller's prevented the default (Radix's own rule). */
-const composeEventHandlers: {
-  <E extends { readonly defaultPrevented: boolean }>(
-    ours: (event: E) => void
-  ): (theirs: ((event: E) => void) | undefined) => (event: E) => void
-  <E extends { readonly defaultPrevented: boolean }>(
-    theirs: ((event: E) => void) | undefined,
-    ours: (event: E) => void
-  ): (event: E) => void
-} = dual(
-  2,
-  <E extends { readonly defaultPrevented: boolean }>(
-    theirs: ((event: E) => void) | undefined,
-    ours: (event: E) => void
-  ): ((event: E) => void) =>
-    (event: E) => {
-      theirs?.(event)
-      if (!event.defaultPrevented) ours(event)
-    }
-)
-
-/** One ref callback that hands the node to each ref, and cleans up after each when the node goes. */
-function composeRefs<T>(...refs: ReadonlyArray<React.Ref<T> | undefined>): React.RefCallback<T> {
-  return (node) => {
-    const cleanups = A.map(refs, (ref) => {
-      if (typeof ref === "function") return ref(node)
-      if (ref !== null && ref !== undefined) ref.current = node
-      return undefined
-    })
-    return () => {
-      A.forEach(cleanups, (cleanup, index) => {
-        const ref = refs[index]
-        if (typeof cleanup === "function") cleanup()
-        else if (typeof ref === "function") ref(null)
-        else if (ref !== null && ref !== undefined) ref.current = null
-      })
-    }
-  }
-}
-
-const FacetedContext = React.createContext<FacetedState | null>(null)
-
-function useFacetedState(name: string) {
-  // The parts of a `Faceted` read what it was drawn with (its value, items and handlers) in the same draw; an atom
-  // would need them written during the draw or after it, in an effect.
-  // oxlint-disable-next-line no-restricted-properties
-  const state = React.useContext(FacetedContext)
-  if (state === null) {
-    throw new Error(`\`${name}\` must be used within \`Faceted\`.`)
-  }
-  return state
-}
-
-interface FacetedProps<Multiple extends boolean = false> extends React.ComponentProps<typeof Popover> {
-  value?: FacetedSelectedValue<Multiple> | undefined
-  defaultValue?: FacetedSelectedValue<Multiple>
-  onValueChange?: (value: FacetedSelectedValue<Multiple> | undefined) => void
-  items?: FacetedOption[]
-  multiple?: Multiple
-}
-
-function Faceted<Multiple extends boolean = false>({
-  open: openProp,
-  defaultOpen = false,
-  onOpenChange,
-  value: valueProp,
-  defaultValue,
-  onValueChange,
-  items = NO_ITEMS,
-  multiple = false as Multiple,
+function FacetedTrigger({
+  className,
   ...props
-}: FacetedProps<Multiple>) {
-  const instance = React.useId()
-  const [openKept, setOpenKept] = useAtom(facetedOpen(instance))
-  const [valueKept, setValueKept] = useAtom(facetedValue(instance))
-  const open = openProp ?? O.getOrElse(openKept, () => defaultOpen)
-  const isValueControlled = valueProp !== undefined
-  const value: string | string[] | undefined = isValueControlled
-    ? valueProp
-    : O.getOrElse(valueKept, (): string | string[] | undefined => defaultValue)
-
-  function setOpen(nextOpen: boolean) {
-    onOpenChange?.(nextOpen)
-    if (openProp === undefined) setOpenKept(O.some(nextOpen))
-  }
-
-  function commitValue(nextValue: string | string[] | undefined) {
-    if (getIsFacetedSelectedValue(nextValue, multiple)) onValueChange?.(nextValue)
-    if (!isValueControlled && !Object.is(value, nextValue)) setValueKept(O.some(nextValue))
-  }
-
-  const state: FacetedState = {
-    value,
-    items,
-    multiple,
-    selectItem: (selectedValue) => {
-      if (multiple) {
-        const selected = A.isArray(value) ? value : []
-        commitValue(
-          A.contains(selected, selectedValue)
-            ? A.filter(selected, (item) => item !== selectedValue)
-            : [...selected, selectedValue]
-        )
-        return
-      }
-
-      commitValue(value === selectedValue ? undefined : selectedValue)
-      setOpen(false)
-    },
-    clear: () => {
-      commitValue(multiple ? [] : undefined)
-    }
-  }
-
+}: Omit<React.ComponentProps<typeof SelectTriggerPart>, "className"> & { readonly className?: string }) {
   return (
-    <FacetedContext.Provider value={state}>
-      <Popover data-slot="faceted" open={open} onOpenChange={setOpen} {...props} />
-    </FacetedContext.Provider>
-  )
-}
-
-function FacetedTrigger({ className, ...props }: React.ComponentProps<typeof PopoverTrigger>) {
-  return (
-    <PopoverTrigger
-      data-slot="faceted-trigger"
+    <SelectTriggerPart
       className={cn(
-        "justify-between text-left has-[>[data-slot=faceted-value]]:transition-[color,background-color,border-color,box-shadow] has-[>[data-slot=faceted-value]>[data-slot=faceted-badge-list]]:pl-1",
+        "justify-between text-left has-[>[data-slot=select-value]]:transition-[color,background-color,border-color,box-shadow] has-[>[data-slot=select-value]>[data-slot=faceted-badge-list]]:pl-1",
         className
       )}
       {...props}
@@ -249,50 +56,48 @@ function FacetedTrigger({ className, ...props }: React.ComponentProps<typeof Pop
   )
 }
 
-interface FacetedValueProps {
-  placeholder?: React.ReactNode
-  children?: React.ReactNode | ((selected: FacetedOption[]) => React.ReactNode)
-}
-
-function FacetedValue({ placeholder = "Select options...", children }: FacetedValueProps) {
-  const { value, items, multiple } = useFacetedState("FacetedValue")
-  const values = getSelectedValues(value)
-
-  if (typeof children === "function") {
-    return children(getSelectedItems(values, items))
-  }
-  if (children != null) return children
-
-  const selected = multiple && values.length > 2 ? [] : getSelectedItems(values, items)
-  const [item] = selected
-
+// What the trigger shows by default: up to two chosen labels as badges, "3 selected" past two, the one label of a
+// single choice, or the placeholder; then a chevron. A children function receives ui-sdk's state instead
+// (`{ value, label, labels, placeholder }`, `placeholder` true while nothing is chosen).
+function FacetedValue({
+  className,
+  placeholder = "Select options...",
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectValuePart>, "className" | "placeholder"> & {
+  readonly className?: string
+  readonly placeholder?: string
+}) {
   return (
-    <span
-      data-slot="faceted-value"
-      className={cn(
-        "flex w-full min-w-0 items-center gap-1",
-        A.isReadonlyArrayEmpty(values) && "text-muted-foreground"
-      )}
+    <SelectValuePart
+      placeholder={placeholder}
+      className={cn("flex w-full min-w-0 items-center gap-1 data-placeholder:text-muted-foreground", className)}
+      {...props}
     >
-      {multiple && A.isReadonlyArrayNonEmpty(values) ? (
-        <FacetedBadgeList className="min-w-0 flex-nowrap">
-          {values.length > 2 ? (
-            <FacetedBadge>
-              <bdi>{values.length} selected</bdi>
-            </FacetedBadge>
-          ) : (
-            A.map(selected, (selectedItem) => (
-              <FacetedBadge key={selectedItem.value}>
-                <bdi className="truncate">{selectedItem.label}</bdi>
-              </FacetedBadge>
-            ))
-          )}
-        </FacetedBadgeList>
-      ) : (
-        <bdi className="truncate">{item !== undefined ? item.label : placeholder}</bdi>
-      )}
-      <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
-    </span>
+      {children ??
+        ((state) => (
+          <>
+            {A.isArray(state.value) && A.isReadonlyArrayNonEmpty(state.labels) ? (
+              <FacetedBadgeList className="min-w-0 flex-nowrap">
+                {state.labels.length > 2 ? (
+                  <FacetedBadge>
+                    <bdi>{state.labels.length} selected</bdi>
+                  </FacetedBadge>
+                ) : (
+                  A.map(state.labels, (label) => (
+                    <FacetedBadge key={label}>
+                      <bdi className="truncate">{label}</bdi>
+                    </FacetedBadge>
+                  ))
+                )}
+              </FacetedBadgeList>
+            ) : (
+              <bdi className="truncate">{state.placeholder ? placeholder : state.label}</bdi>
+            )}
+            <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </>
+        ))}
+    </SelectValuePart>
   )
 }
 
@@ -306,241 +111,208 @@ function FacetedBadgeList({ className, ...props }: React.ComponentProps<"div">) 
   )
 }
 
-interface FacetedBadgeProps extends React.ComponentProps<"span"> {
-  asChild?: boolean
-}
-
-function FacetedBadge({ className, asChild = false, ...props }: FacetedBadgeProps) {
-  const Comp = asChild === true ? Slot.Root : "span"
-
-  return (
-    <Comp
-      data-slot="faceted-badge"
-      className={cn(
+function FacetedBadge({
+  className,
+  render,
+  ...props
+}: React.ComponentProps<"span"> & { readonly render?: RenderProp | undefined }) {
+  return renderElement(
+    "span",
+    {
+      "data-slot": "faceted-badge",
+      className: cn(
         "flex h-[calc(--spacing(5.25))] w-fit max-w-full min-w-0 items-center justify-center gap-1 rounded-sm bg-input/60 px-1.5 text-xs font-medium whitespace-nowrap text-foreground [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0",
         className
-      )}
-      {...props}
-    />
+      ),
+      ...props
+    },
+    render
   )
 }
 
-interface FacetedContentProps
-  extends
-    React.ComponentProps<typeof PopoverContent>,
-    Pick<React.ComponentProps<typeof Command>, "shouldFilter" | "filter" | "loop"> {}
-
-function FacetedContent({ className, children, shouldFilter, filter, loop, ...props }: FacetedContentProps) {
-  return (
-    <PopoverContent
-      data-slot="faceted-content"
-      align="start"
-      className={cn("w-50 origin-(--radix-popover-content-transform-origin) p-0", className)}
-      {...props}
-    >
-      <Command
-        {...(shouldFilter === undefined ? {} : { shouldFilter })}
-        {...(filter === undefined ? {} : { filter })}
-        {...(loop === undefined ? {} : { loop })}
-        className="p-0.5"
-      >
-        {children}
-      </Command>
-    </PopoverContent>
-  )
-}
-
-interface FacetedInputProps extends React.ComponentProps<typeof CommandPrimitive.Input> {
-  variant?: "default" | "line"
-}
-
-/**
- * Keeps the input's aria-activedescendant on the highlighted item while the input is on screen: a ref callback, run
- * when the input is attached and cleaned up when it goes (upstream: an effect on mount). cmdk's own lags behind.
- */
-function followActiveItem(input: HTMLInputElement | null) {
-  const root = input?.closest("[cmdk-root]")
-  if (input === null || root === null || root === undefined) return
-
-  const onSync = () => {
-    const id = root.querySelector("[cmdk-item][aria-selected='true']")?.id
-    if (id === undefined || Str.isEmpty(id)) {
-      input.removeAttribute("aria-activedescendant")
-      return
-    }
-    if (input.getAttribute("aria-activedescendant") !== id) {
-      input.setAttribute("aria-activedescendant", id)
-    }
-  }
-
-  onSync()
-  const observer = new MutationObserver(onSync)
-  observer.observe(root, {
-    subtree: true,
-    childList: true,
-    attributeFilter: ["aria-selected", "aria-activedescendant"]
-  })
-  return () => observer.disconnect()
-}
-
-/**
- * One input's ref callback, held by an atom for the input (its `useId`) and the caller's ref (`refKey`): the same
- * function while the caller hands the same ref, a new one when it hands another, as React's own composition did. It
- * hands the node to that ref and follows the active item.
- */
-const inputRefs = drawnRefs<HTMLInputElement>(0)
-
-function FacetedInput({ variant = "default", className, ref, ...props }: FacetedInputProps) {
-  const instance = React.useId()
-  const input = useAtomValue(inputRefs(refKey([instance, ref])))
-  input.draw(ref === undefined ? followActiveItem : composeRefs(ref, followActiveItem))
-
-  if (variant === "line") {
-    return (
-      <div
-        data-slot="faceted-input-wrapper"
-        data-variant="line"
-        className="-mx-0.5 -mt-0.5 mb-0.5 flex h-9 items-center gap-2 border-b px-3.5"
-      >
-        <SearchIcon className="size-4 shrink-0 text-muted-foreground" />
-        <CommandPrimitive.Input
-          ref={input.ref}
-          data-slot="faceted-input"
-          className={cn(
-            "h-full w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
-            className
-          )}
-          {...props}
-        />
-      </div>
-    )
-  }
-
-  return <CommandInput ref={input.ref} data-slot="faceted-input" className={className} {...props} />
-}
-
-function FacetedList({ ...props }: React.ComponentProps<typeof CommandList>) {
-  return <CommandList data-slot="faceted-list" {...props} />
-}
-
-function FacetedEmpty({ ...props }: React.ComponentProps<typeof CommandEmpty>) {
-  return <CommandEmpty data-slot="faceted-empty" {...props} />
-}
-
-function FacetedLoading({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.Loading>) {
-  return (
-    <CommandPrimitive.Loading
-      data-slot="faceted-loading"
-      className={cn("py-6 text-center text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
-function FacetedGroup({ ...props }: React.ComponentProps<typeof CommandGroup>) {
-  return <CommandGroup data-slot="faceted-group" {...props} />
-}
-
-function FacetedCommandItem({
+// The popup, under the trigger at its start (`alignItemWithTrigger` off by default here). Select content keeps the
+// browser's popover box, so our border, background and padding override it; `--available-height` does not inherit,
+// so it is copied to `--list-height` for the list to scroll inside the window.
+function FacetedContent({
   className,
-  onPointerDownCapture,
-  onMouseDown,
+  align = "start",
+  sideOffset = 4,
+  alignItemWithTrigger = false,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Item>) {
+}: Omit<React.ComponentProps<typeof SelectContentPart>, "className"> & { readonly className?: string }) {
   return (
-    <CommandPrimitive.Item
+    <SelectContentPart
+      align={align}
+      sideOffset={sideOffset}
+      alignItemWithTrigger={alignItemWithTrigger}
       className={cn(
-        "group/command-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-muted data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
+        "flex max-h-(--available-height) w-50 origin-(--transform-origin) flex-col overflow-hidden rounded-md border bg-popover p-0.5 text-popover-foreground shadow-md outline-hidden transition-[opacity,scale] duration-150 [--list-height:var(--available-height)] data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
         className
       )}
-      onPointerDownCapture={composeEventHandlers(onPointerDownCapture, (event) => {
-        // A focusable item steals the input on pointerdown.
-        event.preventDefault()
-        if (event.pointerType === "touch") return
-        event.currentTarget.closest("[cmdk-root]")?.querySelector<HTMLInputElement>("[cmdk-input]")?.focus()
-      })}
-      onMouseDown={composeEventHandlers(onMouseDown, (event) => {
-        // iOS Safari can emit a synthetic mousedown without a pointerdown.
-        event.preventDefault()
-      })}
       {...props}
     />
   )
 }
 
-interface FacetedItemProps extends React.ComponentProps<typeof CommandPrimitive.Item> {
-  value: string
-}
-
-function FacetedItem({ value, onSelect, ...props }: FacetedItemProps) {
-  const faceted = useFacetedState("FacetedItem")
-  const isSelected = getIsValueSelected(faceted.value, faceted.multiple, value)
-
-  return (
-    <FacetedCommandItem
-      data-slot="faceted-item"
-      data-checked={isSelected || undefined}
-      aria-checked={isSelected}
-      onSelect={() => {
-        if (onSelect !== undefined) {
-          onSelect(value)
-          return
-        }
-        faceted.selectItem(value)
-      }}
-      {...props}
-    />
-  )
-}
-
-function FacetedItemIndicator({ className, children, ...props }: React.ComponentProps<"span">) {
-  return (
-    <span
-      data-slot="faceted-item-indicator"
-      className={cn("ml-auto grid place-items-center *:col-start-1 *:row-start-1", className)}
-      {...props}
-    >
-      {children != null && (
-        <span className="font-mono text-xs group-data-checked/command-item:invisible">{children}</span>
-      )}
-      <Check className="invisible group-data-checked/command-item:visible" />
-    </span>
-  )
-}
-
-function FacetedClear({
+// The search field: focus stays in it while the arrow keys move the highlight. Its name defaults to its placeholder.
+// `variant="line"` draws it edge to edge under a hairline, `"default"` as the command palette's field.
+function FacetedInput({
+  variant = "default",
   className,
-  children = "Clear",
-  onSelect,
+  placeholder,
+  "aria-label": ariaLabel,
   ...props
-}: React.ComponentProps<typeof CommandPrimitive.Item>) {
-  const faceted = useFacetedState("FacetedClear")
-  const hasSelection = A.isReadonlyArrayNonEmpty(getSelectedValues(faceted.value))
+}: Omit<React.ComponentProps<typeof SelectInputPart>, "className"> & {
+  readonly className?: string
+  readonly variant?: "default" | "line"
+}) {
+  return (
+    <div
+      data-slot="faceted-input-wrapper"
+      data-variant={variant}
+      className={cn(
+        "flex h-9 shrink-0 items-center gap-2 border-b",
+        variant === "line" ? "-mx-0.5 -mt-0.5 mb-0.5 px-3.5" : "px-3"
+      )}
+    >
+      <SearchIcon
+        className={cn("size-4 shrink-0", variant === "line" ? "text-muted-foreground" : "opacity-50")}
+        aria-hidden="true"
+      />
+      <SelectInputPart
+        placeholder={placeholder}
+        aria-label={ariaLabel ?? placeholder}
+        className={cn(
+          "h-full w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+          className
+        )}
+        {...props}
+      />
+    </div>
+  )
+}
 
-  if (!hasSelection) return null
+function FacetedList({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectListPart>, "className"> & { readonly className?: string }) {
+  return (
+    <SelectListPart
+      className={cn("max-h-[min(300px,var(--list-height))] scroll-py-1 overflow-x-hidden overflow-y-auto", className)}
+      {...props}
+    />
+  )
+}
 
+// Shown while no item matches the search, and announced when it appears.
+function FacetedEmpty({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectEmptyPart>, "className"> & { readonly className?: string }) {
+  return <SelectEmptyPart className={cn("py-6 text-center text-sm", className)} {...props} />
+}
+
+// A polite live region: pass `status="loading"` on `Faceted` and put the loading words here.
+function FacetedLoading({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectStatusPart>, "className"> & { readonly className?: string }) {
+  return <SelectStatusPart className={cn("py-6 text-center text-sm text-muted-foreground", className)} {...props} />
+}
+
+// A group of items, hidden while none of them matches. `heading` renders the `SelectGroupLabel` that names it.
+function FacetedGroup({
+  className,
+  heading,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectGroupPart>, "className" | "children"> & {
+  readonly className?: string
+  readonly heading?: React.ReactNode
+  readonly children?: React.ReactNode
+}) {
+  return (
+    <SelectGroupPart className={cn("overflow-hidden p-1 text-foreground", className)} {...props}>
+      {heading !== undefined && (
+        <SelectGroupLabelPart className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+          {heading}
+        </SelectGroupLabelPart>
+      )}
+      {children}
+    </SelectGroupPart>
+  )
+}
+
+// One option: choosing it toggles it with `multiple`, or chooses it alone. `data-highlighted` follows the keyboard and
+// the pointer while focus stays in the search field; `data-selected` marks a chosen one.
+function FacetedItem<T = string>({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectItemPart<T>>, "className"> & { readonly className?: string }) {
+  return (
+    <SelectItemPart<T>
+      className={cn(
+        "group/faceted-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-highlighted:*:[svg]:text-foreground",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+// The check of a chosen item, at the item's end. Children (a count) show in its place while the item is not chosen.
+function FacetedItemIndicator({
+  className,
+  children,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectItemIndicatorPart>, "className" | "children"> & {
+  readonly className?: string
+  readonly children?: React.ReactNode
+}) {
   return (
     <>
-      <FacetedSeparator />
-      <FacetedGroup>
-        <FacetedCommandItem
-          data-slot="faceted-clear"
-          className={cn("justify-center text-center", className)}
-          onSelect={(value) => {
-            onSelect?.(value)
-            faceted.clear()
-          }}
-          {...props}
+      {children != null && (
+        <span
+          data-slot="faceted-item-count"
+          className="ml-auto font-mono text-xs group-data-selected/faceted-item:hidden"
         >
           {children}
-        </FacetedCommandItem>
-      </FacetedGroup>
+        </span>
+      )}
+      <SelectItemIndicatorPart className={cn("ml-auto flex items-center justify-center", className)} {...props}>
+        <Check aria-hidden="true" />
+      </SelectItemIndicatorPart>
     </>
   )
 }
 
-function FacetedSeparator({ ...props }: React.ComponentProps<typeof CommandSeparator>) {
-  return <CommandSeparator data-slot="faceted-separator" aria-hidden="true" className="mx-0 my-0.5 w-full" {...props} />
+// Chooses nothing. ui-sdk shows it only while something is chosen; a hairline above sets it apart from the items.
+function FacetedClear({
+  className,
+  children = "Clear",
+  ...props
+}: Omit<React.ComponentProps<typeof SelectClearPart>, "className" | "children"> & {
+  readonly className?: string
+  readonly children?: React.ReactNode
+}) {
+  return (
+    <SelectClearPart
+      className={cn(
+        "relative mt-1 flex w-full cursor-default items-center justify-center rounded-md px-1.5 py-1 text-center text-sm outline-hidden select-none before:absolute before:inset-x-0 before:-top-0.5 before:h-px before:bg-border hover:bg-muted focus-visible:bg-muted data-disabled:pointer-events-none data-disabled:opacity-50",
+        className
+      )}
+      {...props}
+    >
+      {children}
+    </SelectClearPart>
+  )
+}
+
+function FacetedSeparator({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof SelectSeparatorPart>, "className"> & { readonly className?: string }) {
+  return <SelectSeparatorPart className={cn("mx-0 my-0.5 h-px w-full bg-border", className)} {...props} />
 }
 
 export {

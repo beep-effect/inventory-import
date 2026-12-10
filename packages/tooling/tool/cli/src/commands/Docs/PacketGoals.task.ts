@@ -51,6 +51,15 @@ const packets = (graph: DocumentGraph) =>
     A.sort(Order.mapInput(Order.String, (doc: Document) => doc.path))
   )
 
+// A goal's SPEC.md whose frontmatter does not say it is a goal or does not name its origin.
+const unreadableGoal = (doc: Document): boolean => {
+  const mapping = doc.frontmatter
+  return (
+    /^goals\/[^/]+\/SPEC\.md$/.test(doc.path) &&
+    (!Frontmatter.guards.Mapping(mapping) || !O.contains(doc.type, "Goal") || typeof mapping.fields.from !== "string")
+  )
+}
+
 const incomplete = (graph: DocumentGraph) => [
   ...A.map(graph.unread, (doc) => doc.path + ": " + doc.reason),
   ...A.flatMap(HashMap.toValues(graph.documents), (doc) => {
@@ -58,11 +67,7 @@ const incomplete = (graph: DocumentGraph) => [
     if (Frontmatter.guards.Unparsed(mapping)) return [doc.path + ":" + mapping.line + " " + mapping.reason]
     if (/^explorations\/[^/]+\/README\.md$/.test(doc.path) && !O.contains(doc.type, "Exploration"))
       return [doc.path + ": cannot read the exploration metadata"]
-    if (
-      /^goals\/[^/]+\/SPEC\.md$/.test(doc.path) &&
-      (!Frontmatter.guards.Mapping(mapping) || !O.contains(doc.type, "Goal") || typeof mapping.fields.from !== "string")
-    )
-      return [doc.path + ": cannot read the goal and its origin"]
+    if (unreadableGoal(doc)) return [doc.path + ": cannot read the goal and its origin"]
     return []
   })
 ]

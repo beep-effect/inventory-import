@@ -23,6 +23,7 @@ import { appRuntime } from "@/Runtime/Api.runtime"
 import { failureReporting } from "@/Telemetry/Failures.browser"
 import { startTelemetry } from "@/Telemetry/Telemetry.layer"
 
+import { asksForAgent, installAgentBridge } from "./Shell/AgentBridge.browser.ts"
 import { Root } from "./Shell/Root.component.tsx"
 
 import "./index.css"
@@ -49,14 +50,28 @@ appRuntime.runFork(startTelemetry)
 
 // The page, in its one atom registry (`Root`): this file makes none. With no root there is nowhere to draw it: the
 // fault is logged as fatal, to the console and to the collector when telemetry is on.
-O.match(O.fromNullOr(document.getElementById("root")), {
-  onNone: () => {
-    appRuntime.runFork(Effect.logFatal("The page's root element is missing."))
-  },
-  onSome: (root) =>
-    ReactDOMClient.createRoot(root).render(
-      <React.StrictMode>
-        <Root />
-      </React.StrictMode>
+const drawPage = (): void =>
+  O.match(O.fromNullOr(document.getElementById("root")), {
+    onNone: () => {
+      appRuntime.runFork(Effect.logFatal("The page's root element is missing."))
+    },
+    onSome: (root) =>
+      ReactDOMClient.createRoot(root).render(
+        <React.StrictMode>
+          <Root />
+        </React.StrictMode>
+      )
+  })
+
+// `?agent` in the address loads ui-sdk's agent bridge before the page is drawn, since it only hears components made
+// after it (the agent test); a bridge that fails to load is logged and the page is drawn without it.
+if (asksForAgent(globalThis.location.search)) {
+  appRuntime.runFork(
+    installAgentBridge.pipe(
+      Effect.ignore({ log: "Warn", message: "The agent bridge did not load" }),
+      Effect.andThen(Effect.sync(drawPage))
     )
-})
+  )
+} else {
+  drawPage()
+}

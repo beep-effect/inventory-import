@@ -8,7 +8,7 @@ import * as A from "effect/Array"
 
 import type * as React from "react"
 
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@inventory/ui/components/drawer"
 
 import { RegionControl } from "./RegionControls.catalog.ts"
 import { useControls } from "./RegionReader.hook.ts"
@@ -22,7 +22,7 @@ type ReviewFlagExplanationProps = {
 }
 
 /**
- * Show the current count and render the caller's explanations when the sheet is open.
+ * Show the current count and render the caller's explanations when the drawer is open.
  *
  * @category constructors
  */
@@ -30,18 +30,18 @@ export function ReviewFlagExplanation({ rows, explain, open, onOpenChange }: Rev
   const say = useControls()
   const c = RegionControl.cases
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="overflow-y-auto" closeLabel={say(c.Close.make({}))}>
-        <SheetHeader>
-          <SheetTitle>{say(c.Why.make({}))}</SheetTitle>
-          <SheetDescription>
+    <Drawer side="right" open={open} onOpenChange={onOpenChange}>
+      <DrawerContent className="overflow-y-auto" closeLabel={say(c.Close.make({}))}>
+        <DrawerHeader>
+          <DrawerTitle>{say(c.Why.make({}))}</DrawerTitle>
+          <DrawerDescription>
             {A.isReadonlyArrayEmpty(rows)
               ? say(c.NoneFlagged.make({}))
               : say(c.FlagExplain.make({ count: rows.length }))}
-          </SheetDescription>
-        </SheetHeader>
+          </DrawerDescription>
+        </DrawerHeader>
         {open && A.isReadonlyArrayNonEmpty(rows) ? <div className="px-4 pb-6">{explain(rows)}</div> : null}
-      </SheetContent>
-    </Sheet>
+      </DrawerContent>
+    </Drawer>
   )
 }

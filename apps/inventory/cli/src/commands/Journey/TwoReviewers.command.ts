@@ -76,10 +76,10 @@ const signedInAs = Effect.fn("journey.twoReviewers.signedInAs")(function* (
 /** Text with each run of white space read as one space. */
 const spaced = (text: string): string => Str.replace(/\s+/g, " ")(text)
 
-/** The review's counts, as the Show radios read. */
+/** The review's counts, as the Show group's toggle buttons read. */
 const counts = (page: Page) =>
   Effect.tryPromise({
-    try: () => page.getByRole("radiogroup", { name: "Show" }).innerText(),
+    try: () => page.getByRole("group", { name: "Show", exact: true }).innerText(),
     catch: StepThrew.fromCause
   }).pipe(Effect.map(spaced))
 
@@ -97,7 +97,10 @@ const readRow = Effect.fn("journey.twoReviewers.readRow")(function* (input: {
 }): Effect.fn.Return<string, StepThrew> {
   const { page } = input
   const search = page.getByRole("searchbox", { name: "Search items" })
-  yield* Effect.tryPromise({ try: () => page.getByRole("radio", { name: /^All/ }).click(), catch: StepThrew.fromCause })
+  yield* Effect.tryPromise({
+    try: () => page.getByRole("group", { name: "Show", exact: true }).getByRole("button", { name: /^All/ }).click(),
+    catch: StepThrew.fromCause
+  })
   yield* Effect.tryPromise({ try: () => search.fill(input.row.name), catch: StepThrew.fromCause })
   const line = page
     .getByRole("row")
@@ -197,7 +200,7 @@ const danaAccepts = Effect.fn("journey.twoReviewers.danaAccepts")(function* (inp
     try: () =>
       dana
         .getByRole("navigation", { name: "Problems to settle" })
-        .getByRole("radio", { name: /^Category/ })
+        .getByRole("button", { name: /^Category/ })
         .click(),
     catch: StepThrew.fromCause
   })
@@ -224,7 +227,7 @@ const marcusSettles = Effect.fn("journey.twoReviewers.marcusSettles")(function* 
     try: () =>
       marcus
         .getByRole("navigation", { name: "Problems to settle" })
-        .getByRole("radio", { name: /^Date:/ })
+        .getByRole("button", { name: /^Date:/ })
         .click(),
     catch: StepThrew.fromCause
   })

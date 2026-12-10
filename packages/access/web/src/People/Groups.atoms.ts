@@ -87,8 +87,35 @@ export const roleName = Atom.make("")
  */
 export const takenAway = Atom.make(HashSet.empty<string>())
 
-const permissionKey: {
+/**
+ * A permission's key, `resource:action`, as `takenAway` holds it.
+ *
+ * @category formatting
+ */
+export const permissionKey: {
+  /**
+   * Data-last. Naming one action's key for a resource given later.
+   *
+   * **Example** (Naming one action's key for a resource given later)
+   *
+   * ```ts
+   * import { permissionKey } from "./Groups.atoms.ts"
+   *
+   * permissionKey("create")("invitation") // => "invitation:create"
+   * ```
+   */
   (action: string): (resource: string) => string
+  /**
+   * Data-first. Naming a resource's action as `takenAway` holds it.
+   *
+   * **Example** (Naming a resource's action as `takenAway` holds it)
+   *
+   * ```ts
+   * import { permissionKey } from "./Groups.atoms.ts"
+   *
+   * permissionKey("member", "delete") // => "member:delete"
+   * ```
+   */
   (resource: string, action: string): string
 } = dual(2, (resource: string, action: string): string => `${resource}:${action}`)
 

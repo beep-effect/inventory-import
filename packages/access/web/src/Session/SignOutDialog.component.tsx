@@ -10,8 +10,7 @@ import * as O from "effect/Option"
 import { readerWording } from "@inventory/client/Reader.atoms"
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
+  AlertDialogClose,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -50,8 +49,9 @@ export function SignOutDialog({ files, decisions, onConfirm }: SignOutDialogProp
   return (
     <AlertDialog
       open
-      onOpenChange={(open) => {
-        if (!open) onConfirm(false)
+      // Every way out closes the dialog: Leave reports its value, so it signs out; Stay and Escape keep the person in.
+      onOpenChange={(open, details) => {
+        if (!open) onConfirm(details.returnValue === "confirm")
       }}
     >
       <AlertDialogContent>
@@ -60,15 +60,10 @@ export function SignOutDialog({ files, decisions, onConfirm }: SignOutDialogProp
           <AlertDialogDescription>{counts}.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{say(Stay.make({}))}</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={(event) => {
-              event.preventDefault()
-              onConfirm(true)
-            }}
-          >
+          <AlertDialogClose value="cancel">{say(Stay.make({}))}</AlertDialogClose>
+          <AlertDialogClose value="confirm" data-agent-confirm={say(Title.make({}))}>
             {say(Leave.make({}))}
-          </AlertDialogAction>
+          </AlertDialogClose>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

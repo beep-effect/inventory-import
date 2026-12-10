@@ -484,6 +484,20 @@ export const vendorSync: {
     const exportsOf = (pkgName: string): Readonly<Record<string, unknown>> =>
       O.match(R.get(manifests, pkgName), { onNone: () => R.empty(), onSome: (manifest) => manifest.exports })
 
+    /** Tests whether the target matches both sides of an export wildcard. */
+    const matchesWildcard = ({
+      subpath,
+      prefix,
+      suffix
+    }: {
+      readonly subpath: string
+      readonly prefix: string
+      readonly suffix: string
+    }): boolean =>
+      Str.startsWith(prefix)(subpath) &&
+      Str.endsWith(suffix)(subpath) &&
+      subpath.length >= prefix.length + suffix.length
+
     /** The package-relative file an export subpath names, or none (null entries and misses). */
     const resolveSubpath: {
       (subpath: string): (pkgName: string) => O.Option<string>
@@ -503,13 +517,7 @@ export const vendorSync: {
           const star = starAt.value
           const prefix = Str.slice(0, star)(key)
           const suffix = Str.slice(star + 1)(key)
-          if (
-            !Str.startsWith(prefix)(subpath) ||
-            !Str.endsWith(suffix)(subpath) ||
-            subpath.length < prefix.length + suffix.length
-          ) {
-            return found
-          }
+          if (!matchesWildcard({ subpath, prefix, suffix })) return found
           if (O.isSome(found) && found.value.prefix.length >= prefix.length) return found
           const middle = Str.slice(prefix.length, subpath.length - suffix.length)(subpath)
           return O.some({
@@ -764,6 +772,21 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
     )
     const keptByName = R.fromEntries(keptPackages)
 
+    /** A workspace outside the kit or an export retained locally supplies the import. */
+    const suppliesKeptExport = ({ name, key }: { readonly name: string; readonly key: string }): boolean =>
+      !R.has(byName, name) || A.some(keptByName[name]?.exports ?? [], ([exported]) => exported === key)
+
+    /** Tests whether a package import resolves to copied or explicitly approved code. */
+    const suppliesPackageImport = (specifier: string): boolean => {
+      const external = O.filter(readModuleSpecifier(specifier), ModuleSpecifierParts.guards.Package)
+      if (O.isNone(external)) return false
+      const { name, subpath } = external.value
+      const key = O.match(subpath, { onNone: () => ".", onSome: (inside) => `./${inside}` })
+      if (O.exists(resolveSubpath(name, key), (target) => isChosen(name, target))) return true
+      if (allowedOutside[specifier] !== "Workspace") return false
+      return suppliesKeptExport({ name, key })
+    }
+
     /** The additional import must resolve in the output, or name an explicitly approved dependency. */
     const suppliesPatchImport = ({ pkg, file, specifier }: PatchImport): boolean => {
       if (isEffectImport(specifier) || allowedOutside[specifier] === "External") return true
@@ -771,13 +794,7 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
         const target = repo.normalize(repo.join(repo.dirname(file), specifier))
         return isChosen(pkg, target) || A.some(keptByName[pkg]?.files ?? [], ({ path }) => path === target)
       }
-      const external = O.filter(readModuleSpecifier(specifier), ModuleSpecifierParts.guards.Package)
-      if (O.isNone(external)) return false
-      const { name, subpath } = external.value
-      const key = O.match(subpath, { onNone: () => ".", onSome: (inside) => `./${inside}` })
-      if (O.exists(resolveSubpath(name, key), (target) => isChosen(name, target))) return true
-      if (allowedOutside[specifier] !== "Workspace") return false
-      return !R.has(byName, name) || A.some(keptByName[name]?.exports ?? [], ([exported]) => exported === key)
+      return suppliesPackageImport(specifier)
     }
     const unsupported = A.findFirst(introduced, (imported) => !suppliesPatchImport(imported))
     if (O.isSome(unsupported)) {

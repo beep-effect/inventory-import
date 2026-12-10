@@ -11,11 +11,11 @@ The [goal](SPEC.md) defines acceptance.
 | # | Step | Status |
 | --- | --- | --- |
 | 1 | Record the initial constructor census and the observable differences among handlers. | done |
-| 2 | Expand the census to aliases, qualified constructors, form.elements, namedItem and equivalent submitted-field reads. Classify each site against FO-1 and record why. | todo |
-| 3 | Prove the native read boundary on handoff, then migrate accepted sites. Record the old and new source, signal, behavior test and outcome for each. | todo |
-| 4 | Derive and test the narrowest deterministic source law supported by the inventory. Wire it into the existing check and show a failing fixture and quiet controls. | todo |
-| 5 | Use the migration evidence to draft, approve, register and exercise the complementary trait and add agent-facing usage guidance. | todo |
-| 6 | Repeat the census, reconcile retained uses, verify the normal submit paths and checks, and close through the goal gate. | todo |
+| 2 | Expand the census to aliases, qualified constructors, form.elements, namedItem and equivalent submitted-field reads. Classify each site against FO-1 and record why. | done |
+| 3 | Prove the native read boundary on handoff, then migrate accepted sites. Record the old and new source, signal, behavior test and outcome for each. | done [migration](history/2026-12-09-migration.md) |
+| 4 | Derive and test the narrowest deterministic source law supported by the inventory. Wire it into the existing check and show a failing fixture and quiet controls. | done |
+| 5 | Use the migration evidence to draft, approve, register and exercise the complementary trait and add agent-facing usage guidance. | done [qualification](history/2026-12-09-migration.md) |
+| 6 | Repeat the census, reconcile retained uses, verify the normal submit paths and checks, and close through the goal gate. | done [final census](history/2026-12-09-migration.md#final-census-on-main) |
 
 ## Initial inventory
 
@@ -33,10 +33,8 @@ At `f21537e9e0`, `git grep -nF 'new FormData(' -- '*.ts' '*.tsx' '*.js' '*.jsx'`
 
 The zero-argument constructor at packages/catalog/web/test/Upload/FileOverPage.test.ts:49 backs a drag-and-drop fixture. Keep it as a negative control. Inspect each candidate's data flow before turning a lexical match into a violation.
 
-## Current work
+## Migration and verification
 
-Implementation is ready to start. Add migration evidence under history as each action changes, including retained candidates and their reasons. The deterministic law owns provable syntax and data flow. The trait guides the choice between the existing managed form and a native action, including which schema represents the active submission.
+Seven source files shared eight manual scalar reads. The native actions now submit through the shared reader, which takes the first successful control for each schema key. The address-change step keeps browser validation for both fields under its [documented exception](../../explorations/ideal-architecture/decisions/2026-12-09-change-email-keeps-native-validation.md). Password reset reads its code and password from the same submission.
 
-## Trait draft for step 5
-
-Candidate name: `decode-the-active-form-submission`. Choose the existing managed form definition for field-level state and validation. For an independent native action, decode the active submission together with its owning field schema, preserving the meaning and sensitivity of each field. Revisit this wording against migrated examples before approval.
+The [migration history](history/2026-12-09-migration.md) records each site's disposition, behavior tests and the source check's fixtures. The [registered trait](../../.agents/traits/decode-the-active-form-submission.md) covers both native actions and managed editors. In each of two qualification runs it flagged all four original breaches and none of the five controls. The [delegated decision](decisions/2026-12-10-submit-managed-forms-through-their-field-codecs.md) preserves the approved wording.

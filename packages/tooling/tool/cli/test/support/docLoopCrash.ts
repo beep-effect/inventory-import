@@ -35,6 +35,15 @@ import { Repo, toolAnswer } from "../../src/Repo.service.ts"
 import { docsLoopCommand } from "../../src/commands/Docs/DocLoop.command.ts"
 import { githubFixtureLayer, sessionFixtureLayer, withEnv } from "./pr.ts"
 
+/** The fixture may never invoke a provider or publish changes. */
+const unexpectedPublication = ({
+  command,
+  args
+}: {
+  readonly command: string
+  readonly args: ReadonlyArray<string>
+}): boolean => command === "codex" || command === "gh" || (command === "git" && A.contains(args, "push"))
+
 /** The fixture was not given a checkout and a boundary: status 2, and nothing said. */
 class InvalidArguments extends S.TaggedError<InvalidArguments, { readonly brand: unique symbol }>()(
   "InvalidArguments",
@@ -77,7 +86,7 @@ const interruptDocLoop = (input: { readonly cwd: string; readonly at: "BeforeChe
       const stoppedRun: Repo["Service"]["run"] = dual(
         (args) => P.isString(args[0]),
         (command: string, args: ReadonlyArray<string>, options?: RunOptions) => {
-          if (command === "codex" || command === "gh" || (command === "git" && A.contains(args, "push")))
+          if (unexpectedPublication({ command, args }))
             return Effect.succeed(
               toolAnswer({
                 code: 1,

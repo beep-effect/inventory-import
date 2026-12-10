@@ -16,7 +16,8 @@ import { MemberId } from "@inventory/kernel/Ids"
 import { address } from "@inventory/ui/Route.atoms"
 
 // The table opens at the page's width, read from the window and the sidebar's cookie: a desk's 1440 pixels here.
-vi.mock("sonner", () => ({ toast: {} }))
+vi.mock("@inventory/ui/components/toast", () => ({ toast: {}, Toaster: () => null }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: {} }))
 
 vi.hoisted(() => {
   vi.stubGlobal("document", { cookie: "" })

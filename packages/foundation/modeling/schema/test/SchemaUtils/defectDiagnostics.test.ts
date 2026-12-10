@@ -1,4 +1,4 @@
-// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/schema/test/SchemaUtils/defectDiagnostics.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/test/SchemaUtils/defectDiagnostics.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { defectDiagnostics, optionalDefectMessage } from "@beep/schema/SchemaUtils/defectDiagnostics";
 import { optionalDefect } from "@beep/schema/SchemaUtils/optionalDefect";
 import { describe, expect, it } from "@effect/vitest";

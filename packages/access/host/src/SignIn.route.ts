@@ -130,7 +130,18 @@ const refused = HttpServerResponse.schemaJson(CrossSiteRequest)(CrossSiteRequest
 )
 
 /**
- * Better Auth's endpoints at /api/auth/*, served by the same router as the HttpApi, behind the cross-site rule.
+ * The SSO plugin's assertion consumer service. An identity provider posts its SAML assertion here from its own site:
+ * that is the POST binding, so the browser always says cross-site. The plugin checks the assertion's signature and
+ * its relay state, which stands in for the cross-site rule on this one route.
+ */
+const samlAssertion = /^\/api\/auth\/sso\/saml2\/sp\/acs\/[A-Za-z0-9_-]+$/
+
+const isSamlAssertion = (request: HttpServerRequest.HttpServerRequest) =>
+  request.method === "POST" && O.exists(HttpServerRequest.toURL(request), (url) => samlAssertion.test(url.pathname))
+
+/**
+ * Better Auth's endpoints at /api/auth/*, served by the same router as the HttpApi, behind the cross-site rule. The one
+ * exception is the SAML assertion an identity provider posts (`isSamlAssertion`).
  *
  * @category layers
  */
@@ -142,6 +153,7 @@ export const SignInRoute = BetterAuth.route({
       request: HttpServerRequest.HttpServerRequest,
       publicOrigin: O.Option<string>
     ): Effect.fn.Return<O.Option<HttpServerResponse.HttpServerResponse>> {
+      if (isSamlAssertion(request)) return O.none()
       const encoded: RequestSource.Encoded = {
         method: request.method,
         ...R.getSomes({

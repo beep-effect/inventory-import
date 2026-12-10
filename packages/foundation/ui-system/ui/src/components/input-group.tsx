@@ -1,5 +1,6 @@
 "use client"
 
+import { InputGroup as InputGroupPart } from "@ui-sdk/react/input"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
@@ -14,14 +15,16 @@ const inputGroupVariants = cva("", {
   defaultVariants: { variant: "default" }
 })
 
+// ui-sdk's InputGroup: presses on its text, icons and addons focus the field inside, so the addon needs no click
+// handler of its own. `data-slot="input-group"` is the part's own; our controls carry `data-name="input-group-control"`.
 function InputGroup({
   className,
   variant = "default",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof inputGroupVariants>) {
+}: Omit<React.ComponentProps<typeof InputGroupPart>, "className"> &
+  VariantProps<typeof inputGroupVariants> & { readonly className?: string | undefined }) {
   return (
-    <div
-      data-slot="input-group"
+    <InputGroupPart
       role="group"
       className={cn(
         "group/input-group relative flex w-full items-center rounded-md border border-input shadow-xs transition-[color,box-shadow] outline-none dark:bg-input/30",
@@ -34,7 +37,7 @@ function InputGroup({
         "has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-end]]:[&>input]:pt-3",
 
         // Focus state.
-        "has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-[3px] has-[[data-slot=input-group-control]:focus-visible]:ring-ring/50",
+        "has-[[data-name=input-group-control]:focus-visible]:border-ring has-[[data-name=input-group-control]:focus-visible]:ring-[3px] has-[[data-name=input-group-control]:focus-visible]:ring-ring/50",
 
         // Error state.
         "has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-destructive/20 dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40",
@@ -48,7 +51,7 @@ function InputGroup({
 }
 
 const inputGroupAddonVariants = cva(
-  "flex h-auto cursor-text items-center justify-center gap-2 py-1.5 text-sm font-medium text-muted-foreground select-none group-data-[disabled=true]/input-group:opacity-50 [&>kbd]:rounded-[calc(var(--radius)-5px)] [&>svg:not([class*='size-'])]:size-4",
+  "flex h-auto cursor-text items-center justify-center gap-2 py-1.5 text-sm font-medium text-muted-foreground select-none group-data-disabled/input-group:opacity-50 [&>kbd]:rounded-[calc(var(--radius)-5px)] [&>svg:not([class*='size-'])]:size-4",
   {
     variants: {
       align: {
@@ -76,12 +79,6 @@ function InputGroupAddon({
       data-slot="input-group-addon"
       data-align={align}
       className={cn(inputGroupAddonVariants({ align }), className)}
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest("button") !== null) {
-          return
-        }
-        e.currentTarget.parentElement?.querySelector("input")?.focus()
-      }}
       {...props}
     />
   )
@@ -144,16 +141,16 @@ function InputGroupInput({
   className,
   variant = "default",
   ...props
-}: React.ComponentProps<"input"> & VariantProps<typeof inputGroupInputVariants>) {
+}: React.ComponentProps<typeof Input> & VariantProps<typeof inputGroupInputVariants>) {
   return (
-    <Input data-slot="input-group-control" className={cn(inputGroupInputVariants({ variant }), className)} {...props} />
+    <Input data-name="input-group-control" className={cn(inputGroupInputVariants({ variant }), className)} {...props} />
   )
 }
 
-function InputGroupTextarea({ className, ...props }: React.ComponentProps<"textarea">) {
+function InputGroupTextarea({ className, ...props }: React.ComponentProps<typeof Textarea>) {
   return (
     <Textarea
-      data-slot="input-group-control"
+      data-name="input-group-control"
       className={cn(
         "flex-1 resize-none rounded-none border-0 bg-transparent py-3 shadow-none focus-visible:ring-0 dark:bg-transparent",
         className

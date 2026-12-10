@@ -83,6 +83,12 @@ const plainKeys: Record<string, GridKey> = {
   Escape: "Escape"
 }
 
+// The keys read with Ctrl (Cmd on a Mac), by the browser's name for them.
+const commandKeys: Record<string, GridKey> = {
+  Home: "GridHome",
+  End: "GridEnd"
+}
+
 /**
  * The grid's key for a key press: the arrows, Home, End, Page Up, Page Down, Enter, Space and Escape with no modifier,
  * and Ctrl+Home and Ctrl+End (Cmd on a Mac); none for any other press, so "/" (the search), Ctrl+Shift+S and
@@ -98,15 +104,7 @@ export const gridKeyOf = (event: {
   readonly altKey: boolean
   readonly shiftKey: boolean
 }): O.Option<GridKey> =>
-  event.altKey || event.shiftKey
-    ? O.none()
-    : event.ctrlKey || event.metaKey
-      ? event.key === "Home"
-        ? O.some("GridHome")
-        : event.key === "End"
-          ? O.some("GridEnd")
-          : O.none()
-      : R.get(plainKeys, event.key)
+  event.altKey || event.shiftKey ? O.none() : R.get(event.ctrlKey || event.metaKey ? commandKeys : plainKeys, event.key)
 
 const placeOf: {
   (line: number, column: number): (outline: GridOutline) => GridFocus

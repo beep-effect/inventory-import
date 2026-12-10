@@ -22,7 +22,7 @@ export function NewerVersion() {
       <AlertTitle>{newerVersion.title}</AlertTitle>
       <AlertDescription>
         <p>{newerVersion.sentence}</p>
-        <Button variant="outline" size="sm" onClick={reloadAction.onClick}>
+        <Button variant="outline" size="sm" onClick={reloadAction.onAction}>
           {reloadAction.label}
         </Button>
       </AlertDescription>

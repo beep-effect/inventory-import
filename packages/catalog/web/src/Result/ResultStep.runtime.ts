@@ -10,14 +10,13 @@ import * as Exit from "effect/Exit"
 import * as O from "effect/Option"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import type { WordsShape } from "@beep/locale/Words"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { invalidate, press } from "@inventory/client/Api.runtime"
 import { toastCause } from "@inventory/client/Toast.browser"
 import { navigate } from "@inventory/ui/Route.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import { importAddress } from "../Import/ImportAddress.rules.ts"

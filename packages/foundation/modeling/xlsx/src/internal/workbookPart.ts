@@ -25,7 +25,7 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { MAX_FORMAT_CHARS, XlsxNumberFormat } from "../XlsxCell.schema.ts"
-import type { XlsxFatal } from "../XlsxDiagnostic.schema.ts"
+import type { XlsxContainer, XlsxFatal } from "../XlsxDiagnostic.schema.ts"
 import { DamagedXml, LimitExceeded, MissingPart, NoSheets, NotAWorkbook } from "../XlsxDiagnostic.schema.ts"
 import { XlsxReadOptions } from "../XlsxOptions.schema.ts"
 import { XlsxDateSystem } from "../XlsxSerial.schema.ts"
@@ -296,16 +296,23 @@ const stringsOf = Effect.fnUntraced(function* (input: {
   return strings
 })
 
+/** The recognized dropped parts, in their original precedence order. */
+const droppedKinds: ReadonlyArray<readonly [string, XlsxDroppedKind]> = [
+  ["/theme/", "Theme"],
+  ["vbaProject", "Macros"],
+  ["/charts/", "Chart"],
+  ["/chartsheets/", "Chart"],
+  ["/drawings/", "Drawing"],
+  ["/media/", "Drawing"],
+  ["omments", "Comments"],
+  ["/tables/", "Table"],
+  ["pivot", "Pivot"],
+  ["/externalLinks/", "ExternalLink"]
+]
+
 const droppedKindOf = (path: string): XlsxDroppedKind => {
-  const has = (piece: string): boolean => Str.includes(piece)(path)
-  if (has("/theme/")) return "Theme"
-  if (has("vbaProject")) return "Macros"
-  if (has("/charts/") || has("/chartsheets/")) return "Chart"
-  if (has("/drawings/") || has("/media/")) return "Drawing"
-  if (has("omments")) return "Comments"
-  if (has("/tables/")) return "Table"
-  if (has("pivot")) return "Pivot"
-  if (has("/externalLinks/")) return "ExternalLink"
+  const known = A.findFirst(droppedKinds, ([piece]) => Str.includes(piece)(path))
+  if (O.isSome(known)) return known.value[1]
   if (Str.startsWith("docProps/")(path)) return "Properties"
   return "Other"
 }
@@ -342,6 +349,24 @@ const spreadsheetTyped = Effect.fnUntraced(function* (input: {
   )
 })
 
+/** Checks the input cap and refuses containers that cannot be spreadsheets. */
+const workbookContainer = Effect.fnUntraced(function* (input: {
+  readonly bytes: Uint8Array
+  readonly limits: XlsxReadOptions["limits"]
+}): Effect.fn.Return<XlsxContainer, XlsxFatal> {
+  const { bytes, limits } = input
+  if (bytes.length > bytesOf(limits.maxInputBytes)) {
+    return yield* Effect.fail(stop(LimitExceeded.make({ limit: "InputBytes", path: "" })))
+  }
+  const container = sniffContainer(bytes)
+  // A zip whose bytes name no workbook part may still be one: its main part can have another name, which only its
+  // root relationships and its content types say. So such a zip is opened, and refused below unless they say so.
+  if (container !== "Workbook" && container !== "MacroWorkbook" && container !== "OtherZip") {
+    return yield* Effect.fail(stop(NotAWorkbook.make({ container })))
+  }
+  return container
+})
+
 /**
  * Opens a workbook: checks what the file is, counts every part against the caps, and reads the workbook part, the
  * styles and the shared text. The sheets' own XML is left for the pass that reads rows.
@@ -353,15 +378,7 @@ export const open = Effect.fnUntraced(function* (input: {
   readonly limits: XlsxReadOptions["limits"]
 }): Effect.fn.Return<Opened, XlsxFatal> {
   const { bytes, limits } = input
-  if (bytes.length > bytesOf(limits.maxInputBytes)) {
-    return yield* Effect.fail(stop(LimitExceeded.make({ limit: "InputBytes", path: "" })))
-  }
-  const container = sniffContainer(bytes)
-  // A zip whose bytes name no workbook part may still be one: its main part can have another name, which only its
-  // root relationships and its content types say. So such a zip is opened, and refused below unless they say so.
-  if (container !== "Workbook" && container !== "MacroWorkbook" && container !== "OtherZip") {
-    return yield* Effect.fail(stop(NotAWorkbook.make({ container })))
-  }
+  const container = yield* workbookContainer(input)
   // Until its root relationships say otherwise, a zip that names no workbook part is no workbook: an archive that
   // cannot be read that far is said to be what its bytes showed, not a damaged workbook.
   const unproven = <A>(read: Effect.Effect<A, XlsxFatal>): Effect.Effect<A, XlsxFatal> =>
@@ -404,10 +421,13 @@ export const open = Effect.fnUntraced(function* (input: {
     A.findFirst(rootRelationships, (r) => endsWith(r.type, "officeDocument")),
     (r) => r.path
   )
-  if (container === "OtherZip") {
+  /** Confirms an otherwise unrecognized ZIP by its declared main part. */
+  const proveWorkbook = Effect.fnUntraced(function* (): Effect.fn.Return<void, XlsxFatal> {
+    if (container !== "OtherZip") return
     const typed = O.isSome(main) && (yield* unproven(spreadsheetTyped({ kept: first.kept, part: main.value, limits })))
     if (!typed) return yield* Effect.fail(stop(NotAWorkbook.make({ container })))
-  }
+  })
+  yield* proveWorkbook()
   const workbookPath = O.getOrElse(main, () => "xl/workbook.xml")
   if (!MutableHashSet.has(present, workbookPath)) {
     return yield* Effect.fail(stop(MissingPart.make({ path: Str.slice(0, 1024)(workbookPath) })))
@@ -426,12 +446,14 @@ export const open = Effect.fnUntraced(function* (input: {
       (path) => !HashMap.has(first.kept, path)
     )
   )
-  const kept =
-    MutableHashSet.size(wanted) === 0
-      ? first.kept
-      : yield* collect({ bytes, wanted: (path) => MutableHashSet.has(wanted, path) }).pipe(
-          Effect.map((second) => HashMap.union(first.kept, second))
-        )
+  /** Holds missing parts from a later pass, only when the first pass missed them. */
+  const collectRemaining = Effect.fnUntraced(function* (): Effect.fn.Return<typeof first.kept, XlsxFatal> {
+    if (MutableHashSet.size(wanted) === 0) return first.kept
+    return yield* collect({ bytes, wanted: (path) => MutableHashSet.has(wanted, path) }).pipe(
+      Effect.map((second) => HashMap.union(first.kept, second))
+    )
+  })
+  const kept = yield* collectRemaining()
   const root = yield* rootOf({
     path: workbookPath,
     bytes: yield* partOf({ kept, path: workbookPath }),

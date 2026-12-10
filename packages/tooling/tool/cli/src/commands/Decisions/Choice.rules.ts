@@ -85,6 +85,26 @@ const openKeys: ReadonlyArray<ChoiceKey> = [ChoiceKey.Enum.options, ChoiceKey.En
 const allKeys: ReadonlyArray<ChoiceKey> = ChoiceKey.literals
 
 /**
+ * `chose: orchestrator` without `asked: delegated`, or the reverse, on a decision that is no longer open.
+ */
+const mismatchedOf = (input: {
+  readonly file: string
+  readonly line: number
+  readonly open: boolean
+  readonly choice: Choice
+}): ReadonlyArray<ChoiceFinding> => {
+  const { file, line, choice } = input
+  if (input.open) return A.empty<ChoiceFinding>()
+  return O.match(O.all({ chose: choice.chose, asked: choice.asked }), {
+    onNone: () => A.empty<ChoiceFinding>(),
+    onSome: ({ chose, asked }) =>
+      WhoChose.is.orchestrator(chose) === HowAsked.is.delegated(asked)
+        ? A.empty<ChoiceFinding>()
+        : [ChoiceFinding.cases.Mismatched.make({ file, line, chose, asked })]
+  })
+}
+
+/**
  * What one decision's who-chose fields lack or get wrong. `fresh` says whether `main` does not hold the decision yet:
  * only then is a missing key refused. A decision whose frontmatter has no state it can read is left to the check that
  * refuses that.
@@ -154,14 +174,6 @@ export const choiceFindings = (input: {
     offered({ key: ChoiceKey.Enum.recommended, value: choice.recommended }),
     byOrchestrator ? offered({ key: ChoiceKey.Enum.answer, value: choice.answer }) : A.empty()
   )
-  const mismatched = open
-    ? A.empty<ChoiceFinding>()
-    : O.match(O.all({ chose: choice.chose, asked: choice.asked }), {
-        onNone: () => A.empty<ChoiceFinding>(),
-        onSome: ({ chose, asked }) =>
-          WhoChose.is.orchestrator(chose) === HowAsked.is.delegated(asked)
-            ? A.empty<ChoiceFinding>()
-            : [ChoiceFinding.cases.Mismatched.make({ file, line: lineOf(ChoiceKey.Enum.chose), chose, asked })]
-      })
+  const mismatched = mismatchedOf({ file, line: lineOf(ChoiceKey.Enum.chose), open, choice })
   return A.flatten([unreadable, missing, carried, notOffered, mismatched])
 }

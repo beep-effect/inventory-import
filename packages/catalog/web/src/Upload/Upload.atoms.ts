@@ -26,8 +26,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import { data, droppedFiles, query } from "@beep/browser/Dom"
 import { browserZoneHeaders } from "@beep/locale/ReaderRequest"
 
@@ -57,6 +55,7 @@ import type { MemberKey } from "@inventory/kernel/Member"
 import { sameMemberKey } from "@inventory/kernel/Member"
 import { navigate } from "@inventory/ui/Route.browser"
 import { leavingApp } from "@inventory/ui/Route.data"
+import { toast } from "@inventory/ui/components/toast"
 
 import { catalogKeys } from "../Catalog.data.ts"
 import type { Client } from "../Catalog.runtime.ts"
@@ -412,8 +411,29 @@ const arrive = (input: {
   if (window.location.pathname === "/") navigate(next, { replace: false })
   else
     toast(`${view.fileName} is ready to review`, {
-      action: { label: "Open", onClick: () => navigate(next, { replace: false }) }
+      action: { label: "Open", onAction: () => navigate(next, { replace: false }) }
     })
+}
+
+/** Whether an upload ended by being cancelled: Cancel handles its own ending. */
+const endedByCancel = (exit: Exit.Exit<Finished, UploadError>) =>
+  Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause)
+
+/** Whether an upload ended because who is signed in is another organization of the person's. */
+const endedByLeavingBehind = (exit: Exit.Exit<Finished, UploadError>) =>
+  Exit.isFailure(exit) && exit.cause.pipe(Cause.findErrorOption, O.exists(LeftBehind.is))
+
+/**
+ * How a failed upload ended, and at which step. The file changed on disk: it is read from the disk again only when
+ * chosen again, so it is not kept to continue. The server refused the save for good (a bad request, a missing upload,
+ * a role): sending it again gets the same answer, so the file is not kept to continue. Signed out still keeps it, for
+ * after signing in.
+ */
+const failedEnd = ({ error, cause }: { readonly error: unknown; readonly cause: Cause.Cause<UploadError> }) => {
+  const read = ReadFailed.is(error) || FileMoved.is(error)
+  const rejected = !read && !NotSignedIn.is(error) && !isTransient(error) && cause.pipe(Cause.findErrorOption, O.isSome)
+  const step = read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save
+  return { end: rejected ? UploadEnd.cases.Rejected.make({}) : UploadEnd.cases.Failed.make({ step }), step }
 }
 
 /** Starts reading and sending `file`; `onEnd` is told how it ended. Ignored while another upload is under way. */
@@ -538,29 +558,17 @@ const start = (input: {
       }
     })
   )
-  fiber.addObserver((exit) => {
-    const current = mine()
-    // Cancel handles its own ending.
-    if (O.isNone(current) || (Exit.isFailure(exit) && Cause.hasInterruptsOnly(exit.cause))) return
-    const { onEnd, stop, uploadId, leaving, ended } = current.value
-    // Nothing of it could be sent any more: who is signed in is another organization of the person's.
-    if (Exit.isFailure(exit) && exit.cause.pipe(Cause.findErrorOption, O.exists(LeftBehind.is))) {
-      leftBehind()
-      return
-    }
-    registry.set(uploadRunning, O.none())
-    stop()
-    if (Exit.isSuccess(exit)) {
-      send(registry, UploadState.Message.cases.Ended.make({}))
-      onEnd(UploadEnd.cases.Arrived.make({}))
-      arrive({ registry, file, done: exit.value, startedAs, leaving })
-      Deferred.doneUnsafe(ended, Exit.void)
-      return
-    }
-    // An interrupt left above (Cancel handles its own ending), so the cause holds a failure or a defect to say.
-    const failed = failureOf(exit.cause)
-    if (O.isNone(failed)) return
-    const error = failed.value
+  /** Say how a failed upload ended, after letting go of what reached the server, and tell whoever asked. */
+  const endFailed = ({
+    error,
+    cause,
+    running
+  }: {
+    readonly error: unknown
+    readonly cause: Cause.Cause<UploadError>
+    readonly running: Running
+  }) => {
+    const { onEnd, uploadId, leaving, ended } = running
     // Nothing half-sent stays behind, as its member (a switch waits for this); the server would also delete it within
     // the hour.
     catalogRuntime().runFork(
@@ -586,25 +594,39 @@ const start = (input: {
       send(registry, UploadState.Message.cases.Outdated.make({ fileName: file.name }))
       return
     }
-    // The file changed on disk: it is read from the disk again only when chosen again, so it is not kept to continue.
-    const read = ReadFailed.is(error) || FileMoved.is(error)
-    // The server refused the save for good (a bad request, a missing upload, a role): sending it again gets the same
-    // answer, so the file is not kept to continue. Signed out still keeps it, for after signing in.
-    const rejected =
-      !read && !NotSignedIn.is(error) && !isTransient(error) && exit.cause.pipe(Cause.findErrorOption, O.isSome)
-    onEnd(
-      rejected
-        ? UploadEnd.cases.Rejected.make({})
-        : UploadEnd.cases.Failed.make({ step: read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save })
-    )
+    const { end, step } = failedEnd({ error, cause })
+    onEnd(end)
     send(
       registry,
       UploadState.Message.cases.Failed.make({
         fileName: file.name,
-        step: read ? UploadFailureStep.Enum.Read : UploadFailureStep.Enum.Save,
+        step,
         message: ReadFailed.is(error) ? error.message : sayError(error, { fields: {} }).sentence
       })
     )
+  }
+  fiber.addObserver((exit) => {
+    const current = mine()
+    // Cancel handles its own ending.
+    if (O.isNone(current) || endedByCancel(exit)) return
+    const { onEnd, stop, leaving, ended } = current.value
+    // Nothing of it could be sent any more: who is signed in is another organization of the person's.
+    if (endedByLeavingBehind(exit)) {
+      leftBehind()
+      return
+    }
+    registry.set(uploadRunning, O.none())
+    stop()
+    if (Exit.isSuccess(exit)) {
+      send(registry, UploadState.Message.cases.Ended.make({}))
+      onEnd(UploadEnd.cases.Arrived.make({}))
+      arrive({ registry, file, done: exit.value, startedAs, leaving })
+      Deferred.doneUnsafe(ended, Exit.void)
+      return
+    }
+    // An interrupt left above (Cancel handles its own ending), so the cause holds a failure or a defect to say.
+    const failed = failureOf(exit.cause)
+    if (O.isSome(failed)) endFailed({ error: failed.value, cause: exit.cause, running: current.value })
   })
 }
 

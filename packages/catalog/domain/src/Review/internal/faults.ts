@@ -55,6 +55,63 @@ export const Wrong = Data.taggedEnum<Wrong>()
 
 const isName: (text: string) => boolean = ItemFields.isName
 
+/** What a cell of a required field that is empty answers: no column matched to the field, or the value missing. */
+const absentFault = (cell: {
+  readonly ctx: Context
+  readonly field: Field
+  readonly text: string
+  readonly asked: string
+}): O.Option<Wrong> => {
+  const { ctx, field, text, asked } = cell
+  const hasColumn = A.some(ctx.mapping, (match) => match.field === field && O.isSome(matchedColumn(match)))
+  const empty = isBlank(text)
+  const required = A.contains(requiredFields, field)
+  if (!hasColumn && required && empty) {
+    return O.some(
+      Wrong.Replace({
+        kind: "Column",
+        reason: RowReason.cases.NoColumn.make({ field }),
+        ask: `Type the ${asked}`
+      })
+    )
+  }
+  if (empty && required)
+    return O.some(
+      Wrong.Replace({
+        kind: "Missing",
+        reason: RowReason.cases.Missing.make({ field }),
+        ask: `Type the ${asked}`
+      })
+    )
+  return O.none()
+}
+
+/**
+ * The one problem a row whose Active cell contradicts its discontinued date has, filed on Active: the two cells
+ * contradict each other, and that is one question.
+ */
+const discontinuedFault = (cell: {
+  readonly field: Field
+  readonly text: string
+  readonly values: Readonly<Record<Field, string>>
+}): O.Option<Wrong> => {
+  const { field, text, values } = cell
+  const empty = isBlank(text)
+  if (Field.is.isActive(field) && (empty || text === "true") && discontinuedYetActive(values)) {
+    return O.some(
+      Wrong.Pick({
+        kind: "Discontinued",
+        reason: empty
+          ? RowReason.cases.DiscontinuedImplicit.make({ date: cellValue(values.discontinuedOn) })
+          : RowReason.cases.DiscontinuedActive.make({ date: cellValue(values.discontinuedOn) }),
+        ask: "Choose not active",
+        choices: ["true", "false"]
+      })
+    )
+  }
+  return O.none()
+}
+
 /**
  * What is wrong with one value of a row, with no proposal attached yet. None when it reads as an item stores it.
  *
@@ -154,40 +211,11 @@ export const fault: {
   const text = values[field]
   // What the edit button names: "SKU" keeps its capitals.
   const asked = fieldWords[field]
-  const hasColumn = A.some(ctx.mapping, (match) => match.field === field && O.isSome(matchedColumn(match)))
-  const empty = isBlank(text)
-  const required = A.contains(requiredFields, field)
-  if (!hasColumn && required && empty) {
-    return O.some(
-      Wrong.Replace({
-        kind: "Column",
-        reason: RowReason.cases.NoColumn.make({ field }),
-        ask: `Type the ${asked}`
-      })
-    )
-  }
-  if (empty && required)
-    return O.some(
-      Wrong.Replace({
-        kind: "Missing",
-        reason: RowReason.cases.Missing.make({ field }),
-        ask: `Type the ${asked}`
-      })
-    )
-  // One problem for the row, filed on Active: the two cells contradict each other, and that is one question.
-  if (Field.is.isActive(field) && (empty || text === "true") && discontinuedYetActive(values)) {
-    return O.some(
-      Wrong.Pick({
-        kind: "Discontinued",
-        reason: empty
-          ? RowReason.cases.DiscontinuedImplicit.make({ date: cellValue(values.discontinuedOn) })
-          : RowReason.cases.DiscontinuedActive.make({ date: cellValue(values.discontinuedOn) }),
-        ask: "Choose not active",
-        choices: ["true", "false"]
-      })
-    )
-  }
-  if (empty) return O.none()
+  const absent = absentFault({ ctx, field, text, asked })
+  if (O.isSome(absent)) return absent
+  const contradiction = discontinuedFault({ field, text, values })
+  if (O.isSome(contradiction)) return contradiction
+  if (isBlank(text)) return O.none()
   const skuFault = (): O.Option<Wrong> => {
     if (isSku(text)) return O.none()
     return hasSpacesRound(text) && isSku(cellValue(text))

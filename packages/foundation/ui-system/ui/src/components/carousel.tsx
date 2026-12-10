@@ -1,196 +1,65 @@
 /**
- * Connects the carousel viewport, slides and navigation buttons to one Embla instance. The buttons follow its
- * current scroll position and disable when there is no previous or next slide.
+ * ui-sdk's Carousel: slides that scroll natively a page at a time, with Previous and Next buttons that follow the
+ * current page and stay focusable (`aria-disabled`) where there is no page that way.
  *
  * @packageDocumentation
  */
 
 "use client"
 
-import { useAtomValue } from "@effect/atom-react"
-import * as Atom from "effect/reactivity/Atom"
-
+import {
+  CarouselContent as CarouselContentPart,
+  CarouselItem as CarouselItemPart,
+  CarouselNext as CarouselNextPart,
+  Carousel as CarouselPart,
+  CarouselPrevious as CarouselPreviousPart,
+  CarouselViewport as CarouselViewportPart,
+  createCarouselController
+} from "@ui-sdk/react/carousel"
 import { cn } from "cn"
-import type { UseEmblaCarouselType } from "embla-carousel-react"
-import useEmblaCarousel from "embla-carousel-react"
 import { ArrowLeft, ArrowRight } from "lucide-react"
-import * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
 
-type CarouselApi = UseEmblaCarouselType[1]
-type UseCarouselParameters = Parameters<typeof useEmblaCarousel>
-type CarouselOptions = UseCarouselParameters[0]
-type CarouselPlugin = UseCarouselParameters[1]
-type EmblaPluginType = NonNullable<CarouselPlugin>[number]
-
-type CarouselProps = {
-  opts?: CarouselOptions
-  plugins?: CarouselPlugin
-  orientation?: "horizontal" | "vertical"
-  setApi?: (api: CarouselApi) => void
-}
-
-type CarouselContextProps = {
-  carouselRef: ReturnType<typeof useEmblaCarousel>[0]
-  api: ReturnType<typeof useEmblaCarousel>[1]
-  scrollPrev: () => void
-  scrollNext: () => void
-  canScrollPrev: boolean
-  canScrollNext: boolean
-} & CarouselProps
-
-const CarouselContext = React.createContext<CarouselContextProps | null>(null)
-
-function useCarousel() {
-  // The parts read the carousel's Embla ref and API from the draw, as faceted.tsx and sortable.tsx do; an atom would
-  // need them written during the draw or after it, in an effect.
-  // oxlint-disable-next-line no-restricted-properties
-  const context = React.useContext(CarouselContext)
-
-  if (context === null) {
-    throw new Error("useCarousel must be used within a <Carousel />")
-  }
-
-  return context
-}
-
-/** Whether one carousel can scroll back and on, made for each carousel (its `useId`). */
-const carouselEdges = Atom.family((_instance: string) =>
-  Atom.make<{ readonly canScrollPrev: boolean; readonly canScrollNext: boolean }>({
-    canScrollPrev: false,
-    canScrollNext: false
-  })
-)
-
-/** One carousel on screen: the `setApi` it was last drawn with, and the plugin that follows its Embla API. */
-interface CarouselInstance {
-  readonly setApi: React.RefObject<((api: CarouselApi) => void) | undefined>
-  readonly follow: EmblaPluginType
-}
-
-/**
- * One carousel's instance, made for each carousel (its `useId`), outliving a second with nobody reading it so the one
- * read in the draw is the one mounted. Its plugin is how the carousel follows Embla without an effect: Embla calls
- * `init` when it makes its API (and again on a new one) and `destroy` when it lets it go, where upstream's two effects
- * handed the API to `setApi` and listened for "select" and "reInit".
- */
-const carouselInstance = Atom.family((instance: string) =>
-  Atom.readable((get): CarouselInstance => {
-    const registry = get.registry
-    const setApi: React.RefObject<((api: CarouselApi) => void) | undefined> = { current: undefined }
-    let following: NonNullable<CarouselApi> | undefined
-    const onSelect = (api: NonNullable<CarouselApi>) => {
-      registry.set(carouselEdges(instance), { canScrollPrev: api.canScrollPrev(), canScrollNext: api.canScrollNext() })
-    }
-    const follow: EmblaPluginType = {
-      name: "carouselEdges",
-      options: {},
-      init: (api) => {
-        following = api
-        setApi.current?.(api)
-        onSelect(api)
-        api.on("reInit", onSelect)
-        api.on("select", onSelect)
-      },
-      destroy: () => {
-        following?.off("reInit", onSelect)
-        following?.off("select", onSelect)
-        following = undefined
-      }
-    }
-    return { setApi, follow }
-  }).pipe(Atom.setIdleTTL("1 second"))
-)
-
+// The root writes `data-orientation`; the buttons read it through the `carousel` group to sit beside or above the
+// slides. The page counts from 1 (`page`, `defaultPage`, `onPageChange`), and a `controller` from
+// `createCarouselController()` pages it from anywhere. Name it with `aria-label`.
 function Carousel({
-  orientation = "horizontal",
-  opts,
-  setApi,
-  plugins,
   className,
-  children,
   ...props
-}: React.ComponentProps<"div"> & CarouselProps) {
-  const id = React.useId()
-  const carousel = useAtomValue(carouselInstance(id))
-  const [carouselRef, api] = useEmblaCarousel(
-    {
-      ...opts,
-      axis: orientation === "horizontal" ? "x" : "y"
-    },
-    [...(plugins ?? []), carousel.follow]
-  )
-  const { canScrollPrev, canScrollNext } = useAtomValue(carouselEdges(id))
-  carousel.setApi.current = setApi
+}: Omit<React.ComponentProps<typeof CarouselPart>, "className"> & { readonly className?: string }) {
+  return <CarouselPart className={cn("group/carousel relative", className)} {...props} />
+}
 
-  const scrollPrev = () => {
-    api?.scrollPrev()
-  }
-
-  const scrollNext = () => {
-    api?.scrollNext()
-  }
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === "ArrowLeft") {
-      event.preventDefault()
-      scrollPrev()
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault()
-      scrollNext()
-    }
-  }
-
+// The scrolling window and the row (or column) of slides in it: our props go to the row. The gap is on the row, so a
+// slide's basis is its whole share of the view.
+function CarouselContent({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof CarouselContentPart>, "className"> & { readonly className?: string }) {
   return (
-    <CarouselContext.Provider
-      value={{
-        carouselRef,
-        api: api,
-        opts,
-        orientation: orientation || (opts?.axis === "y" ? "vertical" : "horizontal"),
-        scrollPrev,
-        scrollNext,
-        canScrollPrev,
-        canScrollNext
-      }}
-    >
-      <div
-        onKeyDownCapture={handleKeyDown}
-        className={cn("relative", className)}
-        role="region"
-        aria-roledescription="carousel"
-        data-slot="carousel"
-        {...props}
-      >
-        {children}
-      </div>
-    </CarouselContext.Provider>
+    <CarouselViewportPart className="overflow-hidden">
+      <CarouselContentPart className={cn("flex gap-4 data-[orientation=vertical]:flex-col", className)} {...props} />
+    </CarouselViewportPart>
   )
 }
 
-function CarouselContent({ className, ...props }: React.ComponentProps<"div">) {
-  const { carouselRef, orientation } = useCarousel()
-
-  return (
-    <div ref={carouselRef} className="overflow-hidden" data-slot="carousel-content">
-      <div className={cn("flex", orientation === "horizontal" ? "-ml-4" : "-mt-4 flex-col", className)} {...props} />
-    </div>
-  )
+// One slide: ui-sdk labels it ("1 of 5") and makes it inert while out of view; it writes `data-active` on the current
+// page's slides and `data-in-view` on those in view.
+function CarouselItem({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof CarouselItemPart>, "className"> & { readonly className?: string }) {
+  return <CarouselItemPart className={cn("min-w-0 shrink-0 grow-0 basis-full", className)} {...props} />
 }
 
-function CarouselItem({ className, ...props }: React.ComponentProps<"div">) {
-  const { orientation } = useCarousel()
-
-  return (
-    <div
-      role="group"
-      aria-roledescription="slide"
-      data-slot="carousel-item"
-      className={cn("min-w-0 shrink-0 grow-0 basis-full", orientation === "horizontal" ? "pl-4" : "pt-4", className)}
-      {...props}
-    />
-  )
+type CarouselStepProps<Part extends typeof CarouselPreviousPart | typeof CarouselNextPart> = Omit<
+  React.ComponentProps<Part>,
+  "className" | "children"
+> & {
+  readonly className?: string
+  readonly variant?: React.ComponentProps<typeof Button>["variant"]
+  readonly size?: React.ComponentProps<typeof Button>["size"]
 }
 
 function CarouselPrevious({
@@ -198,28 +67,20 @@ function CarouselPrevious({
   variant = "outline",
   size = "icon",
   ...props
-}: React.ComponentProps<typeof Button>) {
-  const { orientation, scrollPrev, canScrollPrev } = useCarousel()
-
+}: CarouselStepProps<typeof CarouselPreviousPart>) {
   return (
-    <Button
-      data-slot="carousel-previous"
-      variant={variant}
-      size={size}
+    <CarouselPreviousPart
+      render={<Button variant={variant} size={size} />}
       className={cn(
-        "absolute size-8 rounded-full",
-        orientation === "horizontal"
-          ? "top-1/2 -left-12 -translate-y-1/2"
-          : "-top-12 left-1/2 -translate-x-1/2 rotate-90",
+        "absolute top-1/2 -left-12 size-8 -translate-y-1/2 rounded-full",
+        "group-data-[orientation=vertical]/carousel:-top-12 group-data-[orientation=vertical]/carousel:left-1/2 group-data-[orientation=vertical]/carousel:-translate-x-1/2 group-data-[orientation=vertical]/carousel:translate-y-0 group-data-[orientation=vertical]/carousel:rotate-90",
         className
       )}
-      disabled={!canScrollPrev}
-      onClick={scrollPrev}
       {...props}
     >
       <ArrowLeft />
       <span className="sr-only">Previous slide</span>
-    </Button>
+    </CarouselPreviousPart>
   )
 }
 
@@ -228,38 +89,24 @@ function CarouselNext({
   variant = "outline",
   size = "icon",
   ...props
-}: React.ComponentProps<typeof Button>) {
-  const { orientation, scrollNext, canScrollNext } = useCarousel()
-
+}: CarouselStepProps<typeof CarouselNextPart>) {
   return (
-    <Button
-      data-slot="carousel-next"
-      variant={variant}
-      size={size}
+    <CarouselNextPart
+      render={<Button variant={variant} size={size} />}
       className={cn(
-        "absolute size-8 rounded-full",
-        orientation === "horizontal"
-          ? "top-1/2 -right-12 -translate-y-1/2"
-          : "-bottom-12 left-1/2 -translate-x-1/2 rotate-90",
+        "absolute top-1/2 -right-12 size-8 -translate-y-1/2 rounded-full",
+        "group-data-[orientation=vertical]/carousel:top-auto group-data-[orientation=vertical]/carousel:right-auto group-data-[orientation=vertical]/carousel:-bottom-12 group-data-[orientation=vertical]/carousel:left-1/2 group-data-[orientation=vertical]/carousel:-translate-x-1/2 group-data-[orientation=vertical]/carousel:translate-y-0 group-data-[orientation=vertical]/carousel:rotate-90",
         className
       )}
-      disabled={!canScrollNext}
-      onClick={scrollNext}
       {...props}
     >
       <ArrowRight />
       <span className="sr-only">Next slide</span>
-    </Button>
+    </CarouselNextPart>
   )
 }
 
 export {
-  /**
-   * The Embla instance exposed to a caller that needs to observe or control the carousel.
-   *
-   * @category models
-   */
-  type CarouselApi,
   /**
    * Move between slides in a horizontally or vertically arranged collection.
    *
@@ -289,5 +136,11 @@ export {
    *
    * @category constructors
    */
-  CarouselNext
+  CarouselNext,
+  /**
+   * Page a carousel from outside it: `next`, `previous`, `setPage` and the rest, passed as its `controller`.
+   *
+   * @category constructors
+   */
+  createCarouselController
 }

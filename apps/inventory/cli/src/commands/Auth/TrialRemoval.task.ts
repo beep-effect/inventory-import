@@ -14,6 +14,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
 
 import type * as Neon from "@distilled.cloud/neon"
@@ -119,6 +120,11 @@ export const matchesRemovalRecord: {
   (observed: R.ReadonlyRecord<string, string>, expected: R.ReadonlyRecord<string, string>): boolean
 } = dual(2, R.makeEquivalence<string, string>(Equivalence.String))
 
+type DeletedProjectRecord = Pick<Neon.ProjectListItem, "id" | "org_id" | "owner_id" | "deleted_at">
+
+const deletionRecordMissing =
+  "Removal unverified: Neon did not return a deletion record for this project in the trial organization."
+
 /**
  * Require Neon's positive deleted-project record in the recorded organization. A hidden active project
  * and an expired recovery window both leave removal unverified.
@@ -129,7 +135,7 @@ export const hasDeletedProject = (input: {
   readonly project: string
   readonly organization: string
   readonly observedAt: DateTime.Utc
-  readonly records: ReadonlyArray<Pick<Neon.ProjectListItem, "id" | "org_id" | "owner_id" | "deleted_at">>
+  readonly records: ReadonlyArray<DeletedProjectRecord>
 }): boolean =>
   A.some(
     input.records,
@@ -141,4 +147,36 @@ export const hasDeletedProject = (input: {
         O.flatMap((at) => DateTime.make(at)),
         O.exists(DateTime.isGreaterThanOrEqualTo(input.observedAt))
       )
+  )
+
+/**
+ * Wait for Neon's deleted-project listing to show the trial project in its owning organization at or after the live
+ * readback. A provider read failure stops immediately; a missing record repeats on a bounded schedule and then fails
+ * closed.
+ *
+ * @category programs
+ */
+export const confirmDeletedProject = <E, R>({
+  project,
+  organization,
+  observedAt,
+  list
+}: {
+  readonly project: string
+  readonly organization: string
+  readonly observedAt: DateTime.Utc
+  readonly list: Effect.Effect<ReadonlyArray<DeletedProjectRecord>, E, R>
+}): Effect.Effect<void, CommandFailed, R> =>
+  list.pipe(
+    Effect.mapBoth({
+      onFailure: () =>
+        CommandFailed.make({
+          message: "Removal unverified: Neon could not list deleted projects in the trial organization."
+        }),
+      onSuccess: (records) => hasDeletedProject({ organization, project, observedAt, records })
+    }),
+    Effect.repeat({ schedule: Schedule.spaced("10 seconds"), times: 24, until: (found) => found }),
+    Effect.flatMap((found) =>
+      found ? Effect.void : Effect.fail(CommandFailed.make({ message: deletionRecordMissing }))
+    )
   )

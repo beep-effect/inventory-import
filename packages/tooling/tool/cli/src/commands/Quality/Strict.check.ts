@@ -475,6 +475,31 @@ const withoutLedger: {
   return { ...plugin, overrides: A.filter(list(plugin["overrides"]), (override) => !ledgered(override)) }
 })
 
+/** Reports the ledger, findings and difference from the ceiling. */
+const strictSummary = ({
+  drift,
+  ledger,
+  perRule,
+  total,
+  seconds,
+  ceilingFile
+}: {
+  readonly drift: ReadonlyArray<StrictFinding>
+  readonly ledger: StrictCeiling
+  readonly perRule: ReadonlyArray<StrictFinding>
+  readonly total: number
+  readonly seconds: Duration.Duration
+  readonly ceilingFile: string
+}): ReadonlyArray<StrictFinding> =>
+  A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
+    drift,
+    [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],
+    perRule,
+    [StrictFinding.cases.Total.make({ total, ceiling: ledger.ceiling, seconds })],
+    total > ledger.ceiling ? [StrictFinding.cases.Above.make({ by: total - ledger.ceiling })] : [],
+    total < ledger.ceiling ? [StrictFinding.cases.Below.make({ total, ceilingFile })] : []
+  ])
+
 /**
  * Checks the package in the folder the command was started in. `ceilingFile` is its ceiling file; `all` lists every
  * finding instead of the first three of each rule.
@@ -639,13 +664,6 @@ export const strict: {
       ])
     })
     const seconds = yield* elapsed
-    return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
-      drift,
-      [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],
-      perRule,
-      [StrictFinding.cases.Total.make({ total, ceiling: ledger.ceiling, seconds })],
-      total > ledger.ceiling ? [StrictFinding.cases.Above.make({ by: total - ledger.ceiling })] : [],
-      total < ledger.ceiling ? [StrictFinding.cases.Below.make({ total, ceilingFile: ceilingFile.value })] : []
-    ])
+    return strictSummary({ drift, ledger, perRule, total, seconds, ceilingFile: ceilingFile.value })
   })
 )

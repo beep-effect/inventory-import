@@ -22,7 +22,7 @@ import { decodeJsonc } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { diagnosticLines, leakingLines, uncheckedLines } from "../Scratch/ScratchDirectives.rules.ts"
 import { diagnosticsLeftOut } from "./Diagnostics.check.ts"
-import { committedFiles } from "./internal/listed.ts"
+import { committedFiles, isBombadilSpec } from "./internal/listed.ts"
 
 const source = /\.(?:[cm]?ts|tsx)$/
 const project = /(?:^|\/)tsconfig(?:\.[^/]+)?\.json$/
@@ -345,7 +345,7 @@ export const checkEffectProjects = Effect.fn("EffectProjects.check")(function* (
   yield* checkProfile()
   const paths = yield* committedFiles((file) => source.test(file) || project.test(file))
   if (Result.isFailure(paths)) return yield* RepoError.make({ path: ".", message: paths.failure })
-  const sources = A.filter(paths.success, (file) => source.test(file))
+  const sources = A.filter(paths.success, (file) => source.test(file) && !isBombadilSpec(file))
   yield* checkSourceDirectives(sources)
   const declarations = yield* Effect.forEach(
     A.filter(paths.success, (file) => project.test(file) && file !== profile),

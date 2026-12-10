@@ -41,14 +41,15 @@
     "@inventory/form": "workspace:*",
     "@inventory/kernel": "workspace:*",
     "@inventory/ui": "workspace:*",
-    "effect": "catalog:",
-    "sonner": "catalog:"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@tanstack/react-form": "1.33.6",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@ui-sdk/react": "catalog:",
+    "jsdom": "catalog:",
     "oxlint": "catalog:",
     "tsrs": "catalog:",
     "typescript": "catalog:",

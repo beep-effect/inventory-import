@@ -61,20 +61,33 @@ const files = Effect.fn("agents.transferFiles")(function* (args: {
     data: path.join(home, ".local", "share", "agent-record")
   }
 })
+/** The value read as a URL, when it is one. */
+const parsedUrl = (value: string | undefined): O.Option<URL> =>
+  value !== undefined && URL.canParse(value) ? O.some(new URL(value)) : O.none()
+/** The loopback hosts a plain-HTTP Worker origin may name, for local work. */
+const loopbackHosts = ["127.0.0.1", "localhost", "[::1]"]
+/** Whether a URL is plain HTTP to this machine's loopback. */
+const isLoopbackHttp = (url: URL): boolean => url.protocol === "http:" && A.contains(loopbackHosts, url.hostname)
+/** Whether the URL is an HTTPS or loopback origin written exactly as given, with no path. */
+const isTransferOrigin = ({ url, value }: { readonly url: URL; readonly value: string | undefined }): boolean =>
+  (url.protocol === "https:" || isLoopbackHttp(url)) && url.origin === value
 /**
  * Validate an origin before attaching a private credential.
  *
  * @category predicates
  */
-export const urlOf = (value: string | undefined) => {
-  const url = value !== undefined && URL.canParse(value) ? new URL(value) : undefined
-  const local =
-    url?.protocol === "http:" &&
-    (url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]")
-  return url !== undefined && (url.protocol === "https:" || local) && url.origin === value
-    ? Effect.succeed(url.origin)
-    : Effect.fail(TransferStopped.make({ reason: "Give the Worker HTTPS origin with --worker or in the enrollment." }))
-}
+export const urlOf = (value: string | undefined) =>
+  pipe(
+    parsedUrl(value),
+    O.filter((url) => isTransferOrigin({ url, value })),
+    O.match({
+      onNone: () =>
+        Effect.fail(
+          TransferStopped.make({ reason: "Give the Worker HTTPS origin with --worker or in the enrollment." })
+        ),
+      onSome: (url) => Effect.succeed(url.origin)
+    })
+  )
 /** The Worker origin the enrollment file saved; a stop with the reason given when the file cannot be read as one. */
 const savedWorker: {
   (reason: string): (file: string) => Effect.Effect<string | undefined, TransferStopped, FileSystem.FileSystem>

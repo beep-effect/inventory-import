@@ -13,8 +13,7 @@ import * as React from "react"
 
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
+  AlertDialogClose,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -196,7 +195,8 @@ type ReviewImportConfirmationProps = Pick<ReviewImportActionProps, "main" | "nar
     readonly views: ReadonlyArray<RowView>
     readonly noun: readonly [string, string]
     readonly setConfirmOpen: (open: boolean) => void
-    readonly backToImport: (event: Event) => void
+    /** Where focus goes when the confirm step closes: the import button, which opened it without being its trigger. */
+    readonly backToImport: () => HTMLElement | null
     readonly confirm: () => void
     readonly lookAt: (filter: FilterId) => void
     readonly download: HeldDownload
@@ -287,12 +287,12 @@ export function ReviewImportConfirmation(props: ReviewImportConfirmationProps) {
       <PhoneDrawerLazy
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        onCloseAutoFocus={backToImport}
+        finalFocus={backToImport}
         title={`${main.label}?`}
         description={confirmDescription}
         footer={
           <>
-            <Button size="touch" onClick={confirm}>
+            <Button size="touch" onClick={confirm} data-agent-confirm={line}>
               {main.label}
             </Button>
             <Button variant="outline" size="touch" onClick={() => setConfirmOpen(false)}>
@@ -306,15 +306,17 @@ export function ReviewImportConfirmation(props: ReviewImportConfirmationProps) {
     </React.Suspense>
   ) : (
     <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-      <AlertDialogContent onCloseAutoFocus={backToImport}>
+      <AlertDialogContent finalFocus={backToImport}>
         <AlertDialogHeader>
           <AlertDialogTitle>{main.label}?</AlertDialogTitle>
           <AlertDialogDescription>{confirmDescription}</AlertDialogDescription>
         </AlertDialogHeader>
         {summary}
         <AlertDialogFooter>
-          <AlertDialogCancel>{say(c.Keep.make({}))}</AlertDialogCancel>
-          <AlertDialogAction onClick={confirm}>{main.label}</AlertDialogAction>
+          <AlertDialogClose value="cancel">{say(c.Keep.make({}))}</AlertDialogClose>
+          <AlertDialogClose value="confirm" variant="default" action={confirm} data-agent-confirm={line}>
+            {main.label}
+          </AlertDialogClose>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

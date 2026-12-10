@@ -7,10 +7,11 @@ status: draft
 reach: kit
 ---
 
-- **Reuse before building**: the installed shadcn components and [the kit](../kit.md) first, then a reference
-  repository's component I named, then a registry component (`bunx shadcn@latest add`). Never hand-roll a component
-  a primitive already covers; hand-build only when none fits, and say why in the write-up. Check: each new file in
-  `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) came from a registry, and `bun run check` passes (its lint rejects a hand-rolled button,
+- **Reuse before building**: the installed components (the kit's wrappers on ui-sdk) and [the kit](../kit.md) first,
+  then a reference repository's component I named, then a new wrapper on a ui-sdk part (the kit, "Finding and adding
+  a component"). Never hand-roll a component a primitive already covers; hand-build only when none fits, and say why
+  in the write-up. Check: each new file in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) wraps a
+  ui-sdk part or is built from ui-sdk's behaviours, and `bun run check` passes (its lint rejects a hand-rolled button,
   input, select, textarea, label or table). When feature markup passes lint but recreates a kit component, review it
   against [compose-installed-ui-primitives](../../.agents/traits/compose-installed-ui-primitives.md).
 - **Every table is tablecn's `DataTable`** (a list to read; the Records and People pages) or the `ReviewRegion` (rows to
@@ -26,7 +27,7 @@ reach: kit
 ## Also
 
 - **Look a component up before building one** ([the kit](../kit.md) "Finding and adding a component"), and choose the part
-  that fits: Tooltip, DropdownMenu, AlertDialog, Badge, Field or Item, not a styled `div`. Check: the review lists
+  that fits: Tooltip, Menu, AlertDialog, Badge, Field or Item, not a styled `div`. Check: the review lists
   each remaining custom part with its reason.
 - **An exported component takes its props as `<Component>Props`, declared in its own file**: a type alias or an
   interface, exported or not, generics allowed (`ListTableProps<Row>`); a component with no parameter needs none. Not
@@ -56,7 +57,7 @@ reach: kit
   named for the screen").
   Check: `bun run beep laws component-names`, whose ledgers (`ledgers/component-names.json` in each UI
   package) list today's files and only shrink.
-- **A registry component's features go onto the screen's own components.** Sorting, filters, column view and search
+- **A borrowed component's features go onto the screen's own components.** Sorting, filters, column view and search
   belong on the table the screen already uses, not in a second table. Check: one table component per screen.
 - **A prop named `on<X>` is a function**, one the component calls when something happens (`onSave`, `onRetry`); a prop
   that takes an atom is named for the atom, never `on<X>` (my rule, 2026-11-29, explorations/module-taxonomy, "four

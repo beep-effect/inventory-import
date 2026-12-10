@@ -1,0 +1,41 @@
+MIT License
+
+Copyright (c) 2026 Benjamin Oppold
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Third-party notices
+
+src/internal/minimatch.ts, src/internal/ast.ts, src/internal/types.ts,
+src/internal/assertValidPattern.ts, src/internal/braceExpressions.ts,
+src/internal/escape.ts and src/internal/unescape.ts are ported from minimatch
+(https://github.com/isaacs/minimatch):
+
+  Copyright: Isaac Z. Schlueter and Contributors
+  License: BlueOak-1.0.0 (https://blueoakcouncil.org/license/1.0.0)
+
+src/internal/balancedMatch.ts is ported from balanced-match
+(https://github.com/juliangruber/balanced-match), and
+src/internal/braceExpansion.ts from brace-expansion
+(https://github.com/juliangruber/brace-expansion), each:
+
+  Copyright (c) 2013 Julian Gruber <julian@juliangruber.com>
+  License: MIT, whose permission notice is the one above.

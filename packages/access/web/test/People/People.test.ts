@@ -45,12 +45,30 @@ import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
 import * as Dialogs from "@inventory/ui/components/dialog"
-import { NativeSelect } from "@inventory/ui/components/native-select"
+import { Select } from "@inventory/ui/components/select"
 
 import { accessRegistry, mount } from "../Fixtures.ts"
 
-const toast = vi.hoisted(() => vi.fn())
-vi.mock("sonner", () => ({ toast: { error: toast } }))
+// A refusal is toasted by the client's `Toast.browser.ts`, which reaches ui-sdk's toast itself; the Add dialog's own
+// toast comes through the kit. Both get the same stub, whose `error` this test reads.
+const toast = vi.hoisted(() => vi.fn(() => "1"))
+const toastStub = vi.hoisted(() =>
+  Object.assign(
+    vi.fn(() => "1"),
+    {
+      success: vi.fn(() => "1"),
+      info: vi.fn(() => "1"),
+      warning: vi.fn(() => "1"),
+      error: toast,
+      loading: vi.fn(() => "1"),
+      promise: vi.fn(() => "1"),
+      update: vi.fn(() => true),
+      dismiss: vi.fn()
+    }
+  )
+)
+vi.mock("@inventory/ui/components/toast", () => ({ toast: toastStub, Toaster: () => null }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastStub }))
 const table = vi.hoisted(() => vi.fn<(props: HeldTableProps<PeopleRow>) => null>(() => null))
 vi.mock("@inventory/data-table/HeldTable.component", () => ({ HeldTable: table }))
 vi.mock("@inventory/ui/TableSkeleton.component", () => ({ TableSkeleton: () => null }))
@@ -58,7 +76,7 @@ vi.mock("@inventory/access-web/Session/Session.atoms", () => ({ actor: Atom.make
 // The page header's grey line reads how much room the page has (`isNarrow`), from the window and the sidebar's cookie:
 // a desk's 1440 pixels here.
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 
@@ -103,6 +121,50 @@ const textOf = (node: unknown): string =>
 
 const lastAdmin = LastAdmin.make({ reason: Sentence.make("This organization must have an admin.") })
 
+/** What the server received for a change: its route, its role payload, and whether it was sent `keepalive`. */
+type Sent = { readonly route: string; readonly payload: O.Option<ChangeRole>; readonly keptAlive: boolean }
+
+/** The server's refusal of either change: the organization would lose its last admin. */
+const refusedWrite = Effect.map(LastAdmin.JsonValue.encodeEffect(lastAdmin), (problem) =>
+  Response.json(problem, { status: 409 })
+)
+
+/**
+ * Each change's press, what it sends and shows while it waits, the people stored after it and the server's success,
+ * how it settles, and what a refusal says.
+ */
+const byOperation = {
+  role: {
+    press: (registry: AtomRegistry.AtomRegistry) => changeRole(registry)(dana, "editor"),
+    expectPending: ({ sent, shown }: { readonly sent: Sent; readonly shown: unknown }) => {
+      expect(sent.route).toBe("POST /api/v1/people/mem_dana/role")
+      assertSome(sent.payload, ChangeRole.make({ role: "editor" }))
+      expect(shown).toEqual([
+        { person: danaAsEditor, saving: true },
+        { person: sam, saving: false }
+      ])
+    },
+    reconciled: [danaAsEditor, reconciledSam],
+    succeeded: Effect.map(Person.JsonValue.encodeEffect(danaAsEditor), (json) => Response.json(json)),
+    settled: (registry: AtomRegistry.AtomRegistry) =>
+      AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result),
+    refused: "Dana Whitfield's role was not changed. This organization must have an admin."
+  },
+  removal: {
+    press: (registry: AtomRegistry.AtomRegistry) => registry.set(remove, dana),
+    expectPending: ({ sent, shown }: { readonly sent: Sent; readonly shown: unknown }) => {
+      expect(sent.route).toBe("DELETE /api/v1/people/mem_dana")
+      assertNone(sent.payload)
+      expect(shown).toEqual([{ person: sam, saving: false }])
+    },
+    reconciled: [reconciledSam],
+    succeeded: Effect.sync(() => new Response(null, { status: 204 })),
+    settled: (registry: AtomRegistry.AtomRegistry) =>
+      AtomRegistry.getResult(registry, remove, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result),
+    refused: "Dana Whitfield was not removed. This organization must have an admin."
+  }
+}
+
 const cases = [
   { operation: "role", outcome: "refusal" },
   { operation: "role", outcome: "success" },
@@ -118,11 +180,7 @@ it.effect.each(cases)(
   }: (typeof cases)[number]): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     toast.mockClear()
     const write = yield* Deferred.make<Response>()
-    const arrived = yield* Deferred.make<{
-      readonly route: string
-      readonly payload: O.Option<ChangeRole>
-      readonly keptAlive: boolean
-    }>()
+    const arrived = yield* Deferred.make<Sent>()
     const refreshedActivity = yield* Deferred.make<void>()
     const activity = { count: 0 }
     const reads = { people: 0 }
@@ -164,40 +222,16 @@ it.effect.each(cases)(
     expect(activity.count).toBe(1)
     expect(reads.people).toBe(1)
 
-    if (operation === "role") changeRole(registry)(dana, "editor")
-    else registry.set(remove, dana)
+    const handling = byOperation[operation]
+    handling.press(registry)
     const sent = yield* Deferred.await(arrived)
     // A change pressed just before the page is left still reaches the server.
     expect(sent.keptAlive).toBe(true)
-    const shown = registry.get(peopleRows)
-    if (operation === "role") {
-      expect(sent.route).toBe("POST /api/v1/people/mem_dana/role")
-      assertSome(sent.payload, ChangeRole.make({ role: "editor" }))
-      expect(shown).toEqual([
-        { person: danaAsEditor, saving: true },
-        { person: sam, saving: false }
-      ])
-    } else {
-      expect(sent.route).toBe("DELETE /api/v1/people/mem_dana")
-      assertNone(sent.payload)
-      expect(shown).toEqual([{ person: sam, saving: false }])
-    }
-
-    if (outcome === "refusal") {
-      const problem = yield* LastAdmin.JsonValue.encodeEffect(lastAdmin)
-      yield* Deferred.succeed(write, Response.json(problem, { status: 409 }))
-    } else if (operation === "role") {
-      stored.list = [danaAsEditor, reconciledSam]
-      const json = yield* Person.JsonValue.encodeEffect(danaAsEditor)
-      yield* Deferred.succeed(write, Response.json(json))
-    } else {
-      stored.list = [reconciledSam]
-      yield* Deferred.succeed(write, new Response(null, { status: 204 }))
-    }
-
-    const result = yield* operation === "role"
-      ? AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result)
-      : AtomRegistry.getResult(registry, remove, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result)
+    handling.expectPending({ sent, shown: registry.get(peopleRows) })
+    if (outcome === "success") stored.list = handling.reconciled
+    const response = yield* outcome === "refusal" ? refusedWrite : handling.succeeded
+    yield* Deferred.succeed(write, response)
+    const result = yield* handling.settled(registry)
     if (outcome === "refusal") {
       assertFailure(result, lastAdmin)
       expect(registry.get(peopleRows)).toEqual([
@@ -207,10 +241,7 @@ it.effect.each(cases)(
       expect(toast).toHaveBeenCalledExactlyOnceWith(
         expect.any(String),
         expect.objectContaining({
-          description:
-            operation === "role"
-              ? "Dana Whitfield's role was not changed. This organization must have an admin."
-              : "Dana Whitfield was not removed. This organization must have an admin."
+          description: handling.refused
         })
       )
     } else {
@@ -305,17 +336,22 @@ it.effect.each([
         const props = registry.get(roleCellOf(person.memberId))
         assert(O.isSome(props), "The member is still listed")
         const selector = PeopleTableRoleCell(props.value)
-        assert(React.isValidElement<React.ComponentProps<typeof NativeSelect>>(selector), "The role is editable")
-        expect(selector.type).toBe(NativeSelect)
+        assert(React.isValidElement<React.ComponentProps<typeof Select<Role>>>(selector), "The role is editable")
+        expect(selector.type).toBe(Select)
         return selector
       }
       const samRole = roleOf(sam)
-      expect(samRole.props).toMatchObject({ "aria-label": "Role of Sam Okafor", disabled: false, value: "viewer" })
+      expect(samRole.props).toMatchObject({ disabled: false, value: "viewer" })
+      // The trigger is named for the person; a closed list draws no choice, so they are read from the select's items.
+      expect(ReactDOMServer.renderToStaticMarkup(samRole)).toContain('aria-label="Role of Sam Okafor"')
       // Each choice says the role's label and what the role may do.
-      const choices = ReactDOMServer.renderToStaticMarkup(samRole)
-      expect(choices).toContain("Viewer: can look")
-      expect(choices).toContain("Editor: can import")
-      expect(choices).toContain("Admin: can manage people")
+      expect(samRole.props.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ value: "viewer", label: expect.stringContaining("Viewer: can look") }),
+          expect.objectContaining({ value: "editor", label: expect.stringContaining("Editor: can import") }),
+          expect.objectContaining({ value: "admin", label: expect.stringContaining("Admin: can manage people") })
+        ])
+      )
       assert(O.isSome(removeColumn), "Remove column is present")
       expect(drawn(removeColumn.value.cell(rowOf(sam)))).toContain("Remove")
       // The question it asks, read from what it draws once opened: it names the organization the person leaves.
@@ -325,9 +361,9 @@ it.effect.each([
         "They lose access to Prairie Tools at once. Their account and what they imported stay."
       )
 
-      const change = samRole.props.onChange
+      const change = samRole.props.onValueChange
       assertDefined(change)
-      Reflect.apply(change, undefined, [{ target: { value: "editor" } }])
+      Reflect.apply(change, undefined, ["editor"])
       expect(registry.get(setRole).waiting).toBe(true)
       const route = yield* Deferred.await(arrived)
       expect(route).toBe("/api/v1/people/mem_sam/role")
@@ -390,7 +426,7 @@ it.effect(
     drawPeople(registry)
     const onOpenChange = dialog.mock.lastCall?.[0].onOpenChange
     assertDefined(onOpenChange)
-    onOpenChange(true)
+    Reflect.apply(onOpenChange, undefined, [true])
     drawPeople(registry)
     const first = form.mock.results[0]?.value
     assertDefined(first)
@@ -408,7 +444,7 @@ it.effect(
 
     const close = dialog.mock.lastCall?.[0].onOpenChange
     assertDefined(close)
-    close(false)
+    Reflect.apply(close, undefined, [false])
     expect(registry.get(addOpen)).toBe(false)
     expect(registry.get(addPersonForm.submitOf(first)).waiting).toBe(false)
     form.mockClear()
@@ -417,7 +453,7 @@ it.effect(
 
     const reopen = dialog.mock.lastCall?.[0].onOpenChange
     assertDefined(reopen)
-    reopen(true)
+    Reflect.apply(reopen, undefined, [true])
     drawPeople(registry)
     const reopened = form.mock.results[0]?.value
     assertDefined(reopened)

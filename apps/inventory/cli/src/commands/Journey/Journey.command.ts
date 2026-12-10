@@ -11,6 +11,7 @@ import { apiReferenceCommand } from "./ApiReference.command.ts"
 import { browserAccountsCommand } from "./BrowserAccounts.command.ts"
 import { browserHandoffCommand } from "./BrowserHandoff.command.ts"
 import { gridKeysCommand } from "./GridKeys.command.ts"
+import { importSampleCommand } from "./ImportSample.command.ts"
 import { itemEditorCommand } from "./ItemEditor.command.ts"
 import { twoReviewersCommand } from "./TwoReviewers.command.ts"
 import { usernameCommand } from "./Username.command.ts"
@@ -30,6 +31,7 @@ export const journeyCommand = Command.make("journey").pipe(
     gridKeysCommand,
     twoReviewersCommand,
     itemEditorCommand,
-    usernameCommand
+    usernameCommand,
+    importSampleCommand
   ])
 )

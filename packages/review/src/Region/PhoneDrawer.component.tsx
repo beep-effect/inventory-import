@@ -24,7 +24,8 @@ import {
 export type PhoneDrawerProps = {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
-  readonly onCloseAutoFocus: (event: Event) => void
+  /** Where focus goes when the drawer closes: the control that opened it. */
+  readonly finalFocus: () => HTMLElement | null
   readonly title: React.ReactNode
   readonly description: React.ReactNode
   /** The description is for a screen reader only. */
@@ -35,14 +36,14 @@ export type PhoneDrawerProps = {
 
 /**
  * A panel that rises from the bottom of a phone's screen: the activity, or the confirm. A module of its own, so the
- * drawer's code (vaul) is fetched only on a phone, after the review is drawn, and never on a desk.
+ * drawer's code is fetched only on a phone, after the review is drawn, and never on a desk.
  *
  * @category constructors
  */
 export function PhoneDrawer(props: PhoneDrawerProps) {
   return (
-    <Drawer open={props.open} onOpenChange={props.onOpenChange} autoFocus>
-      <DrawerContent onCloseAutoFocus={props.onCloseAutoFocus}>
+    <Drawer side="bottom" open={props.open} onOpenChange={props.onOpenChange}>
+      <DrawerContent showCloseButton={false} finalFocus={props.finalFocus}>
         <DrawerHeader>
           <DrawerTitle>{props.title}</DrawerTitle>
           <DrawerDescription {...(props.quietDescription === true ? { className: "sr-only" } : {})}>

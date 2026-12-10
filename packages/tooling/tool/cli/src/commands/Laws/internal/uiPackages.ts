@@ -12,8 +12,9 @@
  *   `src/server`, `src/api` or `src/build`, where the app has one. A package's whole folder is UI, its tests included;
  *   a law that reads only `src/` or leaves tests out says so itself. An app's UI is `src/web/` alone, so its web tests
  *   (`apps/inventory/test/web/`) are not UI files here, while a UI package's `test/` is.
- * - Vendored: the kit's `src/components/` and `src/hooks/`, from the shadcn registry. The six house-written files
- *   inside them stay there and are exempt by path with the rest (explorations/ideal-architecture/decisions/
+ * - Vendored: the kit's `src/components/` and `src/hooks/`, the wrappers of ui-sdk's parts and the pieces first taken
+ *   from the shadcn registry. The six house-written files inside them stay there and are exempt by path with the rest
+ *   (explorations/ideal-architecture/decisions/
  *   2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay.md), so the list is the two folders whole.
  *
  * @packageDocumentation
@@ -80,16 +81,15 @@ export declare namespace PackageOpens {
 }
 
 /**
- * The rows of the two libraries, counted at step 8 of goals/ui-grammar: the kit opens component, atoms, rules,
- * browser, data and hook (the vendored sonner reads `useTheme` through its key); the form package opens rules, value,
- * runtime, atoms and browser. Both are of layer `library`, whose row in the registry is the union of the two, so a
- * key of a kind only the other opens (the form package's `./*.component`, the kit's `./*.value`) is refused by this
- * row, not by the layer's. A package with no row here opens what its layer's row says.
+ * The rows of the two libraries: the kit opens component, atoms, rules, browser and data; the form package opens
+ * rules, value, runtime, atoms and browser. Both are of layer `library`, whose row in the registry is the union of the
+ * two, so a key of a kind only the other opens (the form package's `./*.component`, the kit's `./*.value`) is refused
+ * by this row, not by the layer's. A package with no row here opens what its layer's row says.
  *
  * @category constants
  */
 export const libraryOpens: ReadonlyArray<PackageOpens> = [
-  PackageOpens.make({ dir: kitFolder, kinds: ["component", "atoms", "rules", "browser", "data", "hook"] }),
+  PackageOpens.make({ dir: kitFolder, kinds: ["component", "atoms", "rules", "browser", "data"] }),
   PackageOpens.make({ dir: formFolder, kinds: ["rules", "value", "runtime", "atoms", "browser"] })
 ]
 
