@@ -56,7 +56,7 @@ const widthsWith: {
 })
 
 /**
- * The detected delimiter, or none when no candidate splits the first records consistently into two or more cells.
+ * The detected delimiter, the candidate whose sample record widths vary least among those averaging two or more cells, or none when no candidate qualifies.
  *
  * @category getters
  */

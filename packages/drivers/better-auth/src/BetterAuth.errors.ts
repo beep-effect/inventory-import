@@ -194,3 +194,10 @@ export declare namespace BetterAuthInvariant {
     readonly message: string
   }
 }
+
+/**
+ * Typed failure of an effectified `auth.api.*` call from `@alchemy.run/better-auth`.
+ *
+ * @category errors
+ */
+export { BetterAuthApiError } from "@alchemy.run/better-auth/Errors"

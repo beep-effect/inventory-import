@@ -56,6 +56,18 @@ export const ciGitHubStandIn = (input: {
   const passingPushHeads: CiGitHubShape["passingPushHeads"] = answer("passingPushHeads")(dies("passingPushHeads"))
   const greenNightHead: CiGitHubShape["greenNightHead"] = answer("greenNightHead")(dies("greenNightHead"))
   const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = answer("pullRequestLabels")(dies("pullRequestLabels"))
+  const addLabels: CiGitHubShape["addLabels"] = answer("addLabels")(
+    write({
+      name: "addLabels",
+      line: (change) => `add labels [${A.join(change.labels, ", ")}] to #${change.number} in ${change.repository}`
+    })
+  )
+  const removeLabel: CiGitHubShape["removeLabel"] = answer("removeLabel")(
+    write({
+      name: "removeLabel",
+      line: (removal) => `remove label ${removal.label} from #${removal.number} in ${removal.repository}`
+    })
+  )
   const comments: CiGitHubShape["comments"] = answer("comments")(dies("comments"))
   const editComment: CiGitHubShape["editComment"] = answer("editComment")(
     write({ name: "editComment", line: (edit) => `edit ${edit.id} in ${edit.repository}: ${edit.body}` })
@@ -83,6 +95,8 @@ export const ciGitHubStandIn = (input: {
     passingPushHeads,
     greenNightHead,
     pullRequestLabels,
+    addLabels,
+    removeLabel,
     comments,
     editComment,
     addComment,

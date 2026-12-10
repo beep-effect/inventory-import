@@ -244,6 +244,7 @@
       "name": "@inventory/access-host",
       "version": "0.0.0",
       "dependencies": {
+        "@alchemy.run/better-auth": "2.0.0-beta.88-62821d8",
         "@beep/better-auth": "workspace:*",
         "@beep/d1": "workspace:*",
         "@beep/identity": "workspace:*",
@@ -494,12 +495,15 @@
       "name": "@beep/better-auth",
       "version": "0.0.0",
       "dependencies": {
+        "@alchemy.run/better-auth": "2.0.0-beta.88-62821d8",
         "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/observability": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@better-auth/api-key": "catalog:",
         "@better-auth/oauth-provider": "catalog:",
         "@better-auth/passkey": "catalog:",
+        "alchemy": "2.0.0-beta.88-62821d8",
         "better-auth": "catalog:",
         "effect": "catalog:",
         "jose": "6.3.1",
@@ -963,6 +967,20 @@
     },
     "packages/foundation/modeling/vocabulary": {
       "name": "@beep/vocabulary",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
+    "packages/foundation/modeling/workflow": {
+      "name": "@beep/workflow",
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
@@ -1698,6 +1716,8 @@
     "@beep/utils": ["@beep/utils@workspace:packages/foundation/modeling/utils"],
 
     "@beep/vocabulary": ["@beep/vocabulary@workspace:packages/foundation/modeling/vocabulary"],
+
+    "@beep/workflow": ["@beep/workflow@workspace:packages/foundation/modeling/workflow"],
 
     "@beep/xlsx": ["@beep/xlsx@workspace:packages/foundation/modeling/xlsx"],
 

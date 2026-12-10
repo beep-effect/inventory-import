@@ -448,7 +448,7 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         rules and the makers of the typed helpers; it knows no term of the ERP. And
                         @beep/agent-record-model (modeling/agent-record-model): the coding-agent record's five layers
                         (Evidence, Witness, Claim, Outcome, Link) as schemas and its four ports, with no Node code, so
-                        the ingest Worker and the CLI share it. And @beep/observability
+                        the ingest Worker and the CLI share it. And @beep/workflow (modeling/workflow): the schemas of a customer's workflow, a transition table with no code in it. And @beep/observability
                         (primitive/observability): the registry of span attribute keys and metric labels, the three
                         span helpers, and the logging and reporting layer both Workers install. And @beep/cli-help
                         (primitive/cli-help): the help of a CLI as data (`HelpTree`), read from an effect/cli command

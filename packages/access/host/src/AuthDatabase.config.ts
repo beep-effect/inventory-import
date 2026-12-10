@@ -1,4 +1,7 @@
 /** The Promise-based D1 connection and table names shared by both Better Auth adapters. */
+import * as Effect from "effect/Effect"
+
+import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import type { D1Database } from "@cloudflare/workers-types"
 import { drizzle } from "drizzle-orm/d1"
 
@@ -46,3 +49,12 @@ export const authAdapterOptions = {
  * @category constructors
  */
 export const authDatabase = (client: D1Database) => drizzle(client, { relations: authRelations })
+
+/**
+ * Alchemy's Better Auth database over the D1 binding `database` reads in each execution: the site's database, which
+ * the stack binds to both Workers. No migration is offered, so none can run.
+ *
+ * @category layers
+ */
+export const authDatabaseOver = (database: Effect.Effect<D1Database>) =>
+  Drizzle(Effect.map(database, authDatabase), authAdapterOptions)
