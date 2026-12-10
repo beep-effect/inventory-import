@@ -146,7 +146,7 @@ const entrypointText = (entrypoint: string): string => O.getOrElse(R.get(entrypo
  *
  * @category getters
  */
-export const headline = (session: Session): string =>
+export const headline = (session: Pick<SessionFacts, "threadTitle" | "sessionName">): string =>
   session.threadTitle.pipe(
     O.orElse(() => session.sessionName),
     O.getOrElse(() => "untitled")

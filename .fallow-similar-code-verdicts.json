@@ -11315,6 +11315,42 @@
       "rationale": "Both pass through heldByMe and rewrite the register, but addUnit refuses a duplicate id and a first row with no orphan plan and appends a row, while retireUnit refuses an unknown id and removes one; the refusals and the record they write differ."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:45f9c2d1abf285b82c774fbe2d82eae3a4d2a5e99f9bb176756ede1617c8eb6c",
+      "review_key": "similar-code:review:v1:2e3b599f8af284fc78ae46a1e579a622d08c913ea487ae82cd16d845227fa2f6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sessionWords names a session in a refusal in one quoted line; ownerWords is the route's line for a footer owner, adding whether it opened or pushed, the T3 thread or that the footer names none, and the machine from the record. Same title source, different sentences."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6a57234ebe340fb8e17f294cd0842c7831f1cf613885573dd758ee5e2208515a",
+      "review_key": "similar-code:review:v1:b411d1705c3aec83157730efc0e746df522401d969d087e546658fedc1c49f8e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "routeOf chooses the source: the footer's sessions when it names any, else fromRegister; fromRegister reads only the register for units naming the pull request and says why the footer named nobody. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c516e29cd0053fd82ad6692435f2c4cfe9dbac64e382b2bc2fe58e6c01ed0fdc",
+      "review_key": "similar-code:review:v1:b83edfff00db015e0c8d2c20f4ac0c9163e13b88c2e562bbb60f380834b5fd68",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Test fixtures: withLane adds a background-job unit to a record for register tests, withThreadLane adds a thread unit owning a pull request for the route's register fallback. Different kinds and owned text, each read by its own tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f763da880b88d49f3b651038891848ef9ded75cb5db7be63041f6de042f85180",
+      "review_key": "similar-code:review:v1:47c2be7ff33444ec91602bd172e8917bab6e68e2a7191d960273e8125b5ab8f7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The role's unitWords lists a register row with its state, wait and last contact for register list; the route's unitWords says a unit owns the pull request and how to reach it. Different fields for different commands."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:5ce42cd7b4e81f2ee29db1c78c20c8eb813fbbb5a8361f684d347c3d131b5a93",
       "review_key": "similar-code:review:v1:194c665f8d4f5de61d401b784a9b7212eda3051139c071e008e7aa052503ad52",
       "candidate_worthy": true,
