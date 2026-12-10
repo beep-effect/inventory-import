@@ -31,6 +31,7 @@ import * as ItemsWritten from "../Import/events/ItemsWritten.event.ts"
 import { ItemWriteSkip, ItemWriteTotals, skippedWrites } from "../Import/values/ItemWriteTotals.value.ts"
 import { $I } from "../internal/identity.ts"
 import { stepDefect } from "../internal/stepDefect.ts"
+import { retriedStep } from "../internal/stepRetry.ts"
 import { storageInBackground } from "../internal/storageInBackground.ts"
 import { ImportKey } from "../values/ImportKey.id.ts"
 import type { PlannedReady, PlannedUpdate } from "../values/PlannedRow.value.ts"
@@ -188,7 +189,7 @@ export const CreateItemsLive = CreateItems.toLayer(
       // its item's events to the organization's key of `ItemRows` and holds until that key has handled them.
       const writePiece = Effect.fn("CreateItems.writePiece")(function* (
         rows: ReadonlyArray<PlannedReady | PlannedUpdate>
-      ): Effect.fn.Return<ReadonlyArray<WriteOutcome>> {
+      ): Effect.fn.Return<ReadonlyArray<WriteOutcome>, Domain.ConsistencyTimeout> {
         const bySku = A.groupBy(
           A.map(rows, (row, place) => [place, row] as const),
           ([, row]) => skuKey(row.item)
@@ -205,18 +206,19 @@ export const CreateItemsLive = CreateItems.toLayer(
         yield* Effect.forEach(receiptsOf(sent), (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }), {
           concurrency: sendsAtOnce,
           discard: true
-        }).pipe(
-          stepDefect({ step: "CreateItems.writePiece", why: "ItemRows had not written the piece's rows in time" })
-        )
+        })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
       })
       const pieces = yield* Effect.forEach(
         A.chunksOf(writes, pieceSize),
+        // A piece whose rows `ItemRows` had not written in its patience is tried again on `stepSchedule`: its sends
+        // carry their command ids, so a second try sends nothing twice and waits again.
         (rows, index) =>
-          Activity.make({
+          retriedStep({
             name: `CreateItems.rows/${index}`,
             success: pieceResult,
-            execute: writePiece(rows)
+            execute: writePiece(rows),
+            why: "ItemRows had not written the piece's rows in time"
           }),
         { concurrency: 1 }
       )

@@ -1,0 +1,88 @@
+/**
+ * The retry schedule of a saga's step that found the platform not ready: the store not reached (`StorageUnavailable`)
+ * or `ItemRows` not caught up within a piece's patience (`ConsistencyTimeout`). Each try is its own journaled attempt
+ * (`Activity.retry` keys an attempt by the step's name and number), so a replay does not run a finished try again and a
+ * run that stops between tries goes on from the try it reached. A refusal is never retried: it stays the step's defect.
+ *
+ * @packageDocumentation
+ */
+
+import * as Effect from "effect/Effect"
+import * as Schedule from "effect/Schedule"
+import * as S from "effect/Schema"
+import * as Activity from "effect/workflow/Activity"
+import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
+
+import * as Domain from "@alchemy.run/domain"
+
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+
+import { stepDefect } from "./stepDefect.ts"
+
+/**
+ * What a saga's step may fail with and be tried again for: the store not reached, or a view not caught up in time.
+ *
+ * @category models
+ */
+export const NotReady = S.Union([StorageUnavailable, Domain.ConsistencyTimeout]).annotate({
+  description: "The store was not reached, or a view had not caught up in time: the step is tried again"
+})
+
+/**
+ * The failure a saga's step is tried again for.
+ *
+ * @category models
+ */
+export type NotReady = typeof NotReady.Type
+
+/**
+ * Four more tries, 10 s, 30 s, 90 s and 270 s after the one before.
+ *
+ * **Details**
+ *
+ * Each wait is a `DurableClock.sleep`. Below Effect's in-memory threshold (60 s, which the vendored engine does not
+ * change) a wait is an in-memory sleep inside an activity: an isolate that stops during it waits again in full when
+ * the run is replayed. Above it, the wait is the engine's clock (an alarm on the Durable Object engine), kept across a
+ * stop. So the first two waits are in memory and the last two are durable.
+ *
+ * @category constants
+ */
+export const stepSchedule: Schedule.Schedule<unknown, NotReady> = Schedule.max([
+  Schedule.exponential("10 seconds", 3),
+  Schedule.recurs(4)
+])
+
+/**
+ * A saga's step as an activity tried again on `schedule` while it fails `NotReady`, then the step's defect.
+ *
+ * **Details**
+ *
+ * `name` names the activity and its retry, so it must be unique in the saga's run (a piece's index in it, for
+ * example). A step whose tries are spent dies with `Invariant`, as `stepDefect` says it: the run fails where the step
+ * failed and the platform's redelivery is what is left.
+ *
+ * @category combinators
+ */
+export const retriedStep = <Success extends S.Constraint, R>(options: {
+  readonly name: string
+  readonly success: Success
+  readonly execute: Effect.Effect<Success["Type"], NotReady, R>
+  readonly why: string
+  readonly schedule?: Schedule.Schedule<unknown, NotReady> | undefined
+}): Effect.Effect<
+  Success["Type"],
+  never,
+  | Exclude<R, WorkflowEngine.WorkflowInstance | WorkflowEngine.WorkflowEngine>
+  | Success["DecodingServices"]
+  | WorkflowEngine.WorkflowEngine
+  | WorkflowEngine.WorkflowInstance
+> =>
+  Activity.make({
+    name: options.name,
+    success: options.success,
+    error: NotReady,
+    execute: options.execute
+  }).pipe(
+    Activity.retry({ name: options.name, schedule: options.schedule ?? stepSchedule }),
+    stepDefect({ step: options.name, why: options.why })
+  )

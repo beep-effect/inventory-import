@@ -514,6 +514,41 @@ it.effect(
   }, Effect.scoped)
 )
 
+it.effect(
+  "a piece whose rows ItemRows held past its minute of patience is tried again, and the import is marked written",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, Scope.Scope> {
+    const memory = InMemory.make({ manual: true })
+    const held = yield* heldItemRows()
+    yield* held.hold
+    const many = yield* manyConfirmed({ memory, rows: held.layer })
+    const owner = Actor.make({
+      organizationId: "org_prairie",
+      memberId: "ana",
+      name: "Ana",
+      role: "editor",
+      agent: O.none()
+    })
+    // Twenty rounds of five seconds: the first piece's wait gives up at its minute, and `stepSchedule` tries the piece
+    // again 10 s later. Before the retry schedule, that give-up failed the run and the import was never marked written.
+    const long = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("5 seconds")))
+    yield* Effect.repeat(long, { times: 20 })
+    const waiting = yield* many.imports.get(Import.ref(manyImport))
+    expect(waiting).toMatchObject({ confirmedAt: 1, writtenAt: 0 })
+    // `ItemRows` let through within the second try's minute: the organization's next item event hands it the batch.
+    yield* held.letThrough
+    const nudge = yield* nudgeOf({ organizationId: "org_prairie", item: many.first })
+    yield* many.items.send(nudge).pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
+    const round = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
+    yield* Effect.repeat(round, { times: 12 })
+    const written = yield* many.imports.get(Import.ref(manyImport))
+    expect(written).toMatchObject({ writtenAt: 1, created: 70 })
+    const status = yield* many.status
+    expect(status).toMatchObject({
+      result: { created: 70, updated: 0, already: 0, notImported: 0, skipped: [] }
+    })
+  }, Effect.scoped)
+)
+
 layer(Layer.merge(catalogMemory, SecureRandom.layerWebCrypto))("the memory confirm write", (it) => {
   it.effect(
     "pairs each supplied item id with the item from the corresponding ready row",
