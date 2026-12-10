@@ -34,10 +34,15 @@ const reasonOf = (row: RowOutcome): O.Option<string> => {
   const reason = O.filter(outcomeReasonOf(row), (said) => !Str.isEmpty(said))
   return RowOutcome.guards.NotImported(row)
     ? DecidedBy.match(row.decidedBy, {
-        Person: (person) =>
-          O.some(
-            `${englishOutcomeReason(row.reason)} (${O.match(person.name, { onNone: () => importWords.notRecorded, onSome: (name) => name })})`
-          ),
+        Person: (person) => {
+          const text = englishOutcomeReason(row.reason)
+          return O.some(
+            O.match(person.name, {
+              onNone: () => `${text} (${importWords.notRecorded})`,
+              onSome: (name) => `${text} (${name})`
+            })
+          )
+        },
         Nobody: () => reason
       })
     : reason
