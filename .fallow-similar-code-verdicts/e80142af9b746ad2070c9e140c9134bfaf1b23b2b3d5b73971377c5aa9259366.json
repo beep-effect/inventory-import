@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e80142af9b746ad2070c9e140c9134bfaf1b23b2b3d5b73971377c5aa9259366",
+  "review_key": "similar-code:review:v1:3a734ac1fda9c985392679dd1e4ec4bff367ee5d8d7df9ef7ea1fa5644ecad1a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Each modeling package keeps its own self-contained test/support/fcRuns.ts property helper so packages remain independently testable without a shared test-helper dependency."
+}

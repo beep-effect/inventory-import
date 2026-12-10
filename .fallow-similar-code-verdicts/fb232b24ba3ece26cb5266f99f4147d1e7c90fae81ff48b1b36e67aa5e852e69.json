@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fb232b24ba3ece26cb5266f99f4147d1e7c90fae81ff48b1b36e67aa5e852e69",
+  "review_key": "similar-code:review:v1:8d3542ddc975fcbc1d3900e1b0dd51d6c4e556dec3cafd3f6a6cb2b20328cad6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scpBrowseUrl parses git@host:path SCP syntax whereas schemeBrowseUrl parses scheme://authority/path URLs and strips credentials; each handles a distinct repository URL grammar."
+}
