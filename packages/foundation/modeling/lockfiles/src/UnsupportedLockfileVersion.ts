@@ -82,10 +82,15 @@ class UnsupportedLockfileVersionRecord extends S.Opaque<
 >()(
   S.TaggedStruct("UnsupportedLockfileVersion", {
     format: GatedFormat,
-    lockfileVersion: S.Union([S.String, S.Number]),
+    lockfileVersion: S.Union([S.String, S.declare(P.isNumber)]),
     minimumSupported: S.Finite,
     message: S.String
-  })
+  }).pipe(
+    $I.annotate("UnsupportedLockfileVersionRecord", {
+      description:
+        "Constructible structural cause for a rejected npm or pnpm lockfile version, including non-finite inputs."
+    })
+  )
 ) {}
 
 /**
