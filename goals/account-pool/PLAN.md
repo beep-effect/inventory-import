@@ -11,17 +11,17 @@ The [specification](SPEC.md) lists the acceptance checks.
 | # | Step | Status |
 | --- | --- | --- |
 | 1 | The fork: the `usageLimitFailover` setting, the selection function, the rule beside the recovery worker, the credit and ACP classification; merged and published | done [note](history/2026-12-09-build-night.md) |
-| 2 | beep-effect: the manifest schema and `accounts pool plan`, `token`, `enroll`, `status`; merged | doing [note](history/2026-12-09-build-night.md) |
+| 2 | beep-effect: the manifest schema and `accounts pool plan`, `token`, `enroll`, `status`; merged | done [note](history/2026-12-10-the-close.md) |
 | 3 | This repository: the skill, `docs/account-pool.md`, the packet | done [note](history/2026-12-09-build-night.md) |
 | 4 | DankStation: `grokc <account> agent stdio` as a Local ACP command instance answers in a thread | done |
 | 5 | Benjamin: four `accounts pool token <plan>` sign-ins | done [note](history/2026-12-09-build-night.md) |
 | 5a | Benjamin: the API credits claimed for both ChatGPT plans, an API key each into 1Password | done [note](history/2026-12-09-build-night.md) |
-| 5b | DankStation: Grok Build on the OpenAI API as a Local ACP command instance answers in a thread; the wrapper and the two instances join the manifest | doing [note](history/2026-12-09-build-night.md) |
+| 5b | DankStation: Grok Build on the OpenAI API as a Local ACP command instance answers in a thread; the wrapper and the two instances join the manifest | done [note](history/2026-12-10-the-close.md) |
 | 6 | DankStation enrolled; ten instances, the commands and the MCP servers read back | done [note](history/2026-12-09-build-night.md) |
 | 7 | DankStation: a forced `usage_limit` continues on the next account; an all-spent pool arms the wait | done [note](history/2026-12-09-build-night.md) |
 | 8 | The four other machines enrolled and on the new fork build | done [note](history/2026-12-09-build-night.md) |
 | 9 | Benjamin: two ChatGPT sign-ins on each machine in T3 Code | done [note](history/2026-12-09-build-night.md) |
-| 10 | The close | todo |
+| 10 | The close | done [note](history/2026-12-10-the-close.md) |
 
 ## Choices along the way
 
