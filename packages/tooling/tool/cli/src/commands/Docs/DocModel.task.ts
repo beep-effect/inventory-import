@@ -13,6 +13,7 @@
  */
 
 import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
@@ -312,7 +313,74 @@ const writeFingerprint = Effect.fn("Docs.writeFingerprint")(function* ({
   )
 })
 
-/** Write the workspace's input fingerprint alone, for a run that asks for nothing else. */
+/** Write the workspace's input fingerprint and prepare each package's inputs and model in one compiler pass. */
+const writePackageTargets = Effect.fnUntraced(function* ({
+  dir,
+  output,
+  encoded
+}: {
+  readonly dir: string
+  readonly output: string
+  readonly encoded: DocModel.Encoded
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const repo = yield* Repo
+  const targets = A.map(encoded.apis, ({ id, moduleName, apiFqn, apiName, localName, source, twins }) => ({
+    id,
+    moduleName,
+    apiFqn,
+    apiName,
+    localName,
+    source,
+    twins
+  }))
+  const targetJson = yield* S.encodeEffect(DocLinkTargets.pipe(S.toEncoded, S.fromJsonString))(targets).pipe(
+    Effect.mapError(RepoError.fromDocModelEncodeError(output))
+  )
+  yield* repo.write(repo.join(repo.root, dir, ".data/docs/targets.json"), targetJson)
+})
+
+const writeModelArtifact = Effect.fnUntraced(function* ({
+  path,
+  output,
+  model
+}: {
+  readonly path: string
+  readonly output: string
+  readonly model: DocModel
+}): Effect.fn.Return<DocModel.Encoded, RepoError, Repo> {
+  const repo = yield* Repo
+  const encoded = yield* DocModel.encodeEffect(model).pipe(Effect.mapError(RepoError.fromDocModelEncodeError(output)))
+  const json = yield* DocModel.FromJson.encodeEffect(model).pipe(
+    Effect.mapError(RepoError.fromDocModelEncodeError(output))
+  )
+  yield* repo.write(path, `${json}\n`)
+  return encoded
+})
+
+const prepareOnePackage = Effect.fnUntraced(function* ({
+  pkg,
+  inputHash,
+  extract
+}: {
+  readonly pkg: DocPackage
+  readonly inputHash: string
+  readonly extract: (generatedAt: O.Option<DateTime.Utc>) => Effect.Effect<DocModel, RepoError>
+}): Effect.fn.Return<void, RepoError, Repo | FileSystem.FileSystem> {
+  const repo = yield* Repo
+  const output = `${pkg.dir}/.data/docs/model.json`
+  const fingerprint = `${pkg.dir}/.data/docs/model.sha256`
+  const path = repo.join(repo.root, output)
+  const targetsPath = repo.join(repo.root, pkg.dir, ".data/docs/targets.json")
+  yield* writeFingerprint({ file: repo.join(repo.root, fingerprint), hash: inputHash })
+  const stored = yield* storedModel({ path, hash: inputHash })
+  const targetsReady = yield* repo.exists(targetsPath)
+  if (O.isSome(stored) && targetsReady) return
+  const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
+  const model = yield* extract(generatedAt)
+  const encoded = yield* writeModelArtifact({ path, output, model })
+  yield* writePackageTargets({ dir: pkg.dir, output, encoded })
+})
+
 const workspaceInputs = Effect.fnUntraced(function* ({
   options,
   all
@@ -327,9 +395,19 @@ const workspaceInputs = Effect.fnUntraced(function* ({
     })
   }
   const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
   const extractor = yield* DocExtractor
   const hash = yield* extractor.workspaceHash(all)
   yield* writeFingerprint({ file: repo.join(repo.root, workspaceFingerprint), hash })
+  yield* extractor.preparePackages({
+    packages: all,
+    workspaceHash: hash,
+    onPackage: (prepared) =>
+      prepareOnePackage(prepared).pipe(
+        Effect.provideService(Repo, repo),
+        Effect.provideService(FileSystem.FileSystem, fs)
+      )
+  })
   return [ModelFinding.cases.Inputs.make({ output: workspaceFingerprint })]
 })
 
@@ -365,6 +443,21 @@ const targetOf = Effect.fnUntraced(function* ({
   return { local, one, chosen, output }
 })
 
+const canUsePreparedPackageFingerprint = Effect.fnUntraced(function* ({
+  prepared,
+  inputsOnly,
+  fingerprint
+}: {
+  readonly prepared: boolean
+  readonly inputsOnly: boolean
+  readonly fingerprint: string
+}): Effect.fn.Return<boolean, RepoError, Repo> {
+  if (!prepared) return false
+  if (!inputsOnly) return true
+  const repo = yield* Repo
+  return yield* repo.exists(repo.join(repo.root, fingerprint))
+})
+
 /** The hash of the model's inputs: the prepared fingerprint, or one read from the packages now. */
 const inputHashOf = Effect.fnUntraced(function* ({
   options,
@@ -394,7 +487,9 @@ const inputHashOf = Effect.fnUntraced(function* ({
           RepoError.make({ path: file, message: "the prepared documentation fingerprint is not a SHA-256 digest" })
         )
       )
-  if (prepared && options.inputsOnly !== true) return yield* readFingerprint(fingerprint)
+  if (yield* canUsePreparedPackageFingerprint({ prepared, inputsOnly: options.inputsOnly === true, fingerprint })) {
+    return yield* readFingerprint(fingerprint)
+  }
   const workspaceHash = yield* prepared ? readFingerprint(workspaceFingerprint) : extractor.workspaceHash(all)
   return yield* extractor.inputHash({ packages: target.chosen, workspaceHash })
 })
@@ -424,21 +519,24 @@ const writeTargets = Effect.fnUntraced(function* ({
   readonly encoded: DocModel.Encoded
 }): Effect.fn.Return<void, RepoError, Repo> {
   if (!target.local || O.isNone(target.one)) return
-  const repo = yield* Repo
-  const targets = A.map(encoded.apis, ({ id, moduleName, apiFqn, apiName, localName, source, twins }) => ({
-    id,
-    moduleName,
-    apiFqn,
-    apiName,
-    localName,
-    source,
-    twins
-  }))
-  const targetJson = yield* S.encodeEffect(DocLinkTargets.pipe(S.toEncoded, S.fromJsonString))(targets).pipe(
-    Effect.mapError(RepoError.fromDocModelEncodeError(target.output))
-  )
-  yield* repo.write(repo.join(repo.root, target.one.value.dir, ".data/docs/targets.json"), targetJson)
+  yield* writePackageTargets({ dir: target.one.value.dir, output: target.output, encoded })
 })
+
+const hasLocalTargets = (target: ModelTarget): Effect.Effect<boolean, RepoError, Repo> =>
+  target.local
+    ? O.match(target.one, {
+        onNone: () => Effect.succeed(true),
+        onSome: (pkg) =>
+          Effect.flatMap(Repo, (repo) => repo.exists(repo.join(repo.root, pkg.dir, ".data/docs/targets.json")))
+      })
+    : Effect.succeed(true)
+
+const isCurrentModel = (input: {
+  readonly stored: O.Option<Stored>
+  readonly targetsReady: boolean
+  readonly options: ModelOptions
+}): boolean =>
+  O.isSome(input.stored) && input.targetsReady && (!input.options.force || input.options.usePreparedInputs === true)
 
 /** The links a model's records and modules write, see-tags and signatures included. */
 const linkCount = (encoded: DocModel.Encoded): number =>
@@ -476,15 +574,12 @@ export const docsModel = Effect.fn("Docs.model")(function* (
   }
   const path = repo.join(repo.root, output)
   const stored = yield* storedModel({ path, hash })
-  if (O.isSome(stored) && !options.force) return [ModelFinding.cases.Current.make({ output })]
+  const targetsReady = yield* hasLocalTargets(target)
+  if (isCurrentModel({ stored, targetsReady, options })) return [ModelFinding.cases.Current.make({ output })]
   // A model of unchanged inputs written again keeps the time it was first taken, so its bytes are the same.
   const generatedAt = O.flatMap(stored, ({ generatedAt }) => O.fromUndefinedOr(generatedAt))
   const model = yield* extractor.model({ packages: chosen, generatedAt, inputHash: hash })
-  const encoded = yield* DocModel.encodeEffect(model).pipe(Effect.mapError(RepoError.fromDocModelEncodeError(output)))
-  const json = yield* DocModel.FromJson.encodeEffect(model).pipe(
-    Effect.mapError(RepoError.fromDocModelEncodeError(output))
-  )
-  yield* repo.write(path, `${json}\n`)
+  const encoded = yield* writeModelArtifact({ path, output, model })
   yield* writeTargets({ target, encoded })
   const unresolved = yield* unresolvedFindings(encoded)
   const millis = yield* elapsed
