@@ -10,14 +10,19 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
 
+import type { OneValueOperator, SeveralValueOperator } from "@beep/table-schema/Condition"
+import { Condition as ConditionSchema } from "@beep/table-schema/Condition"
+import * as FilterModel from "@beep/table-schema/Filter"
+import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import type { AddressEntry } from "@beep/table-schema/TableAddress"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+import { ColumnView, TableView } from "@beep/table-schema/TableView"
+
 import { itemsLayout, itemsTable } from "../../DataTable.data.tsx"
-import * as Filter from "../../core/Filter/index.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../../core/Ordering/Ordering.model.ts"
-import type { OneValueOperator, SeveralValueOperator } from "../../table/Condition.ts"
-import { Condition as ConditionSchema } from "../../table/Condition.ts"
 import { columnFormats } from "../../table/FormatChoice.rules.ts"
-import { FormatChoiceId } from "../../table/FormatChoice.ts"
 import { groupableColumns } from "../../table/Group.rules.ts"
 import { toFilter } from "../../table/QueryEdit.rules.ts"
 import {
@@ -29,8 +34,6 @@ import {
   writeQuery,
   writeView
 } from "../../table/TableAddress.rules.ts"
-import type { AddressEntry } from "../../table/TableAddress.ts"
-import { TableQuery } from "../../table/TableQuery.ts"
 import {
   chooseTotal,
   groupByPin,
@@ -41,7 +44,6 @@ import {
   switchTypeIcons,
   toggleGroup
 } from "../../table/TableView.rules.ts"
-import { ColumnView, TableView } from "../../table/TableView.ts"
 import { calculationsOf } from "../../table/TotalChoice.rules.ts"
 import { passed } from "./Checks.fixture.ts"
 
@@ -51,14 +53,17 @@ const beside = { prefix: "audit", columns }
 const name = PropertyApiName.make
 
 const one: {
-  (operator: OneValueOperator, value: string | number | boolean): (property: string) => Filter.ObjectFilter
-  (property: string, operator: OneValueOperator, value: string | number | boolean): Filter.ObjectFilter
+  (operator: OneValueOperator, value: string | number | boolean): (property: string) => FilterModel.ObjectFilter
+  (property: string, operator: OneValueOperator, value: string | number | boolean): FilterModel.ObjectFilter
 } = dual(3, (property: string, operator: OneValueOperator, value: string | number | boolean) =>
   toFilter(ConditionSchema.cases.One.make({ property: name(property), operator, value }))
 )
 const several: {
-  (operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>): (property: string) => Filter.ObjectFilter
-  (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>): Filter.ObjectFilter
+  (
+    operator: SeveralValueOperator,
+    values: A.NonEmptyReadonlyArray<string>
+  ): (property: string) => FilterModel.ObjectFilter
+  (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>): FilterModel.ObjectFilter
 } = dual(3, (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>) =>
   toFilter(ConditionSchema.cases.Several.make({ property: name(property), operator, values }))
 )
@@ -72,7 +77,7 @@ const noneOfUom = several("uom", "IsNoneOf", ["BX", "EA"])
 const isName = one("name", "Is", 'Crate, large "x"')
 
 // Conditions the filter menu writes on today's Items columns, one of each shape and kind of value.
-const pool: A.NonEmptyReadonlyArray<Filter.ObjectFilter> = [
+const pool: A.NonEmptyReadonlyArray<FilterModel.ObjectFilter> = [
   anyCategory,
   containsName,
   one("name", "DoesNotContain", "tape"),
@@ -97,7 +102,7 @@ const query = ({
   or,
   ...parts
 }: {
-  readonly chips?: ReadonlyArray<Filter.ObjectFilter>
+  readonly chips?: ReadonlyArray<FilterModel.ObjectFilter>
   readonly or?: boolean
   readonly orderBy?: ReadonlyArray<PropertyOrdering>
   readonly search?: string
@@ -106,7 +111,7 @@ const query = ({
     ...parts,
     where: O.fromUndefinedOr(chips).pipe(
       O.filter(A.isReadonlyArrayNonEmpty),
-      O.map((filters) => (or === true ? Filter.some(filters) : Filter.every(filters)))
+      O.map((filters) => (or === true ? FilterBehavior.some(filters) : FilterBehavior.every(filters)))
     )
   })
 
@@ -158,7 +163,10 @@ describe("a table's query in the address", () => {
 
   it("writes a tree the keys cannot say back exactly whole, in where", () => {
     // A quick facet's "supplies or not set" is no condition of the menu's.
-    const facet = Filter.some([Filter.oneOf("category", ["Supplies"]), Filter.isNull("category")])
+    const facet = FilterBehavior.some([
+      FilterBehavior.oneOf("category", ["Supplies"]),
+      FilterBehavior.isNull("category")
+    ])
     const written = writeQuery(query({ chips: [facet] }), page)
     expect(A.map(written, ([key]) => key)).toEqual(["where"])
     expect(sameQuery(readQuery(written, page).value, query({ chips: [facet] }))).toBe(true)

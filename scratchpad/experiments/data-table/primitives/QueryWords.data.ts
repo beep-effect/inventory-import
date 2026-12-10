@@ -8,8 +8,9 @@
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import type { OperandFamily, PropertyOperator } from "../core/Filter/Filter.policy.ts"
-import type { ConditionKind, ConditionOperator, Join } from "../table/Condition.ts"
+import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
+import type { OperandFamily, PropertyOperator } from "@beep/table-schema/FilterPolicy"
+
 import type { operatorOrder } from "../table/QueryEdit.rules.ts"
 import { cellWords } from "./CellWords.data.ts"
 

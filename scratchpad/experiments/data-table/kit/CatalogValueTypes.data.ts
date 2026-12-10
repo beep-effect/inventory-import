@@ -12,13 +12,14 @@ import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { Day } from "@beep/table-schema/Value"
+
 import { Dimensions } from "@inventory/catalog-contract/Item/values/Dimensions.value"
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 
-import { Day } from "../core/Value/Value.model.ts"
 import { catalogUnreadWords } from "../primitives/EditWords.data.ts"
 import { ValueType, ValueTypes } from "../table/ValueType.ts"
 

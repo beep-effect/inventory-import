@@ -23,10 +23,11 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 
+import type { RecordKey, Revision } from "@beep/table-schema/Edit"
+import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
+
 import { SaveAnswer } from "../primitives/CellEdit.state.ts"
 import { conflictWords, logWords, refusedWords } from "../primitives/EditWords.data.ts"
-import type { RecordKey, Revision } from "./Edit.ts"
-import { CellEdit, EditLog, EditValue, LogNote, SavedEdit, SentEdit, UndoRefused } from "./Edit.ts"
 
 /**
  * The log after an answer, and what its line says of it.

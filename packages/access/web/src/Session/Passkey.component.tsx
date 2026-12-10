@@ -48,41 +48,45 @@ function RegisteredPasskeys({ settings }: { readonly settings: MemberSettings })
   const keys = useAtomValue(settings.list)
   const refresh = useAtomRefresh(settings.list)
   const [result, remove] = useAtom(settings.remove)
-  if (AsyncResult.isFailure(keys))
-    return (
+  return AsyncResult.match(keys, {
+    onInitial: () => <p role="status">Loading passkeys…</p>,
+    onFailure: () => (
       <p role="alert">
         Could not load your passkeys.{" "}
         <Button variant="outline" onClick={refresh}>
           Try again
         </Button>
       </p>
+    ),
+    onSuccess: (success) => (
+      <>
+        {A.isReadonlyArrayEmpty(success.value) ? (
+          <p>No passkeys registered.</p>
+        ) : (
+          <ul>
+            {A.map(success.value, (key) => (
+              <li key={key.id} className="flex items-center justify-between gap-2">
+                <span>{O.isSome(key.name) ? key.name.value : "Passkey"}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={result.waiting}
+                  onClick={() => remove(key.id)}
+                  aria-label={O.match(key.name, {
+                    onNone: () => "Remove passkey",
+                    onSome: (name) => `Remove ${name}`
+                  })}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {AsyncResult.isFailure(result) ? <p role="alert">Could not remove that passkey. Try again.</p> : null}
+      </>
     )
-  if (!AsyncResult.isSuccess(keys)) return <p role="status">Loading passkeys…</p>
-  return (
-    <>
-      {A.isReadonlyArrayEmpty(keys.value) ? (
-        <p>No passkeys registered.</p>
-      ) : (
-        <ul>
-          {A.map(keys.value, (key) => (
-            <li key={key.id} className="flex items-center justify-between gap-2">
-              <span>{O.isSome(key.name) ? key.name.value : "Passkey"}</span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={result.waiting}
-                onClick={() => remove(key.id)}
-                aria-label={O.match(key.name, { onNone: () => "Remove passkey", onSome: (name) => `Remove ${name}` })}
-              >
-                Remove
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {AsyncResult.isFailure(result) ? <p role="alert">Could not remove that passkey. Try again.</p> : null}
-    </>
-  )
+  })
 }
 
 function AddPasskey({ settings }: { readonly settings: MemberSettings }) {

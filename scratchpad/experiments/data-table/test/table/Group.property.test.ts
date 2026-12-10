@@ -13,14 +13,15 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { GroupedValue } from "@beep/table-schema/Group"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { GroupNode } from "@beep/table-schema/Totals"
+
 import { Uom } from "@inventory/catalog-contract/Item/values/Uom.value"
 
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { $I } from "../../internal/identity.ts"
 import type { LevelReader } from "../../table/Group.rules.ts"
 import { groupTree } from "../../table/Group.rules.ts"
-import { GroupedValue } from "../../table/Group.ts"
-import type { GroupNode } from "../../table/Totals.ts"
 
 interface Row {
   readonly id: string

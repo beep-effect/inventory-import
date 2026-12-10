@@ -3,8 +3,9 @@ import * as A from "effect/Array"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { TableQuery } from "@beep/table-schema/TableQuery"
+
 import { searchedOf } from "../../primitives/Search.runtime.ts"
-import { TableQuery } from "../../table/TableQuery.ts"
 
 describe("the search box's link to the query", () => {
   it("tells a function and an observer's next (on the observer) of each new search, cut at 200 characters", () => {

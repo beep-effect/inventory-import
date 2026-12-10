@@ -10,7 +10,8 @@ import * as Num from "effect/Number"
 
 import type * as React from "react"
 
-import type { ColumnPin } from "../table/TableView.ts"
+import type { ColumnPin } from "@beep/table-schema/TableView"
+
 import type { FrameColumn } from "./DataTable.component.tsx"
 
 // How wide the held columns are at each edge.

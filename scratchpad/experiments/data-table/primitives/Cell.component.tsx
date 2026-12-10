@@ -13,14 +13,15 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
+import type { Day } from "@beep/table-schema/Value"
+import type { FormatRefusedReason } from "@beep/table-schema/ValueFormatBehavior"
+
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Code } from "@inventory/ui/Code.component"
 import { when } from "@inventory/ui/Dates.rules"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import { Badge } from "@inventory/ui/components/badge"
 
-import type { Day } from "../core/Value/Value.model.ts"
-import type { FormatRefusedReason } from "../core/ValueFormat/ValueFormat.behavior.ts"
 import type { CellProps } from "../table/Kit.ts"
 import { defaultLabel } from "../table/Label.rules.ts"
 import { isBlank } from "../table/Order.rules.ts"
