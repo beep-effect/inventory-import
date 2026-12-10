@@ -1,6 +1,6 @@
 /**
- * Where the orchestrator role's record is read and written: the ref `refs/beep/orchestrator` on `origin`, one commit a
- * write, each the child of the tip it read (goals/orchestrate, step 1).
+ * Where the orchestrator role's record is read and written: the ref `roleRef` on `origin`, one commit a
+ * write, each the child of the tip it read.
  *
  * **Details**
  *
@@ -44,7 +44,7 @@ export type RoleWrite = {
 /**
  * The store's contract.
  *
- * @category models
+ * @category services
  */
 export interface RoleStoreShape {
   /** The ref's tip on `origin` and the record it holds; both absent before the first claim. */
@@ -116,7 +116,9 @@ export class RoleStore extends Context.Service<RoleStore, RoleStoreShape>()($I.i
     const repo = yield* Repo
     return RoleStore.of({
       read: readTip().pipe(Effect.provideService(Repo, repo)),
-      write: (input) => writeTip(input).pipe(Effect.provideService(Repo, repo))
+      write: Effect.fn("RoleStore.writeFromLayer")((input: RoleWrite) =>
+        writeTip(input).pipe(Effect.provideService(Repo, repo))
+      )
     })
   }).pipe(Layer.effect(RoleStore))
 }

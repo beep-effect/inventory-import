@@ -1,6 +1,6 @@
 /**
  * `orchestrator who`, `claim`, `renew` and `release`: the one record of who holds the orchestrator role, on the ref
- * `refs/beep/orchestrator` of `origin` (goals/orchestrate, step 1).
+ * `roleRef` of `origin`.
  *
  * @packageDocumentation
  */

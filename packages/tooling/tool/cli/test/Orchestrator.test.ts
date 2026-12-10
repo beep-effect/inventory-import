@@ -1,5 +1,5 @@
 /**
- * The orchestrator role's rules (goals/orchestrate, steps 1 and 2): a claim wins only on an empty, released or lapsed
+ * The orchestrator role's rules: a claim wins only on an empty, released or lapsed
  * record; the holder renews and releases, nobody else does; a lease lapses twice the sweep's interval after its last
  * renewal.
  *
@@ -8,8 +8,10 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -17,8 +19,9 @@ import * as Str from "effect/String"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
+import { StaleTip } from "../src/commands/Orchestrator/Role.errors.ts"
 import { claim, isLapsed, lapsesAt, release, renew, whoHolds } from "../src/commands/Orchestrator/Role.rules.ts"
-import { Holder, RoleFinding, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
+import { RoleFinding, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
 import { inTree } from "./support/tree.ts"
@@ -27,8 +30,8 @@ const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
 
 const start = at("2026-12-10T06:00:00Z")
 
-const holder = ({ threadId, machine }: { readonly threadId: string; readonly machine: string }): Holder =>
-  Holder.make({
+const holder = ({ threadId, machine }: { readonly threadId: string; readonly machine: string }): RoleHolder =>
+  RoleHolder.make({
     session: SessionFacts.make({
       threadId: O.some(threadId),
       sessionId: O.none(),
@@ -44,7 +47,7 @@ const holder = ({ threadId, machine }: { readonly threadId: string; readonly mac
 const first = holder({ threadId: "thread-a", machine: "DankStation" })
 const second = holder({ threadId: "thread-b", machine: "tbk-worker" })
 
-const nobody = Holder.make({
+const nobody = RoleHolder.make({
   session: SessionFacts.make({
     threadId: O.none(),
     sessionId: O.none(),
@@ -60,9 +63,11 @@ const nobody = Holder.make({
 /** A claim that must win, its record. */
 const won = (outcome: Result.Result<RoleRecord, RoleFinding>): RoleRecord => Result.getOrThrow(outcome)
 
-/** A write that must be refused, its tag; "Claimed" when it was not. */
-const refused = (outcome: Result.Result<RoleRecord, RoleFinding>): RoleFinding["_tag"] =>
-  Result.isFailure(outcome) ? outcome.failure._tag : "Claimed"
+/** Whether a write was refused with the finding the guard names. */
+const refusedAs = (
+  outcome: Result.Result<RoleRecord, RoleFinding>,
+  guard: (finding: RoleFinding) => boolean
+): boolean => Result.isFailure(outcome) && guard(outcome.failure)
 
 describe("orchestrator role", () => {
   it("a first claim takes generation 1 and its lease lapses after two sweeps", () => {
@@ -70,26 +75,28 @@ describe("orchestrator role", () => {
     expect(record.generation).toBe(1)
     expect(record.taken).toBe("Claimed")
     expect(DateTime.formatIso(lapsesAt(record))).toBe("2026-12-10T07:00:00.000Z")
-    expect(whoHolds(O.some(record), start)._tag).toBe("Held")
+    expect(RoleFinding.guards.Held(whoHolds(O.some(record), start))).toBe(true)
   })
 
   it("a second session is refused while the lease runs, naming the holder", () => {
     const record = won(claim({ current: O.none(), me: first, now: start }))
     const outcome = claim({ current: O.some(record), me: second, now: at("2026-12-10T06:59:59Z") })
-    expect(refused(outcome)).toBe("HeldByAnother")
+    expect(refusedAs(outcome, RoleFinding.guards.HeldByAnother)).toBe(true)
   })
 
   it("a lapsed lease is claimed as the next generation, and the old holder is fenced", () => {
     const record = won(claim({ current: O.none(), me: first, now: start }))
     const later = at("2026-12-10T07:00:00Z")
     expect(isLapsed(record, later)).toBe(true)
-    expect(whoHolds(O.some(record), later)._tag).toBe("Lapsed")
+    expect(RoleFinding.guards.Lapsed(whoHolds(O.some(record), later))).toBe(true)
     const taken = won(claim({ current: O.some(record), me: second, now: later }))
     expect(taken.generation).toBe(2)
     expect(taken.taken).toBe("LeaseLapsed")
     expect(O.map(taken.predecessor, (was) => was.machine)).toStrictEqual(O.some("DankStation"))
-    expect(refused(renew({ current: O.some(taken), me: first, now: later }))).toBe("NotHolder")
-    expect(refused(release({ current: O.some(taken), me: first, now: later }))).toBe("NotHolder")
+    expect(refusedAs(renew({ current: O.some(taken), me: first, now: later }), RoleFinding.guards.NotHolder)).toBe(true)
+    expect(refusedAs(release({ current: O.some(taken), me: first, now: later }), RoleFinding.guards.NotHolder)).toBe(
+      true
+    )
   })
 
   it("the holder renews its generation, and a renewal moves the lapse", () => {
@@ -102,18 +109,18 @@ describe("orchestrator role", () => {
   it("a release frees the role at once for the next generation", () => {
     const record = won(claim({ current: O.none(), me: first, now: start }))
     const released = won(release({ current: O.some(record), me: first, now: start }))
-    expect(whoHolds(O.some(released), start)._tag).toBe("Released")
+    expect(RoleFinding.guards.Released(whoHolds(O.some(released), start))).toBe(true)
     const next = won(claim({ current: O.some(released), me: second, now: start }))
     expect(next.generation).toBe(2)
     expect(next.taken).toBe("Claimed")
   })
 
   it("a session without an id cannot claim", () => {
-    expect(refused(claim({ current: O.none(), me: nobody, now: start }))).toBe("Unidentified")
+    expect(refusedAs(claim({ current: O.none(), me: nobody, now: start }), RoleFinding.guards.Unidentified)).toBe(true)
   })
 
   it("renewing an empty record is refused", () => {
-    expect(refused(renew({ current: O.none(), me: first, now: start }))).toBe("Empty")
+    expect(refusedAs(renew({ current: O.none(), me: first, now: start }), RoleFinding.guards.Empty)).toBe(true)
   })
 
   it.effect(
@@ -148,7 +155,8 @@ describe("orchestrator role store", () => {
         yield* git("config", "user.email", "test@example.test")
         yield* git("init", "-q", "--bare", ".git/origin.git")
         yield* git("remote", "add", "origin", ".git/origin.git")
-        const store = yield* RoleStore
+        const built = yield* Layer.build(RoleStore.layer)
+        const store = Context.get(built, RoleStore)
         const empty = yield* store.read
         assertNone(empty.record)
         const mine = won(claim({ current: empty.record, me: first, now: start }))
@@ -157,7 +165,7 @@ describe("orchestrator role store", () => {
         const beaten = yield* Effect.flip(
           store.write({ expected: empty, record: theirs, message: "orchestrator claim: generation 1" })
         )
-        expect(beaten._tag).toBe("StaleTip")
+        expect(S.is(StaleTip)(beaten)).toBe(true)
         const read: RoleTip = yield* store.read
         expect(O.map(read.record, (record) => record.holder.machine)).toStrictEqual(O.some("DankStation"))
         const renewed = won(renew({ current: read.record, me: first, now: at("2026-12-10T06:30:00Z") }))
@@ -166,7 +174,7 @@ describe("orchestrator role store", () => {
         expect(O.map(again.record, (record) => DateTime.formatIso(record.renewedAt))).toStrictEqual(
           O.some("2026-12-10T06:30:00.000Z")
         )
-      }).pipe(Effect.provide(RoleStore.layer))
+      })
     )
   )
 })

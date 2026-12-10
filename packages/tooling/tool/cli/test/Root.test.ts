@@ -40,6 +40,7 @@ import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import type { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
@@ -83,7 +84,9 @@ const services = Layer.mergeAll(
   LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
   // What a turbo run's cache plan reads, and the cache Worker `cache` asks: none is asked for help.
   TurboCache.layer,
-  CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer))
+  CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+  // The orchestrator role's record, read and written with git.
+  RoleStore.layer
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -117,6 +120,7 @@ const mounted = [
   "map",
   "mutants",
   "ontology",
+  "orchestrator",
   "patches",
   "pr",
   "purge",
@@ -183,6 +187,7 @@ layer(services)("beep, the root command", (it) => {
       | Path.Path
       | RefusingProxy
       | Repo
+      | RoleStore
       | Scope.Scope
       | SessionSources
       | Stdio.Stdio
@@ -225,6 +230,7 @@ layer(services)("beep, the root command", (it) => {
       | Path.Path
       | RefusingProxy
       | Repo
+      | RoleStore
       | Scope.Scope
       | SessionSources
       | Stdio.Stdio

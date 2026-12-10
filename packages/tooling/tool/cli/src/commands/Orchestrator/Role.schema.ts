@@ -1,6 +1,6 @@
 /**
- * The record of who holds the orchestrator role (goals/orchestrate, step 1): one `orchestrator.json` on the ref
- * `refs/beep/orchestrator` of `origin`, which every machine and provider reads with git. A claim is a commit on the
+ * The record of who holds the orchestrator role: one `orchestrator.json` on the ref
+ * `roleRef` of `origin`, which every machine and provider reads with git. A claim is a commit on the
  * ref's tip, pushed without force, so two claims at once cannot both win.
  *
  * **Details**
@@ -35,14 +35,14 @@ export const roleRef = "refs/beep/orchestrator"
 export const roleFile = "orchestrator.json"
 
 /**
- * The sweep's interval in minutes when a record does not say otherwise: 30 (goals/orchestrate, decisions).
+ * The sweep's interval in minutes when a record does not say otherwise: 30.
  *
  * @category constants
  */
 export const defaultSweepMinutes = 30
 
 /**
- * A machine's name, as `uname -n` prints it
+ * A machine's name, as uname -n prints it
  *
  * @category models
  */
@@ -62,7 +62,11 @@ export declare namespace MachineName {
 }
 
 /**
- * Which holding of the role a record is: 1 for the first claim, one more at each claim after
+ * Which holding of the role a record is, counted from 1
+ *
+ * **Details**
+ *
+ * 1 for the first claim, one more at each claim after.
  *
  * @category models
  */
@@ -87,7 +91,7 @@ export declare namespace Generation {
  * **Details**
  *
  * `Claimed` from an empty or released record, `LeaseLapsed` from a holder that stopped renewing, `HandedOver` from the
- * holder's own handover (step 2).
+ * holder's own handover.
  *
  * @category models
  */
@@ -111,16 +115,16 @@ export declare namespace Taken {
  *
  * @category models
  */
-export class Holder extends S.Opaque<Holder, { readonly brand: unique symbol }>()(
+export class RoleHolder extends S.Opaque<RoleHolder, { readonly brand: unique symbol }>()(
   S.Struct({
     session: SessionFacts.pipe(S.annotateKey({ description: "The session, as its provenance footer names it" })),
     machine: MachineName.pipe(S.annotateKey({ description: "The machine the session runs on" }))
-  }).pipe($I.annotate("Holder", { description: "The session that holds the role, and the machine it runs on" }))
+  }).pipe($I.annotate("RoleHolder", { description: "The session that holds the role, and the machine it runs on" }))
 ) {}
 
-export declare namespace Holder {
+export declare namespace RoleHolder {
   /**
-   * The encoded form accepted by the `Holder` schema.
+   * The encoded form accepted by the `RoleHolder` schema.
    *
    * @category models
    */
@@ -135,8 +139,8 @@ export declare namespace Holder {
  *
  * **Details**
  *
- * The lease lapses twice the sweep's interval after `renewedAt` (goals/orchestrate, decision "a lease lapses after
- * two missed sweeps"). A released record keeps its last holder and generation so the next claim counts on from it.
+ * The lease lapses twice the sweep's interval after `renewedAt`, so a holder that misses two sweeps loses the role.
+ * A released record keeps its last holder and generation so the next claim counts on from it.
  *
  * @category models
  */
@@ -144,7 +148,7 @@ export class RoleRecord extends S.Opaque<RoleRecord, { readonly brand: unique sy
   S.Struct({
     version: S.Literal(1).pipe(S.annotateKey({ description: "The record's format" })),
     generation: Generation.pipe(S.annotateKey({ description: "Which holding of the role this is" })),
-    holder: Holder.pipe(S.annotateKey({ description: "Who holds the role, or held it last when released" })),
+    holder: RoleHolder,
     taken: Taken.pipe(S.annotateKey({ description: "How the holder came to hold it" })),
     takenAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the holder took it" })),
     renewedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When the holder last renewed the lease" })),
@@ -152,10 +156,7 @@ export class RoleRecord extends S.Opaque<RoleRecord, { readonly brand: unique sy
     sweepMinutes: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
       S.annotateKey({ description: "The sweep's interval in minutes; the lease lapses after two of them" })
     ),
-    predecessor: Holder.pipe(
-      S.annotateKey({ description: "Who held the role before this generation" }),
-      S.OptionFromOptionalKey
-    )
+    predecessor: S.OptionFromOptionalKey(RoleHolder)
   }).pipe($I.annotate("RoleRecord", { description: "The record of who holds the orchestrator role" }))
 ) {
   static readonly FromJson = S.fromJsonString(RoleRecord).pipe(
@@ -175,21 +176,22 @@ export declare namespace RoleRecord {
   export interface Encoded {
     readonly version: 1
     readonly generation: number
-    readonly holder: Holder.Encoded
+    readonly holder: RoleHolder.Encoded
     readonly taken: Taken.Encoded
     readonly takenAt: string
     readonly renewedAt: string
     readonly released: boolean
     readonly sweepMinutes: number
-    readonly predecessor?: Holder.Encoded
+    readonly predecessor?: RoleHolder.Encoded
   }
 }
 
 /**
- * The ref's tip as read: the commit it points at and the record that commit holds, both absent before the first claim
+ * The ref's tip as read, and the record it holds
  *
  * **Details**
  *
+ * The commit the ref points at and the record that commit holds are both absent before the first claim.
  * A write names the tip it read; the push is refused when the ref has moved since, which is what keeps two claims from
  * both winning.
  *
@@ -201,7 +203,7 @@ export class RoleTip extends S.Opaque<RoleTip, { readonly brand: unique symbol }
       S.annotateKey({ description: "The commit the ref points at" }),
       S.OptionFromOptionalKey
     ),
-    record: RoleRecord.pipe(S.annotateKey({ description: "The record that commit holds" }), S.OptionFromOptionalKey)
+    record: S.OptionFromOptionalKey(RoleRecord)
   }).pipe($I.annotate("RoleTip", { description: "The ref's tip as read, and the record it holds" }))
 ) {}
 
@@ -218,25 +220,24 @@ export declare namespace RoleTip {
 }
 
 const generationKey = Generation.pipe(S.annotateKey({ description: "The generation of the record" }))
-const holderKey = Holder.pipe(S.annotateKey({ description: "The session that holds the role" }))
 const atKey = S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "The instant" }))
 const saidKey = S.String.pipe(S.annotateKey({ description: "What git or the record said, on one line" }))
 
 /**
- * What an orchestrator command found or did, one line each
+ * What an orchestrator command found or did
  *
  * @category models
  */
 export const RoleFinding = S.TaggedUnion({
   Empty: {},
-  Held: { generation: generationKey, holder: holderKey, lapsesAt: atKey },
-  Lapsed: { generation: generationKey, holder: holderKey, lapsedAt: atKey },
-  Released: { generation: generationKey, holder: holderKey },
-  Claimed: { generation: generationKey, holder: holderKey, lapsesAt: atKey },
+  Held: { generation: generationKey, holder: RoleHolder, lapsesAt: atKey },
+  Lapsed: { generation: generationKey, holder: RoleHolder, lapsedAt: atKey },
+  Released: { generation: generationKey, holder: RoleHolder },
+  Claimed: { generation: generationKey, holder: RoleHolder, lapsesAt: atKey },
   Renewed: { generation: generationKey, lapsesAt: atKey },
   LetGo: { generation: generationKey },
-  HeldByAnother: { generation: generationKey, holder: holderKey, lapsesAt: atKey },
-  NotHolder: { generation: generationKey, holder: holderKey },
+  HeldByAnother: { generation: generationKey, holder: RoleHolder, lapsesAt: atKey },
+  NotHolder: { generation: generationKey, holder: RoleHolder },
   Unidentified: {},
   StaleTip: {},
   StoreFailed: { said: saidKey }
@@ -252,18 +253,23 @@ export declare namespace RoleFinding {
    */
   export type Encoded =
     | { readonly _tag: "Empty" }
-    | { readonly _tag: "Held"; readonly generation: number; readonly holder: Holder.Encoded; readonly lapsesAt: string }
+    | {
+        readonly _tag: "Held"
+        readonly generation: number
+        readonly holder: RoleHolder.Encoded
+        readonly lapsesAt: string
+      }
     | {
         readonly _tag: "Lapsed"
         readonly generation: number
-        readonly holder: Holder.Encoded
+        readonly holder: RoleHolder.Encoded
         readonly lapsedAt: string
       }
-    | { readonly _tag: "Released"; readonly generation: number; readonly holder: Holder.Encoded }
+    | { readonly _tag: "Released"; readonly generation: number; readonly holder: RoleHolder.Encoded }
     | {
         readonly _tag: "Claimed"
         readonly generation: number
-        readonly holder: Holder.Encoded
+        readonly holder: RoleHolder.Encoded
         readonly lapsesAt: string
       }
     | { readonly _tag: "Renewed"; readonly generation: number; readonly lapsesAt: string }
@@ -271,10 +277,10 @@ export declare namespace RoleFinding {
     | {
         readonly _tag: "HeldByAnother"
         readonly generation: number
-        readonly holder: Holder.Encoded
+        readonly holder: RoleHolder.Encoded
         readonly lapsesAt: string
       }
-    | { readonly _tag: "NotHolder"; readonly generation: number; readonly holder: Holder.Encoded }
+    | { readonly _tag: "NotHolder"; readonly generation: number; readonly holder: RoleHolder.Encoded }
     | { readonly _tag: "Unidentified" }
     | { readonly _tag: "StaleTip" }
     | { readonly _tag: "StoreFailed"; readonly said: string }

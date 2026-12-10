@@ -1,6 +1,6 @@
 /**
  * `orchestrator who`, `claim`, `renew` and `release`: read the role's record on `origin`, decide by the rules, and
- * write one commit on the ref's tip (goals/orchestrate, step 1).
+ * write one commit on the ref's tip.
  *
  * **Details**
  *
@@ -22,8 +22,10 @@ import * as Str from "effect/String"
 import { Repo } from "../../Repo.service.ts"
 import { detectSession } from "../Pr/Session.task.ts"
 import type { SessionSources } from "../Pr/SessionSources.service.ts"
-import { lapsesAt, release, renew, claim, whoHolds } from "./Role.rules.ts"
-import { Holder, MachineName, RoleFinding, type RoleRecord } from "./Role.schema.ts"
+import { StaleTip } from "./Role.errors.ts"
+import { claim, lapsesAt, release, renew, whoHolds } from "./Role.rules.ts"
+import type { RoleRecord } from "./Role.schema.ts"
+import { MachineName, RoleFinding, RoleHolder } from "./Role.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
 
 /** The machine this runs on, as `uname -n` prints it; `unknown` when it cannot be read. */
@@ -31,13 +33,17 @@ const machineName = Effect.fn("Orchestrator.machine")(function* (): Effect.fn.Re
   const repo = yield* Repo
   const answer = yield* Effect.option(repo.run("uname", ["-n"]))
   const said = O.flatMap(answer, (done) => (done.code === 0 ? O.some(Str.trim(done.stdout)) : O.none()))
-  return O.getOrElse(O.flatMap(said, S.decodeOption(MachineName)), () => "unknown")
+  return said.pipe(
+    O.flatMap(S.decodeOption(MachineName)),
+    O.getOrElse(() => "unknown")
+  )
 })
 
 /** The session running the command, and its machine. */
-const me = Effect.fn("Orchestrator.me")(function* (): Effect.fn.Return<Holder, never, Repo | SessionSources> {
+const me = Effect.fn("Orchestrator.me")(function* (): Effect.fn.Return<RoleHolder, never, Repo | SessionSources> {
   const detected = yield* detectSession
-  return Holder.make({ session: detected.facts, machine: yield* machineName() })
+  const machine = yield* machineName()
+  return RoleHolder.make({ session: detected.facts, machine })
 })
 
 /**
@@ -53,7 +59,8 @@ export const orchestratorWho = Effect.fn("Orchestrator.who")(function* (): Effec
   const store = yield* RoleStore
   const tip = yield* Effect.result(store.read)
   if (Result.isFailure(tip)) return A.of(RoleFinding.cases.StoreFailed.make({ said: tip.failure.said }))
-  return A.of(whoHolds(tip.success.record, yield* DateTime.now))
+  const now = yield* DateTime.now
+  return A.of(whoHolds(tip.success.record, now))
 })
 
 /** One write of the role: what the rules decide, what is said when it lands, and the commit's verb. */
@@ -71,7 +78,8 @@ const act = Effect.fn("Orchestrator.act")(function* (
   const tip = yield* Effect.result(store.read)
   if (Result.isFailure(tip)) return A.of(RoleFinding.cases.StoreFailed.make({ said: tip.failure.said }))
   const asking = yield* me()
-  const decided = how.decide({ current: tip.success.record, me: asking, now: yield* DateTime.now })
+  const now = yield* DateTime.now
+  const decided = how.decide({ current: tip.success.record, me: asking, now })
   if (Result.isFailure(decided)) return A.of(decided.failure)
   const record = decided.success
   const written = yield* Effect.result(
@@ -84,7 +92,7 @@ const act = Effect.fn("Orchestrator.act")(function* (
   return Result.match(written, {
     onFailure: (failure) =>
       A.of(
-        failure._tag === "StaleTip"
+        S.is(StaleTip)(failure)
           ? RoleFinding.cases.StaleTip.make({})
           : RoleFinding.cases.StoreFailed.make({ said: failure.said })
       ),

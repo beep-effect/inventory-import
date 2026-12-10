@@ -1,5 +1,5 @@
 /**
- * The rules of the orchestrator role, pure over the record and the instant (goals/orchestrate, steps 1 and 2): who
+ * The rules of the orchestrator role, pure over the record and the instant: who
  * holds it, when its lease lapses, and what a claim, a renewal or a release writes or refuses.
  *
  * **Details**
@@ -15,10 +15,12 @@ import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 
-import { err, type Line, out } from "../../Report.schema.ts"
+import type { Line } from "../../Report.schema.ts"
+import { err, out } from "../../Report.schema.ts"
 import { Harness } from "../Pr/Provenance.schema.ts"
-import { Holder, RoleFinding, RoleRecord, defaultSweepMinutes } from "./Role.schema.ts"
+import { RoleHolder, RoleFinding, RoleRecord, defaultSweepMinutes } from "./Role.schema.ts"
 
 /**
  * When a record's lease lapses: twice the sweep's interval after its last renewal.
@@ -34,12 +36,19 @@ export const lapsesAt = (record: RoleRecord): DateTime.Utc =>
  * @category predicates
  */
 export const isLapsed: {
+  /**
+   * Data-last: supply the instant before the record.
+   */
   (now: DateTime.Utc): (record: RoleRecord) => boolean
+  /**
+   * Data-first: supply the record and the instant together.
+   */
   (record: RoleRecord, now: DateTime.Utc): boolean
 } = dual(2, (record: RoleRecord, now: DateTime.Utc): boolean => DateTime.isGreaterThanOrEqualTo(now, lapsesAt(record)))
 
 /** What names a session: its T3 thread when it runs under T3, else the harness's own session id. */
-const keyOf = (holder: Holder): O.Option<string> => O.orElse(holder.session.threadId, () => holder.session.sessionId)
+const keyOf = (holder: RoleHolder): O.Option<string> =>
+  O.orElse(holder.session.threadId, () => holder.session.sessionId)
 
 /**
  * Whether two holders are the same session; a holder with no id is the same as nobody.
@@ -47,9 +56,15 @@ const keyOf = (holder: Holder): O.Option<string> => O.orElse(holder.session.thre
  * @category predicates
  */
 export const sameSession: {
-  (other: Holder): (one: Holder) => boolean
-  (one: Holder, other: Holder): boolean
-} = dual(2, (one: Holder, other: Holder): boolean =>
+  /**
+   * Data-last: supply the holder to compare with before the other.
+   */
+  (other: RoleHolder): (one: RoleHolder) => boolean
+  /**
+   * Data-first: supply both holders together.
+   */
+  (one: RoleHolder, other: RoleHolder): boolean
+} = dual(2, (one: RoleHolder, other: RoleHolder): boolean =>
   O.match(keyOf(one), { onNone: () => false, onSome: (key) => O.contains(keyOf(other), key) })
 )
 
@@ -58,7 +73,7 @@ export const sameSession: {
  *
  * @category predicates
  */
-export const isIdentified = (holder: Holder): boolean => O.isSome(keyOf(holder))
+export const isIdentified = (holder: RoleHolder): boolean => O.isSome(keyOf(holder))
 
 /**
  * What `who` says of the record at `now`.
@@ -66,7 +81,13 @@ export const isIdentified = (holder: Holder): boolean => O.isSome(keyOf(holder))
  * @category combinators
  */
 export const whoHolds: {
+  /**
+   * Data-last: supply the instant before the record.
+   */
   (now: DateTime.Utc): (current: O.Option<RoleRecord>) => RoleFinding
+  /**
+   * Data-first: supply the record, if any, and the instant together.
+   */
   (current: O.Option<RoleRecord>, now: DateTime.Utc): RoleFinding
 } = dual(2, (current: O.Option<RoleRecord>, now: DateTime.Utc): RoleFinding =>
   O.match(current, {
@@ -91,7 +112,7 @@ export const whoHolds: {
 /** The input of a write: the record as the ref's tip holds it, the session asking, and now. */
 type Ask = {
   readonly current: O.Option<RoleRecord>
-  readonly me: Holder
+  readonly me: RoleHolder
   readonly now: DateTime.Utc
 }
 
@@ -121,7 +142,7 @@ const renewed: {
   (change: { readonly now: DateTime.Utc; readonly released: boolean }): (record: RoleRecord) => RoleRecord
   (record: RoleRecord, change: { readonly now: DateTime.Utc; readonly released: boolean }): RoleRecord
 } = dual(2, (record: RoleRecord, change: { readonly now: DateTime.Utc; readonly released: boolean }): RoleRecord =>
-  RoleRecord.make({ ...record, renewedAt: change.now, released: change.released })
+  RoleRecord.make(Struct.assign(record, { renewedAt: change.now, released: change.released }))
 )
 
 /**
@@ -177,11 +198,11 @@ export const release = (ask: Ask): Result.Result<RoleRecord, RoleFinding> =>
   Result.map(heldByMe(ask), (record) => renewed(record, { now: ask.now, released: true }))
 
 /** A holder in one line: its title, its ids, its harness and model, and its machine. */
-const holderWords = (holder: Holder): string => {
+const holderWords = (holder: RoleHolder): string => {
   const session = holder.session
-  const title = O.getOrElse(
-    O.orElse(session.threadTitle, () => session.sessionName),
-    () => "untitled"
+  const title = session.threadTitle.pipe(
+    O.orElse(() => session.sessionName),
+    O.getOrElse(() => "untitled")
   )
   const thread = O.match(session.threadId, { onNone: () => "", onSome: (id) => ` thread ${id}` })
   const own = O.match(session.sessionId, {
