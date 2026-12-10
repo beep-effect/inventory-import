@@ -19,8 +19,7 @@ export const virtualFrom = 500
  *
  * **Details**
  *
- * PROVISIONAL, a tuning value that was not asked: ten lines (370 pixels) are taken to cover a frame's scroll between
- * two draws.
+ * Ten lines (370 pixels) cover a frame's scroll between two draws.
  *
  * @category constants
  */

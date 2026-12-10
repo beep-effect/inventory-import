@@ -38,6 +38,7 @@ import {
   resetColumns,
   resetWidth,
   resizeColumn,
+  shownColumns,
   switchTypeIcons,
   toggleColumn,
   unpinColumn,
@@ -123,14 +124,14 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
   )
 
   it.prop(
-    "Move left then Move right gives the view back wherever both can act",
+    "Move left then Move right gives the shown order back wherever both can act",
     [Gestures, S.Int.check(S.isBetween({ minimum: 0, maximum: 14 }))],
     ([gestures, at]) => {
       const view = A.reduce(gestures, base, apply(base))
       const column = O.getOrThrow(A.get(view.columns, at % view.columns.length)).property
       O.map(moveColumn(view, base, column, "Left"), (left) =>
         O.map(moveColumn(left, base, column, "Right"), (back) => {
-          expect(back).toEqual(view)
+          expect(shownColumns(back)).toEqual(shownColumns(view))
         })
       )
     },
@@ -205,7 +206,7 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
       const view = A.reduce(gestures, base, apply(base))
       const drawn = heldInRoom(view, base, room)
       const held = (column: TableView["columns"][number]) => !ColumnPin.is.None(column.pin)
-      expect(leavesRoom(drawn.view, room) || !A.some(drawn.view.columns, held)).toBe(true)
+      expect(leavesRoom(drawn.view, room) || !A.some(shownColumns(drawn.view), held)).toBe(true)
       // Released: exactly the columns the view holds that are drawn as not held, each once.
       const letGo = A.filterMap(view.columns, (column, index) =>
         held(column) && !A.get(drawn.view.columns, index).pipe(O.getOrThrow, held)

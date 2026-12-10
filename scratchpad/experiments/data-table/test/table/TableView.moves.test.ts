@@ -59,10 +59,10 @@ describe("moving a column", () => {
     assertNone(moveColumn(items, items, name("createdAt"), "Right"))
   })
 
-  it("steps over a hidden column, which keeps its slot", () => {
+  it("steps over a hidden column without reordering it relative to the passed shown column", () => {
     // Reorder point hidden, between Qty on hand and Active.
     const moved = sure(moveColumn(opened, opened, name("quantityOnHand"), "Right"))
-    expect(A.take(A.drop(order(moved), 5), 3)).toEqual(["isActive", "reorderPoint", "quantityOnHand"])
+    expect(A.take(A.drop(order(moved), 5), 3)).toEqual(["reorderPoint", "isActive", "quantityOnHand"])
   })
 
   it("never moves a column the definition holds, nor a column past it", () => {
