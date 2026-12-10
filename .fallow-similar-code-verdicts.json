@@ -7355,6 +7355,24 @@
       "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:fa3b19e87c67f43e1b659e49da675e47c511d846e38efb1d0d5d19c3345f4087",
+      "review_key": "similar-code:review:v1:2bcd8691108f8f84503299f2797200121fb9a8de3cdb781354587fddb0d8b291",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planLines formats plain-text terminal log lines with partition weights and reasons. planSummaryMarkdown renders a GitHub Actions Markdown summary with computed marks and pipe-escaped tables showing the stage or job of each partition."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e37081fe3c35ea1d2b3c24607c8f9d4147cbedc6b1d4729396b053278bed2f08",
+      "review_key": "similar-code:review:v1:1f4d524ea18ff7414fcc3e5816c16ee68cac169917472cdba1c1df140a540efc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planMarks computes the lane:* and skipped:* GitHub label strings from a CiPlan. planLines formats human-readable terminal log lines for each allocated and left-out partition. Different return semantics and consumers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:e73fb1df838ad49c4c5ec48d1232b8ad8cad0275016bb9e09d75230fdd718653",
       "review_key": "similar-code:review:v1:a29084baf219dcb5e6605aa11980b8357d9ae35244c2a82f4cae2673ffb4a802",
       "candidate_worthy": true,
