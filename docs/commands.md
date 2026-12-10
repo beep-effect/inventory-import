@@ -211,6 +211,7 @@ The repository's own rules, as commands, each run by hand: `bun run beep laws bo
 | `bun run beep purge` | Remove ignored dist and dist-ssr builds, Turbo caches, installed node_modules, documentation models, generated workspace tests and the taxonomy app’s generated data. Keeps local databases, environment files outside build outputs, and bun.lock. Pass --lock to remove bun.lock too. Run bun install to restore dependencies. |
 | `bun run beep push` | Push the current feature branch to origin under the same name, set upstream, and verify its remote commit. |
 | `bun run beep quality` | What a package's strictness is measured against |
+| `bun run beep quickbooks-online` | Offline generation, coverage reconciliation and drift checks for @beep/quickbooks-online from pinned Intuit Accounting API v3 inputs. |
 | `bun run beep release` | Releases: cut one, and check the tag a production deploy starts from |
 | `bun run beep schema-idioms` | The generated effect/Schema index and advisory schema field hints: `index` summarizes the index of installed Effect schemas, `index --write` regenerates it, and `index --check` checks for drift. `lookup <topic>` prints a slice (string, number, bigint, date, other, collections, constructors, getters). `hint <file>` gives advisory hints for TypeScript schema fields whose names suggest a richer value |
 | `bun run beep effect-idioms` | The generated index of installed Effect modules grouped by need: `index` summarizes installed Effect modules by need, `index --write` regenerates the index, and `index --check` checks for drift. `lookup <need>` prints one slice, and an unknown need lists the 22 choices |
@@ -576,6 +577,16 @@ What a package's strictness is measured against
 | --- | --- |
 | `bun run beep quality ceilings` | The stage C ceilings of the packages with screens add up to at most the cap |
 | `bun run beep quality strict` | The package in this folder has the root's plugin options, and exactly the style findings its ceiling records |
+
+### `bun run beep quickbooks-online`
+
+Offline generation, coverage reconciliation and drift checks for @beep/quickbooks-online from pinned Intuit Accounting API v3 inputs.
+
+| Command | What it does |
+| --- | --- |
+| `bun run beep quickbooks-online generate` | Compiles the pinned Intuit Accounting API v3 JSON inputs and curated corrections offline into spec/inventory.json, QuickBooksOperations.schema.ts, QuickBooksOperations.service.ts and the wire contract manifest. |
+| `bun run beep quickbooks-online check-coverage` | Reads spec/inventory.json and verifies a unique 1-to-1 reconciliation against public operation exports and wire contract test entries, failing on any missing, uninventoried or duplicate operation. |
+| `bun run beep quickbooks-online check-drift` | Recompiles the pinned upstream inputs and curations in memory and compares the inventory and generated TypeScript files byte-for-byte against disk, reporting any new, removed or drifted operations. |
 
 ### `bun run beep release`
 

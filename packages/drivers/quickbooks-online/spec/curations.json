@@ -1,0 +1,237 @@
+{
+  "minorVersion": 75,
+  "reviewDate": "2026-12-09",
+  "baseDocUrl": "https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities",
+  "reportDocUrl": "https://developer.intuit.com/app/developer/qbo/docs/api/accounting/report-entities",
+  "envelopeKeyOverrides": {
+    "CreditCardPayment": "CreditCardPaymentTxn",
+    "Exchangerate": "ExchangeRate"
+  },
+  "queryEntityOverrides": {
+    "CreditCardPayment": "CreditCardPaymentTxn",
+    "Exchangerate": "ExchangeRate",
+    "ReimburseCharge": "ReimburseCharge"
+  },
+  "optionalDeleteEnvelopeEntities": ["Budget"],
+  "queryResponseReadEntities": ["RecurringTransaction"],
+  "prerequisitesByResource": {
+    "Budget": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Budgets enabled"],
+      "notes": "Budgets are available in QuickBooks Online Plus and Advanced subscriptions."
+    },
+    "ChangeOrder": {
+      "regions": ["US"],
+      "plans": ["QuickBooks Online Advanced (Construction Pack)", "Intuit Enterprise Suite"],
+      "features": ["Projects enabled"],
+      "notes": "Available for US companies on QuickBooks Online Advanced with the Construction Pack or Intuit Enterprise Suite with Projects enabled."
+    },
+    "Class": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Class tracking enabled"],
+      "notes": "Requires class tracking enabled in Preferences.AccountingInfoPrefs.ClassTrackingPerTxn or ClassTrackingPerTxnLine."
+    },
+    "CompanyCurrency": {
+      "regions": [],
+      "plans": ["QuickBooks Online Essentials", "QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Multicurrency enabled"],
+      "notes": "Applicable only when Preferences.CurrencyPrefs.MultiCurrencyEnabled is true."
+    },
+    "CustomerType": {
+      "regions": [],
+      "plans": [],
+      "features": ["Customer types configured"],
+      "notes": "Read and query only; CustomerType records are managed in QuickBooks Online settings."
+    },
+    "Department": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Location tracking enabled"],
+      "notes": "Requires location/department tracking enabled in company preferences."
+    },
+    "Exchangerate": {
+      "regions": [],
+      "plans": ["QuickBooks Online Essentials", "QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Multicurrency enabled"],
+      "notes": "Applicable only when multicurrency is enabled for the company."
+    },
+    "InventoryAdjustment": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Inventory tracking enabled"],
+      "notes": "Requires quantity-on-hand inventory tracking enabled in Preferences.ProductAndServicesPrefs.QuantityOnHand."
+    },
+    "InventoryValuationDetail": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Inventory tracking enabled"],
+      "notes": "Requires inventory tracking enabled."
+    },
+    "InventoryValuationSummary": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Inventory tracking enabled"],
+      "notes": "Requires inventory tracking enabled."
+    },
+    "PurchaseOrder": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Purchase orders enabled"],
+      "notes": "Requires Purchase Orders enabled in Preferences.VendorAndPurchasesPrefs.POCustomField / TrackingByCustomer."
+    },
+    "RecurringTransaction": {
+      "regions": [],
+      "plans": ["QuickBooks Online Essentials", "QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Recurring transactions enabled"],
+      "notes": "Available in QuickBooks Online Essentials, Plus and Advanced SKUs."
+    },
+    "ReimburseCharge": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Billable expenses enabled"],
+      "notes": "Available when billable expenses tracking is enabled; Intuit docs sample contains a typo 'ReimburseCarge' corrected to 'ReimburseCharge'."
+    },
+    "SalesByClassSummary": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Class tracking enabled"],
+      "notes": "Requires class tracking enabled."
+    },
+    "SalesByDepartment": {
+      "regions": [],
+      "plans": ["QuickBooks Online Plus", "QuickBooks Online Advanced"],
+      "features": ["Location tracking enabled"],
+      "notes": "Requires location/department tracking enabled."
+    },
+    "TaxClassification": {
+      "regions": ["US"],
+      "plans": [],
+      "features": ["Automated Sales Tax enabled"],
+      "notes": "Read-only product tax classification catalog for Automated Sales Tax (US locales)."
+    },
+    "TaxPayment": {
+      "regions": ["AU", "UK"],
+      "plans": [],
+      "features": ["Global tax model enabled"],
+      "notes": "Applicable for AU and UK locales only (added in minor version 47)."
+    },
+    "TaxService": {
+      "regions": ["Global (non-US)"],
+      "plans": [],
+      "features": ["Custom sales tax / global tax model"],
+      "notes": "Creates custom TaxCode and TaxRate entries; US companies using Automated Sales Tax manage rates via AST."
+    },
+    "TaxSummary": {
+      "regions": ["Global (non-US)"],
+      "plans": [],
+      "features": ["Sales tax enabled"],
+      "notes": "Tax Summary report for non-US/global tax agencies."
+    },
+    "TrialBalance": {
+      "regions": ["Non-FR locales"],
+      "plans": [],
+      "features": [],
+      "notes": "Standard Trial Balance report for all locales outside France."
+    },
+    "TrialBalanceFR": {
+      "regions": ["FR"],
+      "plans": [],
+      "features": ["France locale"],
+      "notes": "France-specific Trial Balance report endpoint (/reports/TrialBalanceFR) split from Intuit's multi-line TrialBalance definition."
+    }
+  },
+  "extraOperations": [
+    {
+      "operationId": "executeQuery",
+      "resource": "Query",
+      "action": "ExecuteGet",
+      "group": "Query",
+      "title": "Execute a query via GET",
+      "method": "GET",
+      "path": "/v3/company/{realmId}/query",
+      "staticQuery": {},
+      "sourceUrl": "https://developer.intuit.com/quickbooks-online/docs/learn/explore-the-quickbooks-online-api/data-queries",
+      "requestEncoding": "None",
+      "responseEncoding": "JsonQuery",
+      "envelopeKey": "QueryResponse",
+      "supportsRequestId": false,
+      "requestIdMaxLength": 0,
+      "supportsPagination": true,
+      "queryEntityName": "",
+      "prerequisites": {
+        "regions": [],
+        "plans": [],
+        "features": [],
+        "notes": "Generic SQL-like Accounting query endpoint supporting SELECT * or SELECT COUNT(*) with STARTPOSITION and MAXRESULTS."
+      }
+    },
+    {
+      "operationId": "executeQueryPost",
+      "resource": "Query",
+      "action": "ExecutePost",
+      "group": "Query",
+      "title": "Execute a query via POST",
+      "method": "POST",
+      "path": "/v3/company/{realmId}/query",
+      "staticQuery": {},
+      "sourceUrl": "https://developer.intuit.com/quickbooks-online/docs/learn/explore-the-quickbooks-online-api/data-queries",
+      "requestEncoding": "Text",
+      "responseEncoding": "JsonQuery",
+      "envelopeKey": "QueryResponse",
+      "supportsRequestId": false,
+      "requestIdMaxLength": 0,
+      "supportsPagination": true,
+      "queryEntityName": "",
+      "prerequisites": {
+        "regions": [],
+        "plans": [],
+        "features": [],
+        "notes": "POST form of the Accounting query endpoint accepting the SELECT statement in the text body (Content-Type: application/text)."
+      }
+    }
+  ],
+  "knownUpstreamQuirks": [
+    {
+      "resource": "CreditCardPayment",
+      "issue": "URL path uses /creditcardpayment while JSON response and QueryResponse envelope key is CreditCardPaymentTxn.",
+      "correction": "Use envelopeKey 'CreditCardPaymentTxn' while preserving URL path /v3/company/{realmId}/creditcardpayment."
+    },
+    {
+      "resource": "Exchangerate",
+      "issue": "TOC resource key is 'Exchangerate' while JSON response and QueryResponse envelope key is 'ExchangeRate'.",
+      "correction": "Use envelopeKey 'ExchangeRate' while preserving resource path /v3/company/{realmId}/exchangerate."
+    },
+    {
+      "resource": "Payment",
+      "issue": "EntityJsonObject SEND definition omits the non-sendTo line and starts with a leading newline.",
+      "correction": "Normalize to POST /v3/company/{realmId}/payment/{entityId}/send with optional sendTo query parameter."
+    },
+    {
+      "resource": "TrialBalance",
+      "issue": "EntityJsonObject combines non-FR /reports/TrialBalance and FR /reports/TrialBalanceFR in a single multi-line string.",
+      "correction": "Split into distinct inventoried operations getTrialBalanceReport and getTrialBalanceFrReport with explicit regional prerequisites."
+    },
+    {
+      "resource": "ReimburseCharge",
+      "issue": "Upstream sample response spells QueryResponse key as 'ReimburseCarge'.",
+      "correction": "Decode using canonical 'ReimburseCharge' envelope key."
+    },
+    {
+      "resource": "Entitlements",
+      "issue": "Endpoint path is /entitlements/v3/{realmId} (outside /v3/company/{realmId}) and returns XML EntitlementsResponse.",
+      "correction": "Preserve exact path /entitlements/v3/{realmId} and decode XML (or JSON) EntitlementsResponse in protocol."
+    },
+    {
+      "resource": "Budget",
+      "issue": "Delete response may return only { time } without a Budget body.",
+      "correction": "Allow empty/time-only delete acknowledgement envelope for Budget."
+    },
+    {
+      "resource": "RecurringTransaction",
+      "issue": "Read response may wrap the entity in QueryResponse.RecurringTransaction or RecurringTransaction.",
+      "correction": "Accept either RecurringTransaction envelope or single-item QueryResponse.RecurringTransaction in protocol."
+    }
+  ]
+}

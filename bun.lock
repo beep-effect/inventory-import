@@ -579,6 +579,20 @@
         "vitest": "catalog:",
       },
     },
+    "packages/drivers/quickbooks-online": {
+      "name": "@beep/quickbooks-online",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/browser/browser": {
       "name": "@beep/browser",
       "version": "0.0.0",
@@ -1345,6 +1359,8 @@
     "@beep/observability": ["@beep/observability@workspace:packages/foundation/primitive/observability"],
 
     "@beep/openrouter": ["@beep/openrouter@workspace:packages/drivers/openrouter"],
+
+    "@beep/quickbooks-online": ["@beep/quickbooks-online@workspace:packages/drivers/quickbooks-online"],
 
     "@beep/redaction": ["@beep/redaction@workspace:packages/foundation/primitive/redaction"],
 

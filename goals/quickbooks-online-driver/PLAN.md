@@ -10,11 +10,11 @@ The [specification](SPEC.md) defines the API surface and acceptance checks.
 
 | # | Step | Status |
 | --- | --- | --- |
-| 1 | Inventory the Accounting API reference and OAuth discovery metadata. Pin sources, minor version and regional or plan prerequisites. Check them against the Distilled provider model. | todo |
-| 2 | Run `bun run beep create-package quickbooks-online --family drivers`. Establish the provider protocol, generation command and drift check. Drive CompanyInfo through a fake HttpClient from a public export. | todo |
-| 3 | Implement authorization, callback validation, token exchange, coordinated refresh and revocation. Test the connection store against rotation, concurrency and tenant isolation. | todo |
-| 4 | Generate entity and transaction operations. Add fixtures for each supported action and a compile-time consumer test. Implement shared fault, retry and idempotency handling. | todo |
-| 5 | Complete reports, paged queries, change data capture, batches, attachments and other inventoried operations. Reconcile public exports and tests against the full inventory. | todo |
+| 1 | Inventory the Accounting API reference and OAuth discovery metadata. Pin sources, minor version and regional or plan prerequisites. Check them against the Distilled provider model. | done |
+| 2 | Run `bun run beep create-package quickbooks-online --family drivers`. Establish the provider protocol, generation command and drift check. Drive CompanyInfo through a fake HttpClient from a public export. | done |
+| 3 | Implement authorization, callback validation, token exchange, coordinated refresh and revocation. Test the connection store against rotation, concurrency and tenant isolation. | done |
+| 4 | Generate entity and transaction operations. Add fixtures for each supported action and a compile-time consumer test. Implement shared fault, retry and idempotency handling. | done |
+| 5 | Complete reports, paged queries, change data capture, batches, attachments and other inventoried operations. Reconcile public exports and tests against the full inventory. | done |
 | 6 | Run the sandbox scenario in the SPEC with a dedicated test connection. Record which calls succeeded and any Intuit capability restrictions. Run the repository checks. | todo |
 | 7 | Merge implementation PRs, check the acceptance evidence and publish the closing note. Verify closure with `bun run beep goals done quickbooks-online-driver`. | todo |
 
