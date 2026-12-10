@@ -11180,6 +11180,24 @@
       "rationale": "Ci.test standIn records comment, edit and issue writes in a Ref and lets the label and comment reads be given; Census.test standIn refuses every write and lets only repository, runsIn and jobsOf be given."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:208943554c89f5ab007f81558673b3ef36f7ec418e32e478245875d3f8253847",
+      "review_key": "similar-code:review:v1:14420729552874fff2e18d4d4d6829125668cb43978368b5cd1cea53bbe5f093",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5cc854fc34b993b1ba90ab7a1fb88d224672c3d106f68d348fbe9be6b75e3e08",
+      "review_key": "similar-code:review:v1:406cfeafbacd71428b8774daf3998d7faf9b16383e94b57d055e2aa2e33e576f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "given provides a command group's loaded layers to the CLI's call; provideLayerThroughScope is a test helper of the JSONL journal that builds a layer in a scope for an integration test. They share only Layer plumbing, in different packages and for different callers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:acfbfcfb548246666e835518474f1d7963c77e870acfda6bc7d379fe88e2a340",
       "review_key": "similar-code:review:v1:3461b940f014a55dc22aef0ee9f11e1a001f004257c5b427210f7d251cbc15a0",
       "candidate_worthy": true,
@@ -22383,15 +22401,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:5cc854fc34b993b1ba90ab7a1fb88d224672c3d106f68d348fbe9be6b75e3e08",
-      "review_key": "similar-code:review:v1:406cfeafbacd71428b8774daf3998d7faf9b16383e94b57d055e2aa2e33e576f",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "unrelated",
-      "rationale": "given provides a command group's loaded layers to the CLI's call; provideLayerThroughScope is a test helper of the JSONL journal that builds a layer in a scope for an integration test. They share only Layer plumbing, in different packages and for different callers."
     },
     {
       "candidate_id": "similar-code:candidate:v1:1f517b98d3bf716e2a70d2dbf87b53e86cb10a8cf8196af4b381d083b0b924e2",
