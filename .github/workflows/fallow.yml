@@ -164,9 +164,20 @@ jobs:
         with:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      # The vectors every pull request restores: saved on main's ref, the one ref whose caches all pull requests see.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
       - name: Similar functions
         continue-on-error: true
         run: bunx fallow similar-code --format json --quiet > "$RUNNER_TEMP/similar-code.json"
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:

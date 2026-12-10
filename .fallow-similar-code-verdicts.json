@@ -16812,6 +16812,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Both decoders already share extractJsonFault. Batch outcomes carry bId and preserve the whole successful entry. Upload success requires an Attachable object and returns that object. An upload entry missing both Fault and Attachable yields no outcome."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:78aa65a131aca2c594f10b5e29cd3848f9cecd795ac4bc1794107823f6eeedbf",
+      "review_key": "similar-code:review:v1:3289caa99f546ac958fe76acc68a87bc9f3343eaa6a0a41e14a1fff312a1dc9e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "discover and review build CLI argument lists for two different fallow similar-code subcommands: discover invokes fallow similar-code --changed-since <base> --output-file <file> to scan changed functions, while review invokes fallow similar-code review --candidates <file> --verdicts <verdicts> (with optional --require-verdict-for-each-candidate) to check candidates against verdicts. They take different inputs and run different operations."
     }
   ]
 }

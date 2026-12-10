@@ -833,7 +833,7 @@ jobs:
 
   # Similar functions, moved from fallow.yml (decision 2026-12-05-fallow-gate-clones-and-similar-code): every candidate
   # of a pair with a function the change touched must have a verdict in .fallow-similar-code-verdicts.json, or the job
-  # fails; a discovery fallow left partial at the run limits it fixes is a warning. `--changed-since` keeps every pair
+  # fails. Missing vectors after four scans also fail the review. Other partial stages warn. `--changed-since` keeps every pair
   # with one function in a changed file, the other anywhere. It is a required check on main (decision
   # 2026-12-08-fallow-similar-code-review-is-required), so it runs on a pull request and in the merge queue's groups.
   # The plan reads a group's whole change, from the main it was built on (`GROUP_BASE`), for this job alone. A pull
@@ -847,7 +847,7 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && (needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review')) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       FALLOW_TELEMETRY_DISABLED: "1"
       FALLOW_UPDATE_CHECK: "off"
@@ -900,7 +900,7 @@ jobs:
           restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
       - name: Similar functions
         if: ${{ env.REVIEW == 'true' }}
-        run: bunx fallow similar-code --changed-since HEAD^1 --format json --quiet --output-file "$RUNNER_TEMP/similar-code.json"
+        run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code.json"
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && env.REVIEW == 'true' && steps.vectors.outputs.cache-hit != 'true' }}
         with:
