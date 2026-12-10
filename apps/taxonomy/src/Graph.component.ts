@@ -80,6 +80,30 @@ const positionFromKey = ({ key, alt, ctrl, meta, shift }: Html.KeyPayload): Mess
   })
 }
 
+/** One titled list of edges, or the sentence for none. */
+const namedEdges = <Msg, Row>(input: {
+  readonly h: Html.H<Msg>
+  readonly title: string
+  readonly empty: string
+  readonly edges: ReadonlyArray<Edge>
+  readonly row: (edge: Edge) => Row
+}) =>
+  A.isReadonlyArrayEmpty(input.edges)
+    ? input.h.p(input.empty)
+    : input.h.div(input.h.h4(input.title), input.h.ul(A.map(input.edges, input.row)))
+
+/** The property connections, drawn only while that toggle is on. */
+const propertyEdges = <Msg, Row>(input: {
+  readonly h: Html.H<Msg>
+  readonly properties: ReadonlyArray<Edge>
+  readonly show: boolean
+  readonly row: (edge: Edge) => Row
+}) =>
+  input.show
+  && (A.isReadonlyArrayEmpty(input.properties)
+    ? input.h.p("No property connections.")
+    : input.h.div(input.h.h4("Property connections"), input.h.ul(A.map(input.properties, input.row))))
+
 const Graph = Html.component({
   name: "TaxonomyGraph",
   props: GraphInput,
@@ -282,16 +306,9 @@ const Graph = Html.component({
           .class("taxonomy-graph-links")
           .children(
             h.h3("Relationships"),
-            A.isReadonlyArrayEmpty(parents)
-              ? h.p("No direct parents.")
-              : h.div(h.h4("Parents"), h.ul(A.map(parents, row))),
-            A.isReadonlyArrayEmpty(children)
-              ? h.p("No direct subclasses.")
-              : h.div(h.h4("Subclasses"), h.ul(A.map(children, row))),
-            model.properties &&
-              (A.isReadonlyArrayEmpty(properties)
-                ? h.p("No property connections.")
-                : h.div(h.h4("Property connections"), h.ul(A.map(properties, row))))
+            namedEdges({ h, title: "Parents", empty: "No direct parents.", edges: parents, row }),
+            namedEdges({ h, title: "Subclasses", empty: "No direct subclasses.", edges: children, row }),
+            propertyEdges({ h, properties, show: model.properties, row })
           )
       )
   }

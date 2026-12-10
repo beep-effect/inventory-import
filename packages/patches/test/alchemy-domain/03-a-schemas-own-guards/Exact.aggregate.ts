@@ -93,6 +93,16 @@ export class AskName extends Domain.Command("AskName", {
   rejects: [NotMarked]
 }) {}
 
+/** Which mark a number the whole-number guard accepted stands for, or no mark when it is simply safe. */
+const markOfPart = (part: number) => {
+  if (part > 9007199254740991) return [Marked.make({ which: "whole" })]
+  if (part < -9007199254740991) return [Marked.make({ which: "negative" })]
+  if (part === 9007199254740991) return [Marked.make({ which: "maximum" })]
+  if (part === -9007199254740991) return [Marked.make({ which: "minimum" })]
+  if (part > 0 && part < 1) return [Marked.make({ which: "fraction" })]
+  return NotMarked.make({})
+}
+
 /** Asks whether a number at or beyond the safe-integer limits, or a fraction, is whole. */
 export class AskWhole extends Domain.Command("AskWhole", {
   input: { markId: S.String, part: S.Finite },
@@ -164,12 +174,7 @@ export class Exact extends Domain.Aggregate("Exact", {
         )(cmd.part)
       )
         return NotMarked.make({})
-      if (cmd.part > 9007199254740991) return [Marked.make({ which: "whole" })]
-      if (cmd.part < -9007199254740991) return [Marked.make({ which: "negative" })]
-      if (cmd.part === 9007199254740991) return [Marked.make({ which: "maximum" })]
-      if (cmd.part === -9007199254740991) return [Marked.make({ which: "minimum" })]
-      if (cmd.part > 0 && cmd.part < 1) return [Marked.make({ which: "fraction" })]
-      return NotMarked.make({})
+      return markOfPart(cmd.part)
     },
     AskPair: (_mark, cmd) =>
       S.is(
