@@ -106,7 +106,7 @@ it.effect(
       "/api/auth/jwks",
       "/api/auth/sign-in/email",
       "/api/auth/token",
-      "/api/auth/.well-known/oauth-authorization-server"
+      "/.well-known/oauth-authorization-server"
     ])
   })
 )
