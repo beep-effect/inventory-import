@@ -26,6 +26,11 @@ how an agent walks a target app inside the guarded browser and writes its state 
 (`docs/standards/documentation.md`) with worked examples from `packages/catalog/domain`, and that standard wins where
 the two disagree.
 
+`verify-import`: this repository's own, written to the contract of pstack's `create-verification-skill` (Lauren Tan,
+MIT; no file of it copied) in trial 3 of `explorations/verification-ladder`. It launches a fresh Dev stack, drives the
+import of the sample with `bun run beep app journey import-sample`, keeps the evidence in `.scratch/shots/` and stops
+what it started; `features/` maps the top five features and the journey of each.
+
 The procedures written for the original timed build (intake, lead, references, next, qa, verify, decisions, ship)
 were removed with that build's tooling; git history has them.
 
