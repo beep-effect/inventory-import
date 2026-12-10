@@ -8,6 +8,7 @@
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -23,7 +24,8 @@ import { ConfirmId } from "../../values/ConfirmId.id.ts"
  * One thing that happened to a confirmed import, for its history: a confirm, with what it did, or the take-back of
  * one, with how many of its items it removed, how many items it had replaced it put back as they were, and how many
  * it kept because they had changed since. Every number is
- * read from what the confirm and the take-back stored.
+ * read from what the confirm and the take-back stored. A take-back whose request was cut off between the catalog's
+ * model and D1, and that the server finished later, says so (`finishedLate`), so the Result step can tell the person.
  *
  * One thing that happened to a confirmed import, for its history.
  *
@@ -55,6 +57,10 @@ export const ImportEvent = S.TaggedUnion({
     kept: S.Natural.annotateKey({
       description:
         "Every item it kept because someone had changed it since (one it created, or one it replaced), across all the confirms it reversed"
+    }),
+    finishedLate: BoolKeyDefaultFalse.annotateKey({
+      description:
+        "The take-back's request was cut off after the catalog's model took the import back, and the server finished D1's take-back later, on a read or a reopen; false when the press finished it"
     })
   }
 }).pipe(
@@ -124,6 +130,7 @@ export declare namespace ImportEvent {
       readonly removed: number
       readonly restored: number
       readonly kept: number
+      readonly finishedLate?: boolean
     }
   }
 }

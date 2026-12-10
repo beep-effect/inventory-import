@@ -139,6 +139,7 @@ import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
+import { TookBack } from "./values/TookBack.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
 
 /** How a confirm's send to the catalog's model is refused, in today's words: before anything is written. */
@@ -780,6 +781,80 @@ export const importsEndpoints = Effect.gen(function* () {
     })
   )
 
+  // A take-back cut off between the catalog's model and D1 leaves the model holding the import taken back, its walk
+  // recorded, while D1 still holds its confirms in force and the import imported. The person confirmed this write when
+  // they pressed Take back, so a read of the import, and a reopen before it acts, finish D1's take-back with the write a
+  // second press runs: one atomic batch that marks only the confirms still unmarked, so of two reads at once the second
+  // writes nothing and says nothing. Nothing new is sent to the model. It is said as a take-back finished late, in
+  // Activity and on the Result step. The model's state names no presser, so the take-back's `takenBackBy` and its
+  // Activity line name the member whose read or reopen finished it. Without a model, or where D1 holds nothing in
+  // force, the model is not asked and nothing is written; a write that fails is logged, and the import is answered as
+  // it stands, to be finished on a later read.
+  // decision: 2026-12-10-a-cut-off-take-back-is-finished-and-said
+  const finishedIfCutOff: {
+    (draft: Draft): (actor: Member) => Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
+    (actor: Member, draft: Draft): Effect.Effect<Draft, ImportNotFound | StorageUnavailable>
+  } = dual(
+    2,
+    Effect.fn("imports.finishCutOffTakeBack")(function* (
+      actor: Member,
+      draft: Draft
+    ): Effect.fn.Return<Draft, ImportNotFound | StorageUnavailable> {
+      if (O.isNone(commands) || !DraftStatus.is.Imported(draft.status)) return draft
+      const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
+      if (A.isReadonlyArrayEmpty(standing.confirms)) return draft
+      const cutOff = yield* commands.value.heldTakenBack({ importId: draft.id })
+      if (!cutOff) return draft
+      const takeBack = yield* random.uuidV4()
+      const audit = yield* auditLine(actor, "FinishedACutOffTakeBack")
+      const wrote = yield* imports
+        .takeBack(
+          TakeBackWrite.make({
+            draft: draft.id,
+            fileName: draft.fileName,
+            takeBack,
+            confirms: standing.confirms,
+            audit,
+            // The model kept its own line for the take-back it recorded, which Activity does not show: this one is
+            // written with the batch, as a take-back finished late.
+            line: LineKept.Enum.WithTheWrite,
+            finishedLate: true
+          })
+        )
+        .pipe(
+          Effect.map((done) => !TookBack.guards.NothingInForce(done)),
+          Effect.catch(() =>
+            Effect.as(
+              Effect.logWarning(
+                "A take-back cut off between the catalog's model and D1 could not be finished: the import is answered as it stands"
+              ).pipe(Effect.annotateLogs("import.id", draft.id)),
+              false
+            )
+          )
+        )
+      if (wrote) {
+        // An item changed after the import is kept by D1, while the model's walk may already have removed it: logged by
+        // SKU, and named on the Result step with the items any take-back kept.
+        const after = yield* imports.takeBackState(draft.id, actor.organizationId)
+        if (A.isReadonlyArrayNonEmpty(after.kept)) {
+          yield* Effect.logWarning(
+            "A take-back finished late kept items changed after the import; the catalog's model may hold no row for them"
+          ).pipe(
+            Effect.annotateLogs({
+              "import.id": draft.id,
+              "import.take_back.kept": after.keptCount,
+              "import.take_back.kept_skus": A.join(
+                A.map(after.kept, (item) => item.sku),
+                ", "
+              )
+            })
+          )
+        }
+      }
+      return yield* find(actor, draft.id)
+    })
+  )
+
   // A confirm judged against the draft at the revision it names and what its judgement read, and written only while
   // both are still so (the store checks them in the confirm's own batch). A draft moved on is the person's to look at
   // (`DraftMoved`); a stored item, created row or suggestion changed under the judgement is not on their screen's
@@ -1106,7 +1181,9 @@ export const importsEndpoints = Effect.gen(function* () {
     params
   }: GetImport): Effect.fn.Return<ImportView, ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
-    const draft = yield* find(actor, params.id)
+    const found = yield* find(actor, params.id)
+    // A take-back cut off between the model and D1 is finished first, so the Result step reads it finished.
+    const draft = yield* finishedIfCutOff(actor, found)
     return yield* viewOf(actor, draft)
   })
 
@@ -1115,6 +1192,9 @@ export const importsEndpoints = Effect.gen(function* () {
     query
   }: GetImport): Effect.fn.Return<ImportView, DraftBusy | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* CurrentActor
+    // A take-back cut off between the model and D1 is finished first, once, before the reads below.
+    const found = yield* find(actor, params.id)
+    yield* finishedIfCutOff(actor, found)
     // Choices and decisions are separate reads. Only return the details if the draft stayed at this revision.
     const attempt = Effect.fnUntraced(function* (): Effect.fn.Return<
       ImportView,
@@ -1566,7 +1646,10 @@ export const importsEndpoints = Effect.gen(function* () {
     readonly params: { readonly id: ImportId }
   }): Effect.fn.Return<ImportView, DraftBusy | Forbidden | ImportNotFound | StorageUnavailable, CurrentActor> {
     const actor = yield* requireRole("editor")
-    const draft = yield* find(actor, params.id)
+    const found = yield* find(actor, params.id)
+    // Never acts on an import whose take-back was cut off between the model and D1: that take-back is finished first,
+    // and the reopen goes on from the import as it then stands, taken back in both.
+    const draft = yield* finishedIfCutOff(actor, found)
     if (!DraftStatus.is.Open(draft.status)) {
       if (O.isSome(commands)) {
         // Recorded in the catalog's model first, whose rows write the audit line; an import it holds open already is

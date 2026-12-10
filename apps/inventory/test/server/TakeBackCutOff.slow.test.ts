@@ -166,7 +166,13 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
       expect(view.status).toBe("TakenBack")
       const last = A.last(view.history)
       assertTrue(O.isSome(last), "expected the import's history to hold its take-back")
-      expect(last.value).toMatchObject({ _tag: "TakenBack", removed: 155, kept: 0, by: "Marcus Oyelaran" })
+      expect(last.value).toMatchObject({
+        _tag: "TakenBack",
+        removed: 155,
+        kept: 0,
+        by: "Marcus Oyelaran",
+        finishedLate: true
+      })
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(
         A.map(
@@ -195,7 +201,7 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
 
 layer(TypedApp)("a take-back cut off between the model and D1, then an item edited, then the import read", (it) => {
   it.effect(
-    "the read keeps the edited item, names it, and logs that the model holds no row for it",
+    "the read keeps the edited item, names it, and logs it by SKU",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       | Effect.Error<ReturnType<typeof importedAndCutOff>>
@@ -235,7 +241,7 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       expect(A.map(yield* client.items.list().pipe(marcus), (item) => item.sku)).toEqual([first.sku])
       expect(logged).toContain(first.sku)
       expect(logged).toContain(confirmed.id)
-      expect(Str.includes("the catalog's model holds no row")(logged)).toBe(true)
+      expect(Str.includes("the catalog's model may hold no row")(logged)).toBe(true)
     })
   )
 })

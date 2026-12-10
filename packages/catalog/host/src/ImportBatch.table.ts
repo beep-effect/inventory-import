@@ -14,7 +14,8 @@ import { draftLinks } from "./internal/draftLinks.ts"
 import { confirmedColumns } from "./internal/sharedColumns.ts"
 
 /**
- * A legacy confirm and its counts, including the take-back when one has run.
+ * A legacy confirm and its counts, including the take-back when one has run, and whether the server finished that
+ * take-back late, after its request was cut off between the catalog's model and D1 (`takenBackLate`, 0 or 1).
  *
  * @category models
  */
@@ -35,6 +36,7 @@ export const importBatch = sqliteTable(
     removed: integer("removed").notNull().default(0),
     restored: integer("restored").notNull().default(0),
     kept: integer("kept").notNull().default(0),
+    takenBackLate: integer("takenBackLate").notNull().default(0),
     locale: text("locale"),
     catalogHash: text("catalogHash")
   },

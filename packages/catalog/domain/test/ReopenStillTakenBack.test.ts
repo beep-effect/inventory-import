@@ -47,10 +47,12 @@ import { as, confirmPress, fiveLines, marcus, stage, tableOf, takeBackPress } fr
 const press: ImportCommandsShape["press"] = () => Effect.succeedNone
 const confirm: ImportCommandsShape["confirm"] = () => Effect.succeed(LineKept.Enum.ByTheModel)
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
+// Still walking: the take-back is not held finished, so a reopen has nothing to finish first.
+const heldTakenBack: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(false)
 const reopen: ImportCommandsShape["reopen"] = () => Effect.fail(StillBeingTakenBack.make({}))
 const remove: ImportCommandsShape["remove"] = () => Effect.void
 const recordSuggestion: ImportCommandsShape["recordSuggestion"] = () => Effect.void
-const stillWalking = ImportCommands.of({ press, confirm, takeBack, reopen, remove, recordSuggestion })
+const stillWalking = ImportCommands.of({ press, confirm, takeBack, heldTakenBack, reopen, remove, recordSuggestion })
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 

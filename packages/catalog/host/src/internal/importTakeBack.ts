@@ -168,14 +168,21 @@ export const takeBackOf = Effect.fnUntraced(function* (
   // -- Taking a confirm back -----------------------------------------------------------------------------
 
   // First: mark the confirms in force that were asked for. Every later statement acts only on the confirms this
-  // take-back marked, so a second press, which marks none, writes nothing.
+  // take-back marked, so a second press, which marks none, writes nothing; so does a take-back finished late on two
+  // reads at once, whichever of the two batches D1 runs second.
   const markConfirms = yield* Drizzle.statement({
     Request: TakeBackScope,
     Result: Ids,
     build: ({ request: r, db }) =>
       db
         .update(importBatch)
-        .set({ takeBackId: r.takeBack, takenBackById: r.actor, takenBackByName: r.name, takenBackAt: r.at })
+        .set({
+          takeBackId: r.takeBack,
+          takenBackById: r.actor,
+          takenBackByName: r.name,
+          takenBackAt: r.at,
+          takenBackLate: r.late
+        })
         .where(
           and(
             eq(importBatch.organizationId, r.org),
@@ -297,13 +304,15 @@ export const takeBackOf = Effect.fnUntraced(function* (
     Result: NoRows,
     build: ({ request: r, db }) => {
       const sum = (count: SQL) => takenBackSum({ db, org: r.org, takeBack: r.takeBack, count })
+      // A take-back the server finished late is said as one: the fact's tag is the stored action.
+      const tag = sql`CASE WHEN ${r.late} = 1 THEN 'FinishedTakeBack' ELSE 'TookBack' END`
       return db.insert(activity).select(
         db
           .select(
             activityColumns(r, {
-              action: sql`'TookBack'`.as("action"),
+              action: sql`${tag}`.as("action"),
               detail: sql`''`.as("detail"),
-              fact: sql`json_object('_tag', 'TookBack', 'fileName', ${r.fileName}, 'removed', ${sum(sql`${importBatch.removed}`)},
+              fact: sql`json_object('_tag', ${tag}, 'fileName', ${r.fileName}, 'removed', ${sum(sql`${importBatch.removed}`)},
               'restored', ${sum(sql`${importBatch.restored}`)}, 'kept', ${sum(sql`${importBatch.kept}`)})`.as("fact")
             })
           )
@@ -444,7 +453,8 @@ export const takeBackOf = Effect.fnUntraced(function* (
         id: write.draft,
         takeBack: write.takeBack,
         confirms,
-        at: audit.createdAt
+        at: audit.createdAt,
+        late: write.finishedLate
       })
       // One restore pass per confirm asked for (at most 10): enough for an item each of them replaced in turn.
       const passes = A.flatMap(A.range(1, Num.clamp(confirms.length, { minimum: 1, maximum: 10 })), () => [
@@ -501,7 +511,9 @@ export const takeBackOf = Effect.fnUntraced(function* (
                   ImportEvent.cases.TakenBack.make({
                     batchId: row.id,
                     ...row.attribution.value,
-                    ...sumTakeBackHistory(A.map(group.value, ({ row }) => row))
+                    ...sumTakeBackHistory(A.map(group.value, ({ row }) => row)),
+                    // One take-back stamps the flag on every confirm it marks: its first confirm's says it.
+                    finishedLate: row.takenBackLate
                   })
                 ])
           ]

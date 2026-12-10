@@ -114,6 +114,13 @@ export interface ImportCommandsShape {
     readonly seen: number
     readonly counts: TakeBackCounts
   }) => Effect.Effect<void, TakeBackRefused | StorageUnavailable>
+  /**
+   * Whether the model holds the import taken back with its walk of the items recorded: what a take-back cut off
+   * between the model's write and D1's leaves behind once the model is done with it. False for every other state, for
+   * an import the model has no record of, and for a read that fails, which is logged: a failed read finishes nothing
+   * and fails no request.
+   */
+  readonly heldTakenBack: (input: { readonly importId: ImportId }) => Effect.Effect<boolean>
   /** Sends `ReopenImport` naming the import's last change as the model holds it, under `commandId`. */
   readonly reopen: (input: {
     readonly importId: ImportId

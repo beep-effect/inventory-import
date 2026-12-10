@@ -10,6 +10,8 @@ import type * as DateTime from "effect/DateTime"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
+
 import { Change } from "@inventory/catalog-contract/Import/values/Change.value"
 import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
 import { OutcomeKind } from "@inventory/catalog-contract/Import/values/OutcomeKind.value"
@@ -210,7 +212,8 @@ export class MemTakeBack extends S.Opaque<MemTakeBack, { readonly brand: unique 
     at: S.DateTimeUtc,
     removed: S.Natural,
     restored: S.Natural,
-    kept: S.Natural
+    kept: S.Natural,
+    finishedLate: BoolKeyDefaultFalse
   }).pipe($I.annotate("MemTakeBack", { description: "The take-back of an in-memory confirm, with its counts." }))
 ) {}
 export declare namespace MemTakeBack {
@@ -226,6 +229,7 @@ export declare namespace MemTakeBack {
     readonly removed: number
     readonly restored: number
     readonly kept: number
+    readonly finishedLate?: boolean
   }
 }
 

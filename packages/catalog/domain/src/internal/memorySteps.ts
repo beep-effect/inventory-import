@@ -758,6 +758,7 @@ export const takeBackStep: {
               id: write.takeBack,
               byName: takenBackBy,
               at,
+              finishedLate: write.finishedLate,
               removed: A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision === 1),
               restored: A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && copy.restored),
               kept:
@@ -776,7 +777,8 @@ export const takeBackStep: {
   )
   const said = Activity.make(
     Struct.assign(audit, {
-      action: "TookBackAnImport",
+      // A take-back finished late, on a read or a reopen, is said as one; its detail reads as any take-back's.
+      action: write.finishedLate ? "FinishedACutOffTakeBack" : "TookBackAnImport",
       detail: `${write.fileName}: removed ${removed}${removed === 1 ? " item" : " items"}${
         restored === 0
           ? ""

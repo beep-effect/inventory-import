@@ -176,9 +176,12 @@ layer(TypedApp)("a take-back whose D1 batch is refused part-way", (it) => {
       expect(A.filter(trail, (line) => line.action === "TookBackAnImport")).toHaveLength(0)
       expect((yield* client.items.list().pipe(marcus)).length).toBe(155)
 
+      // A read while D1 still refuses: it tries to finish the take-back the model holds, D1 refuses that batch too,
+      // and the import is answered as it stands, with nothing written.
+      const view = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+      expect(view.status).toBe("Imported")
       // D1 accepts the delete again: the second press takes everything back.
       yield* sql`DROP TRIGGER take_back_refused`
-      const view = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
       const back = yield* client.imports.takeBack({ params, payload: takeBackOf(view) }).pipe(marcus)
       expect(back.status).toBe("TakenBack")
       const takenBack = yield* stored()
