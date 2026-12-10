@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fcc62c404e528fe8afcdf3ef8203067a1e7ff33a1d7a4761a0a802389ea005fa",
+  "review_key": "similar-code:review:v1:533a980248e1e2bd2599265687dc023f69640e8a442df7bb9269487b9ce9c885",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Hook.task.ts within belongs to @beep/repo-cli hook execution, whereas withLayer is a test-only helper in @beep/github-reporting."
+}

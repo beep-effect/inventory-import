@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5fe814bb783d6f57dc5d629022dbad9de0fe25305891fdc1ead342d4edb95506",
+  "review_key": "similar-code:review:v1:3bc9a5e9c4614c6f41533ad84b05950d5fe3d65b0784283f1d50e23412c32994",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ManagedDocument.entry returns Option<{ content, meta }> with full section metadata, whereas ManagedDocument.region returns Option<string> with only the region body."
+}

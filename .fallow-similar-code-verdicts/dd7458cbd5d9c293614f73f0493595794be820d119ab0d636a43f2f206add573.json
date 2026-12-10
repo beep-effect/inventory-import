@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd7458cbd5d9c293614f73f0493595794be820d119ab0d636a43f2f206add573",
+  "review_key": "similar-code:review:v1:bdf57a08e1e5c21e9ddea6ae23e36a8160191158a5804df73926c95b39521020",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Groups.command.ts given belongs to @beep/repo-cli command wiring, whereas withLayer is a test-only helper in @beep/github-reporting."
+}

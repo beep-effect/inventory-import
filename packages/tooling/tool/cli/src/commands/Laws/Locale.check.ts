@@ -31,6 +31,7 @@ const readerTextLeftOut = [
   "packages/foundation/modeling/tsconfig/",
   "packages/foundation/modeling/github-commands/",
   "packages/foundation/modeling/github-references/",
+  "packages/foundation/modeling/github-reporting/",
   "packages/foundation/modeling/iri/",
   "packages/foundation/modeling/jsonc/",
   "packages/foundation/modeling/npm-spec/",

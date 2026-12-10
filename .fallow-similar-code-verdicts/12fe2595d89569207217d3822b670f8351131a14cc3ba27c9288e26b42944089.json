@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:12fe2595d89569207217d3822b670f8351131a14cc3ba27c9288e26b42944089",
+  "review_key": "similar-code:review:v1:57169d2793df555ebd67be5ecfc80b6ee259ca3459d525058621f7f9f8fe7e7c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "escapeAttributeValue escapes HTML attribute values inside @beep/markdown's HTML normalizer, whereas escapeHtml is a local test helper in @beep/github-reporting's GFM test suite."
+}
