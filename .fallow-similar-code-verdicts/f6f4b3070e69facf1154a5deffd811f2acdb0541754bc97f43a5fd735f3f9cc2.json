@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6f4b3070e69facf1154a5deffd811f2acdb0541754bc97f43a5fd735f3f9cc2",
+  "review_key": "similar-code:review:v1:7390d92b94535f4d6b2ad8fc3748cba1da049f43d5f9d77d3dd8117378fe082e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "opFailureReply answers op commands with the down, refused and held failures a world sets. vaultAndGitHubReply answers the vault list, item list and GitHub login lookups. Different commands answered by the same fake workstation."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ba5f9f267be88e842235b16f277449a45d8eedd93a791da18a17cc97cd98955",
+  "review_key": "similar-code:review:v1:05e149efd1709b191c1dc28da9caea261325abb991d35a583ee4e5483c57eb6f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The data-table package's getIsEditableTarget reads isEditableElement, which also yields to a key inside an open cell editor (closest CELL_EDITOR_SELECTOR) and tests tag names; the kit's vendored data-grid and data-table utils test contentEditable and instanceof for input, textarea and select only."
+}

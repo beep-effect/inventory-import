@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:032713a6fbd707282a002eab4c36417bb0f7471cd50a099f7b437cce94f4e77b",
+  "review_key": "similar-code:review:v1:f9f1461f4e9419bd38f6de0e92504849c2f3701b97956c62ef43da7fe34e209f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Catalog.rules AGroupBelongsToItsImportsOrganization checks organization agreement; DecidingGroup OnTheGroupToo requires the decided group's change to be the import's last change."
+}

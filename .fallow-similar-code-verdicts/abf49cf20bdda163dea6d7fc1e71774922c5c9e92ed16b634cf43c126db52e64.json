@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:abf49cf20bdda163dea6d7fc1e71774922c5c9e92ed16b634cf43c126db52e64",
+  "review_key": "similar-code:review:v1:6f9563116145ca176db5f82de7d720e472c76b96be728c42ca6181025255e0ca",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "extractDefinitions splits leading link reference definitions out of a paragraph block into sibling blocks, while finalizeIndented trims trailing blank lines from an indented code block."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:94cc64c73778fb590106fa0babeb032d40f7081c570d9b500585bbc30c745de9",
+  "review_key": "similar-code:review:v1:6f049d58b9dbb3481341c5daff2a09f6b17eafe2cb1b22d7e3305a4b8222bb92",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "draftsOf asks the props-types fix for the drafts it would write. refused asks the props-types law for the offsets it refuses. The fix against the law."
+}

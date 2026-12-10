@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6ea8e205afef813f3f2a5a1c7c049ce14ac450b0a47cc3f3ee7fe3cd6a1b5b83",
+  "review_key": "similar-code:review:v1:e1b15dbb0965ba34acdb1a87f0aa61e67d1c39291e6ecad21b45f207305c61bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uiComponentsCode drawsJsx looks for JSX anywhere in a function's body including nested functions, while defaultsCode drawsJsx stops descending at nested functions."
+}

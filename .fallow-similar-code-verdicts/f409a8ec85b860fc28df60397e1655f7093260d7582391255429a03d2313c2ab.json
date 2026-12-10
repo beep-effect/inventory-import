@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f409a8ec85b860fc28df60397e1655f7093260d7582391255429a03d2313c2ab",
+  "review_key": "similar-code:review:v1:6e411a2256285a81f2d2f3a16ff5212be6acb69a1519c9fe49e9da805a3dec46",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "access-host sessionRefused and access-web Auth.browser asChunk are each one Effect.catchTag for different failures on different sides. sessionRefused (server) turns BetterAuthError into StorageUnavailable during Read, with the storageUnreachable warning log. asChunk (browser) turns BetterAuthClientNotLoaded into the client's ChunkNotLoaded, keeping its cause and leaving BetterAuthRefused in the error channel. No log, and a different error model."
+}

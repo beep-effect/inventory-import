@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c9917769f76985478def40e1a1401808d879762bd064625b832d9767cd6692f8",
+  "review_key": "similar-code:review:v1:d1fb9118c32c0f2eab2ff160f289a94696465123a2917523b2ec2546562e89f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "failuresCode isText accepts any string literal or template literal, while idiomsCode isEmptyText accepts only the empty string literal; different value tests."
+}

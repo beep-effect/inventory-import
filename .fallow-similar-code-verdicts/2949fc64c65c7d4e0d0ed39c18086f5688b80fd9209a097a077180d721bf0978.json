@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2949fc64c65c7d4e0d0ed39c18086f5688b80fd9209a097a077180d721bf0978",
+  "review_key": "similar-code:review:v1:885cbd900be7c5fa30c444dfd1ab4b7a127482279f202d40e3e56b4db3dbb926",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode readsLength matches `.length` reads and `A.length(...)`-style calls, while collectionsCode isGlobalRead matches reads of listed values on listed global objects."
+}

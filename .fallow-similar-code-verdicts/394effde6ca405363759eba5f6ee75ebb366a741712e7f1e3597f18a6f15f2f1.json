@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:394effde6ca405363759eba5f6ee75ebb366a741712e7f1e3597f18a6f15f2f1",
+  "review_key": "similar-code:review:v1:6984179c6e91fd87cb5f4e8d82eb5546bb9af79e7c397f837380c2a3cd9e5ddb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

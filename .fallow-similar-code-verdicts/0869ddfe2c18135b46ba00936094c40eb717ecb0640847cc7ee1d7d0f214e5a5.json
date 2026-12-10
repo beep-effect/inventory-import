@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0869ddfe2c18135b46ba00936094c40eb717ecb0640847cc7ee1d7d0f214e5a5",
+  "review_key": "similar-code:review:v1:6c8cf2864798851518f838423bde56110e683da35a2d2ca38177288abaabebb7",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "escapeBraces replaces brace, comma, period and backslash escapes with placeholder tokens, and unescapeBraces turns those placeholders back into the literal characters; they are inverse passes."
+}

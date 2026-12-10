@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2915f1f2b29af939e2567384fe53aee2fdd9d9ca10bbcd680e00c856a075c1c8",
+  "review_key": "similar-code:review:v1:793429ee0c795e6eb9e8b55f0be7c4ac8824ead50cd7d65dff7f24e331429ccc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

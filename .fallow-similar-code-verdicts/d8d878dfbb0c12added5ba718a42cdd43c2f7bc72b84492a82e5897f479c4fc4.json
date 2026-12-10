@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8d878dfbb0c12added5ba718a42cdd43c2f7bc72b84492a82e5897f479c4fc4",
+  "review_key": "similar-code:review:v1:cca2537132ef8bce7e9b1a55b68c2dcc1d80bca579831bd5879a20d72ab56d28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SignUpFormFields renders the four account-creation fields (name, email, password with breach-check hint, organization name) bound to signUpBoxes and the 'Create account' action; SignInFormFields renders the two credential fields (email or username, current password), LastLoginHint and the 'Sign in' action bound to signInBoxes."
+}

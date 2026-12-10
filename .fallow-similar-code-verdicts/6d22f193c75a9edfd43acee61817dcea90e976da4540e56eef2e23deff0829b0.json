@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d22f193c75a9edfd43acee61817dcea90e976da4540e56eef2e23deff0829b0",
+  "review_key": "similar-code:review:v1:cb1e31526ce342d7666c1bca058bb412e317f17f6f2b644736466aef56efc601",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PaginationList and Pagination are two parts of pagination.tsx: PaginationList renders <PaginationListPart> with \"flex flex-row items-center gap-1\"; Pagination renders <PaginationPart> with \"mx-auto flex w-full justify-center\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

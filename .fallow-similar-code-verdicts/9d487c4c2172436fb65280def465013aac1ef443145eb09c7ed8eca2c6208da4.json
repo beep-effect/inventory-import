@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d487c4c2172436fb65280def465013aac1ef443145eb09c7ed8eca2c6208da4",
+  "review_key": "similar-code:review:v1:e12146fd5c130b22a72a0b01b2273c119cf9410a5b201b3950095ab711a73cb4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode boundNames lists the top-level identifiers a program binds, including non-Effect import locals, while commentsCode declaredBy lists the names one statement declares and adds `default` for a default export."
+}

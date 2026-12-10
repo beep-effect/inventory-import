@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a0c615594fa7acfd11a5a8e83c11caeec39fe0aab5aaaf50cf595f8299e023d3",
+  "review_key": "similar-code:review:v1:c5f91f1ce78c058073cf92c78a5b69f714188945efc769ecfdddea9f9250eadf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Each kit component's useRoot reads its own module's RootContext and returns its own scope type (the action bar's BarScope, the stepper's RootScope, file upload's scope); the shape is React's useContext, the contexts are different."
+}

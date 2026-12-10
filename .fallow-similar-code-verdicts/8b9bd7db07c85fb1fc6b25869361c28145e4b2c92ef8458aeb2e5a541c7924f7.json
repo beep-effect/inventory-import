@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b9bd7db07c85fb1fc6b25869361c28145e4b2c92ef8458aeb2e5a541c7924f7",
+  "review_key": "similar-code:review:v1:91aa02170b05c948779bbdff43321d314bddec27af14bd651c2cc439a3d9b72c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ProposalGroup readFieldGroup matches exact tails (form, thousands, day-first, month-first); readQualifiedGroup matches prefixed or suffixed tails and falls back to Legacy. Successive stages of one parser."
+}

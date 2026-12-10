@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:339b8c44cb39f10c54504d4db4411d55d08972326ac780982c3363093499a162",
+  "review_key": "similar-code:review:v1:2fec2713f2a6a78a009d8268b6dcc1ba1a2a2376155a3660ad03538becf1fd94",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenubarShortcut (menubar.tsx) renders `menubar-shortcut` as <span> with \"ml-auto text-xs tracking-widest text-muted-foreground\"; ContextMenuShortcut (context-menu.tsx) renders `context-menu-shortcut` as <span> with \"ml-auto text-xs tracking-widest text-muted-foreground\". The same Shortcut part with the same markup in two vendored components, kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fb1c2b0ef18ef800b3226803ba95e345f5de72bf2d0775322fafac9200f6115",
+  "review_key": "similar-code:review:v1:2175f98da71e902c9a4a389af96ed7cb545bac5354dbae25c115edd1ed1eb262",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "propsTypesFix touching asks whether only blanks and at most one line break lie between a comment's end and a place. moduleHeadersFix adjacent asks whether the second comment of a pair is a line comment on the very next line. Different pairs and different tests."
+}

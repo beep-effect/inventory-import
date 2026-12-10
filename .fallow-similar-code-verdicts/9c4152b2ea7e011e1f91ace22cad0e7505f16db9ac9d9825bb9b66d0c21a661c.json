@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c4152b2ea7e011e1f91ace22cad0e7505f16db9ac9d9825bb9b66d0c21a661c",
+  "review_key": "similar-code:review:v1:0a3cd4064b2f5d33b8c37d87cc229982e9417b0fa3d60fee8c4a6f2f223a74af",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialog (alert-dialog.tsx) renders <AlertDialogPart>; DialogClose (dialog.tsx) renders <DialogClosePart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

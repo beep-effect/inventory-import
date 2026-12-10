@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:57f79656c47f2d044426f4d15ba48a9e1fa1d014891a7af1cf5195e6813bc3d2",
+  "review_key": "similar-code:review:v1:3af764391b89dec0206db9b69eb07462494f8554b4be6935bc7048e68ee68d6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerOn builds on modelsOn: it merges the models with telemetry and runs modelsWorker; modelsOn builds the HostedModels service. Caller and callee."
+}

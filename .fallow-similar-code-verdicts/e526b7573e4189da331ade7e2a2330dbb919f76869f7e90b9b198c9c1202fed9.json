@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e526b7573e4189da331ade7e2a2330dbb919f76869f7e90b9b198c9c1202fed9",
+  "review_key": "similar-code:review:v1:00e86ef0eaac427eec8fbf190ab03a05e2da174f3bb5fedb47999fdaad4cd51b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "schemaMake asks for make on a non-namespace object; calls asks for one name. Different questions in one law."
+}

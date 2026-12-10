@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ab64c077e596c81d94cef8e86aec22281332785a6d8e0525ab7865478056254f",
+  "review_key": "similar-code:review:v1:a69c40e1814aee72cc294992d8bb8503e1693565414875c23fa2376167b8858d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FacetedClear (faceted.tsx) renders <SelectClearPart> with \"relative mt-1 flex w-full cursor-default items-center ...\"; ComboboxClear (combobox.tsx) renders <ComboboxClearPart> with \"pointer-events-none\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

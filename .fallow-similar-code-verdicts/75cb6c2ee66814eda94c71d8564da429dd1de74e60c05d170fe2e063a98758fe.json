@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:75cb6c2ee66814eda94c71d8564da429dd1de74e60c05d170fe2e063a98758fe",
+  "review_key": "similar-code:review:v1:b87f39ebd00ad930b9d72d5f6550bc4cffb9dde1d5cf09dcc0a7a954e5500152",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "chainRoot returns object and property for the identity law; memberRoot returns module and member for the shapes law and recurses through its own chainRoot. Different shapes and wrappers."
+}

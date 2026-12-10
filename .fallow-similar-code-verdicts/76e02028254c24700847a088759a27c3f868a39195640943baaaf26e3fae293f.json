@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:76e02028254c24700847a088759a27c3f868a39195640943baaaf26e3fae293f",
+  "review_key": "similar-code:review:v1:f455c75a2e61218dbe025df36e268886fb453eb7a6a5a65d237e474c65cbec82",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isEncodedMake and isDecodeCall test different calls of the unchecked law."
+}

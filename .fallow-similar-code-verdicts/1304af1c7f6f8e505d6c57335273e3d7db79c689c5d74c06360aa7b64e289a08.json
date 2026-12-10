@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1304af1c7f6f8e505d6c57335273e3d7db79c689c5d74c06360aa7b64e289a08",
+  "review_key": "similar-code:review:v1:5deeb19e7e256fe48df630a993df70d07438aec62099fe3d3322a7ef848f0e02",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerTrigger and Drawer are two parts of drawer.tsx: DrawerTrigger renders <DrawerTriggerPart>; Drawer renders <DrawerPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

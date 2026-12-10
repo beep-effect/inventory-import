@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:58e96008167c5009e33d7de68b177b81a5f8f901f789d29fea28a0cae15dc8a2",
+  "review_key": "similar-code:review:v1:6c3016a8fda46ca33cd83ea389b51233df3f097a1d0d6991674b801cd71ee6ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecisionFlags flagsFromDecision turns a decision into out/kept flags; decisionFromFlags turns flags back into a place. Inverse conversions."
+}

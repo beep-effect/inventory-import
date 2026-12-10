@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da610cc2ecfaea944424ca278dbbb359a08b1d796775c313246e371e635821b8",
+  "review_key": "similar-code:review:v1:e787214565981ad5b2f937a990c5d5d0580690a0db45ab4f9c05f4d74c756af8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importTakeBack changedCreated finds items created by an import that changed since; importRemoving removable checks an open draft has no items and no replacement in force."
+}

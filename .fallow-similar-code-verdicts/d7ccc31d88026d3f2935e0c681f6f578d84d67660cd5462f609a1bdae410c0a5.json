@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7ccc31d88026d3f2935e0c681f6f578d84d67660cd5462f609a1bdae410c0a5",
+  "review_key": "similar-code:review:v1:a1133065ff277f114cd27ca98b15745699c1164fb41701dcc4517f834da2c5eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "helpTreeOf builds the help tree; helpTreeCommand is the CLI command printing it. Caller and callee."
+}

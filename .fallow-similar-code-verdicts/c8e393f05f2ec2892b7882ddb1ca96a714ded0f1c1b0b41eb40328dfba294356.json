@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c8e393f05f2ec2892b7882ddb1ca96a714ded0f1c1b0b41eb40328dfba294356",
+  "review_key": "similar-code:review:v1:727bf4acc8dff3730d78e3aaaaf0a852a4c55dfb54482a45f6a1dedfdbf4ccd2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode declaredAtTop pairs every top-level statement with an exported flag (only named exports unwrapped); ownDeclaration unwraps named and default exports and drops the exported flag."
+}

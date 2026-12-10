@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5328f3555f79e5e4dfcaab52099d04cdd66ca5f80e6292b3d56479d6591ad58",
+  "review_key": "similar-code:review:v1:fa535b06fcba66c08ab32f03ecbb56c23b83fbc26ef9c9f18a1064bc395b7e4d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode boundNames lists every top-level bound name (imports, declarations), while blocksCode exportedBy lists only names exported by an export-named statement, including local specifiers."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2fc4fee582eef1894086c5c0077341568b4a764a6affa2618472f725baa6725f",
+  "review_key": "similar-code:review:v1:03557ba900bacfdb1e220d5c5201d3d6f68e9a3968880a677d701d8878803014",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "YamlNodeBase.findAtOffset and JsoncNode.findAtOffset are each package's node API, delegating to their own tree walk over their own node type."
+}

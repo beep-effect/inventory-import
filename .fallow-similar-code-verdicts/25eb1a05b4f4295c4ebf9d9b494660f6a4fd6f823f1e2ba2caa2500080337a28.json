@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:25eb1a05b4f4295c4ebf9d9b494660f6a4fd6f823f1e2ba2caa2500080337a28",
+  "review_key": "similar-code:review:v1:1ce8d67e8a2ccda52201b72f6de6d94ab63cc10af4522ec0fbf6b2e6cf9addb4",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inline-pass.test.ts takes a bare source string using the default dialect, while gfm-inlines.test.ts takes { source, dialect } to compare CommonMark and GFM inline parsing."
+}

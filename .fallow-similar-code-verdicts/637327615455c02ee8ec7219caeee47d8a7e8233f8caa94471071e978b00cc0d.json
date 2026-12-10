@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:637327615455c02ee8ec7219caeee47d8a7e8233f8caa94471071e978b00cc0d",
+  "review_key": "similar-code:review:v1:cb5ed37353d4d84c1e3bd48e6a68252fc2c817c09c60f02b4b768e326141abc1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeGeneration decodes PROV_QUALIFIED_GENERATION/PROV_WAS_GENERATED_BY into a Generation record (entity parent, activity target); decodeUsage decodes PROV_QUALIFIED_USAGE/PROV_USED into a Usage record (activity parent, entity target)."
+}

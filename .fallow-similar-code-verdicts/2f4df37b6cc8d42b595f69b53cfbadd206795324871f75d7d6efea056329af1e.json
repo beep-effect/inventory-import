@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f4df37b6cc8d42b595f69b53cfbadd206795324871f75d7d6efea056329af1e",
+  "review_key": "similar-code:review:v1:dd41f2e22b3fd4a7ba0b72bd3e377249a4d9298bb310ef25f9315c017bad5c3b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readSpacesOption reads the numeric spaces option, while readSequencesOption reads the boolean indentSequences option, each validated against its own field schema."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a67acef5dabebdce1b657c62ba9b97d5584b3eac477a30f3f6881bf6760f092",
+  "review_key": "similar-code:review:v1:e3aff1fedada8612127029b1fd9d97d0eb452d6f1e6ede562a6688bceba21b62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarMenuAction (sidebar.tsx) renders `sidebar-menu-action` as <Comp> with \"absolute top-1.5 right-1 flex\"; SidebarGroupAction (sidebar.tsx) renders `sidebar-group-action` as <Comp> with \"absolute top-3.5 right-3 flex\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

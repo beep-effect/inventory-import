@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:474e21a4b894b87e061cd009c00b777635b6fcfa0c60ebd0278a72623e3cde87",
+  "review_key": "similar-code:review:v1:22a1eb5496a397a339968255ba917c0286882353f45f520dcb1ac5a629c877d3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectSemanticSchemaMetadataResult traverses a Schema's AST annotations and decodes an array of payloads; makeSemanticSchemaMetadataResult decodes a single unknown metadata payload."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f616d9e6a6c475eede09cc081ff714b21560f28899c52233b8e3aedb44a17e4",
+  "review_key": "similar-code:review:v1:69d42a47e4c9e3a23b8519a562b230a87f0c3df2e7936d1e11eb86f619336201",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "BubbleGroup (bubble.tsx) renders `bubble-group` as <div> with \"flex min-w-0 flex-col gap-2\"; SidebarGroup (sidebar.tsx) renders `sidebar-group` as <div> with \"relative flex w-full min-w-0\". The same Group part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

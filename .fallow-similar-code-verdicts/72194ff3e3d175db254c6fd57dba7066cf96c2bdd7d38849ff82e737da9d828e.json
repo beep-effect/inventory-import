@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:72194ff3e3d175db254c6fd57dba7066cf96c2bdd7d38849ff82e737da9d828e",
+  "review_key": "similar-code:review:v1:b315f7b47d170478d86bd6d04982b0b131a0220aa62b6743d0d2eb16f0e31606",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixReads withLineBreak moves an end past the line break right after it. lineEnd finds where an offset's line ends, before its line break. Step over a break against find a line end."
+}

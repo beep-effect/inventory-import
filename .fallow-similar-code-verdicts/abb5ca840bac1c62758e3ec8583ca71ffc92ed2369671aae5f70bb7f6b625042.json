@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:abb5ca840bac1c62758e3ec8583ca71ffc92ed2369671aae5f70bb7f6b625042",
+  "review_key": "similar-code:review:v1:a796b55df2c2037ee83eae39f63631214233155ba7fb5da71ecb2549d4168dec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ScratchTemplates service writes a note-store service scaffold, while verify writes a domain aggregate for the prover; the files and their text differ."
+}

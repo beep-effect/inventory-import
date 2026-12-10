@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bbfdf90086f32948779e4e5fa0c73147d0dcfe41a29bda267b73bb225de89dcc",
+  "review_key": "similar-code:review:v1:86bbe0fcfb3e9b2938325dab7b2bb90d82a0f2882c9f14fd279b9ac914e10331",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uiHoldsCode makesFunction recognises calls that make a function (dual, flow, fn), while uncheckedCode isEncodedMake recognises S.toEncoded(...).make; they only share the walk to a callee's member name."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad0357298373326d187e74b980ecf7522d6697f6326092a7d84b55f50f9c7b38",
+  "review_key": "similar-code:review:v1:61f33d0f6f292246f308d93237eb7a77f24f35cf07d6f05c975e6c953b026484",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CollapsiblePanel and Collapsible are two parts of collapsible.tsx: CollapsiblePanel renders <CollapsiblePanelPart>; Collapsible renders <CollapsiblePart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

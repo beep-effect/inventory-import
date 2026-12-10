@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2e9947b94de589a5f0532f9ba326783f1133d15d53fe4e2d30a5bbb29e2a492",
+  "review_key": "similar-code:review:v1:596026c10228aeb405e6afe86620aab4622ae85389e41b6ee00e6f5bfd548fdc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyTitle (empty.tsx) renders `empty-title` as <div> with \"text-lg font-medium tracking-tight\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

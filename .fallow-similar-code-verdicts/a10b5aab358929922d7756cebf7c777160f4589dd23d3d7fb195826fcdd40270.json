@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a10b5aab358929922d7756cebf7c777160f4589dd23d3d7fb195826fcdd40270",
+  "review_key": "similar-code:review:v1:5ca5cf00a54e4bc0062a61859a6258cd84be8d02b943d63647991fef164e563b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "viewRequest (test support) returns an encoded ViewRequest with one Name column for HTTP bodies; request (Assistant test) wraps a decoded ViewRequest.make over the test's items columns in a payload. Different shapes for different call paths."
+}

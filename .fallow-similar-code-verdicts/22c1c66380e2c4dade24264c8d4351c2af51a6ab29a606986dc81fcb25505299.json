@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:22c1c66380e2c4dade24264c8d4351c2af51a6ab29a606986dc81fcb25505299",
+  "review_key": "similar-code:review:v1:315f81e5b424c964788c436a8dc95a2f1c1ec7cc28ebece697b55a51a6dfd8dd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EncodedForms.test roundTrip decodes one encoded value and encodes it again, to check the encoded form survives. Records.test decodes only decodes each sample and discards the results. A round trip against a decode of many samples."
+}

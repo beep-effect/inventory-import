@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b691af0747630c77138a81146345cdaf0e662fd1446d956c82c0845250301389",
+  "review_key": "similar-code:review:v1:4fa9f70ebd08ecdd112037a065643de9bd74251f1cabdf3cda3c4c158dd8ccf4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The package's DataTableFilterItem draws one row of the filter menu over a FilterMenuRow of the table's own query; the kit's draws one over a TanStack ColumnFilterItem and column. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+}

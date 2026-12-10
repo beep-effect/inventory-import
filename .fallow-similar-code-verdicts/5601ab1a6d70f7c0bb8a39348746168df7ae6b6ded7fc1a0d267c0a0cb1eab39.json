@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5601ab1a6d70f7c0bb8a39348746168df7ae6b6ded7fc1a0d267c0a0cb1eab39",
+  "review_key": "similar-code:review:v1:94056150449eaf1c8fb507a947a0c39d3ad3f060b741b5627a8e3608bcf3f8a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "License.parseResult accepts LicenseRef identifiers; LicenseException.parseResult requires an exception catalog entry. They construct different schema classes."
+}

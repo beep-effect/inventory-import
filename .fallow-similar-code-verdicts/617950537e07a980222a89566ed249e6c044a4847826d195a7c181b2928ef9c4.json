@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:617950537e07a980222a89566ed249e6c044a4847826d195a7c181b2928ef9c4",
+  "review_key": "similar-code:review:v1:3593fb4b7fa2b0e37861f7a2c2d6c874cf657c65075ca7543243b73f26049d04",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced and its removed+kept to equal inForce. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

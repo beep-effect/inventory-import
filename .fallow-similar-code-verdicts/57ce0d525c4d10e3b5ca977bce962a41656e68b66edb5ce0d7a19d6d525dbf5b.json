@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:57ce0d525c4d10e3b5ca977bce962a41656e68b66edb5ce0d7a19d6d525dbf5b",
+  "review_key": "similar-code:review:v1:ee6cd00ffd491c715ac0f977ea87bf892c5b948275abfc8a69453c689630c32e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "storageOf in the ui package's Storage.twin.ts and storageOf in the client package's StoredKeys.test.ts are the same in-memory Storage over a record. A test fixture kept local to each package's tests: neither package's test support is exported to the other."
+}

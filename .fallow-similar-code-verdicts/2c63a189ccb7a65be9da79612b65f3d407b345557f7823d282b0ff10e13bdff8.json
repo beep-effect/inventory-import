@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2c63a189ccb7a65be9da79612b65f3d407b345557f7823d282b0ff10e13bdff8",
+  "review_key": "similar-code:review:v1:7e3e1e9a1ea088be4777bc31f8dbf8d2098424cf27b1732c6be1271074f69437",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertBoolLeaf compares the value with the corpus spelling read as true or false, while assertStringLeaf compares the value with the corpus string as written; each checks its own toml-test leaf type."
+}

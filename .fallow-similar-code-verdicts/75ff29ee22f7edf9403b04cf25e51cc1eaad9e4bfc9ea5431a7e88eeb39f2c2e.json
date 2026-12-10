@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:75ff29ee22f7edf9403b04cf25e51cc1eaad9e4bfc9ea5431a7e88eeb39f2c2e",
+  "review_key": "similar-code:review:v1:3ff6becf814035f15ba502b89b546c37aea736d3337039f379eb8434e1e3e5bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import; Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import). Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

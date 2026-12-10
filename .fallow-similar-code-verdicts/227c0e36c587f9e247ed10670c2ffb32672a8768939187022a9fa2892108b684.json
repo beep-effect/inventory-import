@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:227c0e36c587f9e247ed10670c2ffb32672a8768939187022a9fa2892108b684",
+  "review_key": "similar-code:review:v1:0a73c9bc7a85933af020a88e1453a3328418116e41308d7d4bf4376df6237659",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentsCode provenanceOffsets returns offsets of goal-provenance mentions inside a line, while inlinePointerOffsets returns line starts of inline pointers; different matchers and offsets."
+}

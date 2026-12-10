@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a5fccd09f6785ce71ceeb8f5270900fc35cbf3e1521940cf98aea33bc788ca2",
+  "review_key": "similar-code:review:v1:72f9d6ce93337f2fc3dbc7212135d92cd63b809caeef2c3efa4b0be83ef77740",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CarouselItem (carousel.tsx) renders <CarouselItemPart> with \"min-w-0 shrink-0 grow-0 basis-full\"; AccordionItem (accordion.tsx) renders <AccordionItemPart> with \"border-b last:border-b-0\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

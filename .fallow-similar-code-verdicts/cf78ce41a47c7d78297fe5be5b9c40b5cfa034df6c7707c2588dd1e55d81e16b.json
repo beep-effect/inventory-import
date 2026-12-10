@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf78ce41a47c7d78297fe5be5b9c40b5cfa034df6c7707c2588dd1e55d81e16b",
+  "review_key": "similar-code:review:v1:d5e43db82b89e0388851922f27ba8407814b68477b30935ee709e39236b34d2d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "pythonRepr renders values as Python repr text; keyOf produces type-prefixed keys for ontology expression values."
+}

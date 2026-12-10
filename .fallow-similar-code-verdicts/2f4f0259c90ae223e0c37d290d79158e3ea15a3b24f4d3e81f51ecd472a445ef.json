@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f4f0259c90ae223e0c37d290d79158e3ea15a3b24f4d3e81f51ecd472a445ef",
+  "review_key": "similar-code:review:v1:b46fea1069b7afd8b1eccb6e1d0ee269dc81cf30f848e2e61114db244b83fb60",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.sort is the public ascending sort; dedupeSorted in VersionCache calls it and then removes adjacent duplicates for the cache's sorted store."
+}

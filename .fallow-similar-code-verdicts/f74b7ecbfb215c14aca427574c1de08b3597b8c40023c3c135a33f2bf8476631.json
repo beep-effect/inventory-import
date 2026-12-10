@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f74b7ecbfb215c14aca427574c1de08b3597b8c40023c3c135a33f2bf8476631",
+  "review_key": "similar-code:review:v1:31230b97086697170d4819e808f29166964e597a0734e14b85bde03a47a5bce7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CellReading writtenDate reads a written-month date (day-first only) through isoDate; readingsOf turns the two optional readings into a DateReadings case. One calls the other."
+}

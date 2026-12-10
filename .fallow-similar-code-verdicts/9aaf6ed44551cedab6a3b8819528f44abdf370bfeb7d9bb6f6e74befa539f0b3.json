@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9aaf6ed44551cedab6a3b8819528f44abdf370bfeb7d9bb6f6e74befa539f0b3",
+  "review_key": "similar-code:review:v1:32dbf2974a4040899689b6412de69c087a3ac0c6a00fb57602bcaba677b60233",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdSpec writes a Playwright spec that posts a write, waits for the guard to hold it and reports whether it settled. realmSpec writes one that runs the realm attacks and reports their outcomes. Different specs for different attacks."
+}
