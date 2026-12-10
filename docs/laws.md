@@ -256,8 +256,10 @@ copied tests included, with no override.
   appends one line to `beep/edit-hook.ndjson` in the git common dir (`git rev-parse --git-common-dir`), shared by every
   worktree of the clone and moved to `edit-hook.1.ndjson` past 2 MiB: the time, the file's ending, how the call and
   the fixing ended, the passes, each law's places fixed (`fixed`) and the lines its
-  refusal said (`refusedLines`, headings included: the judging laws hand out rendered lines, not places), and the
-  milliseconds of the fixing and of the call, never a path or code. Read it with `jq`:
+  refusal said (`refusedLines`, headings included: the judging laws hand out rendered lines, not places), the
+  milliseconds of the fixing and of the call (`ms.total`), the harness (`harness`: `BEEP_EDIT_HARNESS`, or
+  `claude-code` when that is unset) and the peak memory (`peak`, bytes) when `/proc/self/status` gives one, never a
+  path or code. A line written before those two fields reads them back as absent. Read it with `jq`:
   `jq -c 'select(.outcome == "Refused")'` for the refusals,
   `jq -s 'map(.laws[]) | group_by(.law) | map({law: .[0].law, fixed: (map(.fixed) | add)})'` for the places each law
   fixed, `jq -s 'map(.ms.total) | max'` for the slowest call, `jq -c 'select(.ms.fix > 5000)'` for a fix that outran its

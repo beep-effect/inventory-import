@@ -6,11 +6,14 @@
  *
  * Must not break: the role is never held twice. A claim wins only on an empty record, a released one or a lapsed
  * lease, and is refused with the holder's name otherwise. A renewal or a release by a session that does not hold the
- * current generation is refused, naming who does. A session with neither a thread id nor a session id cannot claim.
+ * current generation is refused, naming who does. A session with neither a thread id nor a session id cannot claim. A
+ * handover is the holder's own write of its successor as the next generation, so the successor has a whole lease to
+ * claim it in.
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -19,7 +22,8 @@ import * as Struct from "effect/Struct"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { Harness } from "../Pr/Provenance.schema.ts"
+import type { Footer } from "../Pr/Provenance.schema.ts"
+import { Harness, SessionFacts } from "../Pr/Provenance.schema.ts"
 import { RoleFinding, RoleHolder, RoleRecord, defaultSweepMinutes } from "./Role.schema.ts"
 
 /**
@@ -38,9 +42,21 @@ export const lapsesAt = (record: RoleRecord): DateTime.Utc =>
 export const isLapsed = (at: { readonly record: RoleRecord; readonly now: DateTime.Utc }): boolean =>
   DateTime.isGreaterThanOrEqualTo(at.now, lapsesAt(at.record))
 
+/** The two ids a session can be named by, as the footer and the record both keep them. */
+type SessionIds = {
+  readonly threadId: O.Option<string>
+  readonly sessionId: O.Option<string>
+}
+
 /** What names a session: its T3 thread when it runs under T3, else the harness's own session id. */
-const keyOf = (holder: RoleHolder): O.Option<string> =>
-  O.orElse(holder.session.threadId, () => holder.session.sessionId)
+const idOf = (ids: SessionIds): O.Option<string> => O.orElse(ids.threadId, () => ids.sessionId)
+
+/** Whether two sessions' ids name the same session; one with no id is the same as nobody. */
+const sameIds = (pair: { readonly one: SessionIds; readonly other: SessionIds }): boolean =>
+  O.match(idOf(pair.one), { onNone: () => false, onSome: (key) => O.contains(idOf(pair.other), key) })
+
+/** What names a holder's session. */
+const keyOf = (holder: RoleHolder): O.Option<string> => idOf(holder.session)
 
 /**
  * Whether two holders are the same session; a holder with no id is the same as nobody.
@@ -152,7 +168,8 @@ const renewed: {
 )
 
 /**
- * What a claim writes, or why it is refused. The holder's own claim renews its generation.
+ * What a claim writes, or why it is refused. The holder's own claim renews its generation and refreshes what the
+ * record says of it, which is how a successor named by a handover fills in its title, harness, model and machine.
  *
  * @category combinators
  */
@@ -164,7 +181,9 @@ export const claim = (ask: Ask): Result.Result<RoleRecord, RoleFinding> => {
       record.released
         ? Result.succeed(nextGeneration(ask, "Claimed"))
         : sameSession({ one: record.holder, other: ask.me })
-          ? Result.succeed(renewed(record, { now: ask.now, released: false }))
+          ? Result.succeed(
+              RoleRecord.make(Struct.assign(record, { holder: ask.me, renewedAt: ask.now, released: false }))
+            )
           : isLapsed({ record, now: ask.now })
             ? Result.succeed(nextGeneration(ask, "LeaseLapsed"))
             : Result.fail(
@@ -203,9 +222,59 @@ export const renew = (ask: Ask): Result.Result<RoleRecord, RoleFinding> =>
 export const release = (ask: Ask): Result.Result<RoleRecord, RoleFinding> =>
   Result.map(heldByMe(ask), (record) => renewed(record, { now: ask.now, released: true }))
 
+/**
+ * The successor a handover names: its T3 thread and its machine, and nothing else known of it until it claims.
+ *
+ * @category constructors
+ */
+export const successor = (named: { readonly thread: string; readonly machine: string }): RoleHolder =>
+  RoleHolder.make({
+    session: SessionFacts.make({
+      threadId: O.some(named.thread),
+      sessionId: O.none(),
+      threadTitle: O.none(),
+      sessionName: O.none(),
+      harness: "Unknown",
+      entrypoint: O.none(),
+      model: O.none()
+    }),
+    machine: named.machine
+  })
+
+/**
+ * What a handover writes, or why it is refused: only the current generation's holder hands the role over, and the
+ * successor holds the next generation from now, with the sweep's interval unchanged.
+ *
+ * @category combinators
+ */
+export const handover = (ask: {
+  readonly current: O.Option<RoleRecord>
+  readonly me: RoleHolder
+  readonly now: DateTime.Utc
+  readonly to: RoleHolder
+}): Result.Result<RoleRecord, RoleFinding> =>
+  Result.map(heldByMe(ask), (record) =>
+    RoleRecord.make({
+      version: 1,
+      generation: record.generation + 1,
+      holder: ask.to,
+      taken: "HandedOver",
+      takenAt: ask.now,
+      renewedAt: ask.now,
+      released: false,
+      sweepMinutes: record.sweepMinutes,
+      predecessor: O.some(record.holder)
+    })
+  )
+
 /** A holder in one line: its title, its ids, its harness and model, and its machine. */
-const holderWords = (holder: RoleHolder): string => {
-  const session = holder.session
+const holderWords = (holder: RoleHolder): string => `${sessionWords(holder.session)} on ${holder.machine}`
+
+/** What the footer and the record both say of a session: its ids, its titles, its harness and its model. */
+type SessionNamed = Pick<SessionFacts, "threadId" | "sessionId" | "threadTitle" | "sessionName" | "harness" | "model">
+
+/** A session in one line: its title, its ids, and its harness and model. */
+const sessionWords = (session: SessionNamed): string => {
   const title = session.threadTitle.pipe(
     O.orElse(() => session.sessionName),
     O.getOrElse(() => "untitled")
@@ -216,7 +285,58 @@ const holderWords = (holder: RoleHolder): string => {
     onSome: (id) => ` ${Harness.harnessOwnName(session.harness)} ${id}`
   })
   const model = O.getOrElse(session.model, () => "model unknown")
-  return `"${title}"${thread}${own} (${model}) on ${holder.machine}`
+  return `"${title}"${thread}${own} (${model})`
+}
+
+/**
+ * Whether the session asking owns a pull request: its footer names it among the sessions that opened or pushed it.
+ *
+ * @category predicates
+ */
+export const ownsPull = (ask: { readonly footer: O.Option<Footer>; readonly me: SessionNamed }): boolean =>
+  O.match(ask.footer, {
+    onNone: () => false,
+    onSome: (footer) => A.some(footer.sessions, (session) => sameIds({ one: ask.me, other: session }))
+  })
+
+/**
+ * Whether the session asking may merge a pull request it does not own: only while it holds the current generation of
+ * the orchestrator role. The leave is that generation; a refusal names the pull request's owners and the role's holder.
+ *
+ * @category combinators
+ */
+export const mergeLeave = (ask: {
+  readonly number: number
+  readonly footer: O.Option<Footer>
+  readonly me: SessionNamed
+  readonly current: O.Option<RoleRecord>
+  readonly now: DateTime.Utc
+}): Result.Result<number, string> => {
+  const holding = O.filter(
+    ask.current,
+    (record) =>
+      !record.released && !isLapsed({ record, now: ask.now }) && sameIds({ one: record.holder.session, other: ask.me })
+  )
+  if (O.isSome(holding)) return Result.succeed(holding.value.generation)
+  const owners = O.match(ask.footer, {
+    onNone: () => "it has no provenance footer, so it names no owner",
+    onSome: (footer) =>
+      A.isReadonlyArrayEmpty(footer.sessions)
+        ? "its footer names no session"
+        : `its footer names ${A.join(A.map(footer.sessions, sessionWords), ", ")}`
+  })
+  const holder = O.match(ask.current, {
+    onNone: () => "no session holds the orchestrator role",
+    onSome: (record) =>
+      record.released
+        ? "the orchestrator role is released"
+        : isLapsed({ record, now: ask.now })
+          ? `the orchestrator role's lease lapsed (generation ${record.generation}, ${holderWords(record.holder)})`
+          : `generation ${record.generation} of the orchestrator role is held by ${holderWords(record.holder)}`
+  })
+  return Result.fail(
+    `Refused: this session, ${sessionWords(ask.me)}, neither owns #${ask.number} nor holds the orchestrator role: ${owners}, and ${holder}. The owner or the holder merges it; a session that should hold the role runs \`bun run beep orchestrator claim\` first.`
+  )
 }
 
 /**
@@ -247,6 +367,10 @@ export const roleSentence = (finding: RoleFinding): Line =>
     Renewed: (done) =>
       out(`Generation ${done.generation} renewed; its lease lapses at ${DateTime.formatIso(done.lapsesAt)}.`),
     LetGo: (done) => out(`Generation ${done.generation} released; any session may claim the next.`),
+    HandedOver: (done) =>
+      out(
+        `Generation ${done.generation} is handed over to ${holderWords(done.holder)}; it claims to take it, before ${DateTime.formatIso(done.lapsesAt)}.`
+      ),
     HeldByAnother: (held) =>
       err(
         `Refused: generation ${held.generation} is held by ${holderWords(held.holder)} until ${DateTime.formatIso(held.lapsesAt)}. Report to that thread, or ask it to hand over.`

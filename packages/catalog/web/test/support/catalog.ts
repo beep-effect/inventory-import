@@ -62,6 +62,7 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -78,6 +79,7 @@ import { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ItemFacets } from "@inventory/catalog-contract/Item/ItemQuery.payload"
 import { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
 import type { CatalogApiClient, CatalogClientShape } from "@inventory/catalog-web/Catalog.runtime"
 import { CatalogClient, configureCatalog } from "@inventory/catalog-web/Catalog.runtime"
 import { apiRuntime, forgetReads, provideApi } from "@inventory/client/Api.runtime"
@@ -85,6 +87,9 @@ import { makeApi } from "@inventory/client/Call.runtime"
 import { provideMember, provideWhoIsSignedInAsked } from "@inventory/client/Member.runtime"
 import { settle, testTime } from "@inventory/client/TestWorld"
 import { Invariant } from "@inventory/kernel/Invariant"
+
+/** The catalog model's member client, as a test gives the model's reads. */
+type MemberClient = Context.Service.Shape<typeof CatalogMemberApi.Client>
 
 declare const typedClient: CatalogApiClient
 export type SuggestAnswer = Effect.Success<ReturnType<typeof typedClient.imports.suggest<"decoded-only">>>
@@ -145,13 +150,15 @@ export const catalogLayer = (client: CatalogApiClient): Layer.Layer<CatalogClien
  * A registry whose catalog client answers with `endpoints`; the calls made outside atoms (the review's saver) reach
  * the same stand-in. With `idleTTL`, it keeps an atom nobody reads for that long, as the app's does for 400 ms; with
  * `signedIn`, the member is read from that atom, as the app reads it from the session; with `time`, every runtime it
- * binds keeps that time (the test's, from `testTime`), and none does without it.
+ * binds keeps that time (the test's, from `testTime`), and none does without it; with `model`, the model's reads
+ * (`catalogModel.queried`) are asked of that member client.
  */
 export const registryStart = {
   idleTTL: O.none<number>(),
   signedIn: O.none<Parameters<typeof provideMember>[0]>(),
   asked: O.none<Parameters<typeof provideWhoIsSignedInAsked>[0]>(),
-  retryWrites: false
+  retryWrites: false,
+  model: O.none<MemberClient>()
 }
 
 /** What `registryFor` is given. */
@@ -163,6 +170,8 @@ type RegistryInput = {
   readonly asked: O.Option<Parameters<typeof provideWhoIsSignedInAsked>[0]>
   /** Writes go through the app's own `callWrite`: a failure that may pass is sent again, as it is in the app. */
   readonly retryWrites: boolean
+  /** The member client the model's reads are asked of; none for a test that asks the model nothing. */
+  readonly model: O.Option<MemberClient>
 }
 
 /**
@@ -192,7 +201,17 @@ const catalogRegistry = (options: {
   })
   const registry = AtomRegistry.make({
     initialValues: [
-      catalogLayer(client).pipe(Layer.merge(time), provideApi),
+      catalogLayer(client).pipe(
+        Layer.merge(time),
+        Layer.merge(
+          // Held as a layer that adds nothing the runtime is typed with: what it provides is the test's promise.
+          O.match(input.model, {
+            onNone: (): Layer.Layer<never> => Layer.empty,
+            onSome: (member): Layer.Layer<never> => Layer.succeedContext(Context.make(CatalogMemberApi.Client, member))
+          })
+        ),
+        provideApi
+      ),
       ...input.signedIn.pipe(O.map(provideMember), O.toArray),
       ...input.asked.pipe(O.map(provideWhoIsSignedInAsked), O.toArray)
     ],
