@@ -914,5 +914,9 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
    * keeping Alchemy's `RuntimeContext` inside the driver seam.
    */
   static readonly runApi = <A, E>(effect: Effect.Effect<A, E, RuntimeContext>): Effect.Effect<A, E> =>
-    effect.pipe(Effect.provide(RuntimeContext.phantom), withExecutionScope)
+    Layer.build(RuntimeContext.phantom).pipe(
+      Effect.scoped,
+      Effect.flatMap((runtime) => effect.pipe(Effect.provideContext(runtime))),
+      withExecutionScope
+    )
 }

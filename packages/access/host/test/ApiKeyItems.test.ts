@@ -8,6 +8,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -25,21 +26,30 @@ import { organizationKeyConfigId, personalKeyConfigId } from "@inventory/access-
 const sampleKey = "sample-organization-key"
 const sampleOrganization = "org_prairie"
 
+type VerifyApiKey = NonNullable<BetterAuthDriverApi["verifyApiKey"]>
+type VerifyApiKeyInput = Parameters<VerifyApiKey>[0]
+
+interface RefusedVerifyAnswer {
+  readonly valid: false
+  readonly error: { readonly code: string; readonly message: string }
+  readonly key: null
+}
+
 const apiWith = (verifyApiKey: BetterAuthDriverApi["verifyApiKey"]): Pick<BetterAuthDriverApi, "verifyApiKey"> => ({
   verifyApiKey
 })
 
-const expiredResponse = {
+const expiredResponse: RefusedVerifyAnswer = {
   valid: false,
   error: { code: "KEY_EXPIRED", message: "key expired" },
   key: null
-} as const
+}
 
-const notInConfigResponse = {
+const notInConfigResponse: RefusedVerifyAnswer = {
   valid: false,
   error: { code: "INVALID_API_KEY", message: "not in configuration" },
   key: null
-} as const
+}
 
 const verifyViaItems = (api: Pick<BetterAuthDriverApi, "verifyApiKey">) =>
   readOrganizationItems({
@@ -54,8 +64,8 @@ describe("verifyOrganizationKey", () => {
   it.effect(
     "refuses with Invalid when verifyApiKey is absent from api",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const refused = yield* verifyOrganizationKey({})(sampleKey).pipe(Effect.flip)
-      expect(refused).toEqual(ApiKeyRefused.make({ reason: "Invalid" }))
+      const outcome = yield* verifyOrganizationKey({})(sampleKey).pipe(Effect.result)
+      assertFailure(outcome, ApiKeyRefused.make({ reason: "Invalid" }))
     })
   )
 
@@ -65,8 +75,8 @@ describe("verifyOrganizationKey", () => {
       const api = apiWith(() =>
         Effect.fail(BetterAuthApiError.fromAPIError(new APIError("INTERNAL_SERVER_ERROR", { message: "boom" })))
       )
-      const refused = yield* verifyOrganizationKey(api)(sampleKey).pipe(Effect.flip)
-      expect(refused).toEqual(ApiKeyRefused.make({ reason: "Invalid" }))
+      const outcome = yield* verifyOrganizationKey(api)(sampleKey).pipe(Effect.result)
+      assertFailure(outcome, ApiKeyRefused.make({ reason: "Invalid" }))
     })
   )
 
@@ -74,8 +84,8 @@ describe("verifyOrganizationKey", () => {
     "checks organizationKeyConfigId first and falls back to personalKeyConfigId on INVALID_API_KEY",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const seen = yield* Ref.make<ReadonlyArray<O.Option<string>>>([])
-      const api = apiWith((input) =>
-        Effect.gen(function* () {
+      const api = apiWith(
+        Effect.fnUntraced(function* (input?: VerifyApiKeyInput): Effect.fn.Return<RefusedVerifyAnswer> {
           const configId = O.fromUndefinedOr(input).pipe(O.flatMap((ctx) => O.fromUndefinedOr(ctx.body.configId)))
           yield* Ref.update(seen, A.append(configId))
           return configId.pipe(
@@ -86,8 +96,8 @@ describe("verifyOrganizationKey", () => {
           )
         })
       )
-      const refused = yield* verifyViaItems(api).pipe(Effect.flip)
-      expect(refused).toEqual(ApiKeyRefused.make({ reason: "Expired" }))
+      const outcome = yield* verifyViaItems(api).pipe(Effect.result)
+      assertFailure(outcome, ApiKeyRefused.make({ reason: "Expired" }))
       const recorded = yield* Ref.get(seen)
       expect(recorded).toEqual([O.some(organizationKeyConfigId), O.some(personalKeyConfigId)])
     })
@@ -97,15 +107,15 @@ describe("verifyOrganizationKey", () => {
     "does not fall back to personalKeyConfigId on non-INVALID_API_KEY refusals",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const seen = yield* Ref.make<ReadonlyArray<O.Option<string>>>([])
-      const api = apiWith((input) =>
-        Effect.gen(function* () {
+      const api = apiWith(
+        Effect.fnUntraced(function* (input?: VerifyApiKeyInput): Effect.fn.Return<RefusedVerifyAnswer> {
           const configId = O.fromUndefinedOr(input).pipe(O.flatMap((ctx) => O.fromUndefinedOr(ctx.body.configId)))
           yield* Ref.update(seen, A.append(configId))
           return expiredResponse
         })
       )
-      const refused = yield* verifyViaItems(api).pipe(Effect.flip)
-      expect(refused).toEqual(ApiKeyRefused.make({ reason: "Expired" }))
+      const outcome = yield* verifyViaItems(api).pipe(Effect.result)
+      assertFailure(outcome, ApiKeyRefused.make({ reason: "Expired" }))
       const recorded = yield* Ref.get(seen)
       expect(recorded).toEqual([O.some(organizationKeyConfigId)])
     })
@@ -115,8 +125,8 @@ describe("verifyOrganizationKey", () => {
     "runs against BetterAuth.memoryApi with R = never",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const api = yield* BetterAuth.memoryApi
-      const refused = yield* verifyViaItems(api).pipe(Effect.flip)
-      expect(refused).toEqual(ApiKeyRefused.make({ reason: "Invalid" }))
+      const outcome = yield* verifyViaItems(api).pipe(Effect.result)
+      assertFailure(outcome, ApiKeyRefused.make({ reason: "Invalid" }))
     })
   )
 })

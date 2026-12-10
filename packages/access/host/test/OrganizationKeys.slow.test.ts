@@ -28,6 +28,7 @@ import { hashPassword } from "better-auth/crypto"
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
+import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
@@ -174,11 +175,11 @@ const post = Effect.fnUntraced(function* ({
   readonly jar: Cookies.Cookies
   readonly path: string
   readonly body: UnknownValue
-}): Effect.fn.Return<Response, AuthCallFailed> {
-  const json = yield* UnknownValue.FromJson.encodeEffect(body).pipe(Effect.mapError(rejectedAuthCall))
+}): Effect.fn.Return<Response, S.SchemaError | BetterAuthError> {
+  const json = yield* UnknownValue.FromJson.encodeEffect(body)
   const request = new Request(`${issuer}/api/auth${path}`, { method: "POST", headers: headersFor(jar), body: json })
-  return yield* auth.handle(request).pipe(Effect.mapError(rejectedAuthCall))
-})
+  return yield* auth.handle(request)
+}, Effect.mapError(rejectedAuthCall))
 
 /** The cookies of `email` signed in with the shared password. */
 const signedJar = Effect.fnUntraced(function* ({
