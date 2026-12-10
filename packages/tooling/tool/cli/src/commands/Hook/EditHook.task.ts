@@ -416,6 +416,22 @@ export const fromHere = <Value, E>(
     )
   )
 
+/** A refusal with the idioms hint after it, past a blank line; the refusal alone when there is no hint. */
+const refusalWords = (said: { readonly refusal: string; readonly hint: string }): string =>
+  Str.isEmpty(said.hint) ? said.refusal : `${Str.replace(/\n+$/, "")(said.refusal)}\n\n${said.hint}`
+
+/**
+ * What a law hook's answer says to the agent, whichever way it is said: the refusal with the idioms hint after it, else
+ * the hint alone; none when the answer says nothing.
+ *
+ * @category converting
+ */
+export const answerWords = (answer: LawHookAnswer): O.Option<string> =>
+  O.match(answer.refusal, {
+    onNone: () => (Str.isEmpty(answer.hint) ? O.none() : O.some(answer.hint)),
+    onSome: (refusal) => O.some(refusalWords({ refusal, hint: answer.hint }))
+  })
+
 /**
  * Says a law hook's answer. A refusal goes on standard error with exit 2, and the idioms hint after it, past a blank
  * line, because on exit 2 Claude Code gives the agent standard error only. With no refusal, the hint goes on standard
@@ -428,10 +444,7 @@ export const sayAnswer = Effect.fn("EditHook.sayAnswer")(function* (
 ): Effect.fn.Return<void, HookRefused, Stdio.Stdio> {
   if (O.isNone(answer)) return
   const { refusal, hint } = answer.value
-  if (O.isSome(refusal)) {
-    const words = Str.isEmpty(hint) ? refusal.value : `${Str.replace(/\n+$/, "")(refusal.value)}\n\n${hint}`
-    return yield* refuse(words)
-  }
+  if (O.isSome(refusal)) return yield* refuse(refusalWords({ refusal: refusal.value, hint }))
   if (Str.isEmpty(hint)) return
   const line = yield* Effect.option(
     IdiomHookOutput.FromJson.encodeEffect(

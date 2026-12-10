@@ -34,6 +34,7 @@ import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
@@ -42,7 +43,8 @@ import type * as Path from "effect/Path"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
-import type * as Stdio from "effect/Stdio"
+import * as Stdio from "effect/Stdio"
+import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
@@ -59,10 +61,18 @@ import { SafeFixes } from "../Fix/SafeFixes.service.ts"
 import { formatHook, formatted } from "../Laws/FormatHook.task.ts"
 import { readProgram } from "../Laws/internal/tryCode.ts"
 import type { Edited, LawHookAnswer } from "./EditHook.task.ts"
-import { askItsCheckout, editedIn, fromHere, idiomHints, lawHooksAnswerOn, sayAnswer } from "./EditHook.task.ts"
+import {
+  answerWords,
+  askItsCheckout,
+  editedIn,
+  fromHere,
+  idiomHints,
+  lawHooksAnswerOn,
+  sayAnswer
+} from "./EditHook.task.ts"
 import type { EditOutcome, FixStageEnd } from "./EditOnce.schema.ts"
 import { EditDone, EditEnding, EditRecord, EditTimes, LawFixed, editNotice, lawCountsOf } from "./EditOnce.schema.ts"
-import { payloadsOf } from "./EditPayload.schema.ts"
+import { cursorReplyOf, payloadsOf } from "./EditPayload.schema.ts"
 import type { EditRecordsShape } from "./EditRecords.service.ts"
 import { EditRecords } from "./EditRecords.service.ts"
 import { codeFile } from "./Hook.rules.ts"
@@ -532,20 +542,43 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
 })
 
 /**
+ * Cursor's answer: the words of every file's answer, as the JSON whose `additional_context` reaches the agent, on
+ * standard output with exit 0, because Cursor gives the agent nothing of standard error. Nothing when no file said
+ * anything.
+ */
+const replyToCursor = Effect.fn("EditOnce.replyToCursor")(function* (
+  answers: ReadonlyArray<O.Option<LawHookAnswer>>
+): Effect.fn.Return<void, never, Stdio.Stdio> {
+  const line = cursorReplyOf(A.filterMap(A.getSomes(answers), Filter.fromPredicateOption(answerWords)))
+  if (O.isNone(line)) return
+  const stdio = yield* Stdio.Stdio
+  yield* Stream.run(Stream.make(`${line.value}\n`), stdio.stdout()).pipe(
+    Effect.catchCause((cause) => Effect.logDebug("The reply to Cursor could not be printed", cause))
+  )
+})
+
+/**
  * The program of `hook edit`: the refusals on standard error with exit 2, the notice and the idioms hint after them;
  * else the notice and the idioms hint on standard output with exit 0; else nothing with exit 0. A payload that names
- * several files is judged one file at a time, and the call refuses at the end when any of them refused.
+ * several files is judged one file at a time, and the call refuses at the end when any of them refused. For Cursor
+ * (`BEEP_EDIT_HARNESS=cursor`) the same words go out as one `CursorEditReply` on standard output, with exit 0.
  *
  * @category programs
  */
 export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
   payload: string
 ): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
-  const refused = yield* Effect.forEach(
+  const answers = yield* Effect.forEach(
     payloadsOf(payload),
-    (one) =>
-      fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes })).pipe(
-        Effect.flatMap(sayAnswer),
+    (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes })),
+    { concurrency: 1 }
+  )
+  const harness = yield* harnessOf()
+  if (O.contains(harness, PressureHarness.Enum.cursor)) return yield* replyToCursor(answers)
+  const refused = yield* Effect.forEach(
+    answers,
+    (answer) =>
+      sayAnswer(answer).pipe(
         Effect.as(false),
         Effect.catchTag("HookRefused", () => Effect.succeed(true))
       ),
