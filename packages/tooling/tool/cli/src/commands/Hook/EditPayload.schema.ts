@@ -18,25 +18,16 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-/** The capture at `at`, when the match has one. */
-const groupAt = (input: { readonly matched: RegExpMatchArray; readonly at: number }): O.Option<string> => {
-  const value = input.matched[input.at]
-  return value === undefined ? O.none() : O.some(value)
-}
-
 /** Paths named by `*** Update File` and `*** Add File`, trimmed, empty lines dropped, each path once. */
 const patchPaths = (command: string): ReadonlyArray<string> => {
   const patchFile = /^\*\*\* (?:Update|Add) File:[ \t]*(.*)$/gm
   return A.dedupe(
-    A.flatMap(A.fromIterable(Str.matchAll(patchFile)(command)), (matched) =>
-      O.match(groupAt({ matched, at: 1 }), {
-        onNone: () => [],
-        onSome: (path) => {
-          const trimmed = Str.trim(path)
-          return Str.isEmpty(trimmed) ? [] : [trimmed]
-        }
-      })
-    )
+    A.flatMap(A.fromIterable(Str.matchAll(patchFile)(command)), (matched) => {
+      const value = matched[1]
+      if (value === undefined) return []
+      const trimmed = Str.trim(value)
+      return Str.isEmpty(trimmed) ? [] : [trimmed]
+    })
   )
 }
 
@@ -57,86 +48,20 @@ const firstNonEmpty = (groups: ReadonlyArray<ReadonlyArray<string>>): ReadonlyAr
     O.getOrElse(() => [])
   )
 
-/** `tool_input.file_path`, as Claude and Junie send an Edit or a Write. */
-const claudePaths = (value: unknown): ReadonlyArray<string> =>
-  onePath(
-    O.map(
-      S.decodeUnknownOption(S.Struct({ tool_input: S.Struct({ file_path: S.String }) }))(value),
-      (decoded) => decoded.tool_input.file_path
-    )
-  )
-
-/** Paths in `tool_input.command`, as Codex sends a patch. */
-const commandPaths = (value: unknown): ReadonlyArray<string> =>
-  O.match(S.decodeUnknownOption(S.Struct({ tool_input: S.Struct({ command: S.String }) }))(value), {
-    onNone: () => [],
-    onSome: (decoded) => patchPaths(decoded.tool_input.command)
-  })
-
-/** Paths in `tool_input.patch`, as Junie sends `apply_patch`. */
-const patchFieldPaths = (value: unknown): ReadonlyArray<string> =>
-  O.match(S.decodeUnknownOption(S.Struct({ tool_input: S.Struct({ patch: S.String }) }))(value), {
-    onNone: () => [],
-    onSome: (decoded) => patchPaths(decoded.tool_input.patch)
-  })
-
-/** Paths when `tool_input` itself is the patch text. */
-const toolInputTextPaths = (value: unknown): ReadonlyArray<string> =>
-  O.match(S.decodeUnknownOption(S.Struct({ tool_input: S.String }))(value), {
-    onNone: () => [],
-    onSome: (decoded) => patchPaths(decoded.tool_input)
-  })
-
-/** Grok's `toolInput` file, under whichever of the three keys the payload uses. */
-const grokPaths = (value: unknown): ReadonlyArray<string> =>
-  firstNonEmpty([
-    onePath(
-      O.map(
-        S.decodeUnknownOption(S.Struct({ toolInput: S.Struct({ file_path: S.String }) }))(value),
-        (decoded) => decoded.toolInput.file_path
-      )
-    ),
-    onePath(
-      O.map(
-        S.decodeUnknownOption(S.Struct({ toolInput: S.Struct({ filePath: S.String }) }))(value),
-        (decoded) => decoded.toolInput.filePath
-      )
-    ),
-    onePath(
-      O.map(
-        S.decodeUnknownOption(S.Struct({ toolInput: S.Struct({ path: S.String }) }))(value),
-        (decoded) => decoded.toolInput.path
-      )
-    )
-  ])
-
-/** Paths in `toolInput.command`. */
-const grokCommandPaths = (value: unknown): ReadonlyArray<string> =>
-  O.match(S.decodeUnknownOption(S.Struct({ toolInput: S.Struct({ command: S.String }) }))(value), {
-    onNone: () => [],
-    onSome: (decoded) => patchPaths(decoded.toolInput.command)
-  })
-
-/** Paths in `toolInput.patch`. */
-const grokPatchPaths = (value: unknown): ReadonlyArray<string> =>
-  O.match(S.decodeUnknownOption(S.Struct({ toolInput: S.Struct({ patch: S.String }) }))(value), {
-    onNone: () => [],
-    onSome: (decoded) => patchPaths(decoded.toolInput.patch)
-  })
-
-/** Paths when `toolInput` itself is the patch text. */
-const grokTextPaths = (value: unknown): ReadonlyArray<string> =>
-  O.match(S.decodeUnknownOption(S.Struct({ toolInput: S.String }))(value), {
-    onNone: () => [],
-    onSome: (decoded) => patchPaths(decoded.toolInput)
-  })
-
-/** Cursor's file, at the top of the payload. */
-const cursorPaths = (value: unknown): ReadonlyArray<string> =>
-  firstNonEmpty([
-    onePath(O.map(S.decodeUnknownOption(S.Struct({ file_path: S.String }))(value), (decoded) => decoded.file_path)),
-    onePath(O.map(S.decodeUnknownOption(S.Struct({ filePath: S.String }))(value), (decoded) => decoded.filePath))
-  ])
+/**
+ * One string field of a payload, as paths. `patch` reads a Codex or Junie patch; otherwise the field is one path.
+ */
+const readField = <A>(input: {
+  readonly schema: S.Schema<A>
+  readonly read: (decoded: A) => string
+  readonly value: unknown
+  readonly patch: boolean
+}): ReadonlyArray<string> => {
+  const decoded = S.decodeUnknownOption(input.schema)(input.value)
+  return input.patch
+    ? O.match(decoded, { onNone: () => [], onSome: (one) => patchPaths(input.read(one)) })
+    : onePath(O.map(decoded, input.read))
+}
 
 /**
  * The files one payload names, in the order the payload names them, each once.
@@ -145,15 +70,82 @@ const cursorPaths = (value: unknown): ReadonlyArray<string> =>
  */
 const pathsOf = (value: unknown): ReadonlyArray<string> =>
   firstNonEmpty([
-    claudePaths(value),
-    commandPaths(value),
-    patchFieldPaths(value),
-    toolInputTextPaths(value),
-    grokPaths(value),
-    grokCommandPaths(value),
-    grokPatchPaths(value),
-    grokTextPaths(value),
-    cursorPaths(value)
+    readField({
+      schema: S.Struct({ tool_input: S.Struct({ file_path: S.String }) }),
+      read: (decoded) => decoded.tool_input.file_path,
+      value,
+      patch: false
+    }),
+    readField({
+      schema: S.Struct({ tool_input: S.Struct({ command: S.String }) }),
+      read: (decoded) => decoded.tool_input.command,
+      value,
+      patch: true
+    }),
+    readField({
+      schema: S.Struct({ tool_input: S.Struct({ patch: S.String }) }),
+      read: (decoded) => decoded.tool_input.patch,
+      value,
+      patch: true
+    }),
+    readField({
+      schema: S.Struct({ tool_input: S.String }),
+      read: (decoded) => decoded.tool_input,
+      value,
+      patch: true
+    }),
+    firstNonEmpty([
+      readField({
+        schema: S.Struct({ toolInput: S.Struct({ file_path: S.String }) }),
+        read: (decoded) => decoded.toolInput.file_path,
+        value,
+        patch: false
+      }),
+      readField({
+        schema: S.Struct({ toolInput: S.Struct({ filePath: S.String }) }),
+        read: (decoded) => decoded.toolInput.filePath,
+        value,
+        patch: false
+      }),
+      readField({
+        schema: S.Struct({ toolInput: S.Struct({ path: S.String }) }),
+        read: (decoded) => decoded.toolInput.path,
+        value,
+        patch: false
+      })
+    ]),
+    readField({
+      schema: S.Struct({ toolInput: S.Struct({ command: S.String }) }),
+      read: (decoded) => decoded.toolInput.command,
+      value,
+      patch: true
+    }),
+    readField({
+      schema: S.Struct({ toolInput: S.Struct({ patch: S.String }) }),
+      read: (decoded) => decoded.toolInput.patch,
+      value,
+      patch: true
+    }),
+    readField({
+      schema: S.Struct({ toolInput: S.String }),
+      read: (decoded) => decoded.toolInput,
+      value,
+      patch: true
+    }),
+    firstNonEmpty([
+      readField({
+        schema: S.Struct({ file_path: S.String }),
+        read: (decoded) => decoded.file_path,
+        value,
+        patch: false
+      }),
+      readField({
+        schema: S.Struct({ filePath: S.String }),
+        read: (decoded) => decoded.filePath,
+        value,
+        patch: false
+      })
+    ])
   ])
 
 /** One file, as the Claude payload the rest of the hook reads. */
