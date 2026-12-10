@@ -89,6 +89,18 @@ export class Command extends Domain.Command(
 ) {}
 
 /**
+ * Refuses `MoreKeptThanInForce` when a take-back keeps more items than are in force, or more replaced items than were
+ * replaced.
+ */
+const keptFits = Effect.fnUntraced(function* (act: {
+  readonly s: ImportState.Imported | ImportState.Open
+  readonly cmd: Command
+}): Effect.fn.Return<void, MoreKeptThanInForce> {
+  const { s, cmd } = act
+  if (cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})
+})
+
+/**
  * Takes back everything a confirmed or reopened import has in force, recording one `ImportTakenBack` at the next
  * change number: it removes what was not kept, and puts back what was replaced and not kept.
  *
@@ -195,7 +207,7 @@ export const decide: {
     if (s.standing < 1) return yield* NotImported.make({})
     if (cmd.seen !== s.changes) return yield* ReviewMovedOn.make({ last: s.changes })
     if (s.writtenAt !== s.confirmedAt) return yield* ItemsStillBeingWritten.make({})
-    if (cmd.kept > s.inForce || cmd.keptReplaced > s.replaced) return yield* MoreKeptThanInForce.make({})
+    yield* keptFits({ s, cmd })
     return [
       ImportTakenBack.Event.make({
         change: s.changes + 1,
