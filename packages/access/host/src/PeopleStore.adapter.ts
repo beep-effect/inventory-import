@@ -50,8 +50,8 @@ import { DisplayName, Instant } from "@inventory/kernel/Text"
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
 import { user } from "./User.table.ts"
-import { ActingHeaders } from "./internal/actingHeaders.ts"
 import { auditLine } from "./internal/auditLine.ts"
+import { missingEndpoint, refusalCodeOf, requireActingHeaders } from "./internal/authApi.ts"
 import { $I } from "./internal/identity.ts"
 import type { OrganizationAuditHooksShape } from "./internal/organizationHooks.ts"
 import { OrganizationAuditHooks } from "./internal/organizationHooks.ts"
@@ -83,17 +83,6 @@ class UpdateMemberRoleAnswer extends S.Opaque<UpdateMemberRoleAnswer, { readonly
   }).pipe($I.annotate("UpdateMemberRoleAnswer", { description: "The member returned by Better Auth updateMemberRole" }))
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
-
-class ApiRefusalBody extends S.Opaque<ApiRefusalBody, { readonly brand: unique symbol }>()(
-  S.Struct({
-    code: S.String.pipe(
-      S.annotateKey({ description: "The Better Auth error code when present on a refusal" }),
-      S.OptionFromOptionalKey
-    )
-  }).pipe($I.annotate("ApiRefusalBody", { description: "The error body returned by Better Auth API calls" }))
-) {
-  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
 }
 
 class HookUser extends S.Opaque<HookUser, { readonly brand: unique symbol }>()(
@@ -147,15 +136,6 @@ const current = ({ org, member: memberId }: Scoped): SQL | undefined =>
 
 /** A member may be removed while they are not the last admin: the audit line and the removal share it. */
 const removable = (r: Scoped): SQL | undefined => and(current(r), or(ne(member.role, "admin"), anotherAdmin(r)))
-
-const refusalCodeOf = (failure: BetterAuthApiError): O.Option<string> =>
-  O.flatMap(ApiRefusalBody.decodeUnknownOption(failure.body), ({ code }) => code)
-
-const missingEndpoint = (name: string): Effect.Effect<never, StorageUnavailable> =>
-  storageUnreachable({
-    during: "Write",
-    failure: Invariant.make({ message: `BetterAuth.api.${name} is not enabled on this host` })
-  })
 
 /**
  * `PeopleStore` over `member` and `user`. `add` and `setRole` call Better Auth's `api.addMember` and
@@ -453,13 +433,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       write: SetRoleWrite
     ): Effect.fn.Return<RoleWrite, StorageUnavailable> {
       const org = SetRoleWrite.organizationOf(write)
-      const actingHeaders = yield* Effect.serviceOption(ActingHeaders)
-      if (O.isNone(actingHeaders)) {
-        return yield* storageUnreachable({
-          during: "Write",
-          failure: Invariant.make({ message: "People.setRole requires acting person headers" })
-        })
-      }
+      const headers = yield* requireActingHeaders("People.setRole")
       const refused = yield* keepsLinkedAdmin({ org, write })
       if (O.isSome(refused)) return refused.value
       const endpoint = O.fromUndefinedOr(auth.api.updateMemberRole)
@@ -467,7 +441,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       return yield* endpoint
         .value({
           body: { organizationId: org, memberId: write.member, role: write.role },
-          headers: actingHeaders.value.headers
+          headers
         })
         .pipe(
           BetterAuth.runApi,

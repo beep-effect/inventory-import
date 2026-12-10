@@ -16,7 +16,7 @@ implementation.
 | 2 | The hook runtime: one `ManagedRuntime` per isolate holding the tracer, logger and settings; `hook` runs each Effect on it with the request's database provided at the boundary; hooks, `databaseHooks`, `sendEmail`-style callbacks, background tasks and the SDK logger move onto it, so `logContext` goes. | 1 | done |
 | 3 | `ApiKeyItems`: `verifyOrganizationKey` takes the driver's typed `api.verifyApiKey`; the `KeyApi` schema and its decode go. | 1 | done |
 | 4 | `PeopleStore`: `add` through `api.addMember`, `setRole` through `api.updateMemberRole` with the acting person's headers, each refusal read into the port's own; `PersonAdded` and `RoleChanged` lines from the organization after-hooks. `remove` stays ours, named. | 1, 2 | done |
-| 5 | `GroupStore`: teams through `api.createTeam`, `updateTeam`, `removeTeam`, `addTeamMember` and `removeTeamMember`; defined roles through `api.createOrgRole`; their activity lines from the after-hooks. `grant` and `revoke` stay ours (`member.definedRole`). | 1, 2 | todo |
+| 5 | `GroupStore`: teams through `api.createTeam`, `updateTeam`, `removeTeam`, `addTeamMember` and `removeTeamMember`; defined roles through `api.createOrgRole`; their activity lines from the after-hooks. `grant` and `revoke` stay ours (`member.definedRole`). | 1, 2 | done |
 | 6 | `MemberDirectory` and the reads of `PeopleStore` and `GroupStore`: through Better Auth's adapter on the same Database. | 1 | todo |
 | 7 | `DirectoryHandoff`: follows `PeopleStore`'s port; `relinkRemoved` and `directoryLink` stay ours, each named with its reason. | 4, 6 | todo |
 | 8 | `ReaderPreferences`: `language` declared as an additional user field and written through `api.updateUser` with the person's headers. | 1, 2 | todo |

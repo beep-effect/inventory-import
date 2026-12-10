@@ -46,14 +46,17 @@ import { apiKey } from "@better-auth/api-key"
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import type { Auth, InferAPI } from "better-auth"
+import type { Statements } from "better-auth/plugins/access"
+import { createAccessControl } from "better-auth/plugins/access"
 import { organization } from "better-auth/plugins/organization"
-import { defaultRoles } from "better-auth/plugins/organization/access"
+import { defaultRoles, defaultStatements } from "better-auth/plugins/organization/access"
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
 import * as Span from "@beep/observability/Span"
 
 import type { BetterAuthSettings } from "./BetterAuth.config.ts"
+import type { BetterAuthApiError } from "./BetterAuth.errors.ts"
 import { BetterAuthConfigError, BetterAuthError, BetterAuthInvariant } from "./BetterAuth.errors.ts"
 import {
   makeHookBoundary,
@@ -490,11 +493,30 @@ export const oauthConsentStands: {
   })
 )
 
+const memoryStatements: Statements = defaultStatements
+const memoryAc = createAccessControl(memoryStatements)
 const memoryRoles: Readonly<Record<string, (typeof defaultRoles)[keyof typeof defaultRoles]>> = defaultRoles
 const makeMemoryOrg = () =>
-  organization({ roles: memoryRoles, teams: { enabled: true }, dynamicAccessControl: { enabled: true } })
+  organization({
+    ac: memoryAc,
+    roles: memoryRoles,
+    teams: { enabled: true, allowRemovingAllTeams: true },
+    dynamicAccessControl: { enabled: true }
+  })
 type CoreAuthApi = BetterAuthApi<LayerAuth["api"]>
 type OrganizationPluginApi = BetterAuthApi<InferAPI<ReturnType<typeof makeMemoryOrg>["endpoints"]>>
+type CreateOrgRoleEndpoint = (input: {
+  readonly body: {
+    readonly organizationId?: string | undefined
+    readonly role: string
+    readonly permission: Readonly<Record<string, ReadonlyArray<string>>>
+    readonly additionalFields?: Readonly<Record<string, unknown>> | undefined
+  }
+  readonly headers: Headers
+}) => Effect.Effect<unknown, BetterAuthApiError, RuntimeContext>
+type OrganizationDriverApi = Omit<OrganizationPluginApi, "createOrgRole"> & {
+  readonly createOrgRole: CreateOrgRoleEndpoint
+}
 type ApiKeyPluginApi = BetterAuthApi<InferAPI<ReturnType<typeof apiKey>["endpoints"]>>
 
 /**
@@ -504,7 +526,7 @@ type ApiKeyPluginApi = BetterAuthApi<InferAPI<ReturnType<typeof apiKey>["endpoin
  * @category models
  */
 export type BetterAuthDriverApi = CoreAuthApi &
-  Partial<Omit<OrganizationPluginApi, keyof CoreAuthApi>> &
+  Partial<Omit<OrganizationDriverApi, keyof CoreAuthApi>> &
   Partial<Omit<ApiKeyPluginApi, keyof CoreAuthApi>>
 
 /**

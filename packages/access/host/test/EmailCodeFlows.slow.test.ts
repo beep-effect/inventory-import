@@ -64,6 +64,7 @@ const makeStore = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCa
     member: [],
     organization: [],
     invitation: [],
+    organizationRole: [],
     team: [],
     teamMember: []
   }
