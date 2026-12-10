@@ -66,7 +66,7 @@ export const answerOf =
  */
 export const saidFailure = <A, E>(result: Result.Result<A, E>) =>
   Result.mapError(result, (error) =>
-    P.hasProperty(error, "_tag") && P.hasProperty(error, "reason") ? { _tag: error._tag, reason: error.reason } : error
+    P.hasProperty(error, "_tag") && P.hasProperty(error, "reason") ? { tag: error._tag, reason: error.reason } : error
   )
 
 /**

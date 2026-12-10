@@ -176,9 +176,9 @@ const runErase = (input: { readonly args: ReadonlyArray<string>; readonly config
     Effect.map(saidFailure)
   )
 
-const stopped = (reason: string) => ({ _tag: "RebuildStopped", reason })
+const stopped = (reason: string) => ({ tag: "RebuildStopped", reason })
 const fingerprint = Str.repeat("a", 64)
-const notHttps = { _tag: "TransferStopped", reason: "Give the Worker HTTPS origin with --worker or in the enrollment." }
+const notHttps = { tag: "TransferStopped", reason: "Give the Worker HTTPS origin with --worker or in the enrollment." }
 
 type Needs =
   | Command.Environment

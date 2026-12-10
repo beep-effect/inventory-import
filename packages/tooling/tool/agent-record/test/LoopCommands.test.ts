@@ -109,13 +109,10 @@ const publication = (openPulls: string) => scriptedSpawner(loopScript(openPulls)
 const withLines = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   TestConsole.logLines.pipe(
     Effect.flatMap((before) =>
-      effect.pipe(
-        Effect.flatMap((value) =>
-          TestConsole.logLines.pipe(
-            Effect.map((after) => ({ value, lines: after.pipe(A.drop(before.length), A.filter(P.isString)) }))
-          )
-        )
-      )
+      Effect.zipWith(effect, TestConsole.logLines, (value, after) => ({
+        value,
+        lines: A.filter(A.drop(after, before.length), P.isString)
+      }))
     )
   )
 
@@ -301,7 +298,7 @@ layer(services)("the loop's commands", (it) => {
       assertTrue(!heard(blocked.lines)("The proposal clears the evidence bar."))
 
       const handed = yield* proposal({ assessment, publish: true, openPulls: "[]" })
-      assertFailure(saidFailure(handed.value), { _tag: "TransferStopped", reason: unchecked })
+      assertFailure(saidFailure(handed.value), { tag: "TransferStopped", reason: unchecked })
     }),
     60_000
   )
@@ -354,7 +351,7 @@ layer(services)("the loop's commands", (it) => {
 
       const refused = yield* run({ credential: "not-the-loop-credential", openPulls: "[]", writes: false })
       assertFailure(saidFailure(refused.value), {
-        _tag: "TransferStopped",
+        tag: "TransferStopped",
         reason: "The Worker did not verify the loop credential."
       })
 
@@ -363,7 +360,7 @@ layer(services)("the loop's commands", (it) => {
       assertTrue(heard(reviewed.lines)("The private review prepared no proposal."))
 
       const prepared = yield* run({ credential: loop, openPulls: "[]", writes: true })
-      assertFailure(saidFailure(prepared.value), { _tag: "TransferStopped", reason: unchecked })
+      assertFailure(saidFailure(prepared.value), { tag: "TransferStopped", reason: unchecked })
     }),
     60_000
   )
