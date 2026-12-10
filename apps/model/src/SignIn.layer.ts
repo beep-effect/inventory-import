@@ -18,21 +18,12 @@ import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
 import * as References from "effect/References"
 
-import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
-import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
-import type { D1Database } from "@cloudflare/workers-types"
-import { RuntimeContext } from "alchemy/RuntimeContext"
 
-import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
-import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
-import { AuthSecret, authSessionOf, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
-import * as Span from "@beep/observability/Span"
+import { AuthSecret, resolveAuthSecret } from "@beep/better-auth/BetterAuthSession"
 
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
-import { authAdapterOptions, authDatabase } from "@inventory/access-host/AuthDatabase"
 import { authRules } from "@inventory/access-host/AuthOptions"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -99,7 +90,7 @@ const siteSecret = Effect.gen(function* () {
 export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const context = yield* Effect.context<RuntimeContext>()
+      const context = yield* Effect.context()
       const rules = authRules({
         baseURL: O.none(),
         secureCookies: settings.secureCookies,
@@ -110,33 +101,17 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
         rateLimit: true,
         logContext: Context.pick(Logger.CurrentLoggers, References.MinimumLogLevel, Console.Console)(context)
       })
-      const auth = yield* AlchemyBetterAuth({
+      return BetterAuth.sessionsFrom({
         ...rules,
         // Never renewed here: a read past the session's first day would move its stored end on and set a renewed
         // cookie this Worker cannot hand back, and the site's next read would then find nothing to renew, so the
         // browser's cookie would keep its first end and sign a daily user out a week after signing in. The site's
         // Worker answers the browser, so only its reads renew (`authRules`'s `updateAge`).
         session: { ...rules.session, disableSessionRefresh: true },
-        migrate: false,
         secret: siteSecret
       })
-      // Alchemy's runtime context, which its calls name: the Worker's own when it runs, nothing in a test, where no
-      // call of this construction reads it (no secondary storage is given).
-      const runtime = Context.pick(RuntimeContext)(context)
-      const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
-        headers: Headers
-      ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
-        // Alchemy memoizes the instance and drains its background tasks in the Worker event's scope.
-        const answer = yield* auth
-          .getSession(headers)
-          .pipe(BetterAuthError.mapError(BetterAuthOperation.Enum.Session), Effect.provideContext(runtime))
-        const session = yield* authSessionOf(answer).pipe(BetterAuthError.mapError(BetterAuthOperation.Enum.Session))
-        yield* Span.note({ "auth.signed_in": O.isSome(session) })
-        return session
-      })
-      return BetterAuth.sessionsOnly(session)
     })
-  ).pipe(Layer.provide(RuntimeContext.phantom))
+  )
 
 /**
  * Alchemy's Better Auth database over the D1 binding `database` reads in each execution: the site's database, which
@@ -144,8 +119,7 @@ export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
  *
  * @category layers
  */
-export const authDatabaseOver = (database: Effect.Effect<D1Database>) =>
-  Drizzle(Effect.map(database, authDatabase), authAdapterOptions)
+export { authDatabaseOver } from "@inventory/access-host/AuthDatabase"
 
 /**
  * The one session lookup on this Worker, over the two stores it is given: Better Auth on Alchemy's package

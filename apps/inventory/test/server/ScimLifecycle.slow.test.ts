@@ -12,6 +12,7 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 
@@ -34,7 +35,7 @@ import { AccessAdaptersD1, AccessLive, accessServices } from "@inventory/access-
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import { testAccountPassword } from "@inventory/access-host/TestAccounts"
-import { trialAdapterOptions, trialDatabase } from "@inventory/access-host/TrialPostgres"
+import { postgresDatabaseOver, trialAdapterOptions, trialDatabase } from "@inventory/access-host/TrialPostgres"
 import { trialSignIn } from "@inventory/access-host/TrialSignIn"
 import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import { CatalogMemberApi } from "@inventory/catalog-domain/CatalogMember.api"
@@ -454,9 +455,12 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))(
                       baseURL: resolved.baseURL,
                       directory
                     })
-                    return { ...options, plugins: [...options.plugins, directoryRecords] }
+                    return Struct.omit({ ...options, plugins: [...options.plugins, directoryRecords] }, [
+                      "database",
+                      "secret"
+                    ])
                   }
-                )
+                ).pipe(Layer.provide(postgresDatabaseOver(adapter)))
               }).pipe(Layer.provide(settings))
             )
           ),

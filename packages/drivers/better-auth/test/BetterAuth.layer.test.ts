@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
@@ -21,19 +21,24 @@ import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tracer from "effect/Tracer"
 import * as HttpRouter from "effect/http/HttpRouter"
 import type * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as TestConsole from "effect/testing/TestConsole"
 
+import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
+import { Database } from "@alchemy.run/better-auth/Database"
+import { Memory } from "@alchemy.run/better-auth/Memory"
+import { RuntimeContext } from "alchemy/RuntimeContext"
 import { betterAuth } from "better-auth"
 import { createAuthEndpoint } from "better-auth/api"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
-import { BetterAuthConfigError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { BetterAuthApiError, BetterAuthConfigError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import {
   AuthOrganizationId,
   AuthSession,
@@ -41,12 +46,13 @@ import {
   AuthUserId,
   authSessionOf
 } from "@beep/better-auth/BetterAuthSession"
+import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { Credentials } from "@beep/better-auth/ClientSchema"
 import { throwInTest } from "@beep/test-throw"
 
 import { $I } from "../src/internal/identity.ts"
 import { minimumSecretLength } from "../src/internal/signingSecret.ts"
-import { authServerOptions, origin } from "./support/browser.ts"
+import { authLayerOptions, authServerOptions, origin } from "./support/browser.ts"
 
 const spans: Array<Tracer.NativeSpan> = []
 const recording = (target: Array<Tracer.NativeSpan>) =>
@@ -109,8 +115,8 @@ const developmentOptions = () => {
 const development = BetterAuth.layer(BetterAuthSettings.make({ production: false }), ({ secret }) => {
   expect(Formatter.format({ secret })).toContain("<redacted>")
   generatedKeys.push(secret)
-  return { ...developmentOptions(), secret: Redacted.value(secret) }
-})
+  return Struct.omit(developmentOptions(), ["database", "secret"])
+}).pipe(Layer.provide(Memory()))
 
 const namedSpans: {
   (name: string): (recorded: ReadonlyArray<Tracer.NativeSpan>) => Array<Tracer.NativeSpan>
@@ -314,13 +320,12 @@ const production = BetterAuth.layer(settings, ({ baseURL, secureCookies, secret 
   expect(Eq.equals(secret, configured)).toBe(true)
   expect(Formatter.format({ secret })).toContain("<redacted>")
   return {
-    ...authServerOptions(),
+    ...authLayerOptions(),
     baseURL: baseURL.value,
     basePath: relativeBasePath,
-    secret: Redacted.value(secret),
     advanced: { ...trailingSlashes, useSecureCookies: secureCookies }
   }
-})
+}).pipe(Layer.provide(Memory()))
 
 layer(production.pipe(Layer.provideMerge(recording(productionSpans))))(
   "production auth on an explicit HTTP origin",
@@ -366,10 +371,11 @@ layer(production.pipe(Layer.provideMerge(recording(productionSpans))))(
 
 const customPrefixSpans: Array<Tracer.NativeSpan> = []
 const customPrefixOptions = () => ({ ...authServerOptions(), baseURL: `${origin}/custom`, basePath: "/api/auth" })
-const customPrefix = BetterAuth.layer(settings, ({ secret }) => ({
-  ...customPrefixOptions(),
-  secret: Redacted.value(secret)
-}))
+const customPrefix = BetterAuth.layer(settings, () => ({
+  ...authLayerOptions(),
+  baseURL: `${origin}/custom`,
+  basePath: "/api/auth"
+})).pipe(Layer.provide(Memory()))
 
 layer(customPrefix.pipe(Layer.provideMerge(recording(customPrefixSpans))))("auth with a static URL path", (it) => {
   it.effect(
@@ -406,9 +412,9 @@ it.effect(
       }),
       () => {
         askedForOptions = true
-        return authServerOptions()
+        return authLayerOptions()
       }
-    )
+    ).pipe(Layer.provide(Memory()))
     const built = yield* Layer.build(shortSecret).pipe(Effect.scoped, Effect.result)
     assertTrue(!askedForOptions, "A short production secret must stop startup before the host options callback")
     assertTrue(Result.isFailure(built), "The layer must refuse a short production secret")
@@ -421,11 +427,12 @@ it.effect(
   "refuses to start when Better Auth cannot start its database adapter",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const brokenAdapter = new Error("synthetic-adapter-failure")
-    const broken = BetterAuth.layer(settings, ({ secret }) => ({
-      ...authServerOptions(),
-      secret: Redacted.value(secret),
-      database: () => throwInTest(brokenAdapter)
-    }))
+    const brokenDatabase = Layer.sync(Database, () => {
+      const provider: DatabaseShape["provider"] = "sqlite"
+      const runtime: DatabaseShape["runtime"] = Effect.succeed(() => throwInTest(brokenAdapter))
+      return Database.of({ provider, runtime })
+    })
+    const broken = BetterAuth.layer(settings, () => authLayerOptions()).pipe(Layer.provide(brokenDatabase))
     // A setup Better Auth cannot start stops the layer: it is not reported built.
     const built = yield* Layer.build(broken).pipe(Effect.scoped, Effect.result)
     assertFailure(built, BetterAuthError.make({ operation: "Start", cause: brokenAdapter }))
@@ -433,11 +440,10 @@ it.effect(
 )
 
 const syntheticFailure = new Error("synthetic-auth-diagnostic")
-const failingAuth = BetterAuth.layer(settings, ({ secret }) => {
-  const options = authServerOptions()
+const failingAuth = BetterAuth.layer(settings, () => {
+  const options = authLayerOptions()
   return {
     ...options,
-    secret: Redacted.value(secret),
     plugins: [
       ...options.plugins,
       {
@@ -446,7 +452,7 @@ const failingAuth = BetterAuth.layer(settings, ({ secret }) => {
       }
     ]
   }
-})
+}).pipe(Layer.provide(Memory()))
 
 layer(failingAuth)("auth failures", (it) => {
   it.effect(
@@ -469,13 +475,12 @@ const expectedSession = AuthSession.make({
   activeOrganizationId: AuthOrganizationId.makeOption("org_prairie"),
   expiresAt: DateTime.makeUnsafe("2026-12-04T09:30:00.000Z")
 })
-const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
-  const options = authServerOptions()
+const sessionLookup = BetterAuth.layer(settings, () => {
+  const options = authLayerOptions()
   const validSession = AuthSessionAnswer.encodeResult(O.some(expectedSession))
   assertTrue(Result.isSuccess(validSession), "The controlled session should encode")
   return {
     ...options,
-    secret: Redacted.value(secret),
     plugins: [
       ...options.plugins,
       {
@@ -495,7 +500,7 @@ const sessionLookup = BetterAuth.layer(settings, ({ secret }) => {
       }
     ]
   }
-})
+}).pipe(Layer.provide(Memory()))
 
 const sessionSpans: Array<Tracer.NativeSpan> = []
 layer(sessionLookup.pipe(Layer.provideMerge(recording(sessionSpans))))("session lookup", (it) => {
@@ -681,6 +686,49 @@ describe("the mounted auth route", () => {
         }),
         ({ dispose }) => Effect.promise(() => dispose())
       )
+    })
+  )
+})
+
+const adaSignup = { name: "Ada Park", email: "ada@example.test", password: "a valid local password" }
+const adaBadLogin = { email: "ada@example.test", password: "wrong password value" }
+
+layer(
+  Layer.merge(
+    BetterAuth.layer(settings, () => authLayerOptions()).pipe(Layer.provide(Memory())),
+    RuntimeContext.phantom
+  )
+)("server api", (it) => {
+  it.effect(
+    "runs endpoints through Alchemy and maps API errors to BetterAuthApiError",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthApiError, BetterAuth | RuntimeContext> {
+      const auth = yield* BetterAuth
+      const created = yield* auth.api.signUpEmail({ body: adaSignup }).pipe(Effect.scoped)
+      expect(created.user.email).toBe("ada@example.test")
+      const failed = yield* auth.api.signInEmail({ body: adaBadLogin }).pipe(Effect.scoped, Effect.asVoid, Effect.flip)
+      expect(failed).toBeInstanceOf(BetterAuthApiError)
+      expect(failed.statusCode).toBe(401)
+    })
+  )
+})
+
+layer(Layer.merge(BetterAuthTest.signedOut, RuntimeContext.phantom))("sessionsOnly test stand-in", (it) => {
+  it.effect(
+    "provides a working api over Alchemy's Memory database",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthApiError, BetterAuth | RuntimeContext> {
+      const auth = yield* BetterAuth
+      const created = yield* auth.api.signUpEmail({ body: adaSignup }).pipe(Effect.scoped)
+      expect(created.user.email).toBe("ada@example.test")
+      const { verifyApiKey, addMember } = auth.api
+      assertDefined(verifyApiKey)
+      assertDefined(addMember)
+      const verified = yield* verifyApiKey({ body: { key: "not-a-valid-api-key" } }).pipe(Effect.scoped)
+      expect(verified.valid).toBe(false)
+      const memberFailed = yield* addMember({
+        body: { userId: created.user.id, role: "member", organizationId: "missing_org" }
+      }).pipe(Effect.scoped, Effect.asVoid, Effect.flip)
+      expect(memberFailed).toBeInstanceOf(BetterAuthApiError)
+      expect(memberFailed.statusCode).toBe(400)
     })
   )
 })

@@ -106,6 +106,19 @@ export interface DocExtractorShape {
     readonly workspaceHash: string
   }) => Effect.Effect<string, RepoError>
   /**
+   * Hashes and reads each package in one shared compiler session, handing its input hash and a lazy reader of its
+   * decoded model to the caller so unchanged models on disk skip extraction.
+   */
+  readonly preparePackages: (input: {
+    readonly packages: ReadonlyArray<DocPackage>
+    readonly workspaceHash: string
+    readonly onPackage: (prepared: {
+      readonly pkg: DocPackage
+      readonly inputHash: string
+      readonly extract: (generatedAt: O.Option<DateTime.Utc>) => Effect.Effect<DocModel, RepoError>
+    }) => Effect.Effect<void, RepoError>
+  }) => Effect.Effect<void, RepoError>
+  /**
    * The model of these packages, decoded against its schema, stamped with the time given, or the clock's when none
    * is: a model of unchanged inputs keeps the time it was first taken, so writing it again writes the same bytes.
    */
@@ -124,7 +137,7 @@ export interface DocExtractorShape {
 export class DocExtractor extends Context.Service<DocExtractor, DocExtractorShape>()($I.id("DocExtractor")) {}
 
 /** The model's version of the inputs' hash: raised with the model's version. */
-const hashVersion = "docs-model/6"
+const hashVersion = "docs-model/7"
 
 /** The name the inputs' hash gives a library file the compiler supplies, in place of the folder it says it is in. */
 const typescriptLibrary = "<typescript-lib>/"
@@ -248,72 +261,303 @@ const extendedOf = (first: string): ReadonlyArray<string> => {
   return A.fromIterable(visit(first))
 }
 
-// Every file of a package read in the program that holds it; a file no program holds is named, not read.
-const readPackage = (input: {
+const bundledLibraryDir = "/node_modules/typescript/lib"
+const isBundledLibraryPath = (filePath: string): boolean => Str.startsWith(`${bundledLibraryDir}/`)(filePath)
+
+interface CompiledConfig {
+  readonly config: string
+  readonly program: ts.Program
+  readonly inputs: MutableHashMap.MutableHashMap<string, string>
+}
+
+interface SessionFs {
+  readonly readText: (filePath: string) => O.Option<string>
+  readonly fileExists: (filePath: string) => boolean
+  readonly dirExists: (dirPath: string) => boolean
+  readonly realpath: (filePath: string) => string
+}
+
+interface CompilerSession {
   readonly root: string
-  readonly pkg: DocPackage
-  readonly hashes?: ReadonlyArray<string>
-  readonly captureFingerprints?: boolean
-}): ReadonlyArray<ReadModule> => {
-  const { root, pkg } = input
-  const configs = configsOf(`${root}/${pkg.dir}/tsconfig.json`)
-  const programs = MutableHashMap.empty<string, ts.Program>()
-  const programOf = (config: string): ts.Program =>
-    programs.pipe(
-      MutableHashMap.get(config),
-      O.getOrElse(() => {
-        const program = new Project({ tsConfigFilePath: config }).getProgram().compilerObject
-        MutableHashMap.set(programs, config, program)
-        return program
-      })
-    )
-  return A.map(pkg.files, (file, index) => {
-    const absolute = `${root}/${file}`
-    const underSrc = Str.slice(`${pkg.dir}/src/`.length)(file)
-    const named = moduleOf({ packageName: pkg.name, exports: pkg.exports, underSrc })
-    const hash = O.getOrElse(A.get(input.hashes ?? [], index), () => "")
-    const found = A.findFirst(configs, (config) => {
-      const program = programOf(config)
-      return O.map(O.fromNullishOr(program.getSourceFile(absolute)), (sourceFile) => ({ program, sourceFile }))
+  readonly registry: ts.DocumentRegistry
+  readonly fs: SessionFs
+  readonly parsedSources: MutableHashMap.MutableHashMap<string, ts.SourceFile>
+  readonly pathHashes: MutableHashMap.MutableHashMap<string, string>
+}
+
+const cachedLookup = <V>(input: {
+  readonly cache: MutableHashMap.MutableHashMap<string, V>
+  readonly key: string
+  readonly compute: () => V
+}): V =>
+  MutableHashMap.get(input.cache, input.key).pipe(
+    O.getOrElse(() => {
+      const value = input.compute()
+      MutableHashMap.set(input.cache, input.key, value)
+      return value
     })
-    return O.match(found, {
-      onNone: (): ReadModule => ({
+  )
+
+const makeCompilerSession = (root: string): CompilerSession => {
+  const bundledProject = new Project({ useInMemoryFileSystem: true })
+  const bundledTexts = MutableHashMap.empty<string, O.Option<string>>()
+  const bundledText = (filePath: string): O.Option<string> =>
+    cachedLookup({
+      cache: bundledTexts,
+      key: filePath,
+      compute: () =>
+        O.map(O.fromUndefinedOr(bundledProject.addSourceFileAtPathIfExists(filePath)), (source) => source.getFullText())
+    })
+  const cachedBy = <V>(input: {
+    readonly isBundled: (key: string) => boolean
+    readonly onBundled: (key: string) => V
+    readonly onDisk: (key: string) => V
+  }): ((key: string) => V) => {
+    const cache = MutableHashMap.empty<string, V>()
+    return (key) =>
+      input.isBundled(key) ? input.onBundled(key) : cachedLookup({ cache, key, compute: () => input.onDisk(key) })
+  }
+  return {
+    root,
+    registry: ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, root),
+    fs: {
+      readText: cachedBy({
+        isBundled: isBundledLibraryPath,
+        onBundled: bundledText,
+        onDisk: (filePath) => O.fromUndefinedOr(ts.sys.readFile(filePath))
+      }),
+      fileExists: cachedBy({
+        isBundled: isBundledLibraryPath,
+        onBundled: (filePath) => O.isSome(bundledText(filePath)),
+        onDisk: (filePath) => ts.sys.fileExists(filePath)
+      }),
+      dirExists: cachedBy({
+        isBundled: (dirPath) => dirPath === bundledLibraryDir,
+        onBundled: () => true,
+        onDisk: (dirPath) => ts.sys.directoryExists(dirPath)
+      }),
+      realpath: cachedBy({
+        isBundled: isBundledLibraryPath,
+        onBundled: (filePath) => filePath,
+        onDisk: (filePath) =>
+          O.match(O.fromUndefinedOr(ts.sys.realpath), { onNone: () => filePath, onSome: (fn) => fn(filePath) })
+      })
+    },
+    parsedSources: MutableHashMap.empty(),
+    pathHashes: MutableHashMap.empty()
+  }
+}
+
+const recordRead = (input: {
+  readonly session: CompilerSession
+  readonly inputs: MutableHashMap.MutableHashMap<string, string>
+  readonly filePath: string
+}): string | undefined =>
+  input.session.fs.readText(input.filePath).pipe(
+    O.map((content) => {
+      MutableHashMap.set(input.inputs, input.filePath, content)
+      return content
+    }),
+    O.getOrUndefined
+  )
+
+const parseTsConfig = (input: {
+  readonly session: CompilerSession
+  readonly config: string
+  readonly inputs: MutableHashMap.MutableHashMap<string, string>
+}): ts.ParsedCommandLine => {
+  const { session, config, inputs } = input
+  const configText = O.getOrElse(O.fromUndefinedOr(recordRead({ session, inputs, filePath: config })), () => "")
+  const json = ts.parseConfigFileTextToJson(config, configText)
+  const parseHost: ts.ParseConfigHost = {
+    useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
+    readDirectory: ts.sys.readDirectory.bind(ts.sys),
+    fileExists: session.fs.fileExists,
+    directoryExists: session.fs.dirExists,
+    realpath: session.fs.realpath,
+    readFile: (filePath) => recordRead({ session, inputs, filePath })
+  }
+  const dir = Str.replace(/\/[^/]*$/, "")(config)
+  return ts.parseJsonConfigFileContent(
+    O.getOrElse(O.fromUndefinedOr(json.config), () => ({})),
+    parseHost,
+    dir,
+    undefined,
+    config
+  )
+}
+
+const sourceModeOf = (languageVersionOrOptions: ts.ScriptTarget | ts.CreateSourceFileOptions): string =>
+  typeof languageVersionOrOptions === "number"
+    ? `${languageVersionOrOptions}`
+    : `${languageVersionOrOptions.languageVersion}:${O.getOrElse(O.fromUndefinedOr(languageVersionOrOptions.impliedNodeFormat), () => "none")}:${O.getOrElse(O.fromUndefinedOr(languageVersionOrOptions.jsDocParsingMode), () => "none")}`
+
+const sessionSourceFile = (input: {
+  readonly session: CompilerSession
+  readonly bucketKey: string
+  readonly fileName: string
+  readonly languageVersionOrOptions: ts.ScriptTarget | ts.CreateSourceFileOptions
+  readonly fresh: boolean
+}): ts.SourceFile | undefined => {
+  const { session, bucketKey, fileName, languageVersionOrOptions, fresh } = input
+  const key = `${bucketKey}\u0000${sourceModeOf(languageVersionOrOptions)}\u0000${fileName}`
+  if (!fresh) {
+    const existing = MutableHashMap.get(session.parsedSources, key)
+    if (O.isSome(existing)) return existing.value
+  }
+  return session.fs.readText(fileName).pipe(
+    O.map((text) => {
+      const parsed = ts.createSourceFile(fileName, text, languageVersionOrOptions, true)
+      MutableHashMap.set(session.parsedSources, key, parsed)
+      return parsed
+    }),
+    O.getOrUndefined
+  )
+}
+
+const compileConfig = (input: { readonly session: CompilerSession; readonly config: string }): CompiledConfig => {
+  const { session, config } = input
+  const inputs = MutableHashMap.empty<string, string>()
+  const parsed = parseTsConfig({ session, config, inputs })
+  const bucketKey = session.registry.getKeyForCompilationSettings(parsed.options)
+  const host = ts.createCompilerHost(parsed.options, true)
+  host.getCurrentDirectory = () => session.root
+  host.fileExists = session.fs.fileExists
+  host.directoryExists = session.fs.dirExists
+  host.realpath = session.fs.realpath
+  host.readFile = (filePath) => recordRead({ session, inputs, filePath })
+  host.getDefaultLibLocation = () => bundledLibraryDir
+  host.getDefaultLibFileName = (options) => `${bundledLibraryDir}/${ts.getDefaultLibFileName(options)}`
+  host.getSourceFile = (fileName, languageVersionOrOptions, _onError, shouldCreateNewSourceFile) =>
+    sessionSourceFile({
+      session,
+      bucketKey,
+      fileName,
+      languageVersionOrOptions,
+      fresh: shouldCreateNewSourceFile === true
+    })
+  const rootNames = A.filter(parsed.fileNames, session.fs.fileExists)
+  const program = ts.createProgram(
+    O.match(O.fromUndefinedOr(parsed.projectReferences), {
+      onNone: () => ({ rootNames, options: parsed.options, host }),
+      onSome: (projectReferences) => ({ rootNames, options: parsed.options, host, projectReferences })
+    })
+  )
+  // The compiler can also supply library sources from memory, under a folder of its own at the top of the
+  // disk: such a file is named by its file name alone, or its name would count the root's depth.
+  for (const source of program.getSourceFiles()) {
+    const name = program.isSourceFileDefaultLibrary(source)
+      ? `${typescriptLibrary}${A.lastNonEmpty(Str.split("/")(source.fileName))}`
+      : source.fileName
+    MutableHashMap.set(inputs, name, source.text)
+  }
+  return { config, program, inputs }
+}
+
+const unreadPackageModule = (input: {
+  readonly file: string
+  readonly moduleName: string
+  readonly packageName: string
+  readonly exported: boolean
+  readonly hash: string
+  readonly dir: string
+}): ReadModule => ({
+  file: input.file,
+  moduleName: input.moduleName,
+  packageName: input.packageName,
+  public: input.exported,
+  hash: input.hash,
+  parts: unreadModule(input.file),
+  apis: [],
+  fingerprintSources: [],
+  diagnostics: [
+    { code: "tsconfig", message: `${input.file} is in no program of ${input.dir}/tsconfig.json`, range: [0, 0] }
+  ]
+})
+
+const readPackageFile = (input: {
+  readonly session: CompilerSession
+  readonly pkg: DocPackage
+  readonly file: string
+  readonly hash: string
+  readonly captureFingerprints: boolean
+  readonly configs: ReadonlyArray<string>
+  readonly programOf: (config: string) => ts.Program
+}): ReadModule => {
+  const { session, pkg, file, hash, captureFingerprints, configs, programOf } = input
+  const absolute = `${session.root}/${file}`
+  const underSrc = Str.slice(`${pkg.dir}/src/`.length)(file)
+  const named = moduleOf({ packageName: pkg.name, exports: pkg.exports, underSrc })
+  const found = A.findFirst(configs, (config) => {
+    const program = programOf(config)
+    return O.map(O.fromNullishOr(program.getSourceFile(absolute)), (sourceFile) => ({ program, sourceFile }))
+  })
+  return O.match(found, {
+    onNone: () =>
+      unreadPackageModule({
+        file,
+        moduleName: named.moduleName,
+        packageName: pkg.name,
+        exported: named.exported,
+        hash,
+        dir: pkg.dir
+      }),
+    onSome: ({ program, sourceFile }) => {
+      const context: SourceContext = {
+        root: session.root,
+        file,
+        moduleName: named.moduleName,
+        exported: named.exported,
+        checker: program.getTypeChecker(),
+        program
+      }
+      const reading = readSource({ context, sourceFile, captureFingerprints })
+      return {
         file,
         moduleName: named.moduleName,
         packageName: pkg.name,
         public: named.exported,
         hash,
-        parts: unreadModule(file),
-        apis: [],
-        fingerprintSources: [],
-        diagnostics: [
-          { code: "tsconfig", message: `${file} is in no program of ${pkg.dir}/tsconfig.json`, range: [0, 0] }
-        ]
-      }),
-      onSome: ({ program, sourceFile }): ReadModule => {
-        const context: SourceContext = {
-          root,
-          file,
-          moduleName: named.moduleName,
-          exported: named.exported,
-          checker: program.getTypeChecker(),
-          program
-        }
-        const reading = readSource({ context, sourceFile, captureFingerprints: input.captureFingerprints === true })
-        return {
-          file,
-          moduleName: named.moduleName,
-          packageName: pkg.name,
-          public: named.exported,
-          hash,
-          parts: reading.module,
-          apis: reading.apis,
-          fingerprintSources: reading.fingerprintSources,
-          diagnostics: reading.diagnostics
-        }
+        parts: reading.module,
+        apis: reading.apis,
+        fingerprintSources: reading.fingerprintSources,
+        diagnostics: reading.diagnostics
       }
-    })
+    }
   })
+}
+
+// Every file of a package read in the program that holds it; a file no program holds is named, not read.
+const readPackage = (input: {
+  readonly session: CompilerSession
+  readonly pkg: DocPackage
+  readonly hashes?: ReadonlyArray<string>
+  readonly captureFingerprints?: boolean
+  readonly compiled?: ReadonlyArray<CompiledConfig>
+}): ReadonlyArray<ReadModule> => {
+  const { session, pkg } = input
+  const configs = configsOf(`${session.root}/${pkg.dir}/tsconfig.json`)
+  const programs = MutableHashMap.empty<string, ts.Program>()
+  const compiledEntries = O.getOrElse(O.fromUndefinedOr(input.compiled), () => A.empty<CompiledConfig>())
+  for (const entry of compiledEntries) MutableHashMap.set(programs, entry.config, entry.program)
+  const programOf = (config: string): ts.Program =>
+    cachedLookup({
+      cache: programs,
+      key: config,
+      compute: () => compileConfig({ session, config }).program
+    })
+  const hashes = O.getOrElse(O.fromUndefinedOr(input.hashes), () => A.empty<string>())
+  return A.map(pkg.files, (file, index) =>
+    readPackageFile({
+      session,
+      pkg,
+      file,
+      hash: O.getOrElse(A.get(hashes, index), () => ""),
+      captureFingerprints: input.captureFingerprints === true,
+      configs,
+      programOf
+    })
+  )
 }
 
 // The records of every file joined into a model: a second record of an id left out, the collision flags counted, each
@@ -514,6 +758,68 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       return yield* repo.sha256(encoder.encode(A.join(lines, "\n")))
     })
 
+    const compileOne =
+      (session: CompilerSession) =>
+      (config: string): Effect.Effect<CompiledConfig, RepoError> =>
+        Effect.try({
+          try: () => compileConfig({ session, config }),
+          catch: (cause) => RepoError.make({ path: config, message: Formatter.format(cause) })
+        })
+
+    const hashCached = Effect.fnUntraced(function* (input: {
+      readonly session: CompilerSession
+      readonly path: string
+      readonly content: string
+    }): Effect.fn.Return<string, RepoError> {
+      const existing = MutableHashMap.get(input.session.pathHashes, input.path)
+      if (O.isSome(existing)) return existing.value
+      const hash = yield* repo.sha256(encoder.encode(input.content))
+      MutableHashMap.set(input.session.pathHashes, input.path, hash)
+      return hash
+    })
+
+    const hashEntriesOf = (input: {
+      readonly session: CompilerSession
+      readonly compiled: ReadonlyArray<CompiledConfig>
+    }): Effect.Effect<HashMap.HashMap<string, string>, RepoError> =>
+      Effect.reduce(
+        input.compiled,
+        () => HashMap.empty<string, string>(),
+        Effect.fnUntraced(function* (computed, entry): Effect.fn.Return<HashMap.HashMap<string, string>, RepoError> {
+          return yield* Effect.reduce(
+            entry.inputs,
+            () => computed,
+            Effect.fnUntraced(function* (
+              hashes,
+              [filename, content]
+            ): Effect.fn.Return<HashMap.HashMap<string, string>, RepoError> {
+              const path = Str.startsWith(typescriptLibrary)(filename) ? filename : repo.relative(filename, repo.root)
+              // A file above the root is no part of the commit: a worktree's compiler looking for an untyped
+              // package's types finds the enclosing checkout's node_modules, which a clone elsewhere has not.
+              if (isOutside(path) || HashMap.has(hashes, path)) return hashes
+              const hash = yield* hashCached({ session: input.session, path, content })
+              return HashMap.set(hashes, path, hash)
+            })
+          )
+        })
+      )
+
+    const hashFromCompiled = Effect.fnUntraced(function* (input: {
+      readonly session: CompilerSession
+      readonly chosen: ReadonlyArray<DocPackage>
+      readonly workspaceHash: string
+      readonly compiled: ReadonlyArray<CompiledConfig>
+    }): Effect.fn.Return<string, RepoError> {
+      const computed = yield* hashEntriesOf({ session: input.session, compiled: input.compiled })
+      const program = computed.pipe(
+        A.fromIterable,
+        A.map(([path, hash]) => `${path}\u0000${hash}`),
+        A.sort(Order.String)
+      )
+      const asked = A.map(input.chosen, (pkg) => `package\u0000${pkg.dir}`)
+      return yield* repo.sha256(encoder.encode(A.join([hashVersion, input.workspaceHash, ...asked, ...program], "\n")))
+    })
+
     const inputHash: DocExtractorShape["inputHash"] = Effect.fn("DocExtractor.inputHash")(function* ({
       packages: chosen,
       workspaceHash
@@ -522,72 +828,90 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       const configs = HashSet.fromIterable(
         A.flatMap(chosen, (pkg) => configsOf(repo.join(repo.root, pkg.dir, "tsconfig.json")))
       )
-      const computed = yield* Effect.reduce(
-        configs,
-        HashMap.empty<string, string>,
-        Effect.fnUntraced(function* (computed, config): Effect.fn.Return<HashMap.HashMap<string, string>, RepoError> {
-          const inputs = yield* Effect.try({
-            try: () => {
-              const texts = MutableHashMap.empty<string, string>()
-              const fileSystem = new Project().getFileSystem()
-              const readFile = fileSystem.readFileSync.bind(fileSystem)
-              fileSystem.readFileSync = (path, encoding) => {
-                const content = readFile(path, encoding)
-                MutableHashMap.set(texts, path, content)
-                return content
-              }
-              const project = new Project({ tsConfigFilePath: config, fileSystem })
-              const program = project.getProgram().compilerObject
-              // The compiler can also supply library sources from memory, under a folder of its own at the top of the
-              // disk: such a file is named by its file name alone, or its name would count the root's depth.
-              for (const source of program.getSourceFiles()) {
-                const name = program.isSourceFileDefaultLibrary(source)
-                  ? `${typescriptLibrary}${A.lastNonEmpty(Str.split("/")(source.fileName))}`
-                  : source.fileName
-                MutableHashMap.set(texts, name, source.text)
-              }
-              return texts
-            },
-            catch: (cause) => RepoError.make({ path: config, message: Formatter.format(cause) })
-          })
-          return yield* Effect.reduce(
-            inputs,
-            () => computed,
-            Effect.fnUntraced(function* (
-              hashes,
-              [filename, content]
-            ): Effect.fn.Return<HashMap.HashMap<string, string>> {
-              const path = Str.startsWith(typescriptLibrary)(filename) ? filename : repo.relative(filename, repo.root)
-              // A file above the root is no part of the commit: a worktree's compiler looking for an untyped
-              // package's types finds the enclosing checkout's node_modules, which a clone elsewhere has not.
-              if (isOutside(path) || HashMap.has(hashes, path)) return hashes
-              const hash = yield* repo.sha256(encoder.encode(content))
-              return HashMap.set(hashes, path, hash)
-            })
-          )
-        })
-      )
-      const program = computed.pipe(
-        A.fromIterable,
-        A.map(([path, hash]) => `${path}\u0000${hash}`),
-        A.sort(Order.String)
-      )
-      const asked = A.map(chosen, (pkg) => `package\u0000${pkg.dir}`)
-      return yield* repo.sha256(encoder.encode(A.join([hashVersion, workspaceHash, ...asked, ...program], "\n")))
+      const session = makeCompilerSession(repo.root)
+      const compiled = yield* Effect.forEach(configs, compileOne(session), { concurrency: 1 })
+      return yield* hashFromCompiled({ session, chosen, workspaceHash, compiled })
     })
 
-    const read = (input: Omit<Parameters<typeof readPackage>[0], "root">) =>
+    const read = (input: Parameters<typeof readPackage>[0]) =>
       Effect.try({
-        try: () => readPackage({ root: repo.root, ...input }),
+        try: () => readPackage(input),
         catch: (cause) =>
           RepoError.make({
             path: `${input.pkg.dir}/tsconfig.json`,
             message: `${input.pkg.dir} could not be read by TypeScript: ${Formatter.format(cause)}`
           })
       })
+
+    const decodeModel = Effect.fnUntraced(function* (input: {
+      readonly modules: ReadonlyArray<ReadModule>
+      readonly generatedAt: O.Option<DateTime.Utc>
+      readonly inputHash: string
+    }): Effect.fn.Return<DocModel, RepoError> {
+      const now = O.isSome(input.generatedAt) ? input.generatedAt.value : yield* DateTime.now
+      const encoded = modelOf({
+        modules: input.modules,
+        generatedAt: DateTime.formatIso(now),
+        inputHash: input.inputHash
+      })
+      return yield* DocModel.decodeEffect(encoded).pipe(
+        Effect.mapError((cause) =>
+          RepoError.make({
+            path: "docs model",
+            message: `the model read from the sources does not keep its schema: ${cause.message}`
+          })
+        )
+      )
+    })
+
+    const preparedFromPkg = Effect.fnUntraced(function* (input: {
+      readonly session: CompilerSession
+      readonly workspaceHash: string
+      readonly pkg: DocPackage
+    }): Effect.fn.Return<
+      {
+        readonly pkg: DocPackage
+        readonly inputHash: string
+        readonly extract: (generatedAt: O.Option<DateTime.Utc>) => Effect.Effect<DocModel, RepoError>
+      },
+      RepoError
+    > {
+      const configs = configsOf(`${repo.root}/${input.pkg.dir}/tsconfig.json`)
+      const compiled = yield* Effect.forEach(configs, compileOne(input.session), { concurrency: 1 })
+      const hash = yield* hashFromCompiled({
+        session: input.session,
+        chosen: [input.pkg],
+        workspaceHash: input.workspaceHash,
+        compiled
+      })
+      const extract = Effect.fn("DocExtractor.preparedModel")(function* (
+        generatedAt: O.Option<DateTime.Utc>
+      ): Effect.fn.Return<DocModel, RepoError> {
+        const hashes = yield* Effect.forEach(input.pkg.files, hashOf, { concurrency: 16 })
+        const modules = yield* read({ session: input.session, pkg: input.pkg, hashes, compiled })
+        return yield* decodeModel({ modules, generatedAt, inputHash: hash })
+      })
+      return { pkg: input.pkg, inputHash: hash, extract }
+    })
+
+    const preparePackages: DocExtractorShape["preparePackages"] = Effect.fn("DocExtractor.preparePackages")(
+      function* (input): Effect.fn.Return<void, RepoError> {
+        const session = makeCompilerSession(repo.root)
+        yield* Effect.forEach(
+          input.packages,
+          Effect.fnUntraced(function* (pkg): Effect.fn.Return<void, RepoError> {
+            const prepared = yield* preparedFromPkg({ session, workspaceHash: input.workspaceHash, pkg })
+            yield* input.onPackage(prepared)
+          }),
+          { concurrency: 1 }
+        )
+      }
+    )
+
     const fingerprintSources: DocExtractorShape["fingerprintSources"] = Effect.fn("DocExtractor.fingerprintSources")(
       function* (pkg): Effect.fn.Return<ReadonlyArray<FingerprintSource>, RepoError> {
-        const modules = yield* read({ pkg, captureFingerprints: true })
+        const session = makeCompilerSession(repo.root)
+        const modules = yield* read({ session, pkg, captureFingerprints: true })
         const unread = A.flatMap(modules, (module) => A.filter(module.diagnostics, (one) => one.code === "tsconfig"))
         if (A.isReadonlyArrayNonEmpty(unread))
           return yield* RepoError.make({
@@ -610,11 +934,12 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
       readonly inputHash?: string
     }): Effect.fn.Return<DocModel, RepoError> {
       const chosen = input.packages
+      const session = makeCompilerSession(repo.root)
       const modules = yield* Effect.forEach(
         chosen,
         Effect.fnUntraced(function* (pkg): Effect.fn.Return<ReadonlyArray<ReadModule>, RepoError> {
           const hashes = yield* Effect.forEach(pkg.files, hashOf, { concurrency: 16 })
-          return yield* read({ pkg, hashes })
+          return yield* read({ session, pkg, hashes })
         }),
         { concurrency: 1 }
       )
@@ -624,19 +949,10 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
           Effect.flatMap(workspaceHash),
           Effect.flatMap((workspaceHash) => inputHash({ packages: chosen, workspaceHash }))
         ))
-      const now = O.isSome(input.generatedAt) ? input.generatedAt.value : yield* DateTime.now
-      const encoded = modelOf({ modules: A.flatten(modules), generatedAt: DateTime.formatIso(now), inputHash: hash })
-      return yield* DocModel.decodeEffect(encoded).pipe(
-        Effect.mapError((cause) =>
-          RepoError.make({
-            path: "docs model",
-            message: `the model read from the sources does not keep its schema: ${cause.message}`
-          })
-        )
-      )
+      return yield* decodeModel({ modules: A.flatten(modules), generatedAt: input.generatedAt, inputHash: hash })
     })
 
-    return DocExtractor.of({ packages, fingerprintSources, workspaceHash, inputHash, model })
+    return DocExtractor.of({ packages, fingerprintSources, workspaceHash, inputHash, preparePackages, model })
   })
 )
 

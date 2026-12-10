@@ -27,6 +27,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -35,8 +36,15 @@ import * as HttpRouter from "effect/http/HttpRouter"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
 import * as HttpServerResponse from "effect/http/HttpServerResponse"
 
-import type { Auth, BetterAuthOptions } from "better-auth"
-import { betterAuth } from "better-auth/minimal"
+import type { BetterAuthApi } from "@alchemy.run/better-auth/ApiProxy"
+import type { AuthOptions, BetterAuthProps } from "@alchemy.run/better-auth/BetterAuth"
+import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
+import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
+import { Memory } from "@alchemy.run/better-auth/Memory"
+import { apiKey } from "@better-auth/api-key"
+import { RuntimeContext } from "alchemy/RuntimeContext"
+import type { Auth, InferAPI } from "better-auth"
+import { organization } from "better-auth/plugins/organization"
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
@@ -194,8 +202,10 @@ export type McpBearerVerdict = Data.TaggedEnum<{
  */
 export const McpBearerVerdict = Data.taggedEnum<McpBearerVerdict>()
 
+type LayerAuth = Auth<AuthOptions<BetterAuthProps>>
+
 /** The auth instance's stored key set and consent rows, as the MCP check reads them. */
-type GrantStore = Pick<Auth, "$context">
+type GrantStore = Pick<Auth, "$context"> | Pick<LayerAuth, "$context">
 
 /** The issuer, audience and scope a bearer token must carry. */
 interface BearerAudience {
@@ -471,8 +481,115 @@ export const oauthConsentStands: {
   })
 )
 
+const makeMemoryOrg = () => organization({ teams: { enabled: true }, dynamicAccessControl: { enabled: true } })
+type CoreAuthApi = BetterAuthApi<LayerAuth["api"]>
+type OrganizationPluginApi = BetterAuthApi<InferAPI<ReturnType<typeof makeMemoryOrg>["endpoints"]>>
+type ApiKeyPluginApi = BetterAuthApi<InferAPI<ReturnType<typeof apiKey>["endpoints"]>>
+
 /**
- * Better Auth for one isolate: its HTTP handler, the session lookup, and the MCP bearer check when the site mounts it.
+ * Better Auth's server API passed through unchanged from `@alchemy.run/better-auth`, covering core endpoints
+ * and the optional organization (teams, dynamic access control) and API-key plugin endpoints.
+ *
+ * @category models
+ */
+export type BetterAuthDriverApi = CoreAuthApi &
+  Partial<Omit<OrganizationPluginApi, keyof CoreAuthApi>> &
+  Partial<Omit<ApiKeyPluginApi, keyof CoreAuthApi>>
+
+/**
+ * The host options callback result for `BetterAuth.layer`: database and signing secret come from the Database Layer
+ * and the driver's secret policy.
+ *
+ * @category models
+ */
+export type BetterAuthLayerOptions = Omit<BetterAuthProps, "migrate" | "secret">
+
+const memorySecret = "a-memory-secret-long-enough-for-better-auth"
+
+const withExecutionScope = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A, E> =>
+  Effect.serviceOption(Scope.Scope).pipe(
+    Effect.flatMap(O.match({ onNone: () => Effect.scoped(effect), onSome: () => effect }))
+  )
+
+const isServerOnly = (routing: unknown): boolean =>
+  P.hasProperty(routing, "metadata") &&
+  P.hasProperty(routing.metadata, "SERVER_ONLY") &&
+  routing.metadata.SERVER_ONLY === true
+
+const routeOfEndpoint = (endpoint: LayerAuth["api"][keyof LayerAuth["api"]]): O.Option<TraceRoute> => {
+  if (!P.hasProperty(endpoint, "path") || !AuthEndpoint.is(endpoint.path)) return O.none()
+  const { options: routing } = endpoint
+  if (isServerOnly(routing)) return O.none()
+  const { method } = routing
+  return O.map(RoutePath.decodeOption(endpoint.path), (path) => ({
+    template: endpoint.path,
+    methods: A.isArray(method) ? method : [method],
+    trailingSlash: Str.endsWith("/")(endpoint.path),
+    path,
+    segments: Str.split("/")(path)
+  }))
+}
+
+const readStartupInfo = Effect.fnUntraced(function* (
+  raw: Pick<LayerAuth, "options" | "api">
+): Effect.fn.Return<{ readonly endpoint: (request: Request) => AuthEndpoint; readonly throwOnApiError: boolean }> {
+  const { basePath, skipTrailingSlashes } = yield* AuthDriverOptions.decodeEffect(raw.options).pipe(
+    Effect.catchTag("SchemaError", () =>
+      Effect.die(BetterAuthInvariant.make({ message: "The options given to Better Auth did not read back" }))
+    )
+  )
+  const tracePrefix = parseUrl(raw.options.baseURL).pipe(
+    O.flatMap(({ pathname }) => RoutePath.decodeOption(pathname)),
+    O.filter(Str.isNonEmpty),
+    O.match({ onNone: () => basePath, onSome: identity })
+  )
+  const routes = A.filterMap(R.values(raw.api), Filter.fromPredicateOption(routeOfEndpoint))
+  return {
+    endpoint: endpointTemplate(routes, tracePrefix, skipTrailingSlashes),
+    throwOnApiError: raw.options.onAPIError?.throw === true
+  }
+})
+
+interface SessionApi {
+  readonly session: BetterAuthShape["session"]
+  readonly api: BetterAuthShape["api"]
+}
+
+const unmountedHandle = Effect.fn("BetterAuth.handle")(function* (): Effect.fn.Return<Response> {
+  return yield* Effect.succeed(new Response(null, { status: 404 }))
+})
+
+const unknownEndpoint: BetterAuthShape["endpoint"] = () => "unknown"
+
+const tracedSession = (
+  read: (headers: Headers) => Effect.Effect<unknown, BetterAuthError>
+): BetterAuthShape["session"] =>
+  Effect.fn("BetterAuth.session")(function* (
+    headers: Headers
+  ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
+    const answer = yield* read(headers)
+    const found = yield* authSessionOf(answer).pipe(BetterAuthError.mapError("Session"))
+    yield* Span.note({ "auth.signed_in": O.isSome(found) })
+    return found
+  }, Span.outcome())
+
+const unmountedSessionLayer = <R>(build: Effect.Effect<SessionApi, never, R>): Layer.Layer<BetterAuth, never, R> =>
+  Layer.effect(
+    BetterAuth,
+    Effect.gen(function* () {
+      const built = yield* build
+      const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
+      const handle: BetterAuthShape["handle"] = unmountedHandle
+      const endpoint: BetterAuthShape["endpoint"] = unknownEndpoint
+      const session: BetterAuthShape["session"] = built.session
+      const api: BetterAuthShape["api"] = built.api
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api })
+    })
+  )
+
+/**
+ * Better Auth for one isolate: its HTTP handler, the session lookup, its effectified server `api`, and the MCP
+ * bearer check when the site mounts it.
  *
  * @category services
  */
@@ -483,6 +600,8 @@ export interface BetterAuthShape {
   readonly endpoint: (request: Request) => AuthEndpoint
   /** The session these headers carry, or none for nobody. */
   readonly session: (headers: Headers) => Effect.Effect<O.Option<AuthSession>, BetterAuthError>
+  /** Every server endpoint of Better Auth passed through from `@alchemy.run/better-auth`. */
+  readonly api: BetterAuthDriverApi
   /**
    * The origin of the address people open the app at, when one is configured. Behind a proxy the Worker sees its
    * own address, not that one, so a cross-site check is told it.
@@ -504,36 +623,89 @@ export interface BetterAuthShape {
 }
 
 /**
- * Better Auth for one isolate: its HTTP handler and a session lookup.
+ * Better Auth for one isolate: its HTTP handler, session lookup and server `api`.
  *
  * @category services
  */
 export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($I.id("BetterAuth")) {
   /**
+   * The public origin, MCP token issuer and cookie security flag derived from `settings`.
+   */
+  static readonly publicSettings = (settings: BetterAuthSettings): Omit<ResolvedAuth, "secret"> => {
+    const baseURL = O.map(settings.publicUrl, (url) => url.origin)
+    return {
+      baseURL,
+      // Settled once, where the settings enter: every MCP token is signed and checked against this origin.
+      issuer: O.match(settings.publicUrl, { onNone: () => loopbackIssuer, onSome: (url) => url.origin }),
+      secureCookies: O.match(settings.publicUrl, {
+        onNone: () => settings.production,
+        onSome: (url) => url.protocol === "https:"
+      })
+    }
+  }
+
+  /**
+   * Better Auth's server API backed by Alchemy's in-memory Database, with the organization (teams, dynamic access
+   * control) and API-key plugins enabled. Used by `sessionsOnly` and test stand-ins.
+   */
+  static readonly memoryApi: Effect.Effect<BetterAuthDriverApi> = Effect.gen(function* () {
+    const props: BetterAuthProps = {
+      secret: memorySecret,
+      logger: { disabled: true },
+      rateLimit: { enabled: false },
+      emailAndPassword: { enabled: true },
+      plugins: [makeMemoryOrg(), apiKey()]
+    }
+    const database = yield* Layer.build(Memory())
+    const instance = yield* AlchemyBetterAuth<BetterAuthProps>({ ...props, migrate: false }).pipe(
+      Effect.provideContext(database)
+    )
+    return instance.api
+  }).pipe(Effect.scoped)
+
+  /**
    * A Better Auth that only reads sessions, with `lookup`: it mounts no route, so every /api/auth request answers 404,
-   * names no endpoint and has no public origin.
+   * names no endpoint, has no public origin, and provides `api` over Alchemy's `Memory` Database.
    *
    * **When to use**
    *
-   * A Worker that reads the site's sessions without answering sign-in, and a test that stands in for sign-in.
+   * A test stand-in for sign-in that does not configure its own database layer.
    */
   static readonly sessionsOnly = (lookup: BetterAuthShape["session"]): Layer.Layer<BetterAuth> =>
-    Layer.sync(BetterAuth, () => {
-      const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
-      const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(
-        function* (): Effect.fn.Return<Response> {
-          return yield* Effect.succeed(new Response(null, { status: 404 }))
-        }
-      )
-      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
-      const session: BetterAuthShape["session"] = lookup
-      return BetterAuth.of({ publicOrigin, handle, endpoint, session })
-    })
+    BetterAuth.memoryApi.pipe(
+      Effect.map((api) => ({ session: lookup, api })),
+      unmountedSessionLayer
+    )
 
   /**
-   * Better Auth from the settings and the host's options. In production a missing or short secret fails with
-   * `BetterAuthConfigError`; in development a random one is made and a warning logged. A setup Better Auth cannot
-   * start (its database adapter or a plugin throws) fails with `BetterAuthError`, operation `Start`.
+   * A session-reading Better Auth built on `@alchemy.run/better-auth` with `migrate: false` and no startup probe:
+   * `handle` answers 404, `session` decodes via `authSessionOf` under a `BetterAuth.session` span, and `api` is
+   * passed through unchanged from Alchemy's instance.
+   */
+  static readonly sessionsFrom = (
+    props: Omit<BetterAuthProps, "migrate">
+  ): Layer.Layer<BetterAuth, never, AuthDatabase> =>
+    unmountedSessionLayer(
+      Effect.gen(function* () {
+        const context = yield* Effect.context<RuntimeContext>()
+        const runtime = Context.pick(RuntimeContext)(context)
+        const alchemy = yield* AlchemyBetterAuth<BetterAuthProps>({ ...props, migrate: false })
+        return {
+          session: tracedSession((headers) =>
+            withExecutionScope(
+              alchemy.getSession(headers).pipe(BetterAuthError.mapError("Session"), Effect.provideContext(runtime))
+            )
+          ),
+          api: alchemy.api
+        }
+      })
+    ).pipe(Layer.provide(RuntimeContext.phantom))
+
+  /**
+   * Better Auth from the settings and the host's options, built on `@alchemy.run/better-auth`'s `BetterAuth` over
+   * the provided `Database` Layer (`migrate: false`) with `api` passed through unchanged. In production a missing or
+   * short secret fails with `BetterAuthConfigError`; in development a random one is made and a warning logged. A setup
+   * Better Auth cannot start (its database adapter or a plugin throws) fails with `BetterAuthError`, operation `Start`.
    */
   static readonly layer: {
     /**
@@ -542,16 +714,15 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
      * **Example** (Build a layer with per-request origins)
      *
      * ```ts
-     * import { BetterAuth } from "@beep/better-auth/BetterAuth"
-     * import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
      * import * as Layer from "effect/Layer"
      * import * as O from "effect/Option"
-     * import * as Redacted from "effect/Redacted"
+     *
+     * import { BetterAuth } from "@beep/better-auth/BetterAuth"
+     * import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
      *
      * const settings = BetterAuthSettings.make({ production: false })
-     * const layer = BetterAuth.layer(settings, ({ baseURL, secret }) => ({
-     *   baseURL: O.getOrUndefined(baseURL),
-     *   secret: Redacted.value(secret)
+     * const layer = BetterAuth.layer(settings, ({ baseURL }) => ({
+     *   baseURL: O.getOrUndefined(baseURL)
      * }))
      * Layer.isLayer(layer)
      * // => true
@@ -559,21 +730,20 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
      */
     (
       settings: BetterAuthSettings,
-      options: (resolved: ResolvedAuth) => BetterAuthOptions
-    ): Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError>
+      options: (resolved: ResolvedAuth) => BetterAuthLayerOptions
+    ): Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError, AuthDatabase>
     /**
      * Data-last. Bind the options callback before choosing the host settings.
      *
      * **Example** (Reuse the host options across deployments)
      *
      * ```ts
+     * import * as Layer from "effect/Layer"
+     *
      * import { BetterAuth } from "@beep/better-auth/BetterAuth"
      * import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
-     * import * as Layer from "effect/Layer"
-     * import * as Redacted from "effect/Redacted"
      *
-     * const forSettings = BetterAuth.layer(({ secret, secureCookies }) => ({
-     *   secret: Redacted.value(secret),
+     * const forSettings = BetterAuth.layer(({ secureCookies }) => ({
      *   advanced: { useSecureCookies: secureCookies }
      * }))
      * const development = forSettings(BetterAuthSettings.make({ production: false }))
@@ -584,14 +754,14 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
      * ```
      */
     (
-      options: (resolved: ResolvedAuth) => BetterAuthOptions
-    ): (settings: BetterAuthSettings) => Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError>
+      options: (resolved: ResolvedAuth) => BetterAuthLayerOptions
+    ): (settings: BetterAuthSettings) => Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError, AuthDatabase>
   } = dual(
     2,
     (
       settings: BetterAuthSettings,
-      options: (resolved: ResolvedAuth) => BetterAuthOptions
-    ): Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError> =>
+      options: (resolved: ResolvedAuth) => BetterAuthLayerOptions
+    ): Layer.Layer<BetterAuth, BetterAuthConfigError | BetterAuthError, AuthDatabase> =>
       Layer.effect(
         BetterAuth,
         Effect.gen(function* () {
@@ -600,57 +770,33 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             Configured: ({ secret }) => Effect.succeed(secret),
             Ephemeral: ephemeralSecret
           })
-          const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
-          // Settled once, where the settings enter: every MCP token is signed and checked against this origin.
-          const issuer = O.match(settings.publicUrl, { onNone: () => loopbackIssuer, onSome: (url) => url.origin })
-          const auth = betterAuth(
-            options({
-              secret,
-              baseURL: publicOrigin,
-              issuer,
-              secureCookies: O.match(settings.publicUrl, {
-                onNone: () => settings.production,
-                onSome: (url) => url.protocol === "https:"
-              })
-            })
-          )
+          const context = yield* Effect.context<RuntimeContext>()
+          const runtime = Context.pick(RuntimeContext)(context)
+          const resolved = BetterAuth.publicSettings(settings)
+          const publicOrigin: BetterAuthShape["publicOrigin"] = resolved.baseURL
+          const issuer = resolved.issuer
+          const built = options({ secret, ...resolved })
+          const props: BetterAuthProps = { ...built, migrate: false, secret }
+          const alchemy = yield* AlchemyBetterAuth<BetterAuthProps>(props)
+          const runAuth = <A, E>(use: (raw: LayerAuth) => Effect.Effect<A, E>) =>
+            withExecutionScope(alchemy.auth.pipe(Effect.provideContext(runtime), Effect.flatMap(use)))
+
           // Better Auth starts its database adapter and plugins when it is made, in a Promise it awaits only on the
           // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
-          yield* Effect.tryPromise({ try: () => auth.$context, catch: BetterAuthError.fromOperationError("Start") })
-          // The options read back are the ones `options(...)` gave it just above.
-          const { basePath, skipTrailingSlashes } = yield* AuthDriverOptions.decodeEffect(auth.options).pipe(
-            Effect.catchTag("SchemaError", () =>
-              Effect.die(BetterAuthInvariant.make({ message: "The options given to Better Auth did not read back" }))
-            )
+          const startup = yield* alchemy.auth.pipe(
+            Effect.provideContext(runtime),
+            Effect.catchDefect((cause) => Effect.fail(BetterAuthError.make({ operation: "Start", cause }))),
+            Effect.flatMap((raw) =>
+              Effect.tryPromise({
+                try: () => raw.$context,
+                catch: BetterAuthError.fromOperationError("Start")
+              }).pipe(Effect.andThen(readStartupInfo(raw)))
+            ),
+            Effect.scoped
           )
-          const tracePrefix = parseUrl(auth.options.baseURL).pipe(
-            O.flatMap(({ pathname }) => RoutePath.decodeOption(pathname)),
-            O.filter(Str.isNonEmpty),
-            O.match({ onNone: () => basePath, onSome: identity })
-          )
-          const routes = A.filterMap(
-            R.values(auth.api),
-            Filter.fromPredicateOption((endpoint): O.Option<TraceRoute> => {
-              if (!P.hasProperty(endpoint, "path") || !AuthEndpoint.is(endpoint.path)) return O.none()
-              const { options: routing } = endpoint
-              if (
-                P.hasProperty(routing, "metadata") &&
-                P.hasProperty(routing.metadata, "SERVER_ONLY") &&
-                routing.metadata.SERVER_ONLY === true
-              )
-                return O.none()
-              const { method } = routing
-              return O.map(RoutePath.decodeOption(endpoint.path), (path) => ({
-                template: endpoint.path,
-                methods: A.isArray(method) ? method : [method],
-                trailingSlash: Str.endsWith("/")(endpoint.path),
-                path,
-                segments: Str.split("/")(path)
-              }))
-            })
-          )
+          const endpoint: BetterAuthShape["endpoint"] = startup.endpoint
+          const throwOnApiError = startup.throwOnApiError
 
-          const endpoint: BetterAuthShape["endpoint"] = endpointTemplate(routes, tracePrefix, skipTrailingSlashes)
           const handle: BetterAuthShape["handle"] = Effect.fn("BetterAuth.handle")(function* (
             request: Request
           ): Effect.fn.Return<Response, BetterAuthError> {
@@ -661,12 +807,14 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               "auth.endpoint": template,
               "http.request.method": Span.httpMethod(request.method)
             })
-            const response = yield* Effect.tryPromise({
-              try: () => auth.handler(request),
-              catch: BetterAuthError.fromOperationError("Handle")
-            }).pipe(
+            const response = yield* runAuth((raw) =>
+              Effect.tryPromise({
+                try: () => raw.handler(request),
+                catch: BetterAuthError.fromOperationError("Handle")
+              })
+            ).pipe(
               Effect.catchTag("BetterAuthError", (failure) =>
-                auth.options.onAPIError?.throw === true
+                throwOnApiError
                   ? Effect.as(handlerFailure, new Response(null, { status: 500, statusText: "Internal Server Error" }))
                   : Effect.fail(failure)
               )
@@ -676,30 +824,28 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             }
             return response
           }, handleOutcome)
-          const session: BetterAuthShape["session"] = Effect.fn("BetterAuth.session")(function* (
-            headers: Headers
-          ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError> {
-            const answer = yield* Effect.tryPromise({
-              try: () => auth.api.getSession({ headers }),
-              catch: BetterAuthError.fromOperationError("Session")
-            })
-            const found = yield* authSessionOf(answer).pipe(BetterAuthError.mapError("Session"))
-            yield* Span.note({ "auth.signed_in": O.isSome(found) })
-            return found
-          }, Span.outcome())
+          const session: BetterAuthShape["session"] = tracedSession((headers) =>
+            runAuth((raw) =>
+              Effect.tryPromise({
+                try: () => raw.api.getSession({ headers }),
+                catch: BetterAuthError.fromOperationError("Session")
+              })
+            )
+          )
           const mcpBearer: BetterAuthShape["mcpBearer"] = {
             issuer,
             verify: dual(2, (request: Request, options: BearerAudience) =>
               O.match(bearerToken(request), {
                 onNone: () => Effect.succeed(rejected(401)),
-                onSome: (token) => verifyMcpAccessToken(auth, { ...options, token })
+                onSome: (token) => runAuth((raw) => verifyMcpAccessToken(raw, { ...options, token }))
               })
             ),
-            consentStands: (query) => oauthConsentStands(auth, query)
+            consentStands: (query) => runAuth((raw) => oauthConsentStands(raw, query))
           }
-          return BetterAuth.of({ publicOrigin, handle, endpoint, session, mcpBearer })
+          const api: BetterAuthShape["api"] = alchemy.api
+          return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, mcpBearer })
         }).pipe(Effect.withSpan("BetterAuth.layer"))
-      ).pipe(Layer.provide(SecureRandom.layerWebCrypto))
+      ).pipe(Layer.provide(Layer.merge(SecureRandom.layerWebCrypto, RuntimeContext.phantom)))
   )
 
   /**
