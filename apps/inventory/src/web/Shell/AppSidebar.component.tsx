@@ -14,6 +14,8 @@ import { CheckIcon, ChevronsUpDownIcon, LogOutIcon, UserRoundIcon } from "lucide
 
 import { LocaleTag, Shipped } from "@beep/locale/LocaleTag"
 
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { roleWords } from "@inventory/access-web/Access.data"
 import { authenticatorOpen } from "@inventory/access-web/Session/Authenticator.atoms"
 import { AuthenticatorDialog } from "@inventory/access-web/Session/Authenticator.component"
@@ -242,38 +244,102 @@ function TestAccountChoices({ from }: { readonly from: string }) {
   })
 }
 
-/** The signed-in person, their language and theme, and the accounts this build offers. */
-function UserMenu() {
-  const { actor: member, email, features } = useAtomValue(sessionView)
-  const leave = useAtomSet(signOutSaid)
-  const openAuthenticator = useAtomSet(authenticatorOpen)
-  const offersAuthenticator = O.exists(features, (site) => O.contains(site.authenticator, true))
-  const openPasskeys = useAtomSet(passkeysOpen)
-  const offersPasskeys = O.exists(features, (site) => O.contains(site.passkey, true))
-  const openAccounts = useAtomSet(browserAccountsOpen)
-  const openHandoff = useAtomSet(handoffOpen)
-  const openUsername = useAtomSet(usernameSettingsOpen)
-  const openVerify = useAtomSet(verifyAddressOpen)
-  const openChangeEmail = useAtomSet(changeEmailOpen)
-  const offersEmailCode = O.exists(features, (site) => O.contains(site.emailCode, true))
-  const { isMobile } = useSidebar()
-  if (O.isNone(member)) return null
-  const actor = member.value
-  const who = (
+/** Which of the optional sign-in settings this site offers. */
+const offersOf = (features: O.Option<SignInFeatures>) => ({
+  authenticator: O.exists(features, (site) => O.contains(site.authenticator, true)),
+  passkeys: O.exists(features, (site) => O.contains(site.passkey, true)),
+  emailCode: O.exists(features, (site) => O.contains(site.emailCode, true))
+})
+
+/** The signed-in person's name and address. */
+type UserMenuWhoProps = { readonly name: string; readonly email: O.Option<AccountEmail> }
+
+/** The signed-in person as the menu shows them: initials, name and address. */
+function UserMenuWho({ name, email }: UserMenuWhoProps) {
+  return (
     <>
       <Avatar>
         <AvatarFallback>
-          {O.match(Initials.decodeOption(actor.name), { onNone: () => null, onSome: (initials) => initials })}
+          {O.match(Initials.decodeOption(name), { onNone: () => null, onSome: (initials) => initials })}
         </AvatarFallback>
       </Avatar>
       <span className="grid flex-1 text-left text-sm leading-tight">
-        <span className="truncate font-medium">{actor.name}</span>
+        <span className="truncate font-medium">{name}</span>
         <span className="truncate text-xs text-muted-foreground">
           {O.match(email, { onNone: () => null, onSome: Redacted.value })}
         </span>
       </span>
     </>
   )
+}
+
+/** Which optional sign-in settings the site offers. */
+type UserMenuSettingsProps = { readonly offers: ReturnType<typeof offersOf> }
+
+/** The menu's sign-in settings, each opening its dialog, the optional ones only where the site offers them. */
+function UserMenuSettings({ offers }: UserMenuSettingsProps) {
+  const openAuthenticator = useAtomSet(authenticatorOpen)
+  const openPasskeys = useAtomSet(passkeysOpen)
+  const openAccounts = useAtomSet(browserAccountsOpen)
+  const openHandoff = useAtomSet(handoffOpen)
+  const openUsername = useAtomSet(usernameSettingsOpen)
+  return (
+    <>
+      {offers.authenticator ? (
+        <DropdownMenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</DropdownMenuItem>
+      ) : null}
+      {offers.passkeys ? <DropdownMenuItem onSelect={() => openPasskeys(true)}>Passkeys</DropdownMenuItem> : null}
+      <DropdownMenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => openUsername(true)}>Sign-in username</DropdownMenuItem>
+      {offers.emailCode ? <UserMenuEmailSettings /> : null}
+    </>
+  )
+}
+
+/** The menu's email settings, offered where the site sends sign-in codes by email: verify it, or change it. */
+function UserMenuEmailSettings() {
+  const openVerify = useAtomSet(verifyAddressOpen)
+  const openChangeEmail = useAtomSet(changeEmailOpen)
+  return (
+    <>
+      <DropdownMenuItem onSelect={() => openVerify(true)}>Verify email</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => openChangeEmail(true)}>Email address</DropdownMenuItem>
+    </>
+  )
+}
+
+/** The member the settings are for, the site's sign-in features and which of them it offers. */
+type UserMenuDialogsProps = {
+  readonly member: string
+  readonly features: O.Option<SignInFeatures>
+  readonly offers: ReturnType<typeof offersOf>
+}
+
+/** The dialogs the menu's settings open, the optional ones only where the site offers them. */
+function UserMenuDialogs({ member, features, offers }: UserMenuDialogsProps) {
+  return (
+    <>
+      <BrowserAccountsDialog />
+      <BrowserHandoffDialog />
+      <UsernameDialog />
+      {offers.emailCode ? <VerifyAddressDialog /> : null}
+      {offers.emailCode ? <ChangeEmailDialog /> : null}
+      {offers.passkeys ? <PasskeySettings key={member} member={member} /> : null}
+      {offers.authenticator ? <AuthenticatorDialog key={member} features={features} /> : null}
+    </>
+  )
+}
+
+/** The signed-in person, their language and theme, and the accounts this build offers. */
+function UserMenu() {
+  const { actor: member, email, features } = useAtomValue(sessionView)
+  const leave = useAtomSet(signOutSaid)
+  const offers = offersOf(features)
+  const { isMobile } = useSidebar()
+  if (O.isNone(member)) return null
+  const actor = member.value
+  const who = <UserMenuWho name={actor.name} email={email} />
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -302,32 +368,14 @@ function UserMenu() {
             <AccountPreferences />
             <TestAccountChoices from={actor.name} />
             <DropdownMenuSeparator />
-            {offersAuthenticator ? (
-              <DropdownMenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</DropdownMenuItem>
-            ) : null}
-            {offersPasskeys ? <DropdownMenuItem onSelect={() => openPasskeys(true)}>Passkeys</DropdownMenuItem> : null}
-            <DropdownMenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => openUsername(true)}>Sign-in username</DropdownMenuItem>
-            {offersEmailCode ? (
-              <DropdownMenuItem onSelect={() => openVerify(true)}>Verify email</DropdownMenuItem>
-            ) : null}
-            {offersEmailCode ? (
-              <DropdownMenuItem onSelect={() => openChangeEmail(true)}>Email address</DropdownMenuItem>
-            ) : null}
+            <UserMenuSettings offers={offers} />
             <DropdownMenuItem onSelect={() => leave()}>
               <LogOutIcon />
               Sign out of all accounts on this browser
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <BrowserAccountsDialog />
-        <BrowserHandoffDialog />
-        <UsernameDialog />
-        {offersEmailCode ? <VerifyAddressDialog /> : null}
-        {offersEmailCode ? <ChangeEmailDialog /> : null}
-        {offersPasskeys ? <PasskeySettings key={actor.id} member={actor.id} /> : null}
-        {offersAuthenticator ? <AuthenticatorDialog key={actor.id} features={features} /> : null}
+        <UserMenuDialogs member={actor.id} features={features} offers={offers} />
       </SidebarMenuItem>
     </SidebarMenu>
   )
