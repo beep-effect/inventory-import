@@ -27,23 +27,26 @@ import { RoleStore } from "./RoleStore.service.ts"
 import { routeOf } from "./Route.rules.ts"
 import { ownerWords } from "./Sweep.rules.ts"
 import { newJobs, reachedThreads, readsAllowed, recordAfter, tellMessage, toldJobOf } from "./Tell.rules.ts"
-import type { FailedJob, TellPull } from "./Tell.schema.ts"
-import { OrchestratorTell, TellDelivery, ToldJob } from "./Tell.schema.ts"
+import type { FailedJob, TellPull, ToldJob } from "./Tell.schema.ts"
+import { OrchestratorTell, TellDelivery } from "./Tell.schema.ts"
 import { TellGitHub } from "./TellGitHub.service.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
 import { ThreadStart } from "./ThreadStart.service.ts"
 import { ToldRecord } from "./ToldRecord.service.ts"
 import { ThreadPost } from "./Wake.schema.ts"
 
-/** One job's log read and cut; a log that cannot be read is said in the message, never a failure of the pass. */
+/**
+ * One job's log read and cut; a log that cannot be read is none, never a failure of the pass: the job is neither told
+ * nor recorded, so a later pass within the window reads it again.
+ */
 const toldJob = Effect.fn("Orchestrator.toldJob")(function* (
   job: FailedJob
-): Effect.fn.Return<ToldJob, never, TellGitHub> {
+): Effect.fn.Return<O.Option<ToldJob>, never, TellGitHub> {
   const github = yield* TellGitHub
   return yield* github.jobLog(job.jobId).pipe(
     Effect.match({
-      onFailure: (failed) => ToldJob.make({ job, lines: A.empty(), more: 0, unread: O.some(failed.message) }),
-      onSuccess: (log) => toldJobOf({ job, log })
+      onFailure: () => O.none(),
+      onSuccess: (log) => O.some(toldJobOf({ job, log }))
     })
   )
 })
@@ -110,7 +113,7 @@ export const orchestratorTell = Effect.fn("Orchestrator.tell")(function* (ask: {
   const fresh = newJobs({ pulls, told: kept, now: at })
   const quota = yield* github.coreQuota
   const read = A.take(fresh, readsAllowed({ wanted: A.length(fresh), quota }))
-  const told = yield* Effect.forEach(read, toldJob, { concurrency: 1 })
+  const told = A.getSomes(yield* Effect.forEach(read, toldJob, { concurrency: 1 }))
   const deliveries = yield* Effect.forEach(
     A.filter(pulls, (pull) => A.some(told, (job) => job.job.pull === pull.number)),
     (pull) =>
@@ -123,6 +126,9 @@ export const orchestratorTell = Effect.fn("Orchestrator.tell")(function* (ask: {
     { concurrency: 1 }
   )
   const all = A.flatten(deliveries)
-  if (!ask.dryRun) yield* record.write(recordAfter({ kept, jobs: read, deliveries: all, now: at }))
-  return OrchestratorTell.cases.Ran.make({ at, deliveries: all, waiting: A.length(fresh) - A.length(read) })
+  const toldAt = yield* DateTime.now
+  if (!ask.dryRun) {
+    yield* record.write(recordAfter({ kept, jobs: A.map(told, (job) => job.job), deliveries: all, now: toldAt }))
+  }
+  return OrchestratorTell.cases.Ran.make({ at, deliveries: all, waiting: A.length(fresh) - A.length(told) })
 })

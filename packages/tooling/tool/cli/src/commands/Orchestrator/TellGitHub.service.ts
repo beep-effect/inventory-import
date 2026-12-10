@@ -57,8 +57,10 @@ export interface TellGitHubShape {
 export class TellGitHub extends Context.Service<TellGitHub, TellGitHubShape>()($I.id("TellGitHub")) {}
 
 /**
- * The open pull requests, twenty-five a page, each with its body and the red check runs of its head's suites: ten
- * suites a head, twenty runs a suite and fifty steps a run, under GitHub's limit on the nodes one query may ask for.
+ * The open pull requests, twenty-five a page, each with its body and the red check runs of its head's GitHub Actions
+ * suites (app 15368; other apps' suites, which have no workflow run, are not asked for): twenty suites a head and fifty
+ * runs a suite. No steps are asked for: they cost GraphQL points on every pass, and the log names the failing step's
+ * command. A page costs 6 points, about 360 an hour a page at one pass a minute.
  */
 const FAILED_QUERY = `query($owner: String!, $name: String!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
@@ -67,24 +69,16 @@ const FAILED_QUERY = `query($owner: String!, $name: String!, $endCursor: String)
       nodes {
         number
         body
-        commits(last: 1) { nodes { commit { checkSuites(first: 10) { nodes {
+        commits(last: 1) { nodes { commit { checkSuites(first: 20, filterBy: { appId: 15368 }) { nodes {
           workflowRun { databaseId file { path } workflow { name } }
-          checkRuns(first: 20, filterBy: { checkType: LATEST, conclusions: [FAILURE, TIMED_OUT, STARTUP_FAILURE] }) {
-            nodes { databaseId name completedAt steps(first: 50) { nodes { name conclusion } } }
+          checkRuns(first: 50, filterBy: { checkType: LATEST, conclusions: [FAILURE, TIMED_OUT, STARTUP_FAILURE] }) {
+            nodes { databaseId name completedAt }
           }
         } } } } }
       }
     }
   }
 }`
-
-/** A step of a check run. */
-class StepOnWire extends S.Opaque<StepOnWire, { readonly brand: unique symbol }>()(
-  S.Struct({
-    name: S.String.pipe(S.annotateKey({ description: "The step's name" })),
-    conclusion: S.String.pipe(S.annotateKey({ description: "How it ended; null while it has not" }), S.OptionFromNullOr)
-  }).pipe($I.annotate("TellStepOnWire", { description: "A step of a check run, as the tell's query gives it" }))
-) {}
 
 /** A check run that ended red. */
 class CheckRunOnWire extends S.Opaque<CheckRunOnWire, { readonly brand: unique symbol }>()(
@@ -94,9 +88,6 @@ class CheckRunOnWire extends S.Opaque<CheckRunOnWire, { readonly brand: unique s
     completedAt: S.DateTimeUtcFromString.pipe(
       S.annotateKey({ description: "When it ended; null while it has not" }),
       S.OptionFromNullOr
-    ),
-    steps: S.Struct({ nodes: S.Array(StepOnWire).pipe(S.annotateKey({ description: "Its first fifty steps" })) }).pipe(
-      S.annotateKey({ description: "Its steps" })
     )
   }).pipe($I.annotate("CheckRunOnWire", { description: "A red check run, as the tell's query gives it" }))
 ) {}
@@ -157,10 +148,6 @@ const FailedAnswerOnWire = openPullsAnswer(PullOnWire).pipe(
   withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
 )
 
-/** Whether a step ended red, as GraphQL writes a conclusion. */
-const stepIsRed = (step: StepOnWire): boolean =>
-  O.exists(step.conclusion, (ended) => A.contains(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE"], ended))
-
 /** The ended red check runs of a suite of an Actions workflow, as failed jobs of the pull request. */
 const suiteJobs = (ask: { readonly pull: PrNumber; readonly suite: SuiteOnWire }): ReadonlyArray<FailedJob> =>
   O.match(ask.suite.workflowRun, {
@@ -181,7 +168,6 @@ const suiteJobs = (ask: { readonly pull: PrNumber; readonly suite: SuiteOnWire }
                 runId: run.databaseId,
                 jobId: check.databaseId,
                 job: check.name,
-                step: O.map(A.findFirst(check.steps.nodes, stepIsRed), (step) => step.name),
                 endedAt
               })
             )

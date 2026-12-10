@@ -69,7 +69,6 @@ const failedJob = (ask: {
     runId: 9000 + ask.jobId,
     jobId: ask.jobId,
     job: "The root laws",
-    step: O.some("The root laws"),
     endedAt: DateTime.subtract(now, { minutes: ask.minutesAgo })
   })
 
@@ -202,6 +201,28 @@ describe("orchestrator tell's rules", () => {
       [10, "Sent"],
       [30, "Unreachable"]
     ])
+  })
+
+  it("records none of a pull request's jobs while any of its sends failed, and tells a job again to another pull request", () => {
+    const jobs = [
+      failedJob({ pull: 1, jobId: 10, minutesAgo: 1, file: ciFile }),
+      failedJob({ pull: 2, jobId: 10, minutesAgo: 1, file: ciFile })
+    ]
+    const kept = recordAfter({
+      kept: [],
+      jobs,
+      deliveries: [
+        TellDelivery.cases.Sent.make({ pull: 1, threadId: "thread-one", jobs: [10] }),
+        TellDelivery.cases.SendFailed.make({ pull: 1, threadId: "thread-two", jobs: [10], said: "refused" }),
+        TellDelivery.cases.Sent.make({ pull: 2, threadId: "thread-three", jobs: [10] })
+      ],
+      now
+    })
+    expect(A.map(kept, (entry) => [entry.pull, entry.jobId])).toStrictEqual([[2, 10]])
+    const pulls = A.map([1, 2], (number) =>
+      TellPull.make({ number, body: "", failed: [failedJob({ pull: number, jobId: 10, minutesAgo: 1, file: ciFile })] })
+    )
+    expect(A.map(newJobs({ pulls, told: kept, now }), (job) => job.pull)).toStrictEqual([1])
   })
 
   it("says a refused send on standard error", () => {

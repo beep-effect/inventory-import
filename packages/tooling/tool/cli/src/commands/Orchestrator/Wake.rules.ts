@@ -142,10 +142,14 @@ const specifierSafe = (text: string): string => Str.replaceAll(text, "%", "%%")
 const quotedValue = (text: string): string =>
   pipe(text, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'), specifierSafe)
 
-/** What one timer's pair of unit files says: the command its service runs, and when its timer starts it. */
+/**
+ * What one timer's pair of unit files says: the command its service runs, any more lines of its `[Service]`, and when
+ * its timer starts it.
+ */
 type UnitPair = {
   readonly service: string
   readonly serviceDescription: string
+  readonly serviceLines: ReadonlyArray<string>
   readonly command: string
   readonly timer: string
   readonly timerDescription: string
@@ -164,6 +168,7 @@ const unitPair = (ask: { readonly setting: TimerSetting; readonly pair: UnitPair
       `WorkingDirectory=${specifierSafe(ask.setting.root)}`,
       'Environment="PATH=%h/.local/share/mise/shims:%h/.local/bin:/usr/local/bin:/usr/bin:/bin"'
     ],
+    ask.pair.serviceLines,
     ask.setting.t3Cli.pipe(
       A.fromOption,
       A.map((cli) => `Environment="T3CODE_CLI_PATH=${quotedValue(cli)}"`)
@@ -198,6 +203,7 @@ export const timerFiles = (setting: TimerSetting): ReadonlyArray<TimerUnitFile> 
     pair: {
       service: timerService,
       serviceDescription: "Send the orchestrator sweep to the thread that holds the role",
+      serviceLines: A.empty(),
       command: "orchestrator sweep --deliver",
       timer: timerUnit,
       timerDescription: "Every half hour, send the orchestrator sweep to the role's holder",
@@ -212,7 +218,9 @@ export const timerFiles = (setting: TimerSetting): ReadonlyArray<TimerUnitFile> 
  * **Details**
  *
  * `AccuracySec=1s`, since systemd otherwise lets a timer fire up to a minute late; a missed firing is not caught up,
- * since the next minute's pass reads the same red jobs.
+ * since the next minute's pass reads the same red jobs. `TimeoutStartSec=3min`, since a oneshot service has no start
+ * timeout and the timer starts no pass while one runs: a pass stuck on a T3 or `gh` call that never returns is stopped,
+ * and the next minute's firing starts a fresh one.
  *
  * @category constructors
  */
@@ -222,6 +230,7 @@ export const tellTimerFiles = (setting: TimerSetting): ReadonlyArray<TimerUnitFi
     pair: {
       service: tellService,
       serviceDescription: "Tell the owners of open pull requests the lines their red jobs refused with",
+      serviceLines: ["TimeoutStartSec=3min"],
       command: "orchestrator tell",
       timer: tellUnit,
       timerDescription: "Every minute, tell the owners of open pull requests of their red jobs",

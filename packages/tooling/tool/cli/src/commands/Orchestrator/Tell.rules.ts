@@ -143,16 +143,19 @@ export const toldJobOf = (ask: { readonly job: FailedJob; readonly log: string }
     lines: A.map(A.take(lines, TELL_LINES), (line) =>
       Str.length(line) > TELL_LINE_WIDTH ? `${Str.slice(0, TELL_LINE_WIDTH)(line)}...` : line
     ),
-    more: Num.max(0, A.length(lines) - TELL_LINES),
-    unread: O.none()
+    more: Num.max(0, A.length(lines) - TELL_LINES)
   })
 }
 
 /** Oldest first: a job that ended earlier is told first. */
 const endedFirst = Order.mapInput(DateTime.Order, (job: FailedJob) => job.endedAt)
 
+/** A job as told to one pull request's owner: a job on the head of two pull requests is told to each. */
+const toldKey = (pull: number, jobId: number): string => `${pull}:${jobId}`
+
 /**
- * The red jobs to tell: those not in the tell's record that ended within the window, oldest first, a hold's left out.
+ * The red jobs to tell: those not in the tell's record for their pull request that ended within the window, oldest
+ * first, a hold's left out.
  *
  * @category getters
  */
@@ -161,13 +164,13 @@ export const newJobs = (ask: {
   readonly told: ReadonlyArray<ToldEntry>
   readonly now: DateTime.Utc
 }): ReadonlyArray<FailedJob> => {
-  const known = HashSet.fromIterable(A.map(ask.told, (entry) => entry.jobId))
+  const known = HashSet.fromIterable(A.map(ask.told, (entry) => toldKey(entry.pull, entry.jobId)))
   const since = DateTime.subtract(ask.now, { minutes: TELL_WINDOW_MINUTES })
   return A.sort(
     A.filter(
       A.flatMap(ask.pulls, (pull) => pull.failed),
       (job) =>
-        !HashSet.has(known, job.jobId) &&
+        !HashSet.has(known, toldKey(job.pull, job.jobId)) &&
         !Str.Equivalence(job.file, HOLD_WORKFLOW) &&
         DateTime.isGreaterThanOrEqualTo(job.endedAt, since)
     ),
@@ -208,20 +211,15 @@ export const reachedThreads = (findings: ReadonlyArray<RouteFinding>): ReadonlyA
     )
   )
 
-/** One job's part of a message: what ended red, where, and the lines that refused or why they are missing. */
+/** One job's part of a message: what ended red, where, and the lines that refused. */
 const jobPart = (told: ToldJob): string => {
   const job = told.job
-  const step = O.match(job.step, { onNone: () => "", onSome: (name) => `, at the step "${name}"` })
-  const head = `"${job.job}" of ${job.workflow} ended red at ${DateTime.formatIso(job.endedAt)}${step} (run ${job.runId}, job ${job.jobId}).`
-  return O.match(told.unread, {
-    onSome: (said) => `${head}\nIts log could not be read: ${said}`,
-    onNone: () =>
-      A.isReadonlyArrayNonEmpty(told.lines)
-        ? `${head} What it said:\n~~~\n${A.join(told.lines, "\n")}\n~~~${
-            told.more > 0 ? `\n(${told.more} more lines in the log.)` : ""
-          }`
-        : `${head} Its log held no line to quote.`
-  })
+  const head = `"${job.job}" of ${job.workflow} ended red at ${DateTime.formatIso(job.endedAt)} (run ${job.runId}, job ${job.jobId}).`
+  return A.isReadonlyArrayNonEmpty(told.lines)
+    ? `${head} What it said:\n~~~\n${A.join(told.lines, "\n")}\n~~~${
+        told.more > 0 ? `\n(${told.more} more lines in the log.)` : ""
+      }`
+    : `${head} Its log held no line to quote.`
 }
 
 /**
@@ -238,18 +236,20 @@ export const tellMessage = (ask: { readonly pull: PrNumber; readonly jobs: Reado
     "\n\n"
   )
 
-/** The jobs a delivery names, with whether it reached a thread or had none, when it is final. */
-const finalOf = (delivery: TellDelivery): O.Option<readonly [ReadonlyArray<number>, ToldOutcome]> =>
-  TellDelivery.match(delivery, {
-    Sent: (sent) => O.some([sent.jobs, ToldOutcome.Enum.Sent] as const),
-    Unreachable: (none) => O.some([none.jobs, ToldOutcome.Enum.Unreachable] as const),
-    Drafted: () => O.none(),
-    SendFailed: () => O.none()
-  })
+/** Whether a delivery leaves its pull request's jobs for the next pass: a send that failed, or a dry run's draft. */
+const unfinished = (delivery: TellDelivery): boolean =>
+  TellDelivery.guards.SendFailed(delivery) || TellDelivery.guards.Drafted(delivery)
+
+/** The keys of the jobs some deliveries name, each told to the delivery's pull request. */
+const keysOf = (deliveries: ReadonlyArray<TellDelivery>): HashSet.HashSet<string> =>
+  HashSet.fromIterable(
+    A.flatMap(deliveries, (delivery) => A.map(delivery.jobs, (jobId) => toldKey(delivery.pull, jobId)))
+  )
 
 /**
- * The tell's record after a pass: the lines kept younger than `TELL_KEEP_HOURS`, and one line for each job a message
- * reached a thread with, or found no thread for; a job whose sends all failed is left out, so the next pass tells it.
+ * The tell's record after a pass: the lines kept younger than `TELL_KEEP_HOURS`, and one line for each job of a pull
+ * request whose every message reached its thread, or that found no thread. A pull request with any send that failed
+ * has none of its jobs recorded, so the next pass tells them to every one of its threads again.
  *
  * @category combinators
  */
@@ -260,13 +260,12 @@ export const recordAfter = (ask: {
   readonly now: DateTime.Utc
 }): ReadonlyArray<ToldEntry> => {
   const since = DateTime.subtract(ask.now, { hours: TELL_KEEP_HOURS })
-  const finals = A.getSomes(A.map(ask.deliveries, finalOf))
-  const sent = HashSet.fromIterable(
-    A.flatMap(finals, ([jobs, how]): ReadonlyArray<number> => (ToldOutcome.is.Sent(how) ? jobs : A.empty()))
-  )
-  const done = HashSet.fromIterable(A.flatMap(finals, ([jobs]) => jobs))
+  const open = HashSet.fromIterable(A.map(A.filter(ask.deliveries, unfinished), (delivery) => delivery.pull))
+  const finals = A.filter(ask.deliveries, (delivery) => !HashSet.has(open, delivery.pull))
+  const sent = keysOf(A.filter(finals, TellDelivery.guards.Sent))
+  const done = keysOf(finals)
   const fresh = A.map(
-    A.filter(ask.jobs, (job) => HashSet.has(done, job.jobId)),
+    A.filter(ask.jobs, (job) => HashSet.has(done, toldKey(job.pull, job.jobId))),
     (job) =>
       ToldEntry.make({
         jobId: job.jobId,
@@ -274,7 +273,7 @@ export const recordAfter = (ask: {
         job: job.job,
         endedAt: job.endedAt,
         toldAt: ask.now,
-        outcome: HashSet.has(sent, job.jobId) ? ToldOutcome.Enum.Sent : ToldOutcome.Enum.Unreachable
+        outcome: HashSet.has(sent, toldKey(job.pull, job.jobId)) ? ToldOutcome.Enum.Sent : ToldOutcome.Enum.Unreachable
       })
   )
   return A.appendAll(
@@ -331,7 +330,7 @@ export const tellLines = (pass: OrchestratorTell): ReadonlyArray<Line> =>
         ran.waiting > 0
           ? A.of(
               out(
-                `${ran.waiting} red jobs wait for the next pass, over its ${TELL_LOG_READS} reads of logs, half the core quota left, or the core quota under ${TELL_CORE_FLOOR}.`
+                `${ran.waiting} red jobs wait for the next pass, over its ${TELL_LOG_READS} reads of logs, half the core quota left, or the core quota under ${TELL_CORE_FLOOR}, or because their logs could not be read.`
               )
             )
           : A.empty()

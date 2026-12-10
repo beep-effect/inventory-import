@@ -5,8 +5,10 @@
  * **Details**
  *
  * Must not break: a line holds a job's id, its pull request, its name and two instants, never a log line or a path.
- * Only the tell timer of the holder's machine writes it, one pass at a time, so a pass reads the whole file and writes
- * it back. A line that does not decode is skipped, and a missing file is an empty record.
+ * A pass reads the whole file and writes it back, to a file beside it that is then renamed over it, so a write that
+ * fails leaves the record it read. Nothing locks it: the timer runs one pass at a time, but an `orchestrator tell` run
+ * by hand beside it can overlap, and then the later write drops the other's new lines, so those jobs are told again
+ * by the next pass; none is lost. A line that does not decode is skipped, and a missing file is an empty record.
  *
  * @packageDocumentation
  */
@@ -14,6 +16,7 @@
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
+import * as FileSystem from "effect/FileSystem"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -47,8 +50,9 @@ export class ToldRecord extends Context.Service<ToldRecord, ToldRecordShape>()($
    *
    * @category layers
    */
-  static readonly layer: Layer.Layer<ToldRecord, never, Repo> = Effect.gen(function* () {
+  static readonly layer: Layer.Layer<ToldRecord, never, Repo | FileSystem.FileSystem> = Effect.gen(function* () {
     const repo = yield* Repo
+    const fs = yield* FileSystem.FileSystem
     const fileOf = Effect.fn("ToldRecord.file")(function* (): Effect.fn.Return<string, RepoError> {
       const found = yield* commonDirFile("told.ndjson").pipe(Effect.provideService(Repo, repo))
       if (O.isNone(found)) {
@@ -78,13 +82,17 @@ export class ToldRecord extends Context.Service<ToldRecord, ToldRecordShape>()($
           ),
         { concurrency: 1 }
       )
+      const beside = `${file}.writing`
       yield* repo.write(
-        file,
+        beside,
         A.join(
           A.map(lines, (line) => `${line}\n`),
           ""
         )
       )
+      yield* fs
+        .rename(beside, file)
+        .pipe(Effect.mapError((failure) => RepoError.make({ path: file, message: failure.message })))
     })
     return ToldRecord.of({ read, write })
   }).pipe(Layer.effect(ToldRecord))

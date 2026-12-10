@@ -45,11 +45,6 @@ const saidKey = S.String.pipe(S.annotateKey({ description: "What the T3 CLI or G
 /**
  * A job that ended red on the head of an open pull request
  *
- * **Details**
- *
- * `step` is the first step that ended red, when the job's steps name one; a job that failed before any step ran has
- * none.
- *
  * @category models
  */
 export class FailedJob extends S.Opaque<FailedJob, { readonly brand: unique symbol }>()(
@@ -60,7 +55,6 @@ export class FailedJob extends S.Opaque<FailedJob, { readonly brand: unique symb
     runId: S.Int.pipe(S.annotateKey({ description: "The workflow run the job is in" })),
     jobId: jobIdKey,
     job: jobKey,
-    step: S.String.pipe(S.annotateKey({ description: "The first step that ended red" }), S.OptionFromOptionalKey),
     endedAt: endedKey
   }).pipe($I.annotate("FailedJob", { description: "A job that ended red on the head of an open pull request" }))
 ) {}
@@ -78,7 +72,6 @@ export declare namespace FailedJob {
     readonly runId: number
     readonly jobId: number
     readonly job: string
-    readonly step?: string
     readonly endedAt: string
   }
 }
@@ -119,7 +112,7 @@ export declare namespace TellPull {
  * **Details**
  *
  * `lines` are the first lines of the failing step's output that say what refused, with their time stamps and colours
- * taken off, and `more` counts the rest; `unread` says why the log was not read, when it was not.
+ * taken off, and `more` counts the rest.
  *
  * @category models
  */
@@ -129,8 +122,7 @@ export class ToldJob extends S.Opaque<ToldJob, { readonly brand: unique symbol }
     lines: S.Array(S.String).pipe(S.annotateKey({ description: "The first lines that refused, in the log's order" })),
     more: S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(
       S.annotateKey({ description: "How many more lines that refused the log holds" })
-    ),
-    unread: S.String.pipe(S.annotateKey({ description: "Why the log was not read" }), S.OptionFromOptionalKey)
+    )
   }).pipe($I.annotate("ToldJob", { description: "A failed job with the lines that refused, cut from its log" }))
 ) {}
 
@@ -144,7 +136,6 @@ export declare namespace ToldJob {
     readonly job: FailedJob.Encoded
     readonly lines: ReadonlyArray<string>
     readonly more: number
-    readonly unread?: string
   }
 }
 
