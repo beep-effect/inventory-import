@@ -61,7 +61,7 @@ layer(Unreached)((it) => {
       Effect.fnUntraced(function* (): Effect.fn.Return<
         void,
         never,
-        Command.Environment | GitHub | MergeCheck | MergeGitHub | SessionSources | Repo | HostBudget
+        Command.Environment | GitHub | MergeCheck | MergeGitHub | SessionSources | Repo | HostBudget | RoleStore
       > {
         // Every input is checked before the handler runs, so the run ends with the refusal on the console alone.
         yield* Effect.ignore(runPr(args))

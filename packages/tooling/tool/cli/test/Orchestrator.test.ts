@@ -281,7 +281,7 @@ describe("the merge fence", () => {
       current: O.some(record),
       now: start
     })
-    const said = Result.getOrThrow(Result.flip(leave))
+    const said = leave.pipe(Result.flip, Result.getOrThrow)
     expect(Str.includes("neither owns #12")(said)).toBe(true)
     expect(Str.includes('its footer names "Thread thread-a" thread thread-a')(said)).toBe(true)
     expect(Str.includes("generation 1 of the orchestrator role is held by")(said)).toBe(true)
@@ -289,7 +289,9 @@ describe("the merge fence", () => {
 
   it("an empty record and a lapsed holder give no leave", () => {
     const empty = mergeLeave({ number: 12, footer: O.none(), me: second.session, current: O.none(), now: start })
-    expect(Str.includes("no session holds the orchestrator role")(Result.getOrThrow(Result.flip(empty)))).toBe(true)
+    expect(Str.includes("no session holds the orchestrator role")(empty.pipe(Result.flip, Result.getOrThrow))).toBe(
+      true
+    )
     const record = won(claim({ current: O.none(), me: second, now: start }))
     const lapsed = mergeLeave({
       number: 12,
@@ -298,6 +300,6 @@ describe("the merge fence", () => {
       current: O.some(record),
       now: at("2026-12-10T07:00:00Z")
     })
-    expect(Str.includes("lease lapsed")(Result.getOrThrow(Result.flip(lapsed)))).toBe(true)
+    expect(Str.includes("lease lapsed")(lapsed.pipe(Result.flip, Result.getOrThrow))).toBe(true)
   })
 })

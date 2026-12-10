@@ -270,10 +270,11 @@ export const handover = (ask: {
 /** A holder in one line: its title, its ids, its harness and model, and its machine. */
 const holderWords = (holder: RoleHolder): string => `${sessionWords(holder.session)} on ${holder.machine}`
 
+/** What the footer and the record both say of a session: its ids, its titles, its harness and its model. */
+type SessionNamed = Pick<SessionFacts, "threadId" | "sessionId" | "threadTitle" | "sessionName" | "harness" | "model">
+
 /** A session in one line: its title, its ids, and its harness and model. */
-const sessionWords = (
-  session: Pick<SessionFacts, "threadId" | "sessionId" | "threadTitle" | "sessionName" | "harness" | "model">
-): string => {
+const sessionWords = (session: SessionNamed): string => {
   const title = session.threadTitle.pipe(
     O.orElse(() => session.sessionName),
     O.getOrElse(() => "untitled")
@@ -292,7 +293,7 @@ const sessionWords = (
  *
  * @category predicates
  */
-export const ownsPull = (ask: { readonly footer: O.Option<Footer>; readonly me: SessionFacts }): boolean =>
+export const ownsPull = (ask: { readonly footer: O.Option<Footer>; readonly me: SessionNamed }): boolean =>
   O.match(ask.footer, {
     onNone: () => false,
     onSome: (footer) => A.some(footer.sessions, (session) => sameIds({ one: ask.me, other: session }))
@@ -307,7 +308,7 @@ export const ownsPull = (ask: { readonly footer: O.Option<Footer>; readonly me: 
 export const mergeLeave = (ask: {
   readonly number: number
   readonly footer: O.Option<Footer>
-  readonly me: SessionFacts
+  readonly me: SessionNamed
   readonly current: O.Option<RoleRecord>
   readonly now: DateTime.Utc
 }): Result.Result<number, string> => {
