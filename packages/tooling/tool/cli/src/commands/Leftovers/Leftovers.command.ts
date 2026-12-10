@@ -1,14 +1,15 @@
 /**
  * `bun run beep leftovers`: what the repository's commands left on this host, listed, and removed only on request and
- * only where removal may take it. `list` prints every kind in one table; `stacks`, `worktrees` and `runs` each print
- * one kind and remove it with `--remove`.
+ * only where removal may take it. `list` prints every kind in one table; `stacks`, `worktrees`, `runs` and `folders`
+ * each print one kind and remove it with `--remove`.
  *
  * **Details**
  *
  * Listing is the default and removes nothing. `--remove` reads the host again and takes only the rows whose verdict
  * is `Removable`: a dev stack whose `alchemy dev` is gone, run records older than a week, and a worktree merged, clean
  * and unused that is named on the command line, one by one. Every row kept is printed with why; every thing removed is
- * printed as it goes. The hook's own leftovers are `ci leftovers`'s.
+ * printed as it goes. The hook's own leftovers are `ci leftovers`'s. `folders --hook --remove` is the one removal
+ * nobody asks for: git's `post-checkout` and `post-merge` hooks run it (`lefthook.yml`), in their own checkout only.
  *
  * @packageDocumentation
  */
@@ -28,7 +29,13 @@ import { RepoError } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import { Leftover, LeftoverTarget, LeftoverVerdict, leftoverTable } from "./Leftover.schema.ts"
 import { LeftoverHost } from "./LeftoverHost.service.ts"
-import { devStackLeftovers, leftoversOf, runRecordLeftovers, worktreeLeftovers } from "./Leftovers.rules.ts"
+import {
+  devStackLeftovers,
+  leftoversOf,
+  orphanFolderLeftovers,
+  runRecordLeftovers,
+  worktreeLeftovers
+} from "./Leftovers.rules.ts"
 
 /** Prints rows as the table, or each as one JSON line. */
 const printRows = Effect.fnUntraced(function* (input: {
@@ -50,7 +57,8 @@ const removable = (rows: ReadonlyArray<Leftover>): ReadonlyArray<Leftover> =>
   A.filter(rows, (row) => LeftoverVerdict.guards.Removable(row.verdict))
 
 /**
- * Prints every leftover of the host in one table: the dev stacks, the merged worktrees and the old run records.
+ * Prints every leftover of the host in one table: the dev stacks, the merged worktrees, the old run records and the
+ * orphaned package folders.
  *
  * @category programs
  */
@@ -58,7 +66,7 @@ export const leftoversList = Effect.fn("Leftovers.list")(function* (flags: {
   readonly json: boolean
 }): Effect.fn.Return<void, RepoError | S.SchemaError, LeftoverHost> {
   const host = yield* LeftoverHost
-  const snapshot = yield* host.read(["DevStack", "Worktree", "RunRecords"])
+  const snapshot = yield* host.read(["DevStack", "Worktree", "RunRecords", "OrphanFolder"])
   yield* printRows({ rows: leftoversOf(snapshot), json: flags.json })
 })
 
@@ -210,6 +218,48 @@ export const leftoversRuns = Effect.fn("Leftovers.runs")(function* (flags: {
   )
 })
 
+/**
+ * Lists the orphaned package folders of every worktree; with `remove`, deletes each that holds only build outputs
+ * and that no process works in. With `hook` it reads the checkout it runs in alone and prints no table: one
+ * `REMOVED` line for each folder deleted and one `KEPT` line with why for each left, on standard error.
+ *
+ * @category programs
+ */
+export const leftoversFolders = Effect.fn("Leftovers.folders")(function* (flags: {
+  readonly remove: boolean
+  readonly hook: boolean
+  readonly json: boolean
+}): Effect.fn.Return<void, RepoError | S.SchemaError, LeftoverHost> {
+  const host = yield* LeftoverHost
+  const snapshot = yield* flags.hook ? host.readOwnFolders : host.read(["OrphanFolder"])
+  const rows = orphanFolderLeftovers(snapshot)
+  if (!flags.hook) yield* printRows({ rows, json: flags.json })
+  if (flags.hook)
+    yield* Effect.forEach(
+      rows,
+      (row) =>
+        LeftoverVerdict.guards.Kept(row.verdict) ? Console.error(`KEPT ${row.where}: ${row.verdict.why}`) : Effect.void,
+      { concurrency: 1, discard: true }
+    )
+  if (!flags.remove) return
+  const taken = removable(rows)
+  if (A.isReadonlyArrayEmpty(taken)) {
+    if (!flags.hook) yield* Console.log("No orphaned package folder may be removed: nothing was deleted.")
+    return
+  }
+  yield* Effect.forEach(
+    taken,
+    Effect.fnUntraced(function* (row: Leftover): Effect.fn.Return<void, RepoError> {
+      if (!LeftoverTarget.guards.Folder(row.target)) return
+      yield* host.removeFolder(row.target)
+      yield* flags.hook
+        ? Console.error(`REMOVED ${row.where}: an orphaned package folder of build outputs`)
+        : Console.log(`Removed the orphaned package folder ${row.where}.`)
+    }),
+    { concurrency: 1, discard: true }
+  )
+})
+
 /** The `--json` flag every listing takes. */
 const jsonFlag = Flag.Boolean("json").pipe(
   Flag.withDescription("Each leftover as one JSON line, in place of the table"),
@@ -222,9 +272,9 @@ const jsonFlag = Flag.Boolean("json").pipe(
  * @category programs
  */
 export const leftoversListCommand = Command.make("list", { json: jsonFlag }, leftoversList).pipe(
-  Command.withShortDescription("List the dev stacks, the merged worktrees and the old run records; remove nothing"),
+  Command.withShortDescription("List the dev stacks, merged worktrees, old run records and orphaned folders"),
   Command.withDescription(
-    "List what the repository's commands left on this host, in one table: each dev stack (an `alchemy dev` and its sidecar, with their Node and workerd children) with the worktree and the process that own it and its resident memory, each worktree merged into origin/main, and each worktree's turbo run records older than a week. Each row says whether removal on request may take it and why. It removes nothing; `leftovers stacks`, `leftovers worktrees` and `leftovers runs` remove with `--remove`."
+    "List what the repository's commands left on this host, in one table: each dev stack (an `alchemy dev` and its sidecar, with their Node and workerd children) with the worktree and the process that own it and its resident memory, each worktree merged into origin/main, each worktree's turbo run records older than a week, and each worktree's orphaned package folders. Each row says whether removal on request may take it and why. It removes nothing; `leftovers stacks`, `leftovers worktrees`, `leftovers runs` and `leftovers folders` remove with `--remove`."
   ),
   examples([
     { does: "Every leftover of this host, with what removal may take" },
@@ -311,6 +361,36 @@ export const leftoversRunsCommand = Command.make(
 )
 
 /**
+ * `leftovers folders`: the orphaned package folders, deleted where they hold only build outputs.
+ *
+ * @category programs
+ */
+export const leftoversFoldersCommand = Command.make(
+  "folders",
+  {
+    remove: removeFlag("Delete each orphaned package folder that holds only build outputs and no process works in"),
+    hook: Flag.Boolean("hook").pipe(
+      Flag.withDescription("Read this checkout alone and print REMOVED and KEPT lines on standard error, no table"),
+      Flag.withDefault(false)
+    ),
+    json: jsonFlag
+  },
+  leftoversFolders
+).pipe(
+  Command.withShortDescription("List the package folders a checkout left with no tracked file; --remove deletes them"),
+  Command.withDescription(
+    "List, for each worktree of this repository, each orphaned package folder: a folder under one of the root's `workspaces` globs in which git tracks no file and that holds no `package.json`, its own or a package's inside it. Git removes a package's tracked files when a checkout, a merge or a rebase takes the package away, and leaves the ignored ones. " +
+      "`--remove` deletes each such folder when everything in it is an output `bun run beep purge` removes (`dist`, `dist-ssr`, `.turbo`, `node_modules`, `.data/docs`, `test/doc-examples`, `test/Encoded.types.test.ts`) and no process works in it or names a file in it; the folder is read again first. One holding anything else (a local database, a `.dev.vars`, an untracked source file) is kept and named with what it holds. " +
+      "`--hook` is the run of git's `post-checkout` and `post-merge` hooks (`lefthook.yml`), with `--remove`: the checkout it runs in only, no table, a `REMOVED <folder>` line for each folder deleted and a `KEPT <folder>: <why>` line for each kept, on standard error."
+  ),
+  examples([
+    { does: "The orphaned package folders of every worktree, with what may be removed" },
+    { words: "--remove", does: "Deletes the ones that hold only build outputs, in every worktree" },
+    { words: "--hook --remove", does: "As git's hooks run it: this checkout only, a line for each folder" }
+  ])
+)
+
+/**
  * `beep leftovers <command>`.
  *
  * @category programs
@@ -318,7 +398,7 @@ export const leftoversRunsCommand = Command.make(
 export const leftoversCommand = Command.make("leftovers").pipe(
   Command.withShortDescription("List what the repository's commands left on this host; remove on request"),
   Command.withDescription(
-    "List the dev stacks, the worktrees merged into origin/main and the turbo run records older than a week, and remove on request only what a dead process of this repository's own commands left, merged, clean and unused worktrees named one by one, and run records older than a week. Another session's work may be in use, so it is only listed. The pre-push hook's own leftovers are `ci leftovers`'s."
+    "List the dev stacks, the worktrees merged into origin/main, the turbo run records older than a week and the orphaned package folders, and remove on request only what a dead process of this repository's own commands left, merged, clean and unused worktrees named one by one, run records older than a week, and orphaned package folders of build outputs, which git's hooks also remove unasked in their own checkout. Another session's work may be in use, so it is only listed. The pre-push hook's own leftovers are `ci leftovers`'s."
   ),
   examples([
     { words: "list", does: "Every leftover of this host" },
@@ -328,6 +408,7 @@ export const leftoversCommand = Command.make("leftovers").pipe(
     leftoversListCommand,
     leftoversStacksCommand,
     leftoversWorktreesCommand,
-    leftoversRunsCommand
+    leftoversRunsCommand,
+    leftoversFoldersCommand
   ])
 )
