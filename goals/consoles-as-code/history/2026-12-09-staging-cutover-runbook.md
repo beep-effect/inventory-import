@@ -236,9 +236,69 @@ Each step below records what ran on 2026-12-09/10 UTC and where phase 2 paused.
        dashboard. Benjamin chose to keep activation held and legacy staging quiesced while resolving Workers Paid on
        `86180979…`
        ([decision](../../../explorations/agent-autonomy/decisions/2026-12-10-keep-staging-activation-held-until-workers-paid-applies.md)).
-       Activation cannot proceed until Cloudflare resolves the Workers Paid runtime entitlement on `86180979…`
-       and the sign-in and `GET /api/v1/imports/:id` / `/open` checks pass without `Error 1102`.
-8. **Stop (held):** the GitHub stack's apply and `STAGING_DEPLOY_ENABLED` remain held for Benjamin.
+   - **Re-verification after Benjamin confirmed Workers Paid applies (`2026-12-10 18:06Z`–`18:21Z`, still blocked):**
+     - Benjamin confirmed by dialog that Workers Paid applies on `86180979…`, releasing the staging hold conditioned on
+       verifying the entitlement live before activation
+       ([decision](../../../explorations/agent-autonomy/decisions/2026-12-10-workers-paid-applies-and-staging-hold-is-released.md)).
+     - **Read-only Cloudflare API (`86180979…`):** `GET /subscriptions` and `GET /billing/profile` returned
+       `10000 Authentication error` (the staging deploy token has no billing read scope). `GET /workers/account-settings`
+       returned `default_usage_model: "standard"`, and both `Website` and `ModelWorker` `/settings` and `/usage-model`
+       returned `usage_model: "standard"`, `user_limits: null` (no `limits.cpu_ms` configured in code or Cloudflare).
+     - **Pre-redeploy live check (`18:06Z`–`18:15Z`, `Website` version `89b351bb…` from `06:58:05Z`):**
+       - `18:07:35Z` (`cf-ray: a67e3096fa5f633e-BOS`): `GET /api/v1/imports/open` returned HTTP `200` (`wrangler tail`:
+         `outcome: "ok"`, `cpuTime: 1511`, `wallTime: 2962`).
+       - `18:10:53Z` (`cf-ray: a67e357dd8ec7818-BOS`): `GET /api/v1/imports/21405147-f1f9-4f8a-9d60-eb84ac588733`
+         returned HTTP `503` (`Error 1102`); `wrangler tail`: `outcome: "exceededCpu"`, `cpuTime: 9`, `wallTime: 149`,
+         exception `"Worker exceeded CPU time limit."`.
+       - `18:12:27Z` (`cf-ray: a67e37c4fe250c50-BOS`): `POST /api/auth/sign-in/email` (`marcus@example-works.test`)
+         returned HTTP `503`; `wrangler tail`: `outcome: "exceededCpu"`, `cpuTime: 10`, `wallTime: 275`, exception
+         `"Worker exceeded CPU time limit."`.
+       - `18:12:29Z` (`cf-ray: a67e37d40c190c50-BOS`): `POST /api/auth/sign-in/email` (`elena@sample-supply.test`)
+         returned HTTP `503`; `wrangler tail`: `outcome: "exceededCpu"`, `cpuTime: 10`, `wallTime: 254`, exception
+         `"Worker exceeded CPU time limit."`.
+       - `18:15:11Z` (`cf-ray: a67e3bd3fc6a1b52-BOS`): `POST /api/auth/sign-in/email` (`priya@example-works.test`)
+         returned HTTP `503`.
+     - **Fresh retained redeploy (`18:19:52Z`–`18:20:20Z` at `8cdaa5e11f`) to rule out a pre-upgrade script/edge cache:**
+       - Dry-run `alchemy deploy --stage staging --include Website --dry-run --yes --no-input` passed
+         `bun run beep infra plan-check --require-existing-data` (`31 resources`, `Database` `noop`, `ModelWorker` and
+         `Website` in-place `update`, zero deletes or replacements).
+       - Note: passing `--retain-protected-resource ModelWorker=Cloudflare.Worker` failed immediately with
+         `WorkerPhysicalRetentionError` ("A guarded Worker update requires an account-level script and cannot use staged
+         rollouts or retire Durable Object classes") because `@alchemy.run/domain` binds `retiringClasses` metadata on
+         `ModelWorker` even when `deletedClasses: []`. That same guard in `.github/workflows/deploy.yml` will block
+         future `main` pushes that update `ModelWorker` until resolved.
+       - Deployed with `--retain-protected-resource Database=Cloudflare.D1Database`: `ModelWorker` (version `6bcb5fa3…`,
+         `2026-12-10T18:20:00Z`, `deletedClasses: []`) and `Website` (version `e258ccb2…`, `2026-12-10T18:20:15Z`)
+         updated in place. Readback confirmed D1 `4373ed9c…` and DO namespaces `Usage.Domain` (`2481ed01…`),
+         `Catalog.Domain` (`f76f6fbc…`), and `Usernames.Domain` (`79f85a40…`) were preserved untouched.
+     - **Post-redeploy live check (`18:20:41Z`–`18:21:05Z`, `Website` version `e258ccb2…`) under `wrangler tail`:**
+       - While the fresh isolate's ~5s burst CPU budget lasted (`4,527 ms` cumulative across 12 consecutive requests on
+         the same connection `49bf-BOS`), the full `org_prairie` flow passed and verified restored data continuity:
+         unauth `GET /api/v1/items` → `401` (`cpuTime: 643`, `a67e43f8fafe49bf-BOS`), wrong-pw sign-in → `401`
+         (`cpuTime: 748`, `a67e43ff2e8149bf-BOS`), `Prairie` sign-in → `200` (`cpuTime: 99`, `a67e4406da8149bf-BOS`),
+         `GET /api/v1/items` → `200` (`155` items, `cpuTime: 735`, `a67e4409ebd149bf-BOS`), `GET /api/v1/imports/open`
+         → `200` (`1` view, `cpuTime: 1445`, `a67e4411d8ea49bf-BOS`), `GET /api/v1/imports/past` → `200` (`1` import
+         `21405147:Imported`, `cpuTime: 22`, `a67e4425adfa49bf-BOS`), `GET /api/v1/imports/21405147…` → `200`
+         (`status: Imported`, `cpuTime: 655`, `a67e4427dc0049bf-BOS`), `GET /api/v1/imports/21405147…/table` → `200`
+         (`cpuTime: 25`, `a67e44365e4749bf-BOS`), cross-tenant `e441b43f…` → `404` (`cpuTime: 14`,
+         `a67e4438ac8c49bf-BOS`), `sign-out` → `200` (`cpuTime: 29`, `a67e443a491f49bf-BOS`), `Northline` sign-in →
+         `200` (`cpuTime: 98`, `a67e443d89ff49bf-BOS`), `Northline` `GET /api/v1/items` → `200` (`0` items,
+         `cpuTime: 14`, `a67e4440baa149bf-BOS`).
+       - Once cumulative CPU crossed ~5,000 ms, Cloudflare immediately terminated requests with `exceededCpu` and
+         dropped to the 10ms Free ceiling:
+         - `GET /api/v1/imports/open` (`org_northline`, `cf-ray: a67e44427ee749bf-BOS`) → HTTP `503` (`Error 1102`);
+           `wrangler tail`: `outcome: "exceededCpu"`, `cpuTime: 494`, `wallTime: 1886`, exception `"Worker exceeded CPU
+           time limit."`.
+         - `GET /api/v1/imports/e441b43f…` (`org_northline`, `cf-ray: a67e44508fea49bf-BOS`) → HTTP `503`
+           (`Error 1102`); `wrangler tail`: `outcome: "exceededCpu"`, `cpuTime: 9`, `wallTime: 301`, exception
+           `"Worker exceeded CPU time limit."`.
+         - `POST /api/auth/sign-out` (`org_northline`, `cf-ray: a67e44544a2149bf-BOS`) → HTTP `503` (`Error 1102`).
+       - This proves Cloudflare is still enforcing the Workers Free burst-then-10ms CPU limit on `86180979…` even for
+         freshly uploaded Workers. Activation cannot proceed until Cloudflare resolves the Workers Paid runtime
+         entitlement on `86180979…` (no support ticket opened without Benjamin) and the full Step 7 suite passes under
+         `wrangler tail` without `Error 1102`.
+8. **Stop (held):** the GitHub stack's apply, GitHub's `staging` environment, and `STAGING_DEPLOY_ENABLED` remain held;
+   production and billing remain untouched.
 
 Legacy staging in `29979135…` remains intact and quiesced (404 on `workers.dev`); re-enabling `workers.dev` on
 `inventory-website-staging-udqx6w33wfxvivtb` restores it immediately if needed before activation. If legacy
