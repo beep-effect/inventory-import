@@ -21,6 +21,7 @@
  */
 
 import { dual, pipe } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -57,15 +58,17 @@ export const headingConstruct = new BlockConstruct("heading", false, {
   canContain: containsNothing,
   // A heading can never contain more than one line, so it never continues.
   continue: neverContinues,
-  materialize: inlineHostMaterializer((block, inline, context) =>
-    trustedNode<Heading>({
+  materialize: inlineHostMaterializer((block, inline, context) => {
+    const level = block.data.level
+    const headingStyle = block.data.headingStyle
+    return trustedNode<Heading>({
       type: "heading",
-      depth: block.data.level ?? 1,
+      depth: P.isUndefined(level) ? 1 : level,
       children: inline.children,
       position: context.position(block.startOffset, block.endOffset),
-      headingStyle: block.data.headingStyle ?? "atx"
+      headingStyle: P.isUndefined(headingStyle) ? "atx" : headingStyle
     })
-  )
+  })
 })
 
 /**

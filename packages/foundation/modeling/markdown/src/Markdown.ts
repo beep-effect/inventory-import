@@ -435,7 +435,9 @@ export class Markdown {
   } = dual(
     (args) => P.isString(args[0]),
     (text: string, options?: MarkdownParseOptions.Encoded): Effect.Effect<Root, MarkdownParseError> =>
-      Effect.fromResult(Markdown.parseResult(text, options)).pipe(Effect.withSpan("Markdown.parse"))
+      Effect.suspend(() => Effect.fromResult(Markdown.parseResult(text, options))).pipe(
+        Effect.withSpan("Markdown.parse")
+      )
   )
 
   /**
@@ -585,7 +587,9 @@ export class Markdown {
       text: string,
       options?: MarkdownParseOptions.Encoded
     ): Effect.Effect<ReadonlyArray<PhrasingContent>, MarkdownParseError> =>
-      Effect.fromResult(Markdown.parsePhrasingResult(text, options)).pipe(Effect.withSpan("Markdown.parsePhrasing"))
+      Effect.suspend(() => Effect.fromResult(Markdown.parsePhrasingResult(text, options))).pipe(
+        Effect.withSpan("Markdown.parsePhrasing")
+      )
   )
 
   /**

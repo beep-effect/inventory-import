@@ -48,18 +48,12 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as BStr from "@beep/utils/Str"
 
-const trimCodec = S.decodeResult(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.trim())))
-const lowerCodec = S.decodeResult(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
-const decodeTrim = (value: string): string => Result.getOrThrow(trimCodec(value))
-const decodeLower = (value: string): string => Result.getOrThrow(lowerCodec(value))
+import { decodeLower, decodeTrim } from "./htmlWriter.ts"
 
 const NAME_TO_CODEPOINT: Readonly<Record<string, number>> = {
   AElig: 198,

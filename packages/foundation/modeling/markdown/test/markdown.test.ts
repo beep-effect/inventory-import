@@ -32,7 +32,7 @@ const walk = (args: { readonly node: MarkdownNode; readonly visit: (n: MarkdownN
 }
 
 const throwingOptions = (): MarkdownParseOptions =>
-  new Proxy(MarkdownParseOptions.make({}), {
+  new Proxy(MarkdownParseOptions.make({ dialect: "gfm" }), {
     get(target, key, receiver) {
       if (key === "dialect")
         return Result.getOrThrowWith(Result.fail(new Error("boom: a programmer error, not a carrier")), identity)

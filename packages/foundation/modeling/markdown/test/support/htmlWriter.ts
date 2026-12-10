@@ -70,8 +70,13 @@ const XML_ESCAPES: Readonly<Record<string, string>> = Object.freeze({
 const trimCodec = S.decodeResult(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.trim())))
 const lowerCodec = S.decodeResult(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
 const upperCodec = S.decodeResult(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toUpperCase())))
-const decodeTrim = (value: string): string => Result.getOrThrow(trimCodec(value))
-const decodeLower = (value: string): string => Result.getOrThrow(lowerCodec(value))
+
+/** Trim leading and trailing whitespace via schema transformation. */
+export const decodeTrim = (value: string): string => Result.getOrThrow(trimCodec(value))
+
+/** Lowercase a string via schema transformation. */
+export const decodeLower = (value: string): string => Result.getOrThrow(lowerCodec(value))
+
 const decodeUpper = (value: string): string => Result.getOrThrow(upperCodec(value))
 
 const replaceUnsafeChar = (s: string): string => {

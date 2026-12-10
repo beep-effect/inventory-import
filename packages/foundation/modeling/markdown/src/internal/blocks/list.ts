@@ -26,6 +26,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -246,17 +247,27 @@ export const listConstruct = new BlockConstruct("list", false, {
   }),
   materialize: containerMaterializer((block, children, context) => {
     const listData = block.data.listData
-    const ordered = listData !== undefined && ListType.is.ordered(listData.type)
+    const spread = block.data.spread === true
+    if (P.isUndefined(listData)) {
+      return trustedNode<List>({
+        type: "list",
+        ordered: false,
+        spread,
+        children: listItemChildren(children),
+        position: context.position(block.startOffset, block.endOffset)
+      })
+    }
+    const ordered = ListType.is.ordered(listData.type)
     return trustedNode<List>({
       type: "list",
       ordered,
-      spread: block.data.spread ?? false,
+      spread,
       children: listItemChildren(children),
       position: context.position(block.startOffset, block.endOffset),
-      ...(ordered && listData !== undefined && listData.start !== undefined ? { start: listData.start } : {}),
       ...O.getSomesStruct({
-        bulletChar: O.fromUndefinedOr(listData?.bulletChar),
-        delimiter: O.fromUndefinedOr(listData?.delimiter)
+        start: ordered ? O.fromUndefinedOr(listData.start) : O.none(),
+        bulletChar: O.fromUndefinedOr(listData.bulletChar),
+        delimiter: O.fromUndefinedOr(listData.delimiter)
       })
     })
   })

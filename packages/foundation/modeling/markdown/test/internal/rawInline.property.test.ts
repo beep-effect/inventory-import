@@ -8,7 +8,7 @@ import type { Definition } from "@beep/markdown/MarkdownNode"
 import { Paragraph, Point, Position, Root } from "@beep/markdown/MarkdownNode"
 
 import type { BlockNode } from "../../src/internal/blockTypes.ts"
-import { BlockData } from "../../src/internal/blockTypes.ts"
+import { makeBlockNode } from "../../src/internal/blockTypes.ts"
 import { prepareInline, trimWithSegments } from "../../src/internal/rawInline.ts"
 import { stringifyTree } from "../../src/internal/stringify.ts"
 import { fcRuns } from "../support/fcRuns.ts"
@@ -26,20 +26,16 @@ const position: {
     end: Point.make({ line: 1, column: end + 1, offset: end })
   })
 )
-const block = (text: string): BlockNode => ({
-  type: "paragraph",
-  parent: undefined,
-  children: [],
-  open: false,
-  stringContent: text,
-  segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }],
-  startOffset: 0,
-  endOffset: text.length,
-  startLine: 1,
-  endLine: 1,
-  depth: 1,
-  data: new BlockData()
-})
+const block = (text: string): BlockNode => {
+  const node = makeBlockNode("paragraph", 0, 1)
+  node.open = false
+  node.stringContent = text
+  node.segments = [{ textOffset: 0, sourceOffset: 0, length: text.length }]
+  node.endOffset = text.length
+  node.endLine = 1
+  node.depth = 1
+  return node
+}
 describe("raw inline properties", () => {
   it.effect.prop(
     "trimming is idempotent and preserves surviving source positions",
