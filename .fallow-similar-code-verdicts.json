@@ -16688,6 +16688,33 @@
       "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial PostgreSQL browser and directory drivers with the SCIM handoff to D1, the stage password check, the closed organization writes and the integration stage plugin routes. Their stores and handlers differ."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:d8d878dfbb0c12added5ba718a42cdd43c2f7bc72b84492a82e5897f479c4fc4",
+      "review_key": "similar-code:review:v1:cca2537132ef8bce7e9b1a55b68c2dcc1d80bca579831bd5879a20d72ab56d28",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SignUpFormFields renders the four account-creation fields (name, email, password with breach-check hint, organization name) bound to signUpBoxes and the 'Create account' action; SignInFormFields renders the two credential fields (email or username, current password), LastLoginHint and the 'Sign in' action bound to signInBoxes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7622aba33bffe4a7feb109caea612d11d5b58397eb8762783ee01af0a672300d",
+      "review_key": "similar-code:review:v1:fb54cd53d9671e004f86b2592283fde8854884c577b116d7416f2fac01b885a2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "copyCredentialsOnSwitch imperatively transfers email and password values between the sign-in and sign-up form instances and returns the next ShownForm; activeFormState is a pure helper computing pending, ownPress and shownBoxes for the active form."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c708b1fc623834df5281edd078e759e93c363a09b8b82091949812c8a7ca2384",
+      "review_key": "similar-code:review:v1:5c6303244571d0b59ba29dc1d1a547abe45739a3be419a88a198b826f42db405",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "issuerOf builds the Entra v2.0 issuer URL string from tenantId; oidcRegistration composes the full Better Auth /sso/register payload with skipDiscovery: true, explicit OAuth endpoints, PKCE and client credentials."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:c91e6c33aea08945cc4d33241e3e1d6526a59843043e9ee070af4f6b4ebee825",
       "review_key": "similar-code:review:v1:35f0c3b065a8a0d358d194c853e626195264612dbc2ad7b96349f671d9dac3fe",
       "candidate_worthy": true,

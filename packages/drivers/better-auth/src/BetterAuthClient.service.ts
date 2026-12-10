@@ -407,6 +407,24 @@ export const signInSocial = (provider: SocialProviderName) =>
   )
 
 /**
+ * Start single sign-on for a work email in the browser. The server refuses an email whose domain has no verified
+ * provider; otherwise the page goes to the organization's sign-in.
+ *
+ * @category programs
+ */
+export const signInSso = (email: Redacted.Redacted<string>) =>
+  browserModule.pipe(
+    Effect.flatMap(({ ssoSignIn }) =>
+      asked(() =>
+        ssoSignIn.start("/sign-in/sso", {
+          method: "POST",
+          body: { email: Redacted.value(email), callbackURL: "/", errorCallbackURL: "/" }
+        })
+      ).pipe(Effect.withSpan("BetterAuthClient.signInSso"))
+    )
+  )
+
+/**
  * Ask Google One Tap to prompt. Dismissal and a missing script leave the caller to keep the form.
  *
  * @category programs

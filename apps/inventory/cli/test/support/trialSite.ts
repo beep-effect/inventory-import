@@ -40,3 +40,11 @@ export const session =
         ["set-cookie", "inventory.last_login_method=email; Path=/"]
       ])
     })
+
+/**
+ * Every request recorded by an `answering` fetch, as `Request` instances in call order.
+ *
+ * @category constructors
+ */
+export const sentRequests = (fetch: ReturnType<typeof answering>) =>
+  A.map(fetch.mock.calls, ([url, init]) => new Request(url, init))

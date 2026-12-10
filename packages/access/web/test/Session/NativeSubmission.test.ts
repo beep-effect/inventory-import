@@ -116,9 +116,6 @@ const refuseDisabledControl = (field: HTMLInputElement) => {
 
 it("redeems only the first handoff control and clears both controls", () => {
   const root = render(React.createElement(BrowserHandoffSignIn))
-  const trigger = document.querySelector("button")
-  expect.assert(trigger instanceof HTMLButtonElement)
-  ReactDOM.flushSync(() => trigger.click())
   const field = input("token")
   refuseDisabledControl(field)
   field.value = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
