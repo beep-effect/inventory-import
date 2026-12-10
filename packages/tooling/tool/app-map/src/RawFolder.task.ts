@@ -11,22 +11,33 @@ import type * as PlatformError from "effect/PlatformError"
 
 import { expandHome } from "./RecordJournal.service.ts"
 
+/**
+ * Whether a folder belongs to Git itself: it holds a `.git` marker, it is a bare repository (HEAD, objects and refs),
+ * or it is named `.git`.
+ */
+const isRepositoryFolder = Effect.fnUntraced(function* (
+  current: string
+): Effect.fn.Return<boolean, PlatformError.PlatformError, FileSystem.FileSystem | Path.Path> {
+  const fs = yield* FileSystem.FileSystem
+  const paths = yield* Path.Path
+  const hasMarker = yield* fs.exists(paths.join(current, ".git"))
+  const bare =
+    (yield* fs.exists(paths.join(current, "HEAD"))) &&
+    (yield* fs.exists(paths.join(current, "objects"))) &&
+    (yield* fs.exists(paths.join(current, "refs")))
+  return hasMarker || bare || paths.basename(current) === ".git"
+})
+
 /** Check that a capture location has no repository ancestor.
  * @category programs
  */
 export const outsideGit = Effect.fn("Map.outsideGit")(function* (
   dir: string
 ): Effect.fn.Return<void, PlatformError.PlatformError | string, FileSystem.FileSystem | Path.Path> {
-  const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   let current = dir
   while (true) {
-    const hasMarker = yield* fs.exists(paths.join(current, ".git"))
-    const bare =
-      (yield* fs.exists(paths.join(current, "HEAD"))) &&
-      (yield* fs.exists(paths.join(current, "objects"))) &&
-      (yield* fs.exists(paths.join(current, "refs")))
-    if (hasMarker || bare || paths.basename(current) === ".git") {
+    if (yield* isRepositoryFolder(current)) {
       return yield* Effect.fail("Choose a raw capture folder outside every Git repository.")
     }
     const parent = paths.dirname(current)
