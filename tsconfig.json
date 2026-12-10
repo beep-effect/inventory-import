@@ -52,6 +52,7 @@
     { "path": "./apps/docs/tsconfig.test.json" },
     { "path": "./packages/foundation/primitive/system-chrome/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/table-schema/tsconfig.test.json" },
+    { "path": "./packages/foundation/ui-system/data-table/tsconfig.test.json" },
     { "path": "./packages/drivers/quickbooks-online/tsconfig.test.json" }
   ]
 }

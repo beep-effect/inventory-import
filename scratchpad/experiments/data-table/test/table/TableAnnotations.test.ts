@@ -1,5 +1,6 @@
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -14,11 +15,22 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 import type { Internals } from "@alchemy.run/domain/Model"
 import * as ReactDOMServer from "react-dom/server"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { TableKeep } from "@beep/table-schema/TableAddress"
 import { AnnotationProblem, ColumnAnnotation, tableAnnotationFor } from "@beep/table-schema/TableAnnotations"
 import type { TableDefinition } from "@beep/table-schema/TableDefinition"
 import { ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"
+
+import { checkDefinition } from "@inventory/data-table/Definition.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import type { Kit } from "@inventory/data-table/Kit.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import type { DefinedTable } from "@inventory/data-table/Table.rules"
+import { Table } from "@inventory/data-table/Table.rules"
+import { definitionFromAnnotations } from "@inventory/data-table/TableAnnotations.rules"
+import { layoutOf } from "@inventory/data-table/TableOpening.rules"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 import { EveryTypeRow, everyTypeKit, everyTypeMetadata, everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
@@ -29,14 +41,10 @@ import { AnnotatedItemRow } from "../../source/AnnotatedItemRow.data.ts"
 import { itemsTableKeep } from "../../source/ItemTableSettings.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { fileSamples } from "../../source/ScratchItems.query.ts"
-import { checkDefinition } from "../../table/Definition.rules.ts"
-import type { Kit } from "../../table/Kit.ts"
-import { Drawn } from "../../table/Kit.ts"
-import { Metadata } from "../../table/Metadata.ts"
-import type { DefinedTable } from "../../table/Table.ts"
-import { Table } from "../../table/Table.ts"
-import { definitionFromAnnotations } from "../../table/TableAnnotations.ts"
-import { layoutOf } from "../../table/TableOpening.rules.ts"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 const keep = TableKeep.cases.Local.make({})
 const unannotatedRow = () => S.Struct(NamedRow.fields)
@@ -89,7 +97,7 @@ const drawn: {
   <Row>(table: DefinedTable<Row>, row: Row): ReadonlyArray<string>
 } = dual(2, <Row>(table: DefinedTable<Row>, row: Row) =>
   A.map(table.columns, (column) => {
-    const draw: Drawn = column.draw(row)
+    const draw: Drawn = column.draw(row, reading)
     return Drawn.$match(draw, {
       Shown: ({ element }) => ReactDOMServer.renderToStaticMarkup(element),
       Blank: () => "Blank",

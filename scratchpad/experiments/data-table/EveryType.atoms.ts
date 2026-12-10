@@ -14,15 +14,16 @@ import type { Facet } from "@beep/table-schema/Facet"
 import type { TableView } from "@beep/table-schema/TableView"
 import type { TableSummary } from "@beep/table-schema/Totals"
 
+import type { TableRows } from "@inventory/data-table/Interpret.rules"
+import { withOrderShown } from "@inventory/data-table/QueryEdit.rules"
+import { keepOf, keptQuery } from "@inventory/data-table/TableKeep.atoms"
+import { facetRequestsOf } from "@inventory/data-table/TableOpening.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
+import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
+
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeRows, everyTypeSearch, everyTypeTable, readableEveryTypeCodes } from "./EveryType.data.tsx"
 import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
-import type { TableRows } from "./table/Interpret.rules.ts"
-import { withOrderShown } from "./table/QueryEdit.rules.ts"
-import { keepOf, keptQuery } from "./table/TableKeep.atoms.ts"
-import { facetRequestsOf } from "./table/TableOpening.rules.ts"
-import { TableSource } from "./table/TableSource.ts"
-import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
 
 /**
  * Where the table keeps its query and view: in its own atoms.

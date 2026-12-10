@@ -209,18 +209,16 @@ export const censusIn = Effect.fn("Census.censusIn")(function* (input: {
 })
 
 /**
- * The window and repository a census reads, from its options: `--until` or now, `--since` or seven days before it, and
- * `--repo` or the checkout's repository. Fails in words, under the command's name, when the window starts after it
- * ends.
+ * The window a census reads, from its options: `--until` or now, and `--since` or seven days before it. Fails in words,
+ * under the command's name, when the window starts after it ends. It asks GitHub nothing.
  *
  * @category programs
  */
-export const censusWindow = Effect.fn("Census.censusWindow")(function* (input: {
+export const windowSpan = Effect.fn("Census.windowSpan")(function* (input: {
   readonly command: string
-  readonly options: Pick<CensusOptions, "since" | "until" | "repo">
-}): Effect.fn.Return<RunsQuery, RepoError, CiGitHub> {
+  readonly options: Pick<CensusOptions, "since" | "until">
+}): Effect.fn.Return<CensusSpan, RepoError> {
   const { options } = input
-  const github = yield* CiGitHub
   const now = yield* DateTime.now
   const until = O.getOrElse(options.until, () => now)
   const since = O.getOrElse(options.since, () => DateTime.subtract(until, { days: 7 }))
@@ -230,8 +228,23 @@ export const censusWindow = Effect.fn("Census.censusWindow")(function* (input: {
       message: `--since (${DateTime.formatIso(since)}) is after --until (${DateTime.formatIso(until)})`
     })
   }
-  const repository = yield* O.match(options.repo, { onNone: () => github.repository, onSome: Effect.succeed })
-  return RunsQuery.make({ repository, span: CensusSpan.make({ since, until }) })
+  return CensusSpan.make({ since, until })
+})
+
+/**
+ * The window and repository a census reads, from its options: the window as `windowSpan` reads it, and `--repo` or the
+ * checkout's repository.
+ *
+ * @category programs
+ */
+export const censusWindow = Effect.fn("Census.censusWindow")(function* (input: {
+  readonly command: string
+  readonly options: Pick<CensusOptions, "since" | "until" | "repo">
+}): Effect.fn.Return<RunsQuery, RepoError, CiGitHub> {
+  const github = yield* CiGitHub
+  const span = yield* windowSpan(input)
+  const repository = yield* O.match(input.options.repo, { onNone: () => github.repository, onSome: Effect.succeed })
+  return RunsQuery.make({ repository, span })
 })
 
 /**

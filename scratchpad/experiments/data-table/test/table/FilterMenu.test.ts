@@ -11,7 +11,6 @@ import * as Filter from "@beep/table-schema/FilterBehavior"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 
-import { itemsTable } from "../../DataTable.data.tsx"
 import {
   draftOf,
   menuFields,
@@ -21,10 +20,12 @@ import {
   replaceRow,
   rowFrom,
   textsFor
-} from "../../table/FilterMenu.rules.ts"
-import type { RowDraft } from "../../table/FilterMenu.ts"
-import { FilterMenuRow, RowKey } from "../../table/FilterMenu.ts"
-import { conditionsOf, joinOf, setFacet } from "../../table/QueryEdit.rules.ts"
+} from "@inventory/data-table/FilterMenu.rules"
+import { conditionsOf, joinOf, setFacet } from "@inventory/data-table/QueryEdit.rules"
+import type { RowDraft } from "@inventory/data-table/values/FilterMenuState.value"
+import { FilterMenuRow, RowKey } from "@inventory/data-table/values/FilterMenuState.value"
+
+import { itemsTable } from "../../DataTable.data.tsx"
 
 const table = Result.getOrThrow(itemsTable)
 const name = (text: string) => PropertyApiName.make(text)

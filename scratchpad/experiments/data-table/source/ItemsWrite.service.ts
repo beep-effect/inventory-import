@@ -9,9 +9,10 @@ import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
+import type { TableWrite } from "@inventory/data-table/values/SaveRefused.value"
+
 import { itemsTable } from "../DataTable.data.tsx"
 import { $I } from "../internal/identity.ts"
-import type { TableWrite } from "../table/TableWrite.ts"
 import { heldItemsWrite } from "./HeldItems.write.ts"
 import type { ItemRow } from "./ItemsSource.service.ts"
 

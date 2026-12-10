@@ -9,10 +9,11 @@ import * as Result from "effect/Result"
 
 import type * as React from "react"
 
+import { BuildFailure } from "@inventory/data-table/Table.rules"
+import { UntypedNote } from "@inventory/data-table/UntypedNote.component"
+
 import { DataTableResult } from "./DataTableResult.component.tsx"
 import type { TableBinding } from "./DerivedTable.binding.ts"
-import { UntypedNote } from "./primitives/UntypedNote.component.tsx"
-import { BuildFailure } from "./table/Table.ts"
 
 /**
  * What a bound table is given: what the drawn table takes, but its binding as it was built or refused.

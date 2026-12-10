@@ -16,11 +16,11 @@ import type { Category } from "@inventory/catalog-contract/values/Category.value
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 import type { DimensionsShown } from "@inventory/catalog-web/Items/ItemText.rules"
 import { dimensionsText, vendorsText } from "@inventory/catalog-web/Items/ItemText.rules"
+import { CellTitledText } from "@inventory/data-table/Cell.component"
+import type { CellProps } from "@inventory/data-table/Kit.rules"
+import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
 import { day, when } from "@inventory/ui/Dates.rules"
 
-import { CellTitledText } from "../primitives/Cell.component.tsx"
-import type { CellProps } from "../table/Kit.ts"
-import type { CellReadingProps } from "../table/NamedCell.ts"
 import { renderTime } from "./CatalogCells.atoms.ts"
 
 type CatalogCellsCategoryProps = CellProps<Category>

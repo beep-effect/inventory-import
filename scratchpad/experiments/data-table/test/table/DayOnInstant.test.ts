@@ -16,10 +16,11 @@ import type { ConditionOperator } from "@beep/table-schema/Condition"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 
+import { draftOf, rowFrom } from "@inventory/data-table/FilterMenu.rules"
+import { interpret } from "@inventory/data-table/Interpret.rules"
+import { FilterMenuRow } from "@inventory/data-table/values/FilterMenuState.value"
+
 import { everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
-import { draftOf, rowFrom } from "../../table/FilterMenu.rules.ts"
-import { FilterMenuRow } from "../../table/FilterMenu.ts"
-import { interpret } from "../../table/Interpret.rules.ts"
 
 const table = Result.getOrThrow(everyTypeTable)
 const rows = Result.getOrThrow(everyTypeRows)

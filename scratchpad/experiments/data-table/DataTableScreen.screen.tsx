@@ -19,6 +19,8 @@ import * as Result from "effect/Result"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { skeletonColumns } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
+import { LeftOutNote } from "@inventory/data-table/LeftOutNote.component"
+import { countSentence, itemsNoun } from "@inventory/data-table/QueryWords.rules"
 import {
   PageHeader,
   PageHeaderActions,
@@ -36,8 +38,6 @@ import { leftOut, sampleFileNames } from "./DataTable.data.tsx"
 import { DataTableResultCount, DataTableResultHarness } from "./DataTableResult.component.tsx"
 import { tabWords } from "./DataTableTab.data.ts"
 import { everyTypeBinding, itemsBinding } from "./DerivedTables.bindings.tsx"
-import { countSentence, itemsNoun } from "./primitives/QueryWords.rules.ts"
-import { UntypedNoteLeftOut } from "./primitives/UntypedNote.component.tsx"
 import { TodaysMenus } from "./reference/TodaysMenus.component.tsx"
 import { TableTab, shownTab } from "./reference/TodaysTable.atoms.ts"
 import { TodaysTable } from "./reference/TodaysTable.component.tsx"
@@ -155,7 +155,7 @@ export const DataTableScreen = () => {
             />
           ),
           Derived: () => (
-            <BoundTable binding={itemsBinding} failed={readFailed} after={<UntypedNoteLeftOut fields={leftOut} />} />
+            <BoundTable binding={itemsBinding} failed={readFailed} after={<LeftOutNote fields={leftOut} />} />
           )
         })}
       </div>

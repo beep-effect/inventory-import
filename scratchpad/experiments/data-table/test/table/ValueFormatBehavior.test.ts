@@ -8,6 +8,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import * as English from "@beep/locale/English"
 import * as Formatters from "@beep/locale/Formatters"
 import { readerTags } from "@beep/locale/LocaleTag"
 import { Reader } from "@beep/locale/Reader"
@@ -28,8 +29,7 @@ import type { FormatContext, FormatInput as FormatInputType } from "@beep/table-
 import { FormatInput, FormatRefused, formatValue, siblingText } from "@beep/table-schema/ValueFormatBehavior"
 
 import { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
-
-import { formatMoney } from "../../primitives/CellFormat.rules.ts"
+import { formatMoney } from "@inventory/data-table/CellFormat.rules"
 
 const uom = PropertyApiName.make("uom")
 const zone = PropertyApiName.make("zone")
@@ -192,7 +192,7 @@ describe("printing a number", () => {
         })
       })
     )
-    expect(printed(FormatInput.cases.Number.make({ value: cost }), dollars)).toBe(formatMoney(cost))
+    expect(printed(FormatInput.cases.Number.make({ value: cost }), dollars)).toBe(formatMoney(cost, English.formatters))
   })
 })
 

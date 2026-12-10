@@ -6,25 +6,32 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { CellAt, EditValue, RecordKey } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
 import type { FileMoved } from "@inventory/client/File.browser"
+import { cellSentence, lineAfterStep } from "@inventory/data-table/EditLine.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { EditLine } from "@inventory/data-table/values/EditLine.value"
+import { Message } from "@inventory/data-table/values/Message.value"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
-import { Message } from "../../primitives/CellEdit.state.ts"
-import { cellSentence, lineAfterStep } from "../../primitives/EditLine.rules.ts"
-import { EditLine } from "../../primitives/EditLine.ts"
 import { loadSampleItems } from "../../source/SampleItems.layer.ts"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 const cellOf: {
   (property: string): (row: string) => CellAt
@@ -91,11 +98,13 @@ describe("a value on the line, as its cell prints it", () => {
       const wrap = itemsDerived.row(O.getOrThrow(A.findFirst(Messy, (item) => item.name === "Brass Pallet Wrap")))
       const cost = columnOf("unitCost")
       const quantity = columnOf("quantityOnHand")
-      expect(cellSentence(cost, wrap, decimal("0.57"))).toEqual(O.some("$0.57"))
-      expect(cellSentence(cost, wrap, decimal("1.005"))).toEqual(O.some("$1.005"))
-      expect(cellSentence(quantity, wrap, EditValue.cases.Integer.make({ value: 1680 }))).toEqual(O.some("1,680 BX"))
+      expect(cellSentence(cost, wrap, decimal("0.57"), reading)).toEqual(O.some("$0.57"))
+      expect(cellSentence(cost, wrap, decimal("1.005"), reading)).toEqual(O.some("$1.005"))
+      expect(cellSentence(quantity, wrap, EditValue.cases.Integer.make({ value: 1680 }), reading)).toEqual(
+        O.some("1,680 BX")
+      )
       // The cell itself prints the same.
-      expect(O.getOrThrow(cost.previewAs(wrap, O.getOrThrow(cost.writes)))).toBe("$0.57")
+      expect(O.getOrThrow(cost.previewAs(wrap, O.getOrThrow(cost.writes), reading))).toBe("$0.57")
     })
   )
 
@@ -104,10 +113,10 @@ describe("a value on the line, as its cell prints it", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | FileProblem | FileMoved | ChunkNotLoaded> {
       const { Messy } = yield* loadSampleItems()
       const row = itemsDerived.row(O.getOrThrow(A.head(Messy)))
-      expect(cellSentence(columnOf("unitCost"), row, EditValue.cases.Blank.make({}))).toEqual(O.none())
-      expect(cellSentence(columnOf("quantityOnHand"), row, EditValue.cases.NotOwn.make({ shown: "21.5" }))).toEqual(
-        O.none()
-      )
+      expect(cellSentence(columnOf("unitCost"), row, EditValue.cases.Blank.make({}), reading)).toEqual(O.none())
+      expect(
+        cellSentence(columnOf("quantityOnHand"), row, EditValue.cases.NotOwn.make({ shown: "21.5" }), reading)
+      ).toEqual(O.none())
     })
   )
 })
