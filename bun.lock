@@ -904,6 +904,9 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/iri": "workspace:*",
+        "@beep/jsonc": "workspace:*",
+        "@beep/schema": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
