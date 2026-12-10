@@ -181,7 +181,7 @@
     "@types/jsdom": "30.0.0",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "jsdom": "31.0.1",
+    "jsdom": "catalog:",
     "oxlint": "catalog:",
     "tailwindcss": "catalog:",
     "tsrs": "catalog:",

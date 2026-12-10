@@ -49,7 +49,6 @@ import {
 import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
-import fallowWorkflow from "../../../.github/workflows/fallow.yml?raw"
 import holdWorkflow from "../../../.github/workflows/hold.yml?raw"
 import {
   integrationSiteWorker,
@@ -294,7 +293,7 @@ layer(
         holdName
       )
       const reviewName = "Fallow similar code review"
-      const reviewJob = Str.match(/^  similar-code-review:\r?\n    name: ([^\r\n]+)/m)(fallowWorkflow)
+      const reviewJob = Str.match(/^  similar-code-review:\r?\n    name: ([^\r\n]+)/m)(ciWorkflow)
       assertSome(
         O.map(reviewJob, ([, name]) => name),
         reviewName
