@@ -18,6 +18,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
@@ -292,6 +293,16 @@ describe("the merge fence", () => {
     expect(Str.includes("neither owns #12")(said)).toBe(true)
     expect(Str.includes('its footer names "Thread thread-a" thread thread-a')(said)).toBe(true)
     expect(Str.includes("generation 1 of the orchestrator role is held by")(said)).toBe(true)
+  })
+
+  it("a refusal names the stamp that makes a session the owner", () => {
+    const leave = mergeLeave({ number: 12, footer: O.none(), me: second.session, current: O.none(), now: start })
+    const said = leave.pipe(Result.flip, Result.getOrThrow)
+    expect(Str.includes("it has no provenance footer")(said)).toBe(true)
+    expect(Str.includes("`bun run beep pr open` on its branch")(said)).toBe(true)
+    const nameless = Struct.assign(second.session, { threadId: O.none(), sessionId: O.none() })
+    const bare = mergeLeave({ number: 12, footer: O.none(), me: nameless, current: O.none(), now: start })
+    expect(Str.includes("`systemd-run -E`")(bare.pipe(Result.flip, Result.getOrThrow))).toBe(true)
   })
 
   it("an empty record and a lapsed holder give no leave", () => {
