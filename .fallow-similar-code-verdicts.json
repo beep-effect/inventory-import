@@ -12602,6 +12602,105 @@
       "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced and its removed+kept to equal inForce. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:3e907758bc71f83ca336918b13bc4c5fe578b4a76d9c50392f0b647c2c557772",
+      "review_key": "similar-code:review:v1:d0596fc72eea2a1ba401a944aa8c200033da85c0092b06b62be29ac2cd3a887d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "handedCode decodes SignInCodeMessage and calls delivery.deliver with SignInCode.decode error tagging; invitationMail decodes InvitationMessage (including organization name and invitationId) and calls delivery.deliverInvitation with Invitation.decode tagging. Distinct outbound message types and port methods."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:96962b02e7a057437d1ea4f90b5183726ffa10896e4a1ddd9ad780f0299dff76",
+      "review_key": "similar-code:review:v1:ffdbf93d8ea5e4b16d7d39b9147ceff7fbb557df149e2f94e7e216922613caf7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "openingSession calls ssoSession for SSO callbacks and falls back to earliestOrganizationSession when ssoSession returns None (non-SSO sign-ins) or yields undefined when no request context is present. Caller and callee with distinct responsibilities."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7f235969fcc4ed034fada1d3c92540cd131d9787fff33189005402bd1ed35f06",
+      "review_key": "similar-code:review:v1:9b9df74c9f07f8778b32194a8ea87926a994d0a15510fcaaf17cefdbc2449324",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "signInCodeSent dispatches by Better Auth CodeKind and delegates sign-in and forget-password codes to whenVerified (which verifies account address status before sending or logging withheld) while sending email-verification and change-email codes directly via handedCode. Caller and callee."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:98bf642b2969f11f56ce00e696c16bda29787112f5c0f410247c8fd3da788fec",
+      "review_key": "similar-code:review:v1:d16d98ee33ff807e144e2a9536fd1053615837908572d336455a1e8dccfdc81b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "modelTrace.test.ts recorder delegates to Tracer.nativeTracer.span and records projected {name, kind, spanId, parentId} summaries returning {spans, tracer}; BetterAuthHooks.test.ts makeSpanRecorder captures raw Tracer.NativeSpan instances and returns {spans, tracerLayer} as a Layer. Different packages and return shapes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cae68a36d85dd0c90d71c4169de19a4d8a5c97693c72cdf8dae2b58a9540d73f",
+      "review_key": "similar-code:review:v1:50c49de511b3bd00b27f438360ec13e2be5ce3b94a4d3e012ae333e57ccaf0f9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "signIn wires one D1-backed BetterAuth.layer for production and development Workers; trialSignIn builds per-request Postgres browser and SCIM directory instances, enforces directoryApplied intent fencing against D1, gates pluginRoutes, and builds an unmounted sessionsFrom api layer."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4aa7853e3e09e1b5af1acf3ed1c4e839cff993a592aa3a44b545dec9560e55b8",
+      "review_key": "similar-code:review:v1:e4c97bc4ae35756e07b53b246044bce5e44ee44347f60a3c5e3040e21b0cae4b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "hook runs async Better Auth hooks as Promises via runPromise and translates HookRefused failures into Better Auth APIError('FORBIDDEN'); hookSync executes non-failable synchronous callbacks such as Better Auth's SDK logger via runSync or fallbackRuntime.runSync."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f462ee6970b2c7237fa85969f30efb8483622db701ec6c5af374b575e169a2da",
+      "review_key": "similar-code:review:v1:941ef1b6c61f8e31f4469aec93ce9b15e6fb6abc96b8adf92b35105a4634dec0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "makeSpanRecorder allocates its own spans array and returns {spans, tracerLayer} inside packages/drivers/better-auth tests; recordInto accepts a caller-owned array and returns a bare Tracer inside apps/model tests. Small package-local test helpers across separate workspace boundaries."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c08fcba3b01e302aec6a9c31676bd5503dff4b78f191580ed02f8ea17dde8eb1",
+      "review_key": "similar-code:review:v1:ddd6bbe52c4d297bda08901da1a313d2da567b9fa6f257eb3d1566a9cca7587d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "recording(target) wraps a caller-supplied NativeSpan array in a Tracer Layer for layer()-scoped suites in BetterAuth.layer.test.ts; makeSpanRecorder() creates a per-test {spans, tracerLayer} fixture for isolated tests in BetterAuthHooks.test.ts. Two concise test helpers with distinct APIs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8a47ec1a2e100a527c41e7ac51583f7069b46c50d4449994feed233c733de5bf",
+      "review_key": "similar-code:review:v1:b33c52553b156ae0910134080765f720a8d8d64770a500357c94478cfcd82159",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "recordingTracer supports an onStart callback hook used to trigger client disconnects at named spans and returns {tracer, layer, spans: () => ended} in apps/inventory server tests; makeSpanRecorder is a minimal {spans, tracerLayer} helper in packages/drivers/better-auth tests with no lifecycle hook."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:29aa7805dd5de9026505f937a70854e1f1f601981ac0eba2d39f7ab3513976cd",
+      "review_key": "similar-code:review:v1:585d4fecf57e32893e9170df7fbb339081b383d78f842fa6951ef2d2d806ce02",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "withBoundaryServices is a pure Effect combinator that provides AuthDatabase and requestContext from an Option<HookBoundary> without executing the Effect; hookSync reads hookStorage.getStore(), delegates service wiring to withBoundaryServices, and runs synchronously on boundary.runSync or fallbackRuntime.runSync."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:20cce30c03e241d0bc4cdb287ba4010a8e9f77f89c586958d3f9c08945650942",
+      "review_key": "similar-code:review:v1:e9788b4b563d51df79c8db85c9229fb4c3d07ce248789a4fd8ebcb58a0445810",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "hookBackgroundTask wraps an AuthBackgroundTasks defer function using the ambient AsyncLocalStorage HookBoundary (or standalone Effect.runPromise); makeHookRunner constructs a typed {hook, hookSync, backgroundTask} runner record bound to an explicit HookRuntime<HR>."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:c375f2bab0da0a87ec4dc3e8b74cc053c4e4a2e937256c64fde009a95fb9e931",
       "review_key": "similar-code:review:v1:f281af69caf1490746beb873b19468f80f9b879ce5b282b6897eb387ee97417a",
       "candidate_worthy": true,
@@ -22986,105 +23085,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "encodeUsage encodes PROV Usage (activity -> entity with optional atTime); encodeAssociation encodes PROV Association (activity -> agent with optional hadPlan)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:3e907758bc71f83ca336918b13bc4c5fe578b4a76d9c50392f0b647c2c557772",
-      "review_key": "similar-code:review:v1:d0596fc72eea2a1ba401a944aa8c200033da85c0092b06b62be29ac2cd3a887d",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "handedCode decodes SignInCodeMessage and calls delivery.deliver with SignInCode.decode error tagging; invitationMail decodes InvitationMessage (including organization name and invitationId) and calls delivery.deliverInvitation with Invitation.decode tagging. Distinct outbound message types and port methods."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:96962b02e7a057437d1ea4f90b5183726ffa10896e4a1ddd9ad780f0299dff76",
-      "review_key": "similar-code:review:v1:ffdbf93d8ea5e4b16d7d39b9147ceff7fbb557df149e2f94e7e216922613caf7",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "openingSession calls ssoSession for SSO callbacks and falls back to earliestOrganizationSession when ssoSession returns None (non-SSO sign-ins) or yields undefined when no request context is present. Caller and callee with distinct responsibilities."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:7f235969fcc4ed034fada1d3c92540cd131d9787fff33189005402bd1ed35f06",
-      "review_key": "similar-code:review:v1:9b9df74c9f07f8778b32194a8ea87926a994d0a15510fcaaf17cefdbc2449324",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "signInCodeSent dispatches by Better Auth CodeKind and delegates sign-in and forget-password codes to whenVerified (which verifies account address status before sending or logging withheld) while sending email-verification and change-email codes directly via handedCode. Caller and callee."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:98bf642b2969f11f56ce00e696c16bda29787112f5c0f410247c8fd3da788fec",
-      "review_key": "similar-code:review:v1:d16d98ee33ff807e144e2a9536fd1053615837908572d336455a1e8dccfdc81b",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "modelTrace.test.ts recorder delegates to Tracer.nativeTracer.span and records projected {name, kind, spanId, parentId} summaries returning {spans, tracer}; BetterAuthHooks.test.ts makeSpanRecorder captures raw Tracer.NativeSpan instances and returns {spans, tracerLayer} as a Layer. Different packages and return shapes."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:cae68a36d85dd0c90d71c4169de19a4d8a5c97693c72cdf8dae2b58a9540d73f",
-      "review_key": "similar-code:review:v1:50c49de511b3bd00b27f438360ec13e2be5ce3b94a4d3e012ae333e57ccaf0f9",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "signIn wires one D1-backed BetterAuth.layer for production and development Workers; trialSignIn builds per-request Postgres browser and SCIM directory instances, enforces directoryApplied intent fencing against D1, gates pluginRoutes, and builds an unmounted sessionsFrom api layer."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:4aa7853e3e09e1b5af1acf3ed1c4e839cff993a592aa3a44b545dec9560e55b8",
-      "review_key": "similar-code:review:v1:e4c97bc4ae35756e07b53b246044bce5e44ee44347f60a3c5e3040e21b0cae4b",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "hook runs async Better Auth hooks as Promises via runPromise and translates HookRefused failures into Better Auth APIError('FORBIDDEN'); hookSync executes non-failable synchronous callbacks such as Better Auth's SDK logger via runSync or fallbackRuntime.runSync."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:f462ee6970b2c7237fa85969f30efb8483622db701ec6c5af374b575e169a2da",
-      "review_key": "similar-code:review:v1:941ef1b6c61f8e31f4469aec93ce9b15e6fb6abc96b8adf92b35105a4634dec0",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "makeSpanRecorder allocates its own spans array and returns {spans, tracerLayer} inside packages/drivers/better-auth tests; recordInto accepts a caller-owned array and returns a bare Tracer inside apps/model tests. Small package-local test helpers across separate workspace boundaries."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:c08fcba3b01e302aec6a9c31676bd5503dff4b78f191580ed02f8ea17dde8eb1",
-      "review_key": "similar-code:review:v1:ddd6bbe52c4d297bda08901da1a313d2da567b9fa6f257eb3d1566a9cca7587d",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "recording(target) wraps a caller-supplied NativeSpan array in a Tracer Layer for layer()-scoped suites in BetterAuth.layer.test.ts; makeSpanRecorder() creates a per-test {spans, tracerLayer} fixture for isolated tests in BetterAuthHooks.test.ts. Two concise test helpers with distinct APIs."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:8a47ec1a2e100a527c41e7ac51583f7069b46c50d4449994feed233c733de5bf",
-      "review_key": "similar-code:review:v1:b33c52553b156ae0910134080765f720a8d8d64770a500357c94478cfcd82159",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "recordingTracer supports an onStart callback hook used to trigger client disconnects at named spans and returns {tracer, layer, spans: () => ended} in apps/inventory server tests; makeSpanRecorder is a minimal {spans, tracerLayer} helper in packages/drivers/better-auth tests with no lifecycle hook."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:29aa7805dd5de9026505f937a70854e1f1f601981ac0eba2d39f7ab3513976cd",
-      "review_key": "similar-code:review:v1:585d4fecf57e32893e9170df7fbb339081b383d78f842fa6951ef2d2d806ce02",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "withBoundaryServices is a pure Effect combinator that provides AuthDatabase and requestContext from an Option<HookBoundary> without executing the Effect; hookSync reads hookStorage.getStore(), delegates service wiring to withBoundaryServices, and runs synchronously on boundary.runSync or fallbackRuntime.runSync."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:20cce30c03e241d0bc4cdb287ba4010a8e9f77f89c586958d3f9c08945650942",
-      "review_key": "similar-code:review:v1:e9788b4b563d51df79c8db85c9229fb4c3d07ce248789a4fd8ebcb58a0445810",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "hookBackgroundTask wraps an AuthBackgroundTasks defer function using the ambient AsyncLocalStorage HookBoundary (or standalone Effect.runPromise); makeHookRunner constructs a typed {hook, hookSync, backgroundTask} runner record bound to an explicit HookRuntime<HR>."
     }
   ]
 }
