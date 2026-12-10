@@ -7,7 +7,10 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./License": "./src/License.schema.ts",
+    "./LicenseException": "./src/LicenseException.schema.ts",
+    "./SpdxExpression": "./src/SpdxExpression.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -26,6 +29,7 @@
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "spdx-expression-parse": "5.0.0",
     "vitest": "catalog:"
   },
   "beep": {

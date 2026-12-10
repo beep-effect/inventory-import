@@ -18,10 +18,10 @@ commits. Upstream is beep-effect at `aeeca4c8146`.
 | 2 | Census: every source and test file of the nineteen with its ported path and role suffix, the kit modules to vendor, the test-helper rewrites, as `history/<date>-census.md` | done |
 | 3 | The kit: the new `@beep/schema`, `@beep/utils` and `@beep/types` entries in `VendorSubset.data.ts`, `bun run beep vendor sync` with identity patches, `vendor check` green | done |
 | 4 | The shells: `bun run beep create-package <name> --family foundation --kind modeling` for the nineteen | done |
-| 5 | Leaves: semver, github-commands, github-references, jsonc, jsonl, toml, yaml, glob, with their tests | doing |
+| 5 | Leaves: semver, github-commands, github-references, jsonc, jsonl, toml, yaml, glob, with their tests | done |
 | 5a | Use the class names of the three internal glob and toml errors ([decision](../../explorations/ideal-architecture/decisions/2026-12-09-ported-guard-and-toml-errors-use-their-class-names.md)) | done |
 | 5b | Render structured YAML scalar keys as compact JSON ([decision](decisions/2026-12-10-yaml-structured-scalar-keys-use-compact-json.md)) | done |
-| 6 | The reached files of spdx, text, package-json, managed-section and markdown, with their tests | todo |
+| 6 | The reached files of spdx, text, package-json, managed-section and markdown, with their tests | doing |
 | 7 | Dependents: npm-spec, tsconfig, lockfiles, sbom, rdf (with its own IRI and registry modules), github-reporting, with their tests | todo |
 | 8 | Every law green in hosted CI with no new exception; the porting pull request merged through the gate | todo |
 | 9 | Close: SPEC `status: done`, the Acceptance boxes, the closing note, in a pull request of Markdown only | todo |
