@@ -9,9 +9,9 @@
  * @packageDocumentation
  */
 
-import { identity } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as SchemaParser from "effect/SchemaParser"
 
@@ -87,10 +87,7 @@ export const JsxConfig = JsxRuntime.toTaggedUnion("runtime")({
           Match.whenOr("react-jsx", "react-jsxdev", () =>
             decodeOption({
               runtime: "automatic",
-              importSource: O.match(O.fromUndefinedOr(options.jsxImportSource), {
-                onNone: () => "react",
-                onSome: identity
-              })
+              importSource: P.isUndefined(options.jsxImportSource) ? "react" : options.jsxImportSource
             })
           ),
           Match.when("react", () => decodeOption({ runtime: "classic" })),

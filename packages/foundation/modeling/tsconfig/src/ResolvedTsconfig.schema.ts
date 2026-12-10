@@ -11,10 +11,11 @@
  */
 
 import * as A from "effect/Array"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -27,22 +28,17 @@ import { Reference, TypeAcquisition, WatchOptions } from "./TsconfigJson.ts"
 import { $I } from "./internal/identity.ts"
 
 const CONFIG_DIR_TEMPLATE = `\${configDir}`
-const CONFIG_DIR_TEMPLATE_LOWER = Str.toLowerCase(CONFIG_DIR_TEMPLATE)
 
-const startsWithConfigDirIgnoringCase = (value: string): boolean =>
-  Str.toLowerCase(Str.slice(0, CONFIG_DIR_TEMPLATE.length)(value)) === CONFIG_DIR_TEMPLATE_LOWER
+const startsWithConfigDirIgnoringCase = (value: string): boolean => /^\$\{configdir\}/i.test(value)
 
 const normalizeSlashes = (p: string): string => Str.replace(/\\/g, "/")(p)
 
 const dirname = (p: string): string => {
   const norm = normalizeSlashes(p)
-  const idx = O.match(Str.lastIndexOf("/")(norm), {
-    onNone: () => -1,
-    onSome: identity
-  })
-  if (idx < 0) return "."
-  if (idx === 0) return "/"
-  return Str.slice(0, idx)(norm)
+  const lastSlash = Str.lastIndexOf("/")(norm)
+  if (O.isNone(lastSlash)) return "."
+  if (lastSlash.value === 0) return "/"
+  return Str.slice(0, lastSlash.value)(norm)
 }
 
 const relative: {
@@ -117,15 +113,19 @@ const transformCompilerOptionPaths: {
     transform: (value: string) => string,
     includePathsValues: boolean
   ): CompilerOptions.Type => {
-    const out: { -readonly [Key in keyof CompilerOptions.Type]: CompilerOptions.Type[Key] } = { ...co }
-    for (const key of PATH_STRING_KEYS) {
-      const value = out[key]
-      if (P.isString(value)) out[key] = transform(value)
-    }
-    for (const key of PATH_LIST_KEYS) {
-      const value = out[key]
-      if (A.isArray(value)) out[key] = transformPathList(value, transform)
-    }
+    const stringPatch: Readonly<Record<string, unknown>> = R.fromEntries(
+      A.filterMap(PATH_STRING_KEYS, (key) => {
+        const value = co[key]
+        return P.isString(value) ? Result.succeed([key, transform(value)] as const) : Result.failVoid
+      })
+    )
+    const listPatch: Readonly<Record<string, unknown>> = R.fromEntries(
+      A.filterMap(PATH_LIST_KEYS, (key) => {
+        const value = co[key]
+        return A.isArray(value) ? Result.succeed([key, transformPathList(value, transform)] as const) : Result.failVoid
+      })
+    )
+    const out: CompilerOptions.Type = Object.assign({}, co, stringPatch, listPatch)
     return includePathsValues ? transformPathsValues(out, transform) : out
   }
 )
@@ -233,14 +233,11 @@ const mergeFileList: {
     derivedList: ReadonlyArray<string> | undefined,
     rerootPrefix: string
   ): ReadonlyArray<string> | undefined =>
-    O.match(O.fromUndefinedOr(derivedList), {
-      onSome: identity,
-      onNone: () =>
-        O.match(O.fromUndefinedOr(baseList), {
-          onNone: () => undefined,
-          onSome: A.map(rerootEntry(rerootPrefix))
-        })
-    })
+    !P.isUndefined(derivedList)
+      ? derivedList
+      : P.isUndefined(baseList)
+        ? undefined
+        : A.map(baseList, rerootEntry(rerootPrefix))
 )
 
 const mergeWatchOptions: {
@@ -317,10 +314,11 @@ const merge: {
   const references = derived.references
   const typeAcquisition = derived.typeAcquisition
 
-  const compileOnSave = O.match(O.fromUndefinedOr(derived.compileOnSave), {
-    onSome: identity,
-    onNone: () => (base.compileOnSave === true ? true : undefined)
-  })
+  const compileOnSave = !P.isUndefined(derived.compileOnSave)
+    ? derived.compileOnSave
+    : base.compileOnSave === true
+      ? true
+      : undefined
 
   const watchOptions = mergeWatchOptions(base.watchOptions, derived.watchOptions)
 
@@ -354,12 +352,15 @@ const substituteWatchExcludes: {
   O.match(O.fromUndefinedOr(wo), {
     onNone: () => undefined,
     onSome: (watchOptions) => {
-      const out: { -readonly [Key in keyof WatchOptions.Type]: WatchOptions.Type[Key] } = { ...watchOptions }
-      for (const key of ["excludeDirectories", "excludeFiles"] as const) {
-        const value = out[key]
-        if (A.isArray(value)) out[key] = transformPathList(value, substitute)
-      }
-      return out
+      const patch: Readonly<Record<string, unknown>> = R.fromEntries(
+        A.filterMap(["excludeDirectories", "excludeFiles"] as const, (key) => {
+          const value = watchOptions[key]
+          return A.isArray(value)
+            ? Result.succeed([key, transformPathList(value, substitute)] as const)
+            : Result.failVoid
+        })
+      )
+      return Object.assign({}, watchOptions, patch)
     }
   })
 )

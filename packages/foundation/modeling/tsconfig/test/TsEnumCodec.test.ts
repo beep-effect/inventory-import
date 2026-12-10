@@ -3,6 +3,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { TsEnumCodec } from "@beep/tsconfig/TsEnumCodec"
 
@@ -15,7 +16,7 @@ interface Row {
 const row = (spec: readonly [name: string, value: number, canonical?: boolean]): Row => ({
   name: spec[0],
   value: spec[1],
-  canonical: spec[2] ?? true
+  canonical: P.isUndefined(spec[2]) ? true : spec[2]
 })
 
 const TARGET_ROWS: ReadonlyArray<Row> = [

@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import { identity } from "effect/Function"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
-import * as Str from "effect/String"
+
+const LowerString = S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase()))
 
 /**
  * Decode a string case-insensitively into a literal union; encode the canonical lowercase literal.
@@ -25,12 +25,4 @@ import * as Str from "effect/String"
  * @category constructors
  */
 export const caseInsensitiveLiterals = <const L extends ReadonlyArray<string>>(literals: S.Literals<L>) =>
-  S.String.pipe(
-    S.decodeTo(
-      literals,
-      SchemaTransformation.transform({
-        decode: Str.toLowerCase,
-        encode: identity
-      })
-    )
-  )
+  LowerString.pipe(S.decodeTo(literals, SchemaTransformation.passthroughSupertype()))

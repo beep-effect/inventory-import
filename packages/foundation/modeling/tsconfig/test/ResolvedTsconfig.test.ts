@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
@@ -539,13 +540,8 @@ describe("ResolvedTsconfig.substituteConfigDir — E5 final phase", () => {
       configurable: true
     })
     assert.strictEqual(Object.getPrototypeOf(result.compilerOptions.paths), Object.getPrototypeOf({}))
-    assert.deepStrictEqual(
-      O.fromUndefinedOr(result.compilerOptions.paths).pipe(
-        O.match({ onNone: () => ({}), onSome: (entries) => entries }),
-        R.keys
-      ),
-      ["2", "ordinary", "__proto__", "constructor"]
-    )
+    assertDefined(result.compilerOptions.paths)
+    assert.deepStrictEqual(R.keys(result.compilerOptions.paths), ["2", "ordinary", "__proto__", "constructor"])
   })
 
   it("E5 substitutes string compiler paths and preserves invalid entries and non-array paths values", () => {

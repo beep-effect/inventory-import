@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -276,23 +277,57 @@ export class PortableTsconfig extends S.Opaque<PortableTsconfig, { readonly bran
    * Copies only allow-listed type-semantics options, forces `composite: false` and `noEmit: true`, and stamps
    * `$schema`. Pass `options.includeTypes: true` to retain `types`.
    *
-   * **Example** (Carry type packages while forcing portable flags)
-   *
-   * ```ts
-   * import { PortableTsconfig } from "@beep/tsconfig/PortableTsconfig"
-   *
-   * PortableTsconfig.make(
-   *   { types: ["node"], typeRoots: ["/project/types"], composite: true },
-   *   { includeTypes: true }
-   * )
-   * ```
-   *
    * @category constructors
    */
-  static override readonly make = (
-    input: ResolvedTsconfig | CompilerOptions.Type,
-    options?: PortableTsconfigOptions.Encoded & S.MakeOptions
-  ): PortableTsconfig => inheritedSchemaMakeValidatingProjection(projectBehindMake({ input, options }), options)
+  static override readonly make: {
+    /**
+     * Data-last: bind the portable projection options for a pipe.
+     *
+     * **Example** (Project compiler options in a pipe)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import { PortableTsconfig } from "@beep/tsconfig/PortableTsconfig"
+     *
+     * pipe({ types: ["node"], composite: true }, PortableTsconfig.make({ includeTypes: true }))
+     * ```
+     */
+    (
+      options: { readonly includeTypes: boolean } & S.MakeOptions
+    ): (input: ResolvedTsconfig | CompilerOptions.Type) => PortableTsconfig
+    /**
+     * Data-first: narrow a resolved or bare compiler-options object to a portable tsconfig.
+     *
+     * **Example** (Carry type packages while forcing portable flags)
+     *
+     * ```ts
+     * import { PortableTsconfig } from "@beep/tsconfig/PortableTsconfig"
+     *
+     * PortableTsconfig.make(
+     *   { types: ["node"], typeRoots: ["/project/types"], composite: true },
+     *   { includeTypes: true }
+     * )
+     * ```
+     */
+    (
+      input: ResolvedTsconfig | CompilerOptions.Type,
+      options?: PortableTsconfigOptions.Encoded & S.MakeOptions
+    ): PortableTsconfig
+  } = dual(
+    (args) =>
+      args.length >= 2 ||
+      !(
+        args.length === 1 &&
+        P.isObject(args[0]) &&
+        "includeTypes" in args[0] &&
+        P.isBoolean(args[0].includeTypes) &&
+        A.every(R.keys(args[0]), (key) => key === "includeTypes" || key === "disableChecks" || key === "parseOptions")
+      ),
+    (
+      input: ResolvedTsconfig | CompilerOptions.Type,
+      options?: PortableTsconfigOptions.Encoded & S.MakeOptions
+    ): PortableTsconfig => inheritedSchemaMakeValidatingProjection(projectBehindMake({ input, options }), options)
+  )
 }
 
 const inheritedSchemaMakeValidatingProjection = SchemaParser.make(PortableTsconfig)

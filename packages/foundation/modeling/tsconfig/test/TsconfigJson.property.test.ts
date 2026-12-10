@@ -38,7 +38,7 @@ it.effect.prop(
   [Arbitrary.schema(TsconfigJsonFromString)],
   Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
     const encoded = yield* S.encodeEffect(TsconfigJsonFromString)(value)
-    const commented = `/* config */ ${Str.slice(0, -1)(encoded)}${Str.trim(encoded) === "{}" ? "" : ","}} // end`
+    const commented = `/* config */ ${Str.slice(0, -1)(encoded)}${Str.replace(/^\s+|\s+$/g, "")(encoded) === "{}" ? "" : ","}} // end`
     const parsed = yield* S.decodeEffect(TsconfigJsonFromString)(commented)
     assertTrue(TsconfigJson.equivalence(parsed, value))
     const formatted = yield* S.encodeEffect(TsconfigJsonFromString)(parsed)

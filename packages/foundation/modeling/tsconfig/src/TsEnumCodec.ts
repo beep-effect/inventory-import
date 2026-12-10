@@ -11,14 +11,16 @@
  */
 
 import * as A from "effect/Array"
-import { constVoid, dual, identity } from "effect/Function"
+import { constVoid, dual } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import type * as Types from "effect/Types"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { CompilerOptions } from "./CompilerOptions.ts"
@@ -27,18 +29,48 @@ import { $I } from "./internal/identity.ts"
 /**
  * The supported compiler-option and watcher enum-family names.
  *
+ * **Example** (Decode a compiler-option enum family name)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { EnumFamily } from "@beep/tsconfig/TsEnumCodec"
+ *
+ * S.decodeResult(EnumFamily)("target")
+ * ```
+ *
  * @category models
  */
-export type EnumFamily =
-  | "target"
-  | "module"
-  | "moduleResolution"
-  | "jsx"
-  | "newLine"
-  | "moduleDetection"
-  | "watchFile"
-  | "watchDirectory"
-  | "fallbackPolling"
+// literal-case: TypeScript tsconfig.json compilerOptions and watchOptions enum family names
+export const EnumFamily = LiteralKit([
+  "target",
+  "module",
+  "moduleResolution",
+  "jsx",
+  "newLine",
+  "moduleDetection",
+  "watchFile",
+  "watchDirectory",
+  "fallbackPolling"
+]).pipe($I.annotate("EnumFamily", { description: "The supported compiler-option and watcher enum-family names." }))
+
+export type EnumFamily = typeof EnumFamily.Type
+export declare namespace EnumFamily {
+  /**
+   * `EnumFamily` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "target"
+    | "module"
+    | "moduleResolution"
+    | "jsx"
+    | "newLine"
+    | "moduleDetection"
+    | "watchFile"
+    | "watchDirectory"
+    | "fallbackPolling"
+}
 
 interface FamilyTable {
   readonly forward: MutableHashMap.MutableHashMap<string, number>
@@ -213,12 +245,12 @@ const decode: {
   (family: EnumFamily, value: number): O.Option<string>
 } = dual(2, (family: EnumFamily, value: number): O.Option<string> => MutableHashMap.get(TABLES[family].reverse, value))
 
+const decodeLowercase = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
+
 const normalizeLibReference = (lib: string): string => {
-  const slashIndex = O.match(Str.lastIndexOf("/")(lib), {
-    onNone: () => -1,
-    onSome: identity
-  })
-  const base = Str.toLowerCase(Str.slice(slashIndex + 1)(lib))
+  const lastSlash = Str.lastIndexOf("/")(lib)
+  const sliceStart = O.isSome(lastSlash) ? lastSlash.value + 1 : 0
+  const base = decodeLowercase(Str.slice(sliceStart)(lib))
   const withoutPrefix = Str.startsWith("lib.")(base) ? Str.slice(4)(base) : base
   return Str.endsWith(".d.ts")(withoutPrefix) ? Str.slice(0, -5)(withoutPrefix) : withoutPrefix
 }

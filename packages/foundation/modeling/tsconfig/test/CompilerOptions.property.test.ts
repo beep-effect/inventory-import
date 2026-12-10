@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import {
   CompilerOptions,
@@ -18,6 +18,7 @@ import {
 import { fcRuns, roundTrips } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+const decodeUppercase = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toUpperCase())))
 
 describe("CompilerOptions property floor", () => {
   roundTrips({ name: "Target", schema: Target })
@@ -35,7 +36,7 @@ it.effect.prop(
   [Arbitrary.schema(Target), Arbitrary.schema(S.Json)],
   Effect.fnUntraced(function* ([target, extension]): Effect.fn.Return<void, S.SchemaError> {
     const decoded = yield* S.decodeEffect(CompilerOptions)({
-      target: Str.toUpperCase(target),
+      target: decodeUppercase(target),
       futureOption: extension
     })
     const encoded = yield* S.encodeEffect(CompilerOptions)(decoded)

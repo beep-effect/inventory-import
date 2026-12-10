@@ -9,7 +9,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
-import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 /**
@@ -32,10 +32,7 @@ export const roundTrips = <T, E>(params: {
   readonly canonicalize?: (value: T) => T
 }): void => {
   const equivalent = S.toEquivalence(params.schema)
-  const canonicalize = O.match(O.fromUndefinedOr(params.canonicalize), {
-    onNone: () => identity<T>,
-    onSome: identity
-  })
+  const canonicalize = P.isUndefined(params.canonicalize) ? identity<T> : params.canonicalize
   it.effect.prop(
     `${params.name}: encoding decodes successfully to an equivalent value`,
     [Arbitrary.schema(params.schema)],
