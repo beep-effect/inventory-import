@@ -120,6 +120,17 @@ describe("the command a model may answer", () => {
     ).toEqual(Result.succeed([{ kind: "Filter", column: "unit", operator: "inArray", values: ["Box"] }]))
   })
 
+  /** A change that passed names a column of the catalog and, for a filter, an operator and values it allows. */
+  const expectAllowed = (passed: ViewChange): void => {
+    if (ViewChange.isAnyOf(["Clear", "Search"])(passed)) return
+    const found = A.findFirst(items, (c) => c.id === passed.column)
+    assertTrue(O.isSome(found), "expected the tested value to be present")
+    if (!ViewChange.guards.Filter(passed)) return
+    expect(found.value.operators).toContain(passed.operator)
+    if (found.value.type !== "Select") return
+    for (const value of passed.values) expect(found.value.values).toContain(value)
+  }
+
   // Whatever a model answers, a change that passes names a column of the catalog, with an operator that column
   // allows: nothing outside the catalog ever reaches the table.
   it.prop(
@@ -130,17 +141,7 @@ describe("the command a model may answer", () => {
       Result.match(outcome, {
         onFailure: (sentence) => expect(sentence.length).toBeGreaterThan(0),
         onSuccess: (changes) => {
-          for (const passed of changes) {
-            if (ViewChange.isAnyOf(["Clear", "Search"])(passed)) continue
-            const found = A.findFirst(items, (c) => c.id === passed.column)
-            assertTrue(O.isSome(found), "expected the tested value to be present")
-            if (ViewChange.guards.Filter(passed)) {
-              expect(found.value.operators).toContain(passed.operator)
-              if (found.value.type === "Select") {
-                for (const value of passed.values) expect(found.value.values).toContain(value)
-              }
-            }
-          }
+          for (const passed of changes) expectAllowed(passed)
         }
       })
     }

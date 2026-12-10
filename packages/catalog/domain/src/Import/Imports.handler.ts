@@ -1004,6 +1004,27 @@ export const importsEndpoints = Effect.gen(function* () {
     return Result.map(stored, () => ({ seq: payload.seq, rows: payload.rows.length }))
   })
 
+  /**
+   * Stages a checked upload's table, through the hosted staging operation when there is one, and answers the draft it
+   * made.
+   */
+  const stageTable = Effect.fnUntraced(function* (staging: {
+    readonly upload: Upload
+    readonly table: StagedTable
+    readonly actor: Member
+  }): Effect.fn.Return<Result.Result<ImportView, FileProblem>, Forbidden | UploadNotFound | StorageUnavailable> {
+    const { upload, table, actor } = staging
+    if (O.isSome(stageUpload)) {
+      yield* stageUpload.value.stage({ upload, table, actor })
+    } else {
+      // The standalone endpoint tests also exercise today's import store twin without a model host.
+      yield* imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf }))
+    }
+    const draft = yield* imports.find(upload.id, actor.organizationId)
+    if (O.isNone(draft)) return yield* gone()
+    return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
+  })
+
   const finishUpload = Effect.fn("imports.finishUpload")(function* ({
     params
   }: {
@@ -1046,16 +1067,7 @@ export const importsEndpoints = Effect.gen(function* () {
     }
     // The head was decoded with its bounds, and the rows past theirs were refused above in words, so the table is built
     // with its checks on.
-    const table = StagedTable.make(Struct.assign(head, { rows }))
-    if (O.isSome(stageUpload)) {
-      yield* stageUpload.value.stage({ upload, table, actor })
-    } else {
-      // The standalone endpoint tests also exercise today's import store twin without a model host.
-      yield* imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf }))
-    }
-    const draft = yield* imports.find(upload.id, actor.organizationId)
-    if (O.isNone(draft)) return yield* gone()
-    return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
+    return yield* stageTable({ upload, table: StagedTable.make(Struct.assign(head, { rows })), actor })
   })
 
   const discardUpload = Effect.fn("imports.discardUpload")(function* ({

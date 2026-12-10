@@ -130,6 +130,60 @@ const system = A.join(
 )
 
 /**
+ * The audit line a model's answer leaves. The person's words stay out of the trail: the line says what kind of thing
+ * happened and who answered.
+ */
+const recordAsked = Effect.fnUntraced(function* (asked: {
+  readonly table: string
+  readonly checked: ReturnType<typeof checkCommand>
+  readonly model: string
+}): Effect.fn.Return<void, StorageUnavailable, AssistantLog | CurrentActor | SecureRandom.SecureRandom> {
+  const { table, checked, model } = asked
+  const actor = yield* CurrentActor
+  const log = yield* AssistantLog
+  const random = yield* SecureRandom.SecureRandom
+  const n = Result.isSuccess(checked) ? checked.success.length : 0
+  const id = yield* random.uuidV4()
+  const createdAt = yield* DateTime.now
+  yield* log.record({
+    line: Activity.make({
+      id: ActivityId.make(id),
+      organizationId: actor.organizationId,
+      actorId: actor.id,
+      actorName: actor.name,
+      action: "AskedForAView",
+      detail: `${table}: ${n} ${n === 1 ? "change" : "changes"} to the view, answered by ${model}`,
+      agent: O.some(viewReader.agent),
+      createdAt
+    }),
+    fact: ActivityFact.cases.AskedForView.make({ table, count: n, model })
+  })
+})
+
+/** What a model's checked answer comes to: its changes, or a refusal when they failed the check or change nothing. */
+const outcomeOf = (answer: {
+  readonly checked: ReturnType<typeof checkCommand>
+  readonly answeredBy: AnsweredBy
+  readonly cannot: (typeof ViewCommand.Type)["cannot"]
+}): ViewOutcome => {
+  const { checked, answeredBy, cannot } = answer
+  if (Result.isFailure(checked)) {
+    return Result.fail(ViewRefusal.make({ reason: checked.failure, answeredBy, note: cannot }))
+  }
+  if (A.isReadonlyArrayEmpty(checked.success)) {
+    return Result.fail(
+      ViewRefusal.make({
+        // The model's own words for what it could not do, when it gave any.
+        reason: O.match(cannot, { onNone: () => nothingToChange, onSome: identity }),
+        answeredBy,
+        note: O.none()
+      })
+    )
+  }
+  return Result.succeed(ViewAnswer.make({ changes: checked.success, answeredBy, note: cannot }))
+}
+
+/**
  * Turns a request into changes checked against its catalog. A model answers when one can be asked and a call is left;
  * the rules answer otherwise and the answer says why. A model's answer leaves one audit line naming the model; an
  * answer from the rules is a read and leaves none. Answers are data (`ViewOutcome`), so a refusal is a sentence the
@@ -144,11 +198,8 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
   StorageUnavailable,
   Answerer | AssistantLog | CurrentActor | ModelAllowance | SecureRandom.SecureRandom
 > {
-  const actor = yield* CurrentActor
   const answerer = yield* Answerer
   const allowance = yield* ModelAllowance
-  const log = yield* AssistantLog
-  const random = yield* SecureRandom.SecureRandom
   if (!ModelAvailability.is.On(answerer.status)) {
     return answerByRules({ request, why: ModelAvailability.is.Off(answerer.status) ? turnedOff : noKey })
   }
@@ -191,38 +242,8 @@ export const answerView = Effect.fn("TableAssistant.view")(function* (
     columns: request.columns,
     searchable: request.searchable
   })
-  // The person's words stay out of the trail: the line says what kind of thing happened and who answered.
-  const n = Result.isSuccess(checked) ? checked.success.length : 0
-  const id = yield* random.uuidV4()
-  const createdAt = yield* DateTime.now
-  yield* log.record({
-    line: Activity.make({
-      id: ActivityId.make(id),
-      organizationId: actor.organizationId,
-      actorId: actor.id,
-      actorName: actor.name,
-      action: "AskedForAView",
-      detail: `${request.table}: ${n} ${n === 1 ? "change" : "changes"} to the view, answered by ${model}`,
-      agent: O.some(viewReader.agent),
-      createdAt
-    }),
-    fact: ActivityFact.cases.AskedForView.make({ table: request.table, count: n, model })
-  })
-  const { cannot } = command
-  if (Result.isFailure(checked)) {
-    return Result.fail(ViewRefusal.make({ reason: checked.failure, answeredBy, note: cannot }))
-  }
-  if (A.isReadonlyArrayEmpty(checked.success)) {
-    return Result.fail(
-      ViewRefusal.make({
-        // The model's own words for what it could not do, when it gave any.
-        reason: O.match(cannot, { onNone: () => nothingToChange, onSome: identity }),
-        answeredBy,
-        note: O.none()
-      })
-    )
-  }
-  return Result.succeed(ViewAnswer.make({ changes: checked.success, answeredBy, note: cannot }))
+  yield* recordAsked({ table: request.table, checked, model })
+  return outcomeOf({ checked, answeredBy, cannot: command.cannot })
 })
 
 /**
