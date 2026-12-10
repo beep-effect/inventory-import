@@ -8,7 +8,17 @@ import { Button } from "@inventory/ui/components/button"
 import { Input } from "@inventory/ui/components/input"
 import { Textarea } from "@inventory/ui/components/textarea"
 
-function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
+// Local addition: `variant="cell"` is an input group laid over a table cell it edits: square, over the background.
+const inputGroupVariants = cva("", {
+  variants: { variant: { default: "", cell: "rounded-none bg-background" } },
+  defaultVariants: { variant: "default" }
+})
+
+function InputGroup({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"div"> & VariantProps<typeof inputGroupVariants>) {
   return (
     <div
       data-slot="input-group"
@@ -29,6 +39,7 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
         // Error state.
         "has-[[data-slot][aria-invalid=true]]:border-destructive has-[[data-slot][aria-invalid=true]]:ring-destructive/20 dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40",
 
+        inputGroupVariants({ variant }),
         className
       )}
       {...props}
@@ -120,16 +131,22 @@ function InputGroupText({ className, ...props }: React.ComponentProps<"span">) {
   )
 }
 
-function InputGroupInput({ className, ...props }: React.ComponentProps<"input">) {
+// Local addition: `variant="figures"` is a number typed at the end of its box, in figures that line up.
+const inputGroupInputVariants = cva(
+  "flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent",
+  {
+    variants: { variant: { default: "", figures: "text-end tabular-nums" } },
+    defaultVariants: { variant: "default" }
+  }
+)
+
+function InputGroupInput({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"input"> & VariantProps<typeof inputGroupInputVariants>) {
   return (
-    <Input
-      data-slot="input-group-control"
-      className={cn(
-        "flex-1 rounded-none border-0 bg-transparent shadow-none focus-visible:ring-0 dark:bg-transparent",
-        className
-      )}
-      {...props}
-    />
+    <Input data-slot="input-group-control" className={cn(inputGroupInputVariants({ variant }), className)} {...props} />
   )
 }
 

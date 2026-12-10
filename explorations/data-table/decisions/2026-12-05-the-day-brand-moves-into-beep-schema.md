@@ -10,6 +10,8 @@ options:
   - "Stays in the table's schemas"
 recommended: "Into @beep/schema"
 answer: "Into @beep/schema"
+governs:
+  - scratchpad/experiments/data-table/kit/CatalogValueTypes.data.ts
 ---
 
 Question: the experiment carries its own branded `Day`, and

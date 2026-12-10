@@ -156,7 +156,12 @@ org (`pm`, `oip`, `gmail` or `krieg`) first and reads that org's key from 1Passw
 
 - `grokc <org>` opens Grok Build on Claude Opus 5.5 through Anthropic's Messages API, for interactive work.
 - `opencode-credits <org> run -m anthropic/claude-opus-5-5 "<prompt>"` runs OpenCode.
-- `claude-credits <org> -p "<prompt>"` runs headless Claude Code.
+- `claude-credits <org> -p "<prompt>"` ran headless Claude Code on it; on 2026-12-09 it answered "Credit balance
+  is too low", so use `grokc`.
+
+In T3 Code each credit pool, Claude plan and ChatGPT plan is an instance of its own on every machine, and the server
+moves a thread whose account is spent to the next: see [the account pool](account-pool.md) and the skill
+`account-pool`.
 
 The setup, the 1Password items and what was verified are in beep-effect's
 [agent pools runbook](https://github.com/beep-effect/beep-effect/blob/main/docs/runbooks/agent-pools.md#console-api-credits-included-with-each-subscription).

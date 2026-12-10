@@ -1,7 +1,8 @@
 /**
  * What the merge gate decides, with no GitHub and no git: a job's state from what GitHub says of it, the `main` a run
- * names in its step, the jobs a body says it mends, what a pull request's standing in the merge queue settles, and the
- * gate's answer for one pull request at one moment.
+ * names in its step, the jobs a body says it mends, what a pull request's standing in the merge queue settles, what the
+ * checks the base requires hold back, which attempt of `main`'s runs speaks for it, and the gate's answer for one pull
+ * request at one moment.
  *
  * **Details**
  *
@@ -19,8 +20,9 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import type { CiJob, JobState, MergeInput, MergeTarget, QueueStanding } from "./PrMerge.schema.ts"
-import { MainLanding, MainRun, MergeSubmission, MergeVerdict, PrRun } from "./PrMerge.schema.ts"
+import type { CiJob, JobState, MergeInput, MergeTarget, QueueStanding, RunAttempt } from "./PrMerge.schema.ts"
+import { MainLanding, MainRun, MergeSubmission, MergeVerdict, PrRun, RequiredHold } from "./PrMerge.schema.ts"
+import type { PrNumber } from "./Provenance.schema.ts"
 
 /**
  * The name of the step of `ci.yml`'s `plan` job that names the `main` a pull request's run tested, before the commit.
@@ -37,6 +39,13 @@ const CompletedJobStatus = LiteralKit(["completed"]).pipe(
 )
 
 /**
+ * Whether GitHub's `status` of a job, a run or an attempt of one says it has finished.
+ *
+ * @category predicates
+ */
+export const isCompleted = (status: string): boolean => CompletedJobStatus.is.completed(status)
+
+/**
  * A job's state from GitHub's `status` and `conclusion`: running until it is completed, then passed or red.
  *
  * **Example** (Treating a skipped job as complete)
@@ -50,7 +59,28 @@ const CompletedJobStatus = LiteralKit(["completed"]).pipe(
  * @category getters
  */
 export const jobStateOf = (job: { readonly status: string; readonly conclusion: string }): JobState =>
-  !CompletedJobStatus.is.completed(job.status) ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
+  !isCompleted(job.status) ? "Running" : A.contains(PASSING, job.conclusion) ? "Passed" : "Red"
+
+/** The buckets of `gh pr checks` that count as passed: a pass, or a skip (the change does not reach it). */
+const REQUIRED_PASSING = ["pass", "skipping"]
+
+/**
+ * A required check's state from the bucket `gh pr checks --json bucket` puts it in: running while it is pending,
+ * passed on a pass or a skip, and red on a fail, a cancel or any bucket gh adds later.
+ *
+ * **Example** (Reading the buckets gh gives)
+ *
+ * ```ts
+ * import { requiredStateOf } from "./PrMerge.rules.ts"
+ *
+ * requiredStateOf("pending") // => "Running"
+ * requiredStateOf("cancel") // => "Red"
+ * ```
+ *
+ * @category getters
+ */
+export const requiredStateOf = (bucket: string): JobState =>
+  bucket === "pending" ? "Running" : A.contains(REQUIRED_PASSING, bucket) ? "Passed" : "Red"
 
 /**
  * The `main` a run names, read from its steps' names: the step `TESTED_MAIN_STEP` followed by a full commit.
@@ -108,6 +138,38 @@ export const settledByStanding = (read: {
     ? O.some(MergeSubmission.cases.HeadMoved.make({ head: read.standing.head }))
     : O.map(read.standing.position, (position) => MergeSubmission.cases.Queued.make({ position: O.some(position) }))
 
+/** The ends of an attempt that say nothing of `main`: it was cancelled, or skipped, before its jobs could. */
+const NO_VERDICT = ["cancelled", "skipped"]
+
+/**
+ * Whether an attempt of a run of `main` settled: it finished and was not cancelled or skipped, so its jobs say how
+ * `main` stands. One still running, or one whose rerun was cancelled, did not.
+ *
+ * @category predicates
+ */
+export const settled = (attempt: RunAttempt): boolean =>
+  attempt.finished && O.exists(attempt.conclusion, (conclusion) => !A.contains(NO_VERDICT, conclusion))
+
+/**
+ * The attempts of an attempt's run before it, latest first: where the run stood before it ran again. None for a
+ * first attempt.
+ *
+ * @category getters
+ */
+export const earlierAttempts = (attempt: RunAttempt): ReadonlyArray<number> =>
+  attempt.attempt > 1 ? A.reverse(A.range(1, attempt.attempt - 1)) : A.empty()
+
+/**
+ * The attempt that speaks for `main`: of its runs, newest first, and of each run's attempts, latest first, the first
+ * that settled. A red run that is running again, or whose rerun was cancelled, still speaks through the red attempt
+ * before it, so only a run that settled green after it clears it; a first run still running speaks for nothing, and
+ * the run before it does.
+ *
+ * @category getters
+ */
+export const speakingAttempt = (attempts: ReadonlyArray<RunAttempt>): O.Option<RunAttempt> =>
+  A.findFirst(attempts, settled)
+
 /**
  * Why a pull request is not one the gate merges, before any run is read.
  *
@@ -131,28 +193,59 @@ const named = (jobs: ReadonlyArray<CiJob>) =>
 const inState = (state: JobState) => (jobs: ReadonlyArray<CiJob>) => A.filter(jobs, (job) => job.state === state)
 
 /**
- * The gate's answer for one pull request at one moment. `main` red refuses unless the pull request mends one of its red
- * jobs; then the pull request's own run: none or red refuses, running waits; then the `main` it tested: the current one
- * merges; any other (or none named) goes to the merge queue where `main` has one, which checks the head merged with
- * the current `main` before it lands, and is checked merged with the current `main` here first where it has none.
- *
- * @category getters
+ * The refusal one run of `main` gives, the run called by `words` (its push run is "main"): none when it is green, or
+ * when the pull request says it mends one of its red jobs.
  */
-export const mergeVerdict = (input: MergeInput): MergeVerdict => {
-  const { number, head, mends, mainNow } = input
-  const mainRed = MainRun.match(input.main, {
+const redOn = (input: {
+  readonly run: MainRun
+  readonly words: string
+  readonly number: number
+  readonly mends: ReadonlyArray<string>
+}): O.Option<string> =>
+  MainRun.match(input.run, {
     None: () => O.none<string>(),
     Found: (main) => {
       const red = inState("Red")(main.jobs)
-      return A.isReadonlyArrayNonEmpty(red) && !A.some(red, (job) => A.contains(mends, job.name))
+      return A.isReadonlyArrayNonEmpty(red) && !A.some(red, (job) => A.contains(input.mends, job.name))
         ? O.some(
-            `main is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
-              `Merge the pull request that mends it first; if #${number} is that one, add a line ` +
+            `${input.words} is red on ${named(red)} (run ${main.runId}, on ${short(main.head)}): a merge now lands on a red main. ` +
+              `Merge the pull request that mends it first; if #${input.number} is that one, add a line ` +
               `"Mends main: <the job's name>" to its body, then run this again.`
           )
         : O.none()
     }
   })
+
+/**
+ * Why `main` is red for a pull request: its push run, then its nightly run of everything (a red night is `main` red),
+ * each passed over when the pull request mends one of its red jobs. None when both are green or mended.
+ *
+ * @category getters
+ */
+export const mainRedFor = (input: {
+  readonly main: MainRun
+  readonly night: MainRun
+  readonly number: number
+  readonly mends: ReadonlyArray<string>
+}): O.Option<string> => {
+  const { number, mends } = input
+  return redOn({ run: input.main, words: "main", number, mends }).pipe(
+    O.orElse(() => redOn({ run: input.night, words: "main's nightly run of everything", number, mends }))
+  )
+}
+
+/**
+ * The gate's answer for one pull request at one moment. `main` red refuses unless the pull request mends one of its red
+ * jobs, and so does `main`'s nightly run of everything when it is red (a red night is `main` red); then the pull
+ * request's own run: none or red refuses, running waits; then the `main` it tested: the current one merges; any other
+ * (or none named) goes to the merge queue where `main` has one, which checks the head merged with the current `main`
+ * before it lands, and is checked merged with the current `main` here first where it has none.
+ *
+ * @category getters
+ */
+export const mergeVerdict = (input: MergeInput): MergeVerdict => {
+  const { number, head, mends, mainNow } = input
+  const mainRed = mainRedFor({ main: input.main, night: input.night, number, mends })
   if (O.isSome(mainRed)) return MergeVerdict.cases.Refuse.make({ sentence: mainRed.value })
   return PrRun.match(input.run, {
     None: () =>
@@ -201,4 +294,35 @@ export const mergeVerdict = (input: MergeInput): MergeVerdict => {
       })
     }
   })
+}
+
+/**
+ * What the checks `main` requires say of the head before the gate submits it: red refuses, running waits, and every
+ * one passed (or none reported) holds nothing back. GitHub turns an enqueue into an auto-merge request while one of them
+ * has not passed, and that request queues the pull request later without the gate, so the gate submits only once all
+ * have passed.
+ *
+ * @category getters
+ */
+export const requiredHold = (input: {
+  readonly number: PrNumber
+  readonly head: string
+  readonly checks: ReadonlyArray<CiJob>
+}): O.Option<RequiredHold> => {
+  const { number, head, checks } = input
+  const red = inState("Red")(checks)
+  if (A.isReadonlyArrayNonEmpty(red))
+    return O.some(
+      RequiredHold.cases.Red.make({
+        sentence: `#${number}'s required check ${named(red)} on ${short(head)} is red: GitHub would not queue it, and would keep the request to queue it later. Fix it or run it again, then run this again.`
+      })
+    )
+  const running = inState("Running")(checks)
+  if (A.isReadonlyArrayNonEmpty(running))
+    return O.some(
+      RequiredHold.cases.Running.make({
+        sentence: `#${number}'s required check ${named(running)} on ${short(head)} is still running: an enqueue now would leave GitHub's request to queue it later, without the gate. Pass --wait to wait for it, or run this again when it has finished.`
+      })
+    )
+  return O.none()
 }

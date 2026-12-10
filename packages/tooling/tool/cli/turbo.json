@@ -1111,6 +1111,26 @@
     },
     // Every text file git would commit can change this answer.
     "private-paths:check": { "dependsOn": ["transit"], "cache": false },
+    // No code ends the process itself or writes its exit status (`beep laws process-exits`): every code file git would
+    // commit, `.agents` included, since a first-party script there is read; the skill bundles it leaves out by name are
+    // inputs too, which costs a replay only when one of them changes. The kit's manifests name the files it leaves out.
+    "process-exits:check": {
+      "inputs": [
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+        "$TURBO_ROOT$/packages/foundation/**/vendor.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/apps/**/{dist,.wrangler,.turbo}/**",
+        "!$TURBO_ROOT$/packages/**/{dist,.turbo}/**",
+        "!$TURBO_ROOT$/.claude/worktrees/**",
+        "!$TURBO_ROOT$/{.turbo,.scratch,.wrangler,.alchemy,.taste-skill,.session}/**",
+        "src/**",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/turbo.json"
+      ],
+      "outputs": []
+    },
     // No Promise is written (`beep laws promises`) but in an entry point it names: every code file git would commit
     // is an input, as for the try law, with the law's own source, and what its typed halves read besides: its profile,
     // every tsconfig and every workspace's manifest, and, as for `deprecated:check`, what is installed: the lockfile and

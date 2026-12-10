@@ -11,7 +11,7 @@ import * as Exit from "effect/Exit"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
-import type * as Redacted from "effect/Redacted"
+import * as Redacted from "effect/Redacted"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
@@ -24,9 +24,13 @@ import type { BetterAuthShape, ResolvedAuth } from "@beep/better-auth/BetterAuth
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
+import type { D1Binding } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 
+import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
 import { accountRecovery } from "./AccountRecovery.config.ts"
@@ -34,7 +38,9 @@ import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authOptions } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
+import { withAuthReference } from "./AuthReference.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
+import { testAccountPassword } from "./TestAccounts.config.ts"
 import { directoryAdapterOptions, trialBrowserDatabase, trialDatabase } from "./TrialPostgres.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
 
@@ -92,6 +98,52 @@ const browserPaths = HashSet.fromIterable([
 ])
 
 /**
+ * The plugin routes the integration stage serves when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`):
+ * OpenAPI, teams and defined roles, admin, OAuth and MCP with the JWT key set, API keys, and the password routes HIBP
+ * guards. Sign-up and the reset by link stay closed.
+ */
+const pluginPrefixes = [
+  "/api/auth/open-api/",
+  "/api/auth/organization/",
+  "/api/auth/admin/",
+  "/api/auth/mcp/",
+  "/api/auth/oauth2/",
+  "/api/auth/.well-known/",
+  "/api/auth/api-key/"
+]
+const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])
+
+/**
+ * Organization writes the trial keeps closed under the plugin prefix: the browser driver writes an organization to
+ * PostgreSQL but reads organizations from D1, so a renamed or removed organization would not read back.
+ */
+const closedPaths = HashSet.fromIterable(["/api/auth/organization/update", "/api/auth/organization/delete"])
+
+/** The browser list always; the plugin routes too while the stage's switch is on, but the closed writes. */
+const servedPaths = (pluginRoutes: boolean) => (path: string) =>
+  HashSet.has(browserPaths, path) ||
+  (pluginRoutes &&
+    !HashSet.has(closedPaths, path) &&
+    (HashSet.has(pluginPaths, path) || A.some(pluginPrefixes, (prefix) => Str.startsWith(prefix)(path))))
+
+/** The SCIM directory routes, which the directory driver answers. */
+const isDirectoryPath = Str.startsWith("/api/auth/scim/v2/")
+
+/** The single sign-on routes. */
+const isSsoPath = (path: string) => path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
+
+/** Every path the trial answers: SCIM, single sign-on, and the served list. */
+const isServed = (pluginRoutes: boolean) => (path: string) =>
+  isDirectoryPath(path) || isSsoPath(path) || servedPaths(pluginRoutes)(path)
+
+/** A request that changed the directory: an accepted write, not a read. */
+const isDirectoryWrite = (input: { readonly request: Request; readonly response: Response }) =>
+  input.response.ok && input.request.method !== "GET" && input.request.method !== "HEAD"
+
+const notServed = () => new Response(null, { status: 404 })
+const retryShortly = () => new Response(null, { status: 503, headers: { "retry-after": "1" } })
+
+/**
  * Runs the installed SCIM plugin against the session view and applies acknowledged directory writes through
  * D1 Access. A failed handoff returns a retryable error while both Workers withhold the pending grant.
  *
@@ -104,6 +156,8 @@ export const trialSignIn = (input: {
   readonly delivery: O.Option<SignInCodeDeliveryShape>
   readonly challenge: O.Option<AuthPluginDeclaration>
   readonly production: boolean
+  /** The integration stage's own switch: serve the plugin routes and check passwords against HIBP. */
+  readonly pluginRoutes: boolean
 }) =>
   Layer.effect(
     BetterAuth,
@@ -116,42 +170,75 @@ export const trialSignIn = (input: {
         Layer.provideMerge(D1.layer({ db: input.d1 }))
       )
       const services = yield* Layer.build(authority)
-      const make = ({ pool, directory }: { readonly pool: Pool; readonly directory: boolean }) =>
-        BetterAuth.layer(keys, (resolved: ResolvedAuth) => {
+      // As on D1: a stage with its own test-account password refuses the repository's, which the seeded accounts'
+      // hashes hold. Staging keeps that rule when its accounts move to PostgreSQL; a stage without one (the
+      // integration stage) verifies what was typed, as before.
+      const verifiedPassword = O.some((typed: string) =>
+        passwordToVerify({
+          stage: O.map(settings.testAccountPassword, Redacted.value),
+          repository: testAccountPassword,
+          typed
+        })
+      )
+      /** The browser driver: the D1 session view, outbound codes and the browser's plugins. */
+      const browserParts = (pool: Pool) => ({
+        database: trialBrowserDatabase({ pool, binding: input.d1 }),
+        outbound: input.delivery,
+        plugins: {
+          recovery: accountRecovery({ pool, operators }),
+          passkeySite: O.filter(settings.publicUrl, (site: URL) => site.protocol === "https:"),
+          challenge: input.challenge,
+          usernames,
+          signInCodes: input.delivery,
+          directory: O.none()
+        },
+        reference: input.pluginRoutes
+      })
+      /** The directory driver: the Postgres directory tables and the SCIM plugin alone. */
+      const directoryParts = (pool: Pool) => ({
+        database: drizzleAdapter(trialDatabase(pool), directoryAdapterOptions),
+        outbound: O.none(),
+        plugins: {
+          passkeySite: O.none(),
+          challenge: O.none(),
+          usernames: O.none(),
+          signInCodes: O.none(),
+          directory: input.credential.pipe(directoryPlugins, O.some)
+        },
+        reference: false
+      })
+      const make = ({ pool, directory }: { readonly pool: Pool; readonly directory: boolean }) => {
+        const parts = directory ? directoryParts(pool) : browserParts(pool)
+        return BetterAuth.layer(keys, (resolved: ResolvedAuth) => {
           const rules = authOptions({
-            database: directory
-              ? drizzleAdapter(trialDatabase(pool), directoryAdapterOptions)
-              : trialBrowserDatabase({ pool, binding: input.d1 }),
+            database: parts.database,
             secret: resolved.secret,
             baseURL: resolved.baseURL,
             secureCookies: resolved.secureCookies,
             rateLimit: true,
-            pwnedPasswordCheck: false,
+            pwnedPasswordCheck: input.pluginRoutes,
             mayCreateAccount: O.some(() => false),
-            passwordToVerify: O.none(),
+            passwordToVerify: verifiedPassword,
             backgroundTasks: O.none(),
-            outbound: directory ? O.none() : input.delivery,
+            outbound: parts.outbound,
             logContext,
             providers
           })
-          return composeAuth({
+          const composed = composeAuth({
             rules,
             store: AuthStore.Enum.Postgres,
             declared: authPlugins({
-              ...(directory ? {} : { recovery: accountRecovery({ pool, operators }) }),
+              ...parts.plugins,
               operators,
-              passkeySite: O.filter(settings.publicUrl, (site: URL) => !directory && site.protocol === "https:"),
-              challenge: directory ? O.none() : input.challenge,
-              usernames: directory ? O.none() : usernames,
-              signInCodes: directory ? O.none() : input.delivery,
-              directory: directory ? input.credential.pipe(directoryPlugins, O.some) : O.none(),
               issuer: resolved.issuer,
               oneTap,
               billing,
               dub
             })
           })
+          return parts.reference ? withAuthReference(composed) : composed
         })
+      }
       const authFor = (target: Parameters<typeof make>[0]) =>
         Layer.build(make(target)).pipe(
           Effect.mapBoth({
@@ -170,18 +257,15 @@ export const trialSignIn = (input: {
         const browser = yield* authFor({ pool, directory: false })
         return yield* browser.session(headers)
       }, Effect.scoped)
-      const handle: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (
-        request: Request
-      ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
-        const path = new URL(request.url).pathname
-        const directory = Str.startsWith("/api/auth/scim/v2/")(path)
-        const sso = path === "/api/auth/sign-in/sso" || Str.startsWith("/api/auth/sso/")(path)
-        if (!directory && !sso && !HashSet.has(browserPaths, path)) return new Response(null, { status: 404 })
-        const pool = yield* input.connection
-        const auth = yield* authFor({ pool, directory })
-        const response = yield* auth.handle(request)
-        if (!directory || !response.ok || request.method === "GET" || request.method === "HEAD") return response
-        const applied = yield* Effect.gen(function* () {
+      /** Apply the directory's pending writes through D1 Access; `true` when every one was applied. */
+      const directoryApplied = Effect.fn("Trial.directoryApplied")(
+        function* (
+          pool: Pool
+        ): Effect.fn.Return<
+          boolean,
+          never,
+          D1Binding | MemberDirectory | PeopleStore | SecureRandom.SecureRandom | Scope.Scope
+        > {
           const pending = yield* Effect.promise(() =>
             pool.query<{ readonly id: string }>(
               `SELECT id FROM "directoryLink" WHERE "connectionId"=$1 AND "organizationId"=$2
@@ -192,15 +276,34 @@ export const trialSignIn = (input: {
           const receipts = yield* Effect.forEach(
             pending.rows,
             ({ id }) => Effect.exit(applyDirectoryIntent({ pool, bindingId: id })),
-            {
-              concurrency: 1
-            }
+            { concurrency: 1 }
           )
           return A.every(receipts, Exit.isSuccess)
-        }).pipe(Effect.provideContext(services), Effect.exit)
-        return Exit.isSuccess(applied) && applied.value
-          ? response
-          : new Response(null, { status: 503, headers: { "retry-after": "1" } })
+        },
+        Effect.provideContext(services),
+        Effect.exit,
+        Effect.map((exit) => Exit.isSuccess(exit) && exit.value)
+      )
+      /** A directory write is answered only once D1 Access holds it; anything else is answered as it is. */
+      const settled = (input: {
+        readonly pool: Pool
+        readonly directory: boolean
+        readonly request: Request
+        readonly response: Response
+      }) =>
+        input.directory && isDirectoryWrite(input)
+          ? Effect.map(directoryApplied(input.pool), (applied) => (applied ? input.response : retryShortly()))
+          : Effect.succeed(input.response)
+      const handle: BetterAuthShape["handle"] = Effect.fn("Trial.handle")(function* (
+        request: Request
+      ): Effect.fn.Return<Response, BetterAuthError, Scope.Scope> {
+        const path = new URL(request.url).pathname
+        if (!isServed(input.pluginRoutes)(path)) return notServed()
+        const directory = isDirectoryPath(path)
+        const pool = yield* input.connection
+        const auth = yield* authFor({ pool, directory })
+        const response = yield* auth.handle(request)
+        return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
       const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
       // The request opens the selected driver. Until then there is no registered route to report.

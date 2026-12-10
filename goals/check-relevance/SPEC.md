@@ -104,3 +104,10 @@ Answered by Benjamin by dialog on 2026-12-09, in
 10. [The SPEC matches](../../explorations/check-selection/decisions/2026-12-09-the-check-relevance-spec-matches.md).
 11. [A job's minutes are shared equally among the tasks running](../../explorations/check-selection/decisions/2026-12-09-a-jobs-minutes-are-shared-equally-among-the-tasks-running.md).
 12. [The planning job is billed and never irrelevant](../../explorations/check-selection/decisions/2026-12-09-the-planning-job-is-billed-and-never-irrelevant.md).
+13. [A local run's time is its task time only](../../explorations/check-selection/decisions/2026-12-09-a-local-runs-time-is-its-task-time-only.md).
+14. [A whole-tree local run keeps the branch's paths and is judged](../../explorations/check-selection/decisions/2026-12-09-a-whole-tree-local-run-keeps-the-branchs-paths-and-is-judged.md).
+15. [ci relevance reads the local half alone with --local](../../explorations/check-selection/decisions/2026-12-09-ci-relevance-reads-the-local-half-alone-with-local.md).
+16. [A stopped run notes its turbo run with counts unknown](../../explorations/check-selection/decisions/2026-12-09-a-stopped-run-notes-its-turbo-run-with-counts-unknown.md).
+17. [The preview and the two Fallow jobs move into ci.yml](../../explorations/check-selection/decisions/2026-12-09-the-preview-and-the-fallow-jobs-move-into-ci.md).
+18. [A documents-only change skips the similar code review with no runner](../../explorations/check-selection/decisions/2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner.md).
+19. [A newer push may cancel a preview deploy in flight](../../explorations/check-selection/decisions/2026-12-09-a-newer-push-may-cancel-a-preview-deploy-in-flight.md).

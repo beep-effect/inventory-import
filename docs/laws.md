@@ -416,6 +416,21 @@ copied tests included, with no override.
   that names a workspace the repository does not have, a profile rule that does not exist or names one, and an id two
   partitions share. A package added to the repository lands in the partition that takes every package the others
   leave. Its tests are `packages/tooling/tool/cli/test/CiPlan.test.ts`.
+- **Every program reaches its exit status through Effect** (`process-exits:check`, `bun run beep laws process-exits
+  [file…]`; explorations/ideal-architecture/decisions/2026-12-05-process-exits-scope.md and
+  2026-12-05-process-exits-teardown.md): no `process.exit` and no write to `process.exitCode`, in every first-party code
+  file git would commit, tests, fixtures and helpers included. The process is read through its bindings, scope by
+  scope: the global and `globalThis.process`, an import of `node:process` under any name, its `exit` imported or
+  destructured under any name, `require` and a late `import()`; a local object or parameter named `process` shadows
+  it. A read of the status, a child's own `exitCode`, `process.kill` and every string pass. An expected failure carries
+  its status on the typed failure (`[Runtime.errorExitCode]`, and `[Runtime.errorReported] = false` to say nothing)
+  and `runMain`'s default teardown applies it; a custom teardown is for a status that needs the whole `Exit`
+  ([no throw](standards/no-throw.md)). It leaves out the skill bundles an upstream owner holds under
+  `.agents/skills/`, named one by one (`upstreamSkillCode`), so a first-party script beside them is read, and the
+  kit's hashed files. No ledger. Its one exception is the guard runner's teardown
+  (`packages/tooling/tool/cli/src/commands/Guard/bin.main.ts`, one place;
+  explorations/ideal-architecture/decisions/2026-12-09-process-exits-guard-runner.md): its supervisor handles stop
+  signals itself, which `runMain`'s own handlers would pre-empt. Adding another is Benjamin's.
 - **Every runnable thing is a command, and the root keeps its closed list of names** (Benjamin, 2026-11-29 and 2026-12-03,
   explorations/ideal-architecture/decisions/2026-12-03-the-roots-script-list-is-closed-by-a-law.md;
   `scripts:check`, `bun run beep laws scripts`; `docs/standards/commands-only.md`): no script file, no interpreter line
@@ -485,7 +500,7 @@ copied tests included, with no override.
   files that scan a file's bytes. Given files (`bun run beep laws empty-checks <file>…`), each reads only those, and
   in a Claude Code session all three read each file as it is edited and name the new line
   and what to write (`bun run beep hook edit`, through `hook idioms`, beside `hook defaults`).
-  `bun run beep laws schema-operations` checks schema-owned operations across maintained source and tests. The idioms edit hook gives ownership guidance on the edited file. See [SF-8](standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema).
+  `bun run beep laws schema-operations` checks schema-owned operations across maintained source and tests. It also reports a native form snapshot read with `.get` or `.getAll`, including reads through immutable local aliases. The [forms standard](standards/forms.md) gives the replacement. The idioms edit hook gives ownership guidance on the edited file. See [SF-8](standards/schema-first.md#sf-8-call-pure-data-operations-on-the-owning-schema).
   The idioms edit hook also advises when code performs arithmetic or comparisons on projected epoch or duration values (ID-4 in [the idioms standard](standards/idioms.md)).
   These idiom rules refuse. The idiom hints (`bun run beep hook schema-idiom`) and the idiom indexes (`bun run beep
   schema-idioms`, `bun run beep effect-idioms`) are not laws: they advise, and only `index --check`, which compares a

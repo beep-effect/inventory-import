@@ -5,7 +5,7 @@
  */
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as P from "effect/Predicate"
+import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
-import { handoffOpen, redeemHandoff, startHandoff } from "./BrowserHandoff.atoms.ts"
+import { handoffOpen, readHandoff, redeemHandoff, startHandoff } from "./BrowserHandoff.atoms.ts"
 
 /**
  * The account menu's handoff dialog, which clears the displayed code on close.
@@ -26,6 +26,11 @@ import { handoffOpen, redeemHandoff, startHandoff } from "./BrowserHandoff.atoms
 export function BrowserHandoffDialog() {
   const [open, setOpen] = useAtom(handoffOpen)
   const [issued, start] = useAtom(startHandoff)
+  const create = (pending: { readonly waiting: boolean }) => (
+    <Button type="button" disabled={pending.waiting} onClick={() => start(undefined)}>
+      Create handoff code
+    </Button>
+  )
   return (
     <Dialog
       open={open}
@@ -42,23 +47,23 @@ export function BrowserHandoffDialog() {
             sign in as you until it expires. Signing out here leaves the other browser signed in.
           </DialogDescription>
         </DialogHeader>
-        {AsyncResult.isSuccess(issued) ? (
-          <Field>
-            <FieldLabel htmlFor="issued-handoff">Your handoff code</FieldLabel>
-            <Input
-              id="issued-handoff"
-              readOnly
-              value={Redacted.value(issued.value)}
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <p className="text-sm text-muted-foreground">Use it once within three minutes.</p>
-          </Field>
-        ) : (
-          <Button type="button" disabled={issued.waiting} onClick={() => start(undefined)}>
-            Create handoff code
-          </Button>
-        )}
+        {AsyncResult.match(issued, {
+          onInitial: create,
+          onFailure: create,
+          onSuccess: (success) => (
+            <Field>
+              <FieldLabel htmlFor="issued-handoff">Your handoff code</FieldLabel>
+              <Input
+                id="issued-handoff"
+                readOnly
+                value={Redacted.value(success.value)}
+                autoComplete="off"
+                spellCheck={false}
+              />
+              <p className="text-sm text-muted-foreground">Use it once within three minutes.</p>
+            </Field>
+          )
+        })}
         {AsyncResult.isFailure(issued) ? <p role="alert">Could not create a handoff code. Try again.</p> : null}
       </DialogContent>
     </Dialog>
@@ -86,10 +91,10 @@ export function BrowserHandoffSignIn() {
           onSubmit={(event) => {
             event.preventDefault()
             const form = event.currentTarget
-            const code = new FormData(form).get("handoff")
-            if (P.isString(code)) {
+            const code = readHandoff(form)
+            if (O.isSome(code)) {
               form.reset()
-              submit(Redacted.make(code))
+              submit(code.value.token)
             }
           }}
         >
@@ -97,7 +102,7 @@ export function BrowserHandoffSignIn() {
             <FieldLabel htmlFor="received-handoff">Code from your signed-in browser</FieldLabel>
             <Input
               id="received-handoff"
-              name="handoff"
+              name="token"
               type="password"
               autoComplete="off"
               autoCapitalize="none"

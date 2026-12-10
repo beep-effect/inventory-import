@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as BigDecimal from "effect/BigDecimal"
+import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -13,41 +14,53 @@ import * as Str from "effect/String"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+import { StringType } from "@beep/table-schema/DataType"
+import { ObjectTypeApiName, PropertyApiName } from "@beep/table-schema/Identifier"
+import { ObjectType } from "@beep/table-schema/ObjectType"
+import { filterInputsFor } from "@beep/table-schema/Offers"
+import { ArrayType, PropertyDefinition } from "@beep/table-schema/Property"
+import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
+import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
+import { UntypedReason } from "@beep/table-schema/UntypedField.schema"
+import type { NumberFormat as NumberFormatType } from "@beep/table-schema/ValueFormat"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
+import { SiblingMissing, SiblingNotText } from "@beep/table-schema/ValueFormatPolicy"
+
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
+import { cellValue } from "@inventory/data-table/CellValue.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import type { CellProps, Entry } from "@inventory/data-table/Kit.rules"
+import { Drawn, Kit } from "@inventory/data-table/Kit.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import { ColumnProblem } from "@inventory/data-table/Resolve.rules"
+import { Table, TableProblem } from "@inventory/data-table/Table.rules"
+import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
+import { ValueTypeProblem } from "@inventory/data-table/values/ValueTypeProblem.value"
 
-import { StringType } from "../../core/DataType/index.ts"
-import { ObjectTypeApiName, PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { ObjectType } from "../../core/ObjectType/ObjectType.model.ts"
-import { scalarPropertyType } from "../../core/Property/Property.behavior.ts"
-import { ArrayType, PropertyDefinition } from "../../core/Property/Property.model.ts"
-import type { NumberFormat as NumberFormatType } from "../../core/ValueFormat/index.ts"
+import { refusals } from "../../../../../packages/foundation/ui-system/data-table/test/Checks.fixture.ts"
+import type { Sku } from "../../../../../packages/foundation/ui-system/data-table/test/Table.fixture.ts"
 import {
-  NumberFormat,
-  PropertyOrConstant,
-  SiblingMissing,
-  SiblingNotText,
-  ValueFormat
-} from "../../core/ValueFormat/index.ts"
+  CentsType,
+  ItemRow,
+  Money,
+  Retired,
+  SkuType,
+  Text,
+  catalogKit,
+  testFloor
+} from "../../../../../packages/foundation/ui-system/data-table/test/Table.fixture.ts"
+import { TablePreview } from "../../../../../packages/foundation/ui-system/data-table/test/TablePreview.fixture.ts"
 import { $I } from "../../internal/identity.ts"
 import { receivedDayType, unitCostType } from "../../kit/CatalogValueTypes.data.ts"
-import { cellValue } from "../../table/CellValue.ts"
-import type { CellProps, Entry } from "../../table/Kit.ts"
-import { Drawn, Kit } from "../../table/Kit.ts"
-import { Metadata } from "../../table/Metadata.ts"
-import { filterInputsFor } from "../../table/Offers.ts"
-import type { ResolvedColumn } from "../../table/Resolve.ts"
-import { ColumnProblem } from "../../table/Resolve.ts"
-import { Table, TableProblem } from "../../table/Table.ts"
-import type { UntypedField } from "../../table/UntypedField.schema.ts"
-import { UntypedReason } from "../../table/UntypedField.schema.ts"
-import { ValueType, ValueTypeProblem, ValueTypes } from "../../table/ValueType.ts"
-import { refusals } from "./Checks.fixture.ts"
-import type { Sku } from "./Table.fixture.ts"
-import { CentsType, ItemRow, Money, Retired, SkuType, Text, catalogKit, testFloor } from "./Table.fixture.ts"
-import { TablePreview } from "./TablePreview.fixture.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
+
 const textOf = (element: React.ReactElement): string =>
   Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
 
@@ -127,16 +140,16 @@ describe("resolution, most specific first", () => {
     const name = columnOf(items.columns, "name")
     expect(name.from).toEqual({ cell: "DataType", offers: "DataType" })
     expect(name.label).toBe("Name")
-    expect(cellOf(name.draw(row))).toEqual(O.some(Text))
-    expect(received(name.draw(row))).toEqual(O.some("Hex bolt"))
+    expect(cellOf(name.draw(row, reading))).toEqual(O.some(Text))
+    expect(received(name.draw(row, reading))).toEqual(O.some("Hex bolt"))
     expect([name.filters, name.metrics, name.groupings]).toEqual([["Facet", "Blank"], ["ExactDistinct"], ["Exact"]])
   })
 
   it("draws a value-type column with its own cell, which receives Cents", () => {
     const unitCost = columnOf(items.columns, "unitCost")
     expect(unitCost.from).toEqual({ cell: "ValueType", offers: "ValueType" })
-    expect(cellOf(unitCost.draw(row))).toEqual(O.some(Money))
-    expect(received(unitCost.draw(row))).toEqual(O.some(1299))
+    expect(cellOf(unitCost.draw(row, reading))).toEqual(O.some(Money))
+    expect(received(unitCost.draw(row, reading))).toEqual(O.some(1299))
     expect([unitCost.filters, unitCost.metrics, unitCost.groupings]).toEqual([["Range"], ["Sum", "Avg"], []])
   })
 
@@ -144,9 +157,9 @@ describe("resolution, most specific first", () => {
     const quantity = columnOf(items.columns, "quantityOnHand")
     expect(quantity.from).toEqual({ cell: "Property", offers: "Property" })
     expect(quantity.label).toBe("On hand")
-    expect(cellOf(quantity.draw(row))).toEqual(O.some(onHand))
-    expect(received(quantity.draw(row))).toEqual(O.some(12))
-    expect(receivedRow(quantity.draw(row))).toEqual(O.some(row))
+    expect(cellOf(quantity.draw(row, reading))).toEqual(O.some(onHand))
+    expect(received(quantity.draw(row, reading))).toEqual(O.some(12))
+    expect(receivedRow(quantity.draw(row, reading))).toEqual(O.some(row))
     expect(quantity.metrics).toEqual(["Sum", "Min", "Max"])
   })
 
@@ -157,8 +170,8 @@ describe("resolution, most specific first", () => {
   })
 
   it("draws an absent optional key and an absent Option as Blank", () => {
-    expect(columnOf(items.columns, "reorderPoint").draw(row)).toEqual(Drawn.Blank())
-    expect(columnOf(items.columns, "firstReceivedOn").draw(row)).toEqual(Drawn.Blank())
+    expect(columnOf(items.columns, "reorderPoint").draw(row, reading)).toEqual(Drawn.Blank())
+    expect(columnOf(items.columns, "firstReceivedOn").draw(row, reading)).toEqual(Drawn.Blank())
     expect(columnOf(items.columns, "firstReceivedOn").label).toBe("First received on")
   })
 
@@ -166,7 +179,7 @@ describe("resolution, most specific first", () => {
     const sku = columnOf(items.columns, "sku")
     expect(sku.property.definition.valueTypeApiName).toEqual(SkuType.identity)
     expect(sku.from).toEqual({ cell: "DataType", offers: "DataType" })
-    expect(cellOf(sku.draw(row))).toEqual(O.some(Text))
+    expect(cellOf(sku.draw(row, reading))).toEqual(O.some(Text))
   })
 
   it("offers each data type the inputs whose every leaf its policy row allows", () => {
@@ -209,18 +222,20 @@ describe("a run-time table", () => {
   })
 
   it("shows a raw value its guard admits, and a Mismatch for one it refuses", () => {
-    expect(received(columnOf(preview.columns, "sku").draw(raw))).toEqual(O.some("ABC-1234"))
-    expect(columnOf(preview.columns, "quantity").draw(raw)).toEqual(Drawn.Mismatch({ expected: "Integer" }))
+    expect(received(columnOf(preview.columns, "sku").draw(raw, reading))).toEqual(O.some("ABC-1234"))
+    expect(columnOf(preview.columns, "quantity").draw(raw, reading)).toEqual(Drawn.Mismatch({ expected: "Integer" }))
   })
 
   it("refuses a raw value the value type's schema refuses, named by the value type", () => {
-    expect(columnOf(preview.columns, "sku").draw({ sku: "abc" })).toEqual(Drawn.Mismatch({ expected: skuIdentity }))
+    expect(columnOf(preview.columns, "sku").draw({ sku: "abc" }, reading)).toEqual(
+      Drawn.Mismatch({ expected: skuIdentity })
+    )
   })
 
   it("draws an absent required value as Missing, and an absent optional one as Blank", () => {
-    expect(columnOf(preview.columns, "sku").draw({})).toEqual(Drawn.Missing())
-    expect(columnOf(preview.columns, "sku").draw({ sku: null })).toEqual(Drawn.Missing())
-    expect(columnOf(preview.columns, "quantity").draw({ sku: "ABC-1234" })).toEqual(Drawn.Blank())
+    expect(columnOf(preview.columns, "sku").draw({}, reading)).toEqual(Drawn.Missing())
+    expect(columnOf(preview.columns, "sku").draw({ sku: null }, reading)).toEqual(Drawn.Missing())
+    expect(columnOf(preview.columns, "quantity").draw({ sku: "ABC-1234" }, reading)).toEqual(Drawn.Blank())
   })
 
   it("draws a present empty text or empty list as Blank, an override's column too, so a card leaves the line off", () => {
@@ -243,16 +258,18 @@ describe("a run-time table", () => {
     })
     const table = TablePreview.fromMetadata(listed, catalogKit).column("tags", { cell: () => "listed" })
     const empty = { sku: "ABC-1234", note: "", tags: [] }
-    expect(columnOf(table.columns, "note").draw(empty)).toEqual(Drawn.Blank())
-    expect(columnOf(table.columns, "tags").draw(empty)).toEqual(Drawn.Blank())
-    expect(Drawn.$is("Shown")(columnOf(table.columns, "tags").draw({ sku: "ABC-1234", tags: ["red"] }))).toBe(true)
+    expect(columnOf(table.columns, "note").draw(empty, reading)).toEqual(Drawn.Blank())
+    expect(columnOf(table.columns, "tags").draw(empty, reading)).toEqual(Drawn.Blank())
+    expect(Drawn.$is("Shown")(columnOf(table.columns, "tags").draw({ sku: "ABC-1234", tags: ["red"] }, reading))).toBe(
+      true
+    )
   })
 
   it("holds an override's value to the column's data type before its cell receives it", () => {
     const counted = TablePreview.fromMetadata(previewType, catalogKit).column("quantity", { cell: () => "counted" })
-    expect(columnOf(counted.columns, "quantity").draw(raw)).toEqual(Drawn.Mismatch({ expected: "Integer" }))
+    expect(columnOf(counted.columns, "quantity").draw(raw, reading)).toEqual(Drawn.Mismatch({ expected: "Integer" }))
     assertDefined(
-      cellOf(columnOf(counted.columns, "quantity").draw({ sku: "ABC-1234", quantity: 12 })).pipe(O.getOrThrow)
+      cellOf(columnOf(counted.columns, "quantity").draw({ sku: "ABC-1234", quantity: 12 }, reading)).pipe(O.getOrThrow)
     )
   })
 
@@ -355,18 +372,20 @@ describe("what only the run time refuses", () => {
     const box = columnOf(table.columns, "box")
 
     it("draws a list of its elements, and a group of its fields", () => {
-      expect(Drawn.$is("Shown")(tags.draw({ tags: [1, 2] }))).toBe(true)
-      expect(Drawn.$is("Shown")(box.draw({ box: { length: 2 } }))).toBe(true)
+      expect(Drawn.$is("Shown")(tags.draw({ tags: [1, 2] }, reading))).toBe(true)
+      expect(Drawn.$is("Shown")(box.draw({ box: { length: 2 } }, reading))).toBe(true)
     })
 
     it("draws a list holding a wrong element as a Mismatch, never as a count", () => {
-      expect(tags.draw({ tags: [null, 1] })).toEqual(Drawn.Mismatch({ expected: "Array" }))
-      expect(tags.draw({ tags: ["x", { a: 1 }] })).toEqual(Drawn.Mismatch({ expected: "Array" }))
+      expect(tags.draw({ tags: [null, 1] }, reading)).toEqual(Drawn.Mismatch({ expected: "Array" }))
+      expect(tags.draw({ tags: ["x", { a: 1 }] }, reading)).toEqual(Drawn.Mismatch({ expected: "Array" }))
     })
 
     it("draws a group holding a wrong field, or missing a required one, as a Mismatch", () => {
-      expect(box.draw({ box: { length: "not a number", width: null } })).toEqual(Drawn.Mismatch({ expected: "Struct" }))
-      expect(box.draw({ box: { width: 2 } })).toEqual(Drawn.Mismatch({ expected: "Struct" }))
+      expect(box.draw({ box: { length: "not a number", width: null } }, reading)).toEqual(
+        Drawn.Mismatch({ expected: "Struct" })
+      )
+      expect(box.draw({ box: { width: 2 } }, reading)).toEqual(Drawn.Mismatch({ expected: "Struct" }))
     })
   })
 
@@ -481,7 +500,7 @@ describe("F18: a value inside a list or a group of fields", () => {
   )
 
   it("keeps a nested value type's identity in the metadata: a vendor's unit cost is still a unit cost", () => {
-    const vendors = metadata.property("vendors").definition.dataType
+    const vendors = metadata.properties.vendors.definition.dataType
     const element = vendors.type === "Array" ? O.some(vendors.elementType) : O.none()
     const unitCost = O.flatMap(element, (type) =>
       type.type === "Struct" ? A.findFirst(type.fields, (field) => field.apiName === "unitCost") : O.none()
@@ -534,12 +553,12 @@ describe("a lazy draw", () => {
     )
     const table = TablePreview.of(metadata, kit).columns("plain", "counted")
     const sample = { key: "a", plain: 1, counted: 2 }
-    columnOf(table.columns, "plain").draw(sample)
+    columnOf(table.columns, "plain").draw(sample, reading)
     expect(guarded).toBe(0)
     const overridden = table.column("counted", { cell: ({ value }) => value })
-    columnOf(overridden.columns, "counted").draw(sample)
+    columnOf(overridden.columns, "counted").draw(sample, reading)
     expect(guarded).toBe(0)
-    const drawn = columnOf(table.columns, "counted").draw(sample)
+    const drawn = columnOf(table.columns, "counted").draw(sample, reading)
     expect([guarded, O.isSome(cellOf(drawn))]).toEqual([1, true])
     // The cell is an element's type, never called by the draw: a cell may use hooks.
     expect(celled).toBe(0)
@@ -568,12 +587,12 @@ describe("a column's own format", () => {
   it("draws the value through it, the unit read from the row's sibling, with no cell and no problem", () => {
     const table = quantities.column("quantityOnHand", { format: unitFrom("uom") })
     const quantity = columnOf(table.columns, "quantityOnHand")
-    expect([text(quantity.draw(row)), quantity.from.cell, table.problems]).toEqual(["12 EA", "Property", []])
+    expect([text(quantity.draw(row, reading)), quantity.from.cell, table.problems]).toEqual(["12 EA", "Property", []])
   })
 
   it("says absence as the column says it, whatever the format", () => {
     const table = quantities.column("reorderPoint", { format: unitFrom("uom") })
-    expect(columnOf(table.columns, "reorderPoint").draw(row)).toEqual(Drawn.Blank())
+    expect(columnOf(table.columns, "reorderPoint").draw(row, reading)).toEqual(Drawn.Blank())
   })
 
   it("refuses a sibling that is missing or not text, naming both fields", () => {
@@ -613,14 +632,14 @@ describe("a column's own format", () => {
   it("draws a chosen format over the column's own drawing, and says a value the format cannot print with why", () => {
     const quantity = columnOf(quantities.column("quantityOnHand", { cell: onHand }).columns, "quantityOnHand")
     const ratio = asNumber(NumberFormat.cases.Ratio.make({ ratioType: "Percentage" }))
-    expect(text(quantity.drawAs(row, ratio))).toBe("1,200%")
+    expect(text(quantity.drawAs(row, ratio, reading))).toBe("1,200%")
     const bogus = asNumber(
       NumberFormat.cases.Currency.make({
         style: "Standard",
         currencyCode: PropertyOrConstant.cases.Constant.make({ value: "US$" })
       })
     )
-    expect(quantity.drawAs(row, bogus)).toEqual(Drawn.Refused({ reason: "NotACurrencyCode", text: "US$" }))
-    expect(text(quantity.draw(row))).toBe("12 pcs")
+    expect(quantity.drawAs(row, bogus, reading)).toEqual(Drawn.Refused({ reason: "NotACurrencyCode", text: "US$" }))
+    expect(text(quantity.draw(row, reading))).toBe("12 pcs")
   })
 })

@@ -6,13 +6,15 @@
 
 `packages/infra` uses `alchemy`, `@alchemy.run/cloudflare`, `@alchemy.run/github` and `@alchemy.run/1password`. The model of the review in
 `packages/catalog/domain`, and the test in `packages/catalog/web` that holds it against the review region, use
-`@alchemy.run/domain`, which is the reason for the pin. All of them come from the same commit because one
-`node_modules` holds one `alchemy`.
+`@alchemy.run/domain`, which is the reason for the pin. `@alchemy.run/ontology` (classes and properties over a Domain
+model) exists only on the library's open pull request #3873, so the pin is that pull request's head until it merges
+([the decision](../../explorations/ideal-architecture/decisions/2026-12-09-the-alchemy-pin-moves-to-pull-request-3873.md)).
+All of them come from the same commit because one `node_modules` holds one `alchemy`.
 
 ## What is here
 
 <!-- pin:start (written by `beep vendor alchemy repin` from sources.json; do not edit by hand) -->
-The commit is `bd9d55b` of the library's `main`, pinned on 2026-12-08: 22 packages, 42.4 MB as files.
+The commit is `62821d8` of the library's pull request [#3873](https://github.com/alchemy-run/alchemy/pull/3873), pinned on 2026-12-09: 23 packages, 42.6 MB as files.
 
 | Package | Version | Licence | Size | Sibling addresses replaced |
 | --- | --- | --- | ---: | ---: |
@@ -23,10 +25,11 @@ The commit is `bd9d55b` of the library's `main`, pinned on 2026-12-08: 22 packag
 | `@alchemy.run/cloudflare-runtime` | 2.0.0-beta.88 | Apache-2.0 | 1.7 MB | 2 |
 | `@alchemy.run/docker` | 2.0.0-beta.88 | Apache-2.0 | 310.0 kB | 1 |
 | `@alchemy.run/domain` | 2.0.0-beta.88 | Apache-2.0 | 2.2 MB | 8 |
-| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 216.8 kB | 3 |
+| `@alchemy.run/github` | 2.0.0-beta.88 | Apache-2.0 | 216.9 kB | 3 |
 | `@alchemy.run/neon` | 2.0.0-beta.88 | Apache-2.0 | 344.0 kB | 6 |
 | `@alchemy.run/node-utils` | 2.0.0-beta.88 | Apache-2.0 | 83.1 kB | 0 |
-| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 135.6 kB | 1 |
+| `@alchemy.run/ontology` | 2.0.0-beta.88 | Apache-2.0 | 210.6 kB | 5 |
+| `@alchemy.run/sql` | 2.0.0-beta.88 | Apache-2.0 | 135.1 kB | 1 |
 | `@distilled.cloud/acme` | 1.0.0-rc.23 | Apache-2.0 | 54.7 kB | 1 |
 | `@distilled.cloud/aws` | 1.0.0-rc.23 | Apache-2.0 | 20.8 MB | 2 |
 | `@distilled.cloud/aws4signer` | 1.0.0-rc.23 | Apache-2.0 | 43.6 kB | 1 |
@@ -73,8 +76,11 @@ file, byte for byte: the table shows 0 for it, and in `sources.json` its SHA-256
 bun run alchemy:repin -- <commit>
 ```
 
-`<commit>` is a commit of the library's `main`, at least its first seven characters, or the word `main` for its head.
-The registry builds commits of `main` only. The command (`beep vendor alchemy repin`) needs git, bun and the network.
+`<commit>` is a commit of the library, at least its first seven characters, or the word `main` for the head of its
+`main`. A pull request is named as the registry names it: `pr:3873` for its head, `pr:3873:62821d8` for one of its
+commits; `sources.json` then records the pull request, and the part of this page the command writes names it. The
+registry builds commits of `main` and of pull requests. The command (`beep vendor alchemy repin`) needs git, bun and
+the network.
 It first prints the address that compares the pinned commit with the new one, then does all of this, stopping at the
 first step that fails:
 
@@ -108,7 +114,9 @@ checkout`, which would take an uncommitted change to one of them with the pin.
 
 A step from 1 to 9 that fails puts every file it changed back as it was and runs `bun install` again, so the old pin
 stands. Step 10 failing leaves the pin moved, and prints the one line that goes back instead. Adding
-`--no-full-check` to the command leaves step 10 out.
+`--no-full-check` to the command leaves step 10 out. Adding `--no-local-proof` leaves steps 9 and 10 out, for CI to
+run them on the pull request while local checks are off: `patches:prove` and the full check are its laws
+([the decision](../../explorations/ideal-architecture/decisions/2026-12-09-a-repin-proves-on-ci-while-local-checks-are-off.md)).
 
 It commits nothing. What is left by hand: read the difference and what the library changed, fix what step 10 found,
 and commit. A move that passed ends with the same line that goes back after step 10 fails, for a move you leave

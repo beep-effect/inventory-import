@@ -7,18 +7,20 @@ import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
+import { Facet } from "@beep/table-schema/Facet"
+import * as Filter from "@beep/table-schema/FilterBehavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { TableKeep } from "@beep/table-schema/TableAddress"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+
+import { addCondition } from "@inventory/data-table/QueryEdit.rules"
+import { keptQuery, keptView } from "@inventory/data-table/TableKeep.atoms"
+import { facetRequestsOf } from "@inventory/data-table/TableOpening.rules"
+import { hideColumn, initialView } from "@inventory/data-table/TableView.rules"
+
 import { openingOf } from "../DerivedTable.binding.ts"
 import { everyTypeFacets, everyTypeKeep } from "../EveryType.atoms.ts"
 import { everyTypeAround, everyTypeLayout, everyTypeRows, everyTypeTable } from "../EveryType.data.tsx"
-import * as Filter from "../core/Filter/index.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { Facet } from "../table/Facet.ts"
-import { addCondition } from "../table/QueryEdit.rules.ts"
-import { TableKeep } from "../table/TableAddress.ts"
-import { keptQuery, keptView } from "../table/TableKeep.atoms.ts"
-import { facetRequestsOf } from "../table/TableOpening.rules.ts"
-import { TableQuery } from "../table/TableQuery.ts"
-import { hideColumn, initialView } from "../table/TableView.rules.ts"
 
 describe("the Every type table", () => {
   it("uses the definition's Local default and opens with its own controls, title and pin", () => {

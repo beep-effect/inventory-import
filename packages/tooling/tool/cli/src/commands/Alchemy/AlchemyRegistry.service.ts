@@ -227,7 +227,7 @@ export class AlchemyRegistry extends Context.Service<AlchemyRegistry, AlchemyReg
           if (RegistryAnswer.$is("NotFound")(answer))
             return yield* stopped({
               address,
-              message: `${name}: the registry has no build of commit ${commit}. It builds commits of main only, and deletes a build a week after main has moved on.`
+              message: `${name}: the registry has no build of commit ${commit}. It builds commits of main and of pull requests, and deletes a build of main a week after main has moved on.`
             })
           if (answer.status >= 300)
             return yield* stopped({ address, message: `${name}: ${address} answered ${statusText(answer.status)}` })

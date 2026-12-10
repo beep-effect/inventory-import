@@ -139,6 +139,8 @@
       "packages/foundation/modeling/identity/tsconfig.test.json",
       "packages/foundation/modeling/schema/tsconfig.json",
       "packages/foundation/modeling/schema/tsconfig.test.json",
+      "packages/foundation/modeling/table-schema/tsconfig.json",
+      "packages/foundation/modeling/table-schema/tsconfig.test.json",
       "packages/foundation/modeling/utils/tsconfig.json",
       "packages/foundation/modeling/utils/tsconfig.test.json",
       "packages/foundation/modeling/vocabulary/tsconfig.json",
@@ -160,6 +162,8 @@
       "packages/foundation/testing/test-throw/tsconfig.json",
       "packages/foundation/testing/test-throw/tsconfig.test.json",
       "packages/foundation/typing/unsafe-assert/tsconfig.json",
+      "packages/foundation/ui-system/data-table/tsconfig.json",
+      "packages/foundation/ui-system/data-table/tsconfig.test.json",
       "packages/foundation/ui-system/form/tsconfig.json",
       "packages/foundation/ui-system/form/tsconfig.test.json",
       "packages/infra/tsconfig.json",
@@ -282,7 +286,28 @@
       // ImportStore's members, named one by one in the memory layer (Catalog.memory.ts) and in the test layer that
       // swaps two of them (catalog-domain test/instrumentedImports.ts). `laws service-shape` requires every layer to
       // give each member as a shorthand const, never a spread of another store, so each whole layer lists all 28.
-      "dup:f2ed8fe1:2"
+      "dup:f2ed8fe1:2",
+      // The data table's search box (data-table DataTableSearch) and the kit's TableSearch, which Items still draws.
+      // The decision "the new table's search box has its own narrow contract" keeps them apart: the new box takes only
+      // the search's text and its change, the kit's takes a TanStack table, and TableSearch is left as it is until
+      // Items moves to the new table, when it goes.
+      "dup:12409904:2", // the box's pause, its keys and the caret
+      "dup:f6ee1067:2", // the box drawn from the input group
+      "dup:8f9cf779:2", // a typed text read against the search it was typed over
+      "dup:1b2f70ad:2", // the slash and Ctrl+K shortcuts
+      "dup:e8c7e689:2", // a change from elsewhere drops the draft
+      "dup:6e45295e:2", // the field's text schema and the shortcut key's
+      "dup:e63ee991:2", // what the box shows
+      "dup:5145228a:2", // what typed text counts while the search is the box's own
+      "dup:91b98be5:2", // asking at once, and clearing
+      // The same pair again after main's TableSearch took the data table's getIsEditableTarget and its Searched type.
+      "dup:91b0644a:2", // the ask after the pause
+      "dup:c3604b18:2", // the box drawn from the input group
+      "dup:e4e2970b:2", // the slash and Ctrl+K shortcuts focus the field
+      "dup:90f29855:2", // the shortcut key read in any case, after main reworded TableSearch's description of it
+      // Order.rules.ts: shownOrder and groupOrder, two exported duals of one shape. The documentation law asks each
+      // calling form of each export for its own block and example, so each declares its overloads in full.
+      "dup:e72aa51d:2"
     ]
   },
   "health": { "maxCyclomatic": 7, "maxCognitive": 10, "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }

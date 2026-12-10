@@ -19,9 +19,26 @@ import type { Internals } from "@alchemy.run/domain/Model"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import * as English from "@beep/locale/English"
+import { readerTags } from "@beep/locale/LocaleTag"
+import * as Filter from "@beep/table-schema/FilterBehavior"
+import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+import { TableKeep } from "@beep/table-schema/TableAddress"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+import { UntypedReason } from "@beep/table-schema/UntypedField.schema"
+
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
+import { formatWhole } from "@inventory/data-table/CellFormat.rules"
+import { decodeDefinition } from "@inventory/data-table/Definition.rules"
+import { withFormat } from "@inventory/data-table/FormatChoice.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import { Table } from "@inventory/data-table/Table.rules"
+import { facetRequestsOf } from "@inventory/data-table/TableOpening.rules"
 
+import { itemsDefinitionJson } from "../../../../packages/foundation/modeling/table-schema/test/TableDefinition.fixture.ts"
 import { itemsKeep, selectedSample, shownRows, tableQuery } from "../DataTable.atoms.ts"
 import {
   headingArrowWidth,
@@ -33,23 +50,14 @@ import {
 } from "../DataTable.data.tsx"
 import { openingOf } from "../DerivedTable.binding.ts"
 import { itemsDerived } from "../ItemsDerived.data.ts"
-import * as Filter from "../core/Filter/index.ts"
 import { experimentKit } from "../kit/ExperimentKit.data.ts"
-import { formatWhole } from "../primitives/CellFormat.rules.ts"
 import type { ItemRow } from "../source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample, fileSamples } from "../source/ScratchItems.query.ts"
-import { decodeDefinition } from "../table/Definition.rules.ts"
-import { withFormat } from "../table/FormatChoice.rules.ts"
-import { FormatChoiceId } from "../table/FormatChoice.ts"
-import { Drawn } from "../table/Kit.ts"
-import type { ResolvedColumn } from "../table/Resolve.ts"
-import { Table } from "../table/Table.ts"
-import { TableKeep } from "../table/TableAddress.ts"
-import { facetRequestsOf } from "../table/TableOpening.rules.ts"
-import { TableQuery } from "../table/TableQuery.ts"
-import { UntypedReason } from "../table/UntypedField.schema.ts"
-import { itemsDefinitionJson } from "./table/TableDefinition.fixture.ts"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>
@@ -275,7 +283,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
             Effect.map((stored) => {
               const rows = A.map(stored, itemsDerived.row)
               const drawn = A.flatMap(rows, (row) =>
-                A.map(columns, (column) => ({ name: column.property.name, tag: column.draw(row)._tag }))
+                A.map(columns, (column) => ({ name: column.property.name, tag: column.draw(row, reading)._tag }))
               )
               const blank = A.filter(drawn, (cell) => cell.tag === "Blank")
               return {
@@ -329,7 +337,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           O.flatMap(
             A.findFirst(columns, (column) => column.property.name === name),
             (column) => {
-              const drawn = column.draw(row)
+              const drawn = column.draw(row, reading)
               return Drawn.$is("Shown")(drawn) ? O.some(textOf(drawn.element)) : O.none()
             }
           )
@@ -345,7 +353,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           O.flatMap(
             A.findFirst(columns, (column) => column.property.name === name),
             (column) => {
-              const drawn = column.draw(row)
+              const drawn = column.draw(row, reading)
               return Drawn.$is("Shown")(drawn) ? O.some(ReactDOMServer.renderToStaticMarkup(drawn.element)) : O.none()
             }
           )
@@ -381,7 +389,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         (id: string): (name: string) => string
         (name: string, id: string): string
       } = dual(2, (name: string, id: string) =>
-        text(withFormat(named(name), O.some(FormatChoiceId.make(id))).draw(row))
+        text(withFormat(named(name), O.some(FormatChoiceId.make(id))).draw(row, reading))
       )
       expect([
         chosen("quantityOnHand", "Number.Scale.Thousands"),
@@ -391,13 +399,13 @@ layer(scratchItemsLayer)("every sample row", (it) => {
         chosen("unitCost", "Number.Currency.Compact"),
         chosen("firstReceivedOn", "Date.DateFormatDate"),
         chosen("quantityOnHand", "Not.A.Choice"),
-        text(withFormat(named("quantityOnHand"), O.none()).draw(row))
+        text(withFormat(named("quantityOnHand"), O.none()).draw(row, reading))
       ]).toEqual(["3.9K", "3,911", "3,911 BX", "$4.58", "$4.6", "Wed, Jan 3, 2024", "3,911 BX", "3,911 BX"])
       const quantity = named("quantityOnHand")
       expect(
         A.map(A.take(quantity.formats, 4), (choice) => [
           choice.words,
-          quantity.previewAs(row, choice.rule).pipe(O.getOrThrow)
+          quantity.previewAs(row, choice.rule, reading).pipe(O.getOrThrow)
         ])
       ).toEqual([
         ["Number", "3,911"],
@@ -439,20 +447,25 @@ layer(scratchItemsLayer)("every sample row", (it) => {
       const read = (name: string) => {
         const column = named(name)
         const chosen = withFormat(column, O.some(words))
-        const active = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row)) === "Yes"))
-        const inactive = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row)) === "No"))
+        const active = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row, reading)) === "Yes"))
+        const inactive = O.getOrThrow(A.findFirst(rows, (row) => shown(column.draw(row, reading)) === "No"))
         return {
           menu: A.map(column.formats, (choice) => [choice.id, choice.words]),
           // Default: today's Yes and No, in the cell and in the words the facet list and the filter menu read.
-          before: [shown(column.draw(active)), shown(column.draw(inactive)), said(column, true), said(column, false)],
+          before: [
+            shown(column.draw(active, reading)),
+            shown(column.draw(inactive, reading)),
+            said(column, true),
+            said(column, false)
+          ],
           // The pair chosen: the cell (the card draws the same), the words, and a group's value.
           after: [
-            shown(chosen.draw(active)),
-            shown(chosen.draw(inactive)),
+            shown(chosen.draw(active, reading)),
+            shown(chosen.draw(inactive, reading)),
             said(chosen, true),
             said(chosen, false),
-            shown(chosen.drawValue(true, O.none(), O.none())),
-            shown(chosen.drawValue(false, O.none(), O.none()))
+            shown(chosen.drawValue(true, O.none(), O.none(), reading)),
+            shown(chosen.drawValue(false, O.none(), O.none(), reading))
           ]
         }
       }
@@ -485,7 +498,7 @@ layer(scratchItemsLayer)("every sample row", (it) => {
           {
             onNone: () => "no column",
             onSome: (column) =>
-              Drawn.$match(column.draw(row), {
+              Drawn.$match(column.draw(row, reading), {
                 Blank: () => "Not set",
                 Missing: () => "Missing",
                 Mismatch: () => "Mismatch",
@@ -514,12 +527,15 @@ layer(scratchItemsLayer)("every sample row", (it) => {
                     })
                   ],
                   // The override this build removed, recomputed: `${formatWhole(value)} ${row.uom}`, Not set when blank.
-                  quantity: [text("quantityOnHand", row), `${formatWhole(item.quantityOnHand)} ${item.uom}`],
+                  quantity: [
+                    text("quantityOnHand", row),
+                    `${formatWhole(item.quantityOnHand, English.formatters)} ${item.uom}`
+                  ],
                   reorder: [
                     text("reorderPoint", row),
                     O.match(item.reorderPoint, {
                       onNone: () => "Not set",
-                      onSome: (n) => `${formatWhole(n)} ${item.uom}`
+                      onSome: (n) => `${formatWhole(n, English.formatters)} ${item.uom}`
                     })
                   ]
                 }

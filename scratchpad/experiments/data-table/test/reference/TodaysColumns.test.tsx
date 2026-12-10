@@ -5,6 +5,7 @@
 
 import { expect, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -15,14 +16,21 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { Internals } from "@alchemy.run/domain/Model"
 
+import { readerTags } from "@beep/locale/LocaleTag"
+
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
 import { todaysColumns } from "../../reference/TodaysColumns.data.tsx"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { ItemSample } from "../../source/ScratchItems.query.ts"
-import { Drawn } from "../../table/Kit.ts"
+
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
 
 const storedRows = Effect.flatMap(ScratchItemsApi.clientInProcess, (api) =>
   Stream.runCollect(api.ScratchItems.entries({ sample: ItemSample.Enum.Messy }))
@@ -58,7 +66,7 @@ layer(scratchItemsLayer)("today's Items columns on the reference tab", (it) => {
       const derived = Result.getOrThrow(itemsTable)
       const leftOff = A.flatMap(derived.columns, (column) =>
         A.map(rows, (row) => {
-          const blank = Drawn.$is("Blank")(column.draw(itemsDerived.row(row)))
+          const blank = Drawn.$is("Blank")(column.draw(itemsDerived.row(row), reading))
           const todays = O.match(
             A.findFirst(todaysColumns, (found) => found.id === column.property.name),
             {

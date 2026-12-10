@@ -60,6 +60,53 @@ const scan = (source: string) =>
     ]
   })
 
+it("reports only reads of native form snapshots, including immutable aliases and dynamic keys", () => {
+  const source = [
+    "declare const form: HTMLFormElement, key: string",
+    "new FormData(form).get('handoff')",
+    "const snapshot = new globalThis.FormData(form)",
+    "const alias = snapshot",
+    "alias.get(key)",
+    "alias.get('email')",
+    "new FormData().get('file')",
+    "fetch('/', { method: 'POST', body: new FormData(form) })",
+    "function shadow(FormData: new (form: HTMLFormElement) => Map<string, string>) { return new FormData(form).get(key) }",
+    "declare const managed: { handleSubmit(): void }",
+    "managed.handleSubmit()",
+    "const Snapshot = FormData",
+    "new Snapshot(form).getAll('choice')",
+    "new FormData(undefined).get('file')"
+  ]
+  expect(A.map(scan(A.join(source, "\n")), (issue) => issue.line)).toEqual([2, 5, 6, 13])
+})
+
+it("keeps imported constructors and locally named window objects outside the DOM-form rule", () => {
+  const result = scanSchemaOperations({
+    root,
+    files: [],
+    excluded: HashSet.empty(),
+    templates: [
+      {
+        file: `${virtual}/local.ts`,
+        source: "export declare class FormData { constructor(form: HTMLFormElement); get(key: string): string }"
+      },
+      {
+        file: `${virtual}/consumer.ts`,
+        source: A.join(
+          [
+            'import { FormData } from "./local.ts"',
+            "declare const form: HTMLFormElement",
+            "new FormData(form).get('name')",
+            "function read(window: { FormData: typeof FormData }) { return new window.FormData(form).get('name') }"
+          ],
+          "\n"
+        )
+      }
+    ]
+  })
+  expect(result).toEqual([])
+})
+
 const modes = ["Effect", "Exit", "Option", "Result", "Promise", "Sync"]
 const factories = A.flatMap(["decode", "encode"], (direction) =>
   A.flatMap(["", "Unknown"], (input) => A.map(modes, (mode) => `${direction}${input}${mode}`))

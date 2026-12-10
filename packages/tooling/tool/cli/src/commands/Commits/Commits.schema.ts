@@ -409,3 +409,497 @@ export declare namespace Advances {
    */
   export type Encoded = string
 }
+
+/**
+ * The type a conventional header may declare
+ *
+ * @category models
+ */
+// literal-case: the types of a conventional commit header, written in lowercase as every commit message writes them
+export const ConventionalType = LiteralKit([
+  "feat",
+  "fix",
+  "docs",
+  "style",
+  "refactor",
+  "perf",
+  "test",
+  "build",
+  "ci",
+  "chore",
+  "revert"
+]).pipe($I.annotate("ConventionalType", { description: "The type a conventional header may declare" }))
+
+export type ConventionalType = typeof ConventionalType.Type
+
+export declare namespace ConventionalType {
+  /**
+   * `ConventionalType` encodes as one of its eleven names.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "feat"
+    | "fix"
+    | "docs"
+    | "style"
+    | "refactor"
+    | "perf"
+    | "test"
+    | "build"
+    | "ci"
+    | "chore"
+    | "revert"
+}
+
+/**
+ * The header of a commit's message as commitlint's parser reads it: its type, its scope, its subject
+ *
+ * @category models
+ */
+export class CommitHeader extends S.Class<CommitHeader, { readonly brand: unique symbol }>($I.id("CommitHeader"))(
+  {
+    type: S.Option(S.String).pipe(S.annotateKey({ description: "The declared type, none for a header with no type" })),
+    scope: S.Option(S.String).pipe(S.annotateKey({ description: "The declared scope, none when none is written" })),
+    subject: S.String.pipe(S.annotateKey({ description: "The first line of the message" }))
+  },
+  { description: "The header of a commit's message as commitlint's parser reads it: its type, its scope, its subject" }
+) {}
+
+export declare namespace CommitHeader {
+  /**
+   * The encoded form accepted by the `CommitHeader` schema, with `type`, `scope` and `subject`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly type: O.Option<string>
+    readonly scope: O.Option<string>
+    readonly subject: string
+  }
+}
+
+/**
+ * A commit the check reads: its message, its two trailers' values as written, and the paths it changed
+ *
+ * @category models
+ */
+export class MessagedCommit extends S.Class<MessagedCommit, { readonly brand: unique symbol }>($I.id("MessagedCommit"))(
+  {
+    commit: S.String.pipe(S.annotateKey({ description: "The commit" })),
+    message: S.String.pipe(S.annotateKey({ description: "Its whole message" })),
+    changeClass: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its Change-Class trailer's value, none when it has none" })
+    ),
+    advances: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its Advances trailer's value, none when it has none" })
+    ),
+    paths: S.Array(S.String).pipe(S.annotateKey({ description: "Each path it changed, from the repository's root" }))
+  },
+  {
+    description: "A commit the check reads: its message, its two trailers' values as written, and the paths it changed"
+  }
+) {}
+
+export declare namespace MessagedCommit {
+  /**
+   * The encoded form accepted by the `MessagedCommit` schema.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly commit: string
+    readonly message: string
+    readonly changeClass: O.Option<string>
+    readonly advances: O.Option<string>
+    readonly paths: ReadonlyArray<string>
+  }
+}
+
+/** The separator between the fields of one commit's record. */
+const fieldSeparator = "\u001f"
+
+/** The end of each path `git log -z` writes, unquoted; the paths begin after one of them and a line break. */
+const pathEnd = "\u0000"
+
+/** The paths of a record, without the NUL and line break `git log -z` writes before the first. */
+const pathsOf = (field: string): string =>
+  Str.startsWith(`${pathEnd}\n`)(field) ? Str.slice(Str.length(pathEnd) + 1)(field) : field
+
+/** A trailer's value as git wrote it: none when the commit has no such trailer. */
+const trailerOf = (field: string): O.Option<string> => O.filter(O.some(Str.trim(field)), Str.isNonEmpty)
+
+/** One record of the log: the commit, its message, the two trailers, then the paths on the lines after them. */
+const messagedOf = (record: string): O.Option<MessagedCommit.Encoded> => {
+  const [commit, message = "", changeClass = "", advances = "", paths = ""] = Str.split(fieldSeparator)(record)
+  return Str.isEmpty(commit)
+    ? O.none()
+    : O.some({
+        commit,
+        message: Str.trim(message),
+        changeClass: trailerOf(changeClass),
+        advances: trailerOf(advances),
+        paths: A.filter(Str.split(pathEnd)(pathsOf(paths)), Str.isNonEmpty)
+      })
+}
+
+/**
+ * The format `git log -z --name-only` writes `MessagedCommits` in: the commit, its message and its two trailers'
+ * values, each field ended by the unit separator; the paths follow, unquoted, each ended by a NUL.
+ *
+ * @category constants
+ */
+export const messagedFormat =
+  "--format=%x1e%H%x1f%B%x1f%(trailers:key=Change-Class,valueonly,separator=%x2C)%x1f%(trailers:key=Advances,valueonly,separator=%x2C)%x1f"
+
+/** Encodes one `-z` log record: unit-separated fields followed by NUL-terminated unquoted paths. */
+const encodeZRecord = (input: {
+  readonly fields: ReadonlyArray<string>
+  readonly paths: ReadonlyArray<string>
+}): string =>
+  `${separator}${A.join(input.fields, fieldSeparator)}${fieldSeparator}${pathEnd}\n${A.join(
+    A.map(input.paths, (path) => `${path}${pathEnd}`),
+    ""
+  )}`
+
+/** The decode/encode transforms for a `-z` log codec split on `separator`. */
+const zLogTransforms = <E>(input: {
+  readonly decodeOne: (record: string) => O.Option<E>
+  readonly encodeOne: (item: E) => { readonly fields: ReadonlyArray<string>; readonly paths: ReadonlyArray<string> }
+}) => ({
+  decode: SchemaGetter.transform((text: string) => A.getSomes(A.map(Str.split(separator)(text), input.decodeOne))),
+  encode: SchemaGetter.transform((commits: ReadonlyArray<E>) =>
+    A.join(
+      A.map(commits, (commit) => encodeZRecord(input.encodeOne(commit))),
+      ""
+    )
+  )
+})
+
+/**
+ * The commits of a log, each with its message, its trailers and the paths it changed
+ *
+ * **Details**
+ *
+ * Read from a log written with `-z` in `messagedFormat`, cut at the record separator; encoded, each as its record.
+ *
+ * @category models
+ */
+export const MessagedCommits = S.String.pipe(
+  S.decodeTo(
+    S.Array(MessagedCommit),
+    zLogTransforms<MessagedCommit.Encoded>({
+      decodeOne: messagedOf,
+      encodeOne: ({ commit, message, changeClass, advances, paths }) => ({
+        fields: [commit, message, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
+        paths
+      })
+    })
+  ),
+  $I.annotate("MessagedCommits", {
+    description: "The commits of a log, each with its message, its trailers and the paths it changed"
+  })
+)
+
+export type MessagedCommits = typeof MessagedCommits.Type
+
+export declare namespace MessagedCommits {
+  /**
+   * The encoded value of `MessagedCommits`, the log as git wrote it.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * Reads a log written in `messagedFormat` through `MessagedCommits`.
+ *
+ * @category converting
+ */
+export const readMessagedCommits = readerOf({ codec: MessagedCommits, name: "MessagedCommits" })
+
+/**
+ * A goal and the steps its plan numbers
+ *
+ * @category models
+ */
+export class GoalPlan extends S.Class<GoalPlan, { readonly brand: unique symbol }>($I.id("GoalPlan"))(
+  {
+    slug: S.String.pipe(S.annotateKey({ description: "The goal's slug, its folder's name" })),
+    steps: S.Array(S.String).pipe(S.annotateKey({ description: "The steps its plan's table numbers, in order" }))
+  },
+  { description: "A goal and the steps its plan numbers" }
+) {}
+
+export declare namespace GoalPlan {
+  /**
+   * The encoded form accepted by the `GoalPlan` schema, with `slug` and `steps`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly slug: string
+    readonly steps: ReadonlyArray<string>
+  }
+}
+
+/**
+ * What a scope may name and what an `Advances` trailer may point at
+ *
+ * **Details**
+ *
+ * The places (each workspace by its short name, `scratch` and `repo`), the explorations' slugs, and each goal with
+ * the steps its plan numbers.
+ *
+ * @category models
+ */
+export class CheckPlaces extends S.Class<CheckPlaces, { readonly brand: unique symbol }>($I.id("CheckPlaces"))(
+  {
+    places: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Each workspace by its short name, scratch and repo" })
+    ),
+    explorations: S.Array(S.String).pipe(S.annotateKey({ description: "Each exploration's slug" })),
+    goals: S.Array(GoalPlan).pipe(S.annotateKey({ description: "Each goal, with the steps its plan numbers" }))
+  },
+  { description: "What a scope may name and what an `Advances` trailer may point at" }
+) {}
+
+export declare namespace CheckPlaces {
+  /**
+   * The encoded form accepted by the `CheckPlaces` schema.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly places: ReadonlyArray<string>
+    readonly explorations: ReadonlyArray<string>
+    readonly goals: ReadonlyArray<GoalPlan.Encoded>
+  }
+}
+
+/**
+ * A commit read for querying: its hash, day, subject, two trailers and changed paths
+ *
+ * @category models
+ */
+export class RecordedCommit extends S.Class<RecordedCommit, { readonly brand: unique symbol }>($I.id("RecordedCommit"))(
+  {
+    commit: S.String.pipe(S.annotateKey({ description: "The commit" })),
+    day: S.String.pipe(S.annotateKey({ description: "The day it was committed, as YYYY-MM-DD" })),
+    subject: S.String.pipe(S.annotateKey({ description: "Its subject, the first line of its message" })),
+    changeClass: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its Change-Class trailer value, none when it has none" })
+    ),
+    advances: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its Advances trailer value, none when it has none" })
+    ),
+    paths: S.Array(S.String).pipe(S.annotateKey({ description: "Each path it changed, from the repository's root" }))
+  },
+  { description: "A commit read for querying: its hash, day, subject, two trailers and changed paths" }
+) {}
+
+export declare namespace RecordedCommit {
+  /**
+   * The encoded form accepted by the `RecordedCommit` schema.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly commit: string
+    readonly day: string
+    readonly subject: string
+    readonly changeClass: O.Option<string>
+    readonly advances: O.Option<string>
+    readonly paths: ReadonlyArray<string>
+  }
+}
+
+/** One record of the query log: commit, day, subject, two trailers, then NUL-terminated paths. */
+const recordedOf = (record: string): O.Option<RecordedCommit.Encoded> => {
+  const [commit, day = "", subject = "", classes = "", advances = "", paths = ""] = Str.split(fieldSeparator)(record)
+  return Str.isEmpty(commit)
+    ? O.none()
+    : O.some({
+        commit,
+        day,
+        subject,
+        changeClass: trailerOf(classes),
+        advances: trailerOf(advances),
+        paths: A.filter(Str.split(pathEnd)(pathsOf(paths)), Str.isNonEmpty)
+      })
+}
+
+/**
+ * The format `git log -z --name-only` writes `RecordedCommits` in: commit, day, subject and the two trailers' values
+ * separated by the unit separator, followed by NUL-terminated unquoted paths.
+ *
+ * @category constants
+ */
+export const recordedFormat =
+  "--format=%x1e%H%x1f%cs%x1f%s%x1f%(trailers:key=Change-Class,valueonly,separator=%x2C)%x1f%(trailers:key=Advances,valueonly,separator=%x2C)%x1f"
+
+/**
+ * The commits of a log read for querying, each with its day, subject, trailers and changed paths
+ *
+ * @category models
+ */
+export const RecordedCommits = S.String.pipe(
+  S.decodeTo(
+    S.Array(RecordedCommit),
+    zLogTransforms<RecordedCommit.Encoded>({
+      decodeOne: recordedOf,
+      encodeOne: ({ commit, day, subject, changeClass, advances, paths }) => ({
+        fields: [commit, day, subject, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
+        paths
+      })
+    })
+  ),
+  $I.annotate("RecordedCommits", {
+    description: "The commits of a log read for querying, each with its day, subject, trailers and changed paths"
+  })
+)
+
+export type RecordedCommits = typeof RecordedCommits.Type
+
+export declare namespace RecordedCommits {
+  /**
+   * The encoded value of `RecordedCommits`, the log as git wrote it.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * Reads a log written in `recordedFormat` through `RecordedCommits`.
+ *
+ * @category converting
+ */
+export const readRecordedCommits = readerOf({ codec: RecordedCommits, name: "RecordedCommits" })
+
+/**
+ * One commit answered by `commits query`, ready to encode as a JSON line
+ *
+ * @category models
+ */
+export class QueriedCommit extends S.Class<QueriedCommit, { readonly brand: unique symbol }>($I.id("QueriedCommit"))(
+  {
+    commit: S.String.pipe(S.annotateKey({ description: "The commit" })),
+    day: S.String.pipe(S.annotateKey({ description: "The day it was committed, as YYYY-MM-DD" })),
+    subject: S.String.pipe(S.annotateKey({ description: "The first line of its message" })),
+    type: S.OptionFromNullOr(S.String).pipe(
+      S.annotateKey({ description: "Its conventional header type, null when the subject has none" })
+    ),
+    scope: S.OptionFromNullOr(S.String).pipe(
+      S.annotateKey({ description: "Its scope resolved through the alias table, null when none is written" })
+    ),
+    classes: S.Array(ChangeClass).pipe(
+      S.annotateKey({ description: "Its change classes from the Change-Class trailer when valid, else from its paths" })
+    ),
+    advances: S.OptionFromNullOr(S.String).pipe(
+      S.annotateKey({ description: "Its Advances trailer value, null when it has none" })
+    ),
+    paths: S.Array(S.String).pipe(S.annotateKey({ description: "Each path it changed, from the repository's root" }))
+  },
+  { description: "One commit answered by `commits query`, ready to encode as a JSON line" }
+) {
+  static readonly FromJson = S.fromJsonString(QueriedCommit).pipe(
+    withStatics((schema) => ({
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
+}
+
+export declare namespace QueriedCommit {
+  /**
+   * The encoded form of `QueriedCommit`, written as one JSON line.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly commit: string
+    readonly day: string
+    readonly subject: string
+    readonly type: string | null
+    readonly scope: string | null
+    readonly classes: ReadonlyArray<ChangeClass.Encoded>
+    readonly advances: string | null
+    readonly paths: ReadonlyArray<string>
+  }
+}
+
+/**
+ * The filters a `commits query` run applies to each commit
+ *
+ * @category models
+ */
+export class QueryFilter extends S.Class<QueryFilter, { readonly brand: unique symbol }>($I.id("QueryFilter"))(
+  {
+    changeClass: S.Option(ChangeClass).pipe(
+      S.annotateKey({ description: "Keep only commits carrying this change class" })
+    ),
+    scope: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Keep only commits whose resolved scope matches this place" })
+    ),
+    goal: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Keep only commits whose Advances trailer names this goal or goal step" })
+    ),
+    type: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Keep only commits whose conventional header declares this type" })
+    )
+  },
+  { description: "The filters a `commits query` run applies to each commit" }
+) {}
+
+export declare namespace QueryFilter {
+  /**
+   * The encoded form accepted by the `QueryFilter` schema.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly changeClass: O.Option<ChangeClass.Encoded>
+    readonly scope: O.Option<string>
+    readonly goal: O.Option<string>
+    readonly type: O.Option<string>
+  }
+}
+
+/**
+ * The rolled-up trailers of a commit range or two-parent merge: the union of change classes and Advances references
+ *
+ * @category models
+ */
+export class CommitRecord extends S.Class<CommitRecord, { readonly brand: unique symbol }>($I.id("CommitRecord"))(
+  {
+    classes: S.Array(ChangeClass).pipe(
+      S.annotateKey({ description: "Every change class across the range, in ChangeClass order" })
+    ),
+    advances: S.Array(S.String).pipe(
+      S.annotateKey({ description: "Every distinct Advances trailer value across the range" })
+    )
+  },
+  {
+    description:
+      "The rolled-up trailers of a commit range or two-parent merge: the union of change classes and Advances references"
+  }
+) {
+  static readonly FromJson = S.fromJsonString(CommitRecord).pipe(
+    withStatics((schema) => ({
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
+}
+
+export declare namespace CommitRecord {
+  /**
+   * The encoded form of `CommitRecord`, written as JSON.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly classes: ReadonlyArray<ChangeClass.Encoded>
+    readonly advances: ReadonlyArray<string>
+  }
+}

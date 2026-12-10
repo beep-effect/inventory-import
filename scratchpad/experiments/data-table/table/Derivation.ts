@@ -11,11 +11,12 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { isValue } from "../core/Value/Value.behavior.ts"
-import type { Derived } from "./Derived.ts"
-import type { PropertySpec, RowOf } from "./Metadata.ts"
-import { DerivationName, DerivedProperty } from "./TableDefinition.ts"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { DerivationName, DerivedProperty } from "@beep/table-schema/TableDefinition"
+import { isValue } from "@beep/table-schema/ValueBehavior"
+
+import type { Derived } from "@inventory/data-table/Derived.rules"
+import type { PropertySpec, RowOf } from "@inventory/data-table/Metadata.rules"
 
 /**
  * One computation, with the source it reads and the table property it produces.

@@ -10,6 +10,11 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
+import type { BoxAddons } from "@inventory/data-table/CellEdit.atoms"
+import { cellEditKit } from "@inventory/data-table/CellEdit.atoms"
+import { queryWords } from "@inventory/data-table/QueryWords.data"
+import { itemsNoun } from "@inventory/data-table/QueryWords.rules"
+
 import { facetsShown, itemRows, itemsWrite, shownRows, tableQuery, tableQueryRefused } from "./DataTable.atoms.ts"
 import { itemsAround } from "./DataTable.data.tsx"
 import { everyTypeViewBinding, itemsViewBinding } from "./DataTableView.atoms.ts"
@@ -19,10 +24,7 @@ import { bindingRefused, everyTypeHold, itemsHold } from "./DerivedTables.atoms.
 import { everyTypeAll, everyTypeFacets, everyTypeQuery, everyTypeRefused, everyTypeShown } from "./EveryType.atoms.ts"
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeAround } from "./EveryType.data.tsx"
-import type { BoxAddons } from "./primitives/CellEdit.atoms.ts"
-import { cellEditKit } from "./primitives/CellEdit.atoms.ts"
-import { queryWords } from "./primitives/QueryWords.data.ts"
-import { itemsNoun } from "./primitives/QueryWords.rules.ts"
+import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
 import { itemNoticeOf } from "./source/ItemNotices.rules.ts"
 import { itemReadingOf } from "./source/ItemReadings.data.ts"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
@@ -75,6 +77,7 @@ export const itemsBinding = Result.map(
           write: itemsWrite,
           rowKey: opening.rowKey,
           titleOf: opening.titleOf,
+          locale: readerLocale,
           addons: itemAddons
         })
       ),

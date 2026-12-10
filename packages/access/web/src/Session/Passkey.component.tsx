@@ -7,16 +7,21 @@
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
 import { passkeySettingsOf, passkeysOpen, signInWithPasskey } from "./Passkey.atoms.ts"
+
+const readPasskey = readScalarForm(
+  S.Struct({ name: S.String.annotateKey({ description: "Display name for the passkey" }) })
+)
 
 type MemberSettings = ReturnType<typeof passkeySettingsOf>
 
@@ -46,41 +51,45 @@ function RegisteredPasskeys({ settings }: { readonly settings: MemberSettings })
   const keys = useAtomValue(settings.list)
   const refresh = useAtomRefresh(settings.list)
   const [result, remove] = useAtom(settings.remove)
-  if (AsyncResult.isFailure(keys))
-    return (
+  return AsyncResult.match(keys, {
+    onInitial: () => <p role="status">Loading passkeys…</p>,
+    onFailure: () => (
       <p role="alert">
         Could not load your passkeys.{" "}
         <Button variant="outline" onClick={refresh}>
           Try again
         </Button>
       </p>
+    ),
+    onSuccess: (success) => (
+      <>
+        {A.isReadonlyArrayEmpty(success.value) ? (
+          <p>No passkeys registered.</p>
+        ) : (
+          <ul>
+            {A.map(success.value, (key) => (
+              <li key={key.id} className="flex items-center justify-between gap-2">
+                <span>{O.isSome(key.name) ? key.name.value : "Passkey"}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={result.waiting}
+                  onClick={() => remove(key.id)}
+                  aria-label={O.match(key.name, {
+                    onNone: () => "Remove passkey",
+                    onSome: (name) => `Remove ${name}`
+                  })}
+                >
+                  Remove
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {AsyncResult.isFailure(result) ? <p role="alert">Could not remove that passkey. Try again.</p> : null}
+      </>
     )
-  if (!AsyncResult.isSuccess(keys)) return <p role="status">Loading passkeys…</p>
-  return (
-    <>
-      {A.isReadonlyArrayEmpty(keys.value) ? (
-        <p>No passkeys registered.</p>
-      ) : (
-        <ul>
-          {A.map(keys.value, (key) => (
-            <li key={key.id} className="flex items-center justify-between gap-2">
-              <span>{O.isSome(key.name) ? key.name.value : "Passkey"}</span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={result.waiting}
-                onClick={() => remove(key.id)}
-                aria-label={O.match(key.name, { onNone: () => "Remove passkey", onSome: (name) => `Remove ${name}` })}
-              >
-                Remove
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {AsyncResult.isFailure(result) ? <p role="alert">Could not remove that passkey. Try again.</p> : null}
-    </>
-  )
+  })
 }
 
 function AddPasskey({ settings }: { readonly settings: MemberSettings }) {
@@ -90,8 +99,8 @@ function AddPasskey({ settings }: { readonly settings: MemberSettings }) {
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        const name = new FormData(event.currentTarget).get("name")
-        if (P.isString(name)) add(name)
+        const value = readPasskey(event.currentTarget)
+        if (O.isSome(value)) add(value.value.name)
       }}
     >
       <Field>
