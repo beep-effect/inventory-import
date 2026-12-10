@@ -1,10 +1,10 @@
 ---
 type: Exploration
 title: Verification ladder
-description: Which of the techniques that turn agent judgment into deterministic checks this repository holds, which it lacks, and which gap is worth a goal, from a census of seven rungs and three scratch trials.
-status: active
-stage: research
-next: Trial 4, a take-back stopped midway. The three trials are run and their round is decided; no goal is seeded until trial 4 reports.
+description: Which of the techniques that turn agent judgment into deterministic checks this repository holds, which it lacks, and which gap is worth a goal, from a census of seven rungs and four scratch trials.
+status: graduated
+stage: graduated
+next: "the goal take-back-agreement is seeded, not yet started; it starts when an active goal has closed."
 ---
 
 # Verification ladder
@@ -67,6 +67,7 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 | [02 Trial 1: a Quint model replayed on the writer](research/02-trial-1-a-quint-model-replayed-on-the-writer.md) | The confirm writer and the take-back walk modelled in Quint and checked with TLC (229 states, four rules, each seen failing on a planted break), and 80 of its traces replayed on the real sagas: a deleted wait on `ItemRows` in the writer fails 39 of them, in the walk 19, and the code as it is passes. The same two deletions pass every existing test and Verify's search on hosted CI, so the gap is real; it gets two plain tests, and the replay no goal. |
 | [03 Trial 2: Bombadil on the import's screens](research/03-trial-2-bombadil-on-the-imports-screens.md) | Bombadil v0.8.1 exploring the import's screens over `bun run beep infra dev` with `--instrument-javascript inline`: catches a planted `Ready` count break (`outcomesAddUp` and `importButtonSaysReady`) in 178 s / 418 states and passes the restored app in 6 minutes / 948 states (52 on review). Shrinking leaves 317 mostly-`Wait` actions after 20 minutes; no real defects found; not worth a goal yet. |
 | [04 Trial 3: a generated verify skill](research/04-trial-3-a-generated-verify-skill.md) | `.agents/skills/verify-import` following pstack's contract plus a new `import-sample` CLI journey: launches a fresh Dev stack (4 s), drives the sample import to the Result step (34–38 s), catches a planted Result-count break in 48 s (`Imported 154` vs confirmed `155`, sum `199` vs `200`), and passes once restored. Worth keeping now; no separate goal needed. |
+| [05 Trial 4: a take-back stopped midway](research/05-trial-4-a-take-back-stopped-midway.md) | A take-back stopped three ways on the Dev stack's Workers: the model Worker killed mid-walk, the request hung up mid-walk, and a refusing statement inside D1's write. D1's one batch stayed whole every time and a second press finished it; a planted split of that batch left 155 items behind with the take-back recorded, for good. A hang-up leaves the model taken back and D1 imported with nothing said. The new `take-back` journey passes in 53 s. No goal for atomicity. |
 
 ## Decisions
 
@@ -89,6 +90,9 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 - [Agents reach the verify skill by its description and by "Look at it"](decisions/2026-12-10-agents-reach-the-verify-skill-by-description-and-look-at-it.md)
 - [Trial 1's replay ends; the Bombadil spec stays, run on demand](decisions/2026-12-10-the-replay-ends-and-bombadil-stays-on-demand.md)
 - [The take-back journey is written in the fourth trial](decisions/2026-12-10-the-take-back-journey-is-written-in-the-fourth-trial.md)
+- [A take-back cut off between its two writes gets a goal](decisions/2026-12-10-a-hung-up-take-back-gets-a-goal.md)
+- [The take-back's D1 batch gets a slow test now](decisions/2026-12-10-the-take-backs-batch-gets-a-slow-test-now.md)
+- [The brief matches, and the goal take-back-agreement is seeded](decisions/2026-12-10-the-brief-matches-and-the-goal-take-back-agreement-is-seeded.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -117,3 +121,10 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 - 2026-12-10 — The round after the three trials, answered by Benjamin by dialog as recommended: a fourth trial
   stops a take-back midway and writes the take-back journey, the verify skill is named in `CLAUDE.md`'s "Look at
   it", trial 1's replay experiment is dropped and the Bombadil spec stays, run on demand. Four decisions recorded.
+- 2026-12-10 — Trial 4 run: D1's one batch stayed whole however the take-back was stopped, and a second press
+  finished it; a planted split of that batch was caught leaving half, and the code as it is passed. A request hung up
+  mid-walk leaves the model taken back and D1 imported with nothing said
+  ([report 05](research/05-trial-4-a-take-back-stopped-midway.md)). The `take-back` journey was added.
+- 2026-12-10 — Benjamin chose a goal for the hang-up and a slow test of D1's batch now (two decisions). The
+  [brief](BRIEF.md) written, and confirmed by Benjamin to match: the packet graduates to the goal
+  [take-back-agreement](../../goals/take-back-agreement/SPEC.md), seeded, not begun.

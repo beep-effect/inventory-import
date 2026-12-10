@@ -7346,13 +7346,31 @@
       "rationale": "blocksCode exportedBy returns only exported names including local `export { }` specifiers, while commentsCode declaredBy returns the names any top-level statement declares, plus 'default' for a default export."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:6c2b11163f8611f140737b5842a6d9c1ee2289c402d4c0d88061cfde8b25d71d",
-      "review_key": "similar-code:review:v1:d314734300da07173b83c4bdc35e1a74642eee5cd89e1dede2f4ccfa3f1a6540",
+      "candidate_id": "similar-code:candidate:v1:2cf1a65fd76825842fde309be53a997671f274e7efd86f3bc00fb7492cf85de2",
+      "review_key": "similar-code:review:v1:16117a6def5d8ff63f0b16696b6a48ef19f8bc33a34b2077688f3cc2071a5a21",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e73fb1df838ad49c4c5ec48d1232b8ad8cad0275016bb9e09d75230fdd718653",
+      "review_key": "similar-code:review:v1:a29084baf219dcb5e6605aa11980b8357d9ae35244c2a82f4cae2673ffb4a802",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readPackage resolves a package's tsconfigs, preloads compiled programs, and maps pkg.files over readPackageFile; readPackageFile searches those programs for one file and either marks it unread or extracts its APIs and diagnostics."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fc8079855055658c3e838a716548feda4c4c5267075ac8eb97db572096d81360",
+      "review_key": "similar-code:review:v1:1f4e5f54cd009da9ded654e46898ec98d9211f62d8ac51960b533b27aec1a80c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeCompilerSession builds the workspace session's shared DocumentRegistry, in-memory bundled library Project, and cached SessionFs once per pass; compileConfig parses one tsconfig, creates a CompilerHost delegating to session.fs, builds its ts.Program, and records every read source text."
     },
     {
       "candidate_id": "similar-code:candidate:v1:6c4ddee7243bedf13884231136d116871dfdba05e7c481975c4b942275f2fafe",
@@ -11180,24 +11198,6 @@
       "rationale": "Ci.test standIn records comment, edit and issue writes in a Ref and lets the label and comment reads be given; Census.test standIn refuses every write and lets only repository, runsIn and jobsOf be given."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:208943554c89f5ab007f81558673b3ef36f7ec418e32e478245875d3f8253847",
-      "review_key": "similar-code:review:v1:14420729552874fff2e18d4d4d6829125668cb43978368b5cd1cea53bbe5f093",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:5cc854fc34b993b1ba90ab7a1fb88d224672c3d106f68d348fbe9be6b75e3e08",
-      "review_key": "similar-code:review:v1:406cfeafbacd71428b8774daf3998d7faf9b16383e94b57d055e2aa2e33e576f",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "unrelated",
-      "rationale": "given provides a command group's loaded layers to the CLI's call; provideLayerThroughScope is a test helper of the JSONL journal that builds a layer in a scope for an integration test. They share only Layer plumbing, in different packages and for different callers."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:acfbfcfb548246666e835518474f1d7963c77e870acfda6bc7d379fe88e2a340",
       "review_key": "similar-code:review:v1:3461b940f014a55dc22aef0ee9f11e1a001f004257c5b427210f7d251cbc15a0",
       "candidate_worthy": true,
@@ -11214,6 +11214,42 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "authColumns oauthConsentFields and teamFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ad5160651abbae2a61b9ac04566ad07100d38a4cedeb77b6f07371a525510feb",
+      "review_key": "similar-code:review:v1:73000f569eda966af7ccb6d39908c98bec4b7d4db84a245236bada9501772768",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "endOfYear sets December 31; endOfMonth sets the month's last day. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6c2b11163f8611f140737b5842a6d9c1ee2289c402d4c0d88061cfde8b25d71d",
+      "review_key": "similar-code:review:v1:d314734300da07173b83c4bdc35e1a74642eee5cd89e1dede2f4ccfa3f1a6540",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:208943554c89f5ab007f81558673b3ef36f7ec418e32e478245875d3f8253847",
+      "review_key": "similar-code:review:v1:14420729552874fff2e18d4d4d6829125668cb43978368b5cd1cea53bbe5f093",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5cc854fc34b993b1ba90ab7a1fb88d224672c3d106f68d348fbe9be6b75e3e08",
+      "review_key": "similar-code:review:v1:406cfeafbacd71428b8774daf3998d7faf9b16383e94b57d055e2aa2e33e576f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "given provides a command group's loaded layers to the CLI's call; provideLayerThroughScope is a test helper of the JSONL journal that builds a layer in a scope for an integration test. They share only Layer plumbing, in different packages and for different callers."
     },
     {
       "candidate_id": "similar-code:candidate:v1:a6b00d56dbd478973b87a158eddba5dcb20136eb299295aae7014b49b3401443",
@@ -11234,13 +11270,49 @@
       "rationale": "claim decides what a claim writes to the role's record; mergeLeave writes nothing and only decides whether a session that does not own a pull request may merge it, by whether it holds the current generation, and says the owners and holder when it may not. Both read the same record, but one returns a record and the other a leave or a sentence."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:ad5160651abbae2a61b9ac04566ad07100d38a4cedeb77b6f07371a525510feb",
-      "review_key": "similar-code:review:v1:73000f569eda966af7ccb6d39908c98bec4b7d4db84a245236bada9501772768",
+      "candidate_id": "similar-code:candidate:v1:2981d9e8bfa65cbc8bdf331a25ae7103bca689b5dd3d63aff16448e1ec1e37c7",
+      "review_key": "similar-code:review:v1:3261319b5f55c92a30006b223386292656dd8ed063a167b48fa77ef480bc35a1",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "endOfYear sets December 31; endOfMonth sets the month's last day. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+      "outcome": "related-but-distinct",
+      "rationale": "claim decides what a claim writes to the role's record; mergeLeave writes nothing and only decides whether a session that does not own a pull request may merge it, by whether it holds the current generation, and says the owners and holder when it may not. Both read the same record, but one returns a record and the other a leave or a sentence."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d302f05e148c1f4971dfbe27c1d451501248fa36a9041316350d6d8ae461e198",
+      "review_key": "similar-code:review:v1:4986330f55638e30eee7166f3045301a849c39b2c965a9810ecd81ab5a365df4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "headline gives only a footer session's bold title (thread title, else harness name, else untitled); sessionWords puts that title with the thread id, harness session id and model in one plain line for a refusal. headline takes the footer's Session class, which a record's holder is not, so it cannot be called with a holder's session."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2ee7f2a895872c132a9789b015fa311b24326c9691c22b82533c63d3732533eb",
+      "review_key": "similar-code:review:v1:c6f4581003b124215a0a614d3182f9551aada380663b4e86bfa7888217f24161",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "successor builds the holder a handover names, knowing only a T3 thread and a machine, with every other session fact none and the harness Unknown; the test's holder builds a full fixture session with a title, harness ClaudeCode, entrypoint and model. Same constructor call, different data."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d920071ec9268951ac9927f8ada1c65993fa4df45958cf4f5bbf9e0c9ae59718",
+      "review_key": "similar-code:review:v1:853f962c15201939db2ecb553ddb5246e599d3a5dd1e26eb8e0c7e9aee0300a1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1f517b98d3bf716e2a70d2dbf87b53e86cb10a8cf8196af4b381d083b0b924e2",
+      "review_key": "similar-code:review:v1:c6c86c52de8e9be42a2a062d0d47227f50cb85514395cebf357189c4407de5b5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "claim lets any identified session take an empty, released or lapsed record and refuses HeldByAnother; handover lets only the current holder write a named successor as the next generation with taken HandedOver and itself as predecessor, refusing NotHolder. Both write a RoleRecord, but who may write and what is written differ."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ad595335f0c559e07bea2165c47c76b0fe3ebacf2cb453cea790d7f4404b01e3",
@@ -13671,6 +13743,33 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "catalog-contract ItemQuery facetsOf counts facets of FacetItem values with their own countsOf/rangeOf over BigDecimal costs; catalog-domain Catalog.memory facetsOf computes facets of StoredItems in the in-memory store, reading stocking and cost digits."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f5b151584cd42e8b40ae251a98fdce163cef183efdacfd776f2e4d2f20c10b3b",
+      "review_key": "similar-code:review:v1:3835e82ebb0d0318356938cd314928013e3bb030b8b873caf33f43ac6760c27b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "built writes a temporary app folder and provides the CLI's App service, file system and console for one command-line case; provideLayerThroughScope gives the jsonl journal's layer to an integration test through its scope. Both provide a layer in a test, for different services and packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8c5fb57243aa53b721ffdab2da0943be0beb8fab856f38d7a4a4b6d3b15121af",
+      "review_key": "similar-code:review:v1:11d7e67e23f06d3fa74bc1368f22cf021b79abecc1e5c580da8781e924dc3704",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both now hand their record to the one verdictJson; what remains in each is the shape of its own journey's reading. recordJson nulls the import-sample Seen's rowsRead and confirmed; tookBackJson nulls the take-back's nested imported reading and its Activity line, and takes differences it is given."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2fd7bbc9e5a80eb4bdee199034a05e2ebf2607030b1f8c960ac22e38545d0ffc",
+      "review_key": "similar-code:review:v1:3ac4191d72f336511e4c0d6e1cc73e6cc3aab365b7f76632fa510573f163224a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultAgrees checks the Result step's Imported plus Updated against the confirm's number, and says when either is missing; confirmAgrees checks the confirm's number against the Review's Ready count and says nothing when either is missing. Two different steps compared, with different rules for an absent count."
     },
     {
       "candidate_id": "similar-code:candidate:v1:d5e1ffe6ffd33aba1b4032fb6768b01a6b504b73ba92c6cf7df8481bd31a441a",
@@ -20540,6 +20639,33 @@
       "rationale": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:245d046483788f1a76f2641050f72ac938de6b9c5da1ebb8569467d01e7586bf",
+      "review_key": "similar-code:review:v1:3584323ba71b260e1f8c487aa3155da17bed32e55124c461f8a738b2cae124c7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreachableStates reports each state the start cannot reach. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed097dcaab83d1a3d4613957fb341791186c1910f53f9fa0c2b9e6bde1ce2788",
+      "review_key": "similar-code:review:v1:57d17bef7569ff95499133cccfa17a268641c8a022022f5c7a601e37aa308a02",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreachableStates reports states the start cannot reach. transitionProblems reports an unknown end or a repeated state and event. Each writes a different DefinitionProblem."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e42226d9b439f0033bf1b52ece62d7360a9a5c378b6361f8b587884417b82fb7",
+      "review_key": "similar-code:review:v1:b174a5c0c297f5f2a8a9ad051742b6c901c098cea5b0136e05d1e29defc93ea0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "transitionProblems reports an unknown end or a repeated state and event. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:cd85b0dfdb1d574bcf534ac65f67294a640a271e8f483b038aa5cd2bf9d49c6b",
       "review_key": "similar-code:review:v1:3310a7e4b449a61c4a2f19f516eea3cf02180d1bcbda461cdd3c6f3b11bc49d4",
       "candidate_worthy": true,
@@ -22403,49 +22529,22 @@
       "rationale": "markDispatchedLaunch wraps Playwright's server dispatcher launch method to toggle dispatchingLaunch around client-dispatched launches; refuseUndispatchedLaunch wraps the server browser-type launch method via gatedMethod to reject launches called while dispatchingLaunch is false. They are complementary halves of the launch gate, not duplicates."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:2ee7f2a895872c132a9789b015fa311b24326c9691c22b82533c63d3732533eb",
-      "review_key": "similar-code:review:v1:c6f4581003b124215a0a614d3182f9551aada380663b4e86bfa7888217f24161",
+      "candidate_id": "similar-code:candidate:v1:b12702e906237f572bb70d64de499fb2df264d0d293f5299a3295610c014c7df",
+      "review_key": "similar-code:review:v1:863b0b5dbcfe1bad1d467fc245078c6b72f0947e70cc1dd65e4712d44f580e3c",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "successor builds the holder a handover names, knowing only a T3 thread and a machine, with every other session fact none and the harness Unknown; the test's holder builds a full fixture session with a title, harness ClaudeCode, entrypoint and model. Same constructor call, different data."
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes, the integration stage's plugin routes and the stage password rule. Their stores and handlers differ."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:d920071ec9268951ac9927f8ada1c65993fa4df45958cf4f5bbf9e0c9ae59718",
-      "review_key": "similar-code:review:v1:853f962c15201939db2ecb553ddb5246e599d3a5dd1e26eb8e0c7e9aee0300a1",
+      "candidate_id": "similar-code:candidate:v1:ed7c1095bf66ff5c80578faad05f82a8da441f0295e97da80471be6eb6e0deb9",
+      "review_key": "similar-code:review:v1:ad89b4787d0b25998b73062202065818d727f23d553aa4a9f42c1b4b8fcfdce5",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:1f517b98d3bf716e2a70d2dbf87b53e86cb10a8cf8196af4b381d083b0b924e2",
-      "review_key": "similar-code:review:v1:c6c86c52de8e9be42a2a062d0d47227f50cb85514395cebf357189c4407de5b5",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "claim lets any identified session take an empty, released or lapsed record and refuses HeldByAnother; handover lets only the current holder write a named successor as the next generation with taken HandedOver and itself as predecessor, refusing NotHolder. Both write a RoleRecord, but who may write and what is written differ."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:2981d9e8bfa65cbc8bdf331a25ae7103bca689b5dd3d63aff16448e1ec1e37c7",
-      "review_key": "similar-code:review:v1:3261319b5f55c92a30006b223386292656dd8ed063a167b48fa77ef480bc35a1",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "claim decides what a claim writes to the role's record; mergeLeave writes nothing and only decides whether a session that does not own a pull request may merge it, by whether it holds the current generation, and says the owners and holder when it may not. Both read the same record, but one returns a record and the other a leave or a sentence."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:d302f05e148c1f4971dfbe27c1d451501248fa36a9041316350d6d8ae461e198",
-      "review_key": "similar-code:review:v1:4986330f55638e30eee7166f3045301a849c39b2c965a9810ecd81ab5a365df4",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "headline gives only a footer session's bold title (thread title, else harness name, else untitled); sessionWords puts that title with the thread id, harness session id and model in one plain line for a refusal. headline takes the footer's Session class, which a record's holder is not, so it cannot be called with a holder's session."
+      "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
     }
   ]
 }
