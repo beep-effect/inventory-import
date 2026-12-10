@@ -37,4 +37,4 @@ The table records which integration pull requests changed source in each package
 
 ## Blockers
 
-`doc-standard` and `doc-loop` have landed. Doc-loop step 3 is pull request 1620. Step 1 stays open: the lead fixer reports nothing left, the category fixer folded the last nine twin blocks in [the 2026-12-10 note](history/2026-12-10-category-twins.md), and the tag fixer's five remaining places are package names inside sentences, which it would cut. Steps 2, 3, 4 and 5 can each be their own pull request. Step 6 waits on them. The note lists the packages that still have no category-review ledger.
+Waits on `doc-standard` and `doc-loop`.
