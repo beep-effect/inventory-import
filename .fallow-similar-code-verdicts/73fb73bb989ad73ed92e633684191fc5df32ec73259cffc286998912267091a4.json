@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73fb73bb989ad73ed92e633684191fc5df32ec73259cffc286998912267091a4",
+  "review_key": "similar-code:review:v1:aacaa4bc7ac46ead6840a28c67976162c4241005165d97684dd668a84ef53101",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "JobsTableCellCode renders the job code in a monospace span; JobsTableCellReason renders the review's reason in muted text. Different fields and styling."
+}

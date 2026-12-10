@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd3d36e71dc22eed118eb246908397c0ed358ed0863303a128bae7908b28b665",
+  "review_key": "similar-code:review:v1:162c9fbbf814d9ba978ada5644ad895639b1efcdc8b842826058302b16459d6e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AlertDescription (alert.tsx) renders `alert-description` as <div> with \"col-start-2 grid justify-items-start gap-1\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

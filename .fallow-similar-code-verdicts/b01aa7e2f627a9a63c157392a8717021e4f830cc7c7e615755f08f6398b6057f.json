@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b01aa7e2f627a9a63c157392a8717021e4f830cc7c7e615755f08f6398b6057f",
+  "review_key": "similar-code:review:v1:8403191c27d969ed048db21f58bd2c7b6121615dfe560b39fcbc4b12afe9e5d6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importConfirm thisConfirm checks one batch exists; landed checks an item exists for the JSON row being read."
+}

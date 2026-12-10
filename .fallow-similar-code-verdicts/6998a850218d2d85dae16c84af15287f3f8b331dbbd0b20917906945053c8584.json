@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6998a850218d2d85dae16c84af15287f3f8b331dbbd0b20917906945053c8584",
+  "review_key": "similar-code:review:v1:b087248ff1a8c5688680237e4cf113c9335c47614bf9b38145504c8bbac67e69",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PageHeaderTitle (PageHeader.component.tsx) renders the page's truncated h1; PageHeader renders the outer div row holding content and actions. Different elements and roles."
+}

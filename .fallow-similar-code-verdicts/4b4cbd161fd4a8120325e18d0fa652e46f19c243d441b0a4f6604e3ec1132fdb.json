@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b4cbd161fd4a8120325e18d0fa652e46f19c243d441b0a4f6604e3ec1132fdb",
+  "review_key": "similar-code:review:v1:a4305e00beddd81f9d3a26a901d6d4534a9b91114a08930bbc562332dec253a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnsweredCell and BoxEditor are distinct cell editors/presentations in EditableCell with different input controls, commit semantics, and keyboard handling."
+}

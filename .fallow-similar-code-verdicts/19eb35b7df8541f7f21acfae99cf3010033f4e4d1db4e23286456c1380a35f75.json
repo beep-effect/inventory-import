@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:19eb35b7df8541f7f21acfae99cf3010033f4e4d1db4e23286456c1380a35f75",
+  "review_key": "similar-code:review:v1:bae75e3c8490ade30ebeabf8a5843be0053f8c773188a343e2143a83d9ccef75",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterOperatorSelector (data-table) picks an operator for a TanStack filter by its variant; the scratchpad's FilterOperatorSelector picks one for a query row by filterKey and the row's draft. The scratchpad experiment stays apart from the kit until it graduates."
+}

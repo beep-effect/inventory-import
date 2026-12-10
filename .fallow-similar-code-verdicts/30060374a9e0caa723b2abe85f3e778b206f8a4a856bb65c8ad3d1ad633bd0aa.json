@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:30060374a9e0caa723b2abe85f3e778b206f8a4a856bb65c8ad3d1ad633bd0aa",
+  "review_key": "similar-code:review:v1:297fc7487de238f2fe2aaa615816747bbfed79a69b3556673127f098f3bb8c84",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.ASecondCreateChangesNothing requires CreateItem on a stored item to leave its organization, creator, fields and version; Item.ARemovalIsOnlyOfAnUnchangedItem requires an item to become Removed only by RemoveItem on the version it names. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

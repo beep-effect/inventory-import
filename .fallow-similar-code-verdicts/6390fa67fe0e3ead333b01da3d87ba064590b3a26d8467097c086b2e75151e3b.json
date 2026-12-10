@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6390fa67fe0e3ead333b01da3d87ba064590b3a26d8467097c086b2e75151e3b",
+  "review_key": "similar-code:review:v1:fd974240dde9ddef3c4d39556876be02aeab19544b48161e58f66c0189ec25c5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode generatorsWrapped flags non-generator functions that return Effect.gen; generatorsUntyped flags Effect.fn generator bodies that lack an Effect.fn.Return type. Two different laws."
+}

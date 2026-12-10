@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42ee8989efe10525c099fef134cfe78a93d078e5277ed40872cd6e09ced46599",
+  "review_key": "similar-code:review:v1:691bba390108528c6b6d5924d6dc0c6c547ba2ed9ce1dc80269489005bbab791",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogTrigger (alert-dialog.tsx) renders <AlertDialogTriggerPart>; MenuTrigger (menu.tsx) renders <MenuTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

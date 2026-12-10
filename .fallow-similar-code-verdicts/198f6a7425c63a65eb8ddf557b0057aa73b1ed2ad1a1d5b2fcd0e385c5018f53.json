@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:198f6a7425c63a65eb8ddf557b0057aa73b1ed2ad1a1d5b2fcd0e385c5018f53",
+  "review_key": "similar-code:review:v1:41d2bce6f8598c5f787618aac66af8450f561b09ead448b4cf6e0aeb50821727",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AvatarImage and AvatarFallback are two parts of avatar.tsx: AvatarImage renders <AvatarImagePart> with \"aspect-square size-full\"; AvatarFallback renders <AvatarFallbackPart> with \"flex size-full items-center justify-center rounded-full bg-muted ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

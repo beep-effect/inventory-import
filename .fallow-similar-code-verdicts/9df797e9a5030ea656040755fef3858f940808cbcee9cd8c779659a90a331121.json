@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9df797e9a5030ea656040755fef3858f940808cbcee9cd8c779659a90a331121",
+  "review_key": "similar-code:review:v1:77e10f28eaf86ddbd64b08b0fd459f5ff3d4d1e4fa21e5ab7fa0aed4a8d7f3ad",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "atomNamesCode boundBy returns the identifier nodes a pattern binds, while wordsCode boundIn returns name and start records and accepts non-node input; different result shapes for their callers."
+}

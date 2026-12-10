@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88d1392f6df6bd105a594f42ce095530030d376880b43b811f9b47dfde24598b",
+  "review_key": "similar-code:review:v1:9554c2b7538a40e2d20dd69303c42d340f24f5f8ca105ecba0c8a552f70fd787",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ComponentNames.test placesOf formats readComponentNames findings, Missing and Named cases; AtomNames.test namedIn formats readAtomNames findings with name, fault and instead. Each test formats its own law's records."
+}

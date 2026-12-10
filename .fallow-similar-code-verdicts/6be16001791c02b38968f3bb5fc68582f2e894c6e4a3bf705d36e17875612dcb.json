@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6be16001791c02b38968f3bb5fc68582f2e894c6e4a3bf705d36e17875612dcb",
+  "review_key": "similar-code:review:v1:61933b9f83ab88134aa1b91821ff03979ab54cd1001eb2b6ecabeed4f4f8d17a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "explicitIndentBlockSeqStart prepends a document start for a block sequence root under an explicit indentation indicator, while foldedTrailingBlanksDrop removes the document start before a single-line folded scalar root followed by several trailing blank lines."
+}

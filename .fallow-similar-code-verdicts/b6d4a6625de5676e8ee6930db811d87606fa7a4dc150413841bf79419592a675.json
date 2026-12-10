@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b6d4a6625de5676e8ee6930db811d87606fa7a4dc150413841bf79419592a675",
+  "review_key": "similar-code:review:v1:9090c689629f30ba03837f8d38565230d3fc9522f5258c02c696af7903e5e08e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "latestMergeBefore picks the latest pull request merged at or before a run's making; pullRequestOf picks the one pull request whose branch is the run's and whose life holds the run, none when two match. A match by merge time against a match by branch and life."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4c058d3398f9bd0545f2cb5b85f11c5caa24b73c35862bb94248e1e4f351ccf",
+  "review_key": "similar-code:review:v1:6dcc3f7ef9793993391efe17868860b2dda04acd5899d65a18a9d9f2c13b5e01",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inWindow stubs window with getters that call a storage thunk (to throw on access); openPage stubs an EventTarget window with two record-backed storages. Different stubs for different failure modes."
+}

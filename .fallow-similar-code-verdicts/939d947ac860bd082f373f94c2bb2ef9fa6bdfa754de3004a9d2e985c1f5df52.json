@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:939d947ac860bd082f373f94c2bb2ef9fa6bdfa754de3004a9d2e985c1f5df52",
+  "review_key": "similar-code:review:v1:6ba2d4f81307bcca709e456d7ed0132270e870a1acd2539482140deba8196658",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode memberOf returns the owner and property of one non-computed member expression; shapesCode chainRoot recurses through calls and casts to the identifier at the root of a member chain."
+}

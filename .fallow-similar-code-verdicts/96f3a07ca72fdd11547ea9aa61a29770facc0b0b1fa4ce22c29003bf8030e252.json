@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:96f3a07ca72fdd11547ea9aa61a29770facc0b0b1fa4ce22c29003bf8030e252",
+  "review_key": "similar-code:review:v1:41a294c45a58483a50b5050a4c6a164257841a1d3a5f601e29fb11029280d686",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ProposalGroup readQualifiedGroup reads the near/ask/suggested/form tails of a field group key; readGroup reads whole keys (capitals, decimal comma, discontinued, preferred) and splits field keys. Two stages of one parser."
+}

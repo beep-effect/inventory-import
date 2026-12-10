@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:33564c3ba81451815cbf869e8fa7bd6c0984d3aee94cca648d62c33adbc06fde",
+  "review_key": "similar-code:review:v1:97001f4ee2a790bbbf525dd54ca2085ba7cefd62ffed8a627a81df5f4fedf5ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuItemIcon (menu.tsx) renders <MenuItemIconPart> with \"flex shrink-0 items-center justify-center\"; CommandItemIcon (command.tsx) renders <CommandItemIconPart> with \"flex shrink-0 items-center justify-center\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

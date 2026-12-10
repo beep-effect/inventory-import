@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e56edc5115909f05de2178e5db56d83e47db22b4e4e3c33dc1126160cd8ace12",
+  "review_key": "similar-code:review:v1:476958413609b552e6fdb888c4291d446301a534f23f4d776016d19d60afe639",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "The test helper column in apps/inventory/test/server/support/columns.ts and column in packages/catalog/domain/test/TableView.test.ts are the same builder, but they cannot share one module. catalog-domain depends only on catalog-contract and kernel. A contract or domain may export only kind pattern keys, never a one-file test fixture (decision 25b, laws boundaries refuses ./ItemColumns). The app test and the domain test therefore each keep their own copy."
+}

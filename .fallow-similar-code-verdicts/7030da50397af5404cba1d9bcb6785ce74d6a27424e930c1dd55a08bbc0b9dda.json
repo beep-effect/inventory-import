@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7030da50397af5404cba1d9bcb6785ce74d6a27424e930c1dd55a08bbc0b9dda",
+  "review_key": "similar-code:review:v1:b32a969fc88beef27bc6b1a303c581b618413e8bb13f21b9194c2da3e3326f29",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelPart configures hour-long unforced model checks with selectable property runs; packageChecks configures fifteen-minute forced package checks."
+}

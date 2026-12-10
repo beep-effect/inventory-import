@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:92d9a56a8aecaf8230ea5bb73514e029ba7e028141248775d0a59280d4ec6e36",
+  "review_key": "similar-code:review:v1:f24cc5484a9d39b6b7a4a8a5cfb6d504620af8bd0eac7827b430fa970e92be5f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "standardsTable renders standards with a docs link, description, numbered-rules cell and reach, while lawsTable renders law name, checks and reach; each is a column spec over the shared tableOf."
+}

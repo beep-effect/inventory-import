@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:32ae4bcb19a6f570f1cc2d64e105d6444ff1dd0012e4b9fb88bc975e94b59bc6",
+  "review_key": "similar-code:review:v1:5e8512eff39b21cc5f2bd6ba60c2a602ec1cc9641e2d090f1faf35416b66b5e2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hasNewlineSpacesTab finds a line break followed by spaces and then a tab, while hasWhitespaceBeforeNewline finds a space or tab immediately before a line break; they look on opposite sides of the break."
+}

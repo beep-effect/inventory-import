@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c344196da392992ed8f624775cecf5da8704695497bb892d61ec3fe847e133bc",
+  "review_key": "similar-code:review:v1:603617ec9e9769fd03f8683bf929d043daaffdc8b92360ba95aabd968e58acbe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipTrigger (tooltip.tsx) renders `tooltip-trigger` as <TooltipPrimitive.Trigger>; DialogTrigger (dialog.tsx) renders `dialog-trigger` as <DialogPrimitive.Trigger>. The same Trigger wrapper over two different primitives (TooltipPrimitive.Trigger, DialogPrimitive.Trigger), kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:525cd99d0ed7698b7ad1789d54ee386e4be9725c1f606c1f7abb91e10e9de5cc",
+  "review_key": "similar-code:review:v1:bd2b8847779e3969aa763a6975fdfa769a5a79794a4cb976afd6aa65a263d266",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionIdentityFix removedSpan gives the span to remove for an unused import, and calls besideSpan when other specifiers stay. A caller and its helper."
+}

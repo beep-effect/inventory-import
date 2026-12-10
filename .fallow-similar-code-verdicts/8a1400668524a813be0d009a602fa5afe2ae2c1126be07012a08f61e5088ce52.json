@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8a1400668524a813be0d009a602fa5afe2ae2c1126be07012a08f61e5088ce52",
+  "review_key": "similar-code:review:v1:7c760fa8376d9f6a8c66f878516e0ce24dc78cdf0df1b68e97356d654869dcd5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LengthConstraint.atLeast sets a minimum length; LengthConstraint.exactly sets both ends through between. Different constraints."
+}

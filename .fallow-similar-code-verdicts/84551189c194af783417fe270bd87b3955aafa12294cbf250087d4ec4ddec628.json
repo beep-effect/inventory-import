@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84551189c194af783417fe270bd87b3955aafa12294cbf250087d4ec4ddec628",
+  "review_key": "similar-code:review:v1:24b4350553232c4fbda1c9c09bca4815edf7a66e0a9c9cd2dadc6f11cea3d840",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "saidPerCall builds the model app's per-call session layer in the caller's scope and provides it; provideLayerThroughScope in the jsonl journal test builds any layer in a scope of its own. A fixed layer kept open by the caller against a general helper that closes its own scope."
+}

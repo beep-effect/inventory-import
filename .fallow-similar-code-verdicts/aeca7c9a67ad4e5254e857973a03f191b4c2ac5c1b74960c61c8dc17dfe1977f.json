@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aeca7c9a67ad4e5254e857973a03f191b4c2ac5c1b74960c61c8dc17dfe1977f",
+  "review_key": "similar-code:review:v1:392b678e94ff4bd1ee194c69739af7293dda539fbef275ec7bdf8f615eedc1b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode memberOf reads a member expression's owner and name, while literalCaseCode keyOf reads an object property's key with its offset, accepting string keys."
+}

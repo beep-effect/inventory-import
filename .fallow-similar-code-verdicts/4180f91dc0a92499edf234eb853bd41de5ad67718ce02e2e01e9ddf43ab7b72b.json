@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4180f91dc0a92499edf234eb853bd41de5ad67718ce02e2e01e9ddf43ab7b72b",
+  "review_key": "similar-code:review:v1:1b915797c03ffe5c52bb359af3074b88e34e6f1fe9ad757040477c8298e74882",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectGroup and SelectValue are two parts of select.tsx: SelectGroup renders <SelectGroupPart>; SelectValue renders <SelectValuePart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

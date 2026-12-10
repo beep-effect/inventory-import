@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:23e587d7e3a5fda1148f30bf55b1f89d31c778fe8553c10a4734a5e25683257d",
+  "review_key": "similar-code:review:v1:7aee88e26576c0a98119a8ff013eec3ea91f3a769a816bd2fc1b066e2cf51dfe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import); Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

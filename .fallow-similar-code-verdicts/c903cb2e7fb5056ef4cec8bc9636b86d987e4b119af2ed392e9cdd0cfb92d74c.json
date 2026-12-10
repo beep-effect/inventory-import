@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c903cb2e7fb5056ef4cec8bc9636b86d987e4b119af2ed392e9cdd0cfb92d74c",
+  "review_key": "similar-code:review:v1:0cbcb8a92fb29b087eae6a13dbc5f406475c1fa3a1dffff0600e1305e8184165",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StoredKeys.test namedFiles fakes IndexedDB to record every name asked for; SavedProgress.test indexedFiles fakes it with commit, abort and refusal so writes show only on commit."
+}

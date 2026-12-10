@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:46a95017888c02b720f77b6e8983f18639b0d0a4f4ffdeadc331bd57cace3a10",
+  "review_key": "similar-code:review:v1:7863161290a4018d486beaada6a354de8aa05890913ec63a9d2dccee5063a9e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Census.test fixture builds seven runs (pull requests, a rerun, pushes to main and a release, a dispatch) with their jobs for the census of run outcomes; CensusPulls.test fixture builds four pull requests (code, documents, open, merged before the window) and eight runs with their jobs for the census by pull request. Different data for different programs; the record builders they share (runOf, jobOf, pullOf) are already one."
+}

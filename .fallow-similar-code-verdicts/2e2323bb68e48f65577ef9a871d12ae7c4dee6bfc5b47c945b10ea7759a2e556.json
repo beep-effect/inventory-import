@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e2323bb68e48f65577ef9a871d12ae7c4dee6bfc5b47c945b10ea7759a2e556",
+  "review_key": "similar-code:review:v1:baef3278c61c179acdfa7d4dfc783042762c789cbcafb7c68b3ef9f3683d090d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review recheckRow builds a context once and rechecks one edited row's problem; review runs the whole review of a table. recheckRow is the per-row path of the same rules, not a copy."
+}

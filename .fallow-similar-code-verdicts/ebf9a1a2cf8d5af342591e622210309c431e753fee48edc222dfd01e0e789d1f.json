@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ebf9a1a2cf8d5af342591e622210309c431e753fee48edc222dfd01e0e789d1f",
+  "review_key": "similar-code:review:v1:8aac48b29f876ba7a2943c9b36d82736464c64875368fb1809c1559e86c51ef0",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseOperator reads an optional relational operator; parseComparatorCore calls it and then parses a full version into a comparator, so it is a caller."
+}

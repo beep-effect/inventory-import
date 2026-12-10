@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bb5fbc220a005ee5551e80d723dd2f75e04755960dfd8453ee77fcf42b344ba7",
+  "review_key": "similar-code:review:v1:80fe57d56275d3b43548653c95c9d73c31ee8358ca446437de621ffdeaf47b8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tryCode dottedProperty returns only the property name, while loopLawsCode memberNames also returns the unwrapped object's name, \"\" when it has none, as an owner and name pair."
+}

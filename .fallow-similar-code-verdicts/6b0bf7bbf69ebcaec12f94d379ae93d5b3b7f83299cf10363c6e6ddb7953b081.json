@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6b0bf7bbf69ebcaec12f94d379ae93d5b3b7f83299cf10363c6e6ddb7953b081",
+  "review_key": "similar-code:review:v1:b141d097aa0be172e3cfe7bb81f81ff269254941678bc37b6dc00d037a481b31",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterItem renders one filter row in @inventory/data-table; DataTableFilterMenuContent renders the entire filter menu popover in the kit's TanStack Table component. Different responsibilities, packages, and state models."
+}

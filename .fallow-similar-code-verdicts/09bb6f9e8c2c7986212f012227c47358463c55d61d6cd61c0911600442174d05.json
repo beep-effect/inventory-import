@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09bb6f9e8c2c7986212f012227c47358463c55d61d6cd61c0911600442174d05",
+  "review_key": "similar-code:review:v1:52b99a2a915489e082322dd7b51e8c24ce733ea7e717d0646b4890d9a989aea9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourArrow and PopoverArrow render ui-sdk's PopoverArrow part with the same classes; the tour is drawn on ui-sdk's popover, and TourArrow is the tour's own public name for the arrow so a tour reads from one module."
+}

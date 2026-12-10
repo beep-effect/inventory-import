@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb178c9a68b57d82fb8c135060326124d2865e33b0b92c2dc633740313cd6791",
+  "review_key": "similar-code:review:v1:f6f04260903c45cb51bd519e5ecdae17506c772257e5073d55fc8867cb6875ed",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isAsciiUnreserved checks RFC 3987 ASCII unreserved code points (number); isPnChars checks SPARQL/Turtle PN_CHARS character class including Unicode ranges and U+00B7 (string)."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:31d4b4c325a6ea8df8a8c9b0413e6e2b849581a1b220d514d956c99fa9fb0a4e",
+  "review_key": "similar-code:review:v1:67d83fbb74dd379988725e3891a0f8da750b5d1a83adeb7dd71fd9df3b3a8b31",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode exportedBy lists the names an export statement exports, while SchemaIdiomHints declaredConsts returns [name, initializer] pairs of const declarations (exported or not) on the typed oxc AST."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df43ae5ad525552e7812e5a77a5ecd4b53b0801bc9dbb283183c4dd646330074",
+  "review_key": "similar-code:review:v1:5f9d355e1da7124209af762265efb50e501b56ae3f471f28ee24a3af7888da70",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

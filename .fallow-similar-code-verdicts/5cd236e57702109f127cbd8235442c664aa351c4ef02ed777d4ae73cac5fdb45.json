@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5cd236e57702109f127cbd8235442c664aa351c4ef02ed777d4ae73cac5fdb45",
+  "review_key": "similar-code:review:v1:20b3897e2274846c7318d43dfbd3cdbe999599dd0a6483bd30e3052b364a0dff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "acceptsFirstMiddleFinal is the generic boundary predicate combinator over any Unit sequence; acceptsEscapedUnits specializes it with LocalUnit first/middle/final predicates."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f692dc8efbe7a75d1d993f025e1818bd610d55014a9329e0d6497fee07c193e6",
+  "review_key": "similar-code:review:v1:b62d86577031238f3a5944cd63cb47493b6103d92d0cbcd1b396683b1e0d7248",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tsconfig's exported roundTrips test support takes an optional canonicalize transform; Markdown's file-local roundTrips also re-encodes the decoded value and compares the two encodings. Different properties in two packages' tests."
+}

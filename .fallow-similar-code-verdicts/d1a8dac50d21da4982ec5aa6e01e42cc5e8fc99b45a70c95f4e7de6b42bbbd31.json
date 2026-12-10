@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d1a8dac50d21da4982ec5aa6e01e42cc5e8fc99b45a70c95f4e7de6b42bbbd31",
+  "review_key": "similar-code:review:v1:31b7b3976d1aaee46eb697b7c4d14f6287865cab6420da816734deba8528da07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuRadioGroup and MenuGroup are two parts of menu.tsx: MenuRadioGroup renders <MenuRadioGroupPart>; MenuGroup renders <MenuGroupPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

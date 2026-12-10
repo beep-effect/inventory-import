@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e3d77a0d0d15f93151546d82a212adbad04f3a72b33c1099cba83f15c368497",
+  "review_key": "similar-code:review:v1:58d8b43d7850b079ce97b8860d39a2548af40b00d97fdc77d5d0ddf6d7e95f20",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageGroup (message.tsx) renders `message-group` as <div> with \"flex min-w-0 flex-col gap-2\"; ItemGroup (item.tsx) renders `item-group` as <div> with \"group/item-group flex flex-col\". The same Group part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

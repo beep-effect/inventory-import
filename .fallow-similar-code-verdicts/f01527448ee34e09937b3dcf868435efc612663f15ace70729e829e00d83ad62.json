@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f01527448ee34e09937b3dcf868435efc612663f15ace70729e829e00d83ad62",
+  "review_key": "similar-code:review:v1:5d0742e719a9e73e169a2adcfe3ac9ecb06542081e80cca5b4408b7249e882ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Imports.runtime putConfirmed sets a confirmed view and invalidates item reads; changeView updates a held view through a function if one is held."
+}

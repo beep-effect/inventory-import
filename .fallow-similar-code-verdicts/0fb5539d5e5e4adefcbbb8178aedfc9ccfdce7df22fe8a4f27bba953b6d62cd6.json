@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0fb5539d5e5e4adefcbbb8178aedfc9ccfdce7df22fe8a4f27bba953b6d62cd6",
+  "review_key": "similar-code:review:v1:f6485fc7d57653d8b075731875d1813b3c30e75ca9c926cf4bc6a01de212306b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIndexExtract statementExportNames returns exported names through ts-morph's typed Node API; shapesCode ownDeclaration unwraps an oxc export statement to its declaration node. Different parsers and outputs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:197ebc116a53f32bb9e3d75d2e516997254c3ed94dcfaf4bb9b6e846e9329b82",
+  "review_key": "similar-code:review:v1:f43d230df55cfe13febc575642a340a47f17d8a81a02e6cce3060916f5d19fc6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportActivity removedLine words a removal of an import; UploadActivity uploadedLine words a staged upload. Different activity facts and sentences."
+}

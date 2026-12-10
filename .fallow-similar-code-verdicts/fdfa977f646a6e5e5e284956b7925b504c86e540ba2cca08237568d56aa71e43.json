@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fdfa977f646a6e5e5e284956b7925b504c86e540ba2cca08237568d56aa71e43",
+  "review_key": "similar-code:review:v1:b865d1a55c22f6c9c994c0308429a9e68d618aadce9a01f915109df14136be0a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relabelSubject narrows and returns Subject while relabelObject narrows and returns ObjectTerm. Distinct RDF term union types."
+}

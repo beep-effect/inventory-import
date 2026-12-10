@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fbfca47ffb3bc55653d297117ee3801b44e8e2d8e7e1b404d14275079ee38f65",
+  "review_key": "similar-code:review:v1:a5ac89e5f6e1cda26a7733d59e04944bf2e736f338ccca29c68b99679cf452f9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.story.test decided makes a RowDecided event for a row; DraftRows.test groupDecided makes a GroupDecided event with fixed rows three and four. Different events."
+}

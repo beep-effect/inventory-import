@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:961a743385038d5e60037945382b74c72de653af5d833d1861f8e7b6a2b18e63",
+  "review_key": "similar-code:review:v1:6927fb48801d6d2bc9ff7d64262ddc6f819d5147b25eab929ee1ee0a64534fdf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemHeader (item.tsx) renders `item-header` as <div> with \"flex basis-full items-center justify-between\"; DrawerHeader (drawer.tsx) renders `drawer-header` as <div> with \"flex flex-col gap-0.5 p-4\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

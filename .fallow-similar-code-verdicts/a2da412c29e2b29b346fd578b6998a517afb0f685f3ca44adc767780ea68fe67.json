@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2da412c29e2b29b346fd578b6998a517afb0f685f3ca44adc767780ea68fe67",
+  "review_key": "similar-code:review:v1:e61d0183a5c34942b18d74cfe46984e1505d3004cd19e4823e9afcdfecddb477",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogTitle (alert-dialog.tsx) renders <AlertDialogTitlePart> with \"text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2\"; DialogDescription (dialog.tsx) renders <DialogDescriptionPart> with \"text-sm text-muted-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}
