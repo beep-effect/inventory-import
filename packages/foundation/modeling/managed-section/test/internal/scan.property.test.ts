@@ -11,7 +11,7 @@ import { CommentStyle } from "@beep/managed-section/CommentStyle"
 import { Section } from "@beep/managed-section/Section"
 import { SectionDialect } from "@beep/managed-section/SectionDialect"
 
-import { ScanFailure, ScanFailureReason, ScanResult, detectEol, normalizeEol, scan } from "../src/internal/scan.ts"
+import { ScanFailure, ScanFailureReason, ScanResult, detectEol, normalizeEol, scan } from "../../src/internal/scan.ts"
 import { fcRuns, roundTrips } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -22,6 +22,7 @@ describe("exported schema round trips", () => {
   roundTrips("ScanResult", ScanResult)
 })
 
+// literal-case: raw character fixtures for scan property testing
 const content = S.Literals(["a", " ", "\n", "\r\n", "😀", "\t"]).pipe(
   S.Array,
   Arbitrary.schema,
@@ -42,33 +43,35 @@ it.effect.prop(
   runs
 )
 
+// literal-case: LF and CRLF line-ending fixtures for scan property testing
+const EolFixture = S.Literals(["\n", "\r\n"])
+
 it.effect.prop(
   "scan/render fidelity retains content, attributes and identity with either EOL",
-  [content, Arbitrary.schema(S.Literals(["\n", "\r\n"]))],
-  ([body, eol]) =>
-    Effect.gen(function* () {
-      const dialect = SectionDialect.default
-      const section = Section.make({
-        key: "tool",
-        commentStyle: CommentStyle.hash,
-        content: normalizeEol(body),
-        attributes: { origin: "ci", mode: "strict" }
-      })
-      const rendered = yield* Effect.fromResult(dialect.render(section, eol))
-      const parsed = scan(rendered, dialect)
-      assert.strictEqual(parsed.ok, true)
-      if (parsed.ok) {
-        assert.strictEqual(parsed.sections.length, 1)
-        for (const placed of parsed.sections) {
-          assertTrue(Eq.equals(placed.section, section))
-          assert.strictEqual(Str.slice(placed.start, placed.end)(rendered), rendered)
-          const formatted = yield* Effect.fromResult(dialect.render(placed.section, eol))
-          assert.strictEqual(formatted, rendered)
-          const reparsed = scan(formatted, dialect)
-          assert.strictEqual(reparsed.ok, true)
-          if (reparsed.ok) assertTrue(Eq.equals(reparsed.sections[0]?.section, placed.section))
-        }
+  [content, Arbitrary.schema(EolFixture)],
+  Effect.fnUntraced(function* ([body, eol]) {
+    const dialect = SectionDialect.default
+    const section = Section.make({
+      key: "tool",
+      commentStyle: CommentStyle.hash,
+      content: normalizeEol(body),
+      attributes: { origin: "ci", mode: "strict" }
+    })
+    const rendered = yield* Effect.fromResult(dialect.render(section, eol))
+    const parsed = scan(rendered, dialect)
+    assert.strictEqual(parsed.ok, true)
+    if (parsed.ok) {
+      assert.strictEqual(parsed.sections.length, 1)
+      for (const placed of parsed.sections) {
+        assertTrue(Eq.equals(placed.section, section))
+        assert.strictEqual(Str.slice(placed.start, placed.end)(rendered), rendered)
+        const formatted = yield* Effect.fromResult(dialect.render(placed.section, eol))
+        assert.strictEqual(formatted, rendered)
+        const reparsed = scan(formatted, dialect)
+        assert.strictEqual(reparsed.ok, true)
+        if (reparsed.ok) assertTrue(Eq.equals(reparsed.sections[0]?.section, placed.section))
       }
-    }),
+    }
+  }),
   runs
 )

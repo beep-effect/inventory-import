@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -35,55 +36,55 @@ const styles = [
 it.effect.prop(
   "render/parse preserves content, attributes and markers and reaches a formatting fixed point",
   [Arbitrary.schema(SectionKey), Arbitrary.schema(S.String), Arbitrary.schema(Eol), Arbitrary.schema(StyleIndex)],
-  ([key, value, eol, index]) =>
-    Effect.gen(function* () {
-      const id = SectionId.make({ key, commentStyle: styles[index] })
-      const contentNoLineOfWhichCanFormAMarker = `data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}`
-      const section = id.section(contentNoLineOfWhichCanFormAMarker, { origin: "property", key })
-      const dialect = SectionDialect.default
-      const rendered = yield* Effect.fromResult(dialect.render(section, eol))
-      const parsed = yield* SectionDocument.parse(rendered, dialect)
-      const recovered = yield* Effect.fromOption(parsed.read(id))
-      assert.isTrue(S.toEquivalence(Section)(recovered, section))
-      const rerendered = yield* Effect.fromResult(dialect.render(recovered, eol))
-      assert.strictEqual(rerendered, rendered)
-      const reparsed = yield* Effect.fromResult(SectionDocument.parseResult(rerendered, dialect))
-      assert.isTrue(S.toEquivalence(SectionDocument)(reparsed, parsed))
-      assert.strictEqual(
-        dialect.beginMarker(id),
-        Str.replace(` origin="property" key="${key}"`, "")(Str.split(eol)(rendered)[0])
-      )
-      assert.strictEqual(dialect.endMarker(id), Str.split(eol)(rendered).at(-1))
-    }),
+  Effect.fnUntraced(function* ([key, value, eol, index]) {
+    const id = SectionId.make({ key, commentStyle: styles[index] })
+    const contentNoLineOfWhichCanFormAMarker = `data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}`
+    const section = id.section(contentNoLineOfWhichCanFormAMarker, { origin: "property", key })
+    const dialect = SectionDialect.default
+    const rendered = yield* Effect.fromResult(dialect.render(section, eol))
+    const parsed = yield* SectionDocument.parse(rendered, dialect)
+    const recovered = yield* Effect.fromOption(parsed.read(id))
+    assert.isTrue(S.toEquivalence(Section)(recovered, section))
+    const rerendered = yield* Effect.fromResult(dialect.render(recovered, eol))
+    assert.strictEqual(rerendered, rendered)
+    const reparsed = yield* Effect.fromResult(SectionDocument.parseResult(rerendered, dialect))
+    assert.isTrue(S.toEquivalence(SectionDocument)(reparsed, parsed))
+    assert.strictEqual(
+      dialect.beginMarker(id),
+      Str.replace(` origin="property" key="${key}"`, "")(Str.split(eol)(rendered)[0])
+    )
+    assertSome(A.last(Str.split(eol)(rendered)), dialect.endMarker(id))
+  }),
   runs
 )
 
 it.effect.prop(
   "trailing bare CR refuses LF rendering and preserves full fidelity with CRLF",
   [Arbitrary.schema(SectionKey), Arbitrary.schema(S.String), Arbitrary.schema(StyleIndex)],
-  ([key, value, index]) =>
-    Effect.gen(function* () {
-      const id = SectionId.make({ key, commentStyle: styles[index] })
-      const content = `data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}\r`
-      const section = id.section(content, { origin: "property", key })
-      const dialect = SectionDialect.default
-      const refused = dialect.render(section, "\n")
-      if (!Result.isFailure(refused)) assert.fail("LF must refuse a trailing bare CR")
-      assert.strictEqual(refused.failure.reason, "TrailingCarriageReturn")
-      assert.strictEqual(refused.failure.key, key)
-      const rendered = yield* Effect.fromResult(dialect.render(section, "\r\n"))
-      const parsed = yield* SectionDocument.parse(rendered, dialect)
-      const recovered = yield* Effect.fromOption(parsed.read(id))
-      assert.isTrue(S.toEquivalence(Section)(recovered, section))
-      assert.strictEqual(recovered.content, content)
-      const rerendered = yield* Effect.fromResult(dialect.render(recovered, "\r\n"))
-      assert.strictEqual(rerendered, rendered)
-      const reparsed = yield* SectionDocument.parse(rerendered, dialect)
-      assert.isTrue(S.toEquivalence(SectionDocument)(reparsed, parsed))
-      assertTrue(CheckOutcome.$is("UpToDate")(parsed.check(section)))
-      const repeated = yield* Effect.fromResult(parsed.reconcile([section]))
-      assert.strictEqual(repeated.text, rendered)
-      assert.isFalse(repeated.changed)
-    }),
+  Effect.fnUntraced(function* ([key, value, index]) {
+    const id = SectionId.make({ key, commentStyle: styles[index] })
+    const content = `data:${Str.replace(/\n/g, "\ndata:")(Str.replace(/\r/g, "")(value))}\r`
+    const section = id.section(content, { origin: "property", key })
+    const dialect = SectionDialect.default
+    const failure = Result.match(dialect.render(section, "\n"), {
+      onFailure: (error) => error,
+      onSuccess: () => assert.fail("LF must refuse a trailing bare CR")
+    })
+    assert.strictEqual(failure.reason, "TrailingCarriageReturn")
+    assert.strictEqual(failure.key, key)
+    const rendered = yield* Effect.fromResult(dialect.render(section, "\r\n"))
+    const parsed = yield* SectionDocument.parse(rendered, dialect)
+    const recovered = yield* Effect.fromOption(parsed.read(id))
+    assert.isTrue(S.toEquivalence(Section)(recovered, section))
+    assert.strictEqual(recovered.content, content)
+    const rerendered = yield* Effect.fromResult(dialect.render(recovered, "\r\n"))
+    assert.strictEqual(rerendered, rendered)
+    const reparsed = yield* SectionDocument.parse(rerendered, dialect)
+    assert.isTrue(S.toEquivalence(SectionDocument)(reparsed, parsed))
+    assertTrue(CheckOutcome.$is("UpToDate")(parsed.check(section)))
+    const repeated = yield* Effect.fromResult(parsed.reconcile([section]))
+    assert.strictEqual(repeated.text, rendered)
+    assert.isFalse(repeated.changed)
+  }),
   runs
 )

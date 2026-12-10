@@ -19,11 +19,16 @@ import type { Section, SectionId } from "./Section.schema.ts"
 import { PlacedSection } from "./Section.schema.ts"
 import type { SectionRenderError } from "./SectionDialect.ts"
 import { Eol, SectionDialect } from "./SectionDialect.ts"
-import { CheckOutcome, SectionReconciliation } from "./SectionOutcome.ts"
+import { CheckOutcome, ScanFailureReason, SectionReconciliation } from "./SectionOutcome.ts"
 import { $I } from "./internal/identity.ts"
 import { ReconcileInput, reconcile } from "./internal/reconcile.ts"
-import { ScanFailureReason, detectEol, identityOf, normalizeEol, scan } from "./internal/scan.ts"
+import { detectEol, identityOf, normalizeEol, scan } from "./internal/scan.ts"
 
+/**
+ * The resulting text, per-section outcomes and byte-change indicator.
+ *
+ * @category models
+ */
 export { SectionReconciliation } from "./SectionOutcome.ts"
 
 /**
@@ -44,7 +49,7 @@ export { SectionReconciliation } from "./SectionOutcome.ts"
  * import { SectionParseError } from "@beep/managed-section/SectionDocument"
  *
  * const error = SectionParseError.make({ reason: "DuplicateSection", line: 7, key: "example-tool" })
- * console.log(error.message) // Managed section appears twice for section "example-tool" at line 7
+ * void error.message
  * ```
  *
  * @category errors
@@ -77,9 +82,9 @@ export class SectionParseError extends S.TaggedError<SectionParseError, { readon
       })
     )
   },
-  $I.annotations("SectionParseError", {
+  {
     description: "Raised when a document's managed-section structure cannot be read without guessing."
-  })
+  }
 ) {
   /**
    * Explains the ambiguity, identifying its section and source location when available.
@@ -90,14 +95,20 @@ export class SectionParseError extends S.TaggedError<SectionParseError, { readon
    * import { SectionParseError } from "@beep/managed-section/SectionDocument"
    *
    * const error = SectionParseError.make({ reason: "OrphanedEnd", line: 3 })
-   * console.log(error.message) // End marker closes no open section at line 3
+   * void error.message
    * ```
    *
    * @category getters
    */
   override get message(): string {
-    const where = this.path === undefined ? `line ${this.line}` : `${this.path}:${this.line}`
-    const which = this.key === undefined ? "" : ` for section "${this.key}"`
+    const where = O.match(O.fromUndefinedOr(this.path), {
+      onNone: () => `line ${this.line}`,
+      onSome: (path) => `${path}:${this.line}`
+    })
+    const which = O.match(O.fromUndefinedOr(this.key), {
+      onNone: () => "",
+      onSome: (key) => ` for section "${key}"`
+    })
     return `${REASON_PROSE[this.reason]}${which} at ${where}`
   }
 
@@ -116,26 +127,42 @@ export class SectionParseError extends S.TaggedError<SectionParseError, { readon
    *
    * const error = SectionParseError.make({ reason: "OrphanedEnd", line: 3 })
    * const attributed = SectionParseError.at(error, "config.sh")
-   * console.log(attributed.message) // End marker closes no open section at config.sh:3
+   * void attributed.message
    * ```
    *
    * @category constructors
    */
   static readonly at: {
     /**
-     * Attribute `error` to `path`.
+     * Data-first: attribute `error` to `path`.
+     *
+     * **Example** (Attribute directly)
+     *
+     * ```ts
+     * import { SectionParseError } from "@beep/managed-section/SectionDocument"
+     *
+     * const error = SectionParseError.make({ reason: "OrphanedEnd", line: 3 })
+     * void SectionParseError.at(error, "config.sh")
+     * ```
      */
     (error: SectionParseError, path: string): SectionParseError
     /**
-     * Curried attributor for a fixed `path`.
+     * Data-last: attribute a parse failure to `path`.
+     *
+     * **Example** (Attribute in a pipe)
+     *
+     * ```ts
+     * import { SectionParseError } from "@beep/managed-section/SectionDocument"
+     *
+     * const error = SectionParseError.make({ reason: "OrphanedEnd", line: 3 })
+     * void SectionParseError.at("config.sh")(error)
+     * ```
      */
     (path: string): (error: SectionParseError) => SectionParseError
   } = dual(2, (error: SectionParseError, path: string): SectionParseError =>
-    SectionParseError.make({
-      reason: error.reason,
-      line: error.line,
-      ...(error.key === undefined ? {} : { key: error.key }),
-      path
+    O.match(O.fromUndefinedOr(error.key), {
+      onNone: () => SectionParseError.make({ reason: error.reason, line: error.line, path }),
+      onSome: (key) => SectionParseError.make({ reason: error.reason, line: error.line, key, path })
     })
   )
 }
@@ -183,12 +210,8 @@ const REASON_PROSE: Record<ScanFailureReason, string> = {
  *
  * const doc = SectionDocument.parseResult("# User preamble\n")
  * const id = SectionId.make({ key: "example-tool", commentStyle: CommentStyle.hash })
- * let changed = false
- * if (Result.isSuccess(doc)) {
- *   const next = doc.success.reconcile([id.section("echo hello")])
- *   changed = Result.isSuccess(next) && next.success.changed
- * }
- * console.log(changed) // true
+ * const next = Result.flatMap(doc, (parsed) => parsed.reconcile([id.section("echo hello")]))
+ * void Result.isSuccess(next)
  * ```
  *
  * @category models
@@ -216,9 +239,9 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
      */
     eol: Eol.pipe(S.annotateKey({ description: "The document's dominant line ending." }))
   },
-  $I.annotations("SectionDocument", {
+  {
     description: "A parsed document: its text, the dialect it was read with, and every managed section found in it."
-  })
+  }
 ) {
   /**
    * Parse a document. The synchronous primitive.
@@ -237,32 +260,59 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
    * import { SectionDocument } from "@beep/managed-section/SectionDocument"
    *
    * const result = SectionDocument.parseResult("# User preamble\n")
-   * console.log(Result.isSuccess(result) && result.success.sections.length) // 0
+   * void Result.isSuccess(result)
    * ```
    *
    * @category converting
    */
   static readonly parseResult: {
     /**
-     * Parse `text` synchronously with an optional dialect.
+     * Data-first: parse `text` synchronously with an optional dialect.
+     *
+     * **Example** (Parse directly)
+     *
+     * ```ts
+     * import { SectionDocument } from "@beep/managed-section/SectionDocument"
+     *
+     * void SectionDocument.parseResult("# User preamble\n")
+     * ```
      */
     (text: string, dialect?: SectionDialect): Result.Result<SectionDocument, SectionParseError>
     /**
-     * Curried synchronous parser for a fixed dialect.
+     * Data-last: parse source text synchronously with a fixed dialect.
+     *
+     * **Example** (Parse in a pipe)
+     *
+     * ```ts
+     * import { SectionDialect } from "@beep/managed-section/SectionDialect"
+     * import { SectionDocument } from "@beep/managed-section/SectionDocument"
+     *
+     * void SectionDocument.parseResult(SectionDialect.default)("# User preamble\n")
+     * ```
      */
     (dialect?: SectionDialect): (text: string) => Result.Result<SectionDocument, SectionParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    (
-      text: string,
-      dialect: SectionDialect = SectionDialect.default
-    ): Result.Result<SectionDocument, SectionParseError> => {
-      const scanned = scan(text, dialect)
-      if (!scanned.ok) {
-        const { reason, line, key } = scanned.failure
-        return Result.fail(SectionParseError.make({ reason, line, ...(key === undefined ? {} : { key }) }))
+    (text: string, dialect?: SectionDialect): Result.Result<SectionDocument, SectionParseError> => {
+      const scanWithDialect = (activeDialect: SectionDialect): Result.Result<SectionDocument, SectionParseError> => {
+        const scanned = scan(text, activeDialect)
+        if (!scanned.ok) {
+          const { reason, line, key } = scanned.failure
+          return Result.fail(
+            O.match(O.fromUndefinedOr(key), {
+              onNone: () => SectionParseError.make({ reason, line }),
+              onSome: (sectionKey) => SectionParseError.make({ reason, line, key: sectionKey })
+            })
+          )
+        }
+        return Result.succeed(
+          SectionDocument.make({ text, dialect: activeDialect, sections: scanned.sections, eol: detectEol(text) })
+        )
       }
-      return Result.succeed(SectionDocument.make({ text, dialect, sections: scanned.sections, eol: detectEol(text) }))
+      return O.match(O.fromUndefinedOr(dialect), {
+        onNone: () => scanWithDialect(SectionDialect.default),
+        onSome: scanWithDialect
+      })
     }
   )
 
@@ -277,31 +327,44 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
    * **Example** (Run document parsing in an Effect)
    *
    * ```ts
-   * import * as Effect from "effect/Effect"
    * import { SectionDocument } from "@beep/managed-section/SectionDocument"
    *
-   * const doc = Effect.runSync(SectionDocument.parse("# User preamble\n"))
-   * console.log(doc.text === "# User preamble\n") // true
+   * const program = SectionDocument.parse("# User preamble\n")
+   * void program
    * ```
    *
    * @category converting
    */
   static readonly parse: {
     /**
-     * Parse `text` in `Effect` with an optional dialect.
+     * Data-first: parse `text` in `Effect` with an optional dialect.
+     *
+     * **Example** (Parse directly)
+     *
+     * ```ts
+     * import { SectionDocument } from "@beep/managed-section/SectionDocument"
+     *
+     * void SectionDocument.parse("# User preamble\n")
+     * ```
      */
     (text: string, dialect?: SectionDialect): Effect.Effect<SectionDocument, SectionParseError>
     /**
-     * Curried Effect parser for a fixed dialect.
+     * Data-last: parse source text in `Effect` with a fixed dialect.
+     *
+     * **Example** (Parse in a pipe)
+     *
+     * ```ts
+     * import { SectionDialect } from "@beep/managed-section/SectionDialect"
+     * import { SectionDocument } from "@beep/managed-section/SectionDocument"
+     *
+     * void SectionDocument.parse(SectionDialect.default)("# User preamble\n")
+     * ```
      */
     (dialect?: SectionDialect): (text: string) => Effect.Effect<SectionDocument, SectionParseError>
   } = dual(
     (args) => P.isString(args[0]),
     Effect.fn("SectionDocument.parse")(
-      (
-        text: string,
-        dialect: SectionDialect = SectionDialect.default
-      ): Effect.Effect<SectionDocument, SectionParseError> =>
+      (text: string, dialect?: SectionDialect): Effect.Effect<SectionDocument, SectionParseError> =>
         Effect.fromResult(SectionDocument.parseResult(text, dialect))
     )
   )
@@ -313,17 +376,18 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
    *
    * ```ts
    * import * as Effect from "effect/Effect"
-   * import * as O from "effect/Option"
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    * import { SectionId } from "@beep/managed-section/Section"
+   * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    * import { SectionDocument } from "@beep/managed-section/SectionDocument"
    *
    * const id = SectionId.make({ key: "example-tool", commentStyle: CommentStyle.hash })
-   * const source = Effect.runSync(Effect.fromResult(SectionDocument.parseResult("")))
-   *   .dialect.render(id.section("echo hello"))
-   * const text = Effect.runSync(Effect.fromResult(source))
-   * const doc = Effect.runSync(SectionDocument.parse(text))
-   * console.log(O.getOrUndefined(doc.read(id))?.content) // echo hello
+   * const program = Effect.gen(function* () {
+   *   const text = yield* Effect.fromResult(SectionDialect.default.render(id.section("echo hello")))
+   *   const doc = yield* SectionDocument.parse(text)
+   *   return doc.read(id)
+   * })
+   * void program
    * ```
    *
    * @category getters
@@ -342,14 +406,14 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
    * **Example** (Test for an absent section identity)
    *
    * ```ts
-   * import * as Effect from "effect/Effect"
+   * import * as Result from "effect/Result"
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    * import { SectionId } from "@beep/managed-section/Section"
    * import { SectionDocument } from "@beep/managed-section/SectionDocument"
    *
    * const id = SectionId.make({ key: "example-tool", commentStyle: CommentStyle.hash })
-   * const doc = Effect.runSync(SectionDocument.parse("# User preamble\n"))
-   * console.log(doc.has(id)) // false
+   * const present = Result.map(SectionDocument.parseResult("# User preamble\n"), (doc) => doc.has(id))
+   * void present
    * ```
    *
    * @category predicates
@@ -370,15 +434,17 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
    * **Example** (Detect a section missing from a document)
    *
    * ```ts
-   * import * as Effect from "effect/Effect"
+   * import * as Result from "effect/Result"
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    * import { SectionId } from "@beep/managed-section/Section"
    * import { SectionDocument } from "@beep/managed-section/SectionDocument"
    * import { CheckOutcome } from "@beep/managed-section/SectionOutcome"
    *
    * const id = SectionId.make({ key: "example-tool", commentStyle: CommentStyle.hash })
-   * const doc = Effect.runSync(SectionDocument.parse(""))
-   * console.log(CheckOutcome.$is("Absent")(doc.check(id.section("echo hello")))) // true
+   * const outcome = Result.map(SectionDocument.parseResult(""), (doc) =>
+   *   CheckOutcome.$is("Absent")(doc.check(id.section("echo hello")))
+   * )
+   * void outcome
    * ```
    *
    * @category getters
@@ -409,15 +475,16 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
    * **Example** (Insert a section while preserving the preamble)
    *
    * ```ts
-   * import * as Effect from "effect/Effect"
+   * import * as Result from "effect/Result"
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    * import { SectionId } from "@beep/managed-section/Section"
    * import { SectionDocument } from "@beep/managed-section/SectionDocument"
    *
    * const id = SectionId.make({ key: "example-tool", commentStyle: CommentStyle.hash })
-   * const doc = Effect.runSync(SectionDocument.parse("# User preamble\n"))
-   * const result = Effect.runSync(Effect.fromResult(doc.reconcile([id.section("echo hello")])))
-   * console.log(result.changed) // true
+   * const reconciled = Result.flatMap(SectionDocument.parseResult("# User preamble\n"), (doc) =>
+   *   doc.reconcile([id.section("echo hello")])
+   * )
+   * void reconciled
    * ```
    *
    * @category combinators
@@ -446,16 +513,18 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
    *
    * ```ts
    * import * as Effect from "effect/Effect"
-   * import * as O from "effect/Option"
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    * import { SectionId } from "@beep/managed-section/Section"
    * import { SectionDocument } from "@beep/managed-section/SectionDocument"
    *
    * const id = SectionId.make({ key: "example-tool", commentStyle: CommentStyle.hash })
-   * const doc = Effect.runSync(SectionDocument.parse("# User preamble\n"))
-   * const result = Effect.runSync(Effect.fromResult(doc.reconcile([id.section("echo hello")])))
-   * const updated = Effect.runSync(SectionDocument.parse(result.text))
-   * console.log(O.getOrUndefined(updated.remove(id)) === doc.text) // true
+   * const program = Effect.gen(function* () {
+   *   const doc = yield* SectionDocument.parse("# User preamble\n")
+   *   const reconciled = yield* Effect.fromResult(doc.reconcile([id.section("echo hello")]))
+   *   const updated = yield* SectionDocument.parse(reconciled.text)
+   *   return updated.remove(id)
+   * })
+   * void program
    * ```
    *
    * @category combinators
@@ -474,10 +543,10 @@ export class SectionDocument extends S.Class<SectionDocument, { readonly brand: 
     const bom = Str.startsWith("\uFEFF")(this.text) ? "\uFEFF" : ""
     const before = Str.replace(/(?:\r?\n)+$/, "")(Str.slice(bom.length, found.start)(this.text))
     const after = Str.replace(/^(?:\r?\n)+/, "")(Str.slice(found.end)(this.text))
-    if (before !== "" && after !== "") {
+    if (Str.isNonEmpty(before) && Str.isNonEmpty(after)) {
       return O.some(`${bom}${before}${eol}${eol}${after}`)
     }
-    if (before !== "") {
+    if (Str.isNonEmpty(before)) {
       return O.some(`${bom}${before}${eol}`)
     }
     return O.some(bom + after)

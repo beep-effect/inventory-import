@@ -2,7 +2,7 @@ import { describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 
-import { parseAttributeRun } from "../src/internal/attributes.ts"
+import { parseAttributeRun } from "../../src/internal/attributes.ts"
 
 describe("attribute run boundary coverage", () => {
   it.effect("refuses incomplete runs instead of accepting a partial record", () =>

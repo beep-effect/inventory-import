@@ -6,6 +6,9 @@
  */
 
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { CommentStyle } from "./CommentStyle.schema.ts"
@@ -35,8 +38,8 @@ import { $I } from "./internal/identity.ts"
  * import * as S from "effect/Schema"
  * import { SectionKey } from "@beep/managed-section/Section"
  *
- * console.log(S.is(SectionKey)("SAVVY-LINT")) // true
- * console.log(S.is(SectionKey)("two words")) // false
+ * S.is(SectionKey)("SAVVY-LINT") // => true
+ * S.is(SectionKey)("two words") // => false
  * ```
  *
  * @category models
@@ -82,7 +85,7 @@ export declare namespace SectionKey {
  *
  * const ToolSection = SectionId.make({ key: "example-tool", commentStyle: CommentStyle.hash })
  * const block = ToolSection.section("echo hello")
- * console.log(block.content) // echo hello
+ * block.content // => "echo hello"
  * ```
  *
  * @category models
@@ -98,10 +101,10 @@ export class SectionId extends S.Class<SectionId, { readonly brand: unique symbo
      */
     commentStyle: CommentStyle.pipe(S.annotateKey({ description: "How this section's markers are commented out." }))
   },
-  $I.annotations("SectionId", {
+  {
     description:
       "What identifies a managed section inside a document: its key and the comment style its markers are written in."
-  })
+  }
 ) {
   /**
    * Pair this identity with the content a tool wants inside it.
@@ -119,18 +122,26 @@ export class SectionId extends S.Class<SectionId, { readonly brand: unique symbo
    * import { SectionId } from "@beep/managed-section/Section"
    *
    * const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
-   * console.log(id.section("echo hello", { origin: "ci" }).attributes.origin) // ci
+   * id.section("echo hello", { origin: "ci" }).attributes.origin // => "ci"
    * ```
    *
    * @category constructors
    */
-  section(content: string, attributes?: Readonly<Record<string, string>>): Section {
-    return Section.make({
-      key: this.key,
-      commentStyle: this.commentStyle,
-      content,
-      ...(attributes === undefined ? {} : { attributes })
-    })
+  get section(): {
+    (content: string): Section
+    (content: string, attributes: Readonly<Record<string, string>>): Section
+    (attributes: Readonly<Record<string, string>>): (content: string) => Section
+  } {
+    const key = this.key
+    const commentStyle = this.commentStyle
+    return dual(
+      (args) => P.isString(args[0]),
+      (content: string, attributes?: Readonly<Record<string, string>>): Section =>
+        O.match(O.fromUndefinedOr(attributes), {
+          onNone: () => Section.make({ key, commentStyle, content }),
+          onSome: (attrs) => Section.make({ key, commentStyle, content, attributes: attrs })
+        })
+    )
   }
 }
 
@@ -180,7 +191,7 @@ export declare namespace SectionId {
  * import { Section } from "@beep/managed-section/Section"
  *
  * const section = Section.make({ key: "tool", commentStyle: CommentStyle.hash, content: "echo hello" })
- * console.log(R.isEmptyRecord(section.attributes)) // true
+ * R.isEmptyRecord(section.attributes) // => true
  * ```
  *
  * @category models
@@ -213,9 +224,9 @@ export class Section extends S.Class<Section, { readonly brand: unique symbol }>
       })
     )
   },
-  $I.annotations("Section", {
+  {
     description: "A managed section: an identity plus the content its owner wants between the markers."
-  })
+  }
 ) {
   /**
    * This section's identity, without its content.
@@ -227,7 +238,7 @@ export class Section extends S.Class<Section, { readonly brand: unique symbol }>
    * import { Section } from "@beep/managed-section/Section"
    *
    * const section = Section.make({ key: "tool", commentStyle: CommentStyle.hash, content: "echo hello" })
-   * console.log(section.id.key) // tool
+   * section.id.key // => "tool"
    * ```
    *
    * @category getters
@@ -247,8 +258,8 @@ export class Section extends S.Class<Section, { readonly brand: unique symbol }>
    *
    * const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
    * const updated = id.section("old", { origin: "ci" }).withContent("new")
-   * console.log(updated.content) // new
-   * console.log(updated.attributes.origin) // ci
+   * updated.content // => "new"
+   * updated.attributes.origin // => "ci"
    * ```
    *
    * @category combinators
@@ -290,8 +301,8 @@ export declare namespace Section {
  *
  * const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
  * const placed = PlacedSection.make({ section: id.section("echo hello"), start: 0, end: 80, line: 1 })
- * console.log(placed.end - placed.start) // 80
- * console.log(placed.line) // 1
+ * placed.end - placed.start // => 80
+ * placed.line // => 1
  * ```
  *
  * @category models

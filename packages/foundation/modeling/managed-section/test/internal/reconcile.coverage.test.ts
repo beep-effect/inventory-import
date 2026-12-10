@@ -7,12 +7,13 @@ import { SectionId } from "@beep/managed-section/Section"
 import { SectionDialect } from "@beep/managed-section/SectionDialect"
 import { SyncOutcome } from "@beep/managed-section/SectionOutcome"
 
-import { ReconcileInput, reconcile } from "../src/internal/reconcile.ts"
-import { scan } from "../src/internal/scan.ts"
+import { ReconcileInput, reconcile } from "../../src/internal/reconcile.ts"
+import { scan } from "../../src/internal/scan.ts"
 
 describe("reconciliation cached render invariants", () => {
-  it.effect("inserts missing siblings on either side of a present slot using their pre-rendered blocks", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "inserts missing siblings on either side of a present slot using their pre-rendered blocks",
+    Effect.fnUntraced(function* () {
       const dialect = SectionDialect.default
       const a = SectionId.make({ key: "a", commentStyle: CommentStyle.hash }).section("first")
       const b = SectionId.make({ key: "b", commentStyle: CommentStyle.hash }).section("middle")

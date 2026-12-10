@@ -23,10 +23,12 @@ const inlineStylesForStructuralIdentity = [
   CommentStyle.make({ prefix: "<!--", suffix: "-->" })
 ] as const
 
+// literal-case: section key fixtures for property testing
 const Key = S.Literals(["alpha", "beta", "gamma", "delta"])
 const StyleIndexSinceLiteralsNameNoObjects = S.Literals([0, 1, 2])
 
 const MarkerFreeContentLines = S.Array(
+  // literal-case: section content line fixtures for property testing
   S.Literals(["", "a", "echo hi", "  indented", "# an ordinary comment", "trailing  "])
 ).check(S.isMaxLength(4))
 
@@ -52,22 +54,24 @@ const declaredUniqueByIdentityArb = Arbitrary.schema(Declared).pipe(
 )
 
 const markerFreeDocumentArb = Arbitrary.schema(
-  S.Array(S.Literals(["", "#!/bin/sh", "user line", "  spaced", "## heading", "set -e"])).check(S.isMaxLength(6))
+  S.Array(
+    // literal-case: document line fixtures for property testing
+    S.Literals(["", "#!/bin/sh", "user line", "  spaced", "## heading", "set -e"])
+  ).check(S.isMaxLength(6))
 ).pipe(Arbitrary.map((parts) => A.join(parts, "\n")))
 
 const reconcile: {
   (text: string, declared: ReadonlyArray<Section>): SectionReconciliation
   (declared: ReadonlyArray<Section>): (text: string) => SectionReconciliation
 } = dual(2, (text: string, declared: ReadonlyArray<Section>): SectionReconciliation => {
-  const parsed = SectionDocument.parseResult(text, SectionDialect.default)
-  if (!Result.isSuccess(parsed)) {
-    assert.fail(`document should parse: ${parsed.failure.reason}`)
-  }
-  const result = parsed.success.reconcile(declared)
-  if (!Result.isSuccess(result)) {
-    assert.fail(`reconciliation should succeed: ${result.failure.reason}`)
-  }
-  return result.success
+  const parsed = Result.match(SectionDocument.parseResult(text, SectionDialect.default), {
+    onFailure: (failure) => assert.fail(`document should parse: ${failure.reason}`),
+    onSuccess: (doc) => doc
+  })
+  return Result.match(parsed.reconcile(declared), {
+    onFailure: (failure) => assert.fail(`reconciliation should succeed: ${failure.reason}`),
+    onSuccess: (reconciliation) => reconciliation
+  })
 })
 
 describe("SectionDocument properties", () => {
@@ -93,13 +97,18 @@ describe("SectionDocument properties", () => {
     [markerFreeDocumentArb, declaredUniqueByIdentityArb],
     ([text, declared]) => {
       const result = reconcile(text, declared)
-      const original = A.filter(Str.split("\n")(text), (line) => Str.trim(line) !== "")
+      const original = A.filter(Str.split("\n")(text), (line) => !/^\s*$/.test(line))
       const produced = Str.split("\n")(result.text)
       let cursor = 0
       for (const line of original) {
-        const found = produced.indexOf(line, cursor)
-        assert.isAbove(found, -1, `user line "${line}" was lost`)
-        cursor = found + 1
+        const offset = O.match(
+          A.findFirstIndex(A.drop(produced, cursor), (candidate) => candidate === line),
+          {
+            onNone: () => assert.fail(`user line "${line}" was lost`),
+            onSome: (index) => index + 1
+          }
+        )
+        cursor += offset
       }
       return true
     }
@@ -110,12 +119,12 @@ describe("SectionDocument properties", () => {
     [markerFreeDocumentArb, declaredUniqueByIdentityArb],
     ([text, declared]) => {
       const result = reconcile(text, declared)
-      const parsed = SectionDocument.parseResult(result.text)
-      if (!Result.isSuccess(parsed)) {
-        assert.fail(`output should re-parse: ${parsed.failure.reason}`)
-      }
+      const parsed = Result.match(SectionDocument.parseResult(result.text), {
+        onFailure: (failure) => assert.fail(`output should re-parse: ${failure.reason}`),
+        onSuccess: (doc) => doc
+      })
       assert.deepStrictEqual(
-        A.map(parsed.success.sections, (placed) => placed.section.key),
+        A.map(parsed.sections, (placed) => placed.section.key),
         A.map(declared, (section) => section.key)
       )
       return true
@@ -129,12 +138,12 @@ describe("SectionDocument properties", () => {
       const createdSoTheSecondPassExercisesReassignment = reconcile(text, declared)
       const reversed = A.reverse(declared)
       const result = reconcile(createdSoTheSecondPassExercisesReassignment.text, reversed)
-      const parsed = SectionDocument.parseResult(result.text)
-      if (!Result.isSuccess(parsed)) {
-        assert.fail("reordered output should re-parse")
-      }
+      const parsed = Result.match(SectionDocument.parseResult(result.text), {
+        onFailure: () => assert.fail("reordered output should re-parse"),
+        onSuccess: (doc) => doc
+      })
       assert.deepStrictEqual(
-        A.map(parsed.success.sections, (placed) => placed.section.key),
+        A.map(parsed.sections, (placed) => placed.section.key),
         A.map(reversed, (section) => section.key)
       )
       assert.isTrue(
@@ -150,12 +159,12 @@ describe("SectionDocument properties", () => {
     [markerFreeDocumentArb, declaredUniqueByIdentityArb],
     ([text, declared]) => {
       const result = reconcile(text, declared)
-      const parsed = SectionDocument.parseResult(result.text)
-      if (!Result.isSuccess(parsed)) {
-        assert.fail("output should re-parse")
-      }
+      const parsed = Result.match(SectionDocument.parseResult(result.text), {
+        onFailure: () => assert.fail("output should re-parse"),
+        onSuccess: (doc) => doc
+      })
       for (const section of declared) {
-        assertTrue(CheckOutcome.$is("UpToDate")(parsed.success.check(section)))
+        assertTrue(CheckOutcome.$is("UpToDate")(parsed.check(section)))
       }
       return true
     }
@@ -185,19 +194,17 @@ describe("SectionDocument properties", () => {
     ([text, declared]) => {
       let current = reconcile(text, declared).text
       for (const section of declared) {
-        const parsed = SectionDocument.parseResult(current)
-        if (!Result.isSuccess(parsed)) {
-          assert.fail("intermediate document should parse")
-        }
-        const removed = parsed.success.remove(section.id)
-        assertTrue(O.isSome(removed))
-        current = O.getOrElse(removed, () => current)
+        const parsed = Result.match(SectionDocument.parseResult(current), {
+          onFailure: () => assert.fail("intermediate document should parse"),
+          onSuccess: (doc) => doc
+        })
+        current = O.getOrThrow(parsed.remove(section.id))
       }
-      const final = SectionDocument.parseResult(current)
-      if (!Result.isSuccess(final)) {
-        assert.fail("final document should parse")
-      }
-      assert.lengthOf(final.success.sections, 0)
+      const final = Result.match(SectionDocument.parseResult(current), {
+        onFailure: () => assert.fail("final document should parse"),
+        onSuccess: (doc) => doc
+      })
+      assert.lengthOf(final.sections, 0)
       return true
     }
   )

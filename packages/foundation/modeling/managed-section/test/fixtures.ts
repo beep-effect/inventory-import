@@ -13,19 +13,17 @@ import { SectionDialect } from "@beep/managed-section/SectionDialect"
 import type { SectionParseError } from "@beep/managed-section/SectionDocument"
 import { SectionDocument } from "@beep/managed-section/SectionDocument"
 
-export const expectRender = (result: Result.Result<string, SectionRenderError>): string => {
-  if (!Result.isSuccess(result)) {
-    assert.fail(`expected a rendered section, got ${result.failure.reason}`)
-  }
-  return result.success
-}
+export const expectRender = (result: Result.Result<string, SectionRenderError>): string =>
+  Result.match(result, {
+    onFailure: (failure) => assert.fail(`expected a rendered section, got ${failure.reason}`),
+    onSuccess: (rendered) => rendered
+  })
 
-export const expectRenderFailure = (result: Result.Result<string, SectionRenderError>): SectionRenderError => {
-  if (!Result.isFailure(result)) {
-    assert.fail("expected a render failure")
-  }
-  return result.failure
-}
+export const expectRenderFailure = (result: Result.Result<string, SectionRenderError>): SectionRenderError =>
+  Result.match(result, {
+    onFailure: (failure) => failure,
+    onSuccess: () => assert.fail("expected a render failure")
+  })
 
 /** A section identity in the default `#` style. */
 export const id = (key: string): SectionId => SectionId.make({ key, commentStyle: CommentStyle.hash })
@@ -56,13 +54,12 @@ export const parse: {
   (dialect?: SectionDialect): (text: string) => SectionDocument
 } = dual(
   (args) => P.isString(args[0]),
-  (text: string, dialect: SectionDialect = SectionDialect.default): SectionDocument => {
-    const result = SectionDocument.parseResult(text, dialect)
-    if (!Result.isSuccess(result)) {
-      assert.fail(`expected a parseable document, got ${result.failure.reason} at line ${result.failure.line}`)
-    }
-    return result.success
-  }
+  (text: string, dialect?: SectionDialect): SectionDocument =>
+    Result.match(SectionDocument.parseResult(text, dialect), {
+      onFailure: (failure) =>
+        assert.fail(`expected a parseable document, got ${failure.reason} at line ${failure.line}`),
+      onSuccess: (doc) => doc
+    })
 )
 
 export const parseFailure: {
@@ -70,11 +67,9 @@ export const parseFailure: {
   (dialect?: SectionDialect): (text: string) => SectionParseError
 } = dual(
   (args) => P.isString(args[0]),
-  (text: string, dialect: SectionDialect = SectionDialect.default): SectionParseError => {
-    const result = SectionDocument.parseResult(text, dialect)
-    if (!Result.isFailure(result)) {
-      assert.fail("expected the document to be rejected")
-    }
-    return result.failure
-  }
+  (text: string, dialect?: SectionDialect): SectionParseError =>
+    Result.match(SectionDocument.parseResult(text, dialect), {
+      onFailure: (failure) => failure,
+      onSuccess: () => assert.fail("expected the document to be rejected")
+    })
 )

@@ -7,33 +7,62 @@
 import * as Data from "effect/Data"
 import * as S from "effect/Schema"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { Section, SectionId } from "./Section.schema.ts"
 import { $I } from "./internal/identity.ts"
 
-class SyncCreated extends S.Opaque<SyncCreated>()(
-  S.TaggedStruct("Created", {
-    section: S.suspend(() => Section).pipe(S.annotateKey({ description: "The section added to the document." }))
-  }).pipe($I.annotate("SyncCreated", { description: "The section added to the document." }))
-) {}
+/**
+ * The ambiguities refused by the managed-section scanner.
+ *
+ * **Example** (Validate a structural failure reason)
+ *
+ * ```ts
+ * import * as S from "effect/Schema"
+ * import { ScanFailureReason } from "@beep/managed-section/SectionOutcome"
+ *
+ * S.is(ScanFailureReason)("OrphanedEnd") // => true
+ * ```
+ *
+ * @category models
+ */
+export const ScanFailureReason = LiteralKit([
+  "UnterminatedSection",
+  "OrphanedEnd",
+  "OverlappingSections",
+  "DuplicateSection"
+]).pipe($I.annotate("ScanFailureReason", { description: "The ambiguities refused by the managed-section scanner." }))
 
-class SyncUpdated extends S.Opaque<SyncUpdated>()(
-  S.TaggedStruct("Updated", {
-    before: S.suspend(() => Section).pipe(S.annotateKey({ description: "The previous section." })),
-    after: S.suspend(() => Section).pipe(S.annotateKey({ description: "The declared replacement." }))
-  }).pipe($I.annotate("SyncUpdated", { description: "The section updated in the document." }))
-) {}
+export type ScanFailureReason = typeof ScanFailureReason.Type
 
-class SyncUnchanged extends S.Opaque<SyncUnchanged>()(
-  S.TaggedStruct("Unchanged", {
-    section: S.suspend(() => Section).pipe(
-      S.annotateKey({ description: "The section already matching the declaration." })
-    )
-  }).pipe($I.annotate("SyncUnchanged", { description: "The section already matching the declaration." }))
-) {}
+export declare namespace ScanFailureReason {
+  /**
+   * `ScanFailureReason` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "UnterminatedSection" | "OrphanedEnd" | "OverlappingSections" | "DuplicateSection"
+}
 
-const syncConstructors = Data.taggedEnum<SyncCreated | SyncUpdated | SyncUnchanged>()
+const SyncCreated = S.TaggedStruct("Created", {
+  section: S.suspend(() => Section).pipe(S.annotateKey({ description: "The section added to the document." }))
+}).pipe($I.annotate("SyncCreated", { description: "The section added to the document." }))
+
+const SyncUpdated = S.TaggedStruct("Updated", {
+  before: S.suspend(() => Section).pipe(S.annotateKey({ description: "The previous section." })),
+  after: S.suspend(() => Section).pipe(S.annotateKey({ description: "The declared replacement." }))
+}).pipe($I.annotate("SyncUpdated", { description: "The section updated in the document." }))
+
+const SyncUnchanged = S.TaggedStruct("Unchanged", {
+  section: S.suspend(() => Section).pipe(
+    S.annotateKey({ description: "The section already matching the declaration." })
+  )
+}).pipe($I.annotate("SyncUnchanged", { description: "The section already matching the declaration." }))
+
+const syncConstructors = Data.taggedEnum<
+  typeof SyncCreated.Type | typeof SyncUpdated.Type | typeof SyncUnchanged.Type
+>()
 
 /**
  * What a sync did to one declared section.
@@ -49,7 +78,7 @@ const syncConstructors = Data.taggedEnum<SyncCreated | SyncUpdated | SyncUnchang
  * import { SyncOutcome } from "@beep/managed-section/SectionOutcome"
  *
  * const isUpdated = SyncOutcome.$is("Updated")
- * console.log(isUpdated(undefined))
+ * isUpdated(undefined) // => false
  * ```
  *
  * @category models
@@ -80,28 +109,24 @@ export declare namespace SyncOutcome {
     | { readonly _tag: "Unchanged"; readonly section: Section.Encoded }
 }
 
-class CheckAbsent extends S.Opaque<CheckAbsent>()(
-  S.TaggedStruct("Absent", {
-    id: S.suspend(() => SectionId).pipe(S.annotateKey({ description: "The absent section identity." }))
-  }).pipe($I.annotate("CheckAbsent", { description: "The section is absent from the document." }))
-) {}
+const CheckAbsent = S.TaggedStruct("Absent", {
+  id: S.suspend(() => SectionId).pipe(S.annotateKey({ description: "The absent section identity." }))
+}).pipe($I.annotate("CheckAbsent", { description: "The section is absent from the document." }))
 
-class CheckUpToDate extends S.Opaque<CheckUpToDate>()(
-  S.TaggedStruct("UpToDate", {
-    section: S.suspend(() => Section).pipe(
-      S.annotateKey({ description: "The section already matching the declaration." })
-    )
-  }).pipe($I.annotate("CheckUpToDate", { description: "The section already matches the declaration." }))
-) {}
+const CheckUpToDate = S.TaggedStruct("UpToDate", {
+  section: S.suspend(() => Section).pipe(
+    S.annotateKey({ description: "The section already matching the declaration." })
+  )
+}).pipe($I.annotate("CheckUpToDate", { description: "The section already matches the declaration." }))
 
-class CheckDrifted extends S.Opaque<CheckDrifted>()(
-  S.TaggedStruct("Drifted", {
-    onDisk: S.suspend(() => Section).pipe(S.annotateKey({ description: "The current section in the document." })),
-    expected: S.suspend(() => Section).pipe(S.annotateKey({ description: "The expected declaration." }))
-  }).pipe($I.annotate("CheckDrifted", { description: "The section on disk differs from the declaration." }))
-) {}
+const CheckDrifted = S.TaggedStruct("Drifted", {
+  onDisk: S.suspend(() => Section).pipe(S.annotateKey({ description: "The current section in the document." })),
+  expected: S.suspend(() => Section).pipe(S.annotateKey({ description: "The expected declaration." }))
+}).pipe($I.annotate("CheckDrifted", { description: "The section on disk differs from the declaration." }))
 
-const checkConstructors = Data.taggedEnum<CheckAbsent | CheckUpToDate | CheckDrifted>()
+const checkConstructors = Data.taggedEnum<
+  typeof CheckAbsent.Type | typeof CheckUpToDate.Type | typeof CheckDrifted.Type
+>()
 
 /**
  * What a check found without changing the document.
@@ -117,7 +142,7 @@ const checkConstructors = Data.taggedEnum<CheckAbsent | CheckUpToDate | CheckDri
  * import { CheckOutcome } from "@beep/managed-section/SectionOutcome"
  *
  * const isDrifted = CheckOutcome.$is("Drifted")
- * console.log(isDrifted(undefined))
+ * isDrifted(undefined) // => false
  * ```
  *
  * @category models
@@ -157,7 +182,7 @@ export declare namespace CheckOutcome {
  * import { SectionReconciliation } from "@beep/managed-section/SectionOutcome"
  *
  * const result = SectionReconciliation.make({ text: "hello", outcomes: [], changed: false })
- * console.log(result.changed) // false
+ * result.changed // => false
  * ```
  *
  * @category models

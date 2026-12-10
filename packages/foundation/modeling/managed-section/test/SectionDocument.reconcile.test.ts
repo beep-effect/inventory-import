@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
-import { constant, dual } from "effect/Function"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -23,24 +23,21 @@ const run = (options: {
   readonly text: string
   readonly sections: ReadonlyArray<Section>
   readonly dialect?: SectionDialect
-}): SectionReconciliation => {
-  const result = parse(options.text, options.dialect ?? SectionDialect.default).reconcile(options.sections)
-  if (!Result.isSuccess(result)) {
-    assert.fail(`expected reconciliation to succeed, got ${result.failure.reason}`)
-  }
-  return result.success
-}
+}): SectionReconciliation =>
+  Result.match(parse(options.text, options.dialect).reconcile(options.sections), {
+    onFailure: (failure) => assert.fail(`expected reconciliation to succeed, got ${failure.reason}`),
+    onSuccess: (reconciliation) => reconciliation
+  })
 
 const runFailure: {
   (text: string, sections: ReadonlyArray<Section>): SectionRenderError
   (sections: ReadonlyArray<Section>): (text: string) => SectionRenderError
-} = dual(2, (text: string, sections: ReadonlyArray<Section>): SectionRenderError => {
-  const result = parse(text).reconcile(sections)
-  if (!Result.isFailure(result)) {
-    assert.fail("expected reconciliation to be refused")
-  }
-  return result.failure
-})
+} = dual(2, (text: string, sections: ReadonlyArray<Section>): SectionRenderError =>
+  Result.match(parse(text).reconcile(sections), {
+    onFailure: (failure) => failure,
+    onSuccess: () => assert.fail("expected reconciliation to be refused")
+  })
+)
 
 const tags = (outcome: SectionReconciliation): ReadonlyArray<string> => A.map(outcome.outcomes, Struct.get("_tag"))
 
@@ -113,8 +110,8 @@ describe("SectionDocument.reconcile", () => {
 
     it("reports Updated carrying both sides", () => {
       const before = lines(block("alpha", "drifted"), "")
-      const outcome = run({ text: before, sections: [sectionA] }).outcomes[0]
-      if (outcome === undefined || !SyncOutcome.$is("Updated")(outcome)) {
+      const outcome = O.getOrThrow(A.head(run({ text: before, sections: [sectionA] }).outcomes))
+      if (!SyncOutcome.$is("Updated")(outcome)) {
         assert.fail("expected Updated outcome")
       }
       assert.strictEqual(outcome.before.content, "drifted")
@@ -137,10 +134,7 @@ describe("SectionDocument.reconcile", () => {
       const result = run({ text: before, sections: [sectionA] })
       assert.include(result.text, "# a user comment")
       assert.include(result.text, "trailing prose")
-      assert.strictEqual(
-        O.getOrElse(Str.indexOf("# a user comment")(result.text), constant(-1)),
-        O.getOrElse(Str.indexOf("# a user comment")(before), constant(-1))
-      )
+      assert.deepStrictEqual(Str.indexOf("# a user comment")(result.text), Str.indexOf("# a user comment")(before))
     })
 
     it("preserves a byte-order mark", () => {
@@ -192,11 +186,11 @@ describe("SectionDocument.reconcile", () => {
     it("refuses a style the dialect cannot scan back", () => {
       const narrow = SectionDialect.make({ phrase: "MANAGED SECTION", styles: [CommentStyle.hash] })
       const slashSection = SectionId.make({ key: "alpha", commentStyle: CommentStyle.slash }).section("x")
-      const result = parse("header\n", narrow).reconcile([slashSection])
-      if (!Result.isFailure(result)) {
-        assert.fail("expected a refusal")
-      }
-      assert.strictEqual(result.failure.reason, "UnknownCommentStyle")
+      const failure = Result.match(parse("header\n", narrow).reconcile([slashSection]), {
+        onFailure: (error) => error,
+        onSuccess: () => assert.fail("expected a refusal")
+      })
+      assert.strictEqual(failure.reason, "UnknownCommentStyle")
     })
 
     it("refuses one identity declared twice, rather than picking an intention", () => {
@@ -277,7 +271,10 @@ describe("reconciliation anchor review regressions", () => {
         "\n\n"
       )}\n`
       const result = run({ text: source, sections: declarations })
-      assert.strictEqual(result.text, source === "" ? expected : lines("header  ", foreign, "footer", "", expected))
+      assert.strictEqual(
+        result.text,
+        Str.isEmpty(source) ? expected : lines("header  ", foreign, "footer", "", expected)
+      )
       assert.deepStrictEqual(tags(result), ["Created", "Created", "Created", "Created"])
       assert.strictEqual(run({ text: result.text, sections: declarations }).text, result.text)
     }
@@ -293,13 +290,21 @@ describe("reconciliation anchor review regressions", () => {
       eol: doc.eol
     }
     assert.isTrue(S.is(ReconcileInput)(input))
-    const result = reconcileCore(ReconcileInput.make(input))
-    if (!Result.isSuccess(result)) assert.fail("valid core input must reconcile")
+    const reconciled = Result.match(reconcileCore(ReconcileInput.make(input)), {
+      onFailure: () => assert.fail("valid core input must reconcile"),
+      onSuccess: (value) => value
+    })
     assert.strictEqual(ReconcileOutput, SectionReconciliation)
-    assert.isTrue(S.is(ReconcileOutput)(result.success))
-    assert.strictEqual(Object.getPrototypeOf(result.success), Object.prototype)
-    assert.deepStrictEqual(R.keys(result.success), ["text", "outcomes", "changed"])
-    assert.isFalse(S.is(ReconcileOutput)({ ...result.success, outcomes: [R.singleton("_tag", "Created")] }))
+    assert.isTrue(S.is(ReconcileOutput)(reconciled))
+    assert.strictEqual(Object.getPrototypeOf(reconciled), Object.prototype)
+    assert.deepStrictEqual(R.keys(reconciled), ["text", "outcomes", "changed"])
+    assert.isFalse(
+      S.is(ReconcileOutput)({
+        text: reconciled.text,
+        changed: reconciled.changed,
+        outcomes: [R.singleton("_tag", "Created")]
+      })
+    )
   })
 })
 
@@ -321,7 +326,7 @@ describe("blank-prefix insertion regressions", () => {
       const doc = parse(prefix)
       const eol = doc.eol
       const separator =
-        prefix === "" || /(?:\r?\n){2}$/.test(prefix) ? "" : Str.endsWith("\n")(prefix) ? eol : eol + eol
+        Str.isEmpty(prefix) || /(?:\r?\n){2}$/.test(prefix) ? "" : Str.endsWith("\n")(prefix) ? eol : eol + eol
       const rendered = Result.getOrThrow(SectionDialect.default.render(sectionA, eol))
       const first = run({ text: prefix, sections: [sectionA] })
       assert.strictEqual(first.text, prefix + separator + rendered + eol)

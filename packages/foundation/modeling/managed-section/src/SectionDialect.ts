@@ -10,6 +10,7 @@ import * as Eq from "effect/Equal"
 import { dual } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -31,9 +32,7 @@ import { $I } from "./internal/identity.ts"
  * ```ts
  * import { Eol } from "@beep/managed-section/SectionDialect"
  *
- * console.log(Eol.literals.length) // 2
- * console.log(Eol.literals[0] === "\n") // true
- * console.log(Eol.literals[1] === "\r\n") // true
+ * void Eol.literals
  * ```
  *
  * @category models
@@ -69,7 +68,7 @@ export declare namespace Eol {
  * import { SectionRenderError } from "@beep/managed-section/SectionDialect"
  *
  * const error = SectionRenderError.make({ reason: "DuplicateDeclaration", key: "tool" })
- * console.log(error.message) // Section "tool" was declared twice in one call
+ * void error.message
  * ```
  *
  * @category errors
@@ -107,9 +106,9 @@ export class SectionRenderError extends S.TaggedError<SectionRenderError, { read
       })
     )
   },
-  $I.annotations("SectionRenderError", {
+  {
     description: "Raised when a section cannot be turned into marker-delimited text."
-  })
+  }
 ) {
   /**
    * Explains why rendering refused the named section.
@@ -120,7 +119,7 @@ export class SectionRenderError extends S.TaggedError<SectionRenderError, { read
    * import { SectionRenderError } from "@beep/managed-section/SectionDialect"
    *
    * const error = SectionRenderError.make({ reason: "InvalidAttribute", key: "tool", attribute: "origin" })
-   * console.log(error.message) // Section "tool" declares attribute "origin" with an invalid name or value
+   * void error.message
    * ```
    *
    * @category getters
@@ -133,9 +132,10 @@ export class SectionRenderError extends S.TaggedError<SectionRenderError, { read
         () => `Section "${this.key}" uses a comment style this dialect does not recognize`
       ),
       Match.when("InvalidAttribute", () =>
-        this.attribute === undefined
-          ? `Section "${this.key}" declares an attribute with an invalid name or value`
-          : `Section "${this.key}" declares attribute "${this.attribute}" with an invalid name or value`
+        O.match(O.fromUndefinedOr(this.attribute), {
+          onNone: () => `Section "${this.key}" declares an attribute with an invalid name or value`,
+          onSome: (attribute) => `Section "${this.key}" declares attribute "${attribute}" with an invalid name or value`
+        })
       ),
       Match.when(
         "TrailingCarriageReturn",
@@ -210,7 +210,7 @@ const literalSuffixGap = (options: {
   readonly end: number
   readonly suffix: string
   readonly suffixEnd: number
-}): number | undefined => {
+}): O.Option<number> => {
   const suffixStart = options.end - options.suffixEnd
   const suffixStop = options.end + options.suffix.length - options.suffixEnd
   if (
@@ -218,17 +218,17 @@ const literalSuffixGap = (options: {
     suffixStop > options.boundary ||
     Str.slice(suffixStart, suffixStop)(options.text) !== options.suffix
   ) {
-    return undefined
+    return O.none()
   }
   const gapStart = markerGapStart(options.text, suffixStart)
-  return gapStart === suffixStart ? undefined : gapStart
+  return gapStart === suffixStart ? O.none() : O.some(gapStart)
 }
 
 const ruleEndBeforeSuffix = (options: {
   readonly text: string
   readonly boundary: number
   readonly suffix: string
-}): number | undefined => {
+}): O.Option<number> => {
   const end = markerGapStart(options.text, options.boundary)
   const suffixEnd = markerGapStart(options.suffix, options.suffix.length)
   if (suffixEnd !== 0) {
@@ -243,35 +243,37 @@ const ruleEndBeforeSuffix = (options: {
   const whitespaceSuffixFollowsSeparateGap = Str.includes(options.suffix)(
     Str.slice(end + 1, options.boundary)(options.text)
   )
-  return whitespaceSuffixFollowsSeparateGap ? end : undefined
+  return whitespaceSuffixFollowsSeparateGap ? O.some(end) : O.none()
 }
 
 const ruleSpan: {
-  (text: string, end: number): RuleSpan | undefined
-  (end: number): (text: string) => RuleSpan | undefined
-} = dual(2, (text: string, end: number): RuleSpan | undefined => {
-  if (end < 3 || Str.slice(end - 3, end)(text) !== "---") return undefined
+  (text: string, end: number): O.Option<RuleSpan>
+  (end: number): (text: string) => O.Option<RuleSpan>
+} = dual(2, (text: string, end: number): O.Option<RuleSpan> => {
+  if (end < 3 || Str.slice(end - 3, end)(text) !== "---") return O.none()
   const ruleStart = end - 3
   const runEnd = markerGapStart(text, ruleStart)
-  return runEnd === ruleStart ? undefined : [ruleStart, runEnd]
+  return runEnd === ruleStart ? O.none() : O.some([ruleStart, runEnd])
 })
 
 const closingRule: {
-  (text: string, boundary: number, style: CommentStyle): RuleSpan | undefined
-  (boundary: number, style: CommentStyle): (text: string) => RuleSpan | undefined
-} = dual(3, (text: string, boundary: number, style: CommentStyle): RuleSpan | undefined => {
-  const end =
-    style.suffix === undefined
-      ? markerGapStart(text, boundary)
-      : ruleEndBeforeSuffix({ text, boundary, suffix: style.suffix })
-  return end === undefined ? undefined : ruleSpan(text, end)
+  (text: string, boundary: number, style: CommentStyle): O.Option<RuleSpan>
+  (boundary: number, style: CommentStyle): (text: string) => O.Option<RuleSpan>
+} = dual(3, (text: string, boundary: number, style: CommentStyle): O.Option<RuleSpan> => {
+  const end = O.match(O.fromUndefinedOr(style.suffix), {
+    onNone: () => O.some(markerGapStart(text, boundary)),
+    onSome: (suffix) => ruleEndBeforeSuffix({ text, boundary, suffix })
+  })
+  return O.flatMap(end, (offset) => ruleSpan(text, offset))
 })
 
 const multilineBoundariesAndCrLfBreaks = (text: string): readonly [ReadonlyArray<number>, ReadonlyArray<number>] => {
   const endings: Array<number> = []
   const breaks: Array<number> = []
   for (const match of Str.matchAll(/[\r\n\u2028\u2029]|$/g)(text)) {
-    const offset = O.getOrThrow(O.fromUndefinedOr(match.index))
+    const offsetOption = O.fromUndefinedOr(match.index)
+    if (O.isNone(offsetOption)) continue
+    const offset = offsetOption.value
     endings.push(offset)
     if (text[offset] === "\r" || text[offset] === "\n") breaks.push(offset)
   }
@@ -286,7 +288,7 @@ const closingBoundaries = (options: {
   const boundaries: Array<ClosingBoundary> = []
   for (const end of options.endings) {
     const boundary = closingRule(options.text, end, options.style)
-    if (boundary !== undefined) boundaries.push([end, boundary[0], boundary[1]])
+    if (O.isSome(boundary)) boundaries.push([end, boundary.value[0], boundary.value[1]])
   }
   return boundaries
 }
@@ -296,46 +298,41 @@ const markerAttributes = (options: {
   readonly match: RegExpMatchArray
   readonly headEnd: number
   readonly runEnd: number
-}): Record<string, string> | undefined => {
+}): O.Option<Record<string, string>> => {
   const runStart = markerGapEnd({ text: options.text, start: options.headEnd, limit: options.runEnd })
-  if (runStart >= options.runEnd) return {}
-  if (options.match[1] === "END") return undefined
+  if (runStart >= options.runEnd) return O.some({})
+  if (options.match[1] === "END") return O.none()
   const run = Str.slice(runStart, options.runEnd)(options.text)
   const parsed = parseAttributeRun(run)
-  if (O.isNone(parsed)) return undefined
+  if (O.isNone(parsed)) return O.none()
   options.match[3] = run
-  return parsed.value
+  return parsed
 }
 
-class BoundaryCursor {
-  #boundary = 0
-  #break = 0
-  #consumedRegardlessOfAttributes = 0
-  readonly #text: string
-  readonly #breaks: ReadonlyArray<number>
-  readonly #boundaries: ReadonlyArray<ClosingBoundary>
+const makeBoundaryCursor = (options: {
+  readonly text: string
+  readonly breaks: ReadonlyArray<number>
+  readonly boundaries: ReadonlyArray<ClosingBoundary>
+}) => {
+  let boundary = 0
+  let lineBreak = 0
+  let consumedRegardlessOfAttributes = 0
 
-  constructor(text: string, breaks: ReadonlyArray<number>, boundaries: ReadonlyArray<ClosingBoundary>) {
-    this.#text = text
-    this.#breaks = breaks
-    this.#boundaries = boundaries
+  const advance = (headEnd: number): void => {
+    while (lineBreak < options.breaks.length && A.getUnsafe(options.breaks, lineBreak) < headEnd) lineBreak += 1
+    while (boundary < options.boundaries.length && A.getUnsafe(options.boundaries, boundary)[1] <= headEnd)
+      boundary += 1
   }
 
-  locate(start: number, headEnd: number): MarkerSpan | "Skip" | "Exhausted" {
-    if (start < this.#consumedRegardlessOfAttributes) return "Skip"
-    this.advance(headEnd)
-    if (this.#boundary === this.#boundaries.length) return "Exhausted"
-    const [end, ruleStart, runEnd] = A.getUnsafe(this.#boundaries, this.#boundary)
-    const lineEnd = this.#break < this.#breaks.length ? A.getUnsafe(this.#breaks, this.#break) : this.#text.length
-    if (end > lineEnd || ruleStart <= headEnd) return "Skip"
-    this.#consumedRegardlessOfAttributes = end
+  return (input: { readonly start: number; readonly headEnd: number }): MarkerSpan | "Skip" | "Exhausted" => {
+    if (input.start < consumedRegardlessOfAttributes) return "Skip"
+    advance(input.headEnd)
+    if (boundary === options.boundaries.length) return "Exhausted"
+    const [end, ruleStart, runEnd] = A.getUnsafe(options.boundaries, boundary)
+    const lineEnd = lineBreak < options.breaks.length ? A.getUnsafe(options.breaks, lineBreak) : options.text.length
+    if (end > lineEnd || ruleStart <= input.headEnd) return "Skip"
+    consumedRegardlessOfAttributes = end
     return [end, runEnd]
-  }
-
-  private advance(headEnd: number): void {
-    while (this.#break < this.#breaks.length && A.getUnsafe(this.#breaks, this.#break) < headEnd) this.#break += 1
-    while (this.#boundary < this.#boundaries.length && A.getUnsafe(this.#boundaries, this.#boundary)[1] <= headEnd)
-      this.#boundary += 1
   }
 }
 
@@ -345,21 +342,23 @@ function* styleMatches(options: {
   readonly breaks: ReadonlyArray<number>
   readonly endings: ReadonlyArray<number>
 }): Generator<readonly [CommentStyle, RegExpMatchArray, Record<string, string>]> {
-  const cursor = new BoundaryCursor(
-    options.text,
-    options.breaks,
-    closingBoundaries({ text: options.text, endings: options.endings, style: options.matcher.style })
-  )
+  const locateBoundary = makeBoundaryCursor({
+    text: options.text,
+    breaks: options.breaks,
+    boundaries: closingBoundaries({ text: options.text, endings: options.endings, style: options.matcher.style })
+  })
   for (const match of Str.matchAll(options.matcher.regex)(options.text)) {
-    const start = O.getOrThrow(O.fromUndefinedOr(match.index))
+    const startOption = O.fromUndefinedOr(match.index)
+    if (O.isNone(startOption)) continue
+    const start = startOption.value
     const headEnd = start + match[0].length
-    const span = cursor.locate(start, headEnd)
+    const span = locateBoundary({ start, headEnd })
     if (span === "Exhausted") break
     if (span === "Skip") continue
     const attributes = markerAttributes({ text: options.text, match, headEnd, runEnd: span[1] })
-    if (attributes === undefined) continue
+    if (O.isNone(attributes)) continue
     match[0] = Str.slice(start, span[0])(options.text)
-    yield [options.matcher.style, match, attributes] as const
+    yield [options.matcher.style, match, attributes.value] as const
   }
 }
 
@@ -419,7 +418,7 @@ const collapseSpaceRunsLikeScanner = (text: string): string => Str.replace(/ +/g
  *   begin: "BEGIN GENERATED: STATUS",
  *   end: "END GENERATED: STATUS"
  * })
- * console.log(markers.begin) // BEGIN GENERATED: STATUS
+ * void markers.begin
  * ```
  *
  * @category models
@@ -486,7 +485,9 @@ function* literalMatches(options: {
   readonly markers: ReadonlyArray<SectionMarkers>
 }): Generator<readonly [CommentStyle, RegExpMatchArray, Record<string, string>]> {
   for (const match of Str.matchAll(options.matcher.regex)(options.text)) {
-    const onlyMatchedGroup = O.getOrThrow(A.findFirstIndex(A.drop(match, 1), (capture) => capture !== undefined))
+    const matchedGroup = A.findFirstIndex(A.drop(match, 1), P.isString)
+    if (O.isNone(matchedGroup)) continue
+    const onlyMatchedGroup = matchedGroup.value
     const spellingOfGroupPair = A.getUnsafe(options.markers, onlyMatchedGroup >> 1)
     const isBeginOfPair = onlyMatchedGroup % 2 === 0
     match[1] = isBeginOfPair ? "BEGIN" : "END"
@@ -511,7 +512,10 @@ const compileLiteralMatchers = (options: {
     "|"
   )
   return A.map(options.styles, (style) => {
-    const suffix = style.suffix === undefined ? "" : `${GAP}${escapeRegex(style.suffix)}`
+    const suffix = O.match(O.fromUndefinedOr(style.suffix), {
+      onNone: () => "",
+      onSome: (value) => `${GAP}${escapeRegex(value)}`
+    })
     return {
       style,
       regex: new RegExp(
@@ -546,8 +550,8 @@ const compileLiteralMatchers = (options: {
  * import { SectionDialect } from "@beep/managed-section/SectionDialect"
  *
  * const dialect = SectionDialect.make({ phrase: "GENERATED CODE", styles: [CommentStyle.slash] })
- * console.log(dialect.phrase) // GENERATED CODE
- * console.log(dialect.recognizes(CommentStyle.slash)) // true
+ * void dialect.phrase
+ * void dialect.recognizes(CommentStyle.slash)
  * ```
  *
  * @category models
@@ -577,10 +581,10 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
         })
       )
   },
-  $I.annotations("SectionDialect", {
+  {
     description:
       "The marker vocabulary: what phrase delimits a managed section, and which comment styles a document is scanned for."
-  })
+  }
 ) {
   readonly #compiledMatchers = this.compileMatchers()
 
@@ -593,8 +597,8 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * ```ts
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    *
-   * console.log(SectionDialect.default.phrase) // MANAGED SECTION
-   * console.log(SectionDialect.default.styles.length) // 6
+   * void SectionDialect.default.phrase
+   * void SectionDialect.default.styles
    * ```
    *
    * @category constants
@@ -613,8 +617,8 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    *
-   * console.log(SectionDialect.default.recognizes(CommentStyle.hash)) // true
-   * console.log(SectionDialect.default.recognizes(CommentStyle.make({ prefix: "%" }))) // false
+   * void SectionDialect.default.recognizes(CommentStyle.hash)
+   * void SectionDialect.default.recognizes(CommentStyle.make({ prefix: "%" }))
    * ```
    *
    * @category predicates
@@ -634,13 +638,13 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    *
    * const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
-   * console.log(SectionDialect.default.beginMarker(id)) // # --- BEGIN tool MANAGED SECTION ---
+   * void SectionDialect.default.beginMarker(id)
    * ```
    *
    * @category formatting
    */
   beginMarker(id: SectionId): string {
-    return this.marker("BEGIN", id)
+    return this.marker({ edge: "BEGIN", id })
   }
 
   /**
@@ -654,13 +658,13 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    *
    * const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
-   * console.log(SectionDialect.default.endMarker(id)) // # --- END tool MANAGED SECTION ---
+   * void SectionDialect.default.endMarker(id)
    * ```
    *
    * @category formatting
    */
   endMarker(id: SectionId): string {
-    return this.marker("END", id)
+    return this.marker({ edge: "END", id })
   }
 
   /**
@@ -682,27 +686,40 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    *
    * const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
    * const rendered = SectionDialect.default.render(id.section("first\nsecond"), "\r\n")
-   * console.log(Result.isSuccess(rendered)) // true
-   * console.log(Result.isSuccess(rendered) && rendered.success.split("\r\n").length) // 4
+   * void Result.isSuccess(rendered)
    * ```
    *
    * @category formatting
    */
-  render(section: Section, eol: Eol = "\n"): Result.Result<string, SectionRenderError> {
-    const preflight = this.validateForRender(section)
-    if (O.isSome(preflight)) {
-      return Result.fail(preflight.value)
-    }
-    const normalized = Str.replace(/\r\n/g, "\n")(section.content)
-    if (eol === "\n" && Str.endsWith("\r")(normalized)) {
-      return Result.fail(SectionRenderError.make({ reason: "TrailingCarriageReturn", key: section.key }))
-    }
-    const body = eol === "\n" ? normalized : Str.replace(/\n/g, eol)(normalized)
-    const begin = this.marker("BEGIN", section.id, section.attributes)
-    if (!this.readsBack(begin, section)) {
-      return Result.fail(SectionRenderError.make({ reason: "InvalidAttribute", key: section.key }))
-    }
-    return Result.succeed(`${begin}${eol}${body}${eol}${this.endMarker(section.id)}`)
+  get render(): {
+    (section: Section, eol?: Eol): Result.Result<string, SectionRenderError>
+    (eol?: Eol): (section: Section) => Result.Result<string, SectionRenderError>
+  } {
+    return dual(
+      (args) => P.isObject(args[0]),
+      (section: Section, eol?: Eol): Result.Result<string, SectionRenderError> => {
+        const preflight = this.validateForRender(section)
+        if (O.isSome(preflight)) {
+          return Result.fail(preflight.value)
+        }
+        const normalized = Str.replace(/\r\n/g, "\n")(section.content)
+        const formatWithEol = (lineEnding: Eol): Result.Result<string, SectionRenderError> => {
+          if (lineEnding === "\n" && Str.endsWith("\r")(normalized)) {
+            return Result.fail(SectionRenderError.make({ reason: "TrailingCarriageReturn", key: section.key }))
+          }
+          const body = lineEnding === "\n" ? normalized : Str.replace(/\n/g, lineEnding)(normalized)
+          const begin = this.marker({ edge: "BEGIN", id: section.id, attributes: section.attributes })
+          if (!this.readsBack({ begin, section })) {
+            return Result.fail(SectionRenderError.make({ reason: "InvalidAttribute", key: section.key }))
+          }
+          return Result.succeed(`${begin}${lineEnding}${body}${lineEnding}${this.endMarker(section.id)}`)
+        }
+        return O.match(O.fromUndefinedOr(eol), {
+          onNone: () => formatWithEol("\n"),
+          onSome: formatWithEol
+        })
+      }
+    )
   }
 
   /**
@@ -713,11 +730,10 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * ```ts
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    *
-   * console.log(SectionDialect.default.containsMarker("# --- BEGIN tool MANAGED SECTION ---")) // true
-   * console.log(SectionDialect.default.containsMarker("echo hello")) // false
+   * void SectionDialect.default.containsMarker("# --- BEGIN tool MANAGED SECTION ---")
+   * void SectionDialect.default.containsMarker("echo hello")
    * ```
    *
-   * @internal
    * @category predicates
    */
   containsMarker(text: string): boolean {
@@ -743,11 +759,10 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    *
    * for (const [style, match, attributes] of SectionDialect.default.markerMatches("# --- BEGIN tool MANAGED SECTION ---")) {
-   *   console.log(style.prefix, match[1], match[2], match.index, attributes) // # BEGIN tool 0 {}
+   *   void [style.prefix, match[1], match[2], match.index, attributes]
    * }
    * ```
    *
-   * @internal
    * @category getters
    */
   *markerMatches(text: string): Iterable<readonly [CommentStyle, RegExpMatchArray, Record<string, string>]> {
@@ -773,10 +788,9 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * ```ts
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    *
-   * console.log(SectionDialect.default.spellings().length) // 0
+   * void SectionDialect.default.spellings()
    * ```
    *
-   * @internal
    * @category getters
    */
   spellings(): ReadonlyArray<SectionMarkers> {
@@ -797,10 +811,9 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * ```ts
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    *
-   * console.log(SectionDialect.default.literalMatchers().length) // 0
+   * void SectionDialect.default.literalMatchers()
    * ```
    *
-   * @internal
    * @category getters
    */
   literalMatchers(): ReadonlyArray<CompiledMatcher> {
@@ -823,11 +836,9 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
    *
    * const dialect = SectionDialect.default
-   * console.log(dialect.matchers().length) // 6
-   * console.log(dialect.matchers() === dialect.matchers()) // true
+   * void dialect.matchers()
    * ```
    *
-   * @internal
    * @category getters
    */
   matchers(): ReadonlyArray<CompiledMatcher> {
@@ -860,32 +871,37 @@ export class SectionDialect extends S.Class<SectionDialect, { readonly brand: un
     }))
   }
 
-  private readsBack(begin: string, section: Section): boolean {
+  private readsBack(options: { readonly begin: string; readonly section: Section }): boolean {
     return A.some(
-      A.fromIterable(this.markerMatches(begin)),
+      A.fromIterable(this.markerMatches(options.begin)),
       ([style, match, attributes]) =>
         match.index === 0 &&
-        match[0] === begin &&
+        match[0] === options.begin &&
         match[1] === "BEGIN" &&
-        match[2] === section.key &&
-        Eq.equals(style, section.commentStyle) &&
-        Eq.equals(attributes, section.attributes)
+        match[2] === options.section.key &&
+        Eq.equals(style, options.section.commentStyle) &&
+        Eq.equals(attributes, options.section.attributes)
     )
   }
 
-  private marker(edge: "BEGIN" | "END", id: SectionId, attributes?: Readonly<Record<string, string>>): string {
-    const literal = spellingFor(this.spellings(), id.key)
+  private marker(options: {
+    readonly edge: "BEGIN" | "END"
+    readonly id: SectionId
+    readonly attributes?: Readonly<Record<string, string>>
+  }): string {
+    const literal = spellingFor(this.spellings(), options.id.key)
     if (O.isSome(literal)) {
-      return id.commentStyle.comment(edge === "BEGIN" ? literal.value.begin : literal.value.end)
+      return options.id.commentStyle.comment(options.edge === "BEGIN" ? literal.value.begin : literal.value.end)
     }
-    const run =
-      attributes === undefined
-        ? ""
-        : A.join(
-            A.map(R.toEntries(attributes), ([name, value]) => ` ${name}="${value}"`),
-            ""
-          )
-    return id.commentStyle.comment(`--- ${edge} ${id.key} ${this.phrase}${run} ---`)
+    const run = O.match(O.fromUndefinedOr(options.attributes), {
+      onNone: () => "",
+      onSome: (attributes) =>
+        A.join(
+          A.map(R.toEntries(attributes), ([name, value]) => ` ${name}="${value}"`),
+          ""
+        )
+    })
+    return options.id.commentStyle.comment(`--- ${options.edge} ${options.id.key} ${this.phrase}${run} ---`)
   }
 }
 
@@ -932,7 +948,7 @@ export declare namespace SectionDialect {
  * const id = SectionId.make({ key: "status", commentStyle: CommentStyle.html })
  * const parsed = SectionDocument.parseResult("<!-- BEGIN STATUS -->\nold\n<!-- END STATUS -->\n", dialect)
  * const next = Result.flatMap(parsed, (document) => document.reconcile([id.section("new")]))
- * console.log(Result.isSuccess(next) && next.success.text) // <!-- BEGIN STATUS -->\nnew\n<!-- END STATUS -->\n
+ * void Result.isSuccess(next)
  * ```
  *
  * @category models
@@ -950,9 +966,9 @@ export class LiteralMarkerDialect extends SectionDialect.extend<LiteralMarkerDia
         })
       )
   },
-  $I.annotations("LiteralMarkerDialect", {
+  {
     description: "A dialect that adds fixed marker spellings for individual keys."
-  })
+  }
 ) {
   readonly #compiledLiteralMatchers = compileLiteralMatchers({ styles: this.styles, markers: this.markers })
 
@@ -970,10 +986,9 @@ export class LiteralMarkerDialect extends SectionDialect.extend<LiteralMarkerDia
    *   styles: [CommentStyle.html],
    *   markers: [SectionMarkers.make({ key: "status", begin: "BEGIN STATUS", end: "END STATUS" })]
    * })
-   * console.log(dialect.spellings()[0]?.key) // status
+   * void dialect.spellings()
    * ```
    *
-   * @internal
    * @category getters
    */
   override spellings(): ReadonlyArray<SectionMarkers> {
@@ -994,10 +1009,9 @@ export class LiteralMarkerDialect extends SectionDialect.extend<LiteralMarkerDia
    *   styles: [CommentStyle.html, CommentStyle.hash],
    *   markers: [SectionMarkers.make({ key: "status", begin: "BEGIN STATUS", end: "END STATUS" })]
    * })
-   * console.log(dialect.literalMatchers().length) // 2
+   * void dialect.literalMatchers()
    * ```
    *
-   * @internal
    * @category getters
    */
   override literalMatchers(): ReadonlyArray<CompiledMatcher> {

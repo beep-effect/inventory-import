@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import { identity } from "effect/Function"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -16,12 +17,11 @@ import { SectionId } from "@beep/managed-section/Section"
 import { Eol, SectionDialect, SectionRenderError } from "@beep/managed-section/SectionDialect"
 import { SectionDocument } from "@beep/managed-section/SectionDocument"
 import { CheckOutcome } from "@beep/managed-section/SectionOutcome"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import * as AttributeParsing from "../src/internal/attributes.ts"
 import { ATTRIBUTE_NAME_PATTERN, AttributeName, AttributeValue } from "../src/internal/attributes.ts"
-import { expectRender as expectSuccess, expectRenderFailure as expectFailure } from "./fixtures.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
+import { expectRenderFailure as expectFailure, expectRender as expectSuccess } from "./fixtures.ts"
 
 const hashId = SectionId.make({ key: "example-tool", commentStyle: CommentStyle.hash })
 const htmlId = SectionId.make({ key: "example-tool", commentStyle: CommentStyle.html })
@@ -166,9 +166,11 @@ describe("SectionDialect review regressions", () => {
         )
       )
       assert.isFalse(Str.includes("\r\r\n")(text))
-      const parsed = SectionDocument.parseResult(text)
-      if (!Result.isSuccess(parsed)) assert.fail("rendered content must parse")
-      assertTrue(CheckOutcome.$is("UpToDate")(parsed.success.check(section)))
+      const parsed = Result.match(SectionDocument.parseResult(text), {
+        onFailure: () => assert.fail("rendered content must parse"),
+        onSuccess: (doc) => doc
+      })
+      assertTrue(CheckOutcome.$is("UpToDate")(parsed.check(section)))
     }
   })
 
@@ -191,17 +193,20 @@ describe("SectionDialect review regressions", () => {
     const text = expectSuccess(left.render(hashId.section("body")))
     for (let count = 0; count < 3; count += 1) {
       assert.isTrue(left.containsMarker(text))
-      const parsed = SectionDocument.parseResult(text, left)
-      if (!Result.isSuccess(parsed)) assert.fail("repeated scans must succeed")
-      assert.lengthOf(parsed.success.sections, 1)
+      const parsed = Result.match(SectionDocument.parseResult(text, left), {
+        onFailure: () => assert.fail("repeated scans must succeed"),
+        onSuccess: (doc) => doc
+      })
+      assert.lengthOf(parsed.sections, 1)
       for (const matcher of left.matchers()) assert.strictEqual(matcher.regex.lastIndex, 0)
     }
     const narrow = SectionDialect.make({ phrase: "CUSTOM BLOCK", styles: [CommentStyle.slash] })
     assert.isFalse(narrow.containsMarker(text))
   })
 
-  it.effect("keeps owned matcher state out of the encoded dialect", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps owned matcher state out of the encoded dialect",
+    Effect.fnUntraced(function* () {
       const dialect = SectionDialect.make({ phrase: "MANAGED SECTION", styles: [CommentStyle.hash] })
       dialect.matchers()
       const encoded = yield* S.encodeEffect(SectionDialect)(dialect)
@@ -216,25 +221,33 @@ describe("SectionDialect review regressions", () => {
       assert.strictEqual(
         S.is(AttributeName)(name),
         accepted,
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(name), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(name), identity)
       )
       const result = SectionDialect.default.render(hashId.section("body", { [name]: "value" }))
       assert.strictEqual(
         Result.isSuccess(result),
         accepted,
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(name), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(name), identity)
       )
-      if (Result.isFailure(result)) {
-        assert.strictEqual(result.failure.reason, "InvalidAttribute")
-        assert.strictEqual(result.failure.attribute, name)
-      }
+      Result.match(result, {
+        onSuccess: () => undefined,
+        onFailure: (failure) => {
+          assert.strictEqual(failure.reason, "InvalidAttribute")
+          assert.strictEqual(failure.attribute, name)
+        }
+      })
     }
     for (const value of ["", "hello", "\u2028", "\u2029", 'a"b', "a\n", "a\r", "a\r\n"]) {
       const accepted = !Str.includes('"')(value) && !Str.includes("\n")(value) && !Str.includes("\r")(value)
       assert.strictEqual(S.is(AttributeValue)(value), accepted)
       const result = SectionDialect.default.render(hashId.section("body", { name: value }))
       assert.strictEqual(Result.isSuccess(result), accepted)
-      if (Result.isFailure(result)) assert.strictEqual(result.failure.reason, "InvalidAttribute")
+      Result.match(result, {
+        onSuccess: () => undefined,
+        onFailure: (failure) => {
+          assert.strictEqual(failure.reason, "InvalidAttribute")
+        }
+      })
     }
   })
 })
@@ -275,12 +288,10 @@ describe("SectionDialect round-2 regressions", () => {
       )
       const rendered = expectSuccess(SectionDialect.default.render(section, "\r\n"))
       const parsed = Result.getOrThrow(SectionDocument.parseResult(rendered))
-      assert.strictEqual(parsed.sections[0]?.section.content, Str.replace(/\r\n/g, "\n")(content))
+      const parsedSection = O.getOrThrow(A.head(parsed.sections)).section
+      assert.strictEqual(parsedSection.content, Str.replace(/\r\n/g, "\n")(content))
       assertTrue(CheckOutcome.$is("UpToDate")(parsed.check(section)))
-      assert.strictEqual(
-        expectSuccess(SectionDialect.default.render(parsed.sections[0]?.section ?? section, "\r\n")),
-        rendered
-      )
+      assert.strictEqual(expectSuccess(SectionDialect.default.render(parsedSection, "\r\n")), rendered)
     }
   })
 
@@ -302,39 +313,52 @@ describe("SectionDialect round-2 regressions", () => {
     )
   })
 
-  it("bounds adversarial whitespace work and parses each extracted attribute run only once", () => {
-    const parseRun = vi.spyOn(AttributeParsing, "parseAttributeRun")
-    try {
-      for (const size of [4096, 16384, 65536, 262144]) {
-        const gap = Str.repeat(size)(" ")
-        for (const style of [CommentStyle.hash, CommentStyle.html]) {
-          const id = SectionId.make({ key: "tool", commentStyle: style })
-          const prefix = `${style.prefix} --- BEGIN tool MANAGED SECTION`
-          const suffix = style.suffix === undefined ? "" : ` ${style.suffix}`
-          parseRun.mockClear()
-          assert.isFalse(SectionDialect.default.containsMarker(`${prefix} x${gap}!`))
-          assert.strictEqual(parseRun.mock.calls.length, 0)
-          assert.isTrue(
-            SectionDialect.default.containsMarker(`${prefix} note="--- quoted ---"${gap}---${suffix}${gap}`)
-          )
-          assert.strictEqual(parseRun.mock.calls.length, 1)
-          assert.deepStrictEqual(parseRun.mock.calls[0], ['note="--- quoted ---"'])
-          assert.isFalse(SectionDialect.default.containsMarker(`${prefix} note="unterminated${gap}---${suffix}`))
-          assert.isFalse(
-            SectionDialect.default.containsMarker(
-              `${style.prefix} --- END ${id.key} MANAGED SECTION note="x" ---${suffix}`
+  it.effect(
+    "bounds adversarial whitespace work and parses each extracted attribute run only once",
+    Effect.fnUntraced(function* () {
+      const parseRun = vi.spyOn(AttributeParsing, "parseAttributeRun")
+      yield* Effect.sync(() => {
+        for (const size of [4096, 16384, 65536, 262144]) {
+          const gap = Str.repeat(size)(" ")
+          for (const style of [CommentStyle.hash, CommentStyle.html]) {
+            const id = SectionId.make({ key: "tool", commentStyle: style })
+            const prefix = `${style.prefix} --- BEGIN tool MANAGED SECTION`
+            const suffix = O.match(O.fromUndefinedOr(style.suffix), {
+              onNone: () => "",
+              onSome: (value) => ` ${value}`
+            })
+            parseRun.mockClear()
+            assert.isFalse(SectionDialect.default.containsMarker(`${prefix} x${gap}!`))
+            assert.strictEqual(parseRun.mock.calls.length, 0)
+            assert.isTrue(
+              SectionDialect.default.containsMarker(`${prefix} note="--- quoted ---"${gap}---${suffix}${gap}`)
             )
-          )
+            assert.strictEqual(parseRun.mock.calls.length, 1)
+            assert.deepStrictEqual(parseRun.mock.calls[0], ['note="--- quoted ---"'])
+            assert.isFalse(SectionDialect.default.containsMarker(`${prefix} note="unterminated${gap}---${suffix}`))
+            assert.isFalse(
+              SectionDialect.default.containsMarker(
+                `${style.prefix} --- END ${id.key} MANAGED SECTION note="x" ---${suffix}`
+              )
+            )
+          }
         }
-      }
-    } finally {
-      parseRun.mockRestore()
-    }
-  })
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            parseRun.mockRestore()
+          })
+        )
+      )
+    })
+  )
 
   it("recognizes exact closing rules and custom suffix whitespace while keeping malformed markers as content", () => {
     for (const suffix of [undefined, "-->", " --- ", "  "]) {
-      const style = CommentStyle.make({ prefix: "%", ...(suffix === undefined ? {} : { suffix }) })
+      const style = O.match(O.fromUndefinedOr(suffix), {
+        onNone: () => CommentStyle.make({ prefix: "%" }),
+        onSome: (value) => CommentStyle.make({ prefix: "%", suffix: value })
+      })
       const dialect = SectionDialect.make({ phrase: "CUSTOM BLOCK", styles: [style] })
       const id = SectionId.make({ key: "tool", commentStyle: style })
       const section = id.section("body", { note: "--- quoted ---" })
@@ -430,7 +454,10 @@ describe("SectionDialect round-3 regressions", () => {
   for (const style of [CommentStyle.hash, CommentStyle.html]) {
     it(`refuses a ${style.prefix} closing rule before a Unicode separator inside an attribute`, () => {
       const id = SectionId.make({ key: "example-tool", commentStyle: style })
-      const tail = style.suffix === undefined ? "---" : `--- ${style.suffix}`
+      const tail = O.match(O.fromUndefinedOr(style.suffix), {
+        onNone: () => "---",
+        onSome: (value) => `--- ${value}`
+      })
       for (const separator of ["\u2028", "\u2029"]) {
         const section = id.section("body", { note: `before ${tail}${separator}after` })
         for (const eol of Eol.literals) {

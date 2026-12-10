@@ -5,6 +5,8 @@
  * @packageDocumentation
  */
 
+import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { $I } from "./internal/identity.ts"
@@ -49,10 +51,10 @@ const Delimiter = S.String.check(
  * ```ts
  * import { CommentStyle } from "@beep/managed-section/CommentStyle"
  *
- * console.log(CommentStyle.hash.prefix) // #
- * console.log(CommentStyle.html.suffix) // -->
+ * CommentStyle.hash.prefix // => "#"
+ * CommentStyle.html.suffix // => "-->"
  * // ML comments need no preset.
- * console.log(CommentStyle.make({ prefix: "(*", suffix: "*)" }).suffix) // *)
+ * CommentStyle.make({ prefix: "(*", suffix: "*)" }).suffix // => "*)"
  * ```
  *
  * @category models
@@ -72,9 +74,9 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
       })
     )
   },
-  $I.annotations("CommentStyle", {
+  {
     description: "How a managed section's markers are commented out in a given file format."
-  })
+  }
 ) {
   /**
    * Provides hash-prefixed comments for Shell, YAML, TOML, Python, Dockerfile, and `.env`.
@@ -84,7 +86,7 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.hash.prefix) // #
+   * CommentStyle.hash.prefix // => "#"
    * ```
    *
    * @category constants
@@ -99,7 +101,7 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.slash.prefix) // //
+   * CommentStyle.slash.prefix // => "//"
    * ```
    *
    * @category constants
@@ -114,7 +116,7 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.semicolon.prefix) // ;
+   * CommentStyle.semicolon.prefix // => ";"
    * ```
    *
    * @category constants
@@ -129,7 +131,7 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.dash.prefix) // --
+   * CommentStyle.dash.prefix // => "--"
    * ```
    *
    * @category constants
@@ -144,7 +146,7 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.html.prefix) // <!--
+   * CommentStyle.html.prefix // => "<!--"
    * ```
    *
    * @category constants
@@ -159,7 +161,7 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.block.prefix) // /*
+   * CommentStyle.block.prefix // => "/*"
    * ```
    *
    * @category constants
@@ -181,7 +183,7 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.presets.length) // 6
+   * CommentStyle.presets.length // => 6
    * ```
    *
    * @category constants
@@ -211,13 +213,16 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.hash.id === "#\u0000") // true
+   * CommentStyle.hash.id === "#\u0000" // => true
    * ```
    *
    * @category getters
    */
   get id(): string {
-    return `${this.prefix}\u0000${this.suffix ?? ""}`
+    return O.match(O.fromUndefinedOr(this.suffix), {
+      onNone: () => `${this.prefix}\u0000`,
+      onSome: (suffix) => `${this.prefix}\u0000${suffix}`
+    })
   }
 
   /**
@@ -228,14 +233,14 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.html.isWrapped) // true
-   * console.log(CommentStyle.hash.isWrapped) // false
+   * CommentStyle.html.isWrapped // => true
+   * CommentStyle.hash.isWrapped // => false
    * ```
    *
    * @category predicates
    */
   get isWrapped(): boolean {
-    return this.suffix !== undefined
+    return P.isNotUndefined(this.suffix)
   }
 
   /**
@@ -252,14 +257,17 @@ export class CommentStyle extends S.Class<CommentStyle, { readonly brand: unique
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
    *
-   * console.log(CommentStyle.html.comment("generated")) // <!-- generated -->
-   * console.log(CommentStyle.hash.comment("generated")) // # generated
+   * CommentStyle.html.comment("generated") // => "<!-- generated -->"
+   * CommentStyle.hash.comment("generated") // => "# generated"
    * ```
    *
    * @category formatting
    */
   comment(text: string): string {
-    return `${this.prefix} ${text}${this.suffix === undefined ? "" : ` ${this.suffix}`}`
+    return O.match(O.fromUndefinedOr(this.suffix), {
+      onNone: () => `${this.prefix} ${text}`,
+      onSome: (suffix) => `${this.prefix} ${text} ${suffix}`
+    })
   }
 }
 

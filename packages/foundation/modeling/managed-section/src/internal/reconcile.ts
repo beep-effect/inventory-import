@@ -28,10 +28,10 @@ import { identityOf } from "./scan.ts"
  * ```ts
  * import * as S from "effect/Schema"
  * import { SectionDialect } from "@beep/managed-section/SectionDialect"
- * import { ReconcileInput } from "@beep/managed-section/internal/reconcile"
+ * import { ReconcileInput } from "./reconcile.ts"
  *
  * const input = { text: "Notes\n", placed: [], declared: [], dialect: SectionDialect.default, eol: "\n" }
- * console.log(S.is(ReconcileInput)(input)) // true
+ * void S.is(ReconcileInput)(input)
  * ```
  *
  * @category models
@@ -74,9 +74,9 @@ export declare namespace ReconcileInput {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { ReconcileOutput } from "@beep/managed-section/internal/reconcile"
+ * import { ReconcileOutput } from "./reconcile.ts"
  *
- * console.log(S.is(ReconcileOutput)({ text: "Notes\n", outcomes: [], changed: false })) // true
+ * void S.is(ReconcileOutput)({ text: "Notes\n", outcomes: [], changed: false })
  * ```
  *
  * @category models
@@ -195,16 +195,19 @@ const nearestAnchors = (options: {
   readonly count: number
   readonly itemIndexByDeclared: MutableHashMap.MutableHashMap<number, number>
   readonly step: 1 | -1
-}): ReadonlyArray<number | undefined> => {
-  const anchors: Array<number | undefined> = []
-  let anchor: number | undefined
+}): ReadonlyArray<O.Option<number>> => {
+  const anchors: Array<O.Option<number>> = []
+  let anchor: O.Option<number> = O.none()
   for (
     let index = options.step === 1 ? 0 : options.count - 1;
     index >= 0 && index < options.count;
     index += options.step
   ) {
     anchors[index] = anchor
-    anchor = O.getOrUndefined(MutableHashMap.get(options.itemIndexByDeclared, index)) ?? anchor
+    const found = MutableHashMap.get(options.itemIndexByDeclared, index)
+    if (O.isSome(found)) {
+      anchor = found
+    }
   }
   return anchors
 }
@@ -213,8 +216,11 @@ const pushInto: {
   (map: BlocksByAnchorItemIndex, anchor: number, value: string): void
   (anchor: number, value: string): (map: BlocksByAnchorItemIndex) => void
 } = dual(3, (map: BlocksByAnchorItemIndex, anchor: number, value: string): void => {
-  const list = O.getOrElse(MutableHashMap.get(map, anchor), (): ReadonlyArray<string> => [])
-  MutableHashMap.set(map, anchor, A.append(list, value))
+  const nextList = O.match(MutableHashMap.get(map, anchor), {
+    onNone: (): ReadonlyArray<string> => [value],
+    onSome: (list) => A.append(list, value)
+  })
+  MutableHashMap.set(map, anchor, nextList)
 })
 
 interface Placement {
@@ -247,26 +253,23 @@ const placeMissing = (options: {
     if (MutableHashMap.has(options.onDisk, identity)) {
       return
     }
-    const block = O.getOrThrow(MutableHashMap.get(options.rendered, identity))
-    const next = successor[declaredIndex]
-    const previous = predecessor[declaredIndex]
-    if (next !== undefined) {
-      pushInto(beforeAnchor, next, block)
-    } else if (previous !== undefined) {
-      pushInto(afterAnchor, previous, block)
+    const blockOption = MutableHashMap.get(options.rendered, identity)
+    if (O.isNone(blockOption)) {
+      return
+    }
+    const block = blockOption.value
+    const next = O.flatten(A.get(successor, declaredIndex))
+    const previous = O.flatten(A.get(predecessor, declaredIndex))
+    if (O.isSome(next)) {
+      pushInto(beforeAnchor, next.value, block)
+    } else if (O.isSome(previous)) {
+      pushInto(afterAnchor, previous.value, block)
     } else {
       appended.push(block)
     }
   })
   return { beforeAnchor, afterAnchor, appended }
 }
-
-const blocksAt: {
-  (map: BlocksByAnchorItemIndex, index: number): ReadonlyArray<string>
-  (index: number): (map: BlocksByAnchorItemIndex) => ReadonlyArray<string>
-} = dual(2, (map: BlocksByAnchorItemIndex, index: number): ReadonlyArray<string> =>
-  O.getOrElse(MutableHashMap.get(map, index), (): ReadonlyArray<string> => [])
-)
 
 const assemble = (options: {
   readonly items: ReadonlyArray<DocumentItem>
@@ -280,12 +283,23 @@ const assemble = (options: {
       parts.push(item.value)
       return
     }
-    for (const block of blocksAt(options.placement.beforeAnchor, index)) {
-      parts.push(block, options.eol, options.eol)
+    const before = MutableHashMap.get(options.placement.beforeAnchor, index)
+    if (O.isSome(before)) {
+      for (const block of before.value) {
+        parts.push(block, options.eol, options.eol)
+      }
     }
-    parts.push(O.getOrElse(MutableHashMap.get(options.renderedByItemIndex, index), () => item.raw))
-    for (const block of blocksAt(options.placement.afterAnchor, index)) {
-      parts.push(options.eol, options.eol, block)
+    const rendered = MutableHashMap.get(options.renderedByItemIndex, index)
+    if (O.isSome(rendered)) {
+      parts.push(rendered.value)
+    } else {
+      parts.push(item.raw)
+    }
+    const after = MutableHashMap.get(options.placement.afterAnchor, index)
+    if (O.isSome(after)) {
+      for (const block of after.value) {
+        parts.push(options.eol, options.eol, block)
+      }
     }
   })
   return A.join(parts, "")
@@ -307,7 +321,7 @@ const appendBlocks = (options: {
   readonly eol: Eol
 }): string =>
   A.reduce(options.appended, options.output, (text, block) =>
-    text === ""
+    Str.isEmpty(text)
       ? `${block}${options.eol}`
       : `${text}${missingTwoBreakSeparator(text, options.eol)}${block}${options.eol}`
   )
@@ -330,12 +344,12 @@ const appendBlocks = (options: {
  * ```ts
  * import * as Result from "effect/Result"
  * import { SectionDialect } from "@beep/managed-section/SectionDialect"
- * import { ReconcileInput, reconcile } from "@beep/managed-section/internal/reconcile"
+ * import { ReconcileInput, reconcile } from "./reconcile.ts"
  *
  * const result = reconcile(
  *   ReconcileInput.make({ text: "Notes\n", placed: [], declared: [], dialect: SectionDialect.default, eol: "\n" })
  * )
- * console.log(Result.isSuccess(result) && result.success.text === "Notes\n") // true
+ * void Result.isSuccess(result)
  * ```
  *
  * @category combinators

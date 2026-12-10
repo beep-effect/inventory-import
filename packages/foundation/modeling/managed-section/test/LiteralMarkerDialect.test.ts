@@ -38,26 +38,27 @@ const other = SectionId.make({ key: "other", commentStyle: CommentStyle.html })
 const BEGIN = "<!-- BEGIN GENERATED: STATUS -->"
 const END = "<!-- END GENERATED: STATUS -->"
 
-const parse = (text: string): SectionDocument => {
-  const parsed = SectionDocument.parseResult(text, dialect)
-  if (Result.isFailure(parsed)) assert.fail(`expected a parse, got ${parsed.failure.message}`)
-  return parsed.success
-}
+const parse = (text: string): SectionDocument =>
+  Result.match(SectionDocument.parseResult(text, dialect), {
+    onFailure: (failure) => assert.fail(`expected a parse, got ${failure.message}`),
+    onSuccess: (doc) => doc
+  })
 
-const parseFailure = (text: string): SectionParseError => {
-  const parsed = SectionDocument.parseResult(text, dialect)
-  if (Result.isSuccess(parsed)) assert.fail("expected a parse failure")
-  return parsed.failure
-}
+const parseFailure = (text: string): SectionParseError =>
+  Result.match(SectionDocument.parseResult(text, dialect), {
+    onFailure: (failure) => failure,
+    onSuccess: () => assert.fail("expected a parse failure")
+  })
 
 const reconciled: {
   (text: string, content: string): string
   (content: string): (text: string) => string
-} = dual(2, (text: string, content: string): string => {
-  const next = parse(text).reconcile([status.section(content)])
-  if (Result.isFailure(next)) assert.fail(`expected a reconciliation, got ${next.failure.reason}`)
-  return next.success.text
-})
+} = dual(2, (text: string, content: string): string =>
+  Result.match(parse(text).reconcile([status.section(content)]), {
+    onFailure: (failure) => assert.fail(`expected a reconciliation, got ${failure.reason}`),
+    onSuccess: (next) => next.text
+  })
+)
 
 describe("CommentStyle.comment", () => {
   it("comments out one line in line and wrapped styles", () => {
@@ -158,9 +159,11 @@ describe("LiteralMarkerDialect scanning", () => {
     const document = parse(`${BEGIN}\nold\n${END}\n`)
     assertTrue(CheckOutcome.$is("Drifted")(document.check(status.section("new"))))
     assertTrue(CheckOutcome.$is("UpToDate")(document.check(status.section("old"))))
-    const next = document.reconcile([status.section("old")])
-    if (Result.isFailure(next)) assert.fail("expected a reconciliation")
-    assertTrue(A.every(next.success.outcomes, SyncOutcome.$is("Unchanged")))
+    const next = Result.match(document.reconcile([status.section("old")]), {
+      onFailure: () => assert.fail("expected a reconciliation"),
+      onSuccess: (reconciliation) => reconciliation
+    })
+    assertTrue(A.every(next.outcomes, SyncOutcome.$is("Unchanged")))
     assertFailure(
       Result.mapError(SectionDocument.parseResult(`${END}\n`, dialect), (error) => error.reason),
       "OrphanedEnd"

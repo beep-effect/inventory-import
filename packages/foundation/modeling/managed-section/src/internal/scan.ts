@@ -13,44 +13,18 @@ import * as Order from "effect/Order"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
 import type { CommentStyle } from "../CommentStyle.schema.ts"
 import { PlacedSection, Section } from "../Section.schema.ts"
 import type { Eol, SectionDialect } from "../SectionDialect.ts"
+import { ScanFailureReason } from "../SectionOutcome.ts"
 import { $I } from "./identity.ts"
 
 /**
  * The ambiguities refused by the managed-section scanner.
  *
- * **Example** (Validate a structural failure reason)
- *
- * ```ts
- * import * as S from "effect/Schema"
- * import { ScanFailureReason } from "@beep/managed-section/internal/scan"
- *
- * console.log(S.is(ScanFailureReason)("OrphanedEnd")) // true
- * ```
- *
  * @category models
  */
-export const ScanFailureReason = LiteralKit([
-  "UnterminatedSection",
-  "OrphanedEnd",
-  "OverlappingSections",
-  "DuplicateSection"
-]).pipe($I.annotate("ScanFailureReason", { description: "The ambiguities refused by the managed-section scanner." }))
-
-export type ScanFailureReason = typeof ScanFailureReason.Type
-
-export declare namespace ScanFailureReason {
-  /**
-   * `ScanFailureReason` as it is encoded.
-   *
-   * @category models
-   */
-  export type Encoded = "UnterminatedSection" | "OrphanedEnd" | "OverlappingSections" | "DuplicateSection"
-}
+export { ScanFailureReason } from "../SectionOutcome.ts"
 
 /**
  * The ordered list of scanner failure reasons.
@@ -58,9 +32,9 @@ export declare namespace ScanFailureReason {
  * **Example** (Read the first scanner failure reason)
  *
  * ```ts
- * import { SCAN_FAILURE_REASONS } from "@beep/managed-section/internal/scan"
+ * import { SCAN_FAILURE_REASONS } from "./scan.ts"
  *
- * console.log(SCAN_FAILURE_REASONS[0]) // UnterminatedSection
+ * void SCAN_FAILURE_REASONS[0]
  * ```
  *
  * @category constants
@@ -74,9 +48,9 @@ export const SCAN_FAILURE_REASONS = ScanFailureReason.literals
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { ScanFailure } from "@beep/managed-section/internal/scan"
+ * import { ScanFailure } from "./scan.ts"
  *
- * console.log(S.is(ScanFailure)({ reason: "OrphanedEnd", line: 1, key: undefined })) // true
+ * void S.is(ScanFailure)({ reason: "OrphanedEnd", line: 1, key: undefined })
  * ```
  *
  * @category models
@@ -110,10 +84,10 @@ export declare namespace ScanFailure {
  * **Example** (Construct an empty successful scan)
  *
  * ```ts
- * import { ScanSucceeded } from "@beep/managed-section/internal/scan"
+ * import { ScanSucceeded } from "./scan.ts"
  *
  * const result = ScanSucceeded.make({ ok: true, sections: [] })
- * console.log(result.sections.length) // 0
+ * void result.sections
  * ```
  *
  * @category models
@@ -146,13 +120,13 @@ export declare namespace ScanSucceeded {
  * **Example** (Construct a failed scan)
  *
  * ```ts
- * import { ScanFailed, ScanFailure } from "@beep/managed-section/internal/scan"
+ * import { ScanFailed, ScanFailure } from "./scan.ts"
  *
  * const result = ScanFailed.make({
  *   ok: false,
  *   failure: ScanFailure.make({ reason: "OrphanedEnd", line: 3, key: "tool" })
  * })
- * console.log(result.failure.reason) // OrphanedEnd
+ * void result.failure.reason
  * ```
  *
  * @category models
@@ -184,9 +158,9 @@ export declare namespace ScanFailed {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { ScanResult, ScanSucceeded } from "@beep/managed-section/internal/scan"
+ * import { ScanResult, ScanSucceeded } from "./scan.ts"
  *
- * console.log(S.is(ScanResult)(ScanSucceeded.make({ ok: true, sections: [] }))) // true
+ * void S.is(ScanResult)(ScanSucceeded.make({ ok: true, sections: [] }))
  * ```
  *
  * @category models
@@ -229,9 +203,9 @@ const failedAt = (options: {
  * **Example** (Detect CRLF in mixed line endings)
  *
  * ```ts
- * import { detectEol } from "@beep/managed-section/internal/scan"
+ * import { detectEol } from "./scan.ts"
  *
- * console.log(detectEol("first\nsecond\r\n") === "\r\n") // true
+ * void detectEol("first\nsecond\r\n")
  * ```
  *
  * @category getters
@@ -252,9 +226,9 @@ export const detectEol = (text: string): Eol => (Str.includes("\r\n")(text) ? "\
  * **Example** (Normalize section content to LF)
  *
  * ```ts
- * import { normalizeEol } from "@beep/managed-section/internal/scan"
+ * import { normalizeEol } from "./scan.ts"
  *
- * console.log(normalizeEol("first\r\nsecond") === "first\nsecond") // true
+ * void normalizeEol("first\r\nsecond")
  * ```
  *
  * @category formatting
@@ -315,37 +289,37 @@ interface MarkerHit {
  *
  * ```ts
  * import { CommentStyle } from "@beep/managed-section/CommentStyle"
- * import { identityOf } from "@beep/managed-section/internal/scan"
+ * import { identityOf } from "./scan.ts"
  *
- * console.log(identityOf("tool", CommentStyle.hash) === identityOf(CommentStyle.hash)("tool")) // true
+ * void (identityOf("tool", CommentStyle.hash) === identityOf(CommentStyle.hash)("tool"))
  * ```
  *
  * @category getters
  */
 export const identityOf: {
   /**
-   * Compute the identity for a section key and comment style.
+   * Data-first: compute the identity for a section key and comment style.
    *
    * **Example** (Compute directly)
    *
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
-   * import { identityOf } from "@beep/managed-section/internal/scan"
+   * import { identityOf } from "./scan.ts"
    *
-   * console.log(identityOf("tool", CommentStyle.hash).length > 0) // true
+   * void identityOf("tool", CommentStyle.hash)
    * ```
    */
   (key: string, style: CommentStyle): string
   /**
-   * Curried identity builder for a fixed comment style.
+   * Data-last: compute the identity for a fixed comment style.
    *
    * **Example** (Apply in a pipe)
    *
    * ```ts
    * import { CommentStyle } from "@beep/managed-section/CommentStyle"
-   * import { identityOf } from "@beep/managed-section/internal/scan"
+   * import { identityOf } from "./scan.ts"
    *
-   * console.log(identityOf(CommentStyle.hash)("tool").length > 0) // true
+   * void identityOf(CommentStyle.hash)("tool")
    * ```
    */
   (style: CommentStyle): (key: string) => string
@@ -358,7 +332,9 @@ const collectHits: {
   const hits: Array<MarkerHit> = []
   const countedMarkerStarts = MutableHashSet.empty<number>()
   for (const [style, match, attributes] of dialect.markerMatches(text)) {
-    const start = O.getOrThrow(O.fromUndefinedOr(match.index))
+    const startOption = O.fromUndefinedOr(match.index)
+    if (O.isNone(startOption)) continue
+    const start = startOption.value
     if (MutableHashSet.has(countedMarkerStarts, start)) continue
     MutableHashSet.add(countedMarkerStarts, start)
     hits.push({
@@ -385,13 +361,24 @@ const placeSection = (options: {
   const inner = stripOneTrailingBreak(
     stripOneLeadingBreak(Str.slice(options.open.end, options.hit.start)(options.text))
   )
+  const content = normalizeEol(inner)
+  const section = O.match(O.fromUndefinedOr(options.open.attributes), {
+    onNone: () =>
+      Section.make({
+        key: options.open.key,
+        commentStyle: options.open.style,
+        content
+      }),
+    onSome: (attributes) =>
+      Section.make({
+        key: options.open.key,
+        commentStyle: options.open.style,
+        content,
+        attributes
+      })
+  })
   return PlacedSection.make({
-    section: Section.make({
-      key: options.open.key,
-      commentStyle: options.open.style,
-      content: normalizeEol(inner),
-      ...(options.open.attributes === undefined ? {} : { attributes: options.open.attributes })
-    }),
+    section,
     start: options.open.start,
     end: options.hit.end,
     line: lineAt(options.starts, options.open.start)
@@ -402,6 +389,29 @@ const closesSameKeyAndStyle: {
   (open: MarkerHit, hit: MarkerHit): boolean
   (hit: MarkerHit): (open: MarkerHit) => boolean
 } = dual(2, (open: MarkerHit, hit: MarkerHit): boolean => open.key === hit.key && open.style.id === hit.style.id)
+
+const closeOpenSection = (options: {
+  readonly text: string
+  readonly starts: ReadonlyArray<number>
+  readonly open: O.Option<MarkerHit>
+  readonly hit: MarkerHit
+  readonly firstSeenAt: MutableHashMap.MutableHashMap<string, number>
+  readonly sections: Array<PlacedSection>
+}): O.Option<ScanResult> => {
+  if (O.isNone(options.open) || !closesSameKeyAndStyle(options.open.value, options.hit)) {
+    return O.some(
+      failedAt({ reason: "OrphanedEnd", line: lineAt(options.starts, options.hit.start), key: options.hit.key })
+    )
+  }
+  const opened = options.open.value
+  const identity = identityOf(opened.key, opened.style)
+  if (MutableHashMap.has(options.firstSeenAt, identity)) {
+    return O.some(failedAt({ reason: "DuplicateSection", line: lineAt(options.starts, opened.start), key: opened.key }))
+  }
+  MutableHashMap.set(options.firstSeenAt, identity, opened.start)
+  options.sections.push(placeSection({ text: options.text, starts: options.starts, open: opened, hit: options.hit }))
+  return O.none()
+}
 
 /**
  * Locate every managed section, in document order.
@@ -418,41 +428,41 @@ const closesSameKeyAndStyle: {
  * import { CommentStyle } from "@beep/managed-section/CommentStyle"
  * import { SectionId } from "@beep/managed-section/Section"
  * import { SectionDialect } from "@beep/managed-section/SectionDialect"
- * import { scan } from "@beep/managed-section/internal/scan"
+ * import { scan } from "./scan.ts"
  *
  * const dialect = SectionDialect.default
  * const id = SectionId.make({ key: "tool", commentStyle: CommentStyle.hash })
  * const text = [dialect.beginMarker(id), "echo hello", dialect.endMarker(id)].join("\n")
  * const result = scan(text, dialect)
- * console.log(result.ok && result.sections[0]?.section.content) // echo hello
+ * void result.ok
  * ```
  *
  * @category converting
  */
 export const scan: {
   /**
-   * Scan document text with a dialect.
+   * Data-first: scan document text with a dialect.
    *
    * **Example** (Scan directly)
    *
    * ```ts
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
-   * import { scan } from "@beep/managed-section/internal/scan"
+   * import { scan } from "./scan.ts"
    *
-   * console.log(scan("plain\n", SectionDialect.default).ok) // true
+   * void scan("plain\n", SectionDialect.default).ok
    * ```
    */
   (text: string, dialect: SectionDialect): ScanResult
   /**
-   * Curried scanner for a fixed dialect.
+   * Data-last: scan document text for a fixed dialect.
    *
    * **Example** (Apply in a pipe)
    *
    * ```ts
    * import { SectionDialect } from "@beep/managed-section/SectionDialect"
-   * import { scan } from "@beep/managed-section/internal/scan"
+   * import { scan } from "./scan.ts"
    *
-   * console.log(scan(SectionDialect.default)("plain\n").ok) // true
+   * void scan(SectionDialect.default)("plain\n").ok
    * ```
    */
   (dialect: SectionDialect): (text: string) => ScanResult
@@ -460,29 +470,23 @@ export const scan: {
   const starts = lineStarts(text)
   const sections: Array<PlacedSection> = []
   const firstSeenAt = MutableHashMap.empty<string, number>()
-  let open: MarkerHit | undefined
+  let open: O.Option<MarkerHit> = O.none()
 
   for (const hit of collectHits(text, dialect)) {
     if (hit.isBegin) {
-      if (open !== undefined) {
+      if (O.isSome(open)) {
         return failedAt({ reason: "OverlappingSections", line: lineAt(starts, hit.start), key: hit.key })
       }
-      open = hit
+      open = O.some(hit)
       continue
     }
-    if (open === undefined || !closesSameKeyAndStyle(open, hit)) {
-      return failedAt({ reason: "OrphanedEnd", line: lineAt(starts, hit.start), key: hit.key })
-    }
-    const identity = identityOf(open.key, open.style)
-    if (MutableHashMap.has(firstSeenAt, identity)) {
-      return failedAt({ reason: "DuplicateSection", line: lineAt(starts, open.start), key: open.key })
-    }
-    MutableHashMap.set(firstSeenAt, identity, open.start)
-    sections.push(placeSection({ text, starts, open, hit }))
-    open = undefined
+    const failure = closeOpenSection({ text, starts, open, hit, firstSeenAt, sections })
+    if (O.isSome(failure)) return failure.value
+    open = O.none()
   }
 
-  return open === undefined
-    ? ScanSucceeded.make({ ok: true, sections })
-    : failedAt({ reason: "UnterminatedSection", line: lineAt(starts, open.start), key: open.key })
+  return O.match(open, {
+    onNone: () => ScanSucceeded.make({ ok: true, sections }),
+    onSome: (opened) => failedAt({ reason: "UnterminatedSection", line: lineAt(starts, opened.start), key: opened.key })
+  })
 })

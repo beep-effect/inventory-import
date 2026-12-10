@@ -18,6 +18,7 @@ import { SectionId } from "@beep/managed-section/Section"
 import { SectionDialect, SectionRenderError } from "@beep/managed-section/SectionDialect"
 import type { SectionDocument } from "@beep/managed-section/SectionDocument"
 import { CheckOutcome } from "@beep/managed-section/SectionOutcome"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import {
   ATTRIBUTE_NAME_PATTERN,
@@ -40,8 +41,6 @@ import {
   section
 } from "./fixtures.ts"
 
-const UnknownJson = S.fromJsonString(S.Unknown)
-
 const beginWith: {
   (key: string, run: string): string
   (run: string): (key: string) => string
@@ -60,13 +59,12 @@ const reconcile: {
   ): (
     doc: SectionDocument
   ) => ReturnType<SectionDocument["reconcile"]> extends Result.Result<infer A, infer _E> ? A : never
-} = dual(2, (doc: SectionDocument, declared: ReadonlyArray<Section>) => {
-  const result = doc.reconcile(declared)
-  if (!Result.isSuccess(result)) {
-    assert.fail(`expected reconciliation to succeed, got ${result.failure.reason}`)
-  }
-  return result.success
-})
+} = dual(2, (doc: SectionDocument, declared: ReadonlyArray<Section>) =>
+  Result.match(doc.reconcile(declared), {
+    onFailure: (failure) => assert.fail(`expected reconciliation to succeed, got ${failure.reason}`),
+    onSuccess: (reconciliation) => reconciliation
+  })
+)
 
 describe("marker attributes: BEGIN-marker metadata counted in equality (real drift), never in which block a marker names", () => {
   describe("rendering", () => {
@@ -188,10 +186,12 @@ describe("marker attributes: BEGIN-marker metadata counted in equality (real dri
     it("fails reconciliation typed and leaves the document untouched", () => {
       const text = lines("user line", block("k", "x"), "")
       const result = parse(text).reconcile([id("k").section("x", { "bad name": "v" })])
-      assertFailure(result, result.pipe(Result.getFailure, O.getOrThrow))
-      if (Result.isFailure(result)) {
-        assert.strictEqual(result.failure.reason, "InvalidAttribute")
-      }
+      const failure = Result.match(result, {
+        onFailure: (error) => error,
+        onSuccess: () => assert.fail("expected reconciliation to fail")
+      })
+      assertFailure(result, failure)
+      assert.strictEqual(failure.reason, "InvalidAttribute")
     })
   })
 
@@ -306,15 +306,20 @@ describe("marker attributes: BEGIN-marker metadata counted in equality (real dri
       "//": CommentStyle.make({ prefix: "//" }),
       "<!--": CommentStyle.make({ prefix: "<!--", suffix: "-->" })
     }
-    const styleArb = Arbitrary.schema(S.Literals(["#", "//", "<!--"])).pipe(
-      Arbitrary.map((prefix) => inlineStylesForStructuralIdentity[prefix])
-    )
+    const styleArb = Arbitrary.schema(
+      // literal-case: comment-style prefix spellings for property testing
+      S.Literals(["#", "//", "<!--"])
+    ).pipe(Arbitrary.map((prefix) => inlineStylesForStructuralIdentity[prefix]))
+    // literal-case: marker attribute name fixtures for property testing
     const Name = S.Literals(["name", "other", "x1", "a-b", "c_d", "Z"])
+    // literal-case: marker attribute value fixtures for property testing
     const Value = S.Literals(["", "v", "1.2.3", "spaced value", "a --- b", "-->"])
     const attrsUniqueByNameSoFromEntriesCannotCollapse = Arbitrary.schema(
       S.Array(S.Tuple([Name, Value])).check(S.isUniqueKey(), S.isMaxLength(3))
     ).pipe(Arbitrary.map((pairs) => R.fromEntries(pairs)))
+    // literal-case: section content fixtures for property testing
     const Content = S.Literals(["", "echo hi", "a\nb", "  indented"])
+    // literal-case: document preamble fixtures for property testing
     const Document = S.Literals(["", "#!/bin/sh\n", "user line\nsecond\n"])
 
     it.prop(
@@ -356,8 +361,9 @@ describe("attribute constraint review regressions", () => {
     })
   })
 
-  it.effect("explains an invalid attribute name when decoding", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "explains an invalid attribute name when decoding",
+    Effect.fnUntraced(function* () {
       const error = yield* S.decodeEffect(AttributeName)("0name").pipe(Effect.flip)
       assert.strictEqual(
         error.message,
@@ -366,8 +372,9 @@ describe("attribute constraint review regressions", () => {
     })
   )
 
-  it.effect("explains every forbidden attribute value character when decoding", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "explains every forbidden attribute value character when decoding",
+    Effect.fnUntraced(function* () {
       for (const value of ['say "hi"', "one\rtwo", "one\ntwo", "one\r\ntwo"]) {
         const error = yield* S.decodeEffect(AttributeValue)(value).pipe(Effect.flip)
         assert.strictEqual(
@@ -399,12 +406,12 @@ describe("attribute constraint review regressions", () => {
       assert.strictEqual(
         S.is(AttributeName)(name),
         expected,
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(name), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(name), identity)
       )
       assert.strictEqual(
         isValidAttributeName(name),
         expected,
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(name), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(name), identity)
       )
     }
   })
@@ -415,12 +422,12 @@ describe("attribute constraint review regressions", () => {
       assert.strictEqual(
         S.is(AttributeValue)(value),
         expected,
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(value), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(value), identity)
       )
       assert.strictEqual(
         isValidAttributeValue(value),
         expected,
-        Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(value), identity)
+        Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(value), identity)
       )
     }
   })

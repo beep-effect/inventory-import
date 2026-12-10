@@ -163,16 +163,18 @@ describe("SectionDocument.parseResult", () => {
   })
 
   describe("parse — the Effect twin", () => {
-    it.effect("succeeds with the same document the primitive returns", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "succeeds with the same document the primitive returns",
+      Effect.fnUntraced(function* () {
         const text = lines(block("example-tool", "body"), "")
         const viaEffect = yield* SectionDocument.parse(text)
         assert.isTrue(Eq.equals(viaEffect, parse(text)))
       })
     )
 
-    it.effect("fails through the typed channel, never as a defect", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "fails through the typed channel, never as a defect",
+      Effect.fnUntraced(function* () {
         const error = yield* Effect.flip(SectionDocument.parse(begin("example-tool")))
         assertTrue(S.is(SectionParseError)(error))
         assert.strictEqual(error.reason, "UnterminatedSection")
@@ -285,21 +287,23 @@ describe("SectionDocument review regressions", () => {
       assert.strictEqual(doc.sections[0]?.start, 1)
       assert.strictEqual(doc.sections[0]?.line, 1)
       assert.strictEqual(O.getOrThrow(doc.read(id("tool"))).content, "old")
-      const same = doc.reconcile([section("tool", "old")])
-      if (!Result.isSuccess(same)) assert.fail("BOM document must reconcile")
-      assert.strictEqual(same.success.text, text)
-      assert.isFalse(same.success.changed)
-      const updated = doc.reconcile([section("tool", "new")])
-      if (!Result.isSuccess(updated)) assert.fail("BOM document must update")
-      assert.strictEqual(
-        updated.success.text,
-        `\uFEFF${A.join([begin("tool"), "new", end("tool"), "footer", ""], eol)}`
-      )
+      const same = Result.match(doc.reconcile([section("tool", "old")]), {
+        onFailure: () => assert.fail("BOM document must reconcile"),
+        onSuccess: (value) => value
+      })
+      assert.strictEqual(same.text, text)
+      assert.isFalse(same.changed)
+      const updated = Result.match(doc.reconcile([section("tool", "new")]), {
+        onFailure: () => assert.fail("BOM document must update"),
+        onSuccess: (value) => value
+      })
+      assert.strictEqual(updated.text, `\uFEFF${A.join([begin("tool"), "new", end("tool"), "footer", ""], eol)}`)
     }
   })
 
-  it.effect("parses a BOM-prefixed section through the Effect primitive", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "parses a BOM-prefixed section through the Effect primitive",
+    Effect.fnUntraced(function* () {
       const doc = yield* SectionDocument.parse(`\uFEFF${block("tool", "body")}`)
       assert.strictEqual(O.getOrThrow(doc.read(id("tool"))).content, "body")
       assertTrue(CheckOutcome.$is("UpToDate")(doc.check(section("tool", "body"))))
@@ -314,15 +318,19 @@ describe("SectionDocument review regressions", () => {
   it("checks CRLF declarations against their render without immediate drift", () => {
     const expected = section("tool", "a\r\nb")
     for (const eol of Eol.literals) {
-      const rendered = SectionDialect.default.render(expected, eol)
-      if (!Result.isSuccess(rendered)) assert.fail("CRLF content must render")
-      const doc = parse(rendered.success)
+      const rendered = Result.match(SectionDialect.default.render(expected, eol), {
+        onFailure: () => assert.fail("CRLF content must render"),
+        onSuccess: (value) => value
+      })
+      const doc = parse(rendered)
       assert.strictEqual(O.getOrThrow(doc.read(expected.id)).content, "a\nb")
       assertTrue(CheckOutcome.$is("UpToDate")(doc.check(expected)))
-      const reconciled = doc.reconcile([expected])
-      if (!Result.isSuccess(reconciled)) assert.fail("rendered document must reconcile")
-      assert.strictEqual(reconciled.success.text, rendered.success)
-      assert.isFalse(reconciled.success.changed)
+      const reconciled = Result.match(doc.reconcile([expected]), {
+        onFailure: () => assert.fail("rendered document must reconcile"),
+        onSuccess: (value) => value
+      })
+      assert.strictEqual(reconciled.text, rendered)
+      assert.isFalse(reconciled.changed)
     }
   })
 
@@ -342,10 +350,12 @@ describe("SectionDocument review regressions", () => {
       assert.isFalse(S.is(ReconcileInput)(incomplete))
     }
     assert.isFalse(S.is(ReconcileInput)({ ...input, eol: "\r" }))
-    const result = doc.reconcile(input.declared)
-    if (!Result.isSuccess(result)) assert.fail("valid input must reconcile")
-    assert.strictEqual(Object.getPrototypeOf(result.success), Object.prototype)
-    assert.isTrue(S.is(SectionReconciliation)(result.success))
+    const reconciled = Result.match(doc.reconcile(input.declared), {
+      onFailure: () => assert.fail("valid input must reconcile"),
+      onSuccess: (value) => value
+    })
+    assert.strictEqual(Object.getPrototypeOf(reconciled), Object.prototype)
+    assert.isTrue(S.is(SectionReconciliation)(reconciled))
     for (const value of [
       { text: "", outcomes: [] },
       { text: "", changed: false },
@@ -354,15 +364,14 @@ describe("SectionDocument review regressions", () => {
       assert.isFalse(S.is(SectionReconciliation)(value))
     }
     for (const eol of Eol.literals) {
-      assert.isTrue(S.is(SectionDocument)(SectionDocument.make({ ...doc, eol })))
-      assertSuccess(
-        S.decodeResult(SectionDocument)({ ...doc, eol }),
-        Result.getOrThrow(S.decodeResult(SectionDocument)({ ...doc, eol }))
-      )
+      const rawDoc = { text: doc.text, dialect: doc.dialect, sections: doc.sections, eol }
+      assert.isTrue(S.is(SectionDocument)(SectionDocument.make(rawDoc)))
+      assertSuccess(S.decodeResult(SectionDocument)(rawDoc), Result.getOrThrow(S.decodeResult(SectionDocument)(rawDoc)))
     }
+    const invalidDoc = { text: doc.text, dialect: doc.dialect, sections: doc.sections, eol: "\r" }
     assertFailure(
-      S.decodeUnknownResult(SectionDocument)({ ...doc, eol: "\r" }),
-      S.decodeUnknownResult(SectionDocument)({ ...doc, eol: "\r" }).pipe(Result.getFailure, O.getOrThrow)
+      S.decodeUnknownResult(SectionDocument)(invalidDoc),
+      S.decodeUnknownResult(SectionDocument)(invalidDoc).pipe(Result.getFailure, O.getOrThrow)
     )
   })
 
@@ -412,7 +421,7 @@ describe("SectionDocument review regressions", () => {
       assert.strictEqual(Object.getPrototypeOf(actual), Object.getPrototypeOf(oracle))
       assert.isTrue(Eq.equals(actual, oracle))
       assert.isTrue(S.is(SyncOutcome)(actual))
-      assert.isTrue(SyncOutcome.$is(Struct.get("_tag")(actual))(actual))
+      assert.isTrue(SyncOutcome.$is(actual._tag)(actual))
       const cases = {
         Created: (value: { readonly section: typeof after }) => value.section,
         Updated: (value: { readonly after: typeof after }) => value.after,
@@ -426,7 +435,7 @@ describe("SectionDocument review regressions", () => {
       assert.strictEqual(Object.getPrototypeOf(actual), Object.getPrototypeOf(oracle))
       assert.isTrue(Eq.equals(actual, oracle))
       assert.isTrue(S.is(CheckOutcome)(actual))
-      assert.isTrue(CheckOutcome.$is(Struct.get("_tag")(actual))(actual))
+      assert.isTrue(CheckOutcome.$is(actual._tag)(actual))
       const cases = {
         Absent: (value: { readonly id: typeof before.id }) => value.id.key,
         UpToDate: (value: { readonly section: typeof after }) => value.section.key,
@@ -459,10 +468,12 @@ describe("SectionDocument round-2 regressions", () => {
   it("refuses the complete LF reconciliation batch on trailing bare CR without changing the document", () => {
     const original = lines("header", block("tool", "old"), "footer", "")
     const doc = parse(original)
-    const result = doc.reconcile([section("tool", "new"), section("later", "a\r")])
-    if (!Result.isFailure(result)) assert.fail("trailing CR must refuse LF reconciliation")
-    assert.strictEqual(result.failure.reason, "TrailingCarriageReturn")
-    assert.strictEqual(result.failure.key, "later")
+    const failure = Result.match(doc.reconcile([section("tool", "new"), section("later", "a\r")]), {
+      onFailure: (error) => error,
+      onSuccess: () => assert.fail("trailing CR must refuse LF reconciliation")
+    })
+    assert.strictEqual(failure.reason, "TrailingCarriageReturn")
+    assert.strictEqual(failure.key, "later")
     assert.strictEqual(doc.text, original)
     assert.strictEqual(O.getOrThrow(doc.read(id("tool"))).content, "old")
     const expected = section("tool", "a\r")

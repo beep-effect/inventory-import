@@ -6,7 +6,7 @@ import { CommentStyle } from "@beep/managed-section/CommentStyle"
 import { SectionId } from "@beep/managed-section/Section"
 import { SectionDialect } from "@beep/managed-section/SectionDialect"
 
-import { scan } from "../src/internal/scan.ts"
+import { scan } from "../../src/internal/scan.ts"
 
 describe("scanner boundary coverage", () => {
   it.effect("counts a marker matched by duplicate styles only once", () =>

@@ -5,6 +5,7 @@
  */
 
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -17,10 +18,10 @@ import { $I } from "./identity.ts"
  * **Example** (Check the first character of an attribute name)
  *
  * ```ts
- * import { ATTRIBUTE_NAME_PATTERN } from "@beep/managed-section/internal/attributes"
+ * import { ATTRIBUTE_NAME_PATTERN } from "./attributes.ts"
  *
- * console.log(ATTRIBUTE_NAME_PATTERN.test("owner-id")) // true
- * console.log(ATTRIBUTE_NAME_PATTERN.test("_owner")) // false
+ * ATTRIBUTE_NAME_PATTERN.test("owner-id") // => true
+ * ATTRIBUTE_NAME_PATTERN.test("_owner") // => false
  * ```
  *
  * @category constants
@@ -28,17 +29,17 @@ import { $I } from "./identity.ts"
 export const ATTRIBUTE_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/
 
 /**
- * An attribute name accepted by the marker renderer grammar.
+ * An attribute name accepted by the existing marker renderer grammar.
  *
  * **Example** (Validate an attribute name with its schema)
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { AttributeName } from "@beep/managed-section/internal/attributes"
+ * import { AttributeName } from "./attributes.ts"
  *
  * const valid = S.is(AttributeName)
- * console.log(valid("owner-id")) // true
- * console.log(valid("9owner")) // false
+ * valid("owner-id") // => true
+ * valid("9owner") // => false
  * ```
  *
  * @category models
@@ -74,11 +75,11 @@ export declare namespace AttributeName {
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import { AttributeValue } from "@beep/managed-section/internal/attributes"
+ * import { AttributeValue } from "./attributes.ts"
  *
  * const valid = S.is(AttributeValue)
- * console.log(valid("Ada")) // true
- * console.log(valid('Ada"')) // false
+ * valid("Ada") // => true
+ * valid('Ada"') // => false
  * ```
  *
  * @category models
@@ -112,10 +113,10 @@ export declare namespace AttributeValue {
  * **Example** (Reject a leading dash in an attribute name)
  *
  * ```ts
- * import { isValidAttributeName } from "@beep/managed-section/internal/attributes"
+ * import { isValidAttributeName } from "./attributes.ts"
  *
- * console.log(isValidAttributeName("owner-id")) // true
- * console.log(isValidAttributeName("-owner")) // false
+ * isValidAttributeName("owner-id") // => true
+ * isValidAttributeName("-owner") // => false
  * ```
  *
  * @category predicates
@@ -128,10 +129,10 @@ export const isValidAttributeName = S.is(AttributeName)
  * **Example** (Reject a line break in an attribute value)
  *
  * ```ts
- * import { isValidAttributeValue } from "@beep/managed-section/internal/attributes"
+ * import { isValidAttributeValue } from "./attributes.ts"
  *
- * console.log(isValidAttributeValue("Ada")) // true
- * console.log(isValidAttributeValue("Ada\nLovelace")) // false
+ * isValidAttributeValue("Ada") // => true
+ * isValidAttributeValue("Ada\nLovelace") // => false
  * ```
  *
  * @category predicates
@@ -139,10 +140,10 @@ export const isValidAttributeName = S.is(AttributeName)
 export const isValidAttributeValue = S.is(AttributeValue)
 
 const isNameStart = (char: string | undefined): boolean =>
-  char !== undefined && ((char >= "A" && char <= "Z") || (char >= "a" && char <= "z"))
+  P.isString(char) && ((char >= "A" && char <= "Z") || (char >= "a" && char <= "z"))
 
 const isNameChar = (char: string | undefined): boolean =>
-  isNameStart(char) || (char !== undefined && char >= "0" && char <= "9") || char === "_" || char === "-"
+  isNameStart(char) || (P.isString(char) && char >= "0" && char <= "9") || char === "_" || char === "-"
 
 const isSeparator = (char: string | undefined): boolean => char === " " || char === "\t"
 
@@ -224,7 +225,7 @@ const readNextPair = (options: {
 }
 
 const walkAttributeRun = (run: string): Record<string, string> | undefined => {
-  if (run.length === 0) {
+  if (Str.isEmpty(run)) {
     return undefined
   }
   const attributes: Record<string, string> = {}
@@ -258,11 +259,12 @@ const walkAttributeRun = (run: string): Record<string, string> | undefined => {
  *
  * ```ts
  * import * as O from "effect/Option"
- * import { parseAttributeRun } from "@beep/managed-section/internal/attributes"
+ * import { parseAttributeRun } from "./attributes.ts"
  *
  * const attributes = parseAttributeRun('owner="Ada" mode="strict"')
- * console.log(O.getOrThrow(attributes).owner) // Ada
- * console.log(O.isNone(parseAttributeRun('owner="Ada" owner="Grace"'))) // true
+ * const duplicated = parseAttributeRun('owner="Ada" owner="Grace"')
+ * void O.isSome(attributes)
+ * void O.isNone(duplicated)
  * ```
  *
  * @category converting
