@@ -199,7 +199,10 @@ export const successorOpening = (ask: {
   const lapse = roleSentence(
     RoleFinding.cases.Lapsed.make({ generation: record.generation, holder: record.holder, lapsedAt: lapsesAt(record) })
   )
-  const rows = A.map(listUnits(O.some(record)), (finding) => `- ${roleSentence(finding).text}`)
+  const rows = O.some(record).pipe(
+    listUnits,
+    A.map((finding) => `- ${roleSentence(finding).text}`)
+  )
   const message = A.join(
     A.flatten([
       [

@@ -107,7 +107,7 @@ export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* (
       onFailure: () => Effect.succeedNone,
       onSuccess: (read) =>
         SweepDelivery.guards.Lapsed(delivery)
-          ? orchestratorSuccessor({ tip: read, account: ask.account }).pipe(Effect.map(O.some))
+          ? orchestratorSuccessor({ tip: read, account: ask.account }).pipe(Effect.asSome)
           : Effect.succeedNone
     })
   )

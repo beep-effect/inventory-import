@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome, assertSuccess } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -108,9 +108,20 @@ const deliverAt = Effect.fnUntraced(function* (ask: {
     Layer.mergeAll(
       Layer.mock(SweepGitHub)({ openPulls: Effect.succeed([]), pullThreads: Effect.succeed([]) }),
       Layer.mock(MergeGitHub)({ mainRun: noRun, nightRun: noRun }),
-      Layer.succeed(RoleStore, RoleStore.of({ read: ask.fakes.read, write: ask.fakes.write })),
-      Layer.succeed(ThreadSend, ThreadSend.of({ send: ask.fakes.send })),
-      Layer.succeed(ThreadStart, ThreadStart.of({ start: ask.fakes.start, machine: Effect.succeed("dankstation") }))
+      Layer.sync(RoleStore, () => {
+        const read: RoleStoreShape["read"] = ask.fakes.read
+        const write: RoleStoreShape["write"] = ask.fakes.write
+        return RoleStore.of({ read, write })
+      }),
+      Layer.sync(ThreadSend, () => {
+        const send: ThreadSendShape["send"] = ask.fakes.send
+        return ThreadSend.of({ send })
+      }),
+      Layer.sync(ThreadStart, () => {
+        const start: ThreadStartShape["start"] = ask.fakes.start
+        const machine: ThreadStartShape["machine"] = Effect.succeed("dankstation")
+        return ThreadStart.of({ start, machine })
+      })
     )
   )
   const account = SuccessorAccount.make({ provider: "claude_gmail", model: "claude-opus-5-5" })
@@ -146,7 +157,7 @@ const lastStream = (done: OrchestratorDelivery): O.Option<Stream> =>
 describe("orchestrator sweep --deliver", () => {
   it.effect(
     "sends the sweep to the holder's thread, its first line naming it, and writes nothing to the record",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
       const [done, sent] = yield* deliveredAt({
         record: O.some(reachable),
         at: "2026-12-10T08:30:00Z",
@@ -157,9 +168,9 @@ describe("orchestrator sweep --deliver", () => {
         sent,
         (post) => ThreadPost.encodeEffect(post),
         { concurrency: 1 }
-      ).pipe(Effect.orDie)
+      )
       expect(A.map(posted, (post) => post.threadId)).toStrictEqual(["thread-holder"])
-      const written: OrchestratorDelivery.Encoded = yield* OrchestratorDelivery.encodeEffect(done).pipe(Effect.orDie)
+      const written: OrchestratorDelivery.Encoded = yield* OrchestratorDelivery.encodeEffect(done)
       expect(written.report.at).toBe("2026-12-10T08:30:00.000Z")
       expect(
         A.map(sent, (post) => Str.startsWith("Orchestrator sweep 2026-12-10T08:30:00.000Z\n")(post.message))
@@ -173,13 +184,13 @@ describe("orchestrator sweep --deliver", () => {
 
   it.effect(
     "aims at the holder's thread and machine while its generation is held",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const expected = SweepTarget.make({ generation: 4, threadId: "thread-holder", machine: "beep-worker" })
       assertSuccess(
         deliveryOf({ current: O.some(reachable), now: DateTime.makeUnsafe("2026-12-10T08:59:59Z") }),
         expected
       )
-      const written: SweepTarget.Encoded = yield* SweepTarget.encodeEffect(expected).pipe(Effect.orDie)
+      const written: SweepTarget.Encoded = yield* SweepTarget.encodeEffect(expected)
       expect(written.machine).toBe("beep-worker")
     })
   )
@@ -426,7 +437,7 @@ describe("orchestrator sweep --deliver on a lapsed lease", () => {
         startRefused: false
       })
       expect(SweepDelivery.guards.Sent(done.delivery)).toBe(true)
-      expect(O.isNone(done.successor)).toBe(true)
+      assertNone(done.successor)
       expect(A.isReadonlyArrayEmpty(written)).toBe(true)
       expect(A.isReadonlyArrayEmpty(started)).toBe(true)
     }, Effect.scoped)
