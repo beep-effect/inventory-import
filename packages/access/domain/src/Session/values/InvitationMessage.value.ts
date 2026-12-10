@@ -27,11 +27,6 @@ export class InvitationMessage extends S.Opaque<InvitationMessage, { readonly br
   }).pipe($I.annotate("InvitationMessage", { description: "One invitation on its way to a mailbox" }))
 ) {}
 
-/**
- * One invitation on its way to a mailbox
- *
- * @category models
- */
 export declare namespace InvitationMessage {
   /**
    * The invitation as carried on the wire.
