@@ -124,6 +124,7 @@ export const trialBrowserDatabaseLayer = (input: {
   readonly connection: Effect.Effect<Pool, never, Scope.Scope>
   readonly database: Effect.Effect<D1Database>
 }): Layer.Layer<Database> =>
-  postgresDatabase(
-    Effect.zipWith(input.connection, input.database, (pool, binding) => trialBrowserDatabase({ pool, binding }))
+  input.connection.pipe(
+    Effect.zipWith(input.database, (pool, binding) => trialBrowserDatabase({ pool, binding })),
+    postgresDatabase
   )

@@ -6,10 +6,8 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
@@ -366,19 +364,3 @@ export const resolveMemberName = (options: {
       onSome: Effect.succeed
     })
   )
-
-const createdTime = (row: StoredMember): number =>
-  O.match(row.createdAt, {
-    onNone: () => Number.POSITIVE_INFINITY,
-    onSome: DateTime.toEpochMillis
-  })
-
-/**
- * Earliest-first ordering on `member` rows by `createdAt` ascending then `id` ascending.
- *
- * @category constants
- */
-export const memberCreatedOrder: Order.Order<StoredMember> = Order.combine(
-  Order.mapInput(Order.Number, createdTime),
-  Order.mapInput(Order.String, (row) => row.id)
-)

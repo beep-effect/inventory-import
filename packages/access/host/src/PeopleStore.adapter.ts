@@ -16,6 +16,7 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
 
@@ -32,7 +33,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AuthRefusalCode } from "@inventory/access-contract/Session/values/AuthRefusalCode.value"
-import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { AddPersonWrite, PeopleStoreShape } from "@inventory/access-domain/People/PeopleStore.port"
 import { PeopleStore, SetRoleWrite, lineFor } from "@inventory/access-domain/People/PeopleStore.port"
 import { Account } from "@inventory/access-domain/People/values/Account.value"
@@ -329,7 +330,7 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       return yield* findAuthRow({
         adapter: auth.adapter,
         spec: AuthModels.user,
-        where: [{ field: "email", value: email, mode: "insensitive" }]
+        where: [{ field: "email", value: Redacted.value(email), mode: "insensitive" }]
       }).pipe(
         Effect.map(O.map((found) => Account.make({ userId: found.id, name: found.name }))),
         readRefused("People.accountByEmail")

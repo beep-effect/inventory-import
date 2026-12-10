@@ -6,6 +6,7 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
@@ -36,7 +37,6 @@ import {
   findAuthRows,
   findAuthRowsByIds,
   indexAuthRowsById,
-  memberCreatedOrder,
   resolveMemberName,
   usersForMembers
 } from "./internal/authRead.ts"
@@ -45,6 +45,17 @@ import { readRefused } from "./internal/storage.ts"
 const memberNameOrder: Order.Order<Member> = Order.combine(
   Order.mapInput(Order.String, (member) => member.name),
   Order.mapInput(Order.String, (member) => member.id)
+)
+
+const createdTime = (row: StoredMember): number =>
+  O.match(row.createdAt, {
+    onNone: () => Number.POSITIVE_INFINITY,
+    onSome: DateTime.toEpochMillis
+  })
+
+const memberCreatedOrder: Order.Order<StoredMember> = Order.combine(
+  Order.mapInput(Order.Number, createdTime),
+  Order.mapInput(Order.String, (row) => row.id)
 )
 
 /**
@@ -190,7 +201,7 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, BetterAuth> 
       })
       const pairs = yield* sortedWithOrganizations(rows)
       return A.map(pairs, ({ row, organization }) =>
-        OrganizationChoice.make({ id: organization.id, name: organization.name, memberId: row.id })
+        OrganizationChoice.make({ id: organization.id, name: organization.name, memberId: O.some(row.id) })
       )
     })
 
