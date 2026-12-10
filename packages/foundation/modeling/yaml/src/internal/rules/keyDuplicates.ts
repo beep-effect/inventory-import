@@ -15,6 +15,7 @@ import type { YamlNode } from "../../YamlNode.ts"
 import { YamlMap, YamlScalar, YamlSeq } from "../../YamlNode.ts"
 import { keyIdentity } from "../composer/block.ts"
 import { $I } from "../identity.ts"
+import { scalarText } from "../text.ts"
 import { positionAt } from "./util.ts"
 
 const isMap = S.is(YamlMap)
@@ -90,7 +91,7 @@ const checkKey: {
         YamlLintDiagnostic.make({
           rule: "key-duplicates",
           severity: "error",
-          message: `Duplicate key: ${String(key.value)}`,
+          message: `Duplicate key: ${scalarText(key.value)}`,
           offset: key.offset,
           length: key.length,
           line: pos.line,

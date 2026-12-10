@@ -20,6 +20,7 @@ commits. Upstream is beep-effect at `aeeca4c8146`.
 | 4 | The shells: `bun run beep create-package <name> --family foundation --kind modeling` for the nineteen | done |
 | 5 | Leaves: semver, github-commands, github-references, jsonc, jsonl, toml, yaml, glob, with their tests | doing |
 | 5a | Use the class names of the three internal glob and toml errors ([decision](../../explorations/ideal-architecture/decisions/2026-12-09-ported-guard-and-toml-errors-use-their-class-names.md)) | done |
+| 5b | Render structured YAML scalar keys as compact JSON ([decision](decisions/2026-12-10-yaml-structured-scalar-keys-use-compact-json.md)) | done |
 | 6 | The reached files of spdx, text, package-json, managed-section and markdown, with their tests | todo |
 | 7 | Dependents: npm-spec, tsconfig, lockfiles, sbom, rdf (with its own IRI and registry modules), github-reporting, with their tests | todo |
 | 8 | Every law green in hosted CI with no new exception; the porting pull request merged through the gate | todo |

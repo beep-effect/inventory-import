@@ -54,7 +54,7 @@ import {
 } from "./fold.ts"
 import { $I } from "./identity.ts"
 import type { StringifyOptionsInput } from "./options.ts"
-import { capitals, trimmed } from "./text.ts"
+import { capitals, scalarText, trimmed } from "./text.ts"
 
 const isYamlScalar = S.is(YamlScalar)
 const isYamlMap = S.is(YamlMap)
@@ -972,7 +972,7 @@ function renderPrimitiveValue(value: unknown): string {
   if (P.isBoolean(value)) return value ? "true" : "false"
   if (P.isNumber(value)) return renderNumber(value)
   if (P.isBigInt(value)) return value.toString()
-  return renderDoubleQuoted(String(value), false)
+  return renderDoubleQuoted(scalarText(value), false)
 }
 
 const stringifyStringLines: {
@@ -1879,7 +1879,7 @@ const finishBlockCollectionLines: {
 })
 
 const pairKeyOrder = Order.mapInput(Order.String, (pair: YamlPair) =>
-  isYamlScalar(pair.key) ? String(pair.key.value) : ""
+  isYamlScalar(pair.key) ? scalarText(pair.key.value) : ""
 )
 
 const stringifyMapNodeLines: {

@@ -9,6 +9,8 @@
  */
 
 import { identity } from "effect/Function"
+import * as Inspectable from "effect/Inspectable"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
@@ -191,3 +193,19 @@ export const smallLetters = (text: string): string =>
  * @category predicates
  */
 export const isBlank = (text: string): boolean => /^\s*$/.test(text)
+
+/**
+ * Renders structured scalar values as compact JSON for key comparison and display.
+ *
+ * **Example** (Render a structured key)
+ *
+ * ```ts
+ * import { scalarText } from "./text.ts"
+ *
+ * scalarText({ port: 80 }) // => '{"port":80}'
+ * ```
+ *
+ * @category transformations
+ */
+export const scalarText = (value: unknown): string =>
+  P.isBigInt(value) || P.isFunction(value) ? value.toString() : Inspectable.toStringUnknown(value, 0)

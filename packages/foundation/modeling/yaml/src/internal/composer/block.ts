@@ -25,7 +25,7 @@ import { childrenOf, hasWidth } from "../cst.ts"
 import { CstNode } from "../cst.ts"
 import { CstNodeType } from "../cst.ts"
 import { $I } from "../identity.ts"
-import { isBlank, trimmed, trimmedEnd } from "../text.ts"
+import { isBlank, scalarText, trimmed, trimmedEnd } from "../text.ts"
 import { checkAnchorOnAlias, getAnchorName, makeAlias, registerAnchor, registerMetaAnchor } from "./anchors.ts"
 import {
   CommentFields,
@@ -2198,7 +2198,7 @@ export const keyIdentity: {
       const kind = O.orElse(tagKind, () => classifyPlainNumeric(raw))
       return `${O.contains(kind, "float") ? "f" : "i"}:${value}`
     }),
-    Match.orElse((value) => `o:${String(value)}`)
+    Match.orElse((value) => `o:${scalarText(value)}`)
   )
 })
 
@@ -2279,7 +2279,7 @@ export const checkDuplicateKeys: {
         state.warnings.push(
           RawDiagnostic.make({
             code: "DuplicateKey",
-            message: `Duplicate key: ${String(pair.key.value)}`,
+            message: `Duplicate key: ${scalarText(pair.key.value)}`,
             offset: pair.key.offset,
             length: pair.key.length
           })

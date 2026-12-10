@@ -285,7 +285,9 @@ describe("block composer edge coverage", () => {
         [true, "true", "b:true", undefined],
         ["x", "x", "s:x", undefined],
         [1n, "1", "i:1", undefined],
-        [{}, "", "o:[object Object]", undefined],
+        [{}, "", "o:{}", undefined],
+        [{ a: 1 }, "", 'o:{"a":1}', undefined],
+        [[1, 2], "", "o:[1,2]", undefined],
         [1, "1", "f:1", "!!float"],
         [1, "1.0", "i:1", "!!int"],
         [1, "1", "i:1", "!number"]
@@ -306,6 +308,14 @@ describe("block composer edge coverage", () => {
         YamlPair.make({ key: scalar("x", 0, 1), value: null })
       ])
       assert.strictEqual(state.warnings.items()[0]?.code, "DuplicateKey")
+      const structured = createState("", flow, ParseOptionsInput.make({}))
+      checkDuplicateKeys(structured)(
+        A.map([{ a: 1 }, { a: 2 }, { a: 1 }], (value) => YamlPair.make({ key: scalar(value, 0, 0), value: null }))
+      )
+      assert.deepStrictEqual(
+        A.map(structured.warnings.items(), (warning) => warning.message),
+        ['Duplicate key: {"a":1}']
+      )
     })
   )
 

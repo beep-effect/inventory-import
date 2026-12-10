@@ -29,6 +29,7 @@ import { defect } from "@beep/utils/Defect"
 
 import type { YamlPath } from "./YamlEdit.schema.ts"
 import { $I } from "./internal/identity.ts"
+import { scalarText } from "./internal/text.ts"
 
 /**
  * YAML scalar presentation styles.
@@ -1391,11 +1392,11 @@ const pairKeyRegisteringAnchor: {
     if (!walk.counting && P.isNotUndefined(walk.anchors) && P.isNotUndefined(key.anchor)) {
       MutableHashMap.set(walk.anchors, key.anchor, key)
     }
-    return Result.succeed(P.isNullish(key.value) ? "" : String(key.value))
+    return Result.succeed(P.isNullish(key.value) ? "" : scalarText(key.value))
   }
   if (YamlNode.guards.YamlAlias(key)) {
     return Result.map(nodeToValue(key, { ...walk, counting: false }), (value) =>
-      P.isNullish(value) ? "" : String(value)
+      P.isNullish(value) ? "" : scalarText(value)
     )
   }
   return Result.succeed("")

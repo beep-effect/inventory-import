@@ -120,6 +120,7 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
 - [yaml's option words take PascalCase](../../explorations/ideal-architecture/decisions/2026-12-09-yaml-option-words-take-pascal-case.md)
 - [toml-test's common-17 path is respelled](../../explorations/ideal-architecture/decisions/2026-12-09-toml-fixture-path-respelled.md)
 - [Ported guard and TOML errors use their class names](../../explorations/ideal-architecture/decisions/2026-12-09-ported-guard-and-toml-errors-use-their-class-names.md)
+- [YAML structured scalar keys use compact JSON](decisions/2026-12-10-yaml-structured-scalar-keys-use-compact-json.md)
 
 From before: [create-package round one](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-one.md),
 [exact exports](../../explorations/ideal-architecture/decisions/2026-12-03-exact-exports-holds-where-no-later-decision-gives-pattern-keys.md),
