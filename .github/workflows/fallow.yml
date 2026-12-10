@@ -4,7 +4,8 @@ name: Fallow
 # the audit ("Fallow audit") and the similar code review ("Fallow similar code review", a required check on main), are
 # jobs of ci.yml since goals/check-relevance's step 4: its plan starts them, the review in the merge queue's groups
 # too, so a change that reaches no code takes no runner for them. A push to main writes the health badge to the `badges`
-# branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on request, fallow's
+# branch (decision 7), since the rule on main takes no commit but a pull request's, and saves main's similar-code
+# vectors for the review of every change built on it. Each night, and on request, fallow's
 # mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate), similar-code
 # discovery runs over the whole repository in slices, every pair compared (decision 6), and the complexity report lists
 # every function over the limits. Each keeps its JSON as an artifact and never fails. The fallow
@@ -59,6 +60,56 @@ jobs:
           git -C "$RUNNER_TEMP/badges" add health.svg
           git -C "$RUNNER_TEMP/badges" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "chore: fallow health badge for ${GITHUB_SHA::7}"
           git -C "$RUNNER_TEMP/badges" push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" badges
+
+  # The vectors of main as it now is, saved under its commit on main's ref, the one ref whose caches every pull request
+  # and every merge queue group can read: the similar code review (ci.yml) of a change built on this commit then
+  # finds them by its exact key and embeds only the functions the change touched. It restores the newest vectors
+  # main has, so a push embeds only what it changed. It never fails main.
+  similar-code-vectors:
+    name: Fallow similar code vectors
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache/restore@v6
+        id: model
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+          restore-keys: fallow-similar-code-model-
+      - run: bunx fallow similar-code setup --local --yes
+      - uses: actions/cache/save@v6
+        if: steps.model.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      - uses: actions/cache/restore@v6
+        id: vectors
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: |
+            fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+            fallow-similar-code-vectors-
+      # One file's functions against every function of the repository: fallow embeds them all to compare, whatever the
+      # push changed (a scan of the push's own change embeds nothing when it touched no function). This file always
+      # exists and stays well under fallow's 1,000,000 comparisons.
+      - name: Every function's vector
+        continue-on-error: true
+        run: bunx fallow similar-code --file packages/tooling/tool/cli/src/commands/Ci/SimilarCode.task.ts --format json --quiet --output-file "$RUNNER_TEMP/similar-code.json"
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
 
   mutation:
     name: Fallow mutation sample, ${{ matrix.package }}
@@ -169,7 +220,9 @@ jobs:
         with:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
-          restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+          restore-keys: |
+            fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+            fallow-similar-code-vectors-
       # The whole repository in slices of source files, so every pair of functions is compared under fallow's fixed
       # limit of 1,000,000 comparisons a run (Benjamin's decision of 2026-12-10, explorations/fallow), then a verdict
       # asked for every candidate. Neither fails the night; the artifact keeps each slice's discovery and its review.
