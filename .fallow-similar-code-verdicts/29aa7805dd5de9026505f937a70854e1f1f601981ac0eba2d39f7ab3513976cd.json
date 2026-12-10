@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29aa7805dd5de9026505f937a70854e1f1f601981ac0eba2d39f7ab3513976cd",
+  "review_key": "similar-code:review:v1:585d4fecf57e32893e9170df7fbb339081b383d78f842fa6951ef2d2d806ce02",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withBoundaryServices is a pure Effect combinator that provides AuthDatabase and requestContext from an Option<HookBoundary> without executing the Effect; hookSync reads hookStorage.getStore(), delegates service wiring to withBoundaryServices, and runs synchronously on boundary.runSync or fallbackRuntime.runSync."
+}

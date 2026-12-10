@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
@@ -97,8 +96,7 @@ export const checkPostgresSchema = Effect.fn("auth.checkPostgresSchema")(functio
       baseURL: O.none(),
       mayCreateAccount: O.none(),
       passwordToVerify: O.none(),
-      backgroundTasks: O.none(),
-      logContext: Context.empty()
+      backgroundTasks: O.none()
     }),
     store: AuthStore.Enum.Postgres,
     declared: authPlugins({

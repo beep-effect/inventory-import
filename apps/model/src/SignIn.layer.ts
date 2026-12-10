@@ -10,13 +10,9 @@
  */
 
 import * as Config from "effect/Config"
-import * as Console from "effect/Console"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
-import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
-import * as References from "effect/References"
 
 import type { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
 
@@ -87,31 +83,26 @@ const siteSecret = Effect.gen(function* () {
  *
  * @category layers
  */
-export const ModelSignIn = (settings: { readonly secureCookies: boolean }) =>
-  Layer.unwrap(
-    Effect.gen(function* () {
-      const context = yield* Effect.context()
-      const rules = authRules({
-        baseURL: O.none(),
-        secureCookies: settings.secureCookies,
-        pwnedPasswordCheck: false,
-        mayCreateAccount: O.some(() => false),
-        passwordToVerify: O.some(() => O.none()),
-        backgroundTasks: O.none(),
-        rateLimit: true,
-        logContext: Context.pick(Logger.CurrentLoggers, References.MinimumLogLevel, Console.Console)(context)
-      })
-      return BetterAuth.sessionsFrom({
-        ...rules,
-        // Never renewed here: a read past the session's first day would move its stored end on and set a renewed
-        // cookie this Worker cannot hand back, and the site's next read would then find nothing to renew, so the
-        // browser's cookie would keep its first end and sign a daily user out a week after signing in. The site's
-        // Worker answers the browser, so only its reads renew (`authRules`'s `updateAge`).
-        session: { ...rules.session, disableSessionRefresh: true },
-        secret: siteSecret
-      })
-    })
-  )
+export const ModelSignIn = (settings: { readonly secureCookies: boolean }) => {
+  const rules = authRules({
+    baseURL: O.none(),
+    secureCookies: settings.secureCookies,
+    pwnedPasswordCheck: false,
+    mayCreateAccount: O.some(() => false),
+    passwordToVerify: O.some(() => O.none()),
+    backgroundTasks: O.none(),
+    rateLimit: true
+  })
+  return BetterAuth.sessionsFrom({
+    ...rules,
+    // Never renewed here: a read past the session's first day would move its stored end on and set a renewed
+    // cookie this Worker cannot hand back, and the site's next read would then find nothing to renew, so the
+    // browser's cookie would keep its first end and sign a daily user out a week after signing in. The site's
+    // Worker answers the browser, so only its reads renew (`authRules`'s `updateAge`).
+    session: { ...rules.session, disableSessionRefresh: true },
+    secret: siteSecret
+  })
+}
 
 /**
  * Alchemy's Better Auth database over the D1 binding `database` reads in each execution: the site's database, which
