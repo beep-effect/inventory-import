@@ -141,12 +141,8 @@ const redNames = (jobs: ReadonlyArray<WorkflowJob>): ReadonlyArray<string> =>
 /** The workflow names of some runs, each once. */
 const workflowNames = (runs: ReadonlyArray<SweepRun>): ReadonlyArray<string> => A.dedupe(A.map(runs, (run) => run.name))
 
-/**
- * Where a pull request stands, the most pressing fact first.
- *
- * @category getters
- */
-export const standingOf = (row: {
+/** What a standing is decided from: the row's facts, before the row is made. */
+type StandingFacts = {
   readonly mergeable: SweepMergeable
   readonly introduced: ReadonlyArray<string>
   readonly inherited: ReadonlyArray<string>
@@ -154,18 +150,31 @@ export const standingOf = (row: {
   readonly cancelled: ReadonlyArray<string>
   readonly unresolved: number
   readonly runs: number
-}): SweepStanding => {
-  if (SweepMergeable.is.CONFLICTING(row.mergeable)) return "Conflicting"
-  if (A.isReadonlyArrayNonEmpty(row.introduced)) return "RedIntroduced"
-  if (A.isReadonlyArrayNonEmpty(row.inherited)) return "RedInherited"
-  if (A.isReadonlyArrayNonEmpty(row.running)) return "Running"
-  if (A.isReadonlyArrayNonEmpty(row.cancelled)) return "Cancelled"
-  if (row.runs === 0) return "NoRuns"
-  return row.unresolved > 0 ? "WaitingOnThreads" : "Green"
 }
 
+/** The standings in the order they are weighed, each with the test that gives it; the first that holds wins. */
+const STANDING_TESTS: ReadonlyArray<readonly [SweepStanding, (row: StandingFacts) => boolean]> = [
+  ["Conflicting", (row) => SweepMergeable.is.CONFLICTING(row.mergeable)],
+  ["RedIntroduced", (row) => A.isReadonlyArrayNonEmpty(row.introduced)],
+  ["RedInherited", (row) => A.isReadonlyArrayNonEmpty(row.inherited)],
+  ["Running", (row) => A.isReadonlyArrayNonEmpty(row.running)],
+  ["Cancelled", (row) => A.isReadonlyArrayNonEmpty(row.cancelled)],
+  ["NoRuns", (row) => row.runs === 0],
+  ["WaitingOnThreads", (row) => row.unresolved > 0]
+]
+
 /**
- * The goals a text names, as `goals/<slug>`, each once, in the order first named.
+ * Where a pull request stands, the most pressing fact first; green when no other standing holds.
+ *
+ * @category getters
+ */
+export const standingOf = (row: StandingFacts): SweepStanding =>
+  A.findFirst(STANDING_TESTS, ([, holds]) => holds(row)).pipe(
+    O.match({ onNone: (): SweepStanding => "Green", onSome: ([standing]) => standing })
+  )
+
+/**
+ * The goals a text names, each once, in the order first named: the folder name after the word goals and a slash.
  *
  * @category getters
  */
@@ -191,13 +200,15 @@ export const sweepRowOf = (ask: {
   const latest = latestRuns(ask.head.runs)
   const red = A.filter(latest, inState("Red"))
   const readJobs = A.dedupe(
-    A.flatMap(red, (run) => O.match(HashMap.get(ask.jobs, run.id), { onNone: () => A.empty(), onSome: redNames }))
+    A.flatMap(red, (run) => HashMap.get(ask.jobs, run.id).pipe(O.match({ onNone: () => A.empty(), onSome: redNames })))
   )
   const unexplained = A.filter(red, (run) =>
-    O.match(HashMap.get(ask.jobs, run.id), {
-      onNone: () => true,
-      onSome: (jobs) => A.isReadonlyArrayEmpty(redNames(jobs))
-    })
+    HashMap.get(ask.jobs, run.id).pipe(
+      O.match({
+        onNone: () => true,
+        onSome: (jobs) => A.isReadonlyArrayEmpty(redNames(jobs))
+      })
+    )
   )
   const inherited = A.filter(readJobs, (name) => HashSet.has(ask.mainRed, name))
   const introduced = A.appendAll(
@@ -228,7 +239,7 @@ export const sweepRowOf = (ask: {
       unresolved,
       runs: A.length(latest)
     }),
-    owner: routeOf({ number: pull.number, place: O.flatMap(pull.body, findFooter), record: ask.record }),
+    owner: routeOf({ number: pull.number, place: pull.body.pipe(O.flatMap(findFooter)), record: ask.record }),
     introduced,
     inherited,
     cancelled,

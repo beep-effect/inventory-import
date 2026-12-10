@@ -62,13 +62,13 @@ const pullOf = (fields: {
 }): SweepPull =>
   SweepPull.make({
     number: fields.number,
-    title: O.getOrElse(O.fromUndefinedOr(fields.title), () => `Change ${fields.number}`),
+    title: O.fromUndefinedOr(fields.title).pipe(O.getOrElse(() => `Change ${fields.number}`)),
     body: O.fromUndefinedOr(fields.body),
     draft: false,
-    head: SweepHeadRef.make({ sha: `${fields.number}`.padStart(40, "a"), ref: `topic-${fields.number}` }),
-    labels: A.map(
-      O.getOrElse(O.fromUndefinedOr(fields.labels), () => A.empty<string>()),
-      (name) => SweepLabel.make({ name })
+    head: SweepHeadRef.make({ sha: Str.padStart(`${fields.number}`, 40, "a"), ref: `topic-${fields.number}` }),
+    labels: O.fromUndefinedOr(fields.labels).pipe(
+      O.getOrElse(() => A.empty<string>()),
+      A.map((name) => SweepLabel.make({ name }))
     )
   })
 
@@ -82,13 +82,16 @@ const runOf = (fields: {
 }): SweepRun =>
   SweepRun.make({
     id: fields.id,
-    name: O.getOrElse(O.fromUndefinedOr(fields.name), () => "CI"),
-    path: O.getOrElse(O.fromUndefinedOr(fields.path), () => ".github/workflows/ci.yml"),
+    name: O.fromUndefinedOr(fields.name).pipe(O.getOrElse(() => "CI")),
+    path: O.fromUndefinedOr(fields.path).pipe(O.getOrElse(() => ".github/workflows/ci.yml")),
     status: fields.running === true ? "in_progress" : "completed",
     conclusion:
       fields.running === true
         ? O.none()
-        : O.some(O.getOrElse(O.fromUndefinedOr(fields.conclusion), (): Conclusion => "success")),
+        : O.fromUndefinedOr(fields.conclusion).pipe(
+            O.getOrElse((): Conclusion => "success"),
+            O.some
+          ),
     run_attempt: 1
   })
 
@@ -100,7 +103,7 @@ const holdRun = (fields: { readonly id: number; readonly conclusion: Conclusion 
 const mainWith = (jobs: ReadonlyArray<readonly [string, JobState]>): MainRun =>
   MainRun.cases.Found.make({
     runId: 900,
-    head: "b".repeat(40),
+    head: Str.repeat(40)("b"),
     jobs: A.map(jobs, ([name, state]) => CiJob.make({ name, state }))
   })
 
@@ -116,8 +119,8 @@ const threadsOf = (fields: {
 }): SweepThreads =>
   SweepThreads.make({
     number: fields.number,
-    mergeable: O.getOrElse(O.fromUndefinedOr(fields.mergeable), (): SweepMergeable => "MERGEABLE"),
-    unresolved: O.getOrElse(O.fromUndefinedOr(fields.unresolved), () => 0)
+    mergeable: O.fromUndefinedOr(fields.mergeable).pipe(O.getOrElse((): SweepMergeable => "MERGEABLE")),
+    unresolved: O.fromUndefinedOr(fields.unresolved).pipe(O.getOrElse(() => 0))
   })
 
 const holder = RoleHolder.make({
@@ -140,7 +143,7 @@ const unitOf = (fields: { readonly id: string; readonly heard: string; readonly 
     kind: "thread",
     address: `thread-${fields.id}`,
     machine: "tbk-worker",
-    owns: O.getOrElse(O.fromUndefinedOr(fields.owns), () => "a lane before its pull request"),
+    owns: O.fromUndefinedOr(fields.owns).pipe(O.getOrElse(() => "a lane before its pull request")),
     state: "running",
     waitsOn: O.none(),
     lastContact: at(fields.heard),
@@ -173,11 +176,14 @@ const swept = (ask: {
   sweepOf({
     at: now,
     heads: ask.heads,
-    threads: O.getOrElse(O.fromUndefinedOr(ask.threads), () =>
-      A.map(ask.heads, (head) => threadsOf({ number: head.pull.number }))
+    threads: O.fromUndefinedOr(ask.threads).pipe(
+      O.getOrElse(() => A.map(ask.heads, (head) => threadsOf({ number: head.pull.number })))
     ),
-    jobs: HashMap.fromIterable(O.getOrElse(O.fromUndefinedOr(ask.jobs), () => A.empty())),
-    mainPush: O.getOrElse(O.fromUndefinedOr(ask.mainPush), () => mainRedOnTypes),
+    jobs: O.fromUndefinedOr(ask.jobs).pipe(
+      O.getOrElse((): ReadonlyArray<readonly [number, ReadonlyArray<WorkflowJob>]> => A.empty()),
+      HashMap.fromIterable
+    ),
+    mainPush: O.fromUndefinedOr(ask.mainPush).pipe(O.getOrElse(() => mainRedOnTypes)),
     night: MainRun.cases.None.make({}),
     record: Result.succeed(O.fromUndefinedOr(ask.record)),
     unreadRuns: 0
