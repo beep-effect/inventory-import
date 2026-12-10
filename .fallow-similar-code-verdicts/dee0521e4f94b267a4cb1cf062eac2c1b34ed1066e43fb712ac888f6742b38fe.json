@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dee0521e4f94b267a4cb1cf062eac2c1b34ed1066e43fb712ac888f6742b38fe",
+  "review_key": "similar-code:review:v1:4cee2e32f511af1cf2cc189c54933db11f0c186c17e9aa35de40583fc10cbb42",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StickyTableRow (vendored sticky-table.tsx) wraps TableRow and removes its hover and expanded backgrounds for the sticky grid; TableRow (vendored table.tsx) is the base tr with border, hover and selected styles."
+}

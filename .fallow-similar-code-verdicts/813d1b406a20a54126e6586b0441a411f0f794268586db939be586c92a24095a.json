@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:813d1b406a20a54126e6586b0441a411f0f794268586db939be586c92a24095a",
+  "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "getHasKeys in vendored data-grid-row.tsx, data-grid-features.ts and data-grid-select-column.tsx is the same own-key test, module-private in registry files that are kept as the registry ships them."
+}

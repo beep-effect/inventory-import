@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cadf9ca2bab5c77bb8dd11cbc44024deb0c0f76ffedf0d00c0a25bd0174ba8be",
+  "review_key": "similar-code:review:v1:6bfca7663f43aee922fbe4aef0bd51c935f04bb1716dfbb0b68be980b2eb3eb1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "apps support/view viewRequest returns an encoded one-column request; Endpoints.test wideRequest makes a ViewRequest payload over wideColumns."
+}

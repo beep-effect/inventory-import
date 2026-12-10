@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6033a491395a4122b01f2dbe63ec2ec9682943584f1bfabf1e706a689fd1c86",
+  "review_key": "similar-code:review:v1:71751eb08219605213c4f4e879dbd6782d3499057902fbdcdee157fd054bd154",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ModuleFolders answered prepends Broken or Unheld and reports Clean with a listed count, while Scripts answered prepends one Refused with a broken flag and a bare Clean; different finding unions."
+}

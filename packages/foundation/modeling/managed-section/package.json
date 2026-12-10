@@ -7,6 +7,11 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./CommentStyle": "./src/CommentStyle.schema.ts",
+    "./Section": "./src/Section.schema.ts",
+    "./SectionDialect": "./src/SectionDialect.ts",
+    "./SectionDocument": "./src/SectionDocument.ts",
+    "./SectionOutcome": "./src/SectionOutcome.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,11 +26,13 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "immer": "11.1.18",
     "vitest": "catalog:"
   },
   "beep": {

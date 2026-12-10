@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:193875d663cacc07b8fd11f42d925d7064e589c640ac6fce38652d6a049f63a2",
+  "review_key": "similar-code:review:v1:02472bbcd405de74661ae12c0a1af9e379893326e557270aa1034a8b4ac45b81",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders `popover-trigger` as <PopoverPrimitive.Trigger>; SheetTrigger (sheet.tsx) renders `sheet-trigger` as <SheetPrimitive.Trigger>. The same Trigger wrapper over two different primitives (PopoverPrimitive.Trigger, SheetPrimitive.Trigger), kept as shadcn ships them."
+}

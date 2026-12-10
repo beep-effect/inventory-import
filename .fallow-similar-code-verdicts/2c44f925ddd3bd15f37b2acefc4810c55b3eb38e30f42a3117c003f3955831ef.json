@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2c44f925ddd3bd15f37b2acefc4810c55b3eb38e30f42a3117c003f3955831ef",
+  "review_key": "similar-code:review:v1:50251686749bbe0d2976e65cd6c559f9076be4893d785e79662b14a3a2386af3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import). Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

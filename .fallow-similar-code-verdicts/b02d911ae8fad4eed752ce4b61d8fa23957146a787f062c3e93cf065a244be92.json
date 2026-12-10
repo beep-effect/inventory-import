@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b02d911ae8fad4eed752ce4b61d8fa23957146a787f062c3e93cf065a244be92",
+  "review_key": "similar-code:review:v1:6ae6c02528f907be4adf2d6afe717f555a66d53898f198d14727e4822e757139",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "links encodes a required ReadonlyArray<ObjectRef> into quads; optionalLinks unwraps an Option of refs, returning empty quads on None and delegating to links on Some."
+}

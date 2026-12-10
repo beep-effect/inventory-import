@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b6b3dd0d023c4f4ca478b8ae6cd5f0bf3cadd64402cb9ab2e905e783412226e",
+  "review_key": "similar-code:review:v1:5796626af05f73da6a99b7391f25e0a46a63b1ff7353954c4d5dd5af196c1251",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "supersededDependencies reports body citations of superseded decisions from active goals, while invalidDecides reports 'decides:' field edges that are unresolved or redundant with the decision's own folder; different edge kinds and rules."
+}

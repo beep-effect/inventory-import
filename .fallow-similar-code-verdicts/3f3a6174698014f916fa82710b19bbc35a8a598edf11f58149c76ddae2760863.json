@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f3a6174698014f916fa82710b19bbc35a8a598edf11f58149c76ddae2760863",
+  "review_key": "similar-code:review:v1:feb0535a6d0a4874b554f48d5a3ec9eeb1148d7d852c125c69da41ffc3aa29bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UndoingGroup.AGroupsUndoDoesNotReachPastAConfirm requires a group's decided change to be after the import's confirmedAt; Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

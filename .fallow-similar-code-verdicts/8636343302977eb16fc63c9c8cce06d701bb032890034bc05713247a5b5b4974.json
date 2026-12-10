@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8636343302977eb16fc63c9c8cce06d701bb032890034bc05713247a5b5b4974",
+  "review_key": "similar-code:review:v1:c618ffca6d0000ff304d108b078f9c0c26fd8910599ab6666ba523fd66ed2d29",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.ofAConfirmThatCloses is a guard family for a ConfirmImport closing an open import. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:634e6b3d13c6e5965c0788109cf746a317ac232e0f3305d857e16b3cd49e0565",
+  "review_key": "similar-code:review:v1:e171dcbdc106ebcd840dadd82def5dd64f1717e18c7ab13e559e2a872fec8d28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "membershipOf in the model app's test support builds a member from a sign-up's id, role and organization; membership in the DeviceGrant test builds Ana's fixed editor seat. Different inputs, in two packages' tests."
+}

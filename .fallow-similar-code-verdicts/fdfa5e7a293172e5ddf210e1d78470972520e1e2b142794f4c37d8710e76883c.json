@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fdfa5e7a293172e5ddf210e1d78470972520e1e2b142794f4c37d8710e76883c",
+  "review_key": "similar-code:review:v1:b511b2d46e810419f64fd5043af1da09b54a47892215afe0b1213ac427e4840e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFacetedFilter (packages/foundation/ui-system/data-table/src/DataTableFacetedFilter.component.tsx) and SelectFilterValue (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bef5d0bdbc74246ff06e696eca13f9b69c0e8cfff6c682bbd9661f5ad0828aee",
+  "review_key": "similar-code:review:v1:a956da5257ccc60c34c4fa41dd2720da9c712c93d7ca95535329f0a35af5a601",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax chainRoot returns the object and property of the first named member in a call chain, while rootOf returns only the root identifier and also walks template tags."
+}

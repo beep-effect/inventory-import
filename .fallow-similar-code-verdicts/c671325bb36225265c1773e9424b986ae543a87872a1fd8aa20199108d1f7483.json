@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c671325bb36225265c1773e9424b986ae543a87872a1fd8aa20199108d1f7483",
+  "review_key": "similar-code:review:v1:8f70a2cc407ec1f1dddbed3f501205bdc1953cdcf23b746d8ab2810dae678a07",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "applyMultiDocCanonical splits tagged document starts and closes a trailing empty document across a stream, while applySingleDocCanonical runs the per-document rewrite rules over one document's output."
+}

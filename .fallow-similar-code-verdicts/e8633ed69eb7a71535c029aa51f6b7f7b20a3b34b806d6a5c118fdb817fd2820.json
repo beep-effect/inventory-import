@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8633ed69eb7a71535c029aa51f6b7f7b20a3b34b806d6a5c118fdb817fd2820",
+  "review_key": "similar-code:review:v1:a5c0ae37740f5cbd92514d0644a1a689aa1606b40566dfb98c77b14c5cb3ee3a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entitlementsOp reads company entitlements and takes no id. entityReadOp reads one entity by id. invokeEntitlements versus invokeEntity."
+}

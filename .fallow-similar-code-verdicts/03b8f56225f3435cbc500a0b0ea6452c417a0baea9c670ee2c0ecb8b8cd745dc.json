@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03b8f56225f3435cbc500a0b0ea6452c417a0baea9c670ee2c0ecb8b8cd745dc",
+  "review_key": "similar-code:review:v1:50c4a658c8a316632bae79f8be82c9731cd97db7e7e605eb409d2c69b594d0f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TestAssertsFix.test expectRewritten reads every case as the fixed test file under the test-asserts law. ModuleHeadersFix.test expectRewritten takes the file per case, since the module-headers law reads only some files, and checks the module-headers fix. Each asserts its own law's fix over its own files."
+}

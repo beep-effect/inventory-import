@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6069c08435288d2a39d2d0711ec96eeebc17dcaa69607f0dc877325799664a75",
+  "review_key": "similar-code:review:v1:76492b545dfa6f0584be72fca0aa54c57ecde329273ffb2824b9c3a825277ac9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode memberOf reads one member's owner node and property name, while identitySyntax chainRoot recurses through calls to the innermost identifier-owned member."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f227757da48a8a11ee01b1653aef20a9786fde41f30ed5eb3e92dee85eb00540",
+  "review_key": "similar-code:review:v1:47d3eefd77103862d91fb2dbfaa735545d170e311fdd0c33e21f0e82bcbffcd7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LedgerCarry.test split runs the ledger carry after writing the branch tree; LedgerReads.test onBranch adds shared files and runs said with handed rules. Each test runs its own command on the branch."
+}

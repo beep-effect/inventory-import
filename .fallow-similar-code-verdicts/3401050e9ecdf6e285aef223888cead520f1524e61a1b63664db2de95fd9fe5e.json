@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3401050e9ecdf6e285aef223888cead520f1524e61a1b63664db2de95fd9fe5e",
+  "review_key": "similar-code:review:v1:4fa21f490cbf0435a2d2cc4db3e2b24939b23da3c40072b8204641ce678323ee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one; Acting.isOneChangeMore requires the import open before and after with changes raised by one (a conjunction, false on a closed import). Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

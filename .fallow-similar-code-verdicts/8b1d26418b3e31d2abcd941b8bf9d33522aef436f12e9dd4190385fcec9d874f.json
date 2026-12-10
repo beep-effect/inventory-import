@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b1d26418b3e31d2abcd941b8bf9d33522aef436f12e9dd4190385fcec9d874f",
+  "review_key": "similar-code:review:v1:5b2dec0909a1bdece72d7d4ed02969ca2dc4f3396125515349a586612b093567",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "processExitsCode keyName names an object property's key as an Option, reading literal computed keys. eventPropsCode memberName names a type member's key as a string, empty for computed or missing keys. Different nodes and different results."
+}

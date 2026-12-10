@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d6a182a8ecc542247d09d8e6b9e88edd322ca513b4f0bf7352a61600c6e7c88",
+  "review_key": "similar-code:review:v1:ae2387f9b03f9589392fa15860c0b720bda65823ac270e225456c445357de91b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "objectsTagLiteral reads the tag literal from an Objects AST, while tagLiteral dispatches on the AST kind and also looks through a Declaration's first type parameter; it calls objectsTagLiteral and the file is vendored schema code."
+}

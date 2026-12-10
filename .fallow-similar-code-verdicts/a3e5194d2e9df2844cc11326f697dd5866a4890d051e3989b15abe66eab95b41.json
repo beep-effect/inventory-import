@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a3e5194d2e9df2844cc11326f697dd5866a4890d051e3989b15abe66eab95b41",
+  "review_key": "similar-code:review:v1:0ea8ae9381ee18bd218a51e0f1e1c8de5fb0b2b6a860325d49c809a02736f865",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test act makes a DecideRow command; Group.story.test counted makes the ActCounted event a decision records. Command vs event."
+}

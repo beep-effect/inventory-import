@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ef8385853dd3f6ab3190850f6f42ae63cde8347b89950e87db0ab4e537454594",
+  "review_key": "similar-code:review:v1:298c23665da98027ae32fe95bc08964639bb9f38079bfc5155333460323eb578",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "text in Mutants.schema is a String field defaulting to empty text; named in app-map Stack.schema is a record of pattern lists defaulting to {} when decoding only."
+}

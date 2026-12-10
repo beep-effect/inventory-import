@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d6fab4592b391bdab93c6dd9909e19878f39de5d2e28fd999c6bee9fc96d4ecf",
+  "review_key": "similar-code:review:v1:68ac4d27bc29722727652b5b6cd6db7d7a74f4b2bcc2110d53f965fa08cd42fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MessageScrollerItem and MessageScrollerContent are two parts of message-scroller.tsx: MessageScrollerItem renders <parts.Item> with \"min-w-0 shrink-0 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]\"; MessageScrollerContent renders <parts.Content> with \"flex h-max min-h-full flex-col gap-8\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

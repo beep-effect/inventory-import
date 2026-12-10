@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a90adb54acbb54c7bf85e0c17fa4239a194f3d107ea3c21cc34478bff64a3b0a",
+  "review_key": "similar-code:review:v1:5c84cf73acd1f14242f39936acbfe9ef70ae409a28d903e6e24520d4e9103b46",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DataTableColumnHeader (vendored data-table-column-header.tsx) subscribes to sort and visibility and draws a plain label when neither applies; DataGridColumnHeader (vendored data-grid-column-header.tsx) subscribes only to the resizing column. Each registry's header entry, vendored."
+}

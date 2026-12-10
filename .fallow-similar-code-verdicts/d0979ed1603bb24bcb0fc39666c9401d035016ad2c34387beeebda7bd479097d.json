@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0979ed1603bb24bcb0fc39666c9401d035016ad2c34387beeebda7bd479097d",
+  "review_key": "similar-code:review:v1:0a76024866ad178a14b00125b1207e042b06376779a2c2e07dcf1cdd06151124",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemContent (item.tsx) renders `item-content` as <div> with \"flex flex-1 flex-col gap-1\"; FieldContent (field.tsx) renders `field-content` as <div> with \"group/field-content flex flex-1 flex-col\". The same Content part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

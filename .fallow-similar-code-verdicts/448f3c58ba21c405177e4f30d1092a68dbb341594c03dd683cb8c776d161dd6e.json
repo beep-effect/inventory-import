@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:448f3c58ba21c405177e4f30d1092a68dbb341594c03dd683cb8c776d161dd6e",
+  "review_key": "similar-code:review:v1:2f8224dbe0084f41fc25d4deaf94b155d1f269a0cc9e6de18929864c7816632a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "startOfMonth sets day 1; endOfMonth sets the month's last day from getDaysInMonth. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

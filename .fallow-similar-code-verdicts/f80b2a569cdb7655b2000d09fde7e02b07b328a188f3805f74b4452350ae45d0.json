@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f80b2a569cdb7655b2000d09fde7e02b07b328a188f3805f74b4452350ae45d0",
+  "review_key": "similar-code:review:v1:027481ed176b51ce4078ed007e9ac6c40a8d379ad43784fe2a17f9a8d9a3db5c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readIdentityFile reads a file's identity findings; fixIdentity rewrites a file to the composer. Reader and fixer."
+}

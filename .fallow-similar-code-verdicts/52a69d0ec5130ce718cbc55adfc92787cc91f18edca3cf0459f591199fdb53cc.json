@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:52a69d0ec5130ce718cbc55adfc92787cc91f18edca3cf0459f591199fdb53cc",
+  "review_key": "similar-code:review:v1:2e1fabb8a7425ad90222ee52d887501842888bb7e6f9eb2bf83ec8b5987ac12a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "bomOf reads a byte order mark; detectEncoding decides the encoding from it and UTF-8 validity. Caller and callee."
+}

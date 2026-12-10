@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e21ea07156da3be3c49a306778e667fda648540e60c9c6631a32ffd2f3a39c33",
+  "review_key": "similar-code:review:v1:28afe43f5a8a34ba6df46d85d00616cab64dabc7f4103ee953d0f6ac6666805b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode staticsNotDual checks static members of top-level classes; innerNotDual checks nested functions, object-literal members and class members at any depth while excluding ones the other laws counted."
+}

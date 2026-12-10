@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88a9c462ba7b73d25a9f408a4dfe583ec186dd07a8bce3a337dee64b4ec3293f",
+  "review_key": "similar-code:review:v1:1b6904cc896cea04e3430ea215d8657f54b50764012aeac77cd9c9790faf917c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's SelectFilterValue (data-table) reads options from a TanStack column's meta; the scratchpad's SelectFilterValue reads them from the query column it is handed and writes the row's draft. The scratchpad experiment stays apart from the kit until it graduates."
+}

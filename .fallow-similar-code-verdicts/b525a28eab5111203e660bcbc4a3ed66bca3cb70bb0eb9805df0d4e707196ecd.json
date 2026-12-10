@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b525a28eab5111203e660bcbc4a3ed66bca3cb70bb0eb9805df0d4e707196ecd",
+  "review_key": "similar-code:review:v1:f08398c3554fdee61c770b30c05ef724fb7a4539bcb8b78abdcbf3900f72a560",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "qmarksNocaseWith lower-cases the extension and the name before comparing, while qmarksCaseWith compares them as written; they are the case-insensitive and case-sensitive fast paths of minimatch."
+}

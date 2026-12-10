@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fde24b3f8e45e8b5b0582c49c1cf954e8dd41a03196df9376e1e09a9159dba66",
+  "review_key": "similar-code:review:v1:81e7f87733c15e9559ac2dc00175ebc0b4573238da309fc73f3b90060adc8d7a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Badge is the kit's general badge with variants; FacetedBadge is a chosen option's badge inside a faceted trigger, with its own slot and classes."
+}

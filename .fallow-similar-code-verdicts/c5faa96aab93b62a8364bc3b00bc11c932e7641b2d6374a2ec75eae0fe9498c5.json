@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5faa96aab93b62a8364bc3b00bc11c932e7641b2d6374a2ec75eae0fe9498c5",
+  "review_key": "similar-code:review:v1:6e7007772ad09f39d389cbb5d49232e48d61081df9c212ba5218fd2c5bb34350",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RowCard builds the queue's row card and renders RowCardAnswers for its answer buttons. Caller and callee."
+}

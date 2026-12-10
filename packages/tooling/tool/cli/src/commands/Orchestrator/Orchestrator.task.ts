@@ -23,7 +23,7 @@ import { Repo } from "../../Repo.service.ts"
 import { detectSession } from "../Pr/Session.task.ts"
 import type { SessionSources } from "../Pr/SessionSources.service.ts"
 import { StaleTip } from "./Role.errors.ts"
-import { claim, lapsesAt, release, renew, whoHolds } from "./Role.rules.ts"
+import { claim, handover, lapsesAt, release, renew, successor, whoHolds } from "./Role.rules.ts"
 import type { RoleRecord } from "./Role.schema.ts"
 import { MachineName, RoleFinding, RoleHolder } from "./Role.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
@@ -137,3 +137,24 @@ export const orchestratorRelease = act({
   landed: (record) => RoleFinding.cases.LetGo.make({ generation: record.generation }),
   verb: "release"
 })
+
+/**
+ * `orchestrator handover --to <thread>`: the holder writes its successor as the next generation, which the successor
+ * then claims.
+ *
+ * @category programs
+ */
+export const orchestratorHandover = (named: {
+  readonly thread: string
+  readonly machine: string
+}): Effect.Effect<ReadonlyArray<RoleFinding>, never, RoleStore | Repo | SessionSources> =>
+  act({
+    decide: (ask) => handover({ current: ask.current, me: ask.me, now: ask.now, to: successor(named) }),
+    landed: (record) =>
+      RoleFinding.cases.HandedOver.make({
+        generation: record.generation,
+        holder: record.holder,
+        lapsesAt: lapsesAt(record)
+      }),
+    verb: "handover"
+  })

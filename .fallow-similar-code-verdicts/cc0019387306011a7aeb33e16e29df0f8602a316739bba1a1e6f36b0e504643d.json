@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cc0019387306011a7aeb33e16e29df0f8602a316739bba1a1e6f36b0e504643d",
+  "review_key": "similar-code:review:v1:66b9bcb618594c87e68b2dfd39a5ecb7253b0de126d582f7e41d90c297711203",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportReview.api.test recordOf is a SessionLookup double that refuses every session and reads removed members from a Ref; Stack.slow.test sessionsOverSite asks the running site for the session over HTTP and remembers members it saw."
+}

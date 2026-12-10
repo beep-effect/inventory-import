@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:27a552e9b434d7486ad4a91ed03f14a4f3a7cf0e8067ae066416919063a79024",
+  "review_key": "similar-code:review:v1:0a20e57f95d3af980bb8651eabac80085b5ebdb01472f7921519e449759cd80c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeUsage encodes PROV Usage (activity -> entity with optional atTime); encodeAssociation encodes PROV Association (activity -> agent with optional hadPlan)."
+}

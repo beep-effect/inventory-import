@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c186602af7ee9dd8e919e47a83372fe1dce0486b210bea472dfde86c56a49e6c",
+  "review_key": "similar-code:review:v1:8eb46bb3d68c476afd33a8a0c1985bfbbd88d5f8b94d8430947ae95bc0d0b855",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain configures a job without runner width or timings; packageChecks configures forced parallel package checks with timings and shared cache."
+}

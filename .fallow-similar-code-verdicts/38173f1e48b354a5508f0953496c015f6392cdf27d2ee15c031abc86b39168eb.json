@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:38173f1e48b354a5508f0953496c015f6392cdf27d2ee15c031abc86b39168eb",
+  "review_key": "similar-code:review:v1:6ce1abe396dd1c55f7eb9a13274bcf23a146c8fd6acf2a128759a55b33a65cfa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReviewLines draws the waiting lines' alert and renders ReviewLinesGroup for each group, which draws its lines and their actions. Caller and callee."
+}

@@ -217,7 +217,7 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: namedRootLaws([law("promises"), law("ledger-laws"), law("dual")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-ledgers" }),
-    reach: PartitionReach.cases.Every.make({}),
+    reach: profiled("rest"),
     weight: 405,
     alone: O.none()
   }),
@@ -227,7 +227,7 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: namedRootLaws([law("scratch-tests"), law("scratch"), law("scratch-lint")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-scratch" }),
-    reach: PartitionReach.cases.Every.make({}),
+    reach: profiled("rest"),
     weight: 380,
     alone: O.none()
   }),
@@ -248,7 +248,7 @@ export const partitions: ReadonlyArray<Partition> = [
       law("literal-case")
     ]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-heavy" }),
-    reach: PartitionReach.cases.Every.make({}),
+    reach: profiled("rest"),
     weight: 320,
     alone: O.none()
   }),
@@ -268,7 +268,7 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: PartitionWork.cases.Laws.make({ shard: "Documentation", laws: LawSelection.cases.Rest.make({}) }),
     runner: laws({ concurrency: 2, times: "turbo-runs-documentation" }),
-    reach: PartitionReach.cases.Every.make({}),
+    reach: profiled("rest"),
     weight: 459,
     alone: O.some("its compilers would compete with the root laws for the runner's cores")
   }),

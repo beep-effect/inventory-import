@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bfc7bea78c045bcceb540190d5dab30c0e03c81ef31008b91d5c8a1cc5d6eaa7",
+  "review_key": "similar-code:review:v1:5a341b9f39719a67a495341cb64131177da6baca960b1cb6e2cc7f461c9537d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "NFS lazily loads node:fs; loadNodePath lazily loads node:path, the same cache-on-first-use loader for a different builtin. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

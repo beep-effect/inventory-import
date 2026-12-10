@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:86c227e603980958963037f5cc373630d84307160d5bf57b69d93be51fe58ece",
+  "review_key": "similar-code:review:v1:8b97e23637de1040a3d837e31325ce37e4f3f2d62f10d611bdbeb6996034e9e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "archiveOf (xlsx writer, under test) zips parts with a fixed method and a typed ZipError; archiveWith (test support) zips with any Zip.FileOptions and dies, to build reader fixtures independently of the writer they check."
+}

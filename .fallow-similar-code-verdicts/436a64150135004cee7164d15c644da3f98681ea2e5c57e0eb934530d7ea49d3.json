@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:436a64150135004cee7164d15c644da3f98681ea2e5c57e0eb934530d7ea49d3",
+  "review_key": "similar-code:review:v1:1ed4dd85d396edbcf78ab0d9e259094841865c05a2a9b351345f7376d6a9afe3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "traceText (observability Logging) renders the parent span as 'trace_id=.. span_id=..' text; referenceOf (web Failures layer) decodes only the trace id into a TraceId reference for the person. Different outputs from the same fiber context."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df6454ca5404c0bb371a1096b65117bf6cbd91854ef9f6c0571d0c63fae7c440",
+  "review_key": "similar-code:review:v1:67ab34550396492c07f30626f10c955aa60e055a7e0c9e60d4dea7e7867fa166",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inlineDialect looks up an InlineDialect in the inline registry and defects with UnknownInlineDialectError, while blockDialect looks up a BlockDialect in the block registry with UnknownBlockDialectError."
+}

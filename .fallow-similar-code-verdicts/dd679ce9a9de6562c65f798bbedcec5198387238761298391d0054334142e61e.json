@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dd679ce9a9de6562c65f798bbedcec5198387238761298391d0054334142e61e",
+  "review_key": "similar-code:review:v1:89abfe447b206df359de0ad1e016d9d08c3ab9c359f9befd93cfc6dd402898d2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

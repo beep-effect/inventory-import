@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28ee20eb170cef8ef3b8151e6c6ca9a25da68c85f49073f8a0b24ebc3b103a9f",
+  "review_key": "similar-code:review:v1:02360172585de8d2c4c7ebcd1676d6e6894c9fa59d8adcd6280174bbd1383ec0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SavedProgress storedReview writes a ReviewState as StoredReview; DraftStart fromDraft reads a ReviewDraft into ReviewState. Different directions."
+}

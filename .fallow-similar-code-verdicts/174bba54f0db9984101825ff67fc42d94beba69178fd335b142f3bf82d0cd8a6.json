@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:174bba54f0db9984101825ff67fc42d94beba69178fd335b142f3bf82d0cd8a6",
+  "review_key": "similar-code:review:v1:f1826e06f78afbffa52e8c91dfa437ca73ab4eb1262abbf9c9888ff1c58d0db6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isValidIPv4Address checks four dotted octets, while isValidIPvFuture checks a v, hex digits, a dot and a tail of future-address characters; they validate different address forms."
+}

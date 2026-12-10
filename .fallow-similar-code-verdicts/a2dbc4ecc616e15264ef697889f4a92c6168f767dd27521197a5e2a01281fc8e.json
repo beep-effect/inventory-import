@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2dbc4ecc616e15264ef697889f4a92c6168f767dd27521197a5e2a01281fc8e",
+  "review_key": "similar-code:review:v1:a1547c3f8107a8f7ebd19616831a91c9b888a2d558741e014c3f7480d66229cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TwoReviewers.rules noBrowser and GridKeys.rules noBrowser list the same searched browser paths but say different things to the person: the first ends 'set CHROME_PATH. Nothing was run.', the second 'set CHROME_PATH to Chromium or Chrome. Nothing was typed.', each matching what its own journey would have done."
+}

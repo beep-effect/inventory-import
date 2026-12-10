@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04d1d2e0d52b6e5f9d622686c761c4042f17f06b67e78afacec952e71952d3cb",
+  "review_key": "similar-code:review:v1:124c0156c8afa8ef23f942841ade2d0500e8f035cc7af0c2c9589f02014cf159",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

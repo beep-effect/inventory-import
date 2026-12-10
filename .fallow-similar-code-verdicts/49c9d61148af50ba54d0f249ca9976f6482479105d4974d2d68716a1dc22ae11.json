@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:49c9d61148af50ba54d0f249ca9976f6482479105d4974d2d68716a1dc22ae11",
+  "review_key": "similar-code:review:v1:bd1f3b087756b44dfd58ec83a59655b05b298da1ef9b1bf3ab95496becdf1bdd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The columns of two different Better Auth tables, apikey and oauthResource, built from the same column kinds; the names and kinds of their columns differ."
+}

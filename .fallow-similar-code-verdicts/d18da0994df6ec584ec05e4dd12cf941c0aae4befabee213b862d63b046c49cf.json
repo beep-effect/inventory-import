@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d18da0994df6ec584ec05e4dd12cf941c0aae4befabee213b862d63b046c49cf",
+  "review_key": "similar-code:review:v1:bbdb06901dee716de0fc5326392aa73f27c3a5db0219cc0387550bf314afbc03",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandShortcut and CommandItem are two parts of command.tsx: CommandShortcut renders <CommandShortcutPart> with \"ml-auto text-xs tracking-widest text-muted-foreground\"; CommandItem renders <CommandItemPart> with \"relative flex cursor-default items-center gap-2 rounded-sm ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0586e0f2b0be834c9fd6730173339e3b184eda42586b1f51c9925d7b8c31bb8e",
+  "review_key": "similar-code:review:v1:dc2f53e822ca8a2b57cfbaa892f86ecc5dc457c5ae633213ce3ba02bbad26ed3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints declaredConsts returns [name, init] pairs of const declarators on the typed AST (named exports only); shapesCode ownDeclaration only unwraps a named or default export to its declaration node."
+}

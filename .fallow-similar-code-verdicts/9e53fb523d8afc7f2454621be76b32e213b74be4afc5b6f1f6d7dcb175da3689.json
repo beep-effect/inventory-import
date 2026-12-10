@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9e53fb523d8afc7f2454621be76b32e213b74be4afc5b6f1f6d7dcb175da3689",
+  "review_key": "similar-code:review:v1:f1b1ba6e6c126531f80d1ee448b406f41b26169f2ee90888b7662558d41c6718",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Command and CommandEmpty are two parts of command.tsx: Command renders <CommandPart> with \"flex h-full w-full flex-col overflow-hidden rounded-md ...\"; CommandEmpty renders <CommandEmptyPart> with \"py-6 text-center text-sm\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

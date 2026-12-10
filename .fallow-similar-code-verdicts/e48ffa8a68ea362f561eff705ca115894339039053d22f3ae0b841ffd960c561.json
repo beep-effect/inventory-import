@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e48ffa8a68ea362f561eff705ca115894339039053d22f3ae0b841ffd960c561",
+  "review_key": "similar-code:review:v1:145538815a5899ea5fd0d453f1187a61cef1fa5a39f10802c8c6c7d98a549bf4",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "ItemTitle (item.tsx) renders `item-title` as <div> with \"flex w-fit items-center gap-2\"; CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

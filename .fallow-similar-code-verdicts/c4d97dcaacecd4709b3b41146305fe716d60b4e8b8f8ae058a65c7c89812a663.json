@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4d97dcaacecd4709b3b41146305fe716d60b4e8b8f8ae058a65c7c89812a663",
+  "review_key": "similar-code:review:v1:21c825175bf1868cbc7508bc291254e46e9d96a6454e94c41fda0e966afbc1a9",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Yaml.fromString takes parse options and encodes through stringifyOrFail, while Toml.fromString takes none and encodes through Toml.stringifyResult; each is its package's public codec."
+}

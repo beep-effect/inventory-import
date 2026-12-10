@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a2bfad4eba345340b74c4b9b1a8d88577a621f6fad65ab62aef973caf030145",
+  "review_key": "similar-code:review:v1:319208ebea5e1f68ab0401673ed6da4d69bce7e4b93c67fb1e6c5c608dfdffbc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FacetedSeparator (faceted.tsx) renders <SelectSeparatorPart> with \"mx-0 my-0.5 h-px w-full bg-border\"; ComboboxSeparator (combobox.tsx) renders <ComboboxSeparatorPart> with \"-mx-1 my-1 h-px bg-border\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

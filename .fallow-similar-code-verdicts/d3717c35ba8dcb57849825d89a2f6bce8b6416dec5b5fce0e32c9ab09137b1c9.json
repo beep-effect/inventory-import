@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d3717c35ba8dcb57849825d89a2f6bce8b6416dec5b5fce0e32c9ab09137b1c9",
+  "review_key": "similar-code:review:v1:2a8f0714d69d8b4d0e8b5967b4091f561660a28281bb16daa36654af50e523bd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "built (inventory cli test folder.ts) builds the layer and closes its scope when the run ends (Effect.scoped); given in Groups.command.ts deliberately leaves Scope in the requirement so the built services outlive the run inside the caller's scope."
+}

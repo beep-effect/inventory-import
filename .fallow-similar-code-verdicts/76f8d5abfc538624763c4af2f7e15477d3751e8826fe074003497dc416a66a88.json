@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:76f8d5abfc538624763c4af2f7e15477d3751e8826fe074003497dc416a66a88",
+  "review_key": "similar-code:review:v1:d6e40c6455c80a28786501013cd14f5d0cade69c67a9271a0809409e737e5751",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CalendarNext and CalendarPrevious are two parts of calendar.tsx: CalendarNext renders <CalendarNextPart> with \"size-4\"; CalendarPrevious renders <CalendarPreviousPart> with \"size-4\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

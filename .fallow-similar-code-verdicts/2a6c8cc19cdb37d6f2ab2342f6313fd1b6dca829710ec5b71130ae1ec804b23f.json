@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a6c8cc19cdb37d6f2ab2342f6313fd1b6dca829710ec5b71130ae1ec804b23f",
+  "review_key": "similar-code:review:v1:4309401903ca768b95195057dfc4fa1c0514579f5067e913153c58411d95ed83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sharedColumns confirmedColumns declares the import and who-confirmed columns; itemValueColumns declares an item's value columns. Different columns."
+}

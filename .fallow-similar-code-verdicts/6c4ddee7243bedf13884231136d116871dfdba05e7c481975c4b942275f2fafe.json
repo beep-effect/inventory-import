@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c4ddee7243bedf13884231136d116871dfdba05e7c481975c4b942275f2fafe",
+  "review_key": "similar-code:review:v1:9e3bf171356689a081d36ec638a7754b15102a5ea9c6db1e8602cb1a2250f260",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomsHook.test contextOf returns an Option of the hook's additional context (none when silent); IdiomHook.test contextOf returns the text with an empty string when silent. The tests assert different absent values."
+}

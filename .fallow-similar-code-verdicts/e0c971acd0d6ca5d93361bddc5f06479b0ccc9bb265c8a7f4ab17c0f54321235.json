@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e0c971acd0d6ca5d93361bddc5f06479b0ccc9bb265c8a7f4ab17c0f54321235",
+  "review_key": "similar-code:review:v1:5a6110c350b12b247ddd0abdfe401e7364a70c1131e96dea303f975e488be766",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "ItemHeader (item.tsx) renders `item-header` as <div> with \"flex basis-full items-center justify-between\"; CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

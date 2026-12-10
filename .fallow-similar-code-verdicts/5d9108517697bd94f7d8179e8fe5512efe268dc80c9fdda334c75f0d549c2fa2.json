@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d9108517697bd94f7d8179e8fe5512efe268dc80c9fdda334c75f0d549c2fa2",
+  "review_key": "similar-code:review:v1:ba23a3ff12060d10e7ee6d703c468966efaa5430be08ed2c22c33373139a579d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test group makes a DecideGroup over rows three and twelve with a fixed patch; Group.story.test group takes every field from groupStart. Each story's own group."
+}

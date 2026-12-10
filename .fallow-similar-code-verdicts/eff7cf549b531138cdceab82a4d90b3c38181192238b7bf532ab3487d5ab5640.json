@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eff7cf549b531138cdceab82a4d90b3c38181192238b7bf532ab3487d5ab5640",
+  "review_key": "similar-code:review:v1:2dc99c00b918277d948ba59ffe6b97663eedaa558606c4b84f7abc4a5195fcf5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "useDataGrid builds the grid's table, state and virtualizers in the draw; gridHandlers builds the grid's event handlers from that grid. Construction versus handlers."
+}

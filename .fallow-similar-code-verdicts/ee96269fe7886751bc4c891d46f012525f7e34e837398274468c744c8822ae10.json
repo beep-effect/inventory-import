@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ee96269fe7886751bc4c891d46f012525f7e34e837398274468c744c8822ae10",
+  "review_key": "similar-code:review:v1:890b7ffdb4e73b3b88476347d048ec3bb0d2e456cdc45e25648cf6eeb0fa1a48",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "callsHelper matches names and namespaces; calls matches a single name as an identifier or a property. Different readers in different laws."
+}

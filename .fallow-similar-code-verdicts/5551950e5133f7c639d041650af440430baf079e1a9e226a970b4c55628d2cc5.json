@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5551950e5133f7c639d041650af440430baf079e1a9e226a970b4c55628d2cc5",
+  "review_key": "similar-code:review:v1:d42f43557a663fd52f5b6af551c64a3a0148e39d6dff879858d05b2686092bb4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectEmpty and SelectLabel are two parts of select.tsx: SelectEmpty renders <SelectEmptyPart> with \"py-6 text-center text-sm text-muted-foreground\"; SelectLabel renders <SelectLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}
