@@ -22512,15 +22512,6 @@
     },
     {
       "candidate_id": "similar-code:candidate:v1:4f454eec351e156b66e8536c9613bc0826efb438dfa53e1a357d05e3967bb43e",
-      "review_key": "similar-code:review:v1:6dd9dcbc26d4541329c4e77d424fb0a7c247eafc656b49f3873335ee0aab674",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "corepackOfSri and sriOfCorepack are inverse conversions between SRI sha512 base64 strings (with JSON token quote unwrapping and digest length check) and Corepack sha512 hex strings."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:4f454eec351e156b66e8536c9613bc0826efb438dfa53e1a357d05e3967bb43e",
       "review_key": "similar-code:review:v1:6dd9dcbc26d4541329c4e77d424fb0a7c247eafc656b49f3873335ee0aab0674",
       "candidate_worthy": false,
       "behaviorally_equivalent": false,
