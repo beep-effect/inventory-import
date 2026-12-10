@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -356,9 +356,12 @@ describe("docs model", () => {
           const extractor = yield* Layer.build(DocExtractorLive)
           const workspace = yield* docsModel(workspaceInputs).pipe(Effect.provideContext(extractor))
           expect(A.map(workspace, ModelFinding.guards.Inputs)).toEqual([true])
+          assertTrue(yield* repo.exists(repo.join(repo.cwd, ".data/docs/targets.json")))
+          assertTrue(yield* repo.exists(repo.join(repo.root, "packages/foundation/kit/.data/docs/model.json")))
           yield* docsModel(prepared).pipe(Effect.provideContext(extractor))
           const hash = yield* repo.text(repo.join(repo.cwd, ".data/docs/model.sha256"))
-          yield* docsModel(consume).pipe(Effect.provideContext(extractor))
+          const consumed = yield* docsModel(consume).pipe(Effect.provideContext(extractor))
+          expect(A.map(consumed, ModelFinding.guards.Current)).toEqual([true])
           const modelPath = repo.join(repo.cwd, ".data/docs/model.json")
           const stagedText = yield* repo.text(modelPath)
           const staged = yield* DocModel.FromJson.decodeEffect(stagedText)
