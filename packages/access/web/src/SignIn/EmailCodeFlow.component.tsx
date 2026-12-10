@@ -80,7 +80,16 @@ function EmailCodeStepFields({
   )
 }
 
-function EmailCodeAlert({ alert }: { readonly alert: EmailCodeFlowProps["alert"] }) {
+type EmailCodeFlowAlertProps = {
+  readonly alert: O.Option<string>
+}
+
+/**
+ * Display the optional error alert for an email code step.
+ *
+ * @category constructors
+ */
+export function EmailCodeFlowAlert({ alert }: EmailCodeFlowAlertProps) {
   return O.match(alert, {
     onNone: () => null,
     onSome: (sentence) => (
@@ -139,7 +148,7 @@ export function EmailCodeFlow({
         {done ? copy.done : copy.status}
       </p>
       <EmailCodeStepFields copy={copy} awaitingCode={awaitingCode} secondField={secondField} />
-      <EmailCodeAlert alert={alert} />
+      <EmailCodeFlowAlert alert={alert} />
       <EmailCodeActions copy={copy} awaitingCode={awaitingCode} waiting={waiting} primary={primary} onAgain={onAgain} />
     </form>
   )
