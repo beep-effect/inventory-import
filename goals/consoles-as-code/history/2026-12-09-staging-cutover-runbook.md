@@ -183,4 +183,6 @@ Each step below records what ran on 2026-12-09/10 UTC and where phase 2 paused.
 8. **Stop** (held): the GitHub stack's apply and `STAGING_DEPLOY_ENABLED` remain held for Benjamin.
 
 Legacy staging in `29979135…` remains intact and quiesced (404 on `workers.dev`); re-enabling `workers.dev` on
-`inventory-website-staging-udqx6w33wfxvivtb` restores it immediately if needed before activation.
+`inventory-website-staging-udqx6w33wfxvivtb` restores it immediately if needed before activation. If legacy
+`workers.dev` is re-enabled for any period before activation, quiesce legacy again and re-run D1 and model
+reconciliation against the current legacy state before resuming Steps 5–7.

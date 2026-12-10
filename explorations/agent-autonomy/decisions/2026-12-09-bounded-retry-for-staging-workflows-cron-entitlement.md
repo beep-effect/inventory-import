@@ -39,5 +39,7 @@ and the service evidence is recorded in
 ## How to reverse
 
 Once Cloudflare Workflows accepts scheduled crons on `86180979…` (or if Benjamin chooses to remove the cron on staging),
-resume Step 5 (`ModelWorker` in-place update), Step 6 (guarded deploy with retention flags) and Step 7 (verification).
-To restore legacy staging immediately instead, re-enable `workers.dev` on `inventory-website-staging-udqx6w33wfxvivtb`.
+resume Step 5 (`ModelWorker` in-place update), Step 6 (guarded deploy with retention flags) and Step 7 (verification),
+provided legacy staging stayed quiesced throughout. To restore legacy staging immediately instead, re-enable
+`workers.dev` on `inventory-website-staging-udqx6w33wfxvivtb`; if legacy `workers.dev` is re-enabled for any period,
+quiesce legacy again and re-run D1 and model reconciliation against the current legacy state before resuming Steps 5–7.
