@@ -6,9 +6,9 @@
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
-import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 
+import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
@@ -17,6 +17,14 @@ import { codeAlert } from "./EmailCode.rules.ts"
 import { EmailCodeFlow } from "./EmailCodeFlow.component.tsx"
 import { askReset, confirmReset, resetDestination, resetDone } from "./ResetPassword.atoms.ts"
 import { shortestPassword } from "./SignIn.form.ts"
+
+const secret = S.RedactedFromValue(S.String)
+const readPasswordReset = readScalarForm(
+  S.Struct({
+    code: secret.annotateKey({ description: "Code authorizing the password reset" }),
+    password: secret.annotateKey({ description: "New password when supplied as text" }).pipe(S.OptionFromOptionalKey)
+  })
+)
 
 const copy = {
   status: emailCodeWords.resetStatus,
@@ -66,11 +74,13 @@ export function ResetPassword() {
           />
         </Field>
       }
-      onSend={(email) => send(Redacted.make(email))}
-      onCode={({ code, form }) => {
-        const password = new FormData(form).get("password")
+      onSend={send}
+      onCode={(form) => {
+        const result = readPasswordReset(form)
+        if (O.isNone(result)) return
+        const { code, password } = result.value
         form.reset()
-        if (P.isString(password)) submit({ code: Redacted.make(code), password: Redacted.make(password) })
+        if (O.isSome(password)) submit({ code, password: password.value })
       }}
       onAgain={() => setDestination(O.none())}
     />

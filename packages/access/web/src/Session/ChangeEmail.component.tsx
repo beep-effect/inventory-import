@@ -6,9 +6,10 @@
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 
+import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
@@ -17,6 +18,7 @@ import { Input } from "@inventory/ui/components/input"
 import { emailCodeWords } from "../Access/AuthWords.data.ts"
 import { codeAlert } from "../SignIn/EmailCode.rules.ts"
 import { EmailCodeFlow, EmailCodeFlowAlert } from "../SignIn/EmailCodeFlow.component.tsx"
+import { confirmCode } from "../SignIn/EmailCodeFlow.rules.ts"
 import {
   askCurrentCode,
   askEmailChange,
@@ -27,6 +29,13 @@ import {
   nextAddress
 } from "./ChangeEmail.atoms.ts"
 import { sessionView } from "./Session.atoms.ts"
+
+const readAddressChange = readScalarForm(
+  S.Struct({
+    "current-code": S.RedactedFromValue(S.String).annotateKey({ description: "The code sent to the current address" }),
+    email: S.RedactedFromValue(S.String).annotateKey({ description: "The new email address" })
+  })
+)
 
 const nextCopy = {
   status: emailCodeWords.changeStatus,
@@ -66,10 +75,8 @@ function CurrentAddressCode({ email }: { readonly email: Redacted.Redacted<strin
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        const data = new FormData(event.currentTarget)
-        const code = data.get("current-code")
-        const next = data.get("email")
-        if (P.isString(code) && P.isString(next)) submit({ code: Redacted.make(code), email: Redacted.make(next) })
+        const value = readAddressChange(event.currentTarget)
+        if (O.isSome(value)) submit({ code: value.value["current-code"], email: value.value.email })
       }}
     >
       <p role="status" className="text-sm">
@@ -117,10 +124,7 @@ function NewAddressCode() {
       plain
       alert={codeAlert("ChangeEmail")(confirming)}
       onSend={() => undefined}
-      onCode={({ code, form }) => {
-        form.reset()
-        submit(Redacted.make(code))
-      }}
+      onCode={confirmCode(submit)}
       onAgain={() => {
         setDestination(O.none())
         setAsked(false)

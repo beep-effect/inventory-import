@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import type * as Redacted from "effect/Redacted"
+
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
@@ -13,13 +15,13 @@ import { submitEmailCode } from "./EmailCodeFlow.rules.ts"
 type EmailCodeSignInStepsAskProps = {
   readonly waiting: boolean
   readonly failed: boolean
-  readonly onSend: (email: string) => void
+  readonly onSend: (email: Redacted.Redacted<string>) => void
 }
 
 type EmailCodeSignInStepsRedeemProps = {
   readonly waiting: boolean
   readonly failed: boolean
-  readonly onCode: (code: string) => void
+  readonly onCode: (form: HTMLFormElement) => void
   readonly onAgain: () => void
 }
 
@@ -59,10 +61,7 @@ export function EmailCodeSignInStepsRedeem({ waiting, failed, onCode, onAgain }:
       onSubmit={submitEmailCode({
         awaitingCode: true,
         onSend: () => undefined,
-        onCode: ({ code, form }) => {
-          form.reset()
-          onCode(code)
-        }
+        onCode
       })}
     >
       <Field key="code">

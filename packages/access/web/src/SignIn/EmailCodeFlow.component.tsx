@@ -5,6 +5,7 @@
  */
 
 import * as O from "effect/Option"
+import type * as Redacted from "effect/Redacted"
 
 import type * as React from "react"
 
@@ -12,7 +13,6 @@ import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
-import type { EnteredCode } from "./EmailCodeFlow.rules.ts"
 import { submitEmailCode } from "./EmailCodeFlow.rules.ts"
 
 /**
@@ -42,8 +42,8 @@ type EmailCodeFlowProps = {
   readonly plain?: boolean
   /** The flow is the only action of its surface, so its send and submit button is the filled one. */
   readonly primary?: boolean
-  readonly onSend: (email: string) => void
-  readonly onCode: (entered: EnteredCode) => void
+  readonly onSend: (email: Redacted.Redacted<string>) => void
+  readonly onCode: (form: HTMLFormElement) => void
   readonly onAgain: () => void
 }
 

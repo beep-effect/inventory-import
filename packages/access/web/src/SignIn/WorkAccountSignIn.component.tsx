@@ -5,16 +5,23 @@
  */
 
 import { useAtom } from "@effect/atom-react"
-import * as P from "effect/Predicate"
-import * as Redacted from "effect/Redacted"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
 import { signInViewWords, ssoSignInRefused } from "../Access/AuthWords.data.ts"
 import { signInWithWorkAccount } from "./WorkAccountSignIn.atoms.ts"
+
+const readWorkEmail = readScalarForm(
+  S.Struct({
+    email: S.RedactedFromValue(S.String).annotateKey({ description: "Work email address for single sign-on" })
+  })
+)
 
 /**
  * Ask for the work email and start single sign-on with it. Its button is the view's only action, so it is the filled
@@ -29,8 +36,8 @@ export function WorkAccountSignIn() {
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        const email = new FormData(event.currentTarget).get("email")
-        if (P.isString(email)) start(Redacted.make(email))
+        const value = readWorkEmail(event.currentTarget)
+        if (O.isSome(value)) start(value.value.email)
       }}
     >
       <Field>

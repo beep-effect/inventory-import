@@ -6,11 +6,11 @@
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 
 import { emailCodeWords } from "../Access/AuthWords.data.ts"
 import { codeAlert } from "./EmailCode.rules.ts"
 import { EmailCodeFlow } from "./EmailCodeFlow.component.tsx"
+import { confirmCode } from "./EmailCodeFlow.rules.ts"
 import { askVerification, confirmVerification, verifyDestination, verifyDone } from "./VerifyAddress.atoms.ts"
 
 const copy = {
@@ -50,11 +50,8 @@ export function VerifyAddress({ plain, primary }: VerifyAddressProps) {
       plain={plain === true}
       primary={primary === true}
       alert={codeAlert("VerifyEmail")(result)}
-      onSend={(email) => send(Redacted.make(email))}
-      onCode={({ code, form }) => {
-        form.reset()
-        submit(Redacted.make(code))
-      }}
+      onSend={send}
+      onCode={confirmCode(submit)}
       onAgain={() => setDestination(O.none())}
     />
   )

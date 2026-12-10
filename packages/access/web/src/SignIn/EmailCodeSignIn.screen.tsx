@@ -6,9 +6,9 @@
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
+import { confirmCode } from "./EmailCodeFlow.rules.ts"
 import { ask, destination, redeem } from "./EmailCodeSignIn.atoms.ts"
 import { EmailCodeSignInStepsAsk, EmailCodeSignInStepsRedeem } from "./EmailCodeSignInSteps.component.tsx"
 
@@ -29,7 +29,7 @@ export function EmailCodeSignIn() {
       <EmailCodeSignInStepsRedeem
         waiting={signingIn.waiting}
         failed={AsyncResult.isFailure(signingIn) && !signingIn.waiting}
-        onCode={(code) => submit(Redacted.make(code))}
+        onCode={confirmCode(submit)}
         onAgain={() => setTo(O.none())}
       />
     )
@@ -38,7 +38,7 @@ export function EmailCodeSignIn() {
     <EmailCodeSignInStepsAsk
       waiting={sending.waiting}
       failed={AsyncResult.isFailure(sending) && !sending.waiting}
-      onSend={(email) => send(Redacted.make(email))}
+      onSend={send}
     />
   )
 }
