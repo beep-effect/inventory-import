@@ -14,27 +14,28 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 
-import { avg, exactDistinct, filled, max, median, min, sum } from "../core/Aggregation/Aggregation.behavior.ts"
-import type { Aggregation, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
-import { AggregateRequest } from "../core/Aggregation/Aggregation.model.ts"
+import type { Aggregation, PropertyMetricKind } from "@beep/table-schema/Aggregation"
+import { AggregateRequest } from "@beep/table-schema/Aggregation"
+import { avg, exactDistinct, filled, max, median, min, sum } from "@beep/table-schema/AggregationBehavior"
 import {
   AggregationViolation,
   MetricNotAllowed,
   allowedMetrics,
   checkAggregation
-} from "../core/Aggregation/Aggregation.policy.ts"
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyByName } from "../core/Property/Property.model.ts"
+} from "@beep/table-schema/AggregationPolicy"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyByName } from "@beep/table-schema/Property"
+import type { Refusal } from "@beep/table-schema/QueryRefused"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+import type { SummaryRequest, TotalRequest } from "@beep/table-schema/Totals"
+import { Calculation, ColumnCoverage, ColumnTotal, TableSummary } from "@beep/table-schema/Totals"
+
 import type { TotalCell } from "./Calculate.rules.ts"
 import { calculate, coverageOf } from "./Calculate.rules.ts"
 import type { Held } from "./Facet.rules.ts"
 import { groupTree, levelReader } from "./Group.rules.ts"
 import { interpret } from "./Interpret.rules.ts"
-import type { Refusal } from "./QueryRefused.ts"
 import { collect, readerOf, textOf, unknownProperty } from "./Readers.rules.ts"
-import { TableQuery } from "./TableQuery.ts"
-import type { SummaryRequest, TotalRequest } from "./Totals.ts"
-import { Calculation, ColumnCoverage, ColumnTotal, TableSummary } from "./Totals.ts"
 
 type Summed<A> = Result.Result<A, A.NonEmptyReadonlyArray<Refusal>>
 

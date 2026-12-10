@@ -7,7 +7,8 @@
 
 import * as A from "effect/Array"
 
-import type { UntypedField } from "../table/UntypedField.schema.ts"
+import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
+
 import { leftOutSentence, untypedFieldSentence } from "./UntypedNote.rules.ts"
 
 /**

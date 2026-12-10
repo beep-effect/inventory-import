@@ -32,6 +32,8 @@ import {
 } from "lucide-react"
 import type * as React from "react"
 
+import type { SortDirection } from "@beep/table-schema/Ordering"
+
 import {
   Menu,
   MenuCheckboxItem,
@@ -43,7 +45,6 @@ import {
   MenuTrigger
 } from "@inventory/ui/components/menu"
 
-import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { formatWords } from "./FormatWords.data.ts"
 import { groupWords } from "./GroupWords.data.ts"

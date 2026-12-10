@@ -25,6 +25,8 @@ import * as R from "effect/Record"
 import { GripVertical, Settings2 } from "lucide-react"
 import type * as React from "react"
 
+import type { ColumnRun } from "@beep/table-schema/TableView"
+
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
@@ -42,7 +44,6 @@ import {
 import { Sortable, SortableContent, SortableItem, SortableItemHandle } from "@inventory/ui/components/sortable"
 
 import { stepInList } from "../table/TableView.rules.ts"
-import type { ColumnRun } from "../table/TableView.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { movingSentence, reorderSentence } from "./ColumnWords.rules.ts"
 import { FieldListItems } from "./FieldList.component.tsx"

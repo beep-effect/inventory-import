@@ -45,6 +45,7 @@ Each packet keeps its research and decisions. Graduated packets also record deci
 A decision reaching outside its own packet may name a goal, a numbered step or an exploration in one
 `decides:` field. For example, `decides: goals/forms#7` puts that decision in the forms goal's packet.
 
+- [An account pool for every machine](account-pool/README.md) (graduated): each Claude plan, Console credit pool and ChatGPT plan as its own signed-in T3 Code instance on every machine, with a spent thread moved to the next account. Its [goal](../goals/account-pool/SPEC.md) is being built.
 - [Turbo's remote cache for every agent, worktree and machine](turbo-remote-cache/README.md) (graduated): one enrollment per machine through the CLI and a write token per machine, so every worktree reads and writes the shared turbo cache. Its [goal](../goals/turbo-remote-cache/SPEC.md) follows the approved brief and is done; [turbo-cache-more-machines](../goals/turbo-cache-more-machines/SPEC.md) enrolled the two machines it deferred, and is done too.
 - [Worktree local development](worktree-local-dev/README.md) examines named local app URLs and private Docker services for concurrent agent worktrees.
 - [Architectural boundaries](architectural-boundaries/README.md) tests which import boundaries Oxlint can enforce against the repository's existing law.

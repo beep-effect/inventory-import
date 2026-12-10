@@ -19,9 +19,16 @@ import type { Internals } from "@alchemy.run/domain/Model"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import * as Filter from "@beep/table-schema/FilterBehavior"
+import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+import { TableKeep } from "@beep/table-schema/TableAddress"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+import { UntypedReason } from "@beep/table-schema/UntypedField.schema"
+
 import { discontinuedOn, isActive } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
+import { itemsDefinitionJson } from "../../../../packages/foundation/modeling/table-schema/test/TableDefinition.fixture.ts"
 import { itemsKeep, selectedSample, shownRows, tableQuery } from "../DataTable.atoms.ts"
 import {
   headingArrowWidth,
@@ -33,7 +40,6 @@ import {
 } from "../DataTable.data.tsx"
 import { openingOf } from "../DerivedTable.binding.ts"
 import { itemsDerived } from "../ItemsDerived.data.ts"
-import * as Filter from "../core/Filter/index.ts"
 import { experimentKit } from "../kit/ExperimentKit.data.ts"
 import { formatWhole } from "../primitives/CellFormat.rules.ts"
 import type { ItemRow } from "../source/ItemsSource.service.ts"
@@ -41,15 +47,10 @@ import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer
 import { ItemSample, fileSamples } from "../source/ScratchItems.query.ts"
 import { decodeDefinition } from "../table/Definition.rules.ts"
 import { withFormat } from "../table/FormatChoice.rules.ts"
-import { FormatChoiceId } from "../table/FormatChoice.ts"
 import { Drawn } from "../table/Kit.ts"
 import type { ResolvedColumn } from "../table/Resolve.ts"
 import { Table } from "../table/Table.ts"
-import { TableKeep } from "../table/TableAddress.ts"
 import { facetRequestsOf } from "../table/TableOpening.rules.ts"
-import { TableQuery } from "../table/TableQuery.ts"
-import { UntypedReason } from "../table/UntypedField.schema.ts"
-import { itemsDefinitionJson } from "./table/TableDefinition.fixture.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>

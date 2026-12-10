@@ -17,10 +17,13 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
+import type { CellEdit, LogNote, Revision } from "@beep/table-schema/Edit"
+import { CellAt, EditLog, EditProblem, EditValue, RecordKey, SentEdit, UndoRefused } from "@beep/table-schema/Edit"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 import { itemsTable } from "../../DataTable.data.tsx"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import type { State as CellState } from "../../primitives/CellEdit.state.ts"
 import { DraftReading, Intent, Message, SaveAnswer, State, initial, update } from "../../primitives/CellEdit.state.ts"
 import { saveAnswerOf } from "../../primitives/SaveAnswer.rules.ts"
@@ -31,8 +34,6 @@ import { heldItemsWrite } from "../../source/HeldItems.write.ts"
 import type { ItemRow } from "../../source/ItemsSource.service.ts"
 import { heldSamples } from "../../source/LongSample.rules.ts"
 import { SampleItems } from "../../source/SampleItems.service.ts"
-import type { CellEdit, LogNote, Revision } from "../../table/Edit.ts"
-import { CellAt, EditLog, EditProblem, EditValue, RecordKey, SentEdit, UndoRefused } from "../../table/Edit.ts"
 import { afterSent, forgetRow, sending, undoOf } from "../../table/EditLog.rules.ts"
 import type { SaveRefused, TableWrite } from "../../table/TableWrite.ts"
 

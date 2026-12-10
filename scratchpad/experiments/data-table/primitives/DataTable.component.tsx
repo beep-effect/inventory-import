@@ -26,6 +26,8 @@ import { cn } from "cn"
 import { ChevronRight } from "lucide-react"
 import type * as React from "react"
 
+import { ColumnPin } from "@beep/table-schema/TableView"
+
 import { Button } from "@inventory/ui/components/button"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
@@ -40,7 +42,6 @@ import {
 
 import { heightOf, isWindowed, lineTops, overscanLines, rowWindow } from "../table/RowWindow.rules.ts"
 import { WindowInput } from "../table/RowWindow.ts"
-import { ColumnPin } from "../table/TableView.ts"
 import { resizeKey } from "./ColumnResize.rules.ts"
 import { resizeSentence, widthSentence } from "./ColumnWords.rules.ts"
 import { scrollPadding } from "./DataTableFrame.rules.ts"

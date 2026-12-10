@@ -15,9 +15,10 @@ import * as P from "effect/Predicate"
 import { cn } from "cn"
 import type * as React from "react"
 
+import type { Calculation } from "@beep/table-schema/Totals"
+
 import { Menu, MenuCheckboxItem, MenuContent, MenuSeparator, MenuTrigger } from "@inventory/ui/components/menu"
 
-import type { Calculation } from "../table/Totals.ts"
 import { totalsWords } from "./TotalsWords.data.ts"
 
 /**

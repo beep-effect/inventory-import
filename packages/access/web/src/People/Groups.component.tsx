@@ -169,19 +169,20 @@ function TeamList() {
   useAtomMount(deleteNamedTeam)
   useAtomMount(addMemberToTeam)
   useAtomMount(removeMemberFromTeam)
-  if (AsyncResult.isFailure(teamList)) {
-    return (
+  return AsyncResult.match(teamList, {
+    onInitial: () => null,
+    onFailure: (failure) => (
       <p className="text-sm text-destructive">
-        {pipe(teamList.cause, failureOf, (words) => sayError(words, { fields: {} })).sentence}
+        {pipe(failure.cause, failureOf, (words) => sayError(words, { fields: {} })).sentence}
       </p>
-    )
-  }
-  const rows = AsyncResult.value(teamList)
-  if (O.isNone(rows)) return null
-  if (A.isReadonlyArrayEmpty(rows.value)) {
-    return <p className="text-sm text-muted-foreground">No teams yet. Name one to group people.</p>
-  }
-  return A.map(rows.value, (team) => <TeamCard key={team.id} team={team} members={members} />)
+    ),
+    onSuccess: (success) =>
+      A.isReadonlyArrayEmpty(success.value) ? (
+        <p className="text-sm text-muted-foreground">No teams yet. Name one to group people.</p>
+      ) : (
+        A.map(success.value, (team) => <TeamCard key={team.id} team={team} members={members} />)
+      )
+  })
 }
 
 function TeamsSection() {

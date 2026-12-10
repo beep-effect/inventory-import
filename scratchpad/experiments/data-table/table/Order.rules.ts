@@ -16,12 +16,12 @@ import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 import * as Formatters from "@beep/locale/Formatters"
+import type { SharedValueKind } from "@beep/table-schema/DataTypeValues"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { orderable } from "@beep/table-schema/OrderingPolicy"
+import { PropertyType } from "@beep/table-schema/Property"
+import { isValue } from "@beep/table-schema/ValueBehavior"
 
-import type { SharedValueKind } from "../core/DataType/DataType.values.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import { orderable } from "../core/Ordering/Ordering.policy.ts"
-import { PropertyType } from "../core/Property/Property.model.ts"
-import { isValue } from "../core/Value/Value.behavior.ts"
 import type { Metadata } from "./Metadata.ts"
 import { readerOf } from "./Readers.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
@@ -256,7 +256,7 @@ export const orderByCodeLabel: ColumnOrder = columnOrder((own, name, type, readi
  * ```ts
  * import * as A from "effect/Array"
  * import * as O from "effect/Option"
- * import { BooleanType } from "../core/DataType/DataType.model.ts"
+ * import { BooleanType } from "@beep/table-schema/DataType"
  * import { groupOrder, valueOrder } from "./Order.rules.ts"
  *
  * const type = BooleanType.make({})

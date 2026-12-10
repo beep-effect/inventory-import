@@ -14,30 +14,32 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import * as Filter from "../core/Filter/index.ts"
-import type { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { operandCodec, operandType } from "../core/Property/Property.behavior.ts"
-import { PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
-import type { ScalarValue } from "../core/Value/Value.model.ts"
-import { Join } from "./Condition.ts"
+import { Join } from "@beep/table-schema/Condition"
+import type { FacetRequest } from "@beep/table-schema/Facet"
+import { Facet, FacetValue } from "@beep/table-schema/Facet"
+import * as FilterModel from "@beep/table-schema/Filter"
+import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+import type { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertySelector, PropertyType } from "@beep/table-schema/Property"
+import { operandCodec, operandType } from "@beep/table-schema/PropertyBehavior"
+import type { Refusal } from "@beep/table-schema/QueryRefused"
+import type { TableQuery } from "@beep/table-schema/TableQuery"
+import type { ScalarValue } from "@beep/table-schema/Value"
+
 import { compileFilter } from "./Evaluate.rules.ts"
-import type { FacetRequest } from "./Facet.ts"
-import { Facet, FacetValue } from "./Facet.ts"
 import type { HeldOptions } from "./Interpret.rules.ts"
 import type { Metadata } from "./Metadata.ts"
 import type { Scalar } from "./Order.rules.ts"
 import { isBlank, isBlankFor, orderByCodeLabel, sortable } from "./Order.rules.ts"
 import { conditionsOf, joinOf } from "./QueryEdit.rules.ts"
-import type { Refusal } from "./QueryRefused.ts"
 import { collect, readerOf, unknownProperty } from "./Readers.rules.ts"
 import { matchesSearch, wordsOf } from "./Search.rules.ts"
-import type { TableQuery } from "./TableQuery.ts"
 
-type ObjectFilter = Filter.ObjectFilter
+type ObjectFilter = FilterModel.ObjectFilter
 
 const namesOf = (filter: ObjectFilter): ReadonlyArray<string> =>
   A.flatMap(
-    Filter.selectorsOf(filter),
+    FilterBehavior.selectorsOf(filter),
     PropertySelector.match({
       Property: ({ apiName }): ReadonlyArray<string> => A.of(apiName),
       StructField: ({ propertyApiName }) => A.of(propertyApiName),
@@ -84,11 +86,11 @@ export const facetScope: {
   Join.match(joinOf(query), {
     Or: () => {
       const all = conditionsOf(query)
-      return A.isReadonlyArrayEmpty(all) ? leaf : Filter.some(A.append(all, leaf))
+      return A.isReadonlyArrayEmpty(all) ? leaf : FilterBehavior.some(A.append(all, leaf))
     },
     And: () => {
       const others = withoutProperty(query, property)
-      return A.isReadonlyArrayEmpty(others) ? leaf : Filter.every(A.append(others, leaf))
+      return A.isReadonlyArrayEmpty(others) ? leaf : FilterBehavior.every(A.append(others, leaf))
     }
   })
 )
@@ -120,7 +122,7 @@ const keptWithin: {
 } = dual(2, (filter: ObjectFilter, within: ObjectFilter | undefined): ObjectFilter =>
   O.match(O.fromUndefinedOr(within), {
     onNone: () => filter,
-    onSome: (outside) => Filter.every([filter, outside])
+    onSome: (outside) => FilterBehavior.every([filter, outside])
   })
 )
 
@@ -193,7 +195,7 @@ export const facetValues: {
         )
         const count = counter(held, query)
         const leafOf = (value: ScalarValue): ObjectFilter =>
-          isList ? Filter.contains(property, value) : Filter.eq(property, value)
+          isList ? FilterBehavior.contains(property, value) : FilterBehavior.eq(property, value)
         return Result.flatMap(
           collect(
             A.map(listed, (value) =>
@@ -203,7 +205,7 @@ export const facetValues: {
             )
           ),
           (values) =>
-            Result.map(count(facetScope(query, property, Filter.isNull(property))), (blank) =>
+            Result.map(count(facetScope(query, property, FilterBehavior.isNull(property))), (blank) =>
               Facet.cases.Values.make({
                 property,
                 values,
@@ -245,7 +247,7 @@ export const facetBounds: {
         const others = withoutProperty(query, property)
         const chips = Join.match(joinOf(query), {
           Or: () => O.none<ObjectFilter>(),
-          And: () => (A.isReadonlyArrayEmpty(others) ? O.none<ObjectFilter>() : O.some(Filter.every(others)))
+          And: () => (A.isReadonlyArrayEmpty(others) ? O.none<ObjectFilter>() : O.some(FilterBehavior.every(others)))
         })
         const scope = O.match(O.fromUndefinedOr(within), {
           onNone: () => chips,
@@ -253,7 +255,7 @@ export const facetBounds: {
             chips.pipe(
               O.match({
                 onNone: () => outside,
-                onSome: (inside) => Filter.every([inside, outside])
+                onSome: (inside) => FilterBehavior.every([inside, outside])
               }),
               O.some
             )

@@ -69,22 +69,23 @@ function ClaimUsername({ previous }: { readonly previous: O.Option<Redacted.Reda
 function UsernameSetting() {
   const current = useAtomValue(accountUsername)
   const refresh = useAtomRefresh(accountUsername)
-  if (AsyncResult.isFailure(current))
-    return (
+  return AsyncResult.match(current, {
+    onInitial: () => <p role="status">Loading username…</p>,
+    onFailure: () => (
       <div role="alert">
         Could not read your username.{" "}
         <Button variant="outline" onClick={refresh}>
           Try again
         </Button>
       </div>
+    ),
+    onSuccess: (success) => (
+      <ClaimUsername
+        key={O.match(success.value, { onNone: () => "", onSome: Redacted.value })}
+        previous={success.value}
+      />
     )
-  if (!AsyncResult.isSuccess(current)) return <p role="status">Loading username…</p>
-  return (
-    <ClaimUsername
-      key={O.match(current.value, { onNone: () => "", onSome: Redacted.value })}
-      previous={current.value}
-    />
-  )
+  })
 }
 
 /**
