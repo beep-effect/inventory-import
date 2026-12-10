@@ -1,0 +1,84 @@
+import { assert, describe, it } from "@effect/vitest"
+import * as Arbitrary from "effect/Arbitrary"
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as ST from "effect/SchemaTransformation"
+
+import { ManifestEmail } from "@beep/package-json/Person"
+import { Bugs, Repository } from "@beep/package-json/Repository"
+
+import { defaultRuns, roundTrips } from "./support/fcRuns.ts"
+
+class RepositoryObjectWire extends S.Opaque<RepositoryObjectWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    url: S.String,
+    type: S.optionalKey(S.String),
+    directory: S.optionalKey(S.String),
+    extra: S.Json
+  })
+) {}
+
+class BugsObjectWire extends S.Opaque<BugsObjectWire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    url: S.optionalKey(S.String),
+    email: S.optionalKey(ManifestEmail),
+    extra: S.Json
+  })
+) {}
+
+const RepositoryWire = S.Union([S.String, RepositoryObjectWire])
+type RepositoryWire = typeof RepositoryWire.Type
+
+const BugsWire = S.Union([S.String, BugsObjectWire])
+type BugsWire = typeof BugsWire.Type
+
+const repositoryCodec = Repository.FromValue.annotate({
+  toCodecArbitrary: () =>
+    S.link<Repository>()(
+      RepositoryWire,
+      ST.transformEffect<Repository, RepositoryWire>({
+        decode: (wire) => Repository.FromValue.decodeEffect(wire).pipe(Effect.orDie),
+        encode: () => Effect.die("generation-only representation")
+      })
+    )
+})
+
+const bugsCodec = Bugs.FromValue.annotate({
+  toCodecArbitrary: () =>
+    S.link<Bugs>()(
+      BugsWire,
+      ST.transformEffect<Bugs, BugsWire>({
+        decode: (wire) => Bugs.FromValue.decodeEffect(wire).pipe(Effect.orDie),
+        encode: () => Effect.die("generation-only representation")
+      })
+    )
+})
+
+describe("repository property floor", () => {
+  roundTrips("Repository class", Repository)
+  roundTrips("Bugs class", Bugs)
+  roundTrips("Repository.FromValue", repositoryCodec)
+  roundTrips("Bugs.FromValue", bugsCodec)
+
+  it.effect.prop(
+    "repository original spelling and unknown fields survive exactly",
+    [Arbitrary.schema(RepositoryWire)],
+    Effect.fnUntraced(function* ([wire]): Effect.fn.Return<void, S.SchemaError> {
+      const value = yield* Repository.FromValue.decodeEffect(wire)
+      const encoded = yield* Repository.FromValue.encodeEffect(value)
+      assert.deepStrictEqual(encoded, wire)
+    }),
+    defaultRuns
+  )
+
+  it.effect.prop(
+    "bugs original spelling and unknown fields survive exactly",
+    [Arbitrary.schema(BugsWire)],
+    Effect.fnUntraced(function* ([wire]): Effect.fn.Return<void, S.SchemaError> {
+      const value = yield* Bugs.FromValue.decodeEffect(wire)
+      const encoded = yield* Bugs.FromValue.encodeEffect(value)
+      assert.deepStrictEqual(encoded, wire)
+    }),
+    defaultRuns
+  )
+})
