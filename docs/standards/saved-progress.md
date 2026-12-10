@@ -13,8 +13,9 @@ reach: kit
   history is the same in another tab or on another device. A decision the server has not answered yet waits in the
   tab's review queue and is sent again after the refresh. `useSavedProgress(scope, catalogRuntime())` from `@inventory/review/SavedProgress/SavedProgress.hook` (it takes the app's one runtime too) keeps only
   what the server does not: the step, the chosen file until the server has it and the fix groups unticked, for the
-  acting member and organization ([the kit](../kit.md), "Saved progress");
-  `progress.clear()` on Import. Check: on Import, the sample file, three decisions in Review, Ctrl+Shift+R, the three
+  acting member and organization ([the kit](../kit.md), "Saved progress"). A record kept before the decisions left
+  the browser (version 1) is read with its decisions left out and the rest kept, so the step, the file and the
+  unticked groups survive the change. `progress.clear()` on Import. Check: on Import, the sample file, three decisions in Review, Ctrl+Shift+R, the three
   are there and Undo takes back the last.
 - **Coming back resumes**: reopening the app offers to continue ("2 of 7 decided") or to start again. In the starter
   the Upload step lists the open imports, each with Continue and Remove, and a file that stopped before the server

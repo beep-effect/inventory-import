@@ -73,7 +73,9 @@ import { RowStanding, RowStandingKind } from "@inventory/review/Region/values/Ro
 import { Why } from "@inventory/review/Region/values/Why.value"
 import { ProgressStep } from "@inventory/review/SavedProgress/values/ProgressStep.value"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
+import { SavedProgressFromV1 } from "@inventory/review/SavedProgress/values/SavedProgressFromV1.value"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
+import { StoredProgress } from "@inventory/review/SavedProgress/values/StoredProgress.value"
 
 const runs = { arbitrary: { runs: 50 } }
 const schemas: Record<string, S.Top> = {
@@ -88,6 +90,8 @@ const schemas: Record<string, S.Top> = {
   ProgressStep,
   StoredFile,
   SavedProgress,
+  SavedProgressFromV1,
+  StoredProgress,
   ProblemKind,
   ColumnCandidate,
   ColumnMatch,

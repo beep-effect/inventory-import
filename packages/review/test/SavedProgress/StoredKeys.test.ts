@@ -95,6 +95,7 @@ import { progressKey } from "@inventory/review/SavedProgress/SavedProgress.rules
 import { ProgressStep } from "@inventory/review/SavedProgress/values/ProgressStep.value"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
+import { StoredProgress } from "@inventory/review/SavedProgress/values/StoredProgress.value"
 import { UntickedRows } from "@inventory/review/SavedProgress/values/UntickedRows.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
@@ -323,7 +324,8 @@ describe("the localStorage key of saved progress", () => {
 })
 
 describe("the stored text of saved progress", () => {
-  const asText = new TestSchema.Asserts(S.fromJsonString(SavedProgress))
+  // The codec the atom stores with: it reads either version and writes version 2.
+  const asText = new TestSchema.Asserts(S.fromJsonString(StoredProgress))
 
   for (const [name, value, text] of [
     ["every case filled in", full, fullText],
@@ -338,11 +340,10 @@ describe("the stored text of saved progress", () => {
       })
     )
 
-  // An older or newer version, or text that is not JSON, reads as none, is left as it is, and the next write
+  // A version the code does not know, or text that is not JSON, reads as none, is left as it is, and the next write
   // replaces it.
   for (const [name, stale] of [
     ["version 0", '{"version":0,"step":"review"}'],
-    ["version 1, which kept the decisions", versionOneText],
     ["version 3", Str.replace('"version":2', '"version":3')(fullText)],
     ["text that is not JSON", "not json"]
   ] as const)
@@ -361,6 +362,24 @@ describe("the stored text of saved progress", () => {
         expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": firstText })
       }, Effect.scoped)
     )
+
+  // Version 1 kept the decisions beside the rest: they are left out, and the rest is read as it was.
+  it.effect(
+    "reads version 1 as version 2 without its decisions, leaves it as it is, and the next write is version 2",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      yield* asText.decoding().succeedEffect(versionOneText, full)
+      const { page, settle } = testPages()
+      yield* fresh
+      browser.items["progress:v1:org_prairie:mem_dana:import"] = versionOneText
+      const here = yield* page
+      expect(here.get(progressOf(O.some(dana)))).toEqual(O.some(full))
+      yield* settle
+      expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": versionOneText })
+      here.set(progressOf(O.some(dana)), O.some(full))
+      yield* settle
+      expect(browser.items).toEqual({ "progress:v1:org_prairie:mem_dana:import": fullText })
+    }, Effect.scoped)
+  )
 })
 
 // Records every name the code asks IndexedDB for. A request answers once its transaction commits.

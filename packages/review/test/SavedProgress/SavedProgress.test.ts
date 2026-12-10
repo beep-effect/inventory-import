@@ -1,14 +1,14 @@
 /**
  * What a refresh brings back. The rules that would hurt if wrong: progress saved for one person in one organization is
- * never read for anyone else; what is kept comes back exactly as it was left; a record that no longer decodes, a
- * version 1 record with the decisions in it among them, is never shown half and the next write replaces it; and what
- * this browser kept before the atoms kept it is still read.
+ * never read for anyone else; what is kept comes back exactly as it was left; a version 1 record, which kept the
+ * decisions, is read as version 2 with everything but them; a record that does not decode is never shown half and the
+ * next write replaces it; and what this browser kept before the atoms kept it is still read.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertDefined, assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
@@ -48,6 +48,7 @@ import { keepFailed, keeping, progressKey } from "@inventory/review/SavedProgres
 import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 import { StoredFile } from "@inventory/review/SavedProgress/values/StoredFile.value"
+import { StoredProgress } from "@inventory/review/SavedProgress/values/StoredProgress.value"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
 // The browser's storage, which outlives a refresh. `refuse` makes it a full disk: every write throws.
@@ -204,7 +205,7 @@ describe("saved progress", () => {
   })
 
   it.effect(
-    "reads a version-one record, with its decisions and history, as none, and the next write replaces it",
+    "reads a version-one record as version 2 without its decisions and history, and the next write is version 2",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError, Effect.Services<typeof Effect.scope>> {
       const { page, settle } = testPages()
       yield* fresh
@@ -214,7 +215,17 @@ describe("saved progress", () => {
         '{"version":1,"step":"review","file":null,"review":{"decisions":{"row-148":{"accepted":["sku"]}},"undo":[{"label":"1 fix accepted","before":[["row-148",null]],"focus":"row-148"}]},"decided":1,"needed":0,"savedAt":"2026-11-19T02:14:56.999Z"}'
       browser.items[key] = versionOne
       const here = yield* page
-      assertNone(here.get(progressOf(O.some(scope))))
+      expect(here.get(progressOf(O.some(scope)))).toEqual(
+        O.some(
+          SavedProgress.make({
+            step: "review",
+            file: O.none(),
+            decided: 1,
+            needed: 0,
+            savedAt: DateTime.makeUnsafe("2026-11-19T02:14:56.999Z")
+          })
+        )
+      )
       yield* settle
       expect(browser.items[key]).toBe(versionOne)
       here.set(progressOf(O.some(scope)), O.some(progress("review")))
@@ -340,13 +351,16 @@ describe("saved progress", () => {
   )
 
   it.effect.prop(
-    "writes any version 2 progress as JSON text and reads it back the same, with no decisions in it",
+    "writes any progress as version 2 text and reads it back the same, and reads it the same as version 1 kept it",
     [Arbitrary.schema(SavedProgress)],
     Effect.fnUntraced(function* ([kept]): Effect.fn.Return<void, S.SchemaError> {
       const text = yield* SavedProgress.FromJson.encodeEffect(kept)
       const back = yield* SavedProgress.FromJson.decodeEffect(text)
       expect(back).toEqual(kept)
       expect([back.version, Str.includes('"review":')(text)]).toEqual([2, false])
+      const versionOne = Str.replace('{"version":2,', '{"version":1,"review":{"decisions":{},"undo":[]},')(text)
+      const fromVersionOne = yield* S.decodeEffect(S.fromJsonString(StoredProgress))(versionOne)
+      expect(fromVersionOne).toEqual(kept)
     }),
     { arbitrary: { runs: 50 } }
   )

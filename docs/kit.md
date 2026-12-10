@@ -322,8 +322,9 @@ member, or the same person in another organization, never sees it.
 - **The review step** (`packages/catalog/web/src/Review/ReviewBody.component.tsx`) keeps the fix groups unticked per import; its undo
   and redo come from the server's recorded steps, and a decision not yet answered waits in the tab's review queue.
   Confirm clears what is kept.
-- A record that no longer decodes (an older version, such as version 1, which kept the decisions) is dropped, never
-  shown half, and the next write replaces it. When the browser refuses to store (a private window),
+- A version 1 record, which kept the decisions too, is read as version 2 with them left out and everything else kept
+  (`SavedProgressFromV1`). A record that does not decode is dropped, never shown half, and the next write replaces
+  it. When the browser refuses to store (a private window),
   `progress.refused` turns true: say so once with `sayError({ _tag: "FileNotKept" })`.
 - Not restored after a refresh: the review's filter and which kinds were folded.
 

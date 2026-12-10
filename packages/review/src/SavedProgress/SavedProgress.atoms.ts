@@ -17,16 +17,18 @@ import { keptRuntime } from "../Kept/Kept.runtime.ts"
 import type { NowIn, ProgressScope } from "./SavedProgress.rules.ts"
 import { notKeeping, progressKey, progressWith } from "./SavedProgress.rules.ts"
 import type { FileKeeping } from "./values/FileKeeping.value.ts"
-import { SavedProgress } from "./values/SavedProgress.value.ts"
+import type { SavedProgress } from "./values/SavedProgress.value.ts"
+import { StoredProgress } from "./values/StoredProgress.value.ts"
 import type { UntickedRows } from "./values/UntickedRows.value.ts"
 
-// None is kept as no entry at all, so Confirm leaves nothing behind.
-const Kept = S.OptionFromNullOr(SavedProgress)
+// None is kept as no entry at all, so Confirm leaves nothing behind. A version 1 record reads as version 2.
+const Kept = S.OptionFromNullOr(StoredProgress)
 
 /**
  * The progress kept under one key, as the browser's own record of it (`Atom.kvs`): read from storage when first
- * read, written there with every write, so an atom let go and read again finds the same. A stored text that no
- * longer decodes (an older version) reads as none and is replaced by the next write.
+ * read, written there with every write, so an atom let go and read again finds the same. A version 1 record reads as
+ * version 2 without its decisions; a stored text that does not decode at all reads as none and is replaced by the
+ * next write.
  */
 const progressAt = perKey((key: string) =>
   Atom.kvs({ runtime: keptRuntime, key, schema: Kept, defaultValue: () => O.none<SavedProgress>() })

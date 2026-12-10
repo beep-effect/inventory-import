@@ -1,15 +1,15 @@
 /**
  * A draft saved before the review region became a package, with the decisions and their undo history in it, is a
  * version 1 record. The fixture is the exact localStorage text that build wrote, kept as .txt so no formatter touches
- * it. The rule that would hurt if wrong: a version 1 record is never half read, and the next write replaces it with
- * version 2, which holds no decisions. Nothing the person did is lost by that: the decisions and their history are
- * read from the server, and a decision the server has not answered waits in the review queue, not here.
+ * it. The rule that would hurt if wrong: a person's unfinished review is never thrown away by a new build. Version 1
+ * is read as version 2 with every field the person's work is in (the step, the file, the unticked fix groups, the
+ * counts) and without the decisions, which are read from the server, and the next write is version 2.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -21,34 +21,45 @@ import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDe
 import { isKept, isLeftOut, kept, leftOut, open, putBack } from "@inventory/review/Draft/values/RowPlace.value"
 import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
+import { StoredProgress } from "@inventory/review/SavedProgress/values/StoredProgress.value"
 
 import before from "../fixtures/draft-before-the-move.txt?raw"
 
-// What the atom reads a stored text as: none for anything that does not decode.
-const Kept = S.fromJsonString(S.OptionFromNullOr(SavedProgress))
+// The stored text as the saved progress atom reads and writes it.
+const Kept = S.fromJsonString(S.OptionFromNullOr(StoredProgress))
 
 describe("a draft saved by the build before the move", () => {
   it.effect(
-    "is a version 1 record, and reads as none",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    "is a version 1 record, read as version 2 with its decisions left out and everything else kept",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       expect(before).toMatch(/^\{"version":1,/)
-      assertNone(S.decodeUnknownOption(Kept)(before))
-      const failure = yield* Effect.flip(SavedProgress.FromJson.decodeEffect(before))
-      assertTrue(S.isSchemaError(failure))
+      const read = yield* S.decodeEffect(Kept)(before)
+      expect(read).toEqual(
+        O.some(
+          SavedProgress.make({
+            step: "review",
+            file: O.none(),
+            decided: 2,
+            needed: 0,
+            savedAt: DateTime.makeUnsafe("2026-11-19T02:14:56.999Z")
+          })
+        )
+      )
     })
   )
 
   it.effect(
-    "is replaced by the next write, as version 2 with no decisions in it",
+    "is replaced by the next write, as version 2 text",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const read = yield* S.decodeEffect(Kept)(before)
       const now = DateTime.makeUnsafe("2026-12-10T12:00:00.000Z")
-      const next = progressWith({ before: O.none(), change: { step: "review", decided: 2 }, now })
+      const next = progressWith({ before: read, change: { decided: 3 }, now })
       const text = yield* S.encodeEffect(Kept)(next)
       expect(text).toBe(
-        '{"version":2,"step":"review","file":null,"decided":2,"needed":0,"savedAt":"2026-12-10T12:00:00.000Z"}'
+        '{"version":2,"step":"review","file":null,"decided":3,"needed":0,"savedAt":"2026-12-10T12:00:00.000Z"}'
       )
-      const back = yield* S.decodeEffect(Kept)(text)
-      expect(back).toEqual(next)
+      const again = yield* S.decodeEffect(Kept)(text)
+      expect(again).toEqual(next)
     })
   )
 })

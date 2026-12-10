@@ -2,10 +2,11 @@
  * What the person has done so far on a screen, kept in this browser so a hard refresh or a closed tab never makes
  * them repeat it: the step they were on, the file they chose, the fix groups they unticked and how many rows they
  * have decided. The decisions themselves and their undo history are the server's, never kept here. What is read back
- * is decoded, so a record of an older version is never shown half: a version 1 record, which held the decisions,
- * reads as none and the next write replaces it. The record is small and goes to localStorage through an atom per key
- * (`SavedProgress.atoms.ts`); the file itself is a Blob in IndexedDB (`SavedFile.browser.ts`). Who it belongs to and
- * its key are `SavedProgress.rules.ts`. Its identity is the one it had in `SavedProgress.schema.ts`.
+ * is decoded, so a record is never shown half: a version 1 record, which held the decisions, is read as version 2
+ * without them (`SavedProgressFromV1.value.ts`), and one that does not decode reads as none. The record is small and
+ * goes to localStorage through an atom per key (`SavedProgress.atoms.ts`); the file itself is a Blob in IndexedDB
+ * (`SavedFile.browser.ts`). Who it belongs to and its key are `SavedProgress.rules.ts`. Its identity is the one it had
+ * in `SavedProgress.schema.ts`.
  *
  * @packageDocumentation
  */
