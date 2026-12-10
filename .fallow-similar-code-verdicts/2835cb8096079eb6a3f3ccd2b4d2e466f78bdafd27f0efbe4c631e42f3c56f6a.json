@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2835cb8096079eb6a3f3ccd2b4d2e466f78bdafd27f0efbe4c631e42f3c56f6a",
+  "review_key": "similar-code:review:v1:71bc8e2d421e5cc92d782364f34b8a67061d6947025c31220041880a3eb7a703",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "pullRequestLayers and orchestratorLayers follow the file's one convention for a group's lazily loaded services: a modules record and a function listing each loaded module's layer. They list different services (GitHub, merge, checkout and session sources against the sweep, the tell and the T3 CLI); the shared shape is the mapped parameter type, and each list is the data itself, so nothing is left to share."
+}

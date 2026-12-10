@@ -19,6 +19,8 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import type { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -27,7 +29,7 @@ import { ghAgain } from "../Ci/Census.task.ts"
 import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
 import { coreQuotaOf } from "../Ci/CiGitHub.service.ts"
 import { PrNumber } from "../Pr/Provenance.schema.ts"
-import { openPullNodes } from "./SweepGitHub.service.ts"
+import { openPullNodes, openPullsAnswer } from "./SweepGitHub.service.ts"
 import { FailedJob, TellPull } from "./Tell.schema.ts"
 
 /**
@@ -110,7 +112,7 @@ class WorkflowRunOnWire extends S.Opaque<WorkflowRunOnWire, { readonly brand: un
     workflow: S.Struct({ name: S.String.pipe(S.annotateKey({ description: "The workflow's name" })) }).pipe(
       S.annotateKey({ description: "The workflow it is a run of" })
     )
-  }).pipe($I.annotate("TellWorkflowRunOnWire", { description: "The workflow run behind a check suite" }))
+  }).pipe($I.annotate("WorkflowRunOnWire", { description: "The workflow run behind a check suite" }))
 ) {}
 
 /** A check suite of a head: its workflow run, when an Actions workflow made it, and its red check runs. */
@@ -123,7 +125,7 @@ class SuiteOnWire extends S.Opaque<SuiteOnWire, { readonly brand: unique symbol 
     checkRuns: S.Struct({
       nodes: S.Array(CheckRunOnWire).pipe(S.annotateKey({ description: "Its first twenty red check runs" }))
     }).pipe(S.annotateKey({ description: "Its check runs that ended red" }))
-  }).pipe($I.annotate("TellSuiteOnWire", { description: "A check suite of a head, as the tell's query gives it" }))
+  }).pipe($I.annotate("SuiteOnWire", { description: "A check suite of a head, as the tell's query gives it" }))
 ) {}
 
 /** The head commit of a pull request, with its suites. */
@@ -147,6 +149,13 @@ class PullOnWire extends S.Opaque<PullOnWire, { readonly brand: unique symbol }>
     }).pipe(S.annotateKey({ description: "Its last commit" }))
   }).pipe($I.annotate("TellPullOnWire", { description: "An open pull request, as the tell's query gives it" }))
 ) {}
+
+/** A page of the tell's GraphQL answer, as one line of JSON. */
+const FailedAnswerOnWire = openPullsAnswer(PullOnWire).pipe(
+  $I.annotate("FailedAnswerOnWire", { description: "A page of the tell's GraphQL answer" }),
+  S.fromJsonString,
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
 
 /** Whether a step ended red, as GraphQL writes a conclusion. */
 const stepIsRed = (step: StepOnWire): boolean =>
@@ -207,7 +216,7 @@ export const TellGitHubLive: Layer.Layer<TellGitHub, never, Repo> = Layer.effect
         gh,
         step: "Reading the red jobs of the open pull requests through GraphQL",
         query: FAILED_QUERY,
-        node: PullOnWire
+        page: FailedAnswerOnWire
       })
       return A.map(nodes, pullOf)
     }).pipe(Effect.withSpan("TellGitHub.failedJobs"))
