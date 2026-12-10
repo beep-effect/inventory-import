@@ -2,8 +2,10 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Redacted from "effect/Redacted"
+import type * as S from "effect/Schema"
 
 import { IdentityToken, IdentityTokenError } from "@beep/sbom/IdentityToken"
+import { UnknownValue } from "@beep/schema/Wire"
 
 const HELD = Redacted.make("held-token")
 
@@ -38,10 +40,11 @@ describe("IdentityToken.layerStatic", () => {
 
     it.effect(
       "keeps the token redacted — printing it does not leak it",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, IdentityTokenError, IdentityToken> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, IdentityTokenError | S.SchemaError, IdentityToken> {
         const identity = yield* IdentityToken
         const token = yield* identity.token("sigstore")
-        assert.notInclude(JSON.stringify(token), "held-token")
+        const rendered = yield* UnknownValue.FromJson.encodeEffect(token)
+        assert.notInclude(rendered, "held-token")
       })
     )
   })

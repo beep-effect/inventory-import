@@ -25,15 +25,17 @@ export const fcRuns = (runs: number): Arbitrary.CheckOptions & { readonly runs: 
  */
 export const defaultRuns = { arbitrary: fcRuns(100) } as const
 
+interface SbomRoundTrips {
+  <T, E>(schema: S.Codec<T, E>): (name: string) => void
+  <T, E>(name: string, schema: S.Codec<T, E>): void
+}
+
 /**
  * Assert that a codec round-trips every generated value through its encoded representation.
  *
  * @category combinators
  */
-export const roundTrips: {
-  <T, E>(name: string, schema: S.Codec<T, E>): void
-  <T, E>(schema: S.Codec<T, E>): (name: string) => void
-} = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
+export const roundTrips: SbomRoundTrips = dual(2, function <T, E>(name: string, schema: S.Codec<T, E>): void {
   const same = S.toEquivalence(schema)
   it.effect.prop(
     name,
