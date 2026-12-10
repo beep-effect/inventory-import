@@ -12,7 +12,9 @@
     "./WorkflowDefinition": "./src/WorkflowDefinition.schema.ts",
     "./DefinitionProblem": "./src/DefinitionProblem.schema.ts",
     "./WorkflowSnapshot": "./src/WorkflowSnapshot.schema.ts",
-    "./StepOutcome": "./src/StepOutcome.schema.ts"
+    "./StepOutcome": "./src/StepOutcome.schema.ts",
+    "./CheckDefinition": "./src/CheckDefinition.rules.ts",
+    "./Step": "./src/Step.rules.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
