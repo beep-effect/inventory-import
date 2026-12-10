@@ -67,9 +67,9 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
 
 - [x] The "before" week is written in PLAN from `bun run beep ci census`, with the counts added to it: time to both
       gates by class (median and p90), billed job-minutes and runs started for each merged pull request.
-- [ ] The nightly run forces every task on `main`. A night made red on purpose shows the gate refusing
+- [x] The nightly run forces every task on `main`. A night made red on purpose shows the gate refusing
       `bun run beep pr merge` and the issue naming the check and the merges since the last green night.
-- [ ] A merge group stacked on another plans against `main`: held by a test of the plan command.
+- [x] A merge group stacked on another plans against `main`: held by a test of the plan command.
 - [ ] A pull request's run starts one job; the heavy jobs start only after its laws pass, and a push superseded
       during it shows one runner used, read from the run.
 - [ ] A pull request whose planned job never reports is red on its gate; one whose unplanned job is absent is green.

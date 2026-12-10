@@ -22349,6 +22349,15 @@
       "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:f1e160bbc9035cf414944d3193b3ac9ea27d664bebad07ffa286bbf5dd8feb32",
+      "review_key": "similar-code:review:v1:7d34973e9e0367725fee5e1c4452fb03271dfae02f219ea6b9119d94e650b82b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "worktreeLeftovers filters snapshot.worktrees for non-primary, non-bare, non-prunable merged linked worktrees and maps them via worktreeLeftover; orphanFolderLeftovers filters snapshot.folders for manifest-free folders not nested inside another orphan in the same worktree and maps them via orphanFolderLeftover. Two distinct leftover kinds sharing only the filter-and-map shape."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:b12702e906237f572bb70d64de499fb2df264d0d293f5299a3295610c014c7df",
       "review_key": "similar-code:review:v1:863b0b5dbcfe1bad1d467fc245078c6b72f0947e70cc1dd65e4712d44f580e3c",
       "candidate_worthy": true,
