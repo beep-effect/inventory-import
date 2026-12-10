@@ -522,8 +522,8 @@ export abstract class GitHubMarkdown {
     <RowSchema extends GitHubRowSchema>(
       schema: RowSchema,
       ...options: [GitHubSchemaTableFormatRequiredKeys<RowSchema["fields"]>] extends [never]
-        ? [options?: GitHubSchemaTableOptions<RowSchema["fields"]>]
-        : [options: GitHubSchemaTableOptions<RowSchema["fields"]>]
+        ? readonly [options?: GitHubSchemaTableOptions<RowSchema["fields"]>]
+        : readonly [options: GitHubSchemaTableOptions<RowSchema["fields"]>]
     ): GitHubSchemaTable<RowSchema["Type"]>
     /**
      * Data-last: supply column overrides first for use in a pipe.
