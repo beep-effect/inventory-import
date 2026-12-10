@@ -819,6 +819,130 @@ const DerivedFrame = <Row,>(props: {
   )
 }
 
+// A group's button: its column's label, its value drawn as the column's cell draws it (in the chosen format), its
+// count in the table's noun.
+const groupToggleOf = <Row,>(input: {
+  readonly binding: HeldTableBinding<Row>
+  readonly view: TableView
+  readonly setView: (next: TableView) => void
+  readonly reading: ReaderSettings
+  readonly group: { readonly node: GroupNode; readonly path: GroupPath; readonly open: boolean }
+}) => {
+  const { binding, view, setView, reading, group } = input
+  const column = O.map(columnNamed(binding, group.node.property), (found) =>
+    withFormat(
+      found,
+      O.flatMap(
+        A.findFirst(view.columns, (viewed) => viewed.property === group.node.property),
+        (viewed) => viewed.format
+      )
+    )
+  )
+  const value = O.match(column, {
+    onNone: () => null,
+    onSome: (found) => {
+      const drawnKey = drawKey(found, group.node.key, reading)
+      return Drawn.$is("Blank")(drawnKey) ? queryWords.notSet : drawnContent(drawnKey, null)
+    }
+  })
+  return (
+    <DataTableGroupToggle
+      label={O.match(column, { onNone: () => group.node.property, onSome: (found) => found.label })}
+      value={value}
+      count={rowCount({ count: group.node.count, noun: binding.words.noun, reading })}
+      open={group.open}
+      onToggle={() => setView(toggleGroup(view, group.path))}
+    />
+  )
+}
+
+// Wraps an editable cell in `EditableCell` when the column edits and editing is enabled.
+const editableCellOf = <Row,>(input: {
+  readonly binding: HeldTableBinding<Row>
+  readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
+  readonly slot: Placed<Row>
+  readonly row: Row
+  readonly drawn: React.ReactNode
+}): React.ReactNode => {
+  const { binding, edit, slot, row, drawn } = input
+  return HeldSlot.$match(slot, {
+    Display: () => drawn,
+    Property: ({ column }) =>
+      ColumnAccess.is.Edits(column.access)
+        ? O.match(edit, {
+            onNone: () => drawn,
+            onSome: ({ kit }) => (
+              <EditableCell kit={kit} column={column} row={binding.rowKey(row)}>
+                {drawn}
+              </EditableCell>
+            )
+          })
+        : drawn
+  })
+}
+
+// An editor opened on a row holds it where it is; focus leaving the row lets it go.
+const editControllerOf = <Row,>(input: {
+  readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
+  readonly entries: ReadonlyArray<HeldEntry<Row>>
+  readonly hold: O.Option<Held<Row>>
+  readonly setHold: (next: O.Option<Held<Row>>) => void
+  readonly entryKey: (entry: HeldEntry<Row>) => O.Option<string>
+}) => {
+  const { edit, entries, hold, setHold, entryKey } = input
+  return O.map(edit, ({ kit, access }) => ({
+    access,
+    act: (intent: EditIntent) => {
+      if (Intent.guards.Edit(intent))
+        rowKeyOfLine(intent.cell.line).pipe(
+          O.filter((key) => !O.exists(hold, (held) => held.key === key)),
+          O.map((key) =>
+            O.map(
+              A.findFirst(
+                A.map(entries, (entry, index) => ({ entry, index })),
+                ({ entry }) => O.exists(entryKey(entry), (found) => found === key)
+              ),
+              ({ entry, index }) =>
+                HeldEntry.$match(entry, {
+                  Row: ({ row }) => setHold(O.some({ key, index, item: row })),
+                  Group: () => undefined
+                })
+            )
+          )
+        )
+      kit.act(intent)
+    },
+    focusLine: (line: O.Option<string>) =>
+      hold.pipe(
+        O.filter((held) => !O.exists(line, (found) => found === itemLine(held.key))),
+        O.map(() => setHold(O.none()))
+      )
+  }))
+}
+
+// A card's heading and non-blank lines for phone view.
+const cardOf = <Row,>(input: {
+  readonly binding: HeldTableBinding<Row>
+  readonly slots: ReadonlyArray<Placed<Row>>
+  readonly headingSlot: O.Option<Placed<Row>>
+  readonly drawnOf: (at: { readonly slot: HeldSlot<Row>; readonly row: Row }) => React.ReactNode
+  readonly isBlank: (at: { readonly slot: HeldSlot<Row>; readonly row: Row }) => boolean
+  readonly row: Row
+}): CardRow => {
+  const { binding, slots, headingSlot, drawnOf, isBlank, row } = input
+  return {
+    key: binding.rowKey(row),
+    heading: O.match(headingSlot, { onNone: () => null, onSome: (slot) => drawnOf({ slot, row }) }),
+    lines: A.filterMap(
+      A.filter(slots, (slot) => !O.exists(headingSlot, (heading) => heading.id === slot.id)),
+      (slot) =>
+        isBlank({ slot, row })
+          ? Result.failVoid
+          : Result.succeed({ id: slot.id, label: slotLabel(slot), content: drawnOf({ slot, row }) })
+    )
+  }
+}
+
 // The table over its rows, or on a phone its cards.
 const DerivedTable = <Row,>(props: {
   readonly binding: HeldTableBinding<Row>
@@ -1118,64 +1242,9 @@ const DerivedTable = <Row,>(props: {
       (move) => ({ key: held.key, words: heldMoveSentence(move) })
     )
   })
-  // An editor opened on a row holds it where it is; focus leaving the row lets it go.
-  const edit = O.map(props.edit, ({ kit, access }) => ({
-    access,
-    act: (intent: EditIntent) => {
-      if (Intent.guards.Edit(intent))
-        rowKeyOfLine(intent.cell.line).pipe(
-          O.filter((key) => !O.exists(hold, (held) => held.key === key)),
-          O.map((key) =>
-            O.map(
-              A.findFirst(
-                A.map(entries, (entry, index) => ({ entry, index })),
-                ({ entry }) => O.exists(entryKey(entry), (found) => found === key)
-              ),
-              ({ entry, index }) =>
-                HeldEntry.$match(entry, {
-                  Row: ({ row }) => setHold(O.some({ key, index, item: row })),
-                  Group: () => undefined
-                })
-            )
-          )
-        )
-      kit.act(intent)
-    },
-    focusLine: (line: O.Option<string>) =>
-      hold.pipe(
-        O.filter((held) => !O.exists(line, (found) => found === itemLine(held.key))),
-        O.map(() => setHold(O.none()))
-      )
-  }))
-  // A group's button: its column's label, its value drawn as the column's cell draws it (in the chosen format), its
-  // count in the table's noun.
-  const toggleOf = (group: { readonly node: GroupNode; readonly path: GroupPath; readonly open: boolean }) => {
-    const column = O.map(columnNamed(binding, group.node.property), (found) =>
-      withFormat(
-        found,
-        O.flatMap(
-          A.findFirst(view.columns, (viewed) => viewed.property === group.node.property),
-          (viewed) => viewed.format
-        )
-      )
-    )
-    const value = O.match(column, {
-      onNone: () => null,
-      onSome: (found) => {
-        const drawnKey = drawKey(found, group.node.key, reading)
-        return Drawn.$is("Blank")(drawnKey) ? queryWords.notSet : drawnContent(drawnKey, null)
-      }
-    })
-    return (
-      <DataTableGroupToggle
-        label={O.match(column, { onNone: () => group.node.property, onSome: (found) => found.label })}
-        value={value}
-        count={rowCount({ count: group.node.count, noun: binding.words.noun, reading })}
-        open={group.open}
-        onToggle={() => setView(toggleGroup(view, group.path))}
-      />
-    )
-  }
+  const edit = editControllerOf({ edit: props.edit, entries, hold, setHold, entryKey })
+  const toggleOf = (group: { readonly node: GroupNode; readonly path: GroupPath; readonly open: boolean }) =>
+    groupToggleOf({ binding, view, setView, reading, group })
   // Under each column of a group's row, the totals row's calculation over the group's rows.
   const subtotalOf = (at: { readonly node: GroupNode; readonly slot: HeldSlot<Row> }): React.ReactNode =>
     HeldSlot.$match(at.slot, {
@@ -1192,17 +1261,7 @@ const DerivedTable = <Row,>(props: {
   // are the other columns in the table's order, so a moved or pinned column moves its line and never becomes the
   // heading.
   const headingSlot = titleColumnIn(slots, titleIndex)
-  const card = (row: Row): CardRow => ({
-    key: binding.rowKey(row),
-    heading: O.match(headingSlot, { onNone: () => null, onSome: (slot) => drawnOf({ slot, row }) }),
-    lines: A.filterMap(
-      A.filter(slots, (slot) => !O.exists(headingSlot, (heading) => heading.id === slot.id)),
-      (slot) =>
-        isBlank({ slot, row })
-          ? Result.failVoid
-          : Result.succeed({ id: slot.id, label: slotLabel(slot), content: drawnOf({ slot, row }) })
-    )
-  })
+  const card = (row: Row): CardRow => cardOf({ binding, slots, headingSlot, drawnOf, isBlank, row })
   // The body's lines for the frame, which draws them all or, for a long list, those near the view.
   const lineOf = (entry: HeldEntry<Row>): string =>
     HeldEntry.$match(entry, { Group: ({ path }) => groupLine(path), Row: ({ row }) => itemLine(binding.rowKey(row)) })
@@ -1220,20 +1279,7 @@ const DerivedTable = <Row,>(props: {
         })
     })
   const cellOf = (at: { readonly slot: Placed<Row>; readonly row: Row }): React.ReactNode =>
-    HeldSlot.$match(at.slot, {
-      Display: () => drawnOf(at),
-      Property: ({ column }) =>
-        ColumnAccess.is.Edits(column.access)
-          ? O.match(props.edit, {
-              onNone: () => drawnOf(at),
-              onSome: ({ kit }) => (
-                <EditableCell kit={kit} column={column} row={binding.rowKey(at.row)}>
-                  {drawnOf(at)}
-                </EditableCell>
-              )
-            })
-          : drawnOf(at)
-    })
+    editableCellOf({ binding, edit: props.edit, slot: at.slot, row: at.row, drawn: drawnOf(at) })
   const drawEntry = (at: { readonly entry: HeldEntry<Row>; readonly rowIndex: number | undefined }): React.ReactNode =>
     HeldEntry.$match(at.entry, {
       Group: (group) => (
