@@ -36,11 +36,12 @@ const reasonOf = (row: RowOutcome): O.Option<string> => {
     ? DecidedBy.match(row.decidedBy, {
         Person: (person) => {
           const text = englishOutcomeReason(row.reason)
-          return O.some(
-            O.match(person.name, {
+          return person.name.pipe(
+            O.match({
               onNone: () => `${text} (${importWords.notRecorded})`,
               onSome: (name) => `${text} (${name})`
-            })
+            }),
+            O.some
           )
         },
         Nobody: () => reason
