@@ -11,7 +11,6 @@ options:
   - "Reject structured scalar values"
 recommended: "Use compact JSON for structured values"
 answer: "Use compact JSON for structured values"
-decides: goals/modeling-ports
 ---
 
 # YAML structured scalar keys use compact JSON

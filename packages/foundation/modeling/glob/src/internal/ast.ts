@@ -2018,16 +2018,20 @@ export class AST {
   static readonly #negationForbidden: {
     (self: AST, ends: HashSet.HashSet<number>, candidate: string): boolean
     (ends: HashSet.HashSet<number>, candidate: string): (self: AST) => boolean
-  } = dual(3, (self: AST, ends: HashSet.HashSet<number>, candidate: string): boolean => {
-    return MutableRef.get(self.#emptyExt) === false && HashSet.has(ends, candidate.length)
-  })
+  } = dual(
+    3,
+    (self: AST, ends: HashSet.HashSet<number>, candidate: string): boolean =>
+      MutableRef.get(self.#emptyExt) === false && HashSet.has(ends, candidate.length)
+  )
 
   static readonly #negationBlocked: {
     (self: AST, candidate: string, start: number, allowDot: boolean): boolean
     (candidate: string, start: number, allowDot: boolean): (self: AST) => boolean
-  } = dual(4, (self: AST, candidate: string, start: number, allowDot: boolean): boolean => {
-    return self.isStart() && self.#options.dot !== true && !allowDot && candidate[start] === "."
-  })
+  } = dual(
+    4,
+    (self: AST, candidate: string, start: number, allowDot: boolean): boolean =>
+      self.isStart() && self.#options.dot !== true && !allowDot && candidate[start] === "."
+  )
 
   /**
    * Exposes the root options shared by every node in this tree.
