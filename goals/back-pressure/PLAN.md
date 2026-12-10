@@ -14,7 +14,7 @@ refusals by check, and is what every later step is compared with.
 
 | # | Step | Returns | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 0 | The report: the schema of a refusal (check, stage, harness, when written, when refused, when read), the edit record gaining the harness, the call's time and its peak memory, then `bun run beep check pressure` over the record and the runs of `ci.yml`, the late checks as a list, and the "before" week | the number, and the refusals counted by check and stage | nothing | todo |
+| 0 | The report: the schema of a refusal (check, stage, harness, when written, when refused, when read), the edit record gaining the harness, the call's time and its peak memory, then `bun run beep check pressure` over the record and the runs of `ci.yml`, the late checks as a list, and the "before" week | the number, and the refusals counted by check and stage | nothing | doing [the report](history/2026-12-10-step-0.md) |
 | 1 | The edit stage in every harness: Codex, Cursor, Junie and Grok run `bun run beep hook edit` after an edit as Claude Code does, each through its own hook or the nearest thing it has | four harnesses no longer wait for CI to hear a law | nothing | todo |
 | 2 | Laws by file at the edit: every law on check-selection's by-file list joins the edit stage under the ceiling, and a law of that list left out is refused | the laws' refusals read in seconds | step 0; check-selection step 3 | todo |
 | 3 | The type-check server: the schema of a question and an answer, the service contract, then one server a machine that the edit stage asks about the one file; its memory measured with several sessions | type errors read at the edit | step 0; Benjamin, for the measurement and the server's ceiling | todo |
@@ -55,4 +55,7 @@ One that turns out to be a product or architecture choice is asked of Benjamin b
 
 ## Before and after
 
-Written by steps 0 and 6.
+The before week starts 2026-12-10, the day `bun run beep check pressure` first exists. No number is written here yet:
+a CI refusal's write and read stay unknown until the two rules in "Open" are settled, so the command leaves those
+refusals out of the median and says `write or read unknown`. Step 6 writes the after week. The command's own reading
+of a window, and what this step leaves open, is [the report](history/2026-12-10-step-0.md).

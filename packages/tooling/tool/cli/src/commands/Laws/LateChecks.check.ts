@@ -1,0 +1,420 @@
+/**
+ * A refusing step of `ci.yml` is a late check or an edit-stage law, and the edit stage's list is the laws `hook edit`
+ * runs.
+ *
+ * **Details**
+ *
+ * A step refuses when its `run` calls `beep check`, `beep laws`, `beep commits check`, `beep app journey`,
+ * `beep app build`, `beep infra plan-check`, `beep ci fallow-tests`, `beep ci similar-code`, `beep ci security`,
+ * `turbo run`, `grid:keys`, `two-reviewers` or `test:reference`, or when the step uses `fallow-rs/fallow`. An unnamed
+ * step is named by its job when that name is written out. Install, cache and echo steps match none of these. The
+ * edit-stage names are read from `EditStage.data.ts` and from each `law:` string in `EditHook.task.ts`.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import type { Repo } from "../../Repo.service.ts"
+import { Repo as RepoService } from "../../Repo.service.ts"
+import { err, out } from "../../Report.schema.ts"
+import { $I } from "../../internal/identity.ts"
+import { lateCheckNames } from "../Check/LateChecks.data.ts"
+import { editStageLaws } from "../Hook/EditStage.data.ts"
+
+/** A step's command refuses. `similar-code` also matches `similar-code-scan`. */
+const refusingRun =
+  /\b(?:beep check|beep laws|beep commits check|beep app journey|beep app build|beep infra plan-check|beep ci (?:fallow-tests|similar-code(?:-scan)?|security)|turbo run|grid:keys|two-reviewers|test:reference)\b/
+
+/** The Fallow audit refuses through the Action, and that step has no name. */
+const refusingUses = /uses:\s*fallow-rs\/fallow\b/
+
+const jobKeyLine = /^ {2}([a-z0-9-]+):\s*$/
+const jobNameLine = /^ {4}name:\s+(.+?)\s*$/
+const stepHead = /^ {6}- (?:name:\s+(.+)|uses:|run:)\s*(.*)$/
+
+/** A line that is not indented under a step ends it. */
+const endsStep = (line: string): boolean => Str.startsWith(" ")(line) === false || /^ {1,6}\S/.test(line)
+
+const isRefusing = (body: string): boolean => refusingRun.test(body) || refusingUses.test(body)
+
+/** A job name written in the file, not one GitHub fills from a matrix. */
+const writtenName = (name: string): O.Option<string> =>
+  Str.isEmpty(name) || Str.includes("${{")(name) ? O.none() : O.some(name)
+
+/** One refusing step of a workflow file: the check's name and the job it sits in. */
+interface WorkflowCheck {
+  readonly check: string
+  readonly job: string
+}
+
+/** The capture at `at` of a match, when it is a non-empty string. */
+const groupAt = (input: { readonly matched: O.Option<RegExpMatchArray>; readonly at: number }): O.Option<string> =>
+  O.flatMap(input.matched, (found) => {
+    const value = found[input.at]
+    return value === undefined || Str.isEmpty(value) ? O.none() : O.some(value)
+  })
+
+/**
+ * The refusing steps of a workflow file's text, in the order it names them, each name once.
+ *
+ * @category converting
+ */
+export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> => {
+  const lines = Str.split("\n")(workflow)
+  const found: Array<WorkflowCheck> = []
+  let seen = HashSet.empty<string>()
+  let inJobs = false
+  let job = ""
+  let stepName = O.none<string>()
+  let body: Array<string> = []
+  let open = false
+
+  const remember = (input: { readonly check: string; readonly jobName: string }): void => {
+    if (HashSet.has(seen, input.check)) return
+    seen = HashSet.add(seen, input.check)
+    found.push({ check: input.check, job: input.jobName })
+  }
+  const close = (): void => {
+    if (!open) return
+    const text = A.join(body, "\n")
+    if (isRefusing(text)) {
+      const named = O.orElse(stepName, () => writtenName(job))
+      if (O.isSome(named)) remember({ check: named.value, jobName: job })
+    }
+    open = false
+    stepName = O.none()
+    body = []
+  }
+  const take = (line: string): void => {
+    if (!inJobs) {
+      if (Str.startsWith("jobs:")(line)) inJobs = true
+      return
+    }
+    if (open && O.isNone(Str.match(stepHead)(line)) && endsStep(line)) {
+      close()
+      take(line)
+      return
+    }
+    const key = Str.match(jobKeyLine)(line)
+    if (O.isSome(key)) {
+      close()
+      job = O.getOrElse(groupAt({ matched: key, at: 1 }), () => "")
+      return
+    }
+    const namedJob = open ? O.none<RegExpMatchArray>() : Str.match(jobNameLine)(line)
+    if (O.isSome(namedJob)) {
+      job = O.getOrElse(groupAt({ matched: namedJob, at: 1 }), () => job)
+      return
+    }
+    const head = Str.match(stepHead)(line)
+    if (O.isSome(head)) {
+      close()
+      open = true
+      stepName = groupAt({ matched: head, at: 1 })
+      body = [line]
+      return
+    }
+    if (open) body.push(line)
+  }
+  A.forEach(lines, take)
+  close()
+  return found
+}
+
+/**
+ * The jobs whose name is written in the file and that hold a refusing step.
+ *
+ * **Details**
+ *
+ * A matrix job's name is filled by GitHub, so it is not here: the partition table names those checks.
+ *
+ * @category converting
+ */
+export const staticLateJobs = (workflow: string): ReadonlyArray<string> => {
+  const jobs = A.filterMap(refusingChecks(workflow), (one) => writtenName(one.job))
+  return A.dedupe(jobs)
+}
+
+/**
+ * The `law:` names a hook source runs, in the order it names them, each once.
+ *
+ * @category converting
+ */
+export const hookLaws = (source: string): ReadonlyArray<string> => {
+  const found: Array<string> = []
+  let seen = HashSet.empty<string>()
+  A.forEach(A.fromIterable(Str.matchAll(/law:\s*"([^"]+)"/g)(source)), (groups) => {
+    const law = O.getOrElse(groupAt({ matched: O.some(groups), at: 1 }), () => "")
+    if (Str.isEmpty(law) || HashSet.has(seen, law)) return
+    seen = HashSet.add(seen, law)
+    found.push(law)
+  })
+  return found
+}
+
+const checkName = S.NonEmptyString.pipe(S.annotateKey({ description: "The check or law" }))
+
+/**
+ * The late list and the edit stage agree with `ci.yml` and with `hook edit`, or each name that does not
+ *
+ * @category models
+ */
+export const LateChecksFinding = S.TaggedUnion({
+  Held: {
+    checks: S.Int.pipe(S.annotateKey({ description: "How many refusing steps the workflow holds" })),
+    laws: S.Int.pipe(S.annotateKey({ description: "How many laws the edit stage runs" }))
+  },
+  Fail: {},
+  Unlisted: { check: checkName },
+  Unknown: { check: checkName },
+  HookOnly: { law: checkName },
+  ListOnly: { law: checkName }
+}).pipe(
+  $I.annotate("LateChecksFinding", {
+    description: "The late list and the edit stage agree with ci.yml and with hook edit, or each name that does not"
+  }),
+  withStatics((schema) => ({
+    /**
+     * The line each finding prints.
+     *
+     * @category formatting
+     */
+    lateChecksSentence: schema.match({
+      Held: ({ checks, laws }) =>
+        out(
+          `late-checks:check OK  the ${checks} refusing steps of ci.yml are on the late list or are edit-stage laws, and the ${laws} edit-stage laws are the ones hook edit runs`
+        ),
+      Fail: () =>
+        err(
+          "late-checks:check FAIL  a refusing step of ci.yml is on neither the late list nor the edit stage, or the edit stage has drifted from hook edit:"
+        ),
+      Unlisted: ({ check }) =>
+        err(
+          `  ${check} refuses in ci.yml and is not a late check or an edit-stage law. Add it to LateChecks.data.ts, or to the edit stage when the edit runs it`
+        ),
+      Unknown: ({ check }) =>
+        err(`  ${check} is on the late list and is not a refusing step of ci.yml. Take it off, or name the step`),
+      HookOnly: ({ law }) => err(`  ${law} is a law hook edit runs and is not in EditStage.data.ts. Add it there`),
+      ListOnly: ({ law }) =>
+        err(`  ${law} is in EditStage.data.ts and hook edit does not run it. Run it, or take it off the list`)
+    })
+  }))
+)
+
+export type LateChecksFinding = typeof LateChecksFinding.Type
+
+export declare namespace LateChecksFinding {
+  /**
+   * `LateChecksFinding` as it is written.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | Held.Encoded
+    | Fail.Encoded
+    | Unlisted.Encoded
+    | Unknown.Encoded
+    | HookOnly.Encoded
+    | ListOnly.Encoded
+  /**
+   * The `Held` case.
+   *
+   * @category models
+   */
+  export type Held = Extract<LateChecksFinding, { readonly _tag: "Held" }>
+  /**
+   * The `Held` case, encoded.
+   *
+   * @category models
+   */
+  export namespace Held {
+    /**
+     * The `Held` case of `LateChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Held"
+      readonly checks: number
+      readonly laws: number
+    }
+  }
+  /**
+   * The `Fail` case.
+   *
+   * @category models
+   */
+  export type Fail = Extract<LateChecksFinding, { readonly _tag: "Fail" }>
+  /**
+   * The `Fail` case, encoded.
+   *
+   * @category models
+   */
+  export namespace Fail {
+    /**
+     * The `Fail` case of `LateChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Fail"
+    }
+  }
+  /**
+   * The `Unlisted` case.
+   *
+   * @category models
+   */
+  export type Unlisted = Extract<LateChecksFinding, { readonly _tag: "Unlisted" }>
+  /**
+   * The `Unlisted` case, encoded.
+   *
+   * @category models
+   */
+  export namespace Unlisted {
+    /**
+     * The `Unlisted` case of `LateChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Unlisted"
+      readonly check: string
+    }
+  }
+  /**
+   * The `Unknown` case.
+   *
+   * @category models
+   */
+  export type Unknown = Extract<LateChecksFinding, { readonly _tag: "Unknown" }>
+  /**
+   * The `Unknown` case, encoded.
+   *
+   * @category models
+   */
+  export namespace Unknown {
+    /**
+     * The `Unknown` case of `LateChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Unknown"
+      readonly check: string
+    }
+  }
+  /**
+   * The `HookOnly` case.
+   *
+   * @category models
+   */
+  export type HookOnly = Extract<LateChecksFinding, { readonly _tag: "HookOnly" }>
+  /**
+   * The `HookOnly` case, encoded.
+   *
+   * @category models
+   */
+  export namespace HookOnly {
+    /**
+     * The `HookOnly` case of `LateChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "HookOnly"
+      readonly law: string
+    }
+  }
+  /**
+   * The `ListOnly` case.
+   *
+   * @category models
+   */
+  export type ListOnly = Extract<LateChecksFinding, { readonly _tag: "ListOnly" }>
+  /**
+   * The `ListOnly` case, encoded.
+   *
+   * @category models
+   */
+  export namespace ListOnly {
+    /**
+     * The `ListOnly` case of `LateChecksFinding` in its serialized form.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "ListOnly"
+      readonly law: string
+    }
+  }
+}
+
+const absent = (input: {
+  readonly from: ReadonlyArray<string>
+  readonly held: HashSet.HashSet<string>
+}): ReadonlyArray<string> =>
+  A.sort(
+    A.filter(input.from, (name) => !HashSet.has(input.held, name)),
+    Order.String
+  )
+
+/**
+ * Judges a workflow, the late list, the edit-stage list and the hook's source.
+ *
+ * @category converting
+ */
+export const lateCheckFindings = (input: {
+  readonly workflow: string
+  readonly listed: ReadonlyArray<string>
+  readonly editStage: ReadonlyArray<string>
+  readonly hookSource: string
+}): ReadonlyArray<LateChecksFinding> => {
+  const found = A.map(refusingChecks(input.workflow), (one) => one.check)
+  const allowed = HashSet.fromIterable(A.appendAll(input.listed, input.editStage))
+  const unlisted = A.map(absent({ from: found, held: allowed }), (check) =>
+    LateChecksFinding.cases.Unlisted.make({ check })
+  )
+  const unknown = A.map(absent({ from: input.listed, held: HashSet.fromIterable(found) }), (check) =>
+    LateChecksFinding.cases.Unknown.make({ check })
+  )
+  const ran = hookLaws(input.hookSource)
+  const stage = HashSet.fromIterable(input.editStage)
+  const hookOnly = A.map(absent({ from: ran, held: stage }), (law) => LateChecksFinding.cases.HookOnly.make({ law }))
+  const listOnly = A.map(absent({ from: input.editStage, held: HashSet.fromIterable(ran) }), (law) =>
+    LateChecksFinding.cases.ListOnly.make({ law })
+  )
+  const wrong = A.flatten([unlisted, unknown, hookOnly, listOnly])
+  return A.isReadonlyArrayNonEmpty(wrong)
+    ? A.prepend<LateChecksFinding, LateChecksFinding>(wrong, LateChecksFinding.cases.Fail.make({}))
+    : A.of<LateChecksFinding>(LateChecksFinding.cases.Held.make({ checks: found.length, laws: input.editStage.length }))
+}
+
+const workflowFile = ".github/workflows/ci.yml"
+const hookFile = "packages/tooling/tool/cli/src/commands/Hook/EditHook.task.ts"
+
+/**
+ * Reads `ci.yml` and `hook edit`'s laws and judges the late list and the edit stage against them.
+ *
+ * @category programs
+ */
+export const lateChecks = Effect.fn("LateChecks.lateChecks")(function* (): Effect.fn.Return<
+  ReadonlyArray<LateChecksFinding>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* RepoService
+  const workflow = yield* repo.text(repo.join(repo.root, workflowFile))
+  const hookSource = yield* repo.text(repo.join(repo.root, hookFile))
+  return lateCheckFindings({ workflow, listed: lateCheckNames, editStage: editStageLaws, hookSource })
+})

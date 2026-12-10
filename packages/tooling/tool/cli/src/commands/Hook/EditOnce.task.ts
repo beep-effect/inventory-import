@@ -26,11 +26,14 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Clock from "effect/Clock"
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import type * as FileSystem from "effect/FileSystem"
+import * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
@@ -48,6 +51,8 @@ import type { HookRefused } from "../../Cli.errors.ts"
 import { RepoError, Unencodable } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
+import { PeakBytes, PressureHarness } from "../Check/Pressure.schema.ts"
+import { procMemoryOf } from "../Check/ProcessTable.schema.ts"
 import type { FixOutcome, ImportRepair } from "../Fix/Fix.schema.ts"
 import { FixEnd } from "../Fix/Fix.schema.ts"
 import { ImportRepairs } from "../Fix/ImportRepairs.service.ts"
@@ -428,11 +433,37 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   return { answer, done: O.some(done), ending, outcome }
 })
 
-/** The record line of one call: its counts, its ending and its times, and no path, name or code. */
+/**
+ * The harness this call runs in: `BEEP_EDIT_HARNESS` when it names one of the five, none when it is set and does not,
+ * and Claude Code when it is unset. A failure of the read is Claude Code, so the record never fails the hook.
+ */
+const harnessOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PressureHarness>> {
+  const raw = yield* Config.option(Config.String("BEEP_EDIT_HARNESS")).pipe(
+    Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))),
+    Effect.orElseSucceed(() => O.none<string>())
+  )
+  return O.match(raw, {
+    onNone: () => O.some(PressureHarness.Enum["claude-code"]),
+    onSome: (word) => (PressureHarness.is(word) ? O.some(word) : O.none())
+  })
+})
+
+/** The call's peak resident memory from `/proc/self/status`, none where that file is missing or the size is 0. */
+const peakOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PeakBytes>, never, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString("/proc/self/status").pipe(Effect.orElseSucceed(() => ""))
+  const kib = procMemoryOf(text).peakKib
+  if (kib <= 0) return O.none()
+  return O.flatMap(ByteSize.toNumber(ByteSize.kibibytes(kib)), (bytes) => S.decodeUnknownOption(PeakBytes)(bytes))
+})
+
+/** The record line of one call: its counts, its ending, its times, its harness and its peak, and no path, name or code. */
 const recordOf = (at: {
   readonly began: DateTime.Utc
   readonly call: EditCall
   readonly total: number
+  readonly harness: O.Option<PressureHarness>
+  readonly peak: O.Option<PeakBytes>
 }): EditRecord => {
   const fixEnd = O.match(at.call.done, { onNone: (): FixStageEnd => "NotRun", onSome: (done) => done.fixEnd })
   const refused = O.match(at.call.answer, { onNone: A.empty, onSome: (answer) => answer.refused })
@@ -451,7 +482,9 @@ const recordOf = (at: {
     ms: EditTimes.make({
       fix: O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.fixMs }),
       total: at.total
-    })
+    }),
+    harness: at.harness,
+    peak: at.peak
   })
 }
 
@@ -489,8 +522,10 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   )
   const total = yield* msSince(started)
   const records = yield* recordsHere
+  const harness = yield* harnessOf()
+  const peak = yield* peakOf()
   const line = yield* Effect.try({
-    try: () => recordOf({ began, call, total }),
+    try: () => recordOf({ began, call, total, harness, peak }),
     catch: () => Unencodable.make({ message: "The edit hook's record line" })
   }).pipe(Effect.option)
   yield* O.match(line, { onNone: () => Effect.void, onSome: records.append })

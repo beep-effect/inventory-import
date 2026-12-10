@@ -1,0 +1,119 @@
+/**
+ * `check pressure`'s contract: one window's refusals, read from the edit record and from `ci.yml`'s runs.
+ *
+ * **Details**
+ *
+ * The edit lines are the ones whose call began inside the window. The runs are every completed run of `ci.yml` in
+ * that window, through the census's own GitHub client. A budget that leaves runs unread marks the take incomplete,
+ * and the text withholds the median.
+ *
+ * @packageDocumentation
+ */
+
+import * as A from "effect/Array"
+import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as HashSet from "effect/HashSet"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+
+import type { RepoError } from "../../Cli.errors.ts"
+import { Repo } from "../../Repo.service.ts"
+import { $I } from "../../internal/identity.ts"
+import type { CensusOptions } from "../Ci/Census.task.ts"
+import { censusWindow, runsWithJobs } from "../Ci/Census.task.ts"
+import type { CensusCache } from "../Ci/CensusCache.service.ts"
+import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
+import { CiGitHub } from "../Ci/CiGitHub.service.ts"
+import { EditRecords } from "../Hook/EditRecords.service.ts"
+import { partitions } from "./CiPartitions.data.ts"
+import { lateCheckNames } from "./LateChecks.data.ts"
+import { PressureTake } from "./Pressure.schema.ts"
+import { lateNamesOf, reportOf } from "./Pressure.task.ts"
+
+/** One window as `check pressure` reads it: the take, and the calls the census made. */
+export interface PressureWindow {
+  readonly take: PressureTake
+  readonly made: number
+  readonly fromCache: number
+  readonly quota: CoreQuota
+}
+
+/**
+ * What `check pressure` asks for.
+ *
+ * @category services
+ */
+export interface PressureShape {
+  /** The window's refusals. Fails in words when the window is backwards or the census's calls would pass its limit. */
+  readonly ofWindow: (options: CensusOptions) => Effect.Effect<PressureWindow, RepoError>
+}
+
+const workflowFile = ".github/workflows/ci.yml"
+
+const inSpan = (input: {
+  readonly at: DateTime.Utc
+  readonly since: DateTime.Utc
+  readonly until: DateTime.Utc
+}): boolean => !DateTime.isLessThan(input.at, input.since) && !DateTime.isGreaterThan(input.at, input.until)
+
+const withheld = (input: { readonly reads: number; readonly left: number }): string =>
+  `Read and kept the jobs of ${input.reads} runs not in the cache; ${input.left} are left. The median is withheld: part of the runs would read as the week.`
+
+const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
+  PressureShape,
+  never,
+  EditRecords | CiGitHub | CensusCache | Repo
+> {
+  const records = yield* EditRecords
+  const repo = yield* Repo
+  const ofWindow = Effect.fn("Pressure.ofWindow")(function* (
+    options: CensusOptions
+  ): Effect.fn.Return<PressureWindow, RepoError, CiGitHub | CensusCache> {
+    const query = yield* censusWindow({ command: "check pressure", options })
+    const read = yield* runsWithJobs({ query, choose: (listed) => listed, budget: options.budget })
+    const lines = yield* records.read
+    const kept = A.filter(lines, (record) =>
+      inSpan({ at: record.at, since: query.span.since, until: query.span.until })
+    )
+    const workflow = yield* repo.text(repo.join(repo.root, workflowFile))
+    const late = lateNamesOf({
+      workflow,
+      listed: lateCheckNames,
+      partitions: A.map(partitions, (partition) => partition.name)
+    })
+    const report = reportOf({
+      records: kept,
+      jobs: A.flatMap(read.reads, (one) => one.jobs),
+      late: (check) => HashSet.has(late, check)
+    })
+    const complete = read.plan.left === 0
+    return {
+      take: PressureTake.make({
+        report,
+        complete,
+        note: complete ? O.none() : O.some(withheld({ reads: read.plan.reads, left: read.plan.left }))
+      }),
+      made: read.made,
+      fromCache: read.fromCache,
+      quota: read.quota
+    }
+  })
+  return { ofWindow }
+})
+
+/**
+ * The refusals of a window, from the edit record and from `ci.yml`'s runs.
+ *
+ * @category services
+ */
+export class Pressure extends Context.Service<Pressure, PressureShape>()($I.id("Pressure")) {
+  /**
+   * Over the edit record and the census's GitHub client.
+   *
+   * @category layers
+   */
+  static readonly layer: Layer.Layer<Pressure, never, EditRecords | CiGitHub | CensusCache | Repo> =
+    makePressure().pipe(Effect.map(Pressure.of), Layer.effect(Pressure))
+}

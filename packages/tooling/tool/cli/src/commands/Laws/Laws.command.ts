@@ -75,6 +75,7 @@ import {
 } from "./IdiomRules.check.ts"
 import { InternalsFinding, InternalsRule } from "./Internals.schema.ts"
 import { KeysFinding, keys } from "./Keys.check.ts"
+import { LateChecksFinding, lateChecks } from "./LateChecks.check.ts"
 import { LiteralCaseFinding, literalCase } from "./LiteralCase.check.ts"
 import { directionRule, formatRule, messageRule, pluralRule } from "./Locale.data.ts"
 import { logKeysSpec, logPayloadsSpec, redactedOpeningsSpec, schemaReportInputSpec } from "./LoggingPrivacy.check.ts"
@@ -695,6 +696,24 @@ export const lawInputsCommand = Command.make("law-inputs", {}, () =>
     "Every law task names the files it reads as its turbo.json inputs, or is listed by name as reading the whole tree (WholeTreeLaw)"
   ),
   example({ does: "Checks that every law task names its inputs or is listed as reading the whole tree" })
+)
+
+/**
+ * `laws late-checks`: a refusing step of `ci.yml` is a late check or an edit-stage law, and the edit stage is what
+ * `hook edit` runs.
+ *
+ * @category programs
+ */
+export const lateChecksCommand = Command.make("late-checks", {}, () =>
+  Effect.flatMap(lateChecks(), emit(LateChecksFinding.lateChecksSentence))
+).pipe(
+  Command.withShortDescription(
+    "A refusing step of ci.yml is a late check or an edit-stage law, and the edit stage is the laws hook edit runs"
+  ),
+  Command.withDescription(
+    "A refusing step of ci.yml is on the late list (LateChecks.data.ts) or is an edit-stage law (EditStage.data.ts), the late list names no other step, and EditStage.data.ts is the law: names hook edit runs"
+  ),
+  example({ does: "Checks that ci.yml's refusing steps are late checks or edit-stage laws" })
 )
 
 /**
@@ -1884,6 +1903,7 @@ export const lawsCommand = Command.make("laws").pipe(
     internalsCommand.pipe(withReach("offered to beep-effect")),
     keysCommand.pipe(withReach("offered to the kit")),
     lawInputsCommand.pipe(withReach("own")),
+    lateChecksCommand.pipe(withReach("own")),
     literalAliasesCommand.pipe(withReach("offered to beep-effect")),
     literalCaseCommand.pipe(withReach("offered to beep-effect")),
     formatLawCommand.pipe(withReach("own")),

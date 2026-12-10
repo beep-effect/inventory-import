@@ -721,6 +721,19 @@
       "inputs": ["$TURBO_ROOT$/turbo.json", "src/**"],
       "outputs": []
     },
+    // A refusing step of ci.yml is a late check or an edit-stage law (`beep laws late-checks`). ci.yml sits outside
+    // src, so the task names it: a change there must not replay a stale answer.
+    "late-checks:check": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_ROOT$/.github/workflows/ci.yml",
+        "src/commands/Check/LateChecks.data.ts",
+        "src/commands/Hook/EditStage.data.ts",
+        "src/commands/Hook/EditHook.task.ts",
+        "src/commands/Laws/LateChecks.check.ts"
+      ],
+      "outputs": []
+    },
     // The laws that compare their ledger with main (`beep check ledger-laws`, goals/check-footprint, step 9), one
     // after another in one process over one reading of the tree, each printing under its own name. Each is still a
     // task of its own below, for a run by hand; `bun run check`, `check laws` and `check:changed` run this one task in

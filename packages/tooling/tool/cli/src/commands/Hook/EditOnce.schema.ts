@@ -15,6 +15,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
+import { PeakBytes, PressureHarness } from "../Check/Pressure.schema.ts"
 import { ImportRepair } from "../Fix/Fix.schema.ts"
 import { EditWrite } from "./Hook.schema.ts"
 
@@ -300,10 +301,11 @@ export declare namespace EditTimes {
  *
  * **Details**
  *
- * When a call began, how it ended, each law's counts and how long it took. One line a call, appended to `<git common dir>/beep/edit-hook.ndjson`, which every worktree of the clone shares.
+ * When a call began, how it ended, each law's counts, how long it took, which harness ran it and its peak memory.
+ * One line a call, appended to `<git common dir>/beep/edit-hook.ndjson`, which every worktree of the clone shares.
  * `laws` names only the laws that fixed or refused something. There is no path, no file name, no line and no code:
- * `ending` and the law names are the only words. `EditRecord.FromJson` is one line as JSON text, as it is appended
- * and read back.
+ * `ending`, the law names and the harness are the only words. A line written before the harness and the peak were
+ * recorded reads them back as none. `EditRecord.FromJson` is one line as JSON text, as it is appended and read back.
  *
  * @category models
  */
@@ -323,7 +325,17 @@ export class EditRecord extends S.Opaque<EditRecord, { readonly brand: unique sy
     laws: S.Array(LawCount).pipe(
       S.annotateKey({ description: "Each law that fixed or refused something, with its counts" })
     ),
-    ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" }))
+    ms: EditTimes.pipe(S.annotateKey({ description: "How long the call took" })),
+    harness: PressureHarness.pipe(
+      S.annotateKey({
+        description: "The harness that ran the call; none when the name was empty or not one of the five"
+      }),
+      S.OptionFromOptionalKey
+    ),
+    peak: PeakBytes.pipe(
+      S.annotateKey({ description: "The call's peak memory; none when it was not measured" }),
+      S.OptionFromOptionalKey
+    )
   }).pipe($I.annotate("EditRecord", { description: "One line of the edit hook's record" }))
 ) {
   static readonly FromJson = S.fromJsonString(EditRecord).pipe(
@@ -352,6 +364,8 @@ export declare namespace EditRecord {
     readonly failed: ReadonlyArray<string>
     readonly laws: ReadonlyArray<LawCount.Encoded>
     readonly ms: EditTimes.Encoded
+    readonly harness?: PressureHarness.Encoded
+    readonly peak?: number
   }
 }
 
