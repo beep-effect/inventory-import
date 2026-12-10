@@ -15,9 +15,9 @@ const runs = { arbitrary: fcRuns(100) };
 
 const unitArbitrary = Arbitrary.schema(OffsetUnit);
 
-const splittableInUtf16AndUtf8AstralArbitrary = Arbitrary.map(
-  Arbitrary.schema(S.Int.check(S.isBetween({ minimum: 0x10000, maximum: 0x10ffff }))),
-  (codePoint) => String.fromCodePoint(codePoint)
+const splittableInUtf16AndUtf8AstralArbitrary = S.Int.check(S.isBetween({ minimum: 0x10000, maximum: 0x10ffff })).pipe(
+  Arbitrary.schema,
+  Arbitrary.map((codePoint) => String.fromCodePoint(codePoint))
 );
 
 const caseWithGeneratorBoundariesArbitrary = Arbitrary.flatMap(wellFormedText, (generated) =>

@@ -40,9 +40,9 @@ export const segmentStartingAt: {
   (segments: ReadonlyArray<AlignedSegment>, side: Side, offset: number): O.Option<number>
 } = dual(3, (segments: ReadonlyArray<AlignedSegment>, side: Side, offset: number): O.Option<number> => {
   const index = firstEndingAfter(segments, side, offset)
-  return O.as(
-    O.filter(A.get(segments, index), (segment) => side(segment).start <= offset),
-    index
+  return A.get(segments, index).pipe(
+    O.filter((segment) => side(segment).start <= offset),
+    O.as(index)
   )
 })
 

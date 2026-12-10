@@ -191,6 +191,7 @@ export const OccurrenceId = ContentHash.pipe(
 export type OccurrenceId = typeof OccurrenceId.Type;
 
 // decision: occurrence-preimage-elements
+// The occurrence/v1 digest commits to the upstream spelling of the unit.
 const OccurrenceElements = S.Tuple([
   WellFormedText,
   WellFormedText,
@@ -200,7 +201,7 @@ const OccurrenceElements = S.Tuple([
   WellFormedText,
   WellFormedText,
   WellFormedText,
-  S.Literal("Utf16CodeUnit"),
+  S.Literal("utf16-code-unit"),
   S.Natural,
   S.Natural,
   WellFormedText,
@@ -252,7 +253,7 @@ const OccurrenceSchema = OccurrenceElements.pipe(
           source.extractor.name,
           source.extractor.version,
           source.normalizationVersion,
-          "Utf16CodeUnit",
+          "utf16-code-unit",
           anchor.startChar,
           anchor.endChar,
           anchor.quote,
@@ -265,7 +266,7 @@ const OccurrenceSchema = OccurrenceElements.pipe(
  * The `occurrence/v1` preimage over an {@link Anchored} row, with its
  * committed golden vector: scope, source, locator, source and text digests,
  * extractor name and version, normalization version, the literal unit
- * `Utf16CodeUnit`, start, end and quote.
+ * `utf16-code-unit`, start, end and quote.
  *
  * **Details**
  *
@@ -297,7 +298,7 @@ export const OccurrencePreimage = definePreimage({
       "utf8",
       "1",
       "1",
-      "Utf16CodeUnit",
+      "utf16-code-unit",
       3,
       11,
       "1 U.S. 1",

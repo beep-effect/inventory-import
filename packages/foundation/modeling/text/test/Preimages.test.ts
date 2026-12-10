@@ -15,7 +15,7 @@ import * as Str from "effect/String";
 import { sha256 } from "./support/generators.ts";
 import { firstCitation } from "./support/goldens.ts";
 
-const handWrittenOccurrenceBytes = `["occurrence/v1","matter:example","source:example","documents/source.txt","sha256:${Str.repeat(64)("a")}","sha256:8de1c1a5a8abb0bdb1fc6c7b77a78338e87ab823115cb2dad18003f268e5515f","utf8","1","1","Utf16CodeUnit",3,11,"1 U.S. 1"]`;
+const handWrittenOccurrenceBytes = `["occurrence/v1","matter:example","source:example","documents/source.txt","sha256:${Str.repeat(64)("a")}","sha256:8de1c1a5a8abb0bdb1fc6c7b77a78338e87ab823115cb2dad18003f268e5515f","utf8","1","1","utf16-code-unit",3,11,"1 U.S. 1"]`;
 const handWrittenCaptureBytes = `["capture/v1","matter:example","source:example","documents/source.txt","sha256:${Str.repeat(64)("a")}","sha256:8de1c1a5a8abb0bdb1fc6c7b77a78338e87ab823115cb2dad18003f268e5515f","utf8","1","1"]`;
 const handWrittenQuoteKeyBytes = '["quote-key/v1","nfkc-dehyphenate/v1","1 U.S. 1"]';
 

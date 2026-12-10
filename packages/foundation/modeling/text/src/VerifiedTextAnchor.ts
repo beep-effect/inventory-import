@@ -461,7 +461,7 @@ export const VerifiedTextAnchor = S.declare<VerifiedTextAnchor>(VerifiedTextAnch
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import * as BunCrypto from "@effect/platform-bun/BunCrypto"
+ * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect";
  * import {
  *   SourceTextDigest,
@@ -535,7 +535,7 @@ export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): T
  * **Example** (Verify an empty source manifestation)
  *
  * ```ts
- * import * as BunCrypto from "@effect/platform-bun/BunCrypto"
+ * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect";
  * import {
  *   SourceTextDigest,
@@ -664,7 +664,7 @@ export const verifyTextAnchorAgainstVerifiedSource = Effect.fn("VerifiedTextAnch
  *
  * ```ts
  * import * as S from "effect/Schema"
- * import * as BunCrypto from "@effect/platform-bun/BunCrypto"
+ * import * as Digest from "effect/crypto/Digest"
  * import * as Effect from "effect/Effect";
  * import {
  *   SourceTextDigest,
