@@ -277,15 +277,14 @@ type ReviewGridRowProps = {
   readonly cellEditor: ReviewGridProps["cellEditor"]
 }
 
-/** The scopes a line of the grid is drawn in, and the region's columns, left-out rows and whether it is read only. */
+/** The region and table scopes a line of the grid is drawn in, and the region's columns, left-out rows and whether it is read only. */
 function useGridScopes() {
   const region = useAtomValue(RegionScope.use())
   const regionTable = useAtomValue(TableScope.use())
-  const grid = useAtomValue(GridScope.use())
   const allColumns = useAtomValue(region.input.columns)
   const excluded = useAtomValue(region.excluded)
   const readOnly = useAtomValue(region.input.readOnly)
-  return { region, regionTable, grid, allColumns, excluded, readOnly }
+  return { region, regionTable, allColumns, excluded, readOnly }
 }
 
 /** What a row reads from its region: the kept density, the row's own action, the words, the kinds and its actions. */
@@ -312,7 +311,8 @@ function useRowGrid(grid: Grid) {
 
 /** One row of the file, under the headings it sits under: its kind's, and the nearest group above it that lists it. */
 function ReviewGridRow(props: ReviewGridRowProps) {
-  const { region, regionTable, grid, allColumns, excluded, readOnly } = useGridScopes()
+  const { region, regionTable, allColumns, excluded, readOnly } = useGridScopes()
+  const grid = useAtomValue(GridScope.use())
   const { density, rowAction, words, kinds, actions } = useRowRegion({ region, regionTable })
   const { showStatus, parts, expanded, headings, labels, banding } = useRowGrid(grid)
   const { columns, under, folded } = parts
@@ -361,7 +361,8 @@ type ReviewGridLinesProps = {
 function ReviewGridLines(props: ReviewGridLinesProps) {
   const say = useControls()
   const c = RegionControl.cases
-  const { regionTable, grid, allColumns, excluded, readOnly } = useGridScopes()
+  const { regionTable, allColumns, excluded, readOnly } = useGridScopes()
+  const grid = useAtomValue(GridScope.use())
   const actionsWidth = useAtomValue(grid.actionsWidth)
   const { folded } = useAtomValue(grid.parts)
   const entries = useAtomValue(grid.entries)
