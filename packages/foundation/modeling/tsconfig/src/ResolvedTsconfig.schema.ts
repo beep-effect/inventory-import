@@ -85,10 +85,10 @@ const PATH_STRING_KEYS = [
 const PATH_LIST_KEYS = ["typeRoots", "rootDirs"] as const
 
 const transformPathList: {
-  <A>(value: ReadonlyArray<A>, transform: (value: string) => string): ReadonlyArray<A | string>
-  (transform: (value: string) => string): <A>(value: ReadonlyArray<A>) => ReadonlyArray<A | string>
-} = dual(2, <A>(value: ReadonlyArray<A>, transform: (value: string) => string): ReadonlyArray<A | string> =>
-  A.map(value, (entry): A | string => (P.isString(entry) ? transform(entry) : entry))
+  (value: ReadonlyArray<string>, transform: (value: string) => string): ReadonlyArray<string>
+  (transform: (value: string) => string): (value: ReadonlyArray<string>) => ReadonlyArray<string>
+} = dual(2, (value: ReadonlyArray<string>, transform: (value: string) => string): ReadonlyArray<string> =>
+  A.map<ReadonlyArray<string>, string>(value, (entry) => (P.isString(entry) ? transform(entry) : entry))
 )
 
 const transformPathsValues: {
@@ -117,7 +117,7 @@ const transformCompilerOptionPaths: {
     transform: (value: string) => string,
     includePathsValues: boolean
   ): CompilerOptions.Type => {
-    const out: Record<string, unknown> = { ...co }
+    const out: { -readonly [Key in keyof CompilerOptions.Type]: CompilerOptions.Type[Key] } = { ...co }
     for (const key of PATH_STRING_KEYS) {
       const value = out[key]
       if (P.isString(value)) out[key] = transform(value)
@@ -126,8 +126,7 @@ const transformCompilerOptionPaths: {
       const value = out[key]
       if (A.isArray(value)) out[key] = transformPathList(value, transform)
     }
-    const updated: CompilerOptions.Type = out
-    return includePathsValues ? transformPathsValues(updated, transform) : updated
+    return includePathsValues ? transformPathsValues(out, transform) : out
   }
 )
 
@@ -355,13 +354,12 @@ const substituteWatchExcludes: {
   O.match(O.fromUndefinedOr(wo), {
     onNone: () => undefined,
     onSome: (watchOptions) => {
-      const out: Record<string, unknown> = { ...watchOptions }
+      const out: { -readonly [Key in keyof WatchOptions.Type]: WatchOptions.Type[Key] } = { ...watchOptions }
       for (const key of ["excludeDirectories", "excludeFiles"] as const) {
         const value = out[key]
         if (A.isArray(value)) out[key] = transformPathList(value, substitute)
       }
-      const updated: WatchOptions.Type = out
-      return updated
+      return out
     }
   })
 )
@@ -410,25 +408,15 @@ const substituteConfigDir: {
   const substituteList = (list: ReadonlyArray<string> | undefined): O.Option<ReadonlyArray<string>> =>
     O.map(O.fromUndefinedOr(list), A.map(substitute))
 
-  return ResolvedTsconfig.make(
-    {
-      ...extractPassthrough(resolved, RESOLVED_STRUCTURAL_KEYS),
-      configPath: resolved.configPath,
-      extendedPaths: resolved.extendedPaths,
-      compilerOptions,
-      ...O.getSomesStruct({
-        files: substituteList(resolved.files),
-        include: substituteList(resolved.include),
-        exclude: substituteList(resolved.exclude),
-        references: O.fromUndefinedOr(resolved.references),
-        watchOptions: O.fromUndefinedOr(substituteWatchExcludes(resolved.watchOptions, substitute)),
-        typeAcquisition: O.fromUndefinedOr(resolved.typeAcquisition),
-        compileOnSave: O.fromUndefinedOr(resolved.compileOnSave),
-        pathsBase: O.fromUndefinedOr(resolved.pathsBase)
-      })
-    },
-    { disableValidation: true }
-  )
+  return Struct.assign(resolved, {
+    compilerOptions,
+    ...O.getSomesStruct({
+      files: substituteList(resolved.files),
+      include: substituteList(resolved.include),
+      exclude: substituteList(resolved.exclude),
+      watchOptions: O.fromUndefinedOr(substituteWatchExcludes(resolved.watchOptions, substitute))
+    })
+  })
 })
 
 /**

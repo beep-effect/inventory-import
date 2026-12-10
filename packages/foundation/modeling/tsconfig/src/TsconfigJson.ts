@@ -641,7 +641,7 @@ export class TsconfigParseError extends S.TaggedError<TsconfigParseError, { read
    * ```ts
    * import { TsconfigParseError } from "@beep/tsconfig/TsconfigJson"
    *
-   * TsconfigParseError.encodeEffect(TsconfigParseError.make({ path: "tsconfig.json", cause: new Error("bad") }))
+   * void TsconfigParseError.encodeEffect(TsconfigParseError.make({ path: "tsconfig.json", cause: new Error("bad") }))
    * ```
    *
    * @category converting
@@ -656,8 +656,8 @@ export class TsconfigParseError extends S.TaggedError<TsconfigParseError, { read
    * ```ts
    * import { TsconfigParseError } from "@beep/tsconfig/TsconfigJson"
    *
-   * const fileError = new TsconfigParseError({ path: "tsconfig.json", cause: new Error("Invalid input") })
-   * const memoryError = new TsconfigParseError({ path: "", cause: new Error("Invalid input") })
+   * const fileError = TsconfigParseError.make({ path: "tsconfig.json", cause: new Error("Invalid input") })
+   * const memoryError = TsconfigParseError.make({ path: "", cause: new Error("Invalid input") })
    * void [fileError.message, memoryError.message]
    * ```
    *
