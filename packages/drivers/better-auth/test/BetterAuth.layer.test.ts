@@ -52,6 +52,7 @@ import {
 import { BetterAuthTest } from "@beep/better-auth/BetterAuthTest"
 import { Credentials } from "@beep/better-auth/ClientSchema"
 import { hook } from "@beep/better-auth/Hooks"
+import { UnknownValue } from "@beep/schema/Wire"
 import { throwInTest } from "@beep/test-throw"
 
 import { $I } from "../src/internal/identity.ts"
@@ -737,7 +738,16 @@ layer(Layer.merge(BetterAuthTest.signedOut, RuntimeContext.phantom))("sessionsOn
   )
 })
 
-class HookGreeting extends Context.Service<HookGreeting, { readonly banner: string }>()($I.id("HookGreeting")) {}
+interface HookGreetingShape {
+  readonly banner: string
+}
+
+class HookGreeting extends Context.Service<HookGreeting, HookGreetingShape>()($I.id("HookGreeting")) {}
+
+const hookGreetingLayer = Layer.sync(HookGreeting, () => {
+  const banner: HookGreetingShape["banner"] = "isolate-greeting"
+  return HookGreeting.of({ banner })
+})
 
 interface HookObservation {
   readonly banner: O.Option<string>
@@ -789,26 +799,24 @@ const hookLayer = BetterAuth.layer(
       recording(hookSpans),
       structuredLogs,
       ConfigProvider.layer(ConfigProvider.fromUnknown({ HOOK_SETTING: "from-isolate" })),
-      Layer.succeed(HookGreeting, { banner: "isolate-greeting" }),
+      hookGreetingLayer,
       RuntimeContext.phantom
     )
   )
 )
-
-const hookSignupSchema = S.fromJsonString(S.Struct({ name: S.String, email: S.String, password: S.String }))
 
 layer(hookLayer)("hook runtime across BetterAuth.handle and BetterAuth.api", (it) => {
   it.effect(
     "provides isolate settings, services, request Database, and request parent spans to hooks",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      BetterAuthError | BetterAuthApiError | S.SchemaError,
+      BetterAuthError | BetterAuthApiError,
       BetterAuth | RuntimeContext
     > {
       const auth = yield* BetterAuth
       const observedBefore = A.length(hookObservations)
       const spansBefore = A.length(namedSpans(hookSpans, "BetterAuth.testHook"))
-      const payload = yield* S.encodeEffect(hookSignupSchema)(adaSignup)
+      const payload = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect(adaSignup))
       const response = yield* auth.handle(
         new Request(`${origin}/api/auth/sign-up/email`, {
           method: "POST",
@@ -831,16 +839,14 @@ layer(hookLayer)("hook runtime across BetterAuth.handle and BetterAuth.api", (it
       }
       const recorded = A.drop(namedSpans(hookSpans, "BetterAuth.testHook"), spansBefore)
       expect(recorded).toHaveLength(2)
-      const firstSpan = A.get(recorded, 0)
-      const secondSpan = A.get(recorded, 1)
-      assertTrue(O.isSome(firstSpan))
-      assertTrue(O.isSome(secondSpan))
-      assertTrue(O.isSome(firstSpan.value.parent))
-      assertTrue(firstSpan.value.parent.value._tag === "Span")
-      expect(firstSpan.value.parent.value.name).toBe("BetterAuth.handle")
-      assertTrue(O.isSome(secondSpan.value.parent))
-      assertTrue(secondSpan.value.parent.value._tag === "Span")
-      expect(secondSpan.value.parent.value.name).toBe("outer.apiSignUp")
+      const firstSpan = yield* A.get(recorded, 0).pipe(Effect.fromOption, Effect.orDie)
+      const secondSpan = yield* A.get(recorded, 1).pipe(Effect.fromOption, Effect.orDie)
+      const firstParent = yield* firstSpan.parent.pipe(Effect.fromOption, Effect.orDie)
+      const secondParent = yield* secondSpan.parent.pipe(Effect.fromOption, Effect.orDie)
+      assertTrue(P.hasProperty(firstParent, "name"))
+      expect(firstParent.name).toBe("BetterAuth.handle")
+      assertTrue(P.hasProperty(secondParent, "name"))
+      expect(secondParent.name).toBe("outer.apiSignUp")
     })
   )
 })

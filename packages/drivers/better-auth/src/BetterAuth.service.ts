@@ -39,7 +39,7 @@ import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import type { BetterAuthApi } from "@alchemy.run/better-auth/ApiProxy"
 import type { AuthOptions, BetterAuthProps } from "@alchemy.run/better-auth/BetterAuth"
 import { BetterAuth as AlchemyBetterAuth } from "@alchemy.run/better-auth/BetterAuth"
-import type { DatabaseService as AuthDatabaseShape } from "@alchemy.run/better-auth/Database"
+import type { DatabaseService } from "@alchemy.run/better-auth/Database"
 import { Database as AuthDatabase } from "@alchemy.run/better-auth/Database"
 import { Memory } from "@alchemy.run/better-auth/Memory"
 import { apiKey } from "@better-auth/api-key"
@@ -807,7 +807,7 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           const built = options({ secret, ...resolved })
           const props: BetterAuthProps = { ...built, migrate: false, secret }
           const alchemy = yield* AlchemyBetterAuth<BetterAuthProps>(props)
-          const requestDatabaseOf = (raw: Pick<LayerAuth, "options">): AuthDatabaseShape =>
+          const requestDatabaseOf = (raw: Pick<LayerAuth, "options">): DatabaseService =>
             O.fromUndefinedOr(raw.options.database).pipe(
               O.match({
                 onNone: () => authDatabase,

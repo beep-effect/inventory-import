@@ -22,6 +22,7 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Layer from "effect/Layer"
 import * as ManagedRuntime from "effect/ManagedRuntime"
+import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Scheduler from "effect/Scheduler"
@@ -130,29 +131,35 @@ const mapRefusal = <A, R>(effect: Effect.Effect<A, HookRefused | APIError, R>): 
     )
   )
 
-const withBoundaryServices = <A, E, R>(
-  effect: Effect.Effect<A, E, R | AuthDatabase>,
-  boundary: O.Option<HookBoundary>
-): Effect.Effect<A, E, Exclude<R, AuthDatabase>> =>
-  O.match(boundary, {
-    onNone: () => effect.pipe(Effect.provideService(AuthDatabase, absentDatabase)),
+const withBoundaryServices = <A, E, R>(input: {
+  readonly effect: Effect.Effect<A, E, R | AuthDatabase>
+  readonly boundary: O.Option<HookBoundary>
+}): Effect.Effect<A, E, Exclude<R, AuthDatabase>> =>
+  O.match(input.boundary, {
+    onNone: () => input.effect.pipe(Effect.provideService(AuthDatabase, absentDatabase)),
     onSome: (active) =>
-      effect.pipe(Effect.provideService(AuthDatabase, active.database), Effect.provideContext(active.requestContext))
+      input.effect.pipe(
+        Effect.provideService(AuthDatabase, active.database),
+        Effect.provideContext(active.requestContext)
+      )
   })
 
-const boundScheduler = (base: Scheduler.Scheduler, boundary: HookBoundary): Scheduler.Scheduler => ({
-  executionMode: base.executionMode,
-  shouldYield: (fiber) => base.shouldYield(fiber),
+const boundScheduler = (input: {
+  readonly base: Scheduler.Scheduler
+  readonly boundary: HookBoundary
+}): Scheduler.Scheduler => ({
+  executionMode: input.base.executionMode,
+  shouldYield: (fiber) => input.base.shouldYield(fiber),
   makeDispatcher: () => {
-    const dispatcher = base.makeDispatcher()
+    const dispatcher = input.base.makeDispatcher()
     return {
       scheduleTask: (task, priority) => {
         dispatcher.scheduleTask(() => {
-          hookStorage.run(boundary, task)
+          hookStorage.run(input.boundary, task)
         }, priority)
       },
       flush: () => {
-        hookStorage.run(boundary, () => {
+        hookStorage.run(input.boundary, () => {
           dispatcher.flush()
         })
       }
@@ -197,9 +204,11 @@ export const makeHookBoundary = <HR>(input: {
  */
 export const makeHookRunner = <HR>(runtime: HookRuntime<HR>): HookRunner<HR> => {
   const runHook = <A>(effect: Effect.Effect<A, HookRefused | APIError, HR | AuthDatabase>): Promise<A> =>
-    runtime.runPromise(withBoundaryServices(mapRefusal(effect), O.fromUndefinedOr(hookStorage.getStore())))
+    runtime.runPromise(
+      withBoundaryServices({ effect: mapRefusal(effect), boundary: O.fromUndefinedOr(hookStorage.getStore()) })
+    )
   const runHookSync = <A>(effect: Effect.Effect<A, never, HR | AuthDatabase>): A =>
-    runtime.runSync(withBoundaryServices(effect, O.fromUndefinedOr(hookStorage.getStore())))
+    runtime.runSync(withBoundaryServices({ effect, boundary: O.fromUndefinedOr(hookStorage.getStore()) }))
   const backgroundTask =
     (defer: AuthBackgroundTasks): AuthBackgroundTasks =>
     (promise) => {
@@ -230,7 +239,7 @@ export const withHookBoundaryEffect = <A, E, R>(input: {
   Effect.context<R>().pipe(
     Effect.flatMap((context) => {
       const baseScheduler = Context.get(context, Scheduler.Scheduler)
-      const scheduler = boundScheduler(baseScheduler, input.boundary)
+      const scheduler = boundScheduler({ base: baseScheduler, boundary: input.boundary })
       return Effect.callback<A, E>((resume) => {
         const fiber = hookStorage.run(input.boundary, () => Effect.runForkWith(context)(input.effect, { scheduler }))
         fiber.addObserver((exit) => {
@@ -251,10 +260,10 @@ export const wrapApiWithHookBoundary = <Api extends object>(input: {
   readonly api: Api
   readonly enter: <A, E, R>(effect: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
 }): Api => {
-  const wrappers = new Map<PropertyKey, (...args: ReadonlyArray<unknown>) => unknown>()
+  const wrappers = MutableHashMap.empty<PropertyKey, (...args: ReadonlyArray<unknown>) => unknown>()
   return new Proxy(input.api, {
     get(target, prop, receiver) {
-      const existing = O.fromUndefinedOr(wrappers.get(prop))
+      const existing = MutableHashMap.get(wrappers, prop)
       if (O.isSome(existing)) return existing.value
       const value: unknown = Reflect.get(target, prop, receiver)
       if (!P.isFunction(value)) return value
@@ -262,7 +271,7 @@ export const wrapApiWithHookBoundary = <Api extends object>(input: {
         const result: unknown = Reflect.apply(value, target, args)
         return Effect.isEffect(result) ? input.enter(result) : result
       }
-      wrappers.set(prop, wrapper)
+      MutableHashMap.set(wrappers, prop, wrapper)
       return wrapper
     }
   })
@@ -295,8 +304,8 @@ export const hook = <A>(effect: Effect.Effect<A, HookRefused | APIError, AuthDat
   const mapped = mapRefusal(effect)
   return O.fromUndefinedOr(hookStorage.getStore()).pipe(
     O.match({
-      onNone: () => Effect.runPromise(withBoundaryServices(mapped, O.none())),
-      onSome: (boundary) => boundary.runPromise(withBoundaryServices(mapped, O.some(boundary)))
+      onNone: () => Effect.runPromise(withBoundaryServices({ effect: mapped, boundary: O.none() })),
+      onSome: (boundary) => boundary.runPromise(withBoundaryServices({ effect: mapped, boundary: O.some(boundary) }))
     })
   )
 }
@@ -310,8 +319,8 @@ export const hook = <A>(effect: Effect.Effect<A, HookRefused | APIError, AuthDat
 export const hookSync = <A>(effect: Effect.Effect<A, never, AuthDatabase>): A =>
   O.fromUndefinedOr(hookStorage.getStore()).pipe(
     O.match({
-      onNone: () => fallbackRuntime.runSync(withBoundaryServices(effect, O.none())),
-      onSome: (boundary) => boundary.runSync(withBoundaryServices(effect, O.some(boundary)))
+      onNone: () => fallbackRuntime.runSync(withBoundaryServices({ effect, boundary: O.none() })),
+      onSome: (boundary) => boundary.runSync(withBoundaryServices({ effect, boundary: O.some(boundary) }))
     })
   )
 
