@@ -13,8 +13,8 @@ import * as Str from "effect/String"
 
 import type { Line } from "../../Report.schema.ts"
 import { endingOf } from "../Laws/Kinds.schema.ts"
-import type { CheckPlaces, CommitHeader, MessagedCommit } from "./Commits.schema.ts"
-import { Advances, ChangeClass, ChangeClasses, ConventionalType, PathClass } from "./Commits.schema.ts"
+import type { CheckPlaces, CommitHeader, MessagedCommit, QueryFilter, RecordedCommit } from "./Commits.schema.ts"
+import { Advances, ChangeClass, ChangeClasses, ConventionalType, PathClass, QueriedCommit } from "./Commits.schema.ts"
 
 /** The endings of the module kinds that declare a schema a wire or a store reads. */
 const schemaEndings: ReadonlyArray<string> = [
@@ -502,4 +502,60 @@ export const preparedMessage = (input: {
   if (A.isReadonlyArrayEmpty(body)) return `\n\n${added}${suffix}`
   const joiner = endsWithTrailerBlock(body) ? "\n" : "\n\n"
   return `${A.join(body, "\n")}${joiner}${added}${suffix}`
+}
+
+/**
+ * Classifies one recorded commit through the alias table and path rules: reads `Change-Class` when the trailer is
+ * valid, otherwise derives the classes from its changed paths so old history answers as well.
+ *
+ * @category converting
+ */
+export const queriedCommitOf = (commit: RecordedCommit): QueriedCommit => {
+  const header = headerOf(commit.subject)
+  const type = O.map(header, ([one]) => one)
+  const scope = O.flatMap(header, ([, one]) => O.map(one, placeOfScope))
+  const classes = O.getOrElse(
+    O.flatMap(commit.changeClass, (written) => S.decodeOption(ChangeClasses)(written)),
+    () => changeClassesOf(commit.paths)
+  )
+  return QueriedCommit.make({
+    commit: commit.commit,
+    day: commit.day,
+    subject: commit.subject,
+    type,
+    scope,
+    classes,
+    advances: commit.advances,
+    paths: commit.paths
+  })
+}
+
+/** Whether an `Advances` trailer value matches a requested goal slug or goal-step reference. */
+const matchesGoal = (input: { readonly advances: O.Option<string>; readonly wanted: string }): boolean =>
+  O.exists(
+    O.flatMap(input.advances, (value) => S.decodeOption(Advances)(value)),
+    (actual) =>
+      O.match(S.decodeOption(Advances)(input.wanted), {
+        onNone: () => actual.goal === input.wanted,
+        onSome: (expected) =>
+          actual.goal === expected.goal &&
+          O.match(expected.step, {
+            onNone: () => true,
+            onSome: (step) => O.contains(actual.step, step)
+          })
+      })
+  )
+
+/**
+ * Whether a queried commit satisfies every filter set in `filter`.
+ *
+ * @category predicates
+ */
+export const matchesQuery = (input: { readonly commit: QueriedCommit; readonly filter: QueryFilter }): boolean => {
+  const { commit, filter } = input
+  if (O.exists(filter.changeClass, (wanted) => !A.contains(commit.classes, wanted))) return false
+  if (O.exists(filter.scope, (wanted) => !O.contains(commit.scope, placeOfScope(wanted)))) return false
+  if (O.exists(filter.type, (wanted) => !O.contains(commit.type, wanted))) return false
+  if (O.exists(filter.goal, (wanted) => !matchesGoal({ advances: commit.advances, wanted }))) return false
+  return true
 }

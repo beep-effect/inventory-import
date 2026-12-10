@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import parse from "@commitlint/parse"
@@ -19,9 +20,29 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { readLine } from "../../Text.schema.ts"
 import { Runner } from "../Ci/Runner.service.ts"
-import { advancesOfBranch, changeClassesOf, preparedMessage, refusalsOf, reportOf, stepsOf } from "./Commits.rules.ts"
+import {
+  advancesOfBranch,
+  changeClassesOf,
+  matchesQuery,
+  preparedMessage,
+  queriedCommitOf,
+  refusalsOf,
+  reportOf,
+  stepsOf
+} from "./Commits.rules.ts"
 import type { ChangeClass, MessagedCommit } from "./Commits.schema.ts"
-import { CheckPlaces, CommitHeader, GoalPlan, messagedFormat, readMessagedCommits } from "./Commits.schema.ts"
+import {
+  ChangeClass as ChangeClassSchema,
+  CheckPlaces,
+  CommitHeader,
+  GoalPlan,
+  QueriedCommit,
+  QueryFilter,
+  messagedFormat,
+  readMessagedCommits,
+  readRecordedCommits,
+  recordedFormat
+} from "./Commits.schema.ts"
 
 /** The header commitlint's parser reads from a message; a message it cannot read has no type and no scope. */
 const parsedHeaderOf = Effect.fnUntraced(function* (commit: MessagedCommit): Effect.fn.Return<CommitHeader> {
@@ -182,4 +203,91 @@ export const prepare = Effect.fn("Commits.prepare")(function* (input: {
   const current = yield* repo.text(file)
   const next = preparedMessage({ message: current, classes, advances })
   if (next !== current) yield* repo.write(file, next)
+})
+
+/** Decodes an optional `--class` flag through `ChangeClass`, failing with `RepoError` on an unknown name. */
+const decodeClassFilter = Effect.fnUntraced(function* (
+  raw: O.Option<string>
+): Effect.fn.Return<O.Option<ChangeClass>, RepoError> {
+  if (O.isNone(raw)) return O.none()
+  const parsed = yield* S.decodeEffect(ChangeClassSchema)(raw.value).pipe(
+    Effect.mapError(() =>
+      RepoError.make({
+        path: "--class",
+        message: `\`${raw.value}\` is not one of ${A.join(ChangeClassSchema.literals, ", ")}`
+      })
+    )
+  )
+  return O.some(parsed)
+})
+
+/** Builds the `git log` arguments for `commits query`. */
+const queryLogArgs = (input: {
+  readonly range: O.Option<string>
+  readonly since: O.Option<string>
+  readonly until: O.Option<string>
+  readonly maxCount: O.Option<number>
+}): ReadonlyArray<string> => [
+  "log",
+  "-z",
+  "--no-merges",
+  "--no-renames",
+  recordedFormat,
+  "--name-only",
+  ...O.match(input.since, { onNone: () => [], onSome: (date) => [`--since=${date}`] }),
+  ...O.match(input.until, { onNone: () => [], onSome: (date) => [`--until=${date}`] }),
+  ...O.match(input.maxCount, { onNone: () => [], onSome: (count) => [`--max-count=${count}`] }),
+  O.getOrElse(input.range, () => "HEAD"),
+  "--"
+]
+
+/** Whether any post-log commit filter is active in `filter`. */
+const hasQueryFilter = (filter: QueryFilter): boolean =>
+  O.isSome(filter.changeClass) || O.isSome(filter.scope) || O.isSome(filter.goal) || O.isSome(filter.type)
+
+/**
+ * Queries git history and encodes each matching commit as one JSON line, reading old commits through the same alias
+ * table and path-class derivation as new ones.
+ *
+ * @category programs
+ */
+export const query = Effect.fn("Commits.query")(function* (input: {
+  readonly range: O.Option<string>
+  readonly changeClass: O.Option<string>
+  readonly scope: O.Option<string>
+  readonly goal: O.Option<string>
+  readonly type: O.Option<string>
+  readonly since: O.Option<string>
+  readonly until: O.Option<string>
+  readonly limit: O.Option<number>
+}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  const repo = yield* Repo
+  const changeClass = yield* decodeClassFilter(input.changeClass)
+  const filter = QueryFilter.make({ changeClass, scope: input.scope, goal: input.goal, type: input.type })
+  const args = queryLogArgs({
+    range: input.range,
+    since: input.since,
+    until: input.until,
+    maxCount: hasQueryFilter(filter) ? O.none() : input.limit
+  })
+  const listed = yield* repo.run("git", args)
+  if (listed.code !== 0) {
+    const said = yield* readLine(listed.stderr)
+    return yield* RepoError.make({
+      path: O.getOrElse(input.range, () => "HEAD"),
+      message: `git could not query commits: ${said}`
+    })
+  }
+  const recorded = yield* readRecordedCommits(listed.stdout)
+  const matched = A.filter(A.map(recorded, queriedCommitOf), (commit) => matchesQuery({ commit, filter }))
+  const limited = O.match(input.limit, { onNone: () => matched, onSome: (count) => A.take(matched, count) })
+  const encoded = yield* Effect.forEach(
+    limited,
+    (commit) =>
+      QueriedCommit.FromJson.encodeEffect(commit).pipe(
+        Effect.mapError((cause) => RepoError.make({ path: commit.commit, message: cause.message }))
+      ),
+    { concurrency: 4 }
+  )
+  return A.map(encoded, out)
 })

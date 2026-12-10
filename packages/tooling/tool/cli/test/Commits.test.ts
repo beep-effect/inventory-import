@@ -20,9 +20,11 @@ import {
   changeClassesOf,
   classOf,
   headerOf,
+  matchesQuery,
   placeOf,
   placeOfScope,
   preparedMessage,
+  queriedCommitOf,
   refusalsOf,
   reportOf,
   stepsOf
@@ -39,7 +41,11 @@ import {
   LoggedCommits,
   MessagedCommit,
   MessagedCommits,
-  PathClass
+  PathClass,
+  QueriedCommit,
+  QueryFilter,
+  RecordedCommit,
+  RecordedCommits
 } from "../src/commands/Commits/Commits.schema.ts"
 
 describe("the encoded sides", () => {
@@ -55,6 +61,10 @@ describe("the encoded sides", () => {
     expectTypeOf<MessagedCommits.Encoded>().toEqualTypeOf<typeof MessagedCommits.Encoded>()
     expectTypeOf<GoalPlan.Encoded>().toEqualTypeOf<typeof GoalPlan.Encoded>()
     expectTypeOf<CheckPlaces.Encoded>().toEqualTypeOf<typeof CheckPlaces.Encoded>()
+    expectTypeOf<RecordedCommit.Encoded>().toEqualTypeOf<typeof RecordedCommit.Encoded>()
+    expectTypeOf<RecordedCommits.Encoded>().toEqualTypeOf<typeof RecordedCommits.Encoded>()
+    expectTypeOf<QueriedCommit.Encoded>().toEqualTypeOf<typeof QueriedCommit.Encoded>()
+    expectTypeOf<QueryFilter.Encoded>().toEqualTypeOf<typeof QueryFilter.Encoded>()
   })
 })
 
@@ -324,5 +334,97 @@ describe("preparedMessage", () => {
         advances: O.some("goals/commit-record")
       })
     ).toBe(existing)
+  })
+})
+
+describe("RecordedCommits", () => {
+  it("reads each commit's day, subject, trailers and unquoted paths", () => {
+    const log =
+      "\u001eaaa\u001f2026-12-09\u001ffeat(cli): add query\u001ftooling\u001fgoals/commit-record#6\u001f\u0000\npackages/tooling/tool/cli/src/commands/Commits/Commits.task.ts\u0000"
+    assertSome(
+      O.map(S.decodeOption(RecordedCommits)(log), (commits) =>
+        A.map(commits, ({ commit, day, subject, changeClass, advances, paths }) => [
+          commit,
+          day,
+          subject,
+          changeClass,
+          advances,
+          paths
+        ])
+      ),
+      [
+        [
+          "aaa",
+          "2026-12-09",
+          "feat(cli): add query",
+          O.some("tooling"),
+          O.some("goals/commit-record#6"),
+          ["packages/tooling/tool/cli/src/commands/Commits/Commits.task.ts"]
+        ]
+      ]
+    )
+  })
+})
+
+describe("queriedCommitOf and matchesQuery", () => {
+  it("reads old history through the alias table and path rules, and keeps Change-Class trailers on new commits", () => {
+    const oldCommit = queriedCommitOf(
+      RecordedCommit.make({
+        commit: "aaa",
+        day: "2026-11-20",
+        subject: "fix(cli): tighten schema",
+        changeClass: O.none(),
+        advances: O.none(),
+        paths: ["packages/catalog/domain/src/Item/ItemText.schema.ts"]
+      })
+    )
+    expect(oldCommit.type).toEqual(O.some("fix"))
+    expect(oldCommit.scope).toEqual(O.some("repo-cli"))
+    expect(oldCommit.classes).toEqual(["schema"])
+
+    const newCommit = queriedCommitOf(
+      RecordedCommit.make({
+        commit: "bbb",
+        day: "2026-12-09",
+        subject: "feat(repo-cli): add query",
+        changeClass: O.some("tooling, doc-comment"),
+        advances: O.some("goals/commit-record#6"),
+        paths: ["packages/tooling/tool/cli/src/commands/Commits/Commits.task.ts"]
+      })
+    )
+    expect(newCommit.classes).toEqual(["tooling", "doc-comment"])
+    expect(
+      matchesQuery({
+        commit: oldCommit,
+        filter: QueryFilter.make({
+          changeClass: O.some("schema"),
+          scope: O.some("tool"),
+          goal: O.none(),
+          type: O.some("fix")
+        })
+      })
+    ).toBe(true)
+    expect(
+      matchesQuery({
+        commit: newCommit,
+        filter: QueryFilter.make({
+          changeClass: O.some("doc-comment"),
+          scope: O.none(),
+          goal: O.some("commit-record"),
+          type: O.none()
+        })
+      })
+    ).toBe(true)
+    expect(
+      matchesQuery({
+        commit: newCommit,
+        filter: QueryFilter.make({
+          changeClass: O.none(),
+          scope: O.none(),
+          goal: O.some("goals/commit-record#4"),
+          type: O.none()
+        })
+      })
+    ).toBe(false)
   })
 })

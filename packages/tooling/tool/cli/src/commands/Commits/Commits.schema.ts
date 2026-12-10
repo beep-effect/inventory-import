@@ -662,3 +662,200 @@ export declare namespace CheckPlaces {
     readonly goals: ReadonlyArray<GoalPlan.Encoded>
   }
 }
+
+/**
+ * A commit read for querying: its hash, day, subject, two trailers and changed paths
+ *
+ * @category models
+ */
+export class RecordedCommit extends S.Class<RecordedCommit, { readonly brand: unique symbol }>($I.id("RecordedCommit"))(
+  {
+    commit: S.String.pipe(S.annotateKey({ description: "The commit" })),
+    day: S.String.pipe(S.annotateKey({ description: "The day it was committed, as YYYY-MM-DD" })),
+    subject: S.String.pipe(S.annotateKey({ description: "Its subject, the first line of its message" })),
+    changeClass: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its Change-Class trailer value, none when it has none" })
+    ),
+    advances: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Its Advances trailer value, none when it has none" })
+    ),
+    paths: S.Array(S.String).pipe(S.annotateKey({ description: "Each path it changed, from the repository's root" }))
+  },
+  { description: "A commit read for querying: its hash, day, subject, two trailers and changed paths" }
+) {}
+
+export declare namespace RecordedCommit {
+  /**
+   * The encoded form accepted by the `RecordedCommit` schema.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly commit: string
+    readonly day: string
+    readonly subject: string
+    readonly changeClass: O.Option<string>
+    readonly advances: O.Option<string>
+    readonly paths: ReadonlyArray<string>
+  }
+}
+
+/** One record of the query log: commit, day, subject, two trailers, then NUL-terminated paths. */
+const recordedOf = (record: string): O.Option<RecordedCommit.Encoded> => {
+  const [commit, day = "", subject = "", classes = "", advances = "", paths = ""] = Str.split(fieldSeparator)(record)
+  return Str.isEmpty(commit)
+    ? O.none()
+    : O.some({
+        commit,
+        day,
+        subject,
+        changeClass: trailerOf(classes),
+        advances: trailerOf(advances),
+        paths: A.filter(Str.split(pathEnd)(pathsOf(paths)), Str.isNonEmpty)
+      })
+}
+
+/**
+ * The format `git log -z --name-only` writes `RecordedCommits` in: commit, day, subject and the two trailers' values
+ * separated by the unit separator, followed by NUL-terminated unquoted paths.
+ *
+ * @category constants
+ */
+export const recordedFormat =
+  "--format=%x1e%H%x1f%cs%x1f%s%x1f%(trailers:key=Change-Class,valueonly,separator=%x2C)%x1f%(trailers:key=Advances,valueonly,separator=%x2C)%x1f"
+
+/**
+ * The commits of a log read for querying, each with its day, subject, trailers and changed paths
+ *
+ * @category models
+ */
+export const RecordedCommits = S.String.pipe(
+  S.decodeTo(S.Array(RecordedCommit), {
+    decode: SchemaGetter.transform((text: string) => A.getSomes(A.map(Str.split(separator)(text), recordedOf))),
+    encode: SchemaGetter.transform((commits: ReadonlyArray<RecordedCommit.Encoded>) =>
+      A.join(
+        A.map(
+          commits,
+          ({ commit, day, subject, changeClass, advances, paths }) =>
+            `${separator}${A.join(
+              [commit, day, subject, O.getOrElse(changeClass, () => ""), O.getOrElse(advances, () => "")],
+              fieldSeparator
+            )}${fieldSeparator}${pathEnd}\n${A.join(
+              A.map(paths, (path) => `${path}${pathEnd}`),
+              ""
+            )}`
+        ),
+        ""
+      )
+    )
+  }),
+  $I.annotate("RecordedCommits", {
+    description: "The commits of a log read for querying, each with its day, subject, trailers and changed paths"
+  })
+)
+
+export type RecordedCommits = typeof RecordedCommits.Type
+
+export declare namespace RecordedCommits {
+  /**
+   * The encoded value of `RecordedCommits`, the log as git wrote it.
+   *
+   * @category models
+   */
+  export type Encoded = string
+}
+
+/**
+ * Reads a log written in `recordedFormat` through `RecordedCommits`.
+ *
+ * @category converting
+ */
+export const readRecordedCommits = readerOf({ codec: RecordedCommits, name: "RecordedCommits" })
+
+/**
+ * One commit answered by `commits query`, ready to encode as a JSON line
+ *
+ * @category models
+ */
+export class QueriedCommit extends S.Class<QueriedCommit, { readonly brand: unique symbol }>($I.id("QueriedCommit"))(
+  {
+    commit: S.String.pipe(S.annotateKey({ description: "The commit" })),
+    day: S.String.pipe(S.annotateKey({ description: "The day it was committed, as YYYY-MM-DD" })),
+    subject: S.String.pipe(S.annotateKey({ description: "The first line of its message" })),
+    type: S.OptionFromNullOr(S.String).pipe(
+      S.annotateKey({ description: "Its conventional header type, null when the subject has none" })
+    ),
+    scope: S.OptionFromNullOr(S.String).pipe(
+      S.annotateKey({ description: "Its scope resolved through the alias table, null when none is written" })
+    ),
+    classes: S.Array(ChangeClass).pipe(
+      S.annotateKey({ description: "Its change classes from the Change-Class trailer when valid, else from its paths" })
+    ),
+    advances: S.OptionFromNullOr(S.String).pipe(
+      S.annotateKey({ description: "Its Advances trailer value, null when it has none" })
+    ),
+    paths: S.Array(S.String).pipe(S.annotateKey({ description: "Each path it changed, from the repository's root" }))
+  },
+  { description: "One commit answered by `commits query`, ready to encode as a JSON line" }
+) {
+  static readonly FromJson = S.fromJsonString(QueriedCommit).pipe(
+    withStatics((schema) => ({
+      encodeEffect: S.encodeEffect(schema)
+    }))
+  )
+}
+
+export declare namespace QueriedCommit {
+  /**
+   * The encoded form of `QueriedCommit`, written as one JSON line.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly commit: string
+    readonly day: string
+    readonly subject: string
+    readonly type: string | null
+    readonly scope: string | null
+    readonly classes: ReadonlyArray<ChangeClass.Encoded>
+    readonly advances: string | null
+    readonly paths: ReadonlyArray<string>
+  }
+}
+
+/**
+ * The filters a `commits query` run applies to each commit
+ *
+ * @category models
+ */
+export class QueryFilter extends S.Class<QueryFilter, { readonly brand: unique symbol }>($I.id("QueryFilter"))(
+  {
+    changeClass: S.Option(ChangeClass).pipe(
+      S.annotateKey({ description: "Keep only commits carrying this change class" })
+    ),
+    scope: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Keep only commits whose resolved scope matches this place" })
+    ),
+    goal: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Keep only commits whose Advances trailer names this goal or goal step" })
+    ),
+    type: S.Option(S.String).pipe(
+      S.annotateKey({ description: "Keep only commits whose conventional header declares this type" })
+    )
+  },
+  { description: "The filters a `commits query` run applies to each commit" }
+) {}
+
+export declare namespace QueryFilter {
+  /**
+   * The encoded form accepted by the `QueryFilter` schema.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly changeClass: O.Option<ChangeClass.Encoded>
+    readonly scope: O.Option<string>
+    readonly goal: O.Option<string>
+    readonly type: O.Option<string>
+  }
+}
