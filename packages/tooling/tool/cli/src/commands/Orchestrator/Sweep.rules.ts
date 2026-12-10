@@ -29,6 +29,7 @@ import { isCompleted } from "../Pr/PrMerge.rules.ts"
 import { JobState, MainRun } from "../Pr/PrMerge.schema.ts"
 import { findFooter } from "../Pr/Provenance.rules.ts"
 import type { Session } from "../Pr/Provenance.schema.ts"
+import { titleOf } from "./Role.rules.ts"
 import type { RoleRecord } from "./Role.schema.ts"
 import { routeOf } from "./Route.rules.ts"
 import { RouteFinding } from "./Route.schema.ts"
@@ -332,10 +333,7 @@ export const standingWords = SweepStanding.match({
 
 /** A session of a footer in a few words: its title and its T3 thread. */
 const sessionWords = (session: Session): string => {
-  const title = O.getOrElse(
-    O.orElse(session.threadTitle, () => session.sessionName),
-    () => "untitled"
-  )
+  const title = titleOf(session)
   const thread = O.match(session.threadId, { onNone: () => "no T3 thread", onSome: (id) => `thread ${id}` })
   return `"${title}" (${thread})`
 }
