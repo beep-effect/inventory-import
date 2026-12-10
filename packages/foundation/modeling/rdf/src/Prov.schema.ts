@@ -8,6 +8,7 @@ import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { makeSemanticSchemaMetadata } from "./SemanticSchemaMetadata.ts"
 import { $I } from "./internal/identity.ts"
@@ -1321,7 +1322,7 @@ export declare namespace End {
  *
  * @category models
  */
-export const ProvRecord = S.Union([
+const provRecordMembers = [
   Entity,
   Activity,
   Agent,
@@ -1341,7 +1342,9 @@ export const ProvRecord = S.Union([
   Revision,
   Start,
   End
-]).pipe(
+] as const
+
+export const ProvRecord = S.Union(provRecordMembers).pipe(
   S.toTaggedUnion("provType"),
   $I.annotate("ProvRecord", {
     description: "Public PROV record union for the stable semantic-web surface.",
@@ -1403,11 +1406,31 @@ export declare namespace ProvRecord {
  *
  * @category models
  */
+const ProvBundleWire = S.Struct({
+  records: S.Array(ProvRecord),
+  lifecycle: S.OptionFromOptionalKey(LifecycleTimes).pipe(S.withConstructorDefault(Effect.succeedNone))
+})
+
 export class ProvBundle extends S.Opaque<ProvBundle, { readonly brand: unique symbol }>()(
-  S.Struct({
-    records: S.Array(ProvRecord),
-    lifecycle: S.OptionFromOptionalKey(LifecycleTimes).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).pipe(
+  ProvBundleWire.pipe(
+    S.decodeTo(
+      S.Struct({
+        provType: S.tag("Bundle"),
+        records: S.Array(S.toType(ProvRecord)),
+        lifecycle: S.Option(S.toType(LifecycleTimes)).pipe(S.withConstructorDefault(Effect.succeedNone))
+      }),
+      SchemaTransformation.transform({
+        decode: (wire) => ({
+          provType: "Bundle" as const,
+          records: wire.records,
+          lifecycle: wire.lifecycle
+        }),
+        encode: (value) => ({
+          records: value.records,
+          lifecycle: value.lifecycle
+        })
+      })
+    ),
     $I.annotate("ProvBundle", {
       description: "Bounded provenance bundle exported by the semantic-web surface.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
@@ -1456,7 +1479,8 @@ export declare namespace ProvBundle {
  *
  * @category models
  */
-export const ProvO = S.Union([ProvBundle, ProvRecord]).pipe(
+export const ProvO = S.Union([ProvBundle, ...provRecordMembers]).pipe(
+  S.toTaggedUnion("provType"),
   $I.annotate("ProvO", {
     description: "Public provenance entrypoint union.",
     semanticSchemaMetadata: makeSemanticSchemaMetadata({

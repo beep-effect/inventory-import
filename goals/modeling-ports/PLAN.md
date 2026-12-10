@@ -23,6 +23,8 @@ commits. Upstream is beep-effect at `aeeca4c8146`.
 | 5b | Render structured YAML scalar keys as compact JSON ([decision](decisions/2026-12-10-yaml-structured-scalar-keys-use-compact-json.md)) | done |
 | 6 | The reached files of spdx, text, package-json, managed-section and markdown, with their tests | doing |
 | 7 | Dependents: npm-spec, tsconfig, lockfiles, sbom, rdf (with its own IRI and registry modules), github-reporting, with their tests | todo |
+| 7a | Tag JSON-LD property value members on the decoded side only ([decision](../../explorations/ideal-architecture/decisions/2026-12-10-rdf-jsonld-property-value-tags-decoded-only.md)) | done |
+| 7b | Tag ProvBundle on the decoded side only for ProvO ([decision](../../explorations/ideal-architecture/decisions/2026-12-10-rdf-prov-bundle-tags-decoded-only.md)) | done |
 | 8 | Every law green in hosted CI with no new exception; the porting pull request merged through the gate | todo |
 | 9 | Close: SPEC `status: done`, the Acceptance boxes, the closing note, in a pull request of Markdown only | todo |
 

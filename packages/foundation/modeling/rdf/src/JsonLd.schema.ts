@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { AbsoluteIRI, IRI, IRIReference } from "@beep/iri/Iri"
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -268,6 +269,10 @@ export declare namespace JsonLdNodeIdentifier {
   export type Encoded = IRIReference.Encoded | JsonLdBlankNodeIdentifier.Encoded
 }
 
+const JsonLdReferenceWire = S.Struct({
+  "@id": JsonLdNodeIdentifier
+})
+
 /**
  * JSON-LD node reference value.
  *
@@ -287,9 +292,21 @@ export declare namespace JsonLdNodeIdentifier {
  * @category models
  */
 export class JsonLdReferenceValue extends S.Opaque<JsonLdReferenceValue, { readonly brand: unique symbol }>()(
-  S.Struct({
-    "@id": JsonLdNodeIdentifier
-  }).pipe(
+  JsonLdReferenceWire.pipe(
+    S.decodeTo(
+      S.TaggedStruct("Reference", {
+        "@id": S.toType(JsonLdNodeIdentifier)
+      }),
+      SchemaTransformation.transform({
+        decode: (wire) => ({
+          _tag: "Reference" as const,
+          "@id": wire["@id"]
+        }),
+        encode: (value) => ({
+          "@id": value["@id"]
+        })
+      })
+    ),
     $I.annotate("JsonLdReferenceValue", {
       description: "JSON-LD node reference value.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
@@ -317,6 +334,12 @@ export declare namespace JsonLdReferenceValue {
   }
 }
 
+const JsonLdLiteralWire = S.Struct({
+  "@value": JsonLdScalar,
+  "@type": S.OptionFromOptionalKey(IRIReference).pipe(S.withConstructorDefault(Effect.succeedNone)),
+  "@language": S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
+})
+
 /**
  * JSON-LD literal value object.
  *
@@ -337,11 +360,27 @@ export declare namespace JsonLdReferenceValue {
  * @category models
  */
 export class JsonLdLiteralValue extends S.Opaque<JsonLdLiteralValue, { readonly brand: unique symbol }>()(
-  S.Struct({
-    "@value": JsonLdScalar,
-    "@type": S.OptionFromOptionalKey(IRIReference).pipe(S.withConstructorDefault(Effect.succeedNone)),
-    "@language": S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
-  }).pipe(
+  JsonLdLiteralWire.pipe(
+    S.decodeTo(
+      S.TaggedStruct("Literal", {
+        "@value": S.toType(JsonLdScalar),
+        "@type": S.Option(S.toType(IRIReference)).pipe(S.withConstructorDefault(Effect.succeedNone)),
+        "@language": S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
+      }),
+      SchemaTransformation.transform({
+        decode: (wire) => ({
+          _tag: "Literal" as const,
+          "@value": wire["@value"],
+          "@type": wire["@type"],
+          "@language": wire["@language"]
+        }),
+        encode: (value) => ({
+          "@value": value["@value"],
+          "@type": value["@type"],
+          "@language": value["@language"]
+        })
+      })
+    ),
     $I.annotate("JsonLdLiteralValue", {
       description: "JSON-LD literal value object.",
       semanticSchemaMetadata: makeSemanticSchemaMetadata({
@@ -389,6 +428,7 @@ export declare namespace JsonLdLiteralValue {
  * @category models
  */
 export const JsonLdPropertyValue = S.Union([JsonLdReferenceValue, JsonLdLiteralValue]).pipe(
+  S.toTaggedUnion("_tag"),
   $I.annotate("JsonLdPropertyValue", {
     description: "JSON-LD property value union used by bounded node objects."
   })
