@@ -676,6 +676,123 @@ function filterActions({ region, table }: Pick<WithTable, "region" | "table">) {
   return { searchRows, chooseFilter, pickKind }
 }
 
+function NarrowReview(props: {
+  readonly heading: React.ReactNode
+  readonly loading: boolean
+  readonly failure: RegionFrameProps["failure"]
+  readonly columns: React.ReactNode
+  readonly actions: React.ReactNode
+  readonly filters: React.ReactNode
+  readonly undo: React.ReactNode
+  readonly caption: string
+  readonly empty: React.ReactNode
+  readonly cellEditor: ReviewQueueProps["cellEditor"]
+  readonly waits: boolean
+  readonly finished: boolean
+  readonly tally: React.ReactNode
+  readonly said: string
+  readonly action: React.ReactNode
+}) {
+  return (
+    <PhoneFrame
+      heading={props.heading}
+      loading={props.loading}
+      failure={props.failure}
+      columns={props.columns}
+      actions={props.actions}
+      filters={props.filters}
+    >
+      <PhoneQueue
+        undo={props.undo}
+        loading={props.loading}
+        caption={props.caption}
+        empty={props.empty}
+        cellEditor={props.cellEditor}
+      />
+      <PhoneFooter
+        waits={props.waits}
+        finished={props.finished}
+        tally={props.tally}
+        said={props.said}
+        action={props.action}
+      />
+    </PhoneFrame>
+  )
+}
+
+function WideReview(props: {
+  readonly heading: React.ReactNode
+  readonly loading: boolean
+  readonly failure: RegionFrameProps["failure"]
+  readonly summary: React.ReactNode
+  readonly wide: boolean
+  readonly readOnly: boolean
+  readonly noun: string
+  readonly search: string
+  readonly onSearch: (next: string) => void
+  readonly views: React.ReactNode
+  readonly history: React.ReactNode
+  readonly columns: React.ReactNode
+  readonly region: Region
+  readonly table: WithTable["table"]
+  readonly download: React.ReactNode
+  readonly panels: React.ReactNode
+  readonly importAction: React.ReactNode
+  readonly items: WorkListProps["items"]
+  readonly active: WorkListProps["active"]
+  readonly onPick: WorkListProps["onPick"]
+  readonly mode: O.Option<ListMode>
+  readonly tableNode: React.ReactNode
+  readonly tally: React.ReactNode
+  readonly said: string
+  readonly needs: number
+  readonly filter: FilterId
+  readonly chooseFilter: (next: FilterId) => void
+  readonly next: () => void
+}) {
+  return (
+    <TableFrame heading={props.heading} loading={props.loading} failure={props.failure} summary={props.summary}>
+      <ReviewToolbar
+        wide={props.wide}
+        loading={props.loading}
+        readOnly={props.readOnly}
+        search={<RegionSearch wide={props.wide} noun={props.noun} search={props.search} onSearch={props.onSearch} />}
+        views={props.views}
+        history={props.history}
+        tableOptions={
+          <>
+            {props.columns}
+            <ReviewTableOptionsFacets region={props.region} table={props.table} />
+          </>
+        }
+        density={<ReviewTableOptionsDensity />}
+        download={props.download}
+        panels={props.panels}
+        importAction={props.importAction}
+      />
+      <TableWithWorkList items={props.items} active={props.active} onPick={props.onPick} mode={props.mode}>
+        {props.tableNode}
+      </TableWithWorkList>
+      <div className="flex min-h-8 flex-none items-center gap-3 border-t px-3 py-1 text-sm">
+        <p role="status" className="min-w-0 flex-1 text-muted-foreground tabular-nums">
+          {props.tally}
+        </p>
+        <span role="status" className="sr-only">
+          {props.said}
+        </span>
+        <ReviewFiltersNextDecision
+          readOnly={props.readOnly}
+          loading={props.loading}
+          remaining={props.needs}
+          filter={props.filter}
+          chooseFilter={props.chooseFilter}
+          next={props.next}
+        />
+      </div>
+    </TableFrame>
+  )
+}
+
 function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const reader = useAtomValue(ReaderScope.use())
   const say = reader.words.say(regionControls)
@@ -879,6 +996,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     />
   )
 
+  const wide = Layout.is.Wide(layout)
   return (
     <section
       ref={region.attach}
@@ -887,57 +1005,54 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       className="flex h-full min-h-0 flex-col"
     >
       {narrow ? (
-        <PhoneFrame
+        <NarrowReview
           heading={heading}
           loading={loading}
           failure={failureNode}
           columns={columnsMenu}
           actions={panels.buttons}
           filters={filterGroup}
-        >
-          <PhoneQueue undo={undoButton} loading={loading} caption={caption} empty={empty} cellEditor={cellEditor} />
-          <PhoneFooter waits={waits} finished={finished} tally={tally} said={said} action={importButtonNode} />
-        </PhoneFrame>
+          undo={undoButton}
+          caption={caption}
+          empty={empty}
+          cellEditor={cellEditor}
+          waits={waits}
+          finished={finished}
+          tally={tally}
+          said={said}
+          action={importButtonNode}
+        />
       ) : (
-        <TableFrame heading={heading} loading={loading} failure={failureNode} summary={titleLine}>
-          <ReviewToolbar
-            wide={Layout.is.Wide(layout)}
-            loading={loading}
-            readOnly={readOnly}
-            search={<RegionSearch wide={Layout.is.Wide(layout)} noun={noun} search={search} onSearch={searchRows} />}
-            views={filterGroup}
-            history={undoButton}
-            tableOptions={
-              <>
-                {columnsMenu}
-                <ReviewTableOptionsFacets region={region} table={table} />
-              </>
-            }
-            density={<ReviewTableOptionsDensity />}
-            download={download}
-            panels={panels.buttons}
-            importAction={importButtonNode}
-          />
-          <TableWithWorkList items={work} active={activeKind} onPick={pickKind} mode={listMode}>
-            {tableNode}
-          </TableWithWorkList>
-          <div className="flex min-h-8 flex-none items-center gap-3 border-t px-3 py-1 text-sm">
-            <p role="status" className="min-w-0 flex-1 text-muted-foreground tabular-nums">
-              {tally}
-            </p>
-            <span role="status" className="sr-only">
-              {said}
-            </span>
-            <ReviewFiltersNextDecision
-              readOnly={readOnly}
-              loading={loading}
-              remaining={counts.needs}
-              filter={filter}
-              chooseFilter={chooseFilter}
-              next={() => step(false)}
-            />
-          </div>
-        </TableFrame>
+        <WideReview
+          heading={heading}
+          loading={loading}
+          failure={failureNode}
+          summary={titleLine}
+          wide={wide}
+          readOnly={readOnly}
+          noun={noun}
+          search={search}
+          onSearch={searchRows}
+          views={filterGroup}
+          history={undoButton}
+          columns={columnsMenu}
+          region={region}
+          table={table}
+          download={download}
+          panels={panels.buttons}
+          importAction={importButtonNode}
+          items={work}
+          active={activeKind}
+          onPick={pickKind}
+          mode={listMode}
+          tableNode={tableNode}
+          tally={tally}
+          said={said}
+          needs={counts.needs}
+          filter={filter}
+          chooseFilter={chooseFilter}
+          next={() => step(false)}
+        />
       )}
       {panels.sheets}
       {confirmStep}
