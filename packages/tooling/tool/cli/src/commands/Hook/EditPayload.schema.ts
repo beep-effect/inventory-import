@@ -18,6 +18,9 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
 /** Paths named by `*** Update File` and `*** Add File`, trimmed, empty lines dropped, each path once. */
 const patchPaths = (command: string): ReadonlyArray<string> => {
   const patchFile = /^\*\*\* (?:Update|Add) File:[ \t]*(.*)$/gm
@@ -51,9 +54,9 @@ const firstNonEmpty = (groups: ReadonlyArray<ReadonlyArray<string>>): ReadonlyAr
 /**
  * One string field of a payload, as paths. `patch` reads a Codex or Junie patch; otherwise the field is one path.
  */
-const readField = <A>(input: {
-  readonly schema: S.Schema<A>
-  readonly read: (decoded: A) => string
+const readField = <D extends S.ConstraintDecoder<unknown>>(input: {
+  readonly schema: D
+  readonly read: (decoded: D["Type"]) => string
   readonly value: unknown
   readonly patch: boolean
 }): ReadonlyArray<string> => {
@@ -149,7 +152,14 @@ const pathsOf = (value: unknown): ReadonlyArray<string> =>
   ])
 
 /** One file, as the Claude payload the rest of the hook reads. */
-const claudePayload = (file_path: string): string => JSON.stringify({ tool_input: { file_path } })
+const claudePayloadCodec = S.fromJsonString(S.Struct({ tool_input: S.Struct({ file_path: S.String }) })).pipe(
+  withStatics((codec) => ({
+    encodeOption: S.encodeOption(codec)
+  }))
+)
+
+const claudePayload = (file_path: string): string =>
+  O.getOrElse(claudePayloadCodec.encodeOption({ tool_input: { file_path } }), () => "")
 
 /**
  * The Claude payloads one hook payload stands for. One file is one payload. Several files are one payload each, in
@@ -158,7 +168,7 @@ const claudePayload = (file_path: string): string => JSON.stringify({ tool_input
  * @category converting
  */
 export const payloadsOf = (payload: string): ReadonlyArray<string> => {
-  const parsed = S.decodeUnknownOption(S.UnknownFromJsonString)(payload)
+  const parsed = UnknownValue.FromJson.decodeOption(payload)
   if (O.isNone(parsed)) return [payload]
   const paths = pathsOf(parsed.value)
   return A.isReadonlyArrayNonEmpty(paths) ? A.map(paths, claudePayload) : [payload]

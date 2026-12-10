@@ -551,5 +551,5 @@ export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
       ),
     { concurrency: 1 }
   )
-  if (A.some(refused, (one) => one)) return yield* Effect.fail(HookRefused.make({}))
+  if (A.some(refused, (one) => one)) return yield* HookRefused.make({})
 })
