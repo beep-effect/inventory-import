@@ -8,10 +8,11 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertSome } from "@effect/vitest/utils"
 import type * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 import * as Struct from "effect/Struct"
@@ -97,7 +98,7 @@ const reviewPage = Effect.fnUntraced(function* (): Effect.fn.Return<
   const reads = MutableRef.make(0)
   const review: ReviewCall = (...args: Parameters<ReviewCall>) =>
     Effect.suspend(() => {
-      MutableRef.update(reads, (n: number) => n + 1)
+      MutableRef.update(reads, Num.increment)
       return Effect.map(member.ImportReview(...args), (read) => Struct.assign(read, modelParts))
     })
   const registry = yield* registryOnTestClock({
@@ -122,18 +123,18 @@ const reviewPage = Effect.fnUntraced(function* (): Effect.fn.Return<
 })
 
 /** Mounts what the review is worked out from and waits for the model's read and the staged rows. */
-const opened = Effect.fnUntraced(function* (registry: AtomRegistry.AtomRegistry): Effect.fn.Return<void, unknown> {
+const opened = Effect.fnUntraced(function* (registry: AtomRegistry.AtomRegistry): Effect.fn.Return<void> {
   registry.mount(reviewInputOf(importId))
   registry.mount(recheckOf(importId))
-  yield* AtomRegistry.getResult(registry, importReviewOf(importId), { suspendOnWaiting: true })
-  yield* AtomRegistry.getResult(registry, importTableOf(importId), { suspendOnWaiting: true })
+  yield* AtomRegistry.getResult(registry, importReviewOf(importId), { suspendOnWaiting: true }).pipe(Effect.orDie)
+  yield* AtomRegistry.getResult(registry, importTableOf(importId), { suspendOnWaiting: true }).pipe(Effect.orDie)
   yield* settle
 })
 
 describe("what the review is worked out from", () => {
   it.effect(
     "is the model's read of the import and the staged rows, with the import's view never asked",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry } = yield* reviewPage()
       yield* opened(registry)
       const read = importReviewOf(importId).peek(registry)
@@ -155,13 +156,13 @@ describe("what the review is worked out from", () => {
         [true, true]
       )
       // The row check a cell editor runs is built from the same input.
-      assertTrue(O.isSome(registry.get(recheckOf(importId))))
+      assertSome(registry.get(recheckOf(importId)).pipe(O.map(() => true)), true)
     })
   )
 
   it.effect(
     "stays the same object when the model's read comes back with the same values",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry, reads } = yield* reviewPage()
       yield* opened(registry)
       const first = registry.get(reviewInputOf(importId))
@@ -180,7 +181,7 @@ describe("what the review is worked out from", () => {
 
   it.effect(
     "takes the suggestions a person asks for into the model's read it is worked out from",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       const { registry, reads } = yield* reviewPage()
       yield* opened(registry)
       registry.mount(suggestFixes)
