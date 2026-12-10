@@ -25,7 +25,7 @@ import type { PersonRow } from "./values/PersonRow.value.ts"
  *
  * @category getters
  */
-export const personRowOf = perKey((memberId: string) =>
+const personRowOf = perKey((memberId: string) =>
   Atom.readable((get): O.Option<PersonRow> =>
     A.findFirst(get(peopleRows), ({ person }) => person.memberId === memberId)
   )

@@ -749,7 +749,15 @@ const structural: typeof classify = dual(
                         onNone: unknown,
                         onSome: (inner) => Result.flatMap(classify(inner, valueTypes, path), absentInside(path))
                       })
-                    : unknown()
+                    : id === "effect/schema/Redacted"
+                      ? O.match(A.head(node.typeParameters), {
+                          onNone: unknown,
+                          onSome: (inner) =>
+                            Result.flatMap(classify(inner, valueTypes, path), (classified) =>
+                              PropertyType.guards.String(classified.type) ? Result.succeed(classified) : unknown()
+                            )
+                        })
+                      : unknown()
           })
         },
         Union: (node) => {

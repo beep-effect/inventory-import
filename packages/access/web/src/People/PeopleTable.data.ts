@@ -6,6 +6,7 @@
  */
 
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 
 import { TableKeep } from "@beep/table-schema/TableAddress"
 
@@ -22,17 +23,19 @@ import { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { roleWords } from "../Access.data.ts"
-import { PeopleTableName, PeopleTableRole } from "./PeopleTable.component.tsx"
+import { PeopleTableJoined, PeopleTableName, PeopleTableRole } from "./PeopleTable.component.tsx"
 
 /**
- * The floor, with the cells People's row names: the name with "(you)", and the role, a choice for an admin, read in
- * its words wherever a value is said (the quick filter, the filter menu, the search).
+ * The floor, with the cells People's row names: the name with "(you)", the role, a choice for an admin, read in
+ * its words wherever a value is said (the quick filter, the filter menu, the search), and when they joined as a
+ * medium date with the full date and time on hover.
  *
  * @category constants
  */
 export const peopleKit = Kit.withCells(floorKit, {
   PersonName: NamedCell.reading({ memberId: MemberId }, DisplayName, PeopleTableName),
-  PersonRole: NamedCell.reading({ memberId: MemberId }, Role, PeopleTableRole, (role) => roleWords[role])
+  PersonRole: NamedCell.reading({ memberId: MemberId }, Role, PeopleTableRole, (role) => roleWords[role]),
+  PersonJoined: NamedCell.reading({}, S.DateTimeUtc, PeopleTableJoined)
 })
 
 /**

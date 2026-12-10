@@ -111,8 +111,10 @@ export interface HeldTableWords {
   readonly noneMatch: string
   /** The empty row when the table holds rows and a search leaves none. */
   readonly noneMatchSearch: NoneMatchSearchWords
-  /** The button in that row that clears the search. */
+  /** The button in that row that clears the search when no filter is set. */
   readonly clearSearch: string
+  /** The button in that row that clears both the search and the filters when a filter is set. */
+  readonly showAll: string
   /** The empty row when the table holds no rows at all; the toolbar is not shown then. */
   readonly none: string
 }

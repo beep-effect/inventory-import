@@ -34,26 +34,23 @@ describe("People's table, read from the annotation on its row", () => {
     const table = peopleTable.success
     expect(A.map(table.columns, ({ property, label }) => [property.name, label])).toEqual([
       ["name", "Name"],
+      ["email", "Email"],
       ["role", "Role"],
       ["joined", "Joined"]
     ])
     expect(A.map(table.definition.columns, ({ opening }) => [opening.width, opening.pin])).toEqual([
+      [O.some(280), "Start"],
       [O.some(280), "Start"],
       [O.some(260), "None"],
       [O.some(190), "None"]
     ])
     expect(table.definition.opening.quickFacets).toEqual(["role"])
     expect(table.definition.opening.order).toEqual([])
-    // The email and Remove are drawn by the screen, the email second as today, Remove only in an admin's table.
+    // Remove is drawn by the screen, only in an admin's table; email is a column of the row itself.
     const displayed = (binding: typeof peopleBinding) =>
       Result.map(binding, ({ display }) => A.map(display, ({ id, label, pin }) => [id, label, pin]))
-    expect(displayed(peopleBinding)).toEqual(Result.succeed([["email", "Email", "Start"]]))
-    expect(displayed(adminPeopleBinding)).toEqual(
-      Result.succeed([
-        ["email", "Email", "Start"],
-        ["actions", "Remove", "End"]
-      ])
-    )
+    expect(displayed(peopleBinding)).toEqual(Result.succeed([]))
+    expect(displayed(adminPeopleBinding)).toEqual(Result.succeed([["actions", "Remove", "End"]]))
   })
 
   it("reads only: no column edits, and neither table offers editing in its cells", () => {
@@ -84,7 +81,13 @@ describe("People's table, read from the annotation on its row", () => {
     assertTrue(Result.isSuccess(peopleBinding))
     expect(
       peopleBinding.success.rowKey(
-        PeopleRow.make({ memberId: MemberId.make("mem_sam"), name: "Sam", role: "viewer", joined: O.none() })
+        PeopleRow.make({
+          memberId: MemberId.make("mem_sam"),
+          name: "Sam",
+          email: O.none(),
+          role: "viewer",
+          joined: O.none()
+        })
       )
     ).toBe("mem_sam")
   })

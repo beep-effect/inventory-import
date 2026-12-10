@@ -287,15 +287,13 @@ it.effect.each([
       return drawn(cell.element)
     }
     const displayOf = (id: string) => A.findFirst(binding.display, (display) => display.id === id)
-    const emailCell = displayOf("email")
-    assert(O.isSome(emailCell), "The email column is present")
     expect(shownOf("role", rowOf(withoutEmail))).toBe("Viewer")
-    // The name and email cells, drawn for anyone: the signed-in person's own row says so, and no email says Not set.
+    // The name and email cells, drawn for anyone: the signed-in person's own row says so, and no email is blank.
     expect(shownOf("name", rowOf(dana))).toContain("Dana Whitfield <span")
     expect(shownOf("name", rowOf(dana))).toContain("(you)")
     expect(shownOf("name", rowOf(sam))).toBe("Sam Okafor")
-    expect(drawn(emailCell.value.cell(rowOf(withoutEmail)))).toContain("Not set")
-    expect(drawn(emailCell.value.cell(rowOf(sam)))).toContain(">sam@example.test<")
+    assert(Drawn.$is("Blank")(cellOf("email", rowOf(withoutEmail))), "No email is blank")
+    expect(shownOf("email", rowOf(sam))).toContain(">sam@example.test<")
     // No joining time is a blank cell, which the table draws as Not set.
     assert(Drawn.$is("Blank")(cellOf("joined", rowOf(sam))), "No joining time is blank")
     const removeColumn = displayOf("actions")

@@ -18,6 +18,7 @@ import { Role } from "@inventory/kernel/Role"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { $I } from "../../internal/identity.ts"
+import { AccountEmail } from "../../values/AccountEmail.value.ts"
 
 // A column drawn by a cell the People screen registers under `name`.
 const drawnBy = (name: string) => ColumnDrawing.cases.Cell.make({ name: CellName.make(name) })
@@ -28,9 +29,8 @@ const drawnBy = (name: string) => ColumnDrawing.cases.Cell.make({ name: CellName
  * **Details**
  *
  * Built in the browser from a `Person`, never sent; `joined` is the person's `joinedAt`. The annotation is the table
- * People opens with: the name, the role and when they joined, in that order, the role a quick filter, the name always
- * shown. The email is not a field: an email is redacted (SF-2), and the table cannot read a redacted value, so the
- * screen draws it beside these.
+ * People opens with: the name, the email (redacted on the row, opened in the browser by the table), the role and when
+ * they joined, in that order, the role a quick filter, the name always shown.
  *
  * @category models
  */
@@ -42,6 +42,14 @@ export class PeopleRow extends S.Opaque<PeopleRow, { readonly brand: unique symb
         description: "The name people read; the signed-in person's own row says so",
         dataTableColumn: ColumnAnnotation.make({
           drawing: drawnBy("PersonName"),
+          opening: ColumnOpening.make({ width: O.some(280), pin: "Start" })
+        })
+      })
+    ),
+    email: S.Option(AccountEmail).pipe(
+      S.annotateKey({
+        description: "The email of the person's account, redacted on the row; none for a member with no account",
+        dataTableColumn: ColumnAnnotation.make({
           opening: ColumnOpening.make({ width: O.some(280), pin: "Start" })
         })
       })
@@ -58,14 +66,17 @@ export class PeopleRow extends S.Opaque<PeopleRow, { readonly brand: unique symb
     joined: S.Option(S.DateTimeUtc).pipe(
       S.annotateKey({
         description: "When they became a member; none when that is not known",
-        dataTableColumn: ColumnAnnotation.make({ opening: ColumnOpening.make({ width: O.some(190) }) })
+        dataTableColumn: ColumnAnnotation.make({
+          drawing: drawnBy("PersonJoined"),
+          opening: ColumnOpening.make({ width: O.some(190) })
+        })
       })
     )
   }).pipe(
     $I.annotate("PeopleRow", {
       description: "One member as the People table reads them",
       dataTable: {
-        columns: ["name", "role", "joined"],
+        columns: ["name", "email", "role", "joined"],
         opening: TableOpening.make({
           quickFacets: [PropertyApiName.make("role")],
           alwaysShown: [PropertyApiName.make("name")]
@@ -84,6 +95,7 @@ export declare namespace PeopleRow {
   export interface Encoded {
     readonly memberId: MemberId.Encoded
     readonly name: DisplayName.Encoded
+    readonly email: O.Option<AccountEmail>
     readonly role: Role.Encoded
     readonly joined: O.Option<DateTime.Utc>
   }

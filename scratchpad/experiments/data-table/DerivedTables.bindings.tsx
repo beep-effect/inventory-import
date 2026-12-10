@@ -89,6 +89,7 @@ export const itemsBinding = Result.map(
         noneMatch: queryWords.noItemsMatch,
         noneMatchSearch: queryWords.noItemsMatchSearch,
         clearSearch: queryWords.clearTheSearch,
+        showAll: queryWords.showAll,
         none: "No items yet."
       }
     }
@@ -162,6 +163,7 @@ export const everyTypeBinding = Result.map(
       // What it said before it had words of its own for a search: the items table's.
       noneMatchSearch: queryWords.noItemsMatchSearch,
       clearSearch: queryWords.clearTheSearch,
+      showAll: queryWords.showAll,
       none: "No rows yet."
     }
   })

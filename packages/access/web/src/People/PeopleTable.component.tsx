@@ -1,7 +1,7 @@
 /**
  * The cells of the People table that draw more than a word: the name with "(you)", the email or "Not set", the role as
  * a choice for an admin, and Remove with its question. Each `…Cell` draws from what it is given, with no hook; the
- * cell the table draws (`PeopleTableName`, `PeopleTableRole`, `PeopleTableEmail`, `PeopleTableRemove`) reads what its
+ * cell the table draws (`PeopleTableName`, `PeopleTableRole`, `PeopleTableJoined`, `PeopleTableRemove`) reads what its
  * row's member needs from `PeopleCells.atoms.ts` and draws it. The role select and Remove are controls in their cells,
  * never the table's cell editor: Tab reaches them, and the table stays a plain table.
  *
@@ -10,6 +10,7 @@
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import type * as DateTime from "effect/DateTime"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 
@@ -38,7 +39,7 @@ import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/nativ
 
 import { roleWords } from "../Access.data.ts"
 import { roleChoice } from "./People.rules.ts"
-import { personRowOf, removeCellOf, roleCellOf, youOf } from "./PeopleCells.atoms.ts"
+import { removeCellOf, roleCellOf, youOf } from "./PeopleCells.atoms.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
 const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = A.map(Role.literals, (value) => ({
@@ -106,21 +107,22 @@ export function PeopleTableEmailCell({ person }: PeopleTableEmailCellProps) {
 }
 
 /**
- * What the email column's cell takes: the row's member.
+ * What the table gives the Joined cell: the instant, and the reader's formatters.
  *
  * @category models
  */
-export type PeopleTableEmailProps = { readonly memberId: MemberId }
+export type PeopleTableJoinedProps = CellReadingProps<DateTime.Utc, {}>
 
-/** The email column's cell: the member's email, or "Not set".
+/** When a person joined: medium date, with the full date and time on hover.
  *
  * @category constructors
  */
-export function PeopleTableEmail({ memberId }: PeopleTableEmailProps) {
-  return O.match(useAtomValue(personRowOf(memberId)), {
-    onNone: (): React.ReactNode => <NotSet />,
-    onSome: (row) => <PeopleTableEmailCell {...row} />
-  })
+export function PeopleTableJoined({ value, formatters }: PeopleTableJoinedProps) {
+  return (
+    <span title={formatters.dateIn(value, formatters.reader.zone, "DayAndShortTime")}>
+      {formatters.dateIn(value, formatters.reader.zone, "Day")}
+    </span>
+  )
 }
 
 /**

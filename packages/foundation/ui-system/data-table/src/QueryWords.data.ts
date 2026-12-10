@@ -89,6 +89,7 @@ export const queryWords = {
   /** Today's Items empty row with a search: "No items match “x”[ with these filters]. Clear the search". */
   noItemsMatchSearch: { before: "No items match “", after: "”", withFilters: " with these filters", end: "." },
   clearTheSearch: "Clear the search",
+  showAll: "Show all",
   searchItems: "Search items",
   refused: "The table could not apply this:",
   /** What the address held that the table could not read: "The address held … left out: x; y." */

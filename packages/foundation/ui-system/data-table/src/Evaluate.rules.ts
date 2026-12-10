@@ -9,6 +9,7 @@ import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -48,7 +49,9 @@ const presentField: {
     return O.none()
   }
   const raw: unknown = value[field]
-  return O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw)
+  return O.map(O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw), (item) =>
+    Redacted.isRedacted(item) ? Redacted.value(item) : item
+  )
 })
 
 // A field read from a struct, or from each struct of a list (the port addresses both with the same selector).

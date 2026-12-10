@@ -330,6 +330,7 @@ const NoMatch = (props: {
   readonly search: string
   readonly filtered: boolean
   readonly onClear: () => void
+  readonly onReset: () => void
 }) =>
   Str.isEmpty(props.search) ? (
     props.words.noneMatch
@@ -340,8 +341,8 @@ const NoMatch = (props: {
       {props.words.noneMatchSearch.after}
       {props.filtered ? props.words.noneMatchSearch.withFilters : ""}
       {props.words.noneMatchSearch.end}{" "}
-      <Button variant="link" size="sm" onClick={props.onClear}>
-        {props.words.clearSearch}
+      <Button variant="link" size="sm" onClick={props.filtered ? props.onReset : props.onClear}>
+        {props.filtered ? props.words.showAll : props.words.clearSearch}
       </Button>
     </span>
   )
@@ -701,6 +702,7 @@ const DerivedTable = <Row,>(props: {
         search={query.search}
         filtered={O.isSome(query.where) || A.isReadonlyArrayNonEmpty(query.within)}
         onClear={() => setQuery(setSearch(query, ""))}
+        onReset={() => setQuery(clearAll(query))}
       />
     )
   const drawnOf = (at: { readonly slot: HeldSlot<Row>; readonly row: Row }): React.ReactNode =>

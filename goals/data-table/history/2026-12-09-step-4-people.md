@@ -12,6 +12,6 @@ description: What moved into @inventory/data-table for held lists, how People is
 - People: `PeopleRow` in `@inventory/access-contract` with its table definition annotation, `PeopleCells.atoms.ts`, `PeopleTable.atoms.ts`, `PeopleTable.data.ts`, `PeopleTable.component.tsx`, and `PeoplePage.screen.tsx` drawing `HeldTable` (`ListTable` no longer imported in People).
 - Decisions settled for step 4:
   - Redacted text is read as text by the table so email stays a searchable, sortable, filterable column ([decision](../../../explorations/data-table/decisions/2026-12-05-the-table-reads-a-redacted-text-as-text.md)).
-  - People's Joined column reads as today ([decision](../../../explorations/data-table/decisions/2026-12-05-peoples-joined-reads-as-today.md)).
-  - An empty search offers Show all ([decision](../../../explorations/data-table/decisions/2026-12-05-an-empty-search-offers-show-all.md)).
+  - People's Joined column reads as today ([decision](../../../decisions/2026-12-05-peoples-joined-reads-as-today.md)).
+  - An empty search offers Show all ([decision](../../../decisions/2026-12-05-an-empty-search-offers-show-all.md)).
 - Preview proof: to be verified on the pull request's hosted preview beside `main` at 1440x900 and 390x844 once CI builds it.

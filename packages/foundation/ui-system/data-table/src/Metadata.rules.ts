@@ -11,6 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
@@ -224,7 +225,10 @@ const keyAnnotations = (signature: SchemaAST.PropertySignature) => {
   return { displayName: text("title"), description: text("description") }
 }
 
-const present = (raw: unknown): O.Option<unknown> => (O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw))
+const present = (raw: unknown): O.Option<unknown> =>
+  O.map(O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw), (value) =>
+    Redacted.isRedacted(value) ? Redacted.value(value) : value
+  )
 
 /**
  * How the table reads each value a property holds: through the reading of the value type its definition names, found

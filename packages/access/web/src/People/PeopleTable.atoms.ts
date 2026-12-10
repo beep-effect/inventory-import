@@ -17,7 +17,7 @@ import { heldTableOf } from "@inventory/data-table/HeldTable.atoms"
 import type { DisplayColumn, HeldTableWords } from "@inventory/data-table/HeldTable.rules"
 
 import { people, peopleRows } from "./People.atoms.ts"
-import { PeopleTableEmail, PeopleTableRemove } from "./PeopleTable.component.tsx"
+import { PeopleTableRemove } from "./PeopleTable.component.tsx"
 import { peopleTable } from "./PeopleTable.data.ts"
 
 /**
@@ -27,23 +27,18 @@ import { peopleTable } from "./PeopleTable.data.ts"
  */
 export const peopleTableRows = Atom.readable((get): ReadonlyArray<PeopleRow> =>
   A.map(get(peopleRows), ({ person }) =>
-    PeopleRow.make({ memberId: person.memberId, name: person.name, role: person.role, joined: person.joinedAt })
+    PeopleRow.make({
+      memberId: person.memberId,
+      name: person.name,
+      email: person.email,
+      role: person.role,
+      joined: person.joinedAt
+    })
   )
 )
 
 // The list is being asked again: the search box shows it is working.
 const working = Atom.map(people, (list) => list.waiting)
-
-// The email, drawn by the screen: an email is redacted, and the table reads no redacted value. Held at the start
-// beside the name, so it stays the second column.
-const emailColumn: DisplayColumn<PeopleRow> = {
-  id: "email",
-  label: "Email",
-  width: 280,
-  pin: "Start",
-  cell: (row) => React.createElement(PeopleTableEmail, { memberId: row.memberId }),
-  blank: () => false
-}
 
 // Remove, which asks first: only an admin's table has it, held at the end.
 const removeColumn: DisplayColumn<PeopleRow> = {
@@ -61,6 +56,7 @@ const peopleWords: HeldTableWords = {
   noneMatch: "Nothing matches these filters.",
   noneMatchSearch: { before: "Nothing matches “", after: "”", withFilters: " with these filters", end: "." },
   clearSearch: "Clear the search",
+  showAll: "Show all",
   none: "Nobody is here yet."
 }
 
@@ -89,11 +85,11 @@ const bindingWith = (display: ReadonlyArray<DisplayColumn<PeopleRow>>) =>
  *
  * @category constants
  */
-export const peopleBinding = bindingWith([emailColumn])
+export const peopleBinding = bindingWith([])
 
 /**
  * The People table as an admin sees it: Remove at the end of each row.
  *
  * @category constants
  */
-export const adminPeopleBinding = bindingWith([emailColumn, removeColumn])
+export const adminPeopleBinding = bindingWith([removeColumn])
