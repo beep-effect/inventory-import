@@ -84,6 +84,17 @@ export const socialSignIn = {
 }
 
 /**
+ * Start single sign-on for a work email. The server finds the organization's provider by the email's domain and
+ * answers with its address, which the client's redirect follows. `ssoClient` adds only types, so the path is asked
+ * directly.
+ *
+ * @category constants
+ */
+export const ssoSignIn = {
+  start: native.$fetch
+}
+
+/**
  * A client with Google One Tap for a configured client id. Its `oneTap` shows the prompt; a dismissed prompt resolves
  * and leaves the page where it is.
  *

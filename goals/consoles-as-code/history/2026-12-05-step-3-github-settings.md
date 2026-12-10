@@ -169,3 +169,17 @@ staging account still waits on Benjamin. Nothing was applied.
 The two account boundaries are new since 2026-12-06. They are the checks that staging's account is neither preview's
 nor production's. An apply still needs the real staging account. With stand-ins it would write false staging
 secrets into the live `staging` environment.
+
+## 2026-12-09: apply held until staging verification; unmanaged items left outside
+
+With the real `Inventory Import Staging` (`86180979…`) dry-run plan recorded in
+[step 4 history](2026-12-05-step-4-preview-access.md) (`10 create, 13 update, 5 adopt, 0 replace, 0 delete`), Benjamin
+settled the two remaining Step 3 scope and timing questions by dialog:
+
+- **Apply timing:** keep `GitHub.stack.ts` held until Steps 5–7 of the isolated staging cutover pass verification
+  ([decision](../../../explorations/agent-autonomy/decisions/2026-12-09-github-stack-stays-held-until-staging-cutover-verified.md)).
+- **Unmanaged live settings:** record both the `auth-integration` environment and the `staging` variable
+  `DOCS_PUBLIC_HOSTNAME` as intentionally outside `GitHub.stack.ts` for now
+  ([decision](../../../explorations/agent-autonomy/decisions/2026-12-09-auth-integration-and-docs-public-hostname-stay-outside-github-stack.md)).
+
+Only the held apply (after staging verification) and the workstation-to-CI Turbo cache replay remain for Step 3.
