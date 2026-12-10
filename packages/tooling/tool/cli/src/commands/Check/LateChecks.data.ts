@@ -92,7 +92,9 @@ export const lateCheckNames = [
   "Enforce complexity limits on introduced test functions",
   "Security candidates",
   "Similar functions",
-  "Every candidate has a verdict"
+  "Similar functions across the repository",
+  "Every candidate has a verdict",
+  "Every candidate across the repository has a verdict"
 ] as const
 
 /**
