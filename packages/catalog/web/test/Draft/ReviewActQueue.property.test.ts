@@ -652,7 +652,7 @@ const everyActIsSomewhere = (played: Played): void => {
   expect(A.filter(places, (place) => place.queued + place.accepted + place.dropped !== 1)).toEqual([])
   const refusedOrigins = A.flatMap(
     A.filter(queued, (entry) => ReviewActEntry.isRefused(entry)),
-    (entry) => played.origins.pipe(HashMap.get(entry.act.commandId), O.toArray)
+    (entry: ReviewActEntry) => played.origins.pipe(HashMap.get(entry.act.commandId), O.toArray)
   )
   const unsaid = A.filter(
     A.appendAll(refusedOrigins, A.fromIterable(played.dropped)),
