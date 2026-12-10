@@ -65,7 +65,7 @@ const won = (outcome: Result.Result<RoleRecord, RoleFinding>): RoleRecord => Res
 
 /** A write that must be refused, its finding. */
 const refusal = (outcome: Result.Result<RoleRecord, RoleFinding>): RoleFinding =>
-  Result.getOrThrow(Result.flip(outcome))
+  outcome.pipe(Result.flip, Result.getOrThrow)
 
 describe("orchestrator role", () => {
   it("a first claim takes generation 1 and its lease lapses after two sweeps", () => {

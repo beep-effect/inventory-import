@@ -20,7 +20,7 @@ import * as Struct from "effect/Struct"
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { Harness } from "../Pr/Provenance.schema.ts"
-import { defaultSweepMinutes, RoleFinding, RoleHolder, RoleRecord } from "./Role.schema.ts"
+import { RoleFinding, RoleHolder, RoleRecord, defaultSweepMinutes } from "./Role.schema.ts"
 
 /**
  * When a record's lease lapses: twice the sweep's interval after its last renewal.
