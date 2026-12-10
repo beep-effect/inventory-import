@@ -76,6 +76,18 @@ export interface UnsupportedLockfileVersion {
   readonly message: string
 }
 
+class UnsupportedLockfileVersionRecord extends S.Opaque<
+  UnsupportedLockfileVersionRecord,
+  { readonly brand: unique symbol }
+>()(
+  S.TaggedStruct("UnsupportedLockfileVersion", {
+    format: GatedFormat,
+    lockfileVersion: S.Union([S.String, S.Number]),
+    minimumSupported: S.Finite,
+    message: S.String
+  })
+) {}
+
 /**
  * Construct an {@link UnsupportedLockfileVersion} cause record through its tagged schema.
  *
@@ -100,7 +112,7 @@ export const unsupportedLockfileVersion = (input: {
   readonly lockfileVersion: string | number
   readonly minimumSupported: number
   readonly message: string
-}): UnsupportedLockfileVersion => UnsupportedLockfileVersionSchema.make(input, { disableChecks: true })
+}): UnsupportedLockfileVersion => UnsupportedLockfileVersionRecord.make(input)
 
 /**
  * Whether a `LockfileParseError.cause` is an {@link UnsupportedLockfileVersion}.
