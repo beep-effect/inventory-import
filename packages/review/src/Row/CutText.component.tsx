@@ -51,20 +51,34 @@ function CutBody(props: CutTextProps) {
   const [{ cut, open }, setHeld] = useAtom(scope.held)
   const setOpen = (next: boolean | ((before: boolean) => boolean)) =>
     setHeld((before) => ({ ...before, open: P.isFunction(next) ? next(before.open) : next }))
+  const shown = O.match(O.fromNullishOr(props.children), { onNone: () => props.text, onSome: identity })
+  // ui-sdk names a trigger from its text only when its role is one a button or a link has. A span's words
+  // do not count, so every cell logged "the trigger has no accessible name". Text that fits is not a trigger.
+  // Cut text is a button: the name is the words on screen, including a screen-reader prefix in the children.
+  const face = (
+    <span
+      ref={scope.measured}
+      className={cn("block truncate", cut && "cursor-default", props.className)}
+      {...(cut
+        ? {
+            role: "button" as const,
+            tabIndex: 0,
+            onClick: () => setOpen((before) => !before),
+            onKeyDown: (event: React.KeyboardEvent<HTMLSpanElement>) => {
+              if (event.key !== "Enter" && event.key !== " ") return
+              event.preventDefault()
+              setOpen((before) => !before)
+            }
+          }
+        : {})}
+    >
+      {shown}
+    </span>
+  )
+  if (!cut) return face
   return (
-    <HoverCard delay={350} closeDelay={100} open={open && cut} onOpenChange={setOpen}>
-      <HoverCardTrigger
-        variant="text"
-        render={
-          <span
-            ref={scope.measured}
-            className={cn("block", cut && "cursor-default", props.className)}
-            {...(cut ? { tabIndex: 0, onClick: () => setOpen((before) => !before) } : {})}
-          />
-        }
-      >
-        {O.match(O.fromNullishOr(props.children), { onNone: () => props.text, onSome: identity })}
-      </HoverCardTrigger>
+    <HoverCard delay={350} closeDelay={100} open={open} onOpenChange={setOpen}>
+      <HoverCardTrigger variant="text" render={face} />
       <HoverCardContent align="start" className="w-auto max-w-sm">
         <div className="text-sm break-words whitespace-normal">
           {O.match(O.fromNullishOr(props.card), { onNone: () => props.text, onSome: identity })}
