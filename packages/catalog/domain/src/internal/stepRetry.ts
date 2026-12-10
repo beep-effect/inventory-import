@@ -17,6 +17,7 @@ import * as Domain from "@alchemy.run/domain"
 
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
+import { $I } from "./identity.ts"
 import { stepDefect } from "./stepDefect.ts"
 
 /**
@@ -28,9 +29,11 @@ import { stepDefect } from "./stepDefect.ts"
  *
  * @category models
  */
-export const NotReady = S.Union([StorageUnavailable, Domain.ConsistencyTimeout]).annotate({
-  description: "The store was not reached, or a view had not caught up in time: the step is tried again"
-})
+export const NotReady = S.Union([StorageUnavailable, Domain.ConsistencyTimeout]).pipe(
+  $I.annotate("NotReady", {
+    description: "The store was not reached, or a view had not caught up in time: the step is tried again"
+  })
+)
 
 export type NotReady = typeof NotReady.Type
 

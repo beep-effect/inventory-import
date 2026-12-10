@@ -13,6 +13,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as Scope from "effect/Scope"
@@ -44,7 +45,6 @@ import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/Stag
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
-import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -532,7 +532,7 @@ it.effect(
     // The retry's 10 s wait is a sleep inside an activity, which `drain` waits out: it drains on its own fiber while
     // this one moves the clock, each step giving the drain a moment of real time.
     const moment = TestClock.withLive(Effect.sleep("5 millis"))
-    yield* Effect.forkScoped(Effect.forever(memory.control.drain.pipe(Effect.andThen(moment))))
+    yield* memory.control.drain.pipe(Effect.andThen(moment), Effect.forever, Effect.forkScoped)
     // Twenty steps of five seconds: the first piece's wait gives up at its minute, and `stepSchedule` tries the piece
     // again 10 s later. Before the retry schedule, that give-up failed the run and the import was never marked written.
     yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 20 })
@@ -544,7 +544,7 @@ it.effect(
     yield* many.items.send(nudge).pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
     const written = yield* many.imports.get(Import.ref(manyImport)).pipe(
       Effect.tap(() => TestClock.adjust("100 millis").pipe(Effect.andThen(moment))),
-      Effect.repeat({ until: (state) => !ImportState.guards.Unstaged(state) && state.writtenAt === 1, times: 300 })
+      Effect.repeat({ until: (state) => P.hasProperty(state, "writtenAt") && state.writtenAt === 1, times: 300 })
     )
     expect(written).toMatchObject({ writtenAt: 1, created: 70 })
     const status = yield* many.status
