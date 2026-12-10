@@ -209,12 +209,12 @@ it.effect(
     const restore = { runId, model: "Catalog", logicalName, operation: "restore", schemaSha256, capsuleSha256 } as const
 
     // The source deployment refuses a restore: its role is not the destination.
-    const restoreAtSource = yield* start(
-      (name) => sourceWorker.introspectWorkflowInstance("RESTORE", name),
-      sourceEnv.RESTORE,
-      "restore-at-source",
-      restore
-    ).pipe(Effect.flatMap(refusal))
+    const restoreAtSource = yield* start({
+      introspect: (name) => sourceWorker.introspectWorkflowInstance("RESTORE", name),
+      workflow: sourceEnv.RESTORE,
+      id: "restore-at-source",
+      params: restore
+    }).pipe(Effect.flatMap(refusal))
     expect(restoreAtSource).toContain(restoreRefusal)
 
     // An expired run identifies nothing, and its capture stops inside the step before reading or storing anything.
@@ -289,12 +289,12 @@ it.effect(
     expect(carried.capsuleSha256).toBe(capsuleSha256)
 
     // The destination deployment refuses a capture: its role is not the source.
-    const captureAtTarget = yield* start(
-      (name) => targetWorker.introspectWorkflowInstance("CAPTURE", name),
-      targetEnv.CAPTURE,
-      "capture-at-target",
-      { ...capture, sourceObjectId: targetEnv.Catalog.idFromName(logicalName).toString() }
-    ).pipe(Effect.flatMap(refusal))
+    const captureAtTarget = yield* start({
+      introspect: (name) => targetWorker.introspectWorkflowInstance("CAPTURE", name),
+      workflow: targetEnv.CAPTURE,
+      id: "capture-at-target",
+      params: { ...capture, sourceObjectId: targetEnv.Catalog.idFromName(logicalName).toString() }
+    }).pipe(Effect.flatMap(refusal))
     expect(captureAtTarget).toContain(sourceRefusal)
 
     // A restore that is malformed, of another run, or under a schema digest not approved for its model is refused.
