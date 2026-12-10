@@ -20369,6 +20369,33 @@
       "rationale": "FacetedContent wraps a Popover+Command searchable list; SelectContent wraps ui-sdk's SelectContentPart popup."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:b4fa601f5f06ad36f2cad463b69606d0b82be3bdb26b1e80fa3dbfcb971c28f3",
+      "review_key": "similar-code:review:v1:03b71610c502edf8f9271f4c5ebde21d069cb5f8a8e55d678f0dd4f9c1a49d04",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFacetedFilter in @inventory/data-table takes the selected values and onChange for the schema-driven table. DataTableFacetedFilterContent in the kit reads and writes a TanStack column filter, and names its trigger with the column's filter phrase. Same chip shape, two state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9fb20c602f9186308a6745215bd826543de795bcc28bb18d6b7f98034af72567",
+      "review_key": "similar-code:review:v1:78efda014d755cd622f58ddaf817ea5e0ebd223f6b518e82104efceee5fd0291",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SelectFilterValue in the kit's filter menu writes one filter row's option value through onFilterUpdate. DataTableFacetedFilterContent is the toolbar chip that writes the whole column filter and shows counts and Clear. Different controls."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2c02a93a1b8e3c647450dab35c4966b4e2ff06d3b45cfb5bb3c2f97e07968bcc",
+      "review_key": "similar-code:review:v1:d61001b2047e39c909f5bc5a70272d963bff8ea5e09b0e23f118622dd7877d9f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFacetedFilterContent writes a TanStack column filter from the toolbar. SelectFilterValue in @inventory/data-table writes one filter-menu row draft from that package's column options. Different packages, places and writes."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ca23a8dd5cf626b4dce4d929750b3e779bacfe00e6e355345506b276435c7f72",
       "review_key": "similar-code:review:v1:e21f7cc304a9355098706bd43386b0755fa98dcf6989ebda9e89a25c2bba728b",
       "candidate_worthy": true,
