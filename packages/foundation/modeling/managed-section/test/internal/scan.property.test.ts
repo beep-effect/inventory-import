@@ -1,0 +1,74 @@
+import { assert, describe, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { CommentStyle } from "@beep/managed-section/CommentStyle"
+import { Section } from "@beep/managed-section/Section"
+import { SectionDialect } from "@beep/managed-section/SectionDialect"
+
+import { ScanFailure, ScanFailureReason, ScanResult, detectEol, normalizeEol, scan } from "../src/internal/scan.ts"
+import { fcRuns, roundTrips } from "../support/fcRuns.ts"
+
+const runs = { arbitrary: fcRuns(100) }
+
+describe("exported schema round trips", () => {
+  roundTrips("ScanFailureReason", ScanFailureReason)
+  roundTrips("ScanFailure", ScanFailure)
+  roundTrips("ScanResult", ScanResult)
+})
+
+const content = S.Literals(["a", " ", "\n", "\r\n", "😀", "\t"]).pipe(
+  S.Array,
+  Arbitrary.schema,
+  Arbitrary.map(A.join(""))
+)
+
+it.effect.prop(
+  "normalization is idempotent and line-ending detection survives canonical conversion",
+  [Arbitrary.schema(S.String)],
+  ([text]) =>
+    Effect.sync(() => {
+      const normalized = normalizeEol(text)
+      assert.strictEqual(normalizeEol(normalized), normalized)
+      assert.strictEqual(detectEol(text), Str.includes("\r\n")(text) ? "\r\n" : "\n")
+      assert.strictEqual(detectEol(detectEol(text)), detectEol(text))
+      assert.strictEqual(normalizeEol(Str.replace(/\n/g, "\r\n")(normalized)), normalized)
+    }),
+  runs
+)
+
+it.effect.prop(
+  "scan/render fidelity retains content, attributes and identity with either EOL",
+  [content, Arbitrary.schema(S.Literals(["\n", "\r\n"]))],
+  ([body, eol]) =>
+    Effect.gen(function* () {
+      const dialect = SectionDialect.default
+      const section = Section.make({
+        key: "tool",
+        commentStyle: CommentStyle.hash,
+        content: normalizeEol(body),
+        attributes: { origin: "ci", mode: "strict" }
+      })
+      const rendered = yield* Effect.fromResult(dialect.render(section, eol))
+      const parsed = scan(rendered, dialect)
+      assert.strictEqual(parsed.ok, true)
+      if (parsed.ok) {
+        assert.strictEqual(parsed.sections.length, 1)
+        for (const placed of parsed.sections) {
+          assertTrue(Eq.equals(placed.section, section))
+          assert.strictEqual(Str.slice(placed.start, placed.end)(rendered), rendered)
+          const formatted = yield* Effect.fromResult(dialect.render(placed.section, eol))
+          assert.strictEqual(formatted, rendered)
+          const reparsed = scan(formatted, dialect)
+          assert.strictEqual(reparsed.ok, true)
+          if (reparsed.ok) assertTrue(Eq.equals(reparsed.sections[0]?.section, placed.section))
+        }
+      }
+    }),
+  runs
+)

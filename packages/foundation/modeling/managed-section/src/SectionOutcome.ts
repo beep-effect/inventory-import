@@ -1,0 +1,192 @@
+/**
+ * Tagged outcomes of syncing and checking a managed section.
+ *
+ * @packageDocumentation
+ */
+
+import * as Data from "effect/Data"
+import * as S from "effect/Schema"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
+
+import { Section, SectionId } from "./Section.schema.ts"
+import { $I } from "./internal/identity.ts"
+
+class SyncCreated extends S.Opaque<SyncCreated>()(
+  S.TaggedStruct("Created", {
+    section: S.suspend(() => Section).pipe(S.annotateKey({ description: "The section added to the document." }))
+  }).pipe($I.annotate("SyncCreated", { description: "The section added to the document." }))
+) {}
+
+class SyncUpdated extends S.Opaque<SyncUpdated>()(
+  S.TaggedStruct("Updated", {
+    before: S.suspend(() => Section).pipe(S.annotateKey({ description: "The previous section." })),
+    after: S.suspend(() => Section).pipe(S.annotateKey({ description: "The declared replacement." }))
+  }).pipe($I.annotate("SyncUpdated", { description: "The section updated in the document." }))
+) {}
+
+class SyncUnchanged extends S.Opaque<SyncUnchanged>()(
+  S.TaggedStruct("Unchanged", {
+    section: S.suspend(() => Section).pipe(
+      S.annotateKey({ description: "The section already matching the declaration." })
+    )
+  }).pipe($I.annotate("SyncUnchanged", { description: "The section already matching the declaration." }))
+) {}
+
+const syncConstructors = Data.taggedEnum<SyncCreated | SyncUpdated | SyncUnchanged>()
+
+/**
+ * What a sync did to one declared section.
+ *
+ * **Details**
+ *
+ * `Updated` carries both sides rather than a diff. Callers can compare
+ * `before.content` and `after.content` with their preferred diff library.
+ *
+ * **Example** (Guarding an updated outcome)
+ *
+ * ```ts
+ * import { SyncOutcome } from "@beep/managed-section/SectionOutcome"
+ *
+ * const isUpdated = SyncOutcome.$is("Updated")
+ * console.log(isUpdated(undefined))
+ * ```
+ *
+ * @category models
+ */
+export const SyncOutcome = S.Union([SyncCreated, SyncUpdated, SyncUnchanged]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annotate("SyncOutcome", { description: "What a sync did to one declared section." }),
+  withStatics(() => ({
+    Created: syncConstructors.Created,
+    Updated: syncConstructors.Updated,
+    Unchanged: syncConstructors.Unchanged,
+    $is: syncConstructors.$is,
+    $match: syncConstructors.$match
+  }))
+)
+
+export type SyncOutcome = typeof SyncOutcome.Type
+
+export declare namespace SyncOutcome {
+  /**
+   * `SyncOutcome` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Created"; readonly section: Section.Encoded }
+    | { readonly _tag: "Updated"; readonly before: Section.Encoded; readonly after: Section.Encoded }
+    | { readonly _tag: "Unchanged"; readonly section: Section.Encoded }
+}
+
+class CheckAbsent extends S.Opaque<CheckAbsent>()(
+  S.TaggedStruct("Absent", {
+    id: S.suspend(() => SectionId).pipe(S.annotateKey({ description: "The absent section identity." }))
+  }).pipe($I.annotate("CheckAbsent", { description: "The section is absent from the document." }))
+) {}
+
+class CheckUpToDate extends S.Opaque<CheckUpToDate>()(
+  S.TaggedStruct("UpToDate", {
+    section: S.suspend(() => Section).pipe(
+      S.annotateKey({ description: "The section already matching the declaration." })
+    )
+  }).pipe($I.annotate("CheckUpToDate", { description: "The section already matches the declaration." }))
+) {}
+
+class CheckDrifted extends S.Opaque<CheckDrifted>()(
+  S.TaggedStruct("Drifted", {
+    onDisk: S.suspend(() => Section).pipe(S.annotateKey({ description: "The current section in the document." })),
+    expected: S.suspend(() => Section).pipe(S.annotateKey({ description: "The expected declaration." }))
+  }).pipe($I.annotate("CheckDrifted", { description: "The section on disk differs from the declaration." }))
+) {}
+
+const checkConstructors = Data.taggedEnum<CheckAbsent | CheckUpToDate | CheckDrifted>()
+
+/**
+ * What a check found without changing the document.
+ *
+ * **Details**
+ *
+ * Three flat variants (`Absent`, `UpToDate`, `Drifted`) let callers branch
+ * once on the tag rather than through nested checks.
+ *
+ * **Example** (Guarding a drifted outcome)
+ *
+ * ```ts
+ * import { CheckOutcome } from "@beep/managed-section/SectionOutcome"
+ *
+ * const isDrifted = CheckOutcome.$is("Drifted")
+ * console.log(isDrifted(undefined))
+ * ```
+ *
+ * @category models
+ */
+export const CheckOutcome = S.Union([CheckAbsent, CheckUpToDate, CheckDrifted]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annotate("CheckOutcome", { description: "What a check found without changing the document." }),
+  withStatics(() => ({
+    Absent: checkConstructors.Absent,
+    UpToDate: checkConstructors.UpToDate,
+    Drifted: checkConstructors.Drifted,
+    $is: checkConstructors.$is,
+    $match: checkConstructors.$match
+  }))
+)
+
+export type CheckOutcome = typeof CheckOutcome.Type
+
+export declare namespace CheckOutcome {
+  /**
+   * `CheckOutcome` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | { readonly _tag: "Absent"; readonly id: SectionId.Encoded }
+    | { readonly _tag: "UpToDate"; readonly section: Section.Encoded }
+    | { readonly _tag: "Drifted"; readonly onDisk: Section.Encoded; readonly expected: Section.Encoded }
+}
+
+/**
+ * The resulting text, per-section outcomes and byte-change indicator.
+ *
+ * **Example** (Construct an unchanged reconciliation result)
+ *
+ * ```ts
+ * import { SectionReconciliation } from "@beep/managed-section/SectionOutcome"
+ *
+ * const result = SectionReconciliation.make({ text: "hello", outcomes: [], changed: false })
+ * console.log(result.changed) // false
+ * ```
+ *
+ * @category models
+ */
+export class SectionReconciliation extends S.Opaque<SectionReconciliation, { readonly brand: unique symbol }>()(
+  S.Struct({
+    text: S.String.pipe(S.annotateKey({ description: "The document as it should now read." })),
+    outcomes: S.Array(S.suspend(() => SyncOutcome)).pipe(
+      S.annotateKey({
+        description: "One outcome per declared section, in declaration order."
+      })
+    ),
+    changed: S.Boolean.pipe(S.annotateKey({ description: "Whether output text differs from the source." }))
+  }).pipe(
+    $I.annotate("SectionReconciliation", {
+      description: "The resulting text, per-section outcomes and byte-change indicator."
+    })
+  )
+) {}
+
+export declare namespace SectionReconciliation {
+  /**
+   * `SectionReconciliation` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly text: string
+    readonly outcomes: ReadonlyArray<SyncOutcome.Encoded>
+    readonly changed: boolean
+  }
+}
