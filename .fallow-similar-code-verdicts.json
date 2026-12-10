@@ -17901,6 +17901,150 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "grewFindingFields describes a file, its growth flag and an explanation. placeAtCase describes a single source location. These schemas encode different law findings."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:353717f84053b45767320c12179908a16810aaa7c4a7ae5995d25bd13609caa9",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "AndNode.toString and OrNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dd38c1046a90c54d947319d48cffac05f15108be3f565a86aecd31a531256b43",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "AndNode.toString and LicenseNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bf96ada0bde2f274899405508b13dc069ba0fc9f63652e87e45646220c78534b",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "AndNode.toString and LicenseRefNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d1ca49e3dab3f3422f06b7f797fd819cfe4ca97b2e9a831f90395b4a4e39f797",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "AndNode.toString and WithExceptionNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:85d68721cd7b79dec8e6a13f30a69e81aaba331340ac221329cfeec0e6a46f42",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "OrNode.toString and LicenseNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:99ea3395f8f24b35f6e2a8056a68676876135299a4865a2491aae5da02da8492",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "OrNode.toString and LicenseRefNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f3027da5605342122ad9a0433038a73d65b9c135ef4af352372424343f0a8d5e",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "OrNode.toString and WithExceptionNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1ef4ee91d2773f7fdb88e1cc4fcf7df01fca67e3d1e2e979df541aae28465b49",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "LicenseNode.toString and LicenseRefNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:57abe6f334e2097ece6f5a64040525c0bd780083311a06aa94867fd7331782a6",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "LicenseNode.toString and WithExceptionNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed31252515fe11a5f3cfd1979026d7033918c8112c99c37ad6650bae11743ce8",
+      "review_key": "similar-code:review:v1:238a747fb831db4e4b4fadc1f75231fd7cb7c60cba57cc3412451bbaf348e201",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "LicenseRefNode.toString and WithExceptionNode.toString are prototype overrides on distinct Effect schema classes. Both delegate to the same canonical serializer. A shared base would displace a generated schema superclass; instance fields would change the shape of constructed nodes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:42d0a41071e65a3031ab16fc64aa4cc86aab342d3ee43a1fd51a1d144fd89888",
+      "review_key": "similar-code:review:v1:d26ad4866e97e09d3668debf82a4635b0d0f04930d50c4327521c56b4b706e79",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "License and LicenseException expose their id through a prototype override on two distinct schema classes. Sharing the single field read through another function would retain both overrides and add a call."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f1e0f5d5032881f95149b8583b4dc4e473ceb8e0d9163b8b6dd24c4e87bee85a",
+      "review_key": "similar-code:review:v1:af5671f0ea2fad0792f351e7ca15f5b7e562fa56adb0b6e6d0373641c257bfd5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The license and exception predicates query separate SPDX catalogs; a license identifier can be unknown to the exception catalog."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7c1e98098c66acfaf6b44bd96142c2203c9810b973543c57feb0fd9e512c0a30",
+      "review_key": "similar-code:review:v1:0df7927f98f82b50045e4e448a3d669c1e01d03244d625cb23fa6fb5db8d9317",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Each predicate queries the deprecated entries of its own SPDX catalog. License and exception deprecation are independent."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:57e78a87e87ba7ab0839beaeeda84e877c8dfc82977099592f0cce22fdbc4a6d",
+      "review_key": "similar-code:review:v1:94056150449eaf1c8fb507a947a0c39d3ad3f060b741b5627a8e3608bcf3f8a3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "License.parseResult accepts LicenseRef identifiers; LicenseException.parseResult requires an exception catalog entry. They construct different schema classes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0ef24b02bea122565a950e0b07ff2064d9cafb6947524eab241e22e9f55468a0",
+      "review_key": "similar-code:review:v1:626d4eb61b3770ebd787c9ce069c184fa2e30d8ab9f29c6bc832c231d3e8ef58",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The SPDX helper registers a test for a source expression. The JSONL helper returns an Effect for its caller to run."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:07c6c3f44a0a2819e2a51d8f024da0e042e20504e430dcf2c3ea67b22474e184",
+      "review_key": "similar-code:review:v1:bd99c84ec2eaa7d0d340abd75f686033a54bfd27e39a7343400847be72418a5c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "scanToken handles punctuation and rejects invalid starts before delegating identifier scanning. scanMaximalIdStringAfterIdChar requires an accepted first character and consumes the remaining identifier."
     }
   ]
 }

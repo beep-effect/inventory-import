@@ -1,3 +1,9 @@
+/**
+ * SPDX short names and approval flags indexed by license identifier.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import { constant } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -61,8 +67,10 @@ export type LicenseMetaEntry = readonly [id: string, name: string, flags: number
  *
  * ```ts
  * import { LICENSE_META_ROWS } from "./licenseMeta.ts";
+ * import * as A from "effect/Array"
+ * import * as Str from "effect/String"
  *
- * LICENSE_META_ROWS[0]?.split("\t").join(" | ") // => "0BSD | BSD Zero Clause License | 1"
+ * A.join(Str.split(LICENSE_META_ROWS[0] ?? "", "\t"), " | ") // => "0BSD | BSD Zero Clause License | 1"
  * ```
  *
  * @category constants
@@ -802,7 +810,7 @@ export const LICENSE_META_ROWS: readonly string[] = [
  * import * as HashMap from "effect/HashMap";
  * import * as O from "effect/Option";
  *
- * const title = O.map(HashMap.get(LICENSE_META, "MIT"), (entry) => entry[1]);
+ * const title = LICENSE_META.pipe(HashMap.get("MIT"), O.map((entry) => entry[1]));
  * O.getOrElse(title, () => "missing") // => "MIT License"
  * ```
  * @category constants

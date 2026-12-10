@@ -15,19 +15,17 @@ import { InvalidSpdxExpressionError, License } from "@beep/spdx/License"
 import type { SpdxExpression as SpdxExpressionAst } from "@beep/spdx/SpdxExpression"
 import {
   AndNode,
-  isValidExpression,
   LicenseNode,
   LicenseRefNode,
   OrNode,
   SpdxExpression,
-  WithExceptionNode
+  WithExceptionNode,
+  isValidExpression
 } from "@beep/spdx/SpdxExpression"
 
+import { typedFailurePreservingTraceAnnotations } from "./support/typedFailure.ts"
+
 const UnknownJson = S.fromJsonString(S.Unknown)
-const typedFailurePreservingTraceAnnotations = (
-  error: InvalidSpdxExpressionError,
-  cause: Cause.Cause<InvalidSpdxExpressionError>
-): Cause.Cause<InvalidSpdxExpressionError> => Cause.annotate(Cause.fail(error), Cause.annotations(cause))
 
 const KNOWN_LICENSES = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "GPL-2.0-or-later", "MPL-2.0"] as const
 const KNOWN_EXCEPTIONS = ["Classpath-exception-2.0", "Bison-exception-2.2", "GCC-exception-2.0"] as const

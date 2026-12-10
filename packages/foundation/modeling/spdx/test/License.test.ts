@@ -1,6 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertExitFailure, assertFailure, assertSome, assertSuccess } from "@effect/vitest/utils"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import * as HashMap from "effect/HashMap"
@@ -8,10 +7,8 @@ import * as Result from "effect/Result"
 
 import { InvalidSpdxExpressionError, License } from "@beep/spdx/License"
 
-const typedFailurePreservingTraceAnnotations = (
-  error: InvalidSpdxExpressionError,
-  cause: Cause.Cause<InvalidSpdxExpressionError>
-): Cause.Cause<InvalidSpdxExpressionError> => Cause.annotate(Cause.fail(error), Cause.annotations(cause))
+import { typedFailurePreservingTraceAnnotations } from "./support/typedFailure.ts"
+
 
 describe("License", () => {
   it.effect("makes a known license id", () =>

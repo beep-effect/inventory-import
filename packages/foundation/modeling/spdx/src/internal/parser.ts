@@ -1,3 +1,9 @@
+/**
+ * Parses SPDX expressions with bounded recursive descent.
+ *
+ * @packageDocumentation
+ */
+
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -7,13 +13,13 @@ import { LicenseException } from "../LicenseException.schema.ts"
 import { $I } from "./identity.ts"
 
 const RawLicense = S.Struct({
-  kind: S.tag("license").pipe(S.annotateKey({ description: "Cataloged license variant." })),
+  kind: S.tag("License").pipe(S.annotateKey({ description: "Cataloged license variant." })),
   id: S.String.pipe(S.annotateKey({ description: "The SPDX short identifier." })),
   plus: S.Boolean.pipe(S.annotateKey({ description: "Whether the trailing or-later marker is present." }))
 }).pipe($I.annotate("RawLicense", { description: "A plain-object cataloged license leaf emitted by the parser." }))
 
 const RawLicenseRef = S.Struct({
-  kind: S.tag("licenseRef").pipe(S.annotateKey({ description: "License reference variant." })),
+  kind: S.tag("LicenseRef").pipe(S.annotateKey({ description: "License reference variant." })),
   documentRef: S.UndefinedOr(S.String).pipe(
     S.annotateKey({
       description: "The document idstring, or undefined for a local reference; the key is required."
@@ -31,13 +37,13 @@ const RawSimpleLicense = S.Union([RawLicense, RawLicenseRef]).pipe(
 )
 
 const RawWith = S.Struct({
-  kind: S.tag("with").pipe(S.annotateKey({ description: "License exception variant." })),
+  kind: S.tag("With").pipe(S.annotateKey({ description: "License exception variant." })),
   license: RawSimpleLicense.pipe(S.annotateKey({ description: "The simple expression qualified by the exception." })),
   exception: S.String.pipe(S.annotateKey({ description: "The SPDX exception identifier." }))
 }).pipe($I.annotate("RawWith", { description: "A plain-object WITH clause restricted to a simple license operand." }))
 
 const RawAnd = S.Struct({
-  kind: S.tag("and").pipe(S.annotateKey({ description: "Conjunction variant." })),
+  kind: S.tag("And").pipe(S.annotateKey({ description: "Conjunction variant." })),
   left: S.suspend((): S.Codec<RawExpression> => RawExpression).pipe(
     S.annotateKey({ description: "The left expression operand." })
   ),
@@ -47,7 +53,7 @@ const RawAnd = S.Struct({
 }).pipe($I.annotate("RawAnd", { description: "A plain-object conjunction of two raw expressions." }))
 
 const RawOr = S.Struct({
-  kind: S.tag("or").pipe(S.annotateKey({ description: "Disjunction variant." })),
+  kind: S.tag("Or").pipe(S.annotateKey({ description: "Disjunction variant." })),
   left: S.suspend((): S.Codec<RawExpression> => RawExpression).pipe(
     S.annotateKey({ description: "The left expression operand." })
   ),
@@ -57,6 +63,8 @@ const RawOr = S.Struct({
 }).pipe($I.annotate("RawOr", { description: "A plain-object disjunction of two raw expressions." }))
 
 /**
+ * The recursive plain-object expression tree emitted by the parser.
+ *
  * **Details**
  *
  * Describes the parser-to-facade contract without constructing public AST
@@ -70,7 +78,7 @@ const RawOr = S.Struct({
  * import { parse, RawExpression } from "./parser.ts"
  * import * as O from "effect/Option"
  *
- * S.is(RawExpression)(O.getOrThrow(parse("MIT AND Apache-2.0"))) // => true
+ * parse("MIT AND Apache-2.0").pipe(O.getOrThrow, S.is(RawExpression)) // => true
  * ```
  *
  * @category models
@@ -121,23 +129,11 @@ export const MAX_NESTING_DEPTH = 256
  */
 export type RawSimpleLicense = typeof RawSimpleLicense.Type
 
-/**
- * **Details**
- *
- * It is a plain-object mirror of the
- * public {@link SpdxExpression} AST, deliberately free of any Schema class so
- * the engine module carries no edge back to the facade (the cycle firewall):
- * the parser produces these records, the facade materializes the typed classes.
- * Only the recursive branches need an explicit type anchor; the leaf and WITH
- * shapes are derived from their schemas.
- *
- * @category models
- */
 export type RawExpression =
   | RawSimpleLicense
   | typeof RawWith.Type
-  | { readonly kind: "and"; readonly left: RawExpression; readonly right: RawExpression }
-  | { readonly kind: "or"; readonly left: RawExpression; readonly right: RawExpression }
+  | { readonly kind: "And"; readonly left: RawExpression; readonly right: RawExpression }
+  | { readonly kind: "Or"; readonly left: RawExpression; readonly right: RawExpression }
 
 // https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/spdx/decisions/2026-11-22-parser-undefined-rejection-numeric-tokens.md
 const TOKEN_OPEN_PAREN = 0
@@ -238,58 +234,42 @@ function parseOrUndefined(input: string): RawExpression | undefined {
   if (tokens === undefined) return undefined
 
   let pos = 0
-  let depth = 0
 
   const peek = (): Token | undefined => (pos < tokens.length ? tokens[pos] : undefined)
 
-  function parseOr(): RawExpression | undefined {
+  function parseOr(depth: number): RawExpression | undefined {
     if (depth >= MAX_NESTING_DEPTH) return undefined
-    depth++
-    try {
-      const left = parseAnd()
-      if (left === undefined) return undefined
-      if (peek()?.type !== TOKEN_OR) return left
-      pos++
-      const right = parseOr()
-      if (right === undefined) return undefined
-      return { kind: "or", left, right }
-    } finally {
-      depth--
-    }
+    const left = parseAnd(depth + 1)
+    if (left === undefined) return undefined
+    if (peek()?.type !== TOKEN_OR) return left
+    pos++
+    const right = parseOr(depth + 1)
+    if (right === undefined) return undefined
+    return { kind: "Or", left, right }
   }
 
-  function parseAnd(): RawExpression | undefined {
+  function parseAnd(depth: number): RawExpression | undefined {
     if (depth >= MAX_NESTING_DEPTH) return undefined
-    depth++
-    try {
-      const left = parseAtom()
-      if (left === undefined) return undefined
-      if (peek()?.type !== TOKEN_AND) return left
-      pos++
-      const right = parseAnd()
-      if (right === undefined) return undefined
-      return { kind: "and", left, right }
-    } finally {
-      depth--
-    }
+    const left = parseAtom(depth + 1)
+    if (left === undefined) return undefined
+    if (peek()?.type !== TOKEN_AND) return left
+    pos++
+    const right = parseAnd(depth + 1)
+    if (right === undefined) return undefined
+    return { kind: "And", left, right }
   }
 
-  function parseAtom(): RawExpression | undefined {
+  function parseAtom(depth: number): RawExpression | undefined {
     if (depth >= MAX_NESTING_DEPTH) return undefined
-    depth++
-    try {
-      if (peek()?.type === TOKEN_OPEN_PAREN) {
-        pos++
-        const inner = parseOr()
-        if (inner === undefined) return undefined
-        if (peek()?.type !== TOKEN_CLOSE_PAREN) return undefined
-        pos++
-        return inner
-      }
-      return parseNonRecursiveSimpleOrWithExpression()
-    } finally {
-      depth--
+    if (peek()?.type === TOKEN_OPEN_PAREN) {
+      pos++
+      const inner = parseOr(depth + 1)
+      if (inner === undefined) return undefined
+      if (peek()?.type !== TOKEN_CLOSE_PAREN) return undefined
+      pos++
+      return inner
     }
+    return parseNonRecursiveSimpleOrWithExpression()
   }
 
   function parseNonRecursiveSimpleOrWithExpression(): RawExpression | undefined {
@@ -319,7 +299,7 @@ function parseOrUndefined(input: string): RawExpression | undefined {
     if (!License.isLicenseRef(full)) return undefined
     pos++
     return {
-      kind: "licenseRef",
+      kind: "LicenseRef",
       documentRef: Str.slice(DOCUMENT_REF_PREFIX.length)(value),
       ref: Str.slice(LICENSE_REF_PREFIX.length)(refToken.value)
     }
@@ -328,7 +308,7 @@ function parseOrUndefined(input: string): RawExpression | undefined {
   function parseBareLicenseRef(value: string): RawSimpleLicense | undefined {
     if (!License.isLicenseRef(value)) return undefined
     pos++
-    return { kind: "licenseRef", documentRef: undefined, ref: Str.slice(LICENSE_REF_PREFIX.length)(value) }
+    return { kind: "LicenseRef", documentRef: undefined, ref: Str.slice(LICENSE_REF_PREFIX.length)(value) }
   }
 
   function parseCatalogedLicense(value: string): RawSimpleLicense | undefined {
@@ -336,7 +316,7 @@ function parseOrUndefined(input: string): RawExpression | undefined {
     pos++
     const plus = peek()?.type === TOKEN_PLUS
     if (plus) pos++
-    return { kind: "license", id: value, plus }
+    return { kind: "License", id: value, plus }
   }
 
   function parseWithException(license: RawSimpleLicense): RawExpression | undefined {
@@ -350,10 +330,10 @@ function parseOrUndefined(input: string): RawExpression | undefined {
       return undefined
     }
     pos++
-    return { kind: "with", license, exception: exceptionToken.value }
+    return { kind: "With", license, exception: exceptionToken.value }
   }
 
-  const node = parseOr()
+  const node = parseOr(0)
   const trailingTokensLeft = pos !== tokens.length
   if (node === undefined || trailingTokensLeft) return undefined
   return node
@@ -365,14 +345,14 @@ function parseOrUndefined(input: string): RawExpression | undefined {
  *
  * **Details**
  *
- * A hardened, recursive-descent parser over the {@link scan} token stream,
+ * A hardened, recursive-descent parser over the `scan` token stream,
  * following `spdx-expression-parse`'s operator precedence (`WITH` binds
  * tightest, then `AND`, then `OR`). It **never throws**: every malformation —
  * an unknown identifier, an unbalanced parenthesis, a dangling `AND`/`OR`, a
  * `WITH` without a known exception, or nesting past {@link MAX_NESTING_DEPTH} —
  * yields `Option.none()`, which the facade materializes into the package's typed
  * error. A single shared depth counter, incremented at each recursive entry and
- * released in `finally`, caps the recursion so hostile nesting is rejected
+ * passed by value to each child, caps the recursion so hostile nesting is rejected
  * cleanly rather than overflowing the stack.
  *
  * **Example** (Inspect operator precedence)
@@ -382,8 +362,8 @@ function parseOrUndefined(input: string): RawExpression | undefined {
  * import * as O from "effect/Option"
  *
  * const expression = O.getOrThrow(parse("MIT OR Apache-2.0 AND BSD-3-Clause"))
- * expression.kind // => "or"
- * expression.kind === "or" && expression.right.kind // => "and"
+ * expression.kind // => "Or"
+ * expression.kind === "Or" && expression.right.kind // => "And"
  * ```
  *
  * **Example** (Reject malformed and deeply nested input)
@@ -392,7 +372,9 @@ function parseOrUndefined(input: string): RawExpression | undefined {
  * import { MAX_NESTING_DEPTH, parse } from "./parser.ts"
  * import * as O from "effect/Option"
  *
- * const nested = "(".repeat(MAX_NESTING_DEPTH) + "MIT" + ")".repeat(MAX_NESTING_DEPTH)
+ * import * as Str from "effect/String"
+ *
+ * const nested = Str.repeat("(", MAX_NESTING_DEPTH) + "MIT" + Str.repeat(")", MAX_NESTING_DEPTH)
  * O.isNone(parse("MIT AND")) // => true
  * O.isNone(parse(nested)) // => true
  * ```

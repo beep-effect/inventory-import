@@ -1,3 +1,9 @@
+/**
+ * Active and deprecated identifiers from the SPDX exception catalog.
+ *
+ * @packageDocumentation
+ */
+
 import * as HashSet from "effect/HashSet"
 
 // Ported from @effected/spdx src/internal/exceptions.ts (MIT).

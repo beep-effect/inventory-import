@@ -10,8 +10,11 @@ import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const ExpressionText = S.Struct({
+  // literal-case: SPDX defines these license identifiers and operator spellings.
   left: S.Literals(["MIT", "GPL-2.0-only+", "LicenseRef-local", "DocumentRef-doc:LicenseRef-local"]),
+  // literal-case: SPDX defines these license identifiers and operator spellings.
   right: S.Literals(["Apache-2.0", "BSD-3-Clause", "GPL-3.0-only WITH Classpath-exception-2.0"]),
+  // literal-case: SPDX defines these license identifiers and operator spellings.
   operator: S.Literals(["AND", "OR", "and", "or"])
 })
 

@@ -1,3 +1,9 @@
+/**
+ * Active and deprecated identifiers from the SPDX license catalog.
+ *
+ * @packageDocumentation
+ */
+
 import * as HashSet from "effect/HashSet"
 
 // Ported from @effected/spdx src/internal/licenseIds.ts (MIT).

@@ -6,7 +6,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { MAX_NESTING_DEPTH, parse, RawExpression } from "../../src/internal/parser.ts"
+import { MAX_NESTING_DEPTH, RawExpression, parse } from "../../src/internal/parser.ts"
 
 const isRawExpression = S.is(RawExpression)
 
@@ -32,23 +32,23 @@ describe("SPDX parser rejection paths", () => {
   )
   it.effect("raw schema requires reference keys and restricts WITH to simple operands", () =>
     Effect.gen(function* () {
-      assert.strictEqual(isRawExpression({ kind: "licenseRef", ref: "local", documentRef: undefined }), true)
-      assert.strictEqual(isRawExpression({ kind: "licenseRef", ref: "local" }), false)
-      assert.strictEqual(isRawExpression({ kind: "license", id: "MIT", plus: "true" }), false)
+      assert.strictEqual(isRawExpression({ kind: "LicenseRef", ref: "local", documentRef: undefined }), true)
+      assert.strictEqual(isRawExpression({ kind: "LicenseRef", ref: "local" }), false)
+      assert.strictEqual(isRawExpression({ kind: "License", id: "MIT", plus: "true" }), false)
       assert.strictEqual(
         isRawExpression({
-          kind: "with",
+          kind: "With",
           license: O.getOrThrow(parse("MIT AND Apache-2.0")),
           exception: "Classpath-exception-2.0"
         }),
         false
       )
       assert.strictEqual(
-        isRawExpression({ kind: "and", left: O.getOrThrow(parse("MIT")), right: { kind: "unknown" } }),
+        isRawExpression({ kind: "And", left: O.getOrThrow(parse("MIT")), right: { kind: "unknown" } }),
         false
       )
       assert.strictEqual(
-        isRawExpression({ kind: "or", left: { kind: "unknown" }, right: O.getOrThrow(parse("MIT")) }),
+        isRawExpression({ kind: "Or", left: { kind: "unknown" }, right: O.getOrThrow(parse("MIT")) }),
         false
       )
     })
@@ -79,7 +79,7 @@ describe("SPDX parser rejection paths", () => {
     })
   )
   it("reads an operator word inside a maximal idstring run as part of the id, not as an operator", () => {
-    assert.deepStrictEqual(parse("GPL-2.0-or-later"), O.some({ kind: "license", id: "GPL-2.0-or-later", plus: false }))
+    assert.deepStrictEqual(parse("GPL-2.0-or-later"), O.some({ kind: "License", id: "GPL-2.0-or-later", plus: false }))
   })
   it.effect("bounds recursion at each grammar entry and recovers on a fresh parse", () =>
     Effect.gen(function* () {
@@ -88,7 +88,7 @@ describe("SPDX parser rejection paths", () => {
       const paddingThatTripsTheOrAndOrAtomGuard = ["MIT OR ", "MIT AND ", ""]
       for (const padding of paddingThatTripsTheOrAndOrAtomGuard)
         assertNone(parse(`${padding + Str.repeat(85)("(")}MIT${Str.repeat(85)(")")}`))
-      assert.deepStrictEqual(parse("MIT"), O.some({ kind: "license", id: "MIT", plus: false }))
+      assert.deepStrictEqual(parse("MIT"), O.some({ kind: "License", id: "MIT", plus: false }))
     })
   )
 })

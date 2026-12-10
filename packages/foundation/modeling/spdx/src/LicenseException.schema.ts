@@ -1,3 +1,9 @@
+/**
+ * Validated SPDX license-exception identifiers backed by the vendored exception catalog.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -9,12 +15,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { InvalidSpdxExpressionError } from "./License.schema.ts"
-import { ACTIVE_EXCEPTION_IDS, DEPRECATED_EXCEPTION_ID_LIST, DEPRECATED_EXCEPTION_IDS } from "./internal/exceptions.ts"
-/**
- * Validated SPDX license-exception identifiers backed by the vendored exception catalog.
- *
- * @packageDocumentation
- */
+import { ACTIVE_EXCEPTION_IDS, DEPRECATED_EXCEPTION_IDS, DEPRECATED_EXCEPTION_ID_LIST } from "./internal/exceptions.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -22,7 +23,7 @@ import { $I } from "./internal/identity.ts"
  *
  * **Details**
  *
- * Unlike {@link License}, an exception has no reference grammar — an exception
+ * Unlike `License`, an exception has no reference grammar — an exception
  * identifier is valid only when it is a catalog member. Construction goes
  * through {@link LicenseException.parse} (Effect) or
  * {@link LicenseException.parseResult} (the synchronous `Result` primitive);
@@ -43,7 +44,7 @@ import { $I } from "./internal/identity.ts"
  * Effect.runSync(program) // => "Classpath-exception-2.0"
  * ```
  *
- * @see {@link https://spdx.org/licenses/exceptions-index.html | SPDX Exceptions List} for the catalog of SPDX license exceptions
+ * @see [SPDX Exceptions List](https://spdx.org/licenses/exceptions-index.html) for the catalog of SPDX license exceptions
  * @category models
  */
 export class LicenseException extends S.Class<LicenseException, { readonly brand: unique symbol }>(
@@ -167,6 +168,13 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * carries the `LicenseException.parse` tracing span — and for this one at
    * synchronous boundaries.
    *
+   * **Details**
+   *
+   * - `id` — the exception identifier to validate
+   *
+   * Returns a `Result` succeeding with the resolved {@link LicenseException},
+   * or failing with {@link InvalidSpdxExpressionError}.
+   *
    * **Example** (Validate an identifier synchronously)
    *
    * ```ts
@@ -177,9 +185,6 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * Result.isFailure(LicenseException.parseResult("unknown")) // => true
    * ```
    *
-   * @param id - the exception identifier to validate
-   * @returns a `Result` succeeding with the resolved {@link LicenseException},
-   * or failing with {@link InvalidSpdxExpressionError}.
    * @category converting
    */
   static parseResult(id: string): Result.Result<LicenseException, InvalidSpdxExpressionError> {
@@ -193,6 +198,13 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * {@link LicenseException.parseResult} — synchronous callers can use that
    * variant directly.
    *
+   * **Details**
+   *
+   * - `id` — the exception identifier to validate
+   *
+   * Returns the resolved {@link LicenseException}. Fails with
+   * {@link InvalidSpdxExpressionError} when `id` is not a catalog member.
+   *
    * **Example** (Validate an identifier in an Effect)
    *
    * ```ts
@@ -202,9 +214,6 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * Effect.runSync(LicenseException.parse("Classpath-exception-2.0")).id // => "Classpath-exception-2.0"
    * ```
    *
-   * @param id - the exception identifier to validate
-   * @returns the resolved {@link LicenseException}. Fails with
-   * {@link InvalidSpdxExpressionError} when `id` is not a catalog member.
    * @category converting
    */
   static readonly parse = Effect.fn("LicenseException.parse")((id: string) =>
@@ -220,6 +229,14 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * {@link LicenseException.parseResult} when the `id` is untrusted and must be
    * validated.
    *
+   * **Details**
+   *
+   * - `id` — the SPDX exception short identifier
+   * - `deprecated` — whether `id` is a deprecated identifier; defaults to
+   * `false`
+   *
+   * Returns the constructed {@link LicenseException}
+   *
    * **Example** (Construct an identifier without catalog validation)
    *
    * ```ts
@@ -228,14 +245,12 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * LicenseException.of("unknown").id // => "unknown"
    * ```
    *
-   * @param id - the SPDX exception short identifier
-   * @param deprecated - whether `id` is a deprecated identifier; defaults to
-   * `false`
-   * @returns the constructed {@link LicenseException}
    * @category constructors
    */
   static readonly of: {
+    /** Data-first. Constructs the identifier with its deprecation flag. */
     (id: string, deprecated?: boolean): LicenseException
+    /** Data-last. Sets the deprecation flag before receiving an identifier. */
     (deprecated?: boolean): (id: string) => LicenseException
   } = dual(
     (args) => P.isString(args[0]),

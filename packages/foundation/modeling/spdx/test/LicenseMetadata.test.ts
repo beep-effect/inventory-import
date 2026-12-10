@@ -84,6 +84,6 @@ describe("License metadata", () => {
   })
 
   it("leaves the encoded shape and structural equality untouched", () => {
-    assert.deepStrictEqual({ ...License.of("MIT") }, { id: "MIT", deprecated: false })
+    assert.deepStrictEqual(Object.fromEntries(Object.entries(License.of("MIT"))), { id: "MIT", deprecated: false })
   })
 })

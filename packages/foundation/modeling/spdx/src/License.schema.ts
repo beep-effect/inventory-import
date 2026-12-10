@@ -1,3 +1,9 @@
+/**
+ * Validated SPDX license identifiers and the package's single typed error.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -8,13 +14,8 @@ import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-/**
- * Validated SPDX license identifiers and the package's single typed error.
- *
- * @packageDocumentation
- */
 import { $I } from "./internal/identity.ts"
-import { ACTIVE_LICENSE_IDS, DEPRECATED_LICENSE_ID_LIST, DEPRECATED_LICENSE_IDS } from "./internal/licenseIds.ts"
+import { ACTIVE_LICENSE_IDS, DEPRECATED_LICENSE_IDS, DEPRECATED_LICENSE_ID_LIST } from "./internal/licenseIds.ts"
 import { LICENSE_META, META_FLAG_FSF_LIBRE, META_FLAG_OSI_APPROVED } from "./internal/licenseMeta.ts"
 
 /**
@@ -37,7 +38,7 @@ import { LICENSE_META, META_FLAG_FSF_LIBRE, META_FLAG_OSI_APPROVED } from "./int
  * error.message // => "Invalid SPDX expression: \"unknown\""
  * ```
  *
- * @see {@link https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/ | SPDX License Expressions} for the SPDX expression grammar
+ * @see [SPDX License Expressions](https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/) for the SPDX expression grammar
  * @category errors
  */
 export class InvalidSpdxExpressionError extends S.TaggedError<
@@ -105,7 +106,7 @@ const isLicenseRefId = S.is(LicenseRefId)
  *
  * This is the catalog-level model: it validates and resolves an identifier and
  * owns the static catalog and predicates. It is deliberately distinct from the
- * expression AST's simple-license leaf ({@link LicenseNode}): the trailing `+`
+ * expression AST's simple-license leaf (`LicenseNode`): the trailing `+`
  * ("or later") marker is an expression-level operator and does not live here,
  * and a `LicenseRef` is accepted whole as an `id` rather than decomposed.
  *
@@ -127,7 +128,7 @@ const isLicenseRefId = S.is(LicenseRefId)
  * Effect.runSync(program) // => ["MIT", false]
  * ```
  *
- * @see {@link https://spdx.org/licenses/ | SPDX License List} for the catalog of SPDX license identifiers
+ * @see [SPDX License List](https://spdx.org/licenses/) for the catalog of SPDX license identifiers
  * @category models
  */
 export class License extends S.Class<License, { readonly brand: unique symbol }>($I.id("License"))(
@@ -272,6 +273,13 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * the `License.parse` tracing span — and for this one at synchronous
    * boundaries.
    *
+   * **Details**
+   *
+   * - `id` — the license identifier to validate
+   *
+   * Returns a `Result` succeeding with the resolved {@link License}, or
+   * failing with {@link InvalidSpdxExpressionError}.
+   *
    * **Example** (Validate an identifier synchronously)
    *
    * ```ts
@@ -282,9 +290,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * Result.isFailure(License.parseResult("unknown")) // => true
    * ```
    *
-   * @param id - the license identifier to validate
-   * @returns a `Result` succeeding with the resolved {@link License}, or
-   * failing with {@link InvalidSpdxExpressionError}.
    * @category converting
    */
   static parseResult(id: string): Result.Result<License, InvalidSpdxExpressionError> {
@@ -299,6 +304,14 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * {@link License.parseResult} — synchronous callers can use that variant
    * directly.
    *
+   * **Details**
+   *
+   * - `id` — the license identifier to validate
+   *
+   * Returns the resolved {@link License}. Fails with
+   * {@link InvalidSpdxExpressionError} when `id` is neither a catalog member
+   * nor a valid reference.
+   *
    * **Example** (Validate an identifier in an Effect)
    *
    * ```ts
@@ -308,10 +321,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * Effect.runSync(License.parse("MIT")).id // => "MIT"
    * ```
    *
-   * @param id - the license identifier to validate
-   * @returns the resolved {@link License}. Fails with
-   * {@link InvalidSpdxExpressionError} when `id` is neither a catalog member
-   * nor a valid reference.
    * @category converting
    */
   static readonly parse = Effect.fn("License.parse")((id: string) => Effect.fromResult(License.parseResult(id)))
@@ -324,6 +333,14 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * reference. Reach for {@link License.parse} or {@link License.parseResult}
    * when the `id` is untrusted and must be validated.
    *
+   * **Details**
+   *
+   * - `id` — the SPDX short identifier or `LicenseRef`/`DocumentRef` reference
+   * - `deprecated` — whether `id` is a deprecated identifier; defaults to
+   * `false`
+   *
+   * Returns the constructed {@link License}
+   *
    * **Example** (Construct an identifier without catalog validation)
    *
    * ```ts
@@ -332,14 +349,12 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * License.of("unknown").id // => "unknown"
    * ```
    *
-   * @param id - the SPDX short identifier or `LicenseRef`/`DocumentRef` reference
-   * @param deprecated - whether `id` is a deprecated identifier; defaults to
-   * `false`
-   * @returns the constructed {@link License}
    * @category constructors
    */
   static readonly of: {
+    /** Data-first. Constructs the identifier with its deprecation flag. */
     (id: string, deprecated?: boolean): License
+    /** Data-last. Sets the deprecation flag before receiving an identifier. */
     (deprecated?: boolean): (id: string) => License
   } = dual(
     (args) => P.isString(args[0]),
@@ -392,7 +407,7 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * @category getters
    */
   get name(): O.Option<string> {
-    return O.map(HashMap.get(LICENSE_META, this.id), (meta) => meta[1])
+    return LICENSE_META.pipe(HashMap.get(this.id), O.map((meta) => meta[1]))
   }
 
   /**
@@ -412,7 +427,7 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * @category getters
    */
   get osiApproved(): boolean {
-    return O.exists(HashMap.get(LICENSE_META, this.id), (meta) => (meta[2] & META_FLAG_OSI_APPROVED) !== 0)
+    return LICENSE_META.pipe(HashMap.get(this.id), O.exists((meta) => (meta[2] & META_FLAG_OSI_APPROVED) !== 0))
   }
 
   /**
@@ -439,7 +454,7 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * @category getters
    */
   get fsfLibre(): boolean {
-    return O.exists(HashMap.get(LICENSE_META, this.id), (meta) => (meta[2] & META_FLAG_FSF_LIBRE) !== 0)
+    return LICENSE_META.pipe(HashMap.get(this.id), O.exists((meta) => (meta[2] & META_FLAG_FSF_LIBRE) !== 0))
   }
 
   /**

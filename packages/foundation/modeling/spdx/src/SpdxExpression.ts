@@ -1,3 +1,9 @@
+/**
+ * SPDX license-expression AST nodes and the parse/serialize facade over them.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import type * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
@@ -10,11 +16,6 @@ import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { InvalidSpdxExpressionError, License } from "./License.schema.ts"
-/**
- * SPDX license-expression AST nodes and the parse/serialize facade over them.
- *
- * @packageDocumentation
- */
 import { $I } from "./internal/identity.ts"
 import type { RawExpression, RawSimpleLicense } from "./internal/parser.ts"
 import { parse as parseRaw } from "./internal/parser.ts"
@@ -173,7 +174,7 @@ export declare namespace LicenseRefNode {
    */
   export interface Encoded {
     readonly _tag: "LicenseRef"
-    readonly documentRef?: undefined | string
+    readonly documentRef?: string
     readonly ref: string
   }
 }
@@ -244,6 +245,12 @@ export class WithExceptionNode extends S.TaggedClass<
   }
 }
 
+const expressionOperand = S.suspend((): S.Codec<SpdxExpression, InstanceOrEncodedNode> => SpdxExpressionUnion)
+const binaryOperands = {
+  left: expressionOperand.pipe(S.annotateKey({ description: "The left operand." })),
+  right: expressionOperand.pipe(S.annotateKey({ description: "The right operand." }))
+}
+
 /**
  * The conjunction (`AND`) of two sub-expressions. Recursive: its children are any (SpdxExpression:type), expressed via `Schema.suspend`.
  *
@@ -256,7 +263,7 @@ export class WithExceptionNode extends S.TaggedClass<
  *   left: LicenseNode.make({ id: "MIT", plus: false }),
  *   right: LicenseNode.make({ id: "Apache-2.0", plus: false }),
  * });
- * node.toString()); // (MIT AND Apache-2.0
+ * node.toString() // => "(MIT AND Apache-2.0)"
  * ```
  *
  * @category models
@@ -268,16 +275,7 @@ export class AndNode extends S.TaggedClass<
   }
 >($I.id("AndNode"))(
   "And",
-  {
-    /** The left operand. */
-    left: S.annotateKey({ description: "The left operand." })(
-      S.suspend((): S.Codec<SpdxExpression, InstanceOrEncodedNode> => SpdxExpressionUnion)
-    ),
-    /** The right operand. */
-    right: S.annotateKey({ description: "The right operand." })(
-      S.suspend((): S.Codec<SpdxExpression, InstanceOrEncodedNode> => SpdxExpressionUnion)
-    )
-  },
+  binaryOperands,
   {
     description:
       "The conjunction (`AND`) of two sub-expressions. Recursive: its children are any (SpdxExpression:type), expressed via `Schema.suspend`."
@@ -295,7 +293,7 @@ export class AndNode extends S.TaggedClass<
    *   left: LicenseNode.make({ id: "MIT", plus: false }),
    *   right: LicenseNode.make({ id: "Apache-2.0", plus: false }),
    * });
-   * node.toString()); // (MIT AND Apache-2.0
+   * node.toString() // => "(MIT AND Apache-2.0)"
    * ```
    *
    * @category formatting
@@ -317,7 +315,7 @@ export class AndNode extends S.TaggedClass<
  *   left: LicenseNode.make({ id: "MIT", plus: false }),
  *   right: LicenseNode.make({ id: "Apache-2.0", plus: false }),
  * });
- * node.toString()); // (MIT OR Apache-2.0
+ * node.toString() // => "(MIT OR Apache-2.0)"
  * ```
  *
  * @category models
@@ -329,16 +327,7 @@ export class OrNode extends S.TaggedClass<
   }
 >($I.id("OrNode"))(
   "Or",
-  {
-    /** The left operand. */
-    left: S.annotateKey({ description: "The left operand." })(
-      S.suspend((): S.Codec<SpdxExpression, InstanceOrEncodedNode> => SpdxExpressionUnion)
-    ),
-    /** The right operand. */
-    right: S.annotateKey({ description: "The right operand." })(
-      S.suspend((): S.Codec<SpdxExpression, InstanceOrEncodedNode> => SpdxExpressionUnion)
-    )
-  },
+  binaryOperands,
   {
     description:
       "The disjunction (`OR`) of two sub-expressions. Recursive: its children are any (SpdxExpression:type), expressed via `Schema.suspend`."
@@ -356,7 +345,7 @@ export class OrNode extends S.TaggedClass<
    *   left: LicenseNode.make({ id: "MIT", plus: false }),
    *   right: LicenseNode.make({ id: "Apache-2.0", plus: false }),
    * });
-   * node.toString()); // (MIT OR Apache-2.0
+   * node.toString() // => "(MIT OR Apache-2.0)"
    * ```
    *
    * @category formatting
@@ -366,13 +355,6 @@ export class OrNode extends S.TaggedClass<
   }
 }
 
-/**
- * The SPDX license-expression AST: a simple license, a reference, a
- * `WITH`-exception, or an `AND`/`OR` compound. The five variants form a
- * discriminated union on `_tag`.
- *
- * @category models
- */
 export type SpdxExpression = LicenseNode | LicenseRefNode | WithExceptionNode | AndNode | OrNode
 
 const SpdxExpressionUnion = S.Union([LicenseNode, LicenseRefNode, WithExceptionNode, AndNode, OrNode]).pipe(
@@ -383,7 +365,7 @@ const SpdxExpressionUnion = S.Union([LicenseNode, LicenseRefNode, WithExceptionN
 )
 
 function materializeSimple(raw: RawSimpleLicense): LicenseNode | LicenseRefNode {
-  return raw.kind === "license"
+  return raw.kind === "License"
     ? LicenseNode.make({ id: raw.id, plus: raw.plus })
     : LicenseRefNode.make(
         raw.documentRef !== undefined
@@ -397,19 +379,19 @@ function materializeSimple(raw: RawSimpleLicense): LicenseNode | LicenseRefNode 
 
 const materializeWithOneMakePerRawNode: (raw: RawExpression) => SpdxExpression = Match.type<RawExpression>().pipe(
   Match.discriminatorsExhaustive("kind")({
-    license: materializeSimple,
-    licenseRef: materializeSimple,
-    with: (raw) =>
+    License: materializeSimple,
+    LicenseRef: materializeSimple,
+    With: (raw) =>
       WithExceptionNode.make({
         license: materializeSimple(raw.license),
         exception: raw.exception
       }),
-    and: (raw) =>
+    And: (raw) =>
       AndNode.make({
         left: materializeWithOneMakePerRawNode(raw.left),
         right: materializeWithOneMakePerRawNode(raw.right)
       }),
-    or: (raw) =>
+    Or: (raw) =>
       OrNode.make({
         left: materializeWithOneMakePerRawNode(raw.left),
         right: materializeWithOneMakePerRawNode(raw.right)
@@ -428,7 +410,13 @@ const parseResult = (input: string): Result.Result<SpdxExpression, InvalidSpdxEx
  * Whether `input` is a syntactically and catalog-valid SPDX license expression.
  * The synchronous, allocation-light predicate for non-Effect callers (lint
  * hooks, config-time checks); it shares its engine with
- * {@link (SpdxExpression:variable).parse}, so a `true` here guarantees a successful parse.
+ * `SpdxExpression.parse`, so a `true` here guarantees a successful parse.
+ *
+ * **Details**
+ *
+ * - `input` — the candidate SPDX expression
+ *
+ * Returns `true` when `input` parses, `false` otherwise
  *
  * **Example** (Validate a license choice and reject an incomplete conjunction)
  *
@@ -439,8 +427,6 @@ const parseResult = (input: string): Result.Result<SpdxExpression, InvalidSpdxEx
  * isValidExpression("MIT AND") // => false
  * ```
  *
- * @param input - the candidate SPDX expression
- * @returns `true` when `input` parses, `false` otherwise
  * @category predicates
  */
 export function isValidExpression(input: string): boolean {
@@ -511,18 +497,23 @@ const appendResolvedLicensesInWrittenOrder: (expr: SpdxExpression) => (into: Arr
  * De-duplication is by identifier, keeping first appearance, so `(MIT OR MIT)`
  * yields one license.
  *
+ * **Details**
+ *
+ * - `expr` — the expression to read
+ *
+ * Returns the licenses it names, in written order
+ *
  * **Example** (Collect the licenses in a license choice)
  *
  * ```ts
  * import { SpdxExpression } from "@beep/spdx/SpdxExpression";
+ * import * as A from "effect/Array"
  * import * as Result from "effect/Result";
  *
  * const expr = Result.getOrThrow(SpdxExpression.parseResult("(MIT OR Apache-2.0)"));
- * SpdxExpression.licensesOf(expr).map((license) => license.id).join(", ") // => "MIT, Apache-2.0"
+ * A.join(A.map(SpdxExpression.licensesOf(expr), (license) => license.id), ", ") // => "MIT, Apache-2.0"
  * ```
  *
- * @param expr - the expression to read
- * @returns the licenses it names, in written order
  */
 const licensesOf = (expr: SpdxExpression): ReadonlyArray<License> => {
   const collected: Array<License> = []
@@ -554,6 +545,12 @@ const licensesOf = (expr: SpdxExpression): ReadonlyArray<License> => {
  *   term that legally applies. A caller that reaches this should emit the array
  *   from {@link (SpdxExpression:variable).licensesOf} instead.
  *
+ * **Details**
+ *
+ * - `expr` — the expression to read
+ *
+ * Returns the primary license, or none when the expression has no single one
+ *
  * **Example** (Select the first license choice and handle a conjunction)
  *
  * ```ts
@@ -568,8 +565,6 @@ const licensesOf = (expr: SpdxExpression): ReadonlyArray<License> => {
  * O.isNone(SpdxExpression.primaryLicense(parse("(MIT AND Apache-2.0)"))) // => true
  * ```
  *
- * @param expr - the expression to read
- * @returns the primary license, or none when the expression has no single one
  */
 const primaryLicense: (expr: SpdxExpression) => O.Option<License> = Match.type<SpdxExpression>().pipe(
   Match.tagsExhaustive({
@@ -593,7 +588,7 @@ const primaryLicense: (expr: SpdxExpression) => O.Option<License> = Match.type<S
  * import * as Result from "effect/Result";
  *
  * const expression = Result.getOrThrow(SpdxExpression.parseResult("MIT OR Apache-2.0"));
- * expression.toString()); // (MIT OR Apache-2.0
+ * expression.toString() // => "(MIT OR Apache-2.0)"
  * ```
  *
  * @category converting
@@ -604,7 +599,7 @@ export const SpdxExpression = {
    *
    * **Gotchas**
    *
-   * The parser's nesting-depth cap guards STRING parsing only (via {@link (SpdxExpression:variable).parse}
+   * The parser's nesting-depth cap guards STRING parsing only (via `SpdxExpression.parse`
    * and {@link (SpdxExpression:variable).FromString}); decoding an already-built POJO directly through
    * this raw `Schema` is not depth-capped.
    */
@@ -624,7 +619,7 @@ export const SpdxExpression = {
   parse: parseEffect,
   /**
    * The synchronous `Result`-returning parser — the single source of truth the
-   * Effect {@link (SpdxExpression:variable).parse} and {@link isValidExpression} derive
+   * Effect `SpdxExpression.parse` and {@link isValidExpression} derive
    * from. Reach for it at synchronous boundaries.
    */
   parseResult,

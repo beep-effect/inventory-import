@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { identity } from "effect/Function"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -11,14 +12,8 @@ import { ACTIVE_LICENSE_IDS } from "../src/internal/licenseIds.ts"
 
 const UnknownJson = S.fromJsonString(S.Unknown)
 
-const oracleAccepts = (s: string): boolean => {
-  try {
-    spdxParse(s)
-    return true
-  } catch {
-    return false
-  }
-}
+const parseOracle = O.liftThrowable(spdxParse)
+const oracleAccepts = (source: string): boolean => O.isSome(parseOracle(source))
 
 const REFERENCE_WITH_EXCEPTION_ACCEPTED_SINCE_ORACLE_V5 = "LicenseRef-Foo WITH Bison-exception-2.2"
 const CORPUS = [
