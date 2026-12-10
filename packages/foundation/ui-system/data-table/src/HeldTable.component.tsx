@@ -601,7 +601,7 @@ const PropertyHead = <Row,>(props: {
   readonly setView: (next: TableView) => void
   readonly shownOrder: TableQuery["orderBy"]
   readonly first: O.Option<TableQuery["orderBy"][number]>
-  readonly movesOf: (name: PropertyApiName) => DataTableColumnHeaderProps["moves"]
+  readonly movesOf: (name: PropertyApiName) => NonNullable<DataTableColumnHeaderProps["moves"]>
   readonly resizeOf: (slot: Placed<Row>) => ColumnResize
   readonly slot: Placed<Row>
   readonly column: ResolvedColumn<Row>
