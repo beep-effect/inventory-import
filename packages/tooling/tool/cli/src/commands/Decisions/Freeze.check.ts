@@ -245,7 +245,7 @@ const stands = (input: {
   if (UnfrozenKey.is.governs(key)) return true
   if (LinkKey.is.superseded_by(key)) return O.isSome(now) && marksKept({ before, after })
   if (key === "state" && answeredThenSuperseded({ before, after })) return markedWhole(after.fields)
-  return O.isSome(was) && O.isSome(now) && O.contains(now, was.value)
+  return O.isSome(was) && O.contains(now, was.value)
 }
 
 /** Whether `main` holds a decision as answered: its state is `answered`, or `superseded`, which it was first. */
