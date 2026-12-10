@@ -11351,6 +11351,24 @@
       "rationale": "Test fakes: the census support's runOf builds a census WorkflowRun; the sweep test's builds a SweepRun with its name, attempt and conclusion. They build different schemas for different services' fakes."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:6920d4031263d7f1b8116a2c6bfb5037db7aeee526e46bc2f5b31ce756d41665",
+      "review_key": "similar-code:review:v1:49dcc81a8e06272e74704e83fb047a69283286f3e34764314183ac40b5e559b4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "successor builds the holder a handover names from a thread and a machine, with an unknown harness; holderOn is a wake-test fixture building a Codex holder with a session id and model. One is the rule, the other a fixture."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f0e87fbe1953821f60d0ff9e7d9cff94059e8f1b62a63f94e199670b6b001e08",
+      "review_key": "similar-code:review:v1:b269c8dfc7d444dc2eaf15737364f6887a43645606db99d343f76f9e188722e6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Test fixtures in two files: the role tests' holder builds a Claude holder on this machine; the wake tests' holderOn builds a Codex holder on another machine, with or without a thread, to test delivery. Different sessions for different cases."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ace3a7aab4bfb20b70aaad0b1134157addac5f033a7ce48da6882f0bba6a8cc5",
       "review_key": "similar-code:review:v1:2b398ce5d2ed4a0a2aa8677019724cdb74371aad5c8ebec39e695a5a94bdc8c4",
       "candidate_worthy": true,
