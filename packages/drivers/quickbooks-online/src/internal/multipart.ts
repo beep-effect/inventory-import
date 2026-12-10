@@ -4,7 +4,7 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 
@@ -16,17 +16,6 @@ import type { QuickBooksAttachableUploadPart } from "../QuickBooksModel.schema.t
 const encoder = new TextEncoder()
 
 const padIndex = (index: number): string => (index < 10 ? `0${index}` : String(index))
-
-const concatBytes = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
-  const total = A.reduce(chunks, 0, (sum, chunk) => sum + chunk.byteLength)
-  const output = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    output.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return output
-}
 
 /**
  * Builds a deterministic multipart/form-data body carrying file_metadata_NN and file_content_NN parts.
@@ -71,6 +60,6 @@ export const encodeAttachableMultipart = Effect.fn("QuickBooksMultipart.encode")
   pushText(`--${input.boundary}--\r\n`)
   return {
     contentType: `multipart/form-data; boundary=${input.boundary}`,
-    body: concatBytes(chunks)
+    body: Bytes.concat(chunks)
   }
 })

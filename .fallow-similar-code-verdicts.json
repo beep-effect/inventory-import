@@ -14921,7 +14921,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -22032,6 +22032,321 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "Test-only uniform arbitrary choice helpers in two separate modeling packages (@beep/jsonl and @beep/spdx); package test files cannot import across package boundaries without adding cross-package runtime exports."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:efedd0152d0dc0b034021ba482d0d063ff03f26f9a57ac2ddc1a5434d5cc64dc",
+      "review_key": "similar-code:review:v1:1282a341f1c001a1dc45d4fc4aca48f2104c6cd01dc4f17ce04f1883582f51a9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryPostOp sends the caller's query as the POST body of invokeQuery. genericQueryGetOp sends that query as a query-string parameter. Same page and options, different request."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ffbbf2681c4c198a2799d62f65be4bea5f520d0672fcaf1a6c38c3b92d9bcef4",
+      "review_key": "similar-code:review:v1:e326108207e83ff29f8dca893942757f9988647e33c3f89cceb77d30b5956f4e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": true,
+      "outcome": "same-responsibility",
+      "rationale": "concatBytes copies Uint8Array chunks into one array for a multipart body. joined does the same copy for a tar member's records. effect/Bytes.concat already sums the lengths and copies each chunk, and RefusingProxy.joined calls it. Replacing these two bodies with Bytes.concat keeps the bytes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3727866967c542c27083c5ba3c966a11bc482e6f7b27131649aa61ff7c2a8226",
+      "review_key": "similar-code:review:v1:cc4899b5d0145d83bd676864c0ceff98a3df65c27deab017d8f5477f6d2545ad",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryStreamOp pages the query it was given. entityQueryStreamOp pages SELECT * FROM its entity, or a custom query when one was passed. Both use paginateQuery; the query on each page is not the same."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:28d2d13cb32926103d17fce14f9422d15d7eade7af83c653d01d6b66a116a804",
+      "review_key": "similar-code:review:v1:63b68a475453f71719900564d48b5aeaefad69c24611c0fd50b2e07e793285c9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "modelPart builds the model's CI runner: an hour, two tasks, not forced, the caller's property runs, and it does not read the ledgers. laws builds the root-laws runner: fifteen minutes, the caller's width, one test worker, forced, full property runs, and it does read the ledgers. Same RunnerSettings constructor, different jobs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6197b1c39204169920f8284743ed0196043adfe3d51f7acd48012c6f091b2de6",
+      "review_key": "similar-code:review:v1:53c586893441a8f5f00a2912c45e2da4bf69b06be783ce212c37aeda7929abde",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "checkOperationPresence reports one inventory operation missing its public export, its stream export or its contract test. reconcileCoverage reports that for every operation, then duplicate ids and keys, and exports the inventory does not list. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:633cbada4fdd3aefb551737621747494d44038894ed70e68b9a364496052c98d",
+      "review_key": "similar-code:review:v1:9c2397d31244999d47a3fb2320a784d3f36e68181d92a2abea8b1ed3660d0f6d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityQueryOp asks one page of SELECT * FROM its entity, or the caller's query when one was passed. genericQueryGetOp asks one page of the query it was given and has no default. Both put the query in the query string."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:78c0e8e8839dc32f3a914d91967a6518f9a3483f4960d4c1adfd70c6bd058e1d",
+      "review_key": "similar-code:review:v1:45f04c53a6487b56ddafab108edfcd420cb9defd1b0cd69416a3a60d66b05e1a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityQueryOp puts its query in the query string. genericQueryPostOp puts the caller's query in the POST body. One page either way, two different requests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c702a5572990d69dccd51febf7a6cfe8cf18f04eeac7ee55a5c229f66be5c88b",
+      "review_key": "similar-code:review:v1:1f3d66b25dfb87113a0bf7e7c629da76f2341d0681e4fe1404cf7d898024d12b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entitlementsOp reads company entitlements through invokeEntitlements. readNoIdOp reads a singleton entity through invokeEntity. Both take an optional request and no id; the method and the result differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:84fe94a8cec9460ca0735e0bba8c6ad0617a2affe27a6b47a6f8edfd51729e1a",
+      "review_key": "similar-code:review:v1:b4479220c76eb753ebfc85600482516925b505f1b629328cf02478bba443363b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entitySparseUpdateOp writes a body with sparse set, through invokeEntity. entityReadOp reads one entity by id through the same method and sends no body. A write and a read."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e5f6467d245d7230a707142b9abd0a24848d0bf1142f848dcf67f7ee7f097255",
+      "review_key": "similar-code:review:v1:27255cc275ddb72044a37a2b22755391c2b0169f0931b6ac79de1126a2938063",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityReadOp reads one entity by id, passing entityId as a path parameter. readNoIdOp reads a singleton that has no id. Both call invokeEntity and return an envelope."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0c8c6da3a104b122aef406417789fb2d8538879882ec7b83acccd44e8df33ab7",
+      "review_key": "similar-code:review:v1:abac4292a925026df2882e80385feff795ed1ec98178df4a2bac8030ff76f2ea",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "madeLines turns counts of names, categories and columns into those lines, or one line that nothing was made. suggestLines counts what a request made, calls madeLines, then adds a refused line and, when the rules left categories, a line for those. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:52593253d13b3a493164ba83f5ec012dbe274abbcc3bc2f22fac9e633589dd88",
+      "review_key": "similar-code:review:v1:60a3f8c37230f4d65f187f19156d805034cd6b259e9ca648715bbacb52fde226",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entitySparseUpdateOp writes a sparse body for an entity. readNoIdOp reads a singleton and sends no body. Both go through invokeEntity; only the update changes a record."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9b77dcda73e1d389ede8293af633fb0187b9b8b96bac5278daf00c05a20173be",
+      "review_key": "similar-code:review:v1:cd64f101ca4383562ab6abc823cf9d70314b0430808a0176bb666ec2ca9942d9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entityQueryOp returns one page of an entity query. entityQueryStreamOp walks every page of that kind of query, building each page with buildPagedQuery. A page and the stream of pages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d4deed4ddc59cbdbb9bd2e8555c2ff9c19ea8e41716230da29fcf2610436cd36",
+      "review_key": "similar-code:review:v1:ca5705ceb1bc868c0dd90c01e5b02c880e9fdb1a781a849110ad99a7ebd84846",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "taxClassificationLevelOp queries tax classifications at one level, the level in the query string. genericQueryGetOp sends an arbitrary query string. Both return one page from invokeQuery."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a45a4546579a7fdc0540bed01bd2b17bad4d2ee0778b30c27cc52f14735eab84",
+      "review_key": "similar-code:review:v1:d1da8caf8d98615b5f185b94149ffa57747bc02c1dd670bbe87620b50496acc2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryPostOp posts an arbitrary query as the body. taxClassificationLevelOp gets classifications at one level, the level in the query string. Both return one query page; the request is not the same."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ce617388a31c59af30adf1256d6c5fc82fdd47a6c25f67b02bb1250e37a7b13c",
+      "review_key": "similar-code:review:v1:f6e3d9c71cefb8e3c69474c4b6b905c6be1dcaec43988f0a7934b693da4d09d6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "setupRoles names the Cloudflare roles a setup size needs, Preview, Production, or both. stepsFor builds the ordered steps of that run and calls setupRoles for the account steps. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c305b3ec748215186fce7b00788d7995a6192012d038c51ae696b2886784f4ca",
+      "review_key": "similar-code:review:v1:51c0626143c55a05ff6c92420cc8ef5df88ebf7198b5a04d17fc58e1dc0ae3f1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "downloadOp asks invokeDownloadLink for a file's link, by entity id. entityReadOp asks invokeEntity for the entity itself, by the same kind of id. A link and a record."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3d9a72c000c0717162b184c662b2ca85629202a57f1e339472f28438c046a3c7",
+      "review_key": "similar-code:review:v1:bf2fa8aaafc521b87a015b1b50d5fdd69562798b27559d7eb57888c0103a8e57",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ListTable puts the columns, rows and drawing into ListScope and renders ListBody. useListTable reads that scope and builds the data table ListBody draws. The component sets up the scope; the hook reads it."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9ed87954eda7c51e3b43702a0961754a3b00077ad7e0dcda414e98c2441ea733",
+      "review_key": "similar-code:review:v1:8501814ec1c865826432150b711b8c12b36258d432b8b89f10a6a3744fb37e06",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFilterItem draws one filter row: its join, field, operator, value and remove. FilterMenuRows is the held table's filter menu: it reads the menu atom and hands the rows, columns and changes to DataTableFilterMenu, which draws those items. The menu and one row."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:394abf2825d03b2b30d8c201c6f0aa2814e93930c100aa14b53fcd7ad6139652",
+      "review_key": "similar-code:review:v1:1d8289ec4cca81a0f78d784b8b45773b120f39611c5a369337a6f340df78a1e2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryGetOp returns one page of the caller's query. genericQueryStreamOp returns every page of that query, each page built with buildPagedQuery. A page and the stream of pages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4962c1e4443c67580b4a7bca12a101ed40903056efcb90318a0564cf34218d6c",
+      "review_key": "similar-code:review:v1:ebf101ed8fd3d11950c6d7a9623c1817411e854f2040b10bf3d8ad8ed85b1262",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryGetOp runs a query and returns a page. readNoIdOp reads one singleton entity and returns its envelope. A query page and an entity read."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d7da289c28189d68293ffa3e3418fef266ab82bb44af1eda9d987439f396fe28",
+      "review_key": "similar-code:review:v1:67b0d08ea27de9281192156a66bcbcff8012cf36fff38876106fe0645fd4b356",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Region in the catalog web is one loaded import: it passes that import's rows, columns, decisions and confirm into ReviewRegion. RegionBody is the review package's body of any region: the filters, the table, confirm and the actions. The import screen and the region it embeds."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7b56eb139a50c87e6788b665002836912949c513369ae16d051e1f625bee0bd5",
+      "review_key": "similar-code:review:v1:5898862169eaf72058e1cd2eaf91c961d1f62214d5897cb937f59d2201a11f53",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryPostOp posts a query and returns a page. readNoIdOp reads a singleton entity and returns its envelope. Different protocol methods and different results."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d3f964b9ba4a062af4f05dbe4259004c37b969226a97d5cbacf14912d91e8481",
+      "review_key": "similar-code:review:v1:961c245bb62a16979d4bb48c58ff8c074888fe97b30bbe306c707aca45b0c45d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "QueueDecisionCard reads the region's columns, kinds, left-out rows and actions and renders Decision. Decision draws the entry: a group card, a row card, or nothing for a heading. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3e38f643797273dff465a073ed6e5b3518e89e9b2e1a6f08c7b7e21c1cce89e1",
+      "review_key": "similar-code:review:v1:a59d2d03a5436648e09d282e941473f756f3b27fc3e92c9a301a5c676b318858",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "textField reads a recorded event's string field as an Option. countField reads a number field the same way. The key lookup is alike; the predicate and the result type are not."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1c1a7be1520125b419dc5774462dde00606a6e0e56bd52bc576add2d62a031be",
+      "review_key": "similar-code:review:v1:5a77c423a259e9f695898c85297fca6bee2c3174d8e1c5105f7bc74ab72e7941",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryPostOp posts one query as a body and returns one page. genericQueryStreamOp pages a query through the query string. A POST page and a GET stream."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d6e4254ff76e5c9fe2e0982aef5e1013c8de327246e859156ebcf95505518792",
+      "review_key": "similar-code:review:v1:1bfa21436b4a8d0e51e6b19149d2429921ccc66b8e13f71af9f401455245c019",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "listTreeAnswer replies to one ls-tree of a fixture's ledger shard, including a missing base and a broken tip. ledgerGitAnswer answers the stored-ledger git commands and calls listTreeAnswer for ls-tree, and show for the shard's text. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:278b11616628dab50be877fc0ad82c3cf648c04465f947aa462afb4cf977a481",
+      "review_key": "similar-code:review:v1:03e4904190db5338ab1b871b71a1887fde26ff265f335e28d22866e6c2139fe8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "discover is the argv of a similar-code scan of what changed since a base. sliceDiscovery is the argv of a scan of one slice's files, capped at sliceCandidates. Both start fallow similar-code and write a JSON file; which functions they scan differs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bfdb6529bb5c16ab90748c94aaced7c44ba4014f2149a49fa605252f49c76523",
+      "review_key": "similar-code:review:v1:ff04fab0ee0f383baa6503afc06e3487247355d4e77acc257a6abb5cd4e5537e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryGetOp returns one page of a given query. entityQueryStreamOp streams every page of an entity query, defaulting to SELECT * FROM the entity. A page of any query and a stream of an entity."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e8633ed69eb7a71535c029aa51f6b7f7b20a3b34b806d6a5c118fdb817fd2820",
+      "review_key": "similar-code:review:v1:a5c0ae37740f5cbd92514d0644a1a689aa1606b40566dfb98c77b14c5cb3ee3a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "entitlementsOp reads company entitlements and takes no id. entityReadOp reads one entity by id. invokeEntitlements versus invokeEntity."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a14c504560fe0eca6a0e48d8d16403e46dc6de4685d12610e050c9f71b641cff",
+      "review_key": "similar-code:review:v1:a4b1d298ff721ac2c8e50a58af1dde9231a68a3deea5f0b831c1ad738c1e1395",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "named finds the count whose label matches, as an Option. namedOrNone calls it and uses 0 when the screen did not show that count. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ad36ccab0e7d5020a8008406d89666b1081b5680e258643821a224acdd59271f",
+      "review_key": "similar-code:review:v1:c06967fc8dfe27b0af191786f07b9b8bdb07fb96253531885423be9c83bf280d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "annotationsIn reads the annotation records of the call that makes a schema, and for a method call asks methodAnnotations. annotateMethodAnnotations reads a .annotate(record) call and the annotations already on its receiver, by calling annotationsIn. Each walks a different part of the same call."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2df3e0d8dad8bed02ff7b1e67d6bcbe935b8d5d26864d0667a9d52f1f3e8a7bf",
+      "review_key": "similar-code:review:v1:745395ad069efa868952a06e93d845b61df555263c7d353fe10630419a5bb627",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "genericQueryPostOp posts one query and returns one page. entityQueryStreamOp streams every page of an entity query over GET. Different verb, and a page against every page."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6d641a8ffc8014138d7c3b8a528c0171bc4d3c6825bd0c04b714de54e93aa6fa",
+      "review_key": "similar-code:review:v1:8f10dc964bae8e99a9c9b0fd3bd878abf02e4c156d4e54991e4db26bfc5865b5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "compileEntityEntry classifies a raw upstream entity operation and fills an InventoryOperation, including the send path, an empty delete envelope and the stream export. fromExtraOperation copies a curated extra operation into the same record, and sets a stream export only for executeQuery. Built from the upstream bundle versus copied from a curation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4bd022f942da4725cbc5d2ca39388ce1ea8924cb28322cb235967ff2c7f1e880",
+      "review_key": "similar-code:review:v1:b9982408b19030d29dbbcc1160367891c978d4f167667edb9e67cf10df4daf10",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
     }
   ]
 }

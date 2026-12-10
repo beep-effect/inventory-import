@@ -11,6 +11,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Bytes from "effect/Bytes"
 import { dual } from "effect/Function"
 import * as Iterable from "effect/Iterable"
 import * as O from "effect/Option"
@@ -315,19 +316,10 @@ const padded = (bytes: Uint8Array): Uint8Array => {
 }
 
 /** Chunks of bytes as one array. */
-const joined = (chunks: ReadonlyArray<Uint8Array>): Uint8Array => {
-  const whole = new Uint8Array(A.reduce(chunks, 0, (size, chunk) => size + chunk.length))
-  A.reduce(chunks, 0, (at, chunk) => {
-    whole.set(chunk, at)
-    return at + chunk.length
-  })
-  return whole
-}
-
 /** One member as `addfile` writes it in the pax format: its pax header if it needs one, its header, its bytes. */
 const memberBytes = (member: TarMember): ReadonlyArray<Uint8Array> => {
   const pax = paxFields(member)
-  const records = joined(A.map(pax, paxRecord))
+  const records = Bytes.concat(A.map(pax, paxRecord))
   const paxHeader = A.isReadonlyArrayEmpty(pax)
     ? []
     : [
@@ -374,9 +366,9 @@ const memberBytes = (member: TarMember): ReadonlyArray<Uint8Array> => {
  * @category converting
  */
 export const tarArchive = (members: ReadonlyArray<TarMember>): Uint8Array => {
-  const body = joined(A.flatMap(members, memberBytes))
+  const body = Bytes.concat(A.flatMap(members, memberBytes))
   const ended = body.length + 2 * blockSize
-  return joined([body, new Uint8Array(Math.ceil(ended / recordSize) * recordSize - body.length)])
+  return Bytes.concat([body, new Uint8Array(Math.ceil(ended / recordSize) * recordSize - body.length)])
 }
 
 /** The CRC-32 table of the polynomial gzip uses. */
@@ -422,7 +414,7 @@ const littleEndian = (n: number): Uint8Array => Uint8Array.of(n & 0xff, (n >>> 8
  * @category converting
  */
 export const gzipFramed = ({ raw, deflated }: { readonly raw: Uint8Array; readonly deflated: Uint8Array }) =>
-  joined([
+  Bytes.concat([
     Uint8Array.of(0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff),
     deflated,
     littleEndian(crc32(raw)),
