@@ -27,7 +27,7 @@ import { journeyCommand } from "../src/commands/Journey/Journey.command.ts"
 import { Journey } from "../src/commands/Journey/Journey.service.ts"
 import { built, cliOf, ranIn } from "./support/folder.ts"
 
-/** What the journey read on the messy sample on 2026-12-09, a fresh Dev stack. */
+/** What the journey reads on the messy sample against a fresh Dev stack. */
 const seen: Seen = {
   readLine: "200 rows read · 20 values fixed automatically",
   rowsRead: O.some(200),
