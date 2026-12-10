@@ -488,7 +488,7 @@ const strictSummary = ({
   readonly ledger: StrictCeiling
   readonly perRule: ReadonlyArray<StrictFinding>
   readonly total: number
-  readonly seconds: number
+  readonly seconds: Duration.Duration
   readonly ceilingFile: string
 }): ReadonlyArray<StrictFinding> => {
   return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
