@@ -22358,12 +22358,18 @@
       "rationale": "worktreeLeftovers filters snapshot.worktrees for non-primary, non-bare, non-prunable merged linked worktrees and maps them via worktreeLeftover; orphanFolderLeftovers filters snapshot.folders for manifest-free folders not nested inside another orphan in the same worktree and maps them via orphanFolderLeftover. Two distinct leftover kinds sharing only the filter-and-map shape."
     },
     {
+<<<<<<< HEAD
       "candidate_id": "similar-code:candidate:v1:b12702e906237f572bb70d64de499fb2df264d0d293f5299a3295610c014c7df",
       "review_key": "similar-code:review:v1:863b0b5dbcfe1bad1d467fc245078c6b72f0947e70cc1dd65e4712d44f580e3c",
+=======
+      "candidate_id": "similar-code:candidate:v1:818ee8b691cfe815aa26787521d4cd5f9b48e754cd47277259a05b20d5249a2c",
+      "review_key": "similar-code:review:v1:a1ade8cc6dbcb7e7bf6286d96fa1aff0d7360bcc85fe7db80e42f404590dc737",
+>>>>>>> origin/main
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
+<<<<<<< HEAD
       "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes, the integration stage's plugin routes and the stage password rule. Their stores and handlers differ."
     },
     {
@@ -22374,6 +22380,9 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
+=======
+      "rationale": "markDispatchedLaunch wraps Playwright's server dispatcher launch method to toggle dispatchingLaunch around client-dispatched launches; refuseUndispatchedLaunch wraps the server browser-type launch method via gatedMethod to reject launches called while dispatchingLaunch is false. They are complementary halves of the launch gate, not duplicates."
+>>>>>>> origin/main
     }
   ]
 }
