@@ -11,8 +11,9 @@
  */
 
 import * as A from "effect/Array"
-import { constVoid, dual } from "effect/Function"
+import { constVoid, dual, pipe } from "effect/Function"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -244,13 +245,19 @@ const decode: {
   (family: EnumFamily, value: number): O.Option<string>
 } = dual(2, (family: EnumFamily, value: number): O.Option<string> => MutableHashMap.get(TABLES[family].reverse, value))
 
+const isAsciiUpper = Num.between({ minimum: 65, maximum: 90 })
+
 const toAsciiLower = (value: string): string =>
-  A.join(
-    A.map(Str.split("")(value), (ch) => {
-      const code = ch.charCodeAt(0)
-      return code >= 65 && code <= 90 ? String.fromCharCode(code + 32) : ch
-    }),
-    ""
+  pipe(
+    value,
+    Str.split(""),
+    A.map((ch) =>
+      O.match(Str.charCodeAt(0)(ch), {
+        onNone: () => ch,
+        onSome: (code) => (isAsciiUpper(code) ? String.fromCharCode(code + 32) : ch)
+      })
+    ),
+    A.join("")
   )
 
 const normalizeLibReference = (lib: string): string => {
