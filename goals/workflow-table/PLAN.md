@@ -14,7 +14,7 @@ Status is `todo`, `doing`, `done` or `dropped`.
 
 | # | Step | Proof | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 0 | Read the vendored Alchemy build (`vendor/alchemy/`): what it does with `DurableClock.InMemoryThreshold`, how an activity's result is journaled and resumed, and how a policy's `retry` schedule is run. Write it in a history file | The history file, citing files and lines of the vendored source | | todo |
+| 0 | Read the vendored Alchemy build (`vendor/alchemy/`): what it does with `DurableClock.InMemoryThreshold`, how an activity's result is journaled and resumed, and how a policy's `retry` schedule is run. Write it in a history file | The history file, citing files and lines of the vendored source | | done |
 | 1 | The package, made with `bun run beep create-package` (its name and family recorded in the history file), and the eight schemas of the SPEC's first acceptance line, with `DefinitionProblem` and `StepOutcome` as tagged unions | The package's tests decode a valid definition and refuse an invalid one; CI green | 0 | done |
 | 2 | `checkDefinition` and `step`, pure, with property tests over generated definitions and event sequences, and the version rule of objective 4 in the snapshot | The tests of the SPEC's second, third and fifth acceptance lines; the two broken variants seen to fail | 1 | done |
 | 3 | The contracts `WorkflowCatalog`, `WorkflowDefinitions` and `WorkflowRunner` with in-memory adapters and a test catalogue; the first vertical slice as a story test | The SPEC's fourth acceptance line | 2 | done |
