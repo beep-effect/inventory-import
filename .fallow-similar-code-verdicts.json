@@ -7355,6 +7355,24 @@
       "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:fa3b19e87c67f43e1b659e49da675e47c511d846e38efb1d0d5d19c3345f4087",
+      "review_key": "similar-code:review:v1:2bcd8691108f8f84503299f2797200121fb9a8de3cdb781354587fddb0d8b291",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planLines formats plain-text terminal log lines with partition weights and reasons. planSummaryMarkdown renders a GitHub Actions Markdown summary with computed marks and pipe-escaped tables showing the stage or job of each partition."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e37081fe3c35ea1d2b3c24607c8f9d4147cbedc6b1d4729396b053278bed2f08",
+      "review_key": "similar-code:review:v1:1f4d524ea18ff7414fcc3e5816c16ee68cac169917472cdba1c1df140a540efc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planMarks computes the lane:* and skipped:* GitHub label strings from a CiPlan. planLines formats human-readable terminal log lines for each allocated and left-out partition. Different return semantics and consumers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:e73fb1df838ad49c4c5ec48d1232b8ad8cad0275016bb9e09d75230fdd718653",
       "review_key": "similar-code:review:v1:a29084baf219dcb5e6605aa11980b8357d9ae35244c2a82f4cae2673ffb4a802",
       "candidate_worthy": true,
@@ -10784,6 +10802,168 @@
       "rationale": "listText in the scratchpad's TableAddress.rules.ts and joinListValue in vendored data-table-parsers.ts quote list items with comma, quote or untrimmed spaces and join with ','; joinListValue is module-private in a vendored file never edited, so the experiment keeps its copy."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:ed72eab64e31e69ea933d3f614a73cd07782af78a38e6bf9925ed3e352f776b8",
+      "review_key": "similar-code:review:v1:3c9b42538cfff25f585b4f574351b7d9b80d2e4fbec392769cebe165b539c337",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Inverse test assertion helpers: expectRender asserts a Result succeeded and returns the rendered string; expectRenderFailure asserts it failed and returns the SectionRenderError."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a7080091859773a8c136ff82cd568ad6913fd475142e98588ef6200195baf52d",
+      "review_key": "similar-code:review:v1:bf739607c028f3f9f52d4aaa21841dd224ed872a3c016445f18369884c202262",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ruleEndBeforeSuffix locates the marker gap end before a comment suffix and delegates to literalSuffixGap when the suffix has non-empty content; one calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f201770069845c10a8d4cc516bfecd4695519453f2e5a47471a70953df3e68bf",
+      "review_key": "similar-code:review:v1:a10075b308f71a8fd627de956c941a9cdd2622a96257e185c51949b6525980c0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Base class method SectionDialect.spellings returns an empty array for ruled dialects; subclass override LiteralMarkerDialect.spellings returns its configured literal markers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2c8f59103f8e5e1380e6201dfd78839a5cdb2c99a18a84c3d29399f6875e4819",
+      "review_key": "similar-code:review:v1:510e8891b530558a288765c10c130bbaaf6ce221d97da140767416204e80808f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Base class SectionDialect.literalMatchers returns an empty array; subclass override LiteralMarkerDialect.literalMatchers compiles and memoizes literal-marker regex scanners."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:08a4124dc6cf0f9d2a3709cd80aa9375bd19203c1316e18bf633e439e1569828",
+      "review_key": "similar-code:review:v1:5cdf378b2681215a096a0c0ab242fceac24d813857570d2bacc34b2041da4d18",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SectionDialect.literalMatchers returns empty on the base class for literal markers; SectionDialect.matchers returns memoized ruled-marker matchers compiled via compileMatchers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1546d7dc26ee0d2aea6968c0460d0e16425dd69a031b0fe869b43232b4f387af",
+      "review_key": "similar-code:review:v1:095e10932bd46ae89e161b12bfee5704a4deab15aa22a4574750104feff2950d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "managed-section scan.ts lineStarts splits only on LF without memoization; yaml composer state.ts getLineStarts handles CR, CRLF, and LF with single-entry caching across an independent package."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4c942c7aad0c2cf8cf532c4da732c4c5b218d24983ffeebd9a95c4d0717b8f00",
+      "review_key": "similar-code:review:v1:f9370f2511fd945ccca235d7bd9a198b05d386011fc438c6e8907deddc872df5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Distinct attribute-scanner cursor functions: nonTrailingSeparatorEnd skips horizontal separator runs and rejects trailing whitespace; closingQuoteRefusingLineBreaks scans for a closing double quote while refusing line breaks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6ef3df821354e4e3566db8c51eed8681813026383147d37e00398d8bc9dc5d95",
+      "review_key": "similar-code:review:v1:1f9579acda87a8f93b9dd3ae57cebd902922eb7eb25f90b6611f4fdc324840c0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readNextPair consumes a required inter-attribute separator and then delegates to readPair, which parses a single name=\"value\" pair into the attributes record."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:00831f7ab55f24c8ff68779607c31a28a4c3ded33673ec604a1a237ee32dddb9",
+      "review_key": "similar-code:review:v1:2bc5cd825e5e0cf092806813bd948ebb3f8ea93ad1c10bf8fde9f15b0f28abae",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "nonTrailingSeparatorEnd advances past separator characters and refuses end-of-run; nameEnd validates an ASCII name start character and advances past valid attribute name characters."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1f529e6fd41c336b5a7d4c93302f959d9e0e63c29c1de16a34b5e1cd582ed26d",
+      "review_key": "similar-code:review:v1:9ee824695ea7d8035d91d1107a4bff95a5d87ed95bcf509f7feea03608849b1b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "skipWhile is a generic predicate-advancing loop; closingQuoteRefusingLineBreaks specifically distinguishes a closing double quote (returning its index) from a line break or EOF (returning REFUSED_INDEX)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5b1119f45da2f9b834da97a6374f69b5b8f11616db4d45186692b0ab809301a3",
+      "review_key": "similar-code:review:v1:04611641b09e65cc8f8bbdd22b5e1c9225c9d61277a431c11fb21d5ed20b1c44",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Distinct state-transition helpers in managed-section scan.ts: closeOpenSection finalizes an open section when its matching end marker is seen; placeSection records a completed section span into the document state."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:36b5bc756f3832131e8e2d537ed429fd729c4a4cbc44c8d318ec3c283b034dea",
+      "review_key": "similar-code:review:v1:88534ce46f561dac6f8d31d40b82de003b49dc07c33220b5c7f16d5c354cdaa6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "xlsx ooxml.ts attribute extracts an XML attribute from an OOXML tag; managed-section SectionDialect.ts invalidAttribute validates a Record of section attributes and returns the first invalid attribute name."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b26be4027f8a8c9650e5fc5a599af25e8aafa47828fb2cf56d1dac2159f09e3c",
+      "review_key": "similar-code:review:v1:af1925b96c5701381707019ca8fa5eb7d0828629067f9604a2b29bf107f44d7b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "managed-section multilineBoundariesAndCrLfBreaks collects regex line-ending and CR/LF offsets including U+2028/U+2029; jsonl Line.split slices a string into UTF-8 byte-measured LineSlice objects."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e21f531f6188a0d13f0e1ee7d30bd97713200227a28e8206825806441f039ba2",
+      "review_key": "similar-code:review:v1:8d0b9e5d31ae28ef0f29cbec2475dca855c8d8ed0eefb5dccaf858f87936ce8a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LiteralMarkerDialect.literalMatchers memoizes compiled literal-marker scanners; SectionDialect.matchers memoizes ruled-marker scanners from compileMatchers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:679d2624e8060070a60262b3e38ad214d6c90a874848c6f8d3baeec248d3addb",
+      "review_key": "similar-code:review:v1:8cd8b9d161bdc203e4791fa14ead2840170a7df724db7f971ef5391f2b8b1f35",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "literalMatches yields matches for fixed literal begin/end marker pairs via capturing group indices; styleMatches yields matches for ruled comment-style markers using boundary cursors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:098dd5776617226855b2417cc839fc28db3c24c5a925ba5707db86a1c5433167",
+      "review_key": "similar-code:review:v1:e555594d398653f71f52fb49036760df751c6d963a13d646c28175212f68761e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "scan.ts lineStarts returns LF-based line start offsets for diagnostic line numbers; SectionDialect.ts multilineBoundariesAndCrLfBreaks computes JS RegExp multiline $ boundaries (including U+2028/U+2029) alongside CR/LF break offsets."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:351d9acaa2805c02befb0d4e8bb56a9542a9a5cffe4c9bec24235e7ed57ba4da",
+      "review_key": "similar-code:review:v1:fd4d9a9724a0e8d1824a301b2388c81214636ea8577b1b3731e7a47f2464c96f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "assignSlots maps existing on-disk sections onto their declared target slots; placeMissing determines insertion positions for declared sections absent from disk using nearest existing anchors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:56bffcbcb8e8ac176555455b5172b9f3bc43494be1be330e38930ec5b598b77a",
+      "review_key": "similar-code:review:v1:17bb0f0dccffdb9b4912a38ce61e5994fe1c75949cf73890cc87bee0f56e88a2",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parse asserts SectionDocument.parseResult succeeded and returns the parsed SectionDocument, while parseFailure asserts the opposite outcome and returns SectionParseError; they have opposite assertion polarity and return types."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:a6abd764a3e460531177c10c0aead01dd8da1c4b21b2445c87ce08b3d9b1c4be",
       "review_key": "similar-code:review:v1:29deacb6f3507081e9152736ebf6cdbe6f615e5b66b63a7cebed7a031d6944f6",
       "candidate_worthy": true,
@@ -11196,6 +11376,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Ci.test standIn records comment, edit and issue writes in a Ref and lets the label and comment reads be given; Census.test standIn refuses every write and lets only repository, runsIn and jobsOf be given."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:208943554c89f5ab007f81558673b3ef36f7ec418e32e478245875d3f8253847",
+      "review_key": "similar-code:review:v1:14420729552874fff2e18d4d4d6829125668cb43978368b5cd1cea53bbe5f093",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5cc854fc34b993b1ba90ab7a1fb88d224672c3d106f68d348fbe9be6b75e3e08",
+      "review_key": "similar-code:review:v1:406cfeafbacd71428b8774daf3998d7faf9b16383e94b57d055e2aa2e33e576f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "given provides a command group's loaded layers to the CLI's call; provideLayerThroughScope is a test helper of the JSONL journal that builds a layer in a scope for an integration test. They share only Layer plumbing, in different packages and for different callers."
     },
     {
       "candidate_id": "similar-code:candidate:v1:acfbfcfb548246666e835518474f1d7963c77e870acfda6bc7d379fe88e2a340",
@@ -20369,6 +20567,33 @@
       "rationale": "FacetedContent wraps a Popover+Command searchable list; SelectContent wraps ui-sdk's SelectContentPart popup."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:b4fa601f5f06ad36f2cad463b69606d0b82be3bdb26b1e80fa3dbfcb971c28f3",
+      "review_key": "similar-code:review:v1:03b71610c502edf8f9271f4c5ebde21d069cb5f8a8e55d678f0dd4f9c1a49d04",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFacetedFilter in @inventory/data-table takes the selected values and onChange for the schema-driven table. DataTableFacetedFilterContent in the kit reads and writes a TanStack column filter, and names its trigger with the column's filter phrase. Same chip shape, two state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9fb20c602f9186308a6745215bd826543de795bcc28bb18d6b7f98034af72567",
+      "review_key": "similar-code:review:v1:78efda014d755cd622f58ddaf817ea5e0ebd223f6b518e82104efceee5fd0291",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SelectFilterValue in the kit's filter menu writes one filter row's option value through onFilterUpdate. DataTableFacetedFilterContent is the toolbar chip that writes the whole column filter and shows counts and Clear. Different controls."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2c02a93a1b8e3c647450dab35c4966b4e2ff06d3b45cfb5bb3c2f97e07968bcc",
+      "review_key": "similar-code:review:v1:d61001b2047e39c909f5bc5a70272d963bff8ea5e09b0e23f118622dd7877d9f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFacetedFilterContent writes a TanStack column filter from the toolbar. SelectFilterValue in @inventory/data-table writes one filter-menu row draft from that package's column options. Different packages, places and writes."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ca23a8dd5cf626b4dce4d929750b3e779bacfe00e6e355345506b276435c7f72",
       "review_key": "similar-code:review:v1:e21f7cc304a9355098706bd43386b0755fa98dcf6989ebda9e89a25c2bba728b",
       "candidate_worthy": true,
@@ -22457,166 +22682,463 @@
       "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:ed72eab64e31e69ea933d3f614a73cd07782af78a38e6bf9925ed3e352f776b8",
-      "review_key": "similar-code:review:v1:3c9b42538cfff25f585b4f574351b7d9b80d2e4fbec392769cebe165b539c337",
+      "candidate_id": "similar-code:candidate:v1:e2b48661d3b6ac8b1f8ec96304da10ce9a414b68a32d66ee3e4e5d92a16680a1",
+      "review_key": "similar-code:review:v1:8192ad52b3905dc66ba8c3d4f9af4e7518bd0aa684faf397b7b3af02010c8881",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "Private 4-line SchemaError factory duplicated between @beep/rdf's SemanticSchemaMetadata and @beep/schema's internal Conformance.collector so @beep/rdf does not depend on @beep/schema's private collector helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c969ce06e87ca4d09adc422ef3592a515f8324e951b76bc11b0a5e50da6a18d0",
+      "review_key": "similar-code:review:v1:03b2ae61c25f60f50da73e77c1911c61e4c878929ea1313f34f9e36fa4495767",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "Inverse test assertion helpers: expectRender asserts a Result succeeded and returns the rendered string; expectRenderFailure asserts it failed and returns the SectionRenderError."
+      "rationale": "parentSubjects filters quads by predicate and object to project subjects, whereas objects filters by subject and predicate to project object terms. Opposite graph traversal directions and return types."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:a7080091859773a8c136ff82cd568ad6913fd475142e98588ef6200195baf52d",
-      "review_key": "similar-code:review:v1:bf739607c028f3f9f52d4aaa21841dd224ed872a3c016445f18369884c202262",
+      "candidate_id": "similar-code:candidate:v1:9f2ad7b4ac74b816033318bc51043095b7a72c48dc191fd30f0f74491c8e51d8",
+      "review_key": "similar-code:review:v1:a44f7c605fe4bef9dfdaf4c007069254a1ef7df207e59344d2d948aacb28662e",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "ruleEndBeforeSuffix locates the marker gap end before a comment suffix and delegates to literalSuffixGap when the suffix has non-empty content; one calls the other."
+      "rationale": "constructMetadata builds PROV-O entity/activity/agent metadata taking an explicit section and equivalenceBasis; relationMetadata builds PROV-O relation metadata omitting section and fixing equivalenceBasis to bounded bundle field equality."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:f201770069845c10a8d4cc516bfecd4695519453f2e5a47471a70953df3e68bf",
-      "review_key": "similar-code:review:v1:a10075b308f71a8fd627de956c941a9cdd2622a96257e185c51949b6525980c0",
+      "candidate_id": "similar-code:candidate:v1:2b22bb44236041e2539a683c1ac3441680517d0cf0422f57cbbb4e23258bdcbd",
+      "review_key": "similar-code:review:v1:6786f5ae3a847d0f257d6130c97c334aa63df041fda24bbb9cf1f2a72f111c0e",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "Base class method SectionDialect.spellings returns an empty array for ruled dialects; subclass override LiteralMarkerDialect.spellings returns its configured literal markers."
+      "rationale": "relabelSubject maps BlankNode terms within the Subject union while relabelGraph maps BlankNode terms within the GraphTerm union. Kept separate to preserve distinct RDF term union types."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:2c8f59103f8e5e1380e6201dfd78839a5cdb2c99a18a84c3d29399f6875e4819",
-      "review_key": "similar-code:review:v1:510e8891b530558a288765c10c130bbaaf6ce221d97da140767416204e80808f",
+      "candidate_id": "similar-code:candidate:v1:e039f9189b13b605217713da01ac0001713397e3946aa823b1c91436b0c15c0e",
+      "review_key": "similar-code:review:v1:09a165c6fcbf5cf8ea1979ca38fc87339a6ca7256202a5f3452ca85e02605c6b",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "Base class SectionDialect.literalMatchers returns an empty array; subclass override LiteralMarkerDialect.literalMatchers compiles and memoizes literal-marker regex scanners."
+      "rationale": "encodeUsage encodes a PROV Usage record (activity -> entity with PROV_USAGE, PROV_QUALIFIED_USAGE, PROV_USED) while encodeGeneration encodes a PROV Generation record (entity -> activity with PROV_GENERATION, PROV_QUALIFIED_GENERATION, PROV_WAS_GENERATED_BY)."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:08a4124dc6cf0f9d2a3709cd80aa9375bd19203c1316e18bf633e439e1569828",
-      "review_key": "similar-code:review:v1:5cdf378b2681215a096a0c0ab242fceac24d813857570d2bacc34b2041da4d18",
+      "candidate_id": "similar-code:candidate:v1:d3946cd7c9707f6d1bd3249df6a40ba508c35b88387b5faa8a503d08ea011594",
+      "review_key": "similar-code:review:v1:085dac623bef190f303c929a23e4e132fc69ed0a27be2c2a4eb7a1d42688c8c1",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "SectionDialect.literalMatchers returns empty on the base class for literal markers; SectionDialect.matchers returns memoized ruled-marker matchers compiled via compileMatchers."
+      "rationale": "relabelObject narrows and returns ObjectTerm while relabelGraph narrows and returns GraphTerm. Distinct RDF term union types."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:1546d7dc26ee0d2aea6968c0460d0e16425dd69a031b0fe869b43232b4f387af",
-      "review_key": "similar-code:review:v1:095e10932bd46ae89e161b12bfee5704a4deab15aa22a4574750104feff2950d",
+      "candidate_id": "similar-code:candidate:v1:f6880c290bf1d136dfb2c5b861318d215c086d6d6ad76a8195b63471dfaefefd",
+      "review_key": "similar-code:review:v1:1d18b61059ad7136f69dd5ae8b1f08fe34db29ef90516ff0badd809da6ada85f",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "managed-section scan.ts lineStarts splits only on LF without memoization; yaml composer state.ts getLineStarts handles CR, CRLF, and LF with single-entry caching across an independent package."
+      "rationale": "makeSemanticSchemaMetadataResult validates unknown input and returns a Result; makeSemanticSchemaMetadata accepts Encoded input, calls makeSemanticSchemaMetadataResult, and unwraps or throws SchemaError."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:4c942c7aad0c2cf8cf532c4da732c4c5b218d24983ffeebd9a95c4d0717b8f00",
-      "review_key": "similar-code:review:v1:f9370f2511fd945ccca235d7bd9a198b05d386011fc438c6e8907deddc872df5",
+      "candidate_id": "similar-code:candidate:v1:fdfa977f646a6e5e5e284956b7925b504c86e540ba2cca08237568d56aa71e43",
+      "review_key": "similar-code:review:v1:b865d1a55c22f6c9c994c0308429a9e68d618aadce9a01f915109df14136be0a",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "Distinct attribute-scanner cursor functions: nonTrailingSeparatorEnd skips horizontal separator runs and rejects trailing whitespace; closingQuoteRefusingLineBreaks scans for a closing double quote while refusing line breaks."
+      "rationale": "relabelSubject narrows and returns Subject while relabelObject narrows and returns ObjectTerm. Distinct RDF term union types."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:6ef3df821354e4e3566db8c51eed8681813026383147d37e00398d8bc9dc5d95",
-      "review_key": "similar-code:review:v1:1f9579acda87a8f93b9dd3ae57cebd902922eb7eb25f90b6611f4fdc324840c0",
+      "candidate_id": "similar-code:candidate:v1:32eb1b6c699ffef7f4201d4d1e84d2280017ccf6a4cffc97244de426f3d408ce",
+      "review_key": "similar-code:review:v1:b777abd8984ebf96af399025b842bcd9dad577fa857f2cf8f626c868ddf4d6dd",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "readNextPair consumes a required inter-attribute separator and then delegates to readPair, which parses a single name=\"value\" pair into the attributes record."
+      "rationale": "Test arbitrary helpers that swap BlankNode terms for pooled blanks while preserving the distinct Subject and GraphTerm union types."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:00831f7ab55f24c8ff68779607c31a28a4c3ded33673ec604a1a237ee32dddb9",
-      "review_key": "similar-code:review:v1:2bc5cd825e5e0cf092806813bd948ebb3f8ea93ad1c10bf8fde9f15b0f28abae",
+      "candidate_id": "similar-code:candidate:v1:9ee6306f89cc909157a7b3cb8caff30d62144ddeb3e44004d881722d98e765fe",
+      "review_key": "similar-code:review:v1:92df372ec858ffc7d715b370d8055fafc5d6d208290489f8cf8ab921d35b0f0c",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "nonTrailingSeparatorEnd advances past separator characters and refuses end-of-run; nameEnd validates an ASCII name start character and advances past valid attribute name characters."
+      "rationale": "Test arbitrary helpers that swap BlankNode terms for pooled blanks while preserving the distinct ObjectTerm and GraphTerm union types."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:1f529e6fd41c336b5a7d4c93302f959d9e0e63c29c1de16a34b5e1cd582ed26d",
-      "review_key": "similar-code:review:v1:9ee824695ea7d8035d91d1107a4bff95a5d87ed95bcf509f7feea03608849b1b",
+      "candidate_id": "similar-code:candidate:v1:a0e5abef752eb6cb98ef75dde462c45731bf5dff0e834dbd96f2c6ec04e7ba9c",
+      "review_key": "similar-code:review:v1:d35109def1b02701e9dffbcd0a19cdca228cbd7c2048c430f55c2c736b0978eb",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "skipWhile is a generic predicate-advancing loop; closingQuoteRefusingLineBreaks specifically distinguishes a closing double quote (returning its index) from a line break or EOF (returning REFUSED_INDEX)."
+      "rationale": "Test arbitrary helpers that swap BlankNode terms for pooled blanks while preserving the distinct ObjectTerm and Subject union types."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:5b1119f45da2f9b834da97a6374f69b5b8f11616db4d45186692b0ab809301a3",
-      "review_key": "similar-code:review:v1:04611641b09e65cc8f8bbdd22b5e1c9225c9d61277a431c11fb21d5ed20b1c44",
+      "candidate_id": "similar-code:candidate:v1:1b38657fe2a2626ffaefa61f9f341b74c33e132ec08b43302ea4fd963abe3d1a",
+      "review_key": "similar-code:review:v1:4f0202261d9a61c7728c2d2fabb27ac0b1aa9809407af29c3518082577a30378",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "Distinct state-transition helpers in managed-section scan.ts: closeOpenSection finalizes an open section when its matching end marker is seen; placeSection records a completed section span into the document state."
+      "rationale": "relabelBlank unconditionally constructs a relabeled BlankNode; relabelGraph checks BlankNode.is on a GraphTerm and delegates to relabelBlank only for blank nodes."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:36b5bc756f3832131e8e2d537ed429fd729c4a4cbc44c8d318ec3c283b034dea",
-      "review_key": "similar-code:review:v1:88534ce46f561dac6f8d31d40b82de003b49dc07c33220b5c7f16d5c354cdaa6",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "unrelated",
-      "rationale": "xlsx ooxml.ts attribute extracts an XML attribute from an OOXML tag; managed-section SectionDialect.ts invalidAttribute validates a Record of section attributes and returns the first invalid attribute name."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:b26be4027f8a8c9650e5fc5a599af25e8aafa47828fb2cf56d1dac2159f09e3c",
-      "review_key": "similar-code:review:v1:af1925b96c5701381707019ca8fa5eb7d0828629067f9604a2b29bf107f44d7b",
+      "candidate_id": "similar-code:candidate:v1:bed6bff54ce224c9038a53b3bc3d6378ceaa18b2ffb53e26c0343a925041644e",
+      "review_key": "similar-code:review:v1:e49c2406cd73ba98da5ed02a53e17c5854e70c536d1ec2294ee25bf5893f800d",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "managed-section multilineBoundariesAndCrLfBreaks collects regex line-ending and CR/LF offsets including U+2028/U+2029; jsonl Line.split slices a string into UTF-8 byte-measured LineSlice objects."
+      "rationale": "toCodePointsOverWellFormedPrefix converts a Position into UnicodeCodePoint units; positionRange validates a non-empty WebAnnotationTextPositionSelector and converts from UnicodeCodePoint to Utf16CodeUnit."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:e21f531f6188a0d13f0e1ee7d30bd97713200227a28e8206825806441f039ba2",
-      "review_key": "similar-code:review:v1:8d0b9e5d31ae28ef0f29cbec2475dca855c8d8ed0eefb5dccaf858f87936ce8a",
+      "candidate_id": "similar-code:candidate:v1:637327615455c02ee8ec7219caeee47d8a7e8233f8caa94471071e978b00cc0d",
+      "review_key": "similar-code:review:v1:cb5ed37353d4d84c1e3bd48e6a68252fc2c817c09c60f02b4b768e326141abc1",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "LiteralMarkerDialect.literalMatchers memoizes compiled literal-marker scanners; SectionDialect.matchers memoizes ruled-marker scanners from compileMatchers."
+      "rationale": "decodeGeneration decodes PROV_QUALIFIED_GENERATION/PROV_WAS_GENERATED_BY into a Generation record (entity parent, activity target); decodeUsage decodes PROV_QUALIFIED_USAGE/PROV_USED into a Usage record (activity parent, entity target)."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:679d2624e8060070a60262b3e38ad214d6c90a874848c6f8d3baeec248d3addb",
-      "review_key": "similar-code:review:v1:8cd8b9d161bdc203e4791fa14ead2840170a7df724db7f971ef5391f2b8b1f35",
+      "candidate_id": "similar-code:candidate:v1:708b2b7943983c9bb1845c99154dd654f7b875baa33b68bde62f70718f82ca62",
+      "review_key": "similar-code:review:v1:3b008c5f9b24de9bfc9f645a1a073812754d12f64679d3099bc6a9a2de7aae1d",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "literalMatches yields matches for fixed literal begin/end marker pairs via capturing group indices; styleMatches yields matches for ruled comment-style markers using boundary cursors."
+      "rationale": "relabelBlank constructs a relabeled BlankNode directly; relabelSubject guards a Subject union and calls relabelBlank only when the term is a BlankNode."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:098dd5776617226855b2417cc839fc28db3c24c5a925ba5707db86a1c5433167",
-      "review_key": "similar-code:review:v1:e555594d398653f71f52fb49036760df751c6d963a13d646c28175212f68761e",
+      "candidate_id": "similar-code:candidate:v1:edb697319c8767415d3e5ea1ddb54000ef20eb38cdbc9c5ffa9c2e0371856946",
+      "review_key": "similar-code:review:v1:71502c614618b80460735ba6abae6bcb881bea0f28ab01ed5fba7882f6537f86",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "scan.ts lineStarts returns LF-based line start offsets for diagnostic line numbers; SectionDialect.ts multilineBoundariesAndCrLfBreaks computes JS RegExp multiline $ boundaries (including U+2028/U+2029) alongside CR/LF break offsets."
+      "rationale": "fromPosition checks that quote selectors agree with an already-resolved Position range; fromUniqueQuoteThatEncodesAgain resolves a range solely from quote selectors and checks code-point prefix well-formedness."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:351d9acaa2805c02befb0d4e8bb56a9542a9a5cffe4c9bec24235e7ed57ba4da",
-      "review_key": "similar-code:review:v1:fd4d9a9724a0e8d1824a301b2388c81214636ea8577b1b3731e7a47f2464c96f",
+      "candidate_id": "similar-code:candidate:v1:05711aa865b5b20b28f519a72add016f8de5a3724346cd83a3b390266e8ff5cb",
+      "review_key": "similar-code:review:v1:24555424248d104f1559f14a04897d9eb3a3f618cde25e526224e3ef5178869b",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "assignSlots maps existing on-disk sections onto their declared target slots; placeMissing determines insertion positions for declared sections absent from disk using nearest existing anchors."
+      "rationale": "requireValue unwraps an Option and fails on None with Missing; singleValue inspects an array of values and returns Option (None on empty, Some on length 1, failure on >1)."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:56bffcbcb8e8ac176555455b5172b9f3bc43494be1be330e38930ec5b598b77a",
-      "review_key": "similar-code:review:v1:17bb0f0dccffdb9b4912a38ce61e5994fe1c75949cf73890cc87bee0f56e88a2",
-      "candidate_worthy": false,
+      "candidate_id": "similar-code:candidate:v1:c32477035487dc99870cad9fc985f6be94ba5536467364a523130ae882806dc1",
+      "review_key": "similar-code:review:v1:22e75115acbcbd556f81b1061afbdaae96031d0d92342a9df824f85cd14ece07",
+      "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "parse asserts SectionDocument.parseResult succeeded and returns the parsed SectionDocument, while parseFailure asserts the opposite outcome and returns SectionParseError; they have opposite assertion polarity and return types."
+      "rationale": "relabelBlank constructs a relabeled BlankNode directly; relabelObject guards an ObjectTerm union and calls relabelBlank only when the term is a BlankNode."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e2000ea10556148e2b4e58af82f67e8a397888beb07b0da33192f889e212ae70",
+      "review_key": "similar-code:review:v1:ff9e85e156e9db2371a74a2abf850da202699877e1f5f53226211f60ff1f3470",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "collectSemanticSchemaMetadataResult traverses a schema and returns all validated metadata entries as an array; getSemanticSchemaMetadataResult calls it and maps A.head to return Option of the first entry."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b02d911ae8fad4eed752ce4b61d8fa23957146a787f062c3e93cf065a244be92",
+      "review_key": "similar-code:review:v1:6ae6c02528f907be4adf2d6afe717f555a66d53898f198d14727e4822e757139",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "links encodes a required ReadonlyArray<ObjectRef> into quads; optionalLinks unwraps an Option of refs, returning empty quads on None and delegating to links on Some."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3271c1ae8ac2560b764f6170f507b16e5901115ec02b36e4761e31f909bcec23",
+      "review_key": "similar-code:review:v1:96f6f819d84ef4dcad9586b91821d80c063126d5bfb3bfdb96350521a0b1fb07",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Resolution.test.ts unique is a test fixture builder accepting a pre-sliced quote text; Resolution.ts unique is a production constructor that slices the quote from sourceText."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a75f27ae95d7a2a322f86574eb899dd0ca69912961013f358f69b3fc7f137808",
+      "review_key": "similar-code:review:v1:2acf8b2463092e4fefbe170ed436fb10582fd3d40d3751d13fcd4fe20a7c9557",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "decodeEntity decodes prov:Entity predicates (wasGeneratedBy, wasAttributedTo, hadPrimarySource, wasQuotedFrom, wasRevisionOf, wasDerivedFrom, generatedAtTime); decodeActivity decodes prov:Activity predicates (used, wasAssociatedWith, startedAtTime, endedAtTime)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3a86b2cd939883573a3dcfb0bf2952123c0979d2425514a21345f27222838611",
+      "review_key": "similar-code:review:v1:bb112ec651398c99b932d7f8cdcb5173a20df10136e28bcbbf5fabaa1fdd4f2f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "refuseParts constructs a LiteralFormRefused error value from LiteralParts; formOfParts classifies LiteralParts into Simple, Typed, or LangTagged LiteralForm and calls refuseParts on invalid combinations."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a0f51195d2cdc10f8b2a23fc437869790facd6e941f258ba1cd7ab9fd4507793",
+      "review_key": "similar-code:review:v1:23f08d94dfb0b9c1102dbd966bca9b2edd161ec4a1e10300d57f33c6d2f2b5ba",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Test helpers in Dataset.laws.test.ts: blankDegrees computes degree signatures of blank nodes for invariant checks, while rewirings generates mutated neighbor datasets by redirecting blank edges."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:865cfc2fae5eb013d13f1437c3a68fec5383725a1fa4a9595f52575f335499a7",
+      "review_key": "similar-code:review:v1:6512640070ec80774f48dbd76c292b70f5430ad504f0fb7d761f308278ba9267",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Distinct state-machine transition handlers in PnLocal tokenizer: stepNone starts Escape/Percent/Raw tokens from idle state, while stepPercent validates hex digits inside an active %XX escape."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:97290119ec8ff6945648b930f4620c76b268f9eabb0890a58bcb1e6bb07062e7",
+      "review_key": "similar-code:review:v1:4225983ce8f0eecf7ab8081bc38a9494857a2b3e5bfec5eb89f0cdca0f58fd6f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodeAttribution encodes PROV Attribution (entity -> agent via PROV_ATTRIBUTION/PROV_WAS_ATTRIBUTED_TO); encodePrimarySource encodes PROV PrimarySource (entity -> source entity via PROV_PRIMARY_SOURCE/PROV_HAD_PRIMARY_SOURCE)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:378d87bcdd18dc95aa3efafeec696dc426545a12c0a2437c2cf0709c98f89213",
+      "review_key": "similar-code:review:v1:0b95967bee5619cc73ef9364a45aebb83a80aa6ca21b0842762999f68d332b6b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodePrimarySource encodes PROV PrimarySource (entity -> source entity); encodeDerivation encodes PROV Derivation (generatedEntity -> usedEntity with PROV_DERIVATION/PROV_WAS_DERIVED_FROM)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:eb178c9a68b57d82fb8c135060326124d2865e33b0b92c2dc633740313cd6791",
+      "review_key": "similar-code:review:v1:f6f04260903c45cb51bd519e5ecdae17506c772257e5073d55fc8867cb6875ed",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isAsciiUnreserved checks RFC 3987 ASCII unreserved code points (number); isPnChars checks SPARQL/Turtle PN_CHARS character class including Unicode ranges and U+00B7 (string)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a28f02d668a5893ceee10d80117358bba960ed2beed752cd7bedec7418d6f96d",
+      "review_key": "similar-code:review:v1:1e467eb8f79a05bee48daba777346217fead03eff75393fe837b3080ae60afd9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodeAttribution encodes PROV Attribution (entity -> agent); encodeDerivation encodes PROV Derivation (generatedEntity -> usedEntity) with different PROV-O class and property IRIs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dcf9d65d97e386edfccfb6f373c2a16e19102039ed6d5c42cd889108dbed818e",
+      "review_key": "similar-code:review:v1:1e83e938d79fde6f644182502c8f6e82e8a4d2bfe6cda57ea86ae5592df30339",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Rdf.ts formOfParts classifies LiteralParts into a Result<LiteralForm, LiteralFormRefused>; Literal.fromParts.test.ts outcome is a test helper that calls Literal.fromParts and maps the result to a short tag string for assertions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:379b94e77a31469fb3efcd475f916687342013fbc6491b7ba0cc1fd7f0ac1103",
+      "review_key": "similar-code:review:v1:592bb0b7ad0193579e4c0a7279be09d5ea5b7a1644c4b0f28f2c79d6508e7069",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodeActivity serializes a PROV Activity record with its activity predicates and start/end timestamps; encodeEntity serializes a PROV Entity record with entity derivation/attribution links and generatedAtTime."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b0f4b15230db3827d68d99e1b594d33ebeb07385eea96a4b6d06eec4cf610322",
+      "review_key": "similar-code:review:v1:9753c40b08b01b9231826b3cf8997e870bfdec14b84f7612e1d603c267b360d7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodeUsage encodes PROV Usage (activity -> entity with optional atTime); encodeAttribution encodes PROV Attribution (entity -> agent) with different PROV-O IRIs and fields."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b582014096fc3140881f1e25b0c03e7cef172abaea3f5bc47f6b8beed3dcc379",
+      "review_key": "similar-code:review:v1:50403dbb05e9c2d27694aa53aef1199bf212cb4c298de0a58352ee013e75207c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "collectSemanticSchemaMetadataResult extracts and validates all semantic metadata annotations from a Schema into a Result array; makeSemanticSchemaMetadata validates a single Encoded payload and returns or throws."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:474e21a4b894b87e061cd009c00b777635b6fcfa0c60ebd0278a72623e3cde87",
+      "review_key": "similar-code:review:v1:22a1eb5496a397a339968255ba917c0286882353f45f520dcb1ac5a629c877d3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "collectSemanticSchemaMetadataResult traverses a Schema's AST annotations and decodes an array of payloads; makeSemanticSchemaMetadataResult decodes a single unknown metadata payload."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d3edcaf91ad8712ad2a041d48570c89de11309a642497401411ea60ba78ceca9",
+      "review_key": "similar-code:review:v1:62cb86691b1f1d7c96a703a72e96360769055bf3c32d83949e1649a5f4be04f1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parentSubjects returns Subject terms linked to an object by one predicate; relationClaims calls parentSubjects and objects to collect all quads claimed by a qualified PROV relation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6a5b38d4cd7b72de24ee150249d6327027985ee520734cb14afe45ddc86ea07f",
+      "review_key": "similar-code:review:v1:fdefdbcb4fd01765905e8c6e8c724fb2b7f695a9fb246e4813a44a67cc0fecac",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "objects returns ObjectTerm values for a subject/predicate pair; relationClaims calls objects and parentSubjects to collect all quads belonging to a qualified PROV relation."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9d13364f66676b904ad43ba918556986834607c1f97ec603d3f3a8132f3104d6",
+      "review_key": "similar-code:review:v1:c1038d5db0e35d870803b74a74790b334e4246c4e1d604b039e7c5b607a3a54e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "refusalOf extracts Option<WebAnnotationAnchorRefusal> from a Result; assertRefused calls refusalOf and asserts equality against an expected refusal reason."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:6195a1428cfb74483a15558fb8677666a26352499a20fa351ea9836bdb890eee",
+      "review_key": "similar-code:review:v1:95088b46c4db9ac9b4b792a09b0372c303216875c34d650f9ea68f8336afccdd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "acceptsEscapedUnits validates already-tokenized LocalUnit values including escape sequences; isSafeLocalInternal validates raw unescaped string characters against safe local-name predicates."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5d22d0b1d568cb2303c9d9f47107197b22ef979f24db95f42f49fe283979d33a",
+      "review_key": "similar-code:review:v1:963d4a9abdfb67acc51c3ab5945f0dc2d502d51e0d01b875eed46399966330b2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeSemanticSchemaMetadata constructs and validates a single metadata payload (throwing on error); getSemanticSchemaMetadataResult reads the first metadata annotation from a Schema as Result<Option<...>>."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:542262f924ee02880f4b55ba68a0f0a5336aeb71c0b2c4b2d79f64baa7cefe78",
+      "review_key": "similar-code:review:v1:5475715727b2fd70816815d2355dfa5583780547af3b4ef1f4f0191361247dda",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "decodeRecord dispatches one rdf:type quad to its PROV record decoder; ensureEveryQuadClaimed verifies that the union of recordClaims across all typeQuads accounts for every quad in the graph."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f382e8adf9b35458962fd7415d6d380b4aa1e7034eb75aca43acb8a7af74265f",
+      "review_key": "similar-code:review:v1:a046c7220d87b6a196ee1cb38f2a92b0b032d26fc515e050d726779739f851d3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodeAttribution encodes PROV Attribution (entity -> agent); encodeAssociation encodes PROV Association (activity -> agent with optional hadPlan)."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:af4dbd244a037491836fd664d1384dab4146f862b1e9aa40c78fad38d6fd306b",
+      "review_key": "similar-code:review:v1:22448eafdec0cc5749268fb8930f1d4fb4f8c153b64f0efcdcaf566f1e9fff53",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "relabelBlank applies a canonicalization label function to an existing BlankNode's value; makeBlankNode validates a raw label string against BlankNodeLabel schema and constructs a BlankNode."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:48d77725effa18f2223ef24f8adf184bea86dccf349a853154036bcbe13e97c8",
+      "review_key": "similar-code:review:v1:58d48d0d18d4310eec14e3d16e3b84f665878e7fcc96147aae339917e635a24b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodeQualified writes RDF quads for a qualified PROV relation; decodeQualifiedRefs reads and validates parent/target references back from quads. Inverse encode/decode operations."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:17b2f477f139ad67aebace642dcabb33c54bb9015ce5e3935791de23611e80c1",
+      "review_key": "similar-code:review:v1:b9eacf9c397f32c226f1f351254507464d07b62c0f0836b75f51835de91693f5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "largestMobile finds the largest mobile element in a Johnson-Trotter permutation state; advance calls largestMobile to swap that element, flip directions, and produce the next permutation state."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5cd236e57702109f127cbd8235442c664aa351c4ef02ed777d4ae73cac5fdb45",
+      "review_key": "similar-code:review:v1:20b3897e2274846c7318d43dfbd3cdbe999599dd0a6483bd30e3052b364a0dff",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "acceptsFirstMiddleFinal is the generic boundary predicate combinator over any Unit sequence; acceptsEscapedUnits specializes it with LocalUnit first/middle/final predicates."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:978941734d9150ae633d2d253190481d72ceb8afae75639821537b97f9d72db8",
+      "review_key": "similar-code:review:v1:c87cdd5859c0c529e56b88c74c7657700ac130564752bbc8f8090b8ff88b8836",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "toBlankNodeEscape formats non-alphanumeric characters as _uXXXX for synthetic blank node labels; percentEncodeCharacter formats characters as %XX hex escapes for PN_LOCAL."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3a4d736a738ce573aa665e1ba6939305cd0b96e44b11569e634284a76565b31a",
+      "review_key": "similar-code:review:v1:933a9b3c3f0ff8930b5103fd8ece17b71d49e4f194fe90c1a49dff138b0d5ce2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodeGeneration encodes PROV Generation (entity -> activity with optional atTime); encodeAttribution encodes PROV Attribution (entity -> agent) with distinct PROV-O predicates."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d75dd00fe618b5dc9e2a57c75fc5144dedaa27445e51b9c759dca879d7975e24",
+      "review_key": "similar-code:review:v1:35324f895dc07d798465ca6c848f70a69cbbcc9bb1cc01c7f978f6b591a371eb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "getSemanticSchemaMetadataResult reads and validates the first annotation on a Schema as Result<Option<...>>; makeSemanticSchemaMetadataResult decodes a single unknown metadata object."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b0bf29df11e7577e8ddb0303237616b213b705afe1522acceed939231c8cff53",
+      "review_key": "similar-code:review:v1:73a8d78496acdd6e951985af4229d667bb541338caccff08e878ed38094b125e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodeAssociation serializes an Association record to PROV-O RDF quads; decodeAssociation parses PROV-O RDF quads back into an Association record. Inverse encode/decode operations."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0b862be6063a3a76d7c1e91cd8c49da2d94a35064efdc6bbfb0f1cc8623b5b20",
+      "review_key": "similar-code:review:v1:f9d494ce5dd1b7b5a95af78a3721e376d6406a153eb9f42362ea9a0896043f6c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "relationClaims collects the quads belonging to one qualified PROV relation; recordClaims collects all quads owned by a typed PROV record including its rdf:type quad, own predicates, and any relationClaims."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:27a552e9b434d7486ad4a91ed03f14a4f3a7cf0e8067ae066416919063a79024",
+      "review_key": "similar-code:review:v1:0a20e57f95d3af980bb8651eabac80085b5ebdb01472f7921519e449759cd80c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "encodeUsage encodes PROV Usage (activity -> entity with optional atTime); encodeAssociation encodes PROV Association (activity -> agent with optional hadPlan)."
     }
   ]
 }

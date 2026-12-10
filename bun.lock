@@ -821,6 +821,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/iri": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/spdx": "workspace:*",
+        "@beep/text": "workspace:*",
+        "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -910,6 +915,9 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/iri": "workspace:*",
+        "@beep/jsonc": "workspace:*",
+        "@beep/schema": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {

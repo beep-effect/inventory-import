@@ -983,11 +983,6 @@ export class AuthAccessPlan extends S.Opaque<AuthAccessPlan, { readonly brand: u
   static readonly isStage = S.is(this.fields.stage)
 }
 
-/**
- * The isolated access trial on workers.dev.
- *
- * @category models
- */
 export declare namespace AuthAccessPlan {
   /**
    * The settings for the dedicated stage without a sender.
