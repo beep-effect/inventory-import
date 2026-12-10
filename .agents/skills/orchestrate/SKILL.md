@@ -1,0 +1,89 @@
+---
+name: orchestrate
+description: Hold the orchestrator role of this repository, the one session that routes red checks, conflicts and review threads to the session that owns each pull request, fixes an inherited red on main once, merges through the gate and relays Benjamin's decisions. Three procedures on `bun run beep orchestrator`, for Claude and Codex alike - take over (who, a send check, claim, the broadcast), run (the sweep every 30 minutes, renewing, the event table) and hand off (convert in-process units, handover, the brief). Use on /orchestrate, when asked to take over, run or hand off the orchestrator role, when a thread is started with a lapsed record, or when the timer's sweep arrives in this thread.
+---
+
+# Orchestrate
+
+The role is a record, not a memory. It lives on `refs/beep/orchestrator` on GitHub, and every machine and provider
+reads the same holder with `bun run beep orchestrator who`. A message between sessions is a pointer; the record is the
+truth. The goal behind it is `goals/orchestrate` ([SPEC](../../../goals/orchestrate/SPEC.md),
+[MAPPING](../../../goals/orchestrate/MAPPING.md)).
+
+T3 Code is the only route between sessions: `t3_thread_send` in a session that has it, or
+`t3 thread send <thread> <message>` (`-` reads the message from standard input) from a shell. There is no other.
+
+## Sending
+
+- Give each `t3_thread_send` a `clientRequestId` that names the send, not the moment: the generation, the event and
+  its subject, such as `g7-red-1532-a1b2c3d` (generation 7, red on #1532 at head `a1b2c3d`). A retry of the same send
+  reuses the id, so T3 Code drops the copy. The `t3 thread send` line has no such flag: from a shell, read before you
+  resend.
+- When a receipt is unclear, read the thread (`t3_thread_read`) and look only at what came after your own message.
+  Never resend blind.
+- A message says the event, the pull request and its head, what is asked, and where it is recorded. It carries no
+  environment id, host address, token or account.
+
+## 1. Take over
+
+1. `bun run beep orchestrator who`. If it names another thread whose lease has not lapsed, you are not the
+   orchestrator: report to that thread and stop. If it names your thread (a handover to you), or says the record is
+   empty, released or lapsed, go on.
+2. Check that this session can send. Send one short message to your own thread (`t3_thread_send` with
+   `mode: "queue"` and a `clientRequestId`, or `t3 thread send <your thread> "orchestrate send check"`). If the send is
+   refused (an auto mode that blocks `t3_thread_send`, no T3 CLI, no thread id), stop. Do not claim. Say so to
+   Benjamin with the ask tool, or under **Needs Benjamin** in a headless run. A holder that cannot send routes
+   nothing.
+3. `bun run beep orchestrator claim`. It wins on an empty record, a released one or a lapsed lease, and is refused
+   with the holder's name otherwise. A refusal means someone else holds the role: go back to step 1. A successor named
+   by a `handover` claims the same way; that fills in its title, harness, model and machine.
+4. Broadcast, once to each live unit: "the orchestrator is `<your thread>`; `bun run beep orchestrator who`". The live
+   units are the register's rows of kind `thread` (`bun run beep orchestrator register list`) and the owners of the
+   open pull requests (`bun run beep orchestrator sweep`, then `bun run beep orchestrator route <n>` for the call that
+   reaches each). One `clientRequestId` per recipient, such as `g7-takeover-<thread>`.
+5. `bun run beep orchestrator timer status`. The timer should be active and its files as `timer install` writes
+   them. If not, say so in the hand-back; installing it is the owner of goals/orchestrate's step, not part of taking
+   over.
+
+## 2. Run
+
+The timer runs `bun run beep orchestrator sweep --deliver` every 30 minutes and sends the report to the thread the
+record names. The sweep renews nothing. When it arrives:
+
+1. `bun run beep orchestrator renew`. A refusal (`NotHolder`) means the lease lapsed and another session claimed the
+   role: stop acting as the orchestrator, and report to the thread `who` prints.
+2. Read the report's table, not the runs behind it. Act on each line by the table below.
+3. Delegate any larger read (a run's logs, a long diff, a thread's history) to a child or to the owner, and keep only
+   its answer. The orchestrator's context is for routing. The orchestrators of 2026-12-09 compacted on routing detail.
+
+| Event | Where it is recorded | What follows |
+| --- | --- | --- |
+| Red introduced on a pull request | the pull request's run | `route <n>`, then send the owner the failing job and the head. The owner fixes it on its branch |
+| Red inherited (red on `main`'s last push run too) | the register: one unit owns the fix (`register add --owns "main red: <job>"`) | One owner and one fix for the red on `main`, whose body says `Mends main: <job>`. Tell the other owners it is not theirs and to wait for it |
+| Cancelled and superseded (a "not held" job included) | the pull request's runs | Nothing. The newer run speaks for the head |
+| Conflicting | the pull request | `route <n>`, then ask the owner to merge `main` into its branch and push |
+| Waiting on review threads | the threads on GitHub | `route <n>`, then send the owner the thread count. The owner answers each one on GitHub |
+| Green, no open threads | the pull request | The owner merges its own. The holder merges only through `bun run beep pr merge <n> --wait --head <sha>`, run in the background; the fence lets the owner or the holder through and refuses everyone else |
+| A decision of Benjamin's | a decision file: the root's `decisions/` for a product decision, the exploration's or goal's `decisions/` for an architecture one (`CLAUDE.md`, "Decisions by dialog") | Send the owner the file's path, never his words alone. Never a second log |
+| A new lane, before its pull request | the register: `register add --id <name> --kind thread --address <thread> --machine <machine> --owns "<what>" --orphan-plan "<plan>"` | The first row needs an orphan plan: what to do when nobody can reach the unit |
+| A unit silent past its lease (the sweep lists it) | the register | Read its thread (only after your last message), then follow its orphan plan; `register convert` or `register retire` as it says |
+| A unit moved (a new thread, a new machine, an account spent and moved by account-pool) | the register | `register convert --id <name> --address <thread>` (and `--machine`, `--state`) |
+| A unit retiring | the register | `register retire --id <name>`. The ref's history keeps its row |
+
+`bun run beep orchestrator timer status` says whether the timer is installed and when it last and next fires. If the
+sweep stopped arriving, check it there first.
+
+## 3. Hand off
+
+1. Convert in-process units first. A native sub-agent or a background shell dies with this session: move its work to
+   a thread of its own, then `bun run beep orchestrator register convert --id <name> --kind thread --address <thread>`.
+   Retire what has ended.
+2. `bun run beep orchestrator handover --to <thread> --machine <machine>`. One commit moves the holder, the register
+   and the sweep's target together. The next timer firing reaches the successor with nothing rebound.
+3. Send the successor a brief: the promises made, the next actions, and anything waiting on Benjamin. The brief is
+   prose and goes by `t3_thread_send` only. It never goes on the ref, which is public: no environment id, host
+   address, token or account there. Ask the successor to run this skill's take-over; its `claim` completes the move.
+4. Broadcast as in take-over step 4, naming the successor's thread.
+
+To stop without a successor, `bun run beep orchestrator release` lets any session claim at once. A holder that just
+stops loses the role 60 minutes after its last renewal, and its later commands are refused.
