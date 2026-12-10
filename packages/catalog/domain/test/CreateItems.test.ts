@@ -44,6 +44,7 @@ import { StagedConfirmPlan } from "@inventory/catalog-domain/Confirm/values/Stag
 import { StagedReplacement } from "@inventory/catalog-domain/Confirm/values/StagedReplacement.value"
 import { Import } from "@inventory/catalog-domain/Import/Import.aggregate"
 import { NotOpen } from "@inventory/catalog-domain/Import/Import.rejection"
+import * as ImportState from "@inventory/catalog-domain/Import/Import.state"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import * as ConfirmImport from "@inventory/catalog-domain/Import/commands/ConfirmImport.command"
 import * as ReopenImport from "@inventory/catalog-domain/Import/commands/ReopenImport.command"
@@ -528,19 +529,23 @@ it.effect(
       role: "editor",
       agent: O.none()
     })
-    // Twenty rounds of five seconds: the first piece's wait gives up at its minute, and `stepSchedule` tries the piece
+    // The retry's 10 s wait is a sleep inside an activity, which `drain` waits out: it drains on its own fiber while
+    // this one moves the clock, each step giving the drain a moment of real time.
+    const moment = TestClock.withLive(Effect.sleep("5 millis"))
+    yield* Effect.forkScoped(Effect.forever(memory.control.drain.pipe(Effect.andThen(moment))))
+    // Twenty steps of five seconds: the first piece's wait gives up at its minute, and `stepSchedule` tries the piece
     // again 10 s later. Before the retry schedule, that give-up failed the run and the import was never marked written.
-    const long = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("5 seconds")))
-    yield* Effect.repeat(long, { times: 20 })
+    yield* Effect.repeat(TestClock.adjust("5 seconds").pipe(Effect.andThen(moment)), { times: 20 })
     const waiting = yield* many.imports.get(Import.ref(manyImport))
     expect(waiting).toMatchObject({ confirmedAt: 1, writtenAt: 0 })
     // `ItemRows` let through within the second try's minute: the organization's next item event hands it the batch.
     yield* held.letThrough
     const nudge = yield* nudgeOf({ organizationId: "org_prairie", item: many.first })
     yield* many.items.send(nudge).pipe(Effect.provideService(CurrentActor, owner), Effect.orDie)
-    const round = memory.control.drain.pipe(Effect.andThen(TestClock.adjust("100 millis")))
-    yield* Effect.repeat(round, { times: 12 })
-    const written = yield* many.imports.get(Import.ref(manyImport))
+    const written = yield* many.imports.get(Import.ref(manyImport)).pipe(
+      Effect.tap(() => TestClock.adjust("100 millis").pipe(Effect.andThen(moment))),
+      Effect.repeat({ until: (state) => !ImportState.guards.Unstaged(state) && state.writtenAt === 1, times: 300 })
+    )
     expect(written).toMatchObject({ writtenAt: 1, created: 70 })
     const status = yield* many.status
     expect(status).toMatchObject({

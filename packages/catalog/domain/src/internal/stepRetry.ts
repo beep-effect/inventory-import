@@ -20,7 +20,11 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { stepDefect } from "./stepDefect.ts"
 
 /**
- * What a saga's step may fail with and be tried again for: the store not reached, or a view not caught up in time.
+ * The store was not reached, or a view had not caught up in time: the step is tried again
+ *
+ * **Details**
+ *
+ * What a saga's step may fail with and be tried again for.
  *
  * @category models
  */
@@ -28,11 +32,6 @@ export const NotReady = S.Union([StorageUnavailable, Domain.ConsistencyTimeout])
   description: "The store was not reached, or a view had not caught up in time: the step is tried again"
 })
 
-/**
- * The failure a saga's step is tried again for.
- *
- * @category models
- */
 export type NotReady = typeof NotReady.Type
 
 /**

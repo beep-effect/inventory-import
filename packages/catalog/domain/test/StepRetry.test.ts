@@ -41,7 +41,7 @@ describe("stepSchedule", () => {
         Effect.flatMap((now) => Ref.update(at, A.append(now))),
         Effect.andThen(Effect.fail(StorageUnavailable.make({ during: "Read" })))
       )
-      const fiber = yield* Effect.forkChild(Effect.exit(Effect.retry(notReady, stepSchedule)))
+      const fiber = yield* Effect.forkChild(notReady.pipe(Effect.retry(stepSchedule), Effect.exit))
       yield* TestClock.adjust("400 seconds")
       const exit = yield* Fiber.join(fiber)
       const tries = yield* Ref.get(at)

@@ -203,7 +203,7 @@ export const CreateItemsLive = CreateItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(bySkuSent)
-        yield* pieceCaughtUp(itemRows, sent, { concurrency: sendsAtOnce, patience: piecePatience })
+        yield* pieceCaughtUp({ progress: itemRows, sent, concurrency: sendsAtOnce, patience: piecePatience })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.outcome)
       })
       const pieces = yield* Effect.forEach(

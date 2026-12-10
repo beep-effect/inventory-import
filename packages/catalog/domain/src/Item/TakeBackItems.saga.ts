@@ -322,7 +322,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(byItemSent)
-        yield* pieceCaughtUp(itemRows, sent, { concurrency: sendsAtOnce, patience: piecePatience })
+        yield* pieceCaughtUp({ progress: itemRows, sent, concurrency: sendsAtOnce, patience: piecePatience })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
       })
 

@@ -76,22 +76,23 @@ export class ItemRows extends Domain.Projection(
  *
  * @category combinators
  */
-export const pieceCaughtUp = <Receipt>(
-  progress: {
+export const pieceCaughtUp = <Receipt>(options: {
+  readonly progress: {
     readonly caughtUp: (
       receipt: Receipt,
       options: { readonly timeout: Duration.Input }
     ) => Effect.Effect<void, Domain.ConsistencyTimeout>
-  },
-  sent: ReadonlyArray<readonly [number, { readonly receipt: O.Option<Receipt> }]>,
-  options: { readonly concurrency: number; readonly patience: Duration.Input }
-): Effect.Effect<void, Domain.ConsistencyTimeout> =>
+  }
+  readonly sent: ReadonlyArray<readonly [number, { readonly receipt: O.Option<Receipt> }]>
+  readonly concurrency: number
+  readonly patience: Duration.Input
+}): Effect.Effect<void, Domain.ConsistencyTimeout> =>
   Effect.forEach(
     A.filterMap(
-      sent,
+      options.sent,
       Filter.fromPredicateOption(([, one]) => one.receipt)
     ),
-    (receipt) => progress.caughtUp(receipt, { timeout: options.patience }),
+    (receipt) => options.progress.caughtUp(receipt, { timeout: options.patience }),
     {
       concurrency: options.concurrency,
       discard: true
