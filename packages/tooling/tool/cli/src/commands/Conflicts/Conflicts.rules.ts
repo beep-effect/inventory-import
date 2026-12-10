@@ -39,10 +39,7 @@ const isGeneratedFile = ({ file, base }: { readonly file: string; readonly base:
 
 /** A registry of shared repository configuration. */
 const isRegistryFile = ({ file, base }: { readonly file: string; readonly base: string }): boolean =>
-  file === "package.json" ||
-  base === "turbo.json" ||
-  file === "tsconfig.base.json" ||
-  file === "defaults-baseline.json"
+  file === "package.json" || base === "turbo.json" || file === "tsconfig.base.json" || file === "defaults-baseline.json"
 
 /**
  * The kind of a file a merge conflicted in. A log is a `DECISIONS.md` or `VERDICTS.md`; a status document is

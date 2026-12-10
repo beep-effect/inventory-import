@@ -79,8 +79,7 @@ const validRefFields = ({
   readonly head: string
   readonly destination: string
   readonly previous: string
-}): boolean =>
-  objectId.test(head) && objectId.test(previous) && Str.startsWith("refs/")(destination)
+}): boolean => objectId.test(head) && objectId.test(previous) && Str.startsWith("refs/")(destination)
 
 const pushRows = Effect.fn("PrePush.rows")(function* (
   input: string

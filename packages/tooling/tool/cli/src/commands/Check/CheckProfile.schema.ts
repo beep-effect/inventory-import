@@ -1179,18 +1179,15 @@ const runsEverything = (input: ProfileInput): O.Option<{ readonly rule: ChangeKi
 /** "1 changed file", "2 changed files". */
 const changed = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
 
-/** Decides a job’s profile after every changed file has been placed. */
-const placedProfile = ({
-  input,
-  placed,
-  since,
-  answer
-}: {
+type PlacedProfileInput = {
   readonly input: ProfileInput
   readonly placed: ReadonlyArray<Placed>
   readonly since: string
   readonly answer: (change: ChangeKind, run: boolean, sentence: string) => ChangeProfile
-}): ChangeProfile => {
+}
+
+/** Decides a job’s profile after every changed file has been placed. */
+const placedProfile = ({ input, placed, since, answer }: PlacedProfileInput): ChangeProfile => {
   const count = placed.length
   const documentsSaid =
     count === 1 ? `the 1 changed file ${since} is a document` : `all ${changed(count)} ${since} are documents`
@@ -1202,17 +1199,7 @@ const placedProfile = ({
 }
 
 /** Decides whether code changes reach the job. */
-const codeProfile = ({
-  input,
-  placed,
-  since,
-  answer
-}: {
-  readonly input: ProfileInput
-  readonly placed: ReadonlyArray<Placed>
-  readonly since: string
-  readonly answer: (change: ChangeKind, run: boolean, sentence: string) => ChangeProfile
-}): ChangeProfile => {
+const codeProfile = ({ input, placed, since, answer }: PlacedProfileInput): ChangeProfile => {
   const count = placed.length
   const code = ChangeKind.cases.Code.make({ files: count })
   const rule = jobs[input.job]
