@@ -1824,7 +1824,7 @@ export class YamlFormat {
       value: unknown,
       options?: YamlStringifyOptions
     ): Effect.Effect<ReadonlyArray<YamlEdit>, YamlModificationError> =>
-      Effect.fn("YamlFormat.modify")(function* (): Effect.fn.Return<ReadonlyArray<YamlEdit>, YamlModificationError> {
+      Effect.gen(function* () {
         const index = YamlDiagnostic.positionIndex(text)
         const { document: doc, documentCount } = composeFirstDocumentCounted(text, ParseOptionsInput.make({}))
         if (documentCount > 1) {
@@ -1869,7 +1869,7 @@ export class YamlFormat {
           return A.map(regional, (e) => YamlEdit.make(e))
         }
         return yield* rewriteWholeDocument({ text, index, doc, path, value, options, yaml11 })
-      })()
+      }).pipe(Effect.withSpan("YamlFormat.modify"))
   )
 
   /**
@@ -1949,9 +1949,9 @@ export class YamlFormat {
       value: unknown,
       options?: YamlStringifyOptions
     ): Effect.Effect<string, YamlModificationError> =>
-      Effect.fn("YamlFormat.modifyToString")(function* (): Effect.fn.Return<string, YamlModificationError> {
+      Effect.gen(function* () {
         const edits = yield* YamlFormat.modify(text, path, value, options)
         return YamlEdit.applyAll(text, edits)
-      })()
+      }).pipe(Effect.withSpan("YamlFormat.modifyToString"))
   )
 }
