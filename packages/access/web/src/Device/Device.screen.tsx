@@ -21,31 +21,36 @@ import { decideDevice, deviceReview, draftCode, requestedCode } from "./Device.a
 import { deviceWords } from "./Device.data.ts"
 import { DeviceActions } from "./DeviceActions.component.tsx"
 
-const reviewLine = (review: AsyncResult.AsyncResult<O.Option<DeviceReview>, string>): React.ReactNode => {
-  if (AsyncResult.isFailure(review))
-    return <FailureLine error={AsyncResult.error(review)} fallback={deviceWords.unreadable} />
-  if (!AsyncResult.isSuccess(review) || review.waiting)
-    return <Skeleton className="h-6 w-40" aria-label="Loading the code" />
-  if (O.isNone(review.value)) return <p>{deviceWords.missing}</p>
-  return (
-    <p>
-      <span className="font-semibold">
-        {O.match(review.value.value.name, {
-          onNone: () => deviceWords.unnamed,
-          onSome: (name) => <>{name}</>
-        })}
-      </span>{" "}
-      is asking to read the items of this organization.
-    </p>
-  )
-}
+const readLine = (read: O.Option<DeviceReview>): React.ReactNode =>
+  O.match(read, {
+    onNone: () => <p>{deviceWords.missing}</p>,
+    onSome: (found) => (
+      <p>
+        <span className="font-semibold">
+          {O.match(found.name, {
+            onNone: () => deviceWords.unnamed,
+            onSome: (name) => <>{name}</>
+          })}
+        </span>{" "}
+        is asking to read the items of this organization.
+      </p>
+    )
+  })
 
-const decisionLine = (decision: AsyncResult.AsyncResult<string, string>): React.ReactNode => {
-  if (AsyncResult.isFailure(decision))
-    return <FailureLine error={AsyncResult.error(decision)} fallback={deviceWords.unsaved} />
-  if (AsyncResult.isSuccess(decision) && !decision.waiting) return <p>{decision.value}</p>
-  return null
-}
+const reviewLine = (review: AsyncResult.AsyncResult<O.Option<DeviceReview>, string>): React.ReactNode =>
+  AsyncResult.match(review, {
+    onInitial: () => <Skeleton className="h-6 w-40" aria-label="Loading the code" />,
+    onFailure: (failure) => <FailureLine error={AsyncResult.error(failure)} fallback={deviceWords.unreadable} />,
+    onSuccess: (success) =>
+      success.waiting ? <Skeleton className="h-6 w-40" aria-label="Loading the code" /> : readLine(success.value)
+  })
+
+const decisionLine = (decision: AsyncResult.AsyncResult<string, string>): React.ReactNode =>
+  AsyncResult.match(decision, {
+    onInitial: () => null,
+    onFailure: (failure) => <FailureLine error={AsyncResult.error(failure)} fallback={deviceWords.unsaved} />,
+    onSuccess: (success) => (success.waiting ? null : <p>{success.value}</p>)
+  })
 
 /**
  * Approve or deny the user code for a device that wants to read this organization's items.

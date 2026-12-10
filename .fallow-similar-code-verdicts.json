@@ -14471,7 +14471,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -16119,6 +16119,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Two test fixtures. ResultParts' resultOf builds a result from stored (outcome, reason, decided-by) tuples and counts it with RowOutcome.Collection.countOutcomes, so the parts tests vary the stored reason and who decided. ResultSentences' resultOf takes outcome kinds only, gives every row one fixed reason and nobody, and counts by hand. Different inputs and counting, each local to its test."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:55b4cc44d9c2698c101911032373dc8a40f76f0ed0dff1afcb184e0e2b102649",
+      "review_key": "similar-code:review:v1:9d0e1a1088a191e9ab4f35ddfa63aa101b550ee85baf70b6f41adf66f069e250",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both match one AsyncResult with AsyncResult.match and show FailureLine on a failure. clientLine in the consent step shows a skeleton while the client's name loads and then names the client; decisionLine in the device step shows nothing until the decision is saved and then its sentence. Their Initial and waiting branches, value types and words differ; only the matcher's shape is shared."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d782cd9f6d38bef8b259b85c58dc28ebd9408920221ac87bfb6a78c50a95a815",
+      "review_key": "similar-code:review:v1:de8de52abd62f023e50bc0c875a8c9d111d5021de3f2a6474087d7526bbf61dc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "GrantControl is the select that grants a named role: it reads the roles and people, decodes the chosen value and grants it. GrantOption is one option of that select, a person and role pair. One contains the other; neither repeats the other's work."
     }
   ]
 }
