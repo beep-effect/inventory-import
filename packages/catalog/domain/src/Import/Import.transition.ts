@@ -190,24 +190,16 @@ export const NothingReopensOrConfirmsWhileItemsAreTakenBack: Rule = ({ before, c
  *
  * @category properties
  */
-/** What a take-back leaves standing: nothing standing or replaced, and the kept rows still in force. */
-const takeBackClearsTheStanding = ({ before, after, command, events }: Transition): boolean => {
-  if (!ImportCommand.guards.TakeBackImport(command)) return false
-  return (
-    after.standing === 0
-    && after.replaced === 0
-    && after.inForce === command.kept
-    && A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.removed + e.kept === before.inForce)
-  )
-}
-
 export const ATakeBackIsOfEverythingInForce: Rule = ({ before, after, command, events }) =>
   !ImportCommand.guards.TakeBackImport(command)
   || ImportState.guards.Unstaged(before)
   || ImportState.guards.Removed(before)
   || ImportState.guards.Unstaged(after)
   || ImportState.guards.Removed(after)
-  || takeBackClearsTheStanding({ before, after, command, events })
+  || (after.standing === 0
+    && after.replaced === 0
+    && after.inForce === command.kept
+    && A.every(events, (e) => !ImportEvent.guards.ImportTakenBack(e) || e.removed + e.kept === before.inForce))
 
 /**
  * A take-back is of everything replaced too: what its confirms replaced is put back or kept, and nothing is left

@@ -905,7 +905,8 @@ class Run {
   })
 
   /** A delimiter or line break ends an unquoted field. */
-  private readonly isFieldEnd = (c: string | undefined): boolean => c === this.config.delimiter || c === "\r" || c === "\n"
+  private readonly isFieldEnd = (c: string | undefined): boolean =>
+    c === this.config.delimiter || c === "\r" || c === "\n"
 
   /** Closes a field after trailing spaces, unless strict quoting refuses them. */
   private readonly closeAfterSpaces = (input: { readonly c: string | undefined; readonly i: number }): number => {

@@ -41,38 +41,18 @@ export const ASecondCreateChangesNothing: Rule = ({ before, after, command }) =>
     && after.version === before.version)
 
 /**
- * A stored item left as it was, or written as the record and version a command names.
- */
-const storedBecomes = (input: {
-  readonly before: ItemState.Stored
-  readonly after: ItemState.Stored
-  readonly namedAt: ItemState.Stored["version"]
-  readonly namedFields: ItemState.Stored["fields"]
-  readonly namedVersion: ItemState.Stored["version"]
-}): boolean =>
-  (input.after.fields === input.before.fields && input.after.version === input.before.version)
-  || (input.before.version === input.namedAt
-    && input.after.fields === input.namedFields
-    && input.after.version === input.namedVersion)
-
-/**
  * A replace changes only a stored item, only on the version it names, and to exactly the record and version it
  * brings.
  *
  * @category properties
  */
-export const AReplaceIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command }) => {
-  if (!ItemCommand.guards.ReplaceItem(command)) return true
-  if (!ItemState.guards.Stored(before)) return after.status === before.status
-  if (!ItemState.guards.Stored(after)) return false
-  return storedBecomes({
-    before,
-    after,
-    namedAt: command.expect,
-    namedFields: command.fields,
-    namedVersion: command.version
-  })
-}
+export const AReplaceIsOnlyOfAStoredItemOnTheVersionItNames: Rule = ({ before, after, command }) =>
+  !ItemCommand.guards.ReplaceItem(command)
+  || (ItemState.guards.Stored(before)
+    ? ItemState.guards.Stored(after)
+      && ((after.fields === before.fields && after.version === before.version)
+        || (before.version === command.expect && after.fields === command.fields && after.version === command.version))
+    : after.status === before.status)
 
 /**
  * A replace keeps what it put aside: its event carries the record and the version the item held before it, which
@@ -93,18 +73,13 @@ export const AReplaceKeepsWhatItPutAside: Rule = ({ before, events }) =>
  *
  * @category properties
  */
-export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, command }) => {
-  if (!ItemCommand.guards.RestoreItem(command)) return true
-  if (!ItemState.guards.Stored(before)) return after.status === before.status
-  if (!ItemState.guards.Stored(after)) return false
-  return storedBecomes({
-    before,
-    after,
-    namedAt: command.after,
-    namedFields: command.fields,
-    namedVersion: command.version
-  })
-}
+export const ARestoreIsOnlyOfAnUnchangedItemAndExact: Rule = ({ before, after, command }) =>
+  !ItemCommand.guards.RestoreItem(command)
+  || (ItemState.guards.Stored(before)
+    ? ItemState.guards.Stored(after)
+      && ((after.fields === before.fields && after.version === before.version)
+        || (before.version === command.after && after.fields === command.fields && after.version === command.version))
+    : after.status === before.status)
 
 /**
  * A take-back removes only an item unchanged since the create.

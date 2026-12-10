@@ -355,5 +355,28 @@
       "dup:e72aa51d:2"
     ]
   },
-  "health": { "maxCyclomatic": 7, "maxCognitive": 10, "ignore": ["packages/foundation/ui-system/ui/src/components/**"] }
+  "health": {
+    "maxCyclomatic": 7,
+    "maxCognitive": 10,
+    "ignore": ["packages/foundation/ui-system/ui/src/components/**"],
+    // Two vendored functions over the per-function limits, byte-identical to beep-effect (modeling/utils/vendor.json,
+    // held to their hashes by `laws vendor`). They cannot be split here without breaking the vendored copy: they are
+    // split upstream and come back with `beep vendor sync` (explorations/fallow/decisions, the 2026-12-05 vendored
+    // ruling; goals/fallow-burndown/history, step 6 exceptions). Each ceiling is its measured value, so any growth or
+    // a new function in either file is still gated.
+    "thresholdOverrides": [
+      {
+        "files": ["packages/foundation/modeling/utils/src/Struct.ts"],
+        "functions": ["deepMerge"],
+        "maxCyclomatic": 8,
+        "reason": "Vendored byte-identical from beep-effect; split upstream (8 cyclomatic, 10 cognitive)"
+      },
+      {
+        "files": ["packages/foundation/modeling/utils/src/Text.ts"],
+        "functions": ["lineBreakWidth"],
+        "maxCyclomatic": 8,
+        "reason": "Vendored byte-identical from beep-effect; split upstream (8 cyclomatic, 8 cognitive)"
+      }
+    ]
+  }
 }
