@@ -303,11 +303,58 @@ export declare namespace Condition {
   export type None = Extract<Condition, { readonly _tag: "None" }>
 
   /**
+   * The `None` case of `Condition` on the wire. See `Encoded`.
+   *
+   * @category models
+   */
+  export namespace None {
+    /**
+     * `Condition.None` on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "None"
+      readonly property: string
+      readonly operator: "IsNotSet" | "IsSet"
+    }
+  }
+
+  /**
    * A condition whose operator takes one value.
    *
    * @category models
    */
   export type One = Extract<Condition, { readonly _tag: "One" }>
+
+  /**
+   * The `One` case of `Condition` on the wire. See `Encoded`.
+   *
+   * @category models
+   */
+  export namespace One {
+    /**
+     * `Condition.One` on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "One"
+      readonly property: string
+      readonly operator:
+        | "Lt"
+        | "Gt"
+        | "Lte"
+        | "Gte"
+        | "Contains"
+        | "StartsWith"
+        | "EndsWith"
+        | "Is"
+        | "IsNot"
+        | "DoesNotContain"
+      readonly value: string | number | boolean
+    }
+  }
 
   /**
    * A condition over the two ends of a range.
@@ -317,6 +364,26 @@ export declare namespace Condition {
   export type Two = Extract<Condition, { readonly _tag: "Two" }>
 
   /**
+   * The `Two` case of `Condition` on the wire. See `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Two {
+    /**
+     * `Condition.Two` on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Two"
+      readonly property: string
+      readonly operator: "Between"
+      readonly from: string | number | boolean
+      readonly to: string | number | boolean
+    }
+  }
+
+  /**
    * A condition over one or more chosen values.
    *
    * @category models
@@ -324,41 +391,30 @@ export declare namespace Condition {
   export type Several = Extract<Condition, { readonly _tag: "Several" }>
 
   /**
+   * The `Several` case of `Condition` on the wire. See `Encoded`.
+   *
+   * @category models
+   */
+  export namespace Several {
+    /**
+     * `Condition.Several` on the wire.
+     *
+     * @category models
+     */
+    export interface Encoded {
+      readonly _tag: "Several"
+      readonly property: string
+      readonly operator: "IsAnyOf" | "IsNoneOf" | "HasAnyOf" | "HasAllOf" | "HasNoneOf"
+      readonly values: readonly [string | number | boolean, ...ReadonlyArray<string | number | boolean>]
+    }
+  }
+
+  /**
    * `Condition` on the wire.
    *
    * @category models
    */
-  export type Encoded =
-    | { readonly _tag: "None"; readonly property: string; readonly operator: "IsNotSet" | "IsSet" }
-    | {
-        readonly _tag: "One"
-        readonly property: string
-        readonly operator:
-          | "Lt"
-          | "Gt"
-          | "Lte"
-          | "Gte"
-          | "Contains"
-          | "StartsWith"
-          | "EndsWith"
-          | "Is"
-          | "IsNot"
-          | "DoesNotContain"
-        readonly value: string | number | boolean
-      }
-    | {
-        readonly _tag: "Two"
-        readonly property: string
-        readonly operator: "Between"
-        readonly from: string | number | boolean
-        readonly to: string | number | boolean
-      }
-    | {
-        readonly _tag: "Several"
-        readonly property: string
-        readonly operator: "IsAnyOf" | "IsNoneOf" | "HasAnyOf" | "HasAllOf" | "HasNoneOf"
-        readonly values: readonly [string | number | boolean, ...ReadonlyArray<string | number | boolean>]
-      }
+  export type Encoded = None.Encoded | One.Encoded | Two.Encoded | Several.Encoded
 }
 
 /**

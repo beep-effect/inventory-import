@@ -2,6 +2,15 @@
   "schema_version": "1",
   "verdicts": [
     {
+      "candidate_id": "similar-code:candidate:v1:572db5da223d372567794981b48b87f4056e361d05c4dfd83e26d106fa2800ba",
+      "review_key": "similar-code:review:v1:542a9687920ef2a68eaf8741d5cdcca9d90cb2fbfab4847e305f80b7830eef40",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both split a calendar day's text into its parts. dayMoment keeps them as two-digit text with a midnight clock, for the table's date patterns to print; calendarDayToParts reads them as numbers, private to the vendored @beep/schema, for LocalDate's checks. Different results for different readers, and the vendored copy is not ours to export."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:3ea6dfba058583456a5ad0f14067e420862a65f4419b87e596af5088097b6bb2",
       "review_key": "similar-code:review:v1:88f743c9621aa8552afe963345bd5e26ca891564b20a9a19052c557759a5ba52",
       "candidate_worthy": true,

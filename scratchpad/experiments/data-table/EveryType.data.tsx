@@ -14,11 +14,11 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { FlagWords, FormatParameters } from "@beep/table-schema/FormatChoice"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { ColumnAnnotation, annotateOptionalColumn, tableAnnotationFor } from "@beep/table-schema/TableAnnotations"
 import { ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"
-import { Day } from "@beep/table-schema/Value"
 import { Affix, PropertyOrConstant } from "@beep/table-schema/ValueFormat"
 
 import { itemsAround } from "./DataTable.data.tsx"
@@ -174,7 +174,7 @@ const everyTypeFields = {
   decimal: S.BigDecimal.pipe(
     annotateOptionalColumn(everyTypeColumn({ title: "Decimal", parameters: everyTypeFormats.decimal }))
   ),
-  day: Day.pipe(
+  day: CalendarDay.pipe(
     annotateOptionalColumn(
       everyTypeColumn({ title: "Date", opening: { listed: true }, parameters: everyTypeFormats.day })
     )
