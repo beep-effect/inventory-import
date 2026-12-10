@@ -64,36 +64,31 @@ export const CstVisitorEvent = S.TaggedUnion({
 /**
  * Emitted when the CST visitor encounters an alias reference node (including the leading `*`).
  *
- * @category type-level
+ * @category models
  */
 export type CstAliasEvent = Extract<CstVisitorEvent, { readonly _tag: "CstAliasEvent" }>
 
 /**
  * Emitted when the CST visitor encounters a comment node (including the leading `#`).
  *
- * @category type-level
+ * @category models
  */
 export type CstCommentEvent = Extract<CstVisitorEvent, { readonly _tag: "CstCommentEvent" }>
 
 /**
  * Emitted when the CST visitor encounters a directive node (e.g., `%YAML 1.2`).
  *
- * @category type-level
+ * @category models
  */
 export type CstDirectiveEvent = Extract<CstVisitorEvent, { readonly _tag: "CstDirectiveEvent" }>
 
 /**
  * Emitted when the CST visitor encounters an error node in the CST.
  *
- * @category type-level
+ * @category models
  */
 export type CstErrorEvent = Extract<CstVisitorEvent, { readonly _tag: "CstErrorEvent" }>
 
-/**
- * A discriminated union of all thirteen SAX-style YAML CST visitor events.
- *
- * @category type-level
- */
 export type CstVisitorEvent = typeof CstVisitorEvent.Type
 
 export declare namespace CstVisitorEvent {
@@ -795,7 +790,7 @@ function* walkDocument(doc: CstNode): Generator<CstVisitorEvent> {
  * A.join(tags, ",") // => "CstDocumentStartEvent,CstScalarEvent,CstDocumentEndEvent"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function* cstEvents(text: string): IterableIterator<CstVisitorEvent> {
   for (const doc of parseCSTAll(text)) {

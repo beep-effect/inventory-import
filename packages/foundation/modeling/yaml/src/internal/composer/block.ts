@@ -117,7 +117,7 @@ const isYamlScalar = S.is(YamlScalar)
  * state.errors.items()[0]?.code // => "UnexpectedToken"
  * ```
  *
- * @category validation
+ * @category predicates
  */
 export function validatePendingProperty(
   ...[child, meta, state]: [child: CstNode, meta: NodeMeta, state: ComposerState]
@@ -163,7 +163,7 @@ export function validatePendingProperty(
  * const summary = `${map.style}:${map.items.length}:${map.anchor}` // => "block:0:config"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const composeBlockMap: {
   /**
@@ -388,7 +388,7 @@ const absorbBlankLinesAbove: {
  * item.kind // => "Key"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class SemanticKey extends S.Opaque<
   SemanticKey,
@@ -439,7 +439,7 @@ export declare namespace SemanticKey {
  * item.kind // => "ValueSep"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class SemanticValueSep extends S.Opaque<
   SemanticValueSep,
@@ -489,7 +489,7 @@ export declare namespace SemanticValueSep {
  * item.kind // => "Node"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class SemanticNode extends S.Opaque<
   SemanticNode,
@@ -527,7 +527,7 @@ export declare namespace SemanticNode {
  * item.kind // => "Comment"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class SemanticComment extends S.Opaque<
   SemanticComment,
@@ -605,7 +605,7 @@ export const commentItem = (child: CstNode): SemanticComment =>
  * item.kind // => "ValueSep"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const SemanticItem = S.Union([SemanticKey, SemanticValueSep, SemanticNode, SemanticComment]).pipe(
   S.toTaggedUnion("kind"),
@@ -614,11 +614,6 @@ export const SemanticItem = S.Union([SemanticKey, SemanticValueSep, SemanticNode
   })
 )
 
-/**
- * Represents a decoded mapping token, including empty explicit keys, value separators, content nodes, and comments.
- *
- * @category type-level
- */
 export type SemanticItem = typeof SemanticItem.Type
 
 export declare namespace SemanticItem {
@@ -1456,7 +1451,7 @@ const BLOCK_MAP_HANDLERS: Partial<Record<CstNodeType, BlockMapHandler>> = {
  * pipe(items, A.map((item) => item.kind), A.join(",")) // => "Node"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const flattenBlockMapChildren: {
   /**
@@ -1965,7 +1960,7 @@ const partitionEscapedComments: {
  * pairs[0]?.value === null // => true
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const buildPairs: {
   /**
@@ -2147,7 +2142,7 @@ const consumeValueNodeForNullKey: {
  * const summary = `${keyIdentity(integer, "1")},${keyIdentity(floating, "1.0")}` // => "i:1,f:1"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const keyIdentity: {
   /**
@@ -2226,7 +2221,7 @@ export const keyIdentity: {
  * state.warnings.items()[0]?.code // => "DuplicateKey"
  * ```
  *
- * @category validation
+ * @category predicates
  */
 export const checkDuplicateKeys: {
   /**
@@ -2389,7 +2384,7 @@ const wasIntroducedByExplicitKeyIndicator: {
  * state.errors.items()[0]?.message // => "Implicit mapping key must not span multiple lines"
  * ```
  *
- * @category validation
+ * @category predicates
  */
 export const checkMultilineImplicitKeys: {
   /**
@@ -2509,7 +2504,7 @@ const checkImplicitKeySeparatorLine: {
  * state.errors.items()[0]?.message // => "Trailing content after value on same line"
  * ```
  *
- * @category validation
+ * @category predicates
  */
 export const checkTrailingContentOnSameLine: {
   /**
@@ -2781,7 +2776,7 @@ const validatePropertyContinuationColumn: {
  * const summary = `${seq.style}:${seq.items.length}:${seq.tag}` // => "block:0:!!seq"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const composeBlockSeq: {
   /**
@@ -3295,7 +3290,7 @@ const composeBlockSeqInner = ({
  * const summary = `${map.items.length}:${map.length}` // => "1:5"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const composeFlatBlockMap: {
   /**

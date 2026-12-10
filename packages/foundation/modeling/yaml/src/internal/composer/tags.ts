@@ -38,7 +38,7 @@ import type { ComposerState, NodeMeta } from "./state.ts"
  * tagMap.pipe(tagPrefixFor("!x!"), O.isNone) // => true
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const tagPrefixFor: {
   /**
@@ -94,7 +94,7 @@ export const tagPrefixFor: {
  * O.getOrNull(splitNamedHandle("!e!widget")) // => ["!e!", "widget"]
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const splitNamedHandle = (tag: string): O.Option<readonly [handle: string, suffix: string]> =>
   O.map(
@@ -144,7 +144,7 @@ export const isPrimaryHandleTag = (tag: string): boolean =>
  * resolveTagHandle("!!int", state) // => "tag:example.com,2000:app/int"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function resolveTagHandle(
   ...[tag, state, span]: [tag: string, state: ComposerState, span?: NodeMeta["tagSpan"]]
@@ -271,7 +271,7 @@ const decodeTagSuffix: {
  * O.isNone(parseDirective("plain scalar")) // => true
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function parseDirective(source: string): O.Option<RawDirective> {
   const directive = trimmed(source)
@@ -404,7 +404,7 @@ const validateTagNode: {
  * state.errors.items()[0]?.code // => "UnresolvedTag"
  * ```
  *
- * @category validation
+ * @category predicates
  */
 export function validateTagHandlesInDocument(
   ...[docCst, state, mode]: [docCst: CstNode, state: ComposerState, mode: "all" | "handles" | "percent" | "properties"]

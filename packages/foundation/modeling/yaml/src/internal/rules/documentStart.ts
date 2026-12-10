@@ -33,7 +33,7 @@ import { YamlTokenKind } from "../token.ts"
  * options.present // => false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class documentStartOptions extends S.Opaque<documentStartOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -159,7 +159,7 @@ const forbiddenStartMarker: {
  * diagnostics[0]?.message // => "Missing \"---\" document start marker"
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const documentStart = YamlRule.make({
   id: "document-start",

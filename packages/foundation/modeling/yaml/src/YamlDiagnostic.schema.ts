@@ -168,9 +168,6 @@ export const YamlStringifyErrorCode = LiteralKit(YAML_STRINGIFY_ERROR_CODES).pip
   })
 )
 
-/**
- * The union of all stringifier-stage error code string literals.
- */
 export type YamlStringifyErrorCode = typeof YamlStringifyErrorCode.Type
 
 export declare namespace YamlStringifyErrorCode {
@@ -204,9 +201,6 @@ export const YamlModifyErrorCode = LiteralKit(YAML_MODIFY_ERROR_CODES).pipe(
   })
 )
 
-/**
- * The union of all modify-stage error code string literals.
- */
 export type YamlModifyErrorCode = typeof YamlModifyErrorCode.Type
 
 export declare namespace YamlModifyErrorCode {

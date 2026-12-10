@@ -42,7 +42,7 @@ const isSeq = S.is(YamlSeq)
  * options.severity // => "warning"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class keyDuplicatesOptions extends S.Opaque<keyDuplicatesOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -156,7 +156,7 @@ const walk: {
  * diagnostics.length // => 1
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const keyDuplicates = YamlRule.make({
   id: "key-duplicates",

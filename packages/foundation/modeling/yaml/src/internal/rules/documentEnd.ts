@@ -36,7 +36,7 @@ import { YamlTokenKind } from "../token.ts"
  * options.present // => false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class documentEndOptions extends S.Opaque<documentEndOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -186,7 +186,7 @@ const forbiddenEndMarker: {
  * diagnostics[0]?.message // => "Missing \"...\" document end marker"
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const documentEnd = YamlRule.make({
   id: "document-end",

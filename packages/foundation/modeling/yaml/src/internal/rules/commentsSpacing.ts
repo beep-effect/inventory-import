@@ -33,7 +33,7 @@ import { nonNegativeIntegerOption } from "./util.ts"
  * options.minSpacesBefore // => 2
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class commentsSpacingOptions extends S.Opaque<commentsSpacingOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -195,7 +195,7 @@ const spacingBeforeVote: {
  * diagnostics[0]?.message // => "Missing space after \"#\""
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const commentsSpacing = YamlRule.make({
   id: "comments-spacing",

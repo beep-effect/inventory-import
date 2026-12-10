@@ -89,7 +89,7 @@ const isCompactEntryAt: {
  * findKeyIndent(3)("key: |") // => 0
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const findKeyIndent: {
   /**
@@ -150,7 +150,7 @@ const separatorBeforeLaterContentLine: {
  * foldBlockLines(["a", "b", "", "  c"]) // => "a b\n\n  c"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const foldBlockLines = (lines: ReadonlyArray<string>): string => {
   let result = ""

@@ -40,7 +40,7 @@ import { insideScalarSpan, nonNegativeIntegerOption, walkScalars } from "./util.
  * options.max // => 1
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class emptyLinesOptions extends S.Opaque<emptyLinesOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -193,7 +193,7 @@ const runFinding: {
  * diagnostics.length // => 1
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const emptyLines = YamlRule.make({
   id: "empty-lines",

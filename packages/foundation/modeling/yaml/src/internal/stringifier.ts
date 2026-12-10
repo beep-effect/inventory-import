@@ -242,7 +242,7 @@ export declare namespace StringifyDepthExceeded {
  * StringifyError.guards.StringifyDepthExceeded(StringifyDepthExceeded.new()) // => true
  * ```
  *
- * @category errors
+ * @category models
  */
 export const StringifyError = S.Union([StringifyFailure, StringifyDepthExceeded]).pipe(
   S.toTaggedUnion("_tag"),
@@ -251,11 +251,6 @@ export const StringifyError = S.Union([StringifyFailure, StringifyDepthExceeded]
   })
 )
 
-/**
- * The failure type of {@link StringifyError}.
- *
- * @category errors
- */
 export type StringifyError = typeof StringifyError.Type
 
 export declare namespace StringifyError {

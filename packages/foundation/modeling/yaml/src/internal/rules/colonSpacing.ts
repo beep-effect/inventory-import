@@ -38,7 +38,7 @@ import { nonNegativeIntegerOption, positiveIntegerOption } from "./util.ts"
  * options.maxSpacesAfter // => 1
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class colonSpacingOptions extends S.Opaque<colonSpacingOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -165,7 +165,7 @@ const spacesAfterFinding: {
  * diagnostics[0]?.message // => 'Too many spaces after ":" (2 > 1)'
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const colonSpacing = YamlRule.make({
   id: "colon-spacing",

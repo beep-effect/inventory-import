@@ -26,7 +26,7 @@ import { $I } from "./identity.ts"
  * S.is(YamlTokenKind)("Scalar") // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const YamlTokenKind = LiteralKit([
   "DocumentStart",
@@ -102,7 +102,7 @@ export declare namespace YamlTokenKind {
  * flowDepthDelta("Scalar") // => 0
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const flowDepthDelta = (kind: YamlTokenKind): number => {
   if (kind === "FlowMapStart" || kind === "FlowSeqStart") return 1
@@ -110,12 +110,11 @@ export const flowDepthDelta = (kind: YamlTokenKind): number => {
 }
 
 /**
- * The plain record shape of a lexer token, read on the lexer's hot path.
- *
  * Raw lexer token payload, constructed without per-token decoding.
  *
  * **Details**
  *
+ * The plain record shape of a lexer token, read on the lexer's hot path.
  * A lexer payload with a processed value and zero-based source coordinates.
  *
  * Quoted scalar values omit their quotes and decode escapes. Offsets and lengths
@@ -132,7 +131,7 @@ export const flowDepthDelta = (kind: YamlTokenKind): number => {
  * S.is(YamlToken)(token) // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class YamlToken extends S.Opaque<YamlToken, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -171,28 +170,13 @@ export declare namespace YamlToken {
   }
 }
 
-/**
- * The plain record shape of a lexer token, read on the lexer's hot path.
- *
- * **Example** (Type a lexer token)
- *
- * ```ts
- * import { lexAll } from "./lexer.ts"
- * import type { YamlToken } from "./token.ts"
- *
- * const tokens: ReadonlyArray<YamlToken.Data> = lexAll("a: 1")
- * tokens[0]?.kind // => "Scalar"
- * ```
- *
- * @category type-level
- */
 export declare namespace YamlToken {
   /**
    * The structural token the lexer emits on its hot path — the
    * {@link YamlToken} fields without the nominal brand, so each token is a
    * plain record built without per-token decoding.
    *
-   * @category type-level
+   * @category models
    */
   export type Data = S.Struct.Type<typeof YamlToken.fields>
 }

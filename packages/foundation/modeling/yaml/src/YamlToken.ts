@@ -46,9 +46,6 @@ import { YamlTokenKind as InternalTokenKind } from "./internal/token.ts"
  */
 export const YamlTokenKind = InternalTokenKind
 
-/**
- * The union of all lexical token kind string literals.
- */
 export type YamlTokenKind = typeof YamlTokenKind.Type
 
 /**

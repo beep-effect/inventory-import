@@ -32,7 +32,7 @@ import { insideScalarSpan } from "./util.ts"
  * S.is(trailingSpacesOptions)({ severity: "warning" }) // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class trailingSpacesOptions extends S.Opaque<trailingSpacesOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -80,7 +80,7 @@ export declare namespace trailingSpacesOptions {
  * trailingSpaces.id // => "trailing-spaces"
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const trailingSpaces = YamlRule.make({
   id: "trailing-spaces",

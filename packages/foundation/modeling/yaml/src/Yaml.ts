@@ -766,9 +766,10 @@ export class Yaml {
     (text: string, options?: YamlParseOptions): Effect.Effect<unknown, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("Yaml.parse")((text: string, options?: YamlParseOptions) =>
-      Effect.fromResult(Yaml.parseResult(text, options))
-    )
+    (text: string, options?: YamlParseOptions): Effect.Effect<unknown, YamlParseError> =>
+      Effect.fn("Yaml.parse")(function* (): Effect.fn.Return<unknown, YamlParseError> {
+        return yield* Effect.fromResult(Yaml.parseResult(text, options))
+      })()
   )
 
   /**
@@ -835,9 +836,10 @@ export class Yaml {
     (text: string, options?: YamlParseOptions): Effect.Effect<ReadonlyArray<unknown>, YamlParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("Yaml.parseAll")((text: string, options?: YamlParseOptions) =>
-      Effect.fromResult(Yaml.parseAllResult(text, options))
-    )
+    (text: string, options?: YamlParseOptions): Effect.Effect<ReadonlyArray<unknown>, YamlParseError> =>
+      Effect.fn("Yaml.parseAll")(function* (): Effect.fn.Return<ReadonlyArray<unknown>, YamlParseError> {
+        return yield* Effect.fromResult(Yaml.parseAllResult(text, options))
+      })()
   )
 
   /**

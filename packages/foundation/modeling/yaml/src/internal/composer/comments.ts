@@ -42,7 +42,7 @@ const isYamlSeq = S.is(YamlSeq)
  * fields.spaceBefore // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class CommentFields extends S.Opaque<CommentFields, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -143,7 +143,7 @@ export const leadingCommentFields: {
  * pending.text // => " note"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class PendingComment extends S.Opaque<PendingComment, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -321,7 +321,7 @@ export const sameLineSpan: {
  * lastNonBlankBefore("a:\n  b", 5, true) // => 1
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const lastNonBlankBefore: {
   /**
@@ -785,7 +785,7 @@ export const hasBlankLineBelow: {
  * rawCommentText("#") // => " "
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function rawCommentText(source: string): string {
   const raw = Str.startsWith("#")(source) ? Str.slice(1)(source) : source
@@ -918,7 +918,7 @@ export const columnAt: {
  * comment.offset // => 24
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class EscapedComment extends S.Opaque<EscapedComment, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -960,7 +960,7 @@ export declare namespace EscapedComment {
  * scalar.comment // => " first"
  * ```
  *
- * @category mapping
+ * @category combinators
  */
 export const withCommentFields: {
   /**

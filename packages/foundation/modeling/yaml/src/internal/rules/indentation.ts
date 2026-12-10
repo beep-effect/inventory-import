@@ -44,7 +44,7 @@ import { coveringToken, isScalarContinuationLine, nonNegativeIntegerOption, walk
  * options.spaces // => 2
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class indentationOptions extends S.Opaque<indentationOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -581,7 +581,7 @@ const sequenceFindings: {
  * diagnostics.length // => 1
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const indentation = YamlRule.make({
   id: "indentation",

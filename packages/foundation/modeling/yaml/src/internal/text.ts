@@ -2,6 +2,8 @@
  * The clean-ups the composer, the stringifier and the rules make to source text, each a schema's transformation, and
  * the blank-line test they share.
  *
+ * **Details**
+ *
  * Whitespace here is what JavaScript's `String.prototype.trim` removes; the edge clean-ups and {@link isBlank} must
  * keep reading the same set, or a line one of them calls blank another reads as content.
  *
@@ -69,7 +71,7 @@ const SmallLetters = S.String.pipe(
  * trimmed("  %YAML 1.2  ") // => "%YAML 1.2"
  * ```
  *
- * @category transformations
+ * @category converting
  */
 export const trimmed = (text: string): string =>
   Result.match(Trimmed.decodeResult(text), { onFailure: defect, onSuccess: identity })
@@ -93,7 +95,7 @@ export const trimmed = (text: string): string =>
  * trimmedStart("  |-\n") // => "|-\n"
  * ```
  *
- * @category transformations
+ * @category converting
  */
 export const trimmedStart = (text: string): string =>
   Result.match(TrimmedStart.decodeResult(text), { onFailure: defect, onSuccess: identity })
@@ -117,7 +119,7 @@ export const trimmedStart = (text: string): string =>
  * trimmedEnd("%TAG ! tag:x,2000:  ") // => "%TAG ! tag:x,2000:"
  * ```
  *
- * @category transformations
+ * @category converting
  */
 export const trimmedEnd = (text: string): string =>
   Result.match(TrimmedEnd.decodeResult(text), { onFailure: defect, onSuccess: identity })
@@ -141,7 +143,7 @@ export const trimmedEnd = (text: string): string =>
  * capitals((255).toString(16)) // => "FF"
  * ```
  *
- * @category transformations
+ * @category converting
  */
 export const capitals = (text: string): string =>
   Result.match(Capitals.decodeResult(text), { onFailure: defect, onSuccess: identity })
@@ -165,7 +167,7 @@ export const capitals = (text: string): string =>
  * smallLetters("TRUE") // => "true"
  * ```
  *
- * @category transformations
+ * @category converting
  */
 export const smallLetters = (text: string): string =>
   Result.match(SmallLetters.decodeResult(text), { onFailure: defect, onSuccess: identity })
@@ -205,7 +207,7 @@ export const isBlank = (text: string): boolean => /^\s*$/.test(text)
  * scalarText({ port: 80 }) // => '{"port":80}'
  * ```
  *
- * @category transformations
+ * @category converting
  */
 export const scalarText = (value: unknown): string =>
   P.isBigInt(value) || P.isFunction(value) ? value.toString() : Inspectable.toStringUnknown(value, 0)

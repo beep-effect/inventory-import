@@ -39,7 +39,7 @@ import { walkScalars } from "./util.ts"
  * options.severity // => "warning"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class eofNewlineOptions extends S.Opaque<eofNewlineOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -147,7 +147,7 @@ const completingAddsContentBreak: {
  * diagnostics.length // => 1
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const eofNewline = YamlRule.make({
   id: "eof-newline",

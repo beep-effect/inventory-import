@@ -123,19 +123,20 @@ const VisitorEvent = S.TaggedUnion({
 )
 type VisitorEvent = typeof VisitorEvent.Type
 
-/**
- * The discriminated union of YAML AST visitor events. Every variant carries
- * `path` (segments from the document root) and `depth` (zero-based nesting
- * level); collection/scalar begin events also carry `style` and the optional
- * `tag`/`anchor`. `Error` carries a materialized {@link YamlDiagnostic} for
- * every diagnostic recorded while composing the document — fatal or not.
- */
 export type YamlVisitorEvent = VisitorEvent
 
 /**
  * Constructors and matchers for the `YamlVisitorEvent` union (e.g.
  * `YamlVisitorEvent.Scalar({ path, depth, value, style })`,
  * `YamlVisitorEvent.$is("MapStart")`).
+ *
+ * **Details**
+ *
+ * The discriminated union of YAML AST visitor events. Every variant carries
+ * `path` (segments from the document root) and `depth` (zero-based nesting
+ * level); collection/scalar begin events also carry `style` and the optional
+ * `tag`/`anchor`. `Error` carries a materialized {@link YamlDiagnostic} for
+ * every diagnostic recorded while composing the document — fatal or not.
  *
  * **Example** (Construct and identify a scalar event)
  *

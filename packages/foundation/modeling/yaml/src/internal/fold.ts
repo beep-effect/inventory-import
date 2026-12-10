@@ -508,8 +508,13 @@ export interface BlockLiteralLayout extends BlockFoldedLayout {
  * **Details**
  *
  * - `explicitChomp`: Original chomp indicator from the AST, when known.
- * - `preserveKeep`: Re-emit a REDUNDANT explicit `+` (a keep header whose
+ *   `keep` (`+`) and `strip` (`-`) preserve trailing-newline semantics that
+ *   cannot be inferred from the resolved value alone.
+ * - `preserveKeep`: Re-emit a redundant explicit `+` (a keep header whose
+ *   value ends in exactly one newline, where clip would read identically) —
+ *   fidelity-path header preservation; canonical mode passes false.
  * - `explicitIndent`: Explicit indentation-indicator digit from the AST,
+ *   re-emitted only when it matches the rendered indent (fidelity path).
  *
  * **Gotchas**
  *
@@ -524,11 +529,7 @@ export interface BlockLiteralLayout extends BlockFoldedLayout {
  *
  * O.getOrNull(renderBlockLiteral("hello", { indent: "  " })) // => "|-\n  hello"
  * ```
- * `keep` (`+`) and `strip` (`-`) preserve trailing-newline semantics that
- * cannot be inferred from the resolved value alone.
- * value ends in exactly one newline, where clip would read identically) —
- * fidelity-path header preservation; canonical mode passes false.
- * re-emitted only when it matches the rendered indent (fidelity path).
+ *
  * @category formatting
  */
 export const renderBlockLiteral: {

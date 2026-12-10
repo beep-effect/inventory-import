@@ -846,7 +846,7 @@ const parseDocuments: {
  * documents[0]?.children?.[0]?.source // => "true"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function parseCSTAll(text: string): ReadonlyArray<CstNode> {
   return parseDocuments(lexAll(text), text)

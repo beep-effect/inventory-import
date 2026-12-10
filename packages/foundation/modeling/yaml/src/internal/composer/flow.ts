@@ -378,7 +378,7 @@ const isClosersOnly: {
  * collection.items.length // => 1
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const composeFlowMap: {
   /**
@@ -757,7 +757,7 @@ const FLATTEN_HANDLERS: Partial<Record<CstNodeType, FlattenHandler>> = {
  * pipe(items, A.map(item => item.kind), A.join(",")) // => "Node,ValueSep,Node"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const flattenFlowChildren: {
   /**
@@ -849,7 +849,7 @@ export const flattenFlowChildren: {
  * collection.items.length // => 2
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const composeFlowSeq: {
   /**

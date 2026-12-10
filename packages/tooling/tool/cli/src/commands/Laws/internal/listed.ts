@@ -1134,7 +1134,7 @@ export const listedFiles = Effect.fn("listed.listedFiles")(function* (
  * namedIn({ asked: ["c.ts", "a.ts"], listed: ["a.ts", "b.ts"] }) // => ["a.ts"]
  * ```
  *
- * @category filtering
+ * @category getters
  */
 export const namedIn = ({
   asked,

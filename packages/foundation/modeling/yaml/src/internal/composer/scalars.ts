@@ -70,7 +70,7 @@ const safeParseInt: {
  * kinds // => ["int", "float", "int"]
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function classifyPlainNumeric(raw: string): O.Option<"int" | "float"> {
   const t = trimmed(raw)
@@ -156,7 +156,7 @@ type ResolveScalarContext = readonly [
  * resolveScalar("42", ["double-quoted"]) // => "42"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const resolveScalar: {
   /**
@@ -208,7 +208,7 @@ export const resolveScalar: {
  * getScalarStyle(node) // => "single-quoted"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function getScalarStyle(node: CstNode): ScalarStyle {
   if (CstNodeType.is.BlockScalar(node.type)) {
@@ -240,7 +240,7 @@ export function getScalarStyle(node: CstNode): ScalarStyle {
  * O.getOrUndefined(getBlockChomp(node)) // => "keep"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function getBlockChomp(node: CstNode): O.Option<ScalarChomp> {
   if (!CstNodeType.is.BlockScalar(node.type)) return O.none()
@@ -278,7 +278,7 @@ const blockHeaderIndicators = (node: CstNode): O.Option<string> =>
  * O.getOrUndefined(getBlockIndent(node)) // => 2
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function getBlockIndent(node: CstNode): O.Option<number> {
   if (!CstNodeType.is.BlockScalar(node.type)) return O.none()
@@ -315,7 +315,7 @@ function blockScalarHeaderComment(cst: CstNode): string | undefined {
  * getScalarValue(node) // => "hello"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const getScalarValue: {
   /**
@@ -500,7 +500,7 @@ function decodeDoubleQuoted(raw: string): string {
  * foldFlowLines("hello\n  world") // => "hello world"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function foldFlowLines(text: string): string {
   const lines = Str.split("\n")(text)
@@ -541,7 +541,7 @@ const foldContinuationLine: {
  * collectMultilineKey([node], 0).value // => "hello"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const collectMultilineKey: {
   /**
@@ -682,7 +682,7 @@ const skipChildrenOnLine: {
  * collectMultilinePlainScalar([node], 0).value // => "hello"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const collectMultilinePlainScalar: {
   /**
@@ -951,7 +951,7 @@ const isValueSepChild = (c: CstNode): boolean => c.source === ":"
  * findNextSignificantChild([CstNode.make({ type: "Newline", source: "\n", offset: 0, length: 1 }), node], 0) // => 1
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const findNextSignificantChild: {
   /**
@@ -1109,7 +1109,7 @@ export const hasBlockMapAfterInList: {
  * findValueSepOffset([node], 0) // => 4
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const findValueSepOffset: {
   /**
@@ -1363,7 +1363,7 @@ const contentIndex = ({
  * findNextContentInList([node], 0)?.idx // => 0
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const findNextContentInList: {
   /**
@@ -1422,7 +1422,7 @@ export const findNextContentInList: {
  * findFirstContent([node]).pipe(O.map((c) => c.source), O.getOrUndefined) // => "hello"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
   return O.fromUndefinedOr(children[contentIndex({ children, from: 0, step: 1, skip: isBlankLayout })])
@@ -1446,7 +1446,7 @@ export function findFirstContent(children: ReadonlyArray<CstNode>): O.Option<Cst
  * findLastContent([node]).pipe(O.map((c) => c.source), O.getOrUndefined) // => "hello"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function findLastContent(children: ReadonlyArray<CstNode>): O.Option<CstNode> {
   return O.fromUndefinedOr(
@@ -1471,7 +1471,7 @@ export function findLastContent(children: ReadonlyArray<CstNode>): O.Option<CstN
  * findNextContentChild([node], 0)?.source // => "hello"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const findNextContentChild: {
   /**
@@ -1521,7 +1521,7 @@ export const findNextContentChild: {
  * indexOfChild([node], node) // => 0
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const indexOfChild: {
   /**

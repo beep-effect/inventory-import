@@ -48,7 +48,7 @@ const isSeq = S.is(YamlSeq)
  * state.errors.items()[0]?.message // => "Anchor &other cannot be applied to alias *name"
  * ```
  *
- * @category validation
+ * @category predicates
  */
 export function checkAnchorOnAlias(
   ...[pendingMeta, cst, state]: [pendingMeta: NodeMeta, cst: CstNode, state: ComposerState]
@@ -155,7 +155,7 @@ export function makeAlias(...[cst, state]: [cst: CstNode, state: ComposerState])
  * state.warnings.items()[0]?.code // => "DuplicateAnchor"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function registerAnchor(
   ...[node, anchor, state, offset]: [node: YamlNode, anchor: string, state: ComposerState, offset: number]
@@ -193,7 +193,7 @@ export function registerAnchor(
  * MutableHashMap.has(state.anchors, "s") // => true
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function registerMetaAnchor(
   ...[node, meta, state, offset]: [node: YamlNode, meta: NodeMeta | undefined, state: ComposerState, offset: number]
@@ -218,7 +218,7 @@ export function registerMetaAnchor(
  * getAnchorName(CstNode.make({ type: "Anchor", source: "&name", offset: 0, length: 1 }), "&name value") // => "name"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function getAnchorName(...[cst, text]: [cst: CstNode, text: string]): string {
   const rawStart = text[cst.offset]
@@ -245,7 +245,7 @@ export function getAnchorName(...[cst, text]: [cst: CstNode, text: string]): str
  * getAliasName(CstNode.make({ type: "Alias", source: "*name", offset: 0, length: 1 }), "*name value") // => "name"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function getAliasName(...[cst, text]: [cst: CstNode, text: string]): string {
   const rawStart = text[cst.offset]
@@ -276,7 +276,7 @@ const isOutsideNsAnchorChar = (ch: string | undefined): boolean =>
  * scanName("&name, next", 1) // => "name"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function scanName(...[text, start]: [text: string, start: number]): string {
   let end = start
@@ -309,7 +309,7 @@ export function scanName(...[text, start]: [text: string, start: number]): strin
  * MutableHashMap.has(anchors, "name") // => true
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function buildAnchorMap(node: YamlNode | null): MutableHashMap.MutableHashMap<string, YamlNode> {
   const anchors = MutableHashMap.empty<string, YamlNode>()
@@ -362,7 +362,7 @@ const collectChildAnchors: {
  * getNodeValue(null) // => null
  * ```
  *
- * @category decoding
+ * @category converting
  */
 export function getNodeValue(
   ...[node, anchors]: [node: YamlNode | null, anchors?: MutableHashMap.MutableHashMap<string, YamlNode>]

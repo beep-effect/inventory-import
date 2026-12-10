@@ -152,7 +152,7 @@ export declare namespace CstNode {
  * childrenOf(CstNode.make({ type: "Comment", source: "# a", offset: 0, length: 3 })).length // => 0
  * ```
  *
- * @category accessors
+ * @category getters
  */
 export const childrenOf = (node: CstNode): ReadonlyArray<CstNode> =>
   P.isUndefined(node.children) ? A.empty() : node.children

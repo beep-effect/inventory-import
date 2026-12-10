@@ -1,6 +1,8 @@
 /**
  * Requotes scalar text for the formatter.
  *
+ * **Details**
+ *
  * https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-26-shared-requote-modes.md
  *
  * @packageDocumentation
@@ -35,7 +37,7 @@ import { renderDoubleQuoted, renderSingleQuoted } from "./stringifier.ts"
  * scalar.length // => 5
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class RequoteScalarInput extends S.Opaque<RequoteScalarInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -91,7 +93,7 @@ export declare namespace RequoteScalarInput {
  * mode // => "Escaping"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const RequoteMode = LiteralKit(["Conservative", "Escaping"]).pipe(
   $I.annotate("RequoteMode", {
@@ -99,11 +101,6 @@ export const RequoteMode = LiteralKit(["Conservative", "Escaping"]).pipe(
   })
 )
 
-/**
- * The quote-conversion policy inferred from its literal vocabulary.
- *
- * @category type-level
- */
 export type RequoteMode = typeof RequoteMode.Type
 
 export declare namespace RequoteMode {

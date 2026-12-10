@@ -40,7 +40,7 @@ import { positionAt, walkScalars } from "./util.ts"
  * S.is(quotedStringsOptions)({ quoteType: "single", required: true }) // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class quotedStringsOptions extends S.Opaque<quotedStringsOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -115,7 +115,7 @@ const safeQuoteFix: {
  * quotedStrings.id // => "quoted-strings"
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const quotedStrings = YamlRule.make({
   id: "quoted-strings",

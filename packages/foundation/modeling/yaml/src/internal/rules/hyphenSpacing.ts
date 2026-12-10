@@ -47,7 +47,7 @@ import { positiveIntegerOption } from "./util.ts"
  * options.maxSpacesAfter // => 1
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class hyphenSpacingOptions extends S.Opaque<hyphenSpacingOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -299,7 +299,7 @@ const hyphenFinding: {
  * diagnostics.length // => 1
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const hyphenSpacing = YamlRule.make({
   id: "hyphen-spacing",

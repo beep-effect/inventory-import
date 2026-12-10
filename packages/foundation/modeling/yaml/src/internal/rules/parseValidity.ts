@@ -32,7 +32,7 @@ import { $I } from "../identity.ts"
  * S.is(parseValidityOptions)({}) // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class parseValidityOptions extends S.Opaque<parseValidityOptions, { readonly brand: unique symbol }>()(
   S.Struct({}).pipe(
@@ -69,7 +69,7 @@ export declare namespace parseValidityOptions {
  * parseValidity.id // => "parse-validity"
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const parseValidity = YamlRule.make({
   id: "parse-validity",

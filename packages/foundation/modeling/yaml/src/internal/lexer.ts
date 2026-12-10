@@ -1,6 +1,8 @@
 /**
  * Scans YAML source into tokens.
  *
+ * **Details**
+ *
  * https://github.com/beep-effect/beep-effect/blob/aeeca4c8146/packages/foundation/modeling/yaml/decisions/2026-11-25-imperative-scanner.md
  *
  * @packageDocumentation
@@ -320,7 +322,7 @@ export interface YamlScanner {
  * scanner.getTokenValue() // => "hello"
  * ```
  *
- * @category parsing
+ * @category constructors
  */
 export function createScanner(text: string): YamlScanner {
   let pos = 0
@@ -1394,7 +1396,7 @@ export function createScanner(text: string): YamlScanner {
  * tokens[0]?.value // => "hello"
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export function lexAll(text: string): ReadonlyArray<YamlToken.Data> {
   const scanner = createScanner(text)

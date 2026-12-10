@@ -36,7 +36,7 @@ import { nonNegativeIntegerOption } from "./util.ts"
  * options.max // => 80
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class lineLengthOptions extends S.Opaque<lineLengthOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -99,7 +99,7 @@ const DEFAULT_MAX = 120
  * diagnostics.length // => 1
  * ```
  *
- * @category validation
+ * @category constants
  */
 export const lineLength = YamlRule.make({
   id: "line-length",

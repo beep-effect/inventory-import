@@ -44,7 +44,7 @@ const isSeq = S.is(YamlSeq)
  * S.is(nonNegativeIntegerOption)(-1) // => false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const nonNegativeIntegerOption = S.Number.pipe(
   S.check(
@@ -62,11 +62,6 @@ export const nonNegativeIntegerOption = S.Number.pipe(
   })
 )
 
-/**
- * The decoded non-negative integer accepted by numeric lint-rule options.
- *
- * @category type-level
- */
 export type nonNegativeIntegerOption = typeof nonNegativeIntegerOption.Type
 
 export declare namespace nonNegativeIntegerOption {
@@ -103,7 +98,7 @@ export declare namespace nonNegativeIntegerOption {
  * S.is(positiveIntegerOption)(0) // => false
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const positiveIntegerOption = S.Number.pipe(
   S.check(
@@ -121,11 +116,6 @@ export const positiveIntegerOption = S.Number.pipe(
   })
 )
 
-/**
- * The decoded positive integer accepted by separation-preserving lint-rule options.
- *
- * @category type-level
- */
 export type positiveIntegerOption = typeof positiveIntegerOption.Type
 
 export declare namespace positiveIntegerOption {
@@ -154,7 +144,7 @@ export declare namespace positiveIntegerOption {
  * await S.decodeEffect(ScalarRole)("Key").pipe(Effect.runPromise) // => "Key"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export const ScalarRole = LiteralKit(["Key", "Value", "Item", "Root"]).pipe(
   $I.annotate("ScalarRole", {
@@ -162,11 +152,6 @@ export const ScalarRole = LiteralKit(["Key", "Value", "Item", "Root"]).pipe(
   })
 )
 
-/**
- * The structural role assigned to a scalar during traversal.
- *
- * @category type-level
- */
 export type ScalarRole = typeof ScalarRole.Type
 
 export declare namespace ScalarRole {
@@ -200,7 +185,7 @@ export declare namespace ScalarRole {
  * visitedRole // => "Root"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const walkScalars: {
   /**

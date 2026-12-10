@@ -39,7 +39,7 @@ import { positionAt, walkScalars } from "./util.ts"
  * S.is(truthyOptions)({ allowed: ["true", "false"], checkKeys: false }) // => true
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class truthyOptions extends S.Opaque<truthyOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -128,7 +128,7 @@ const TRUE_SET = HashSet.fromIterable(["yes", "on", "true"])
  * truthy.id // => "truthy"
  * ```
  *
- * @category validation
+ * @category constants
  */
 const truthyFix: {
   (scalar: YamlScalar, raw: string, allowed: HashSet.HashSet<string>): YamlEdit | undefined
@@ -143,6 +143,11 @@ const truthyFix: {
     : undefined
 })
 
+/**
+ * Lint rule flagging YAML 1.1 truthy plain-scalar spellings outside the allowed list.
+ *
+ * @category constants
+ */
 export const truthy = YamlRule.make({
   id: "truthy",
   check: dual(2, (ctx: LintContext, options: unknown): Iterable<YamlLintDiagnostic> => {

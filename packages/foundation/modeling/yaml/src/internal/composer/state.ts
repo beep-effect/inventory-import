@@ -50,7 +50,7 @@ let singleEntryMemoLineStarts: ReadonlyArray<number> = []
  * getLineStarts("a\nb\n") // => [0, 2, 4]
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function getLineStarts(text: string): ReadonlyArray<number> {
   if (singleEntryMemoText === text) return singleEntryMemoLineStarts
@@ -82,7 +82,7 @@ export function getLineStarts(text: string): ReadonlyArray<number> {
  * position.column // => 1
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class LineColumn extends S.Opaque<LineColumn, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -126,7 +126,7 @@ export declare namespace LineColumn {
  * const summary = `${position.line}:${position.column}` // => "0:1"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function lineCol(...[text, offset]: [text: string, offset: number]): LineColumn {
   const starts = getLineStarts(text)
@@ -216,7 +216,7 @@ export function hasNonWhitespaceBeforeOnLine(...[text, offset]: [text: string, o
  * lineIndentColumn("  &name value", 8) // => 2
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function lineIndentColumn(...[text, offset]: [text: string, offset: number]): number {
   let lineStart = offset
@@ -246,7 +246,7 @@ export function lineIndentColumn(...[text, offset]: [text: string, offset: numbe
  * meta.anchor // => "config"
  * ```
  *
- * @category schemas
+ * @category models
  */
 export class NodeMeta extends S.Opaque<NodeMeta, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -324,7 +324,7 @@ export function hasMeta(m: NodeMeta): boolean {
  * meta.pipe(MutableRef.get, hasMeta) // => false
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function clearMeta(m: MutableRef.MutableRef<NodeMeta>): void {
   MutableRef.set(m, NodeMeta.make({}))
@@ -352,7 +352,7 @@ export function clearMeta(m: MutableRef.MutableRef<NodeMeta>): void {
  * P.hasProperty(copied, "commentBefore") // => false
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function commentProps(n: CommentFieldsView): CommentFieldsView {
   return O.getSomesStruct({
@@ -378,7 +378,7 @@ export function commentProps(n: CommentFieldsView): CommentFieldsView {
  * state.errors.items()[0]?.message // => "Unexpected content: (empty)"
  * ```
  *
- * @category diagnostics
+ * @category combinators
  */
 export const reportUnexpectedContent: {
   /**
@@ -445,7 +445,7 @@ export const reportUnexpectedContent: {
  * meta.tagSpan?.length // => 5
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export const recordPendingTag: {
   /**
@@ -517,7 +517,7 @@ type CollectionPropsView = Pick<YamlMap, "tag" | "anchor" | "commentBefore" | "c
  * P.hasProperty(copied, "tag") // => false
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function collectionProps(n: CollectionPropsView): CollectionPropsView {
   return O.getSomesStruct({
@@ -543,12 +543,112 @@ export function collectionProps(n: CollectionPropsView): CollectionPropsView {
  * @category models
  */
 export interface FlowComposers {
+  /**
+   * Composes a flow mapping CST node into a `YamlMap`.
+   */
   readonly composeFlowMap: {
+    /**
+     * Data-last: the composer state and optional metadata first, for a pipe.
+     *
+     * **Example** (Compose a flow mapping in a pipe)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import { pipe } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import { parseCSTAll } from "../cstParser.ts"
+     * import { ParseOptionsInput } from "../options.ts"
+     * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+     * import { createState, type FlowComposers } from "./state.ts"
+     *
+     * const text = "{a: 1}"
+     * const cst = O.fromUndefinedOr(parseCSTAll(text)[0]?.children).pipe(
+     *   O.flatMap(A.findFirst((child) => child.type === "FlowMap")),
+     *   O.getOrThrow
+     * )
+     * const flow: FlowComposers = { composeFlowMap, composeFlowSeq }
+     * const state = createState(text, flow, ParseOptionsInput.make({}))
+     * pipe(cst, flow.composeFlowMap(state, undefined, undefined)).items.length // => 1
+     * ```
+     */
     (state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): (cst: CstNode) => YamlMap
+    /**
+     * Data-first: the flow mapping CST node and composer state in one call.
+     *
+     * **Example** (Compose a flow mapping)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import * as O from "effect/Option"
+     * import { parseCSTAll } from "../cstParser.ts"
+     * import { ParseOptionsInput } from "../options.ts"
+     * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+     * import { createState, type FlowComposers } from "./state.ts"
+     *
+     * const text = "{a: 1}"
+     * const cst = O.fromUndefinedOr(parseCSTAll(text)[0]?.children).pipe(
+     *   O.flatMap(A.findFirst((child) => child.type === "FlowMap")),
+     *   O.getOrThrow
+     * )
+     * const flow: FlowComposers = { composeFlowMap, composeFlowSeq }
+     * const state = createState(text, flow, ParseOptionsInput.make({}))
+     * flow.composeFlowMap(cst, state, undefined, undefined).items.length // => 1
+     * ```
+     */
     (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlMap
   }
+  /**
+   * Composes a flow sequence CST node into a `YamlSeq`.
+   */
   readonly composeFlowSeq: {
+    /**
+     * Data-last: the composer state and optional metadata first, for a pipe.
+     *
+     * **Example** (Compose a flow sequence in a pipe)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import { pipe } from "effect/Function"
+     * import * as O from "effect/Option"
+     * import { parseCSTAll } from "../cstParser.ts"
+     * import { ParseOptionsInput } from "../options.ts"
+     * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+     * import { createState, type FlowComposers } from "./state.ts"
+     *
+     * const text = "[1, 2]"
+     * const cst = O.fromUndefinedOr(parseCSTAll(text)[0]?.children).pipe(
+     *   O.flatMap(A.findFirst((child) => child.type === "FlowSeq")),
+     *   O.getOrThrow
+     * )
+     * const flow: FlowComposers = { composeFlowMap, composeFlowSeq }
+     * const state = createState(text, flow, ParseOptionsInput.make({}))
+     * pipe(cst, flow.composeFlowSeq(state, undefined, undefined)).items.length // => 2
+     * ```
+     */
     (state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): (cst: CstNode) => YamlSeq
+    /**
+     * Data-first: the flow sequence CST node and composer state in one call.
+     *
+     * **Example** (Compose a flow sequence)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import * as O from "effect/Option"
+     * import { parseCSTAll } from "../cstParser.ts"
+     * import { ParseOptionsInput } from "../options.ts"
+     * import { composeFlowMap, composeFlowSeq } from "./flow.ts"
+     * import { createState, type FlowComposers } from "./state.ts"
+     *
+     * const text = "[1, 2]"
+     * const cst = O.fromUndefinedOr(parseCSTAll(text)[0]?.children).pipe(
+     *   O.flatMap(A.findFirst((child) => child.type === "FlowSeq")),
+     *   O.getOrThrow
+     * )
+     * const flow: FlowComposers = { composeFlowMap, composeFlowSeq }
+     * const state = createState(text, flow, ParseOptionsInput.make({}))
+     * flow.composeFlowSeq(cst, state, undefined, undefined).items.length // => 2
+     * ```
+     */
     (cst: CstNode, state: ComposerState, meta?: NodeMeta, parentBlockColumn?: number): YamlSeq
   }
 }
@@ -765,7 +865,7 @@ export const MAX_NESTING_DEPTH = 256
  * state.errors.items()[0]?.code // => "NestingDepthExceeded"
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNode]): boolean {
   if (MutableRef.get(state.depth) >= MAX_NESTING_DEPTH) {
@@ -809,7 +909,7 @@ export function enterNesting(...[state, cst]: [state: ComposerState, cst: CstNod
  * MutableRef.get(state.depth) // => 0
  * ```
  *
- * @category utilities
+ * @category getters
  */
 export function exitNesting(state: ComposerState): void {
   MutableRef.decrement(state.depth)

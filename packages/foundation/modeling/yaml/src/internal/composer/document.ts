@@ -807,7 +807,7 @@ const finishDocument = (walk: DocumentWalk): RawYamlDocument => {
  * S.is(YamlScalar)(document.contents) // => true
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const composeDocument: {
   /**
@@ -1055,7 +1055,7 @@ const endsWithDocEnd = (cst: CstNode): boolean => {
  * A.some(state.errors.items(), error => error.code === "InvalidDirective") // => true
  * ```
  *
- * @category validation
+ * @category predicates
  */
 export const validateCrossDocumentDirectives: {
   /**
@@ -1262,7 +1262,7 @@ const decorateDocumentSourceMultiline: {
  * document.errors.length // => 0
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const composeFirstDocument: {
   /**
@@ -1326,7 +1326,7 @@ export const composeFirstDocument: {
  * result.documentCount // => 2
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const composeFirstDocumentCounted: {
   /**
@@ -1416,7 +1416,7 @@ export const composeFirstDocumentCounted: {
  * result.streamErrors.length // => 0
  * ```
  *
- * @category parsing
+ * @category converting
  */
 export const composeAllDocuments: {
   /**
