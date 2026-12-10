@@ -1,8 +1,9 @@
 /**
  * What the person has done so far on a screen, kept in this browser so a hard refresh or a closed tab never makes
- * them repeat it: the step they were on, the file they chose, and their decisions with the undo history behind them.
- * What is read back is decoded, so a draft from an older version is never shown half (it reads as none, and the next
- * write replaces it). The decisions are small and go to localStorage through an atom per key
+ * them repeat it: the step they were on, the file they chose, the fix groups they unticked and how many rows they
+ * have decided. The decisions themselves and their undo history are the server's, never kept here. What is read back
+ * is decoded, so a record of an older version is never shown half: a version 1 record, which held the decisions,
+ * reads as none and the next write replaces it. The record is small and goes to localStorage through an atom per key
  * (`SavedProgress.atoms.ts`); the file itself is a Blob in IndexedDB (`SavedFile.browser.ts`). Who it belongs to and
  * its key are `SavedProgress.rules.ts`. Its identity is the one it had in `SavedProgress.schema.ts`.
  *
@@ -21,7 +22,6 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { $I } from "../../internal/identity.ts"
 import { ProgressStep } from "./ProgressStep.value.ts"
 import { StoredFile } from "./StoredFile.value.ts"
-import { StoredReview } from "./StoredReview.value.ts"
 import { UntickedRows } from "./UntickedRows.value.ts"
 
 const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(1_000_000))
@@ -31,15 +31,16 @@ const Count = S.Int.check(S.isGreaterThanOrEqualTo(0), S.isLessThanOrEqualTo(1_0
  *
  * **Details**
  *
- * Everything a screen keeps for one person: the step, the file, the decisions, and a count to offer "Continue" by.
+ * Everything a screen keeps for one person: the step, the file, the unticked rows, and a count to offer "Continue"
+ * by. Version 2: the decisions and their history are read from the server, so they are not here.
  *
  * @category models
  */
 export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: unique symbol }>()(
   S.Struct({
-    version: S.Literal(1).pipe(
+    version: S.Literal(2).pipe(
       S.annotateKey({ description: "The stored format's version" }),
-      S.withConstructorDefault(Effect.succeed(1 as const))
+      S.withConstructorDefault(Effect.succeed(2 as const))
     ),
     step: ProgressStep.pipe(
       S.annotateKey({ description: "The step the person was on" }),
@@ -47,10 +48,6 @@ export class SavedProgress extends S.Opaque<SavedProgress, { readonly brand: uni
     ),
     file: S.OptionFromNullOr(StoredFile).pipe(
       S.annotateKey({ description: "The file chosen; null for none" }),
-      S.withConstructorDefault(Effect.succeedNone)
-    ),
-    review: S.OptionFromNullOr(StoredReview).pipe(
-      S.annotateKey({ description: "The decisions and their history; null before the review" }),
       S.withConstructorDefault(Effect.succeedNone)
     ),
     unticked: UntickedRows.pipe(
@@ -89,10 +86,9 @@ export declare namespace SavedProgress {
    * @category models
    */
   export interface Encoded {
-    readonly version: 1
+    readonly version: 2
     readonly step: ProgressStep.Encoded
     readonly file: StoredFile.Encoded | null
-    readonly review: StoredReview.Encoded | null
     readonly unticked?: UntickedRows.Encoded
     readonly decided: number
     readonly needed: number

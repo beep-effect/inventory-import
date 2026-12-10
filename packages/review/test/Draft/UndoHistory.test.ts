@@ -17,7 +17,6 @@ import { Action } from "@inventory/review/Draft/values/Action.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewState } from "@inventory/review/Draft/values/ReviewState.value"
 import { undoLabelMax, undoStepsKept } from "@inventory/review/Draft/values/UndoStep.value"
-import { restoredReview, storedReview } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { columns, makeRows, recheck } from "@inventory/review/fixtures/fabrication"
 
 const rows = makeRows({ size: 178 })
@@ -60,14 +59,11 @@ describe("review history keeps the newest 200 steps, and labels shorten the valu
       const oldest = yield* Effect.fromOption(A.head(state.undo))
       assertSome(oldest.before.pipe(HashMap.get(rowId), O.flatten), ReviewDecision.make({ edits: { unit: "v0" } }))
       assertSome(HashMap.get(state.decisions, rowId), ReviewDecision.make({ edits: { unit: "v200" } }))
-      const stored = storedReview(state)
-      expect(stored.undo).toHaveLength(undoStepsKept)
-      expect(restoredReview(stored).undo).toHaveLength(undoStepsKept)
     })
   )
 
   it.effect(
-    "a group choice of a long value has a label saved progress keeps, ending in an ellipsis",
+    "a group choice of a long value has a label the history keeps, ending in an ellipsis",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Cause.NoSuchElementError> {
       const group = yield* Effect.fromOption(eachGroup)
       const value = Str.repeat(201)("x")
@@ -76,7 +72,7 @@ describe("review history keeps the newest 200 steps, and labels shorten the valu
       expect(Str.length(label)).toBeLessThanOrEqual(undoLabelMax)
       assertTrue(Str.endsWith("…")(label))
       expect(label).toBe(`${group.rowIds.length} rows set to ${Str.repeat(119)("x")}…`)
-      expect(storedReview(chosen.state).undo).toHaveLength(1)
+      expect(chosen.state.undo).toHaveLength(1)
     })
   )
 

@@ -39,8 +39,8 @@ const noProgress: Atom.Writable<O.Option<SavedProgress>, O.Option<SavedProgress>
 )
 
 /**
- * The progress kept for one scope, as the atom a screen's own atoms read and write (the Review step keeps the undo
- * history there with every decision). With no scope yet nothing is read or written.
+ * The progress kept for one scope, as the atom a screen's own atoms read and write (the Review step keeps the fix
+ * groups the person unticked there). With no scope yet nothing is read or written.
  *
  * @category getters
  */

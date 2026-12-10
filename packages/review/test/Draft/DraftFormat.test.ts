@@ -1,94 +1,54 @@
 /**
- * A draft saved before the review region became a package, and before its decision became a tagged union, still
- * restores. The fixture is the exact localStorage text that build wrote, kept as .txt so no formatter touches it. The
- * rule that would hurt if wrong: a person's unfinished review is never thrown away by a new build.
+ * A draft saved before the review region became a package, with the decisions and their undo history in it, is a
+ * version 1 record. The fixture is the exact localStorage text that build wrote, kept as .txt so no formatter touches
+ * it. The rule that would hurt if wrong: a version 1 record is never half read, and the next write replaces it with
+ * version 2, which holds no decisions. Nothing the person did is lost by that: the decisions and their history are
+ * read from the server, and a decision the server has not answered waits in the review queue, not here.
  *
  * @packageDocumentation
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertDefined, assertTrue } from "@effect/vitest/utils"
-import * as A from "effect/Array"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
-import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
-import * as Order from "effect/Order"
-import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
-import { act } from "@inventory/review/Draft/Act.rules"
-import { fixableBy } from "@inventory/review/Draft/Standing.rules"
-import { Action } from "@inventory/review/Draft/values/Action.value"
 import { DecisionFlags, toFlags } from "@inventory/review/Draft/values/DecisionFlags.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
 import { ReviewDecisionFromFlags } from "@inventory/review/Draft/values/ReviewDecisionFromFlags.value"
 import { isKept, isLeftOut, kept, leftOut, open, putBack } from "@inventory/review/Draft/values/RowPlace.value"
-import type { ReviewColumn } from "@inventory/review/Region/values/ReviewColumn.value"
-import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
-import { restoredReview } from "@inventory/review/SavedProgress/SavedProgress.rules"
+import { progressWith } from "@inventory/review/SavedProgress/SavedProgress.rules"
 import { SavedProgress } from "@inventory/review/SavedProgress/values/SavedProgress.value"
 
 import before from "../fixtures/draft-before-the-move.txt?raw"
 
-/** These rule-only cases declare no drawing columns; the same domain is reused between decisions. */
-const reviewColumns: ReadonlyArray<ReviewColumn> = []
-
-const asText = S.fromJsonString(SavedProgress).pipe(
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
+// What the atom reads a stored text as: none for anything that does not decode.
+const Kept = S.fromJsonString(S.OptionFromNullOr(SavedProgress))
 
 describe("a draft saved by the build before the move", () => {
   it.effect(
-    "decodes, and encodes back to the same bytes",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const progress = yield* asText.decodeEffect(before)
-      expect(progress.step).toBe("review")
-      const again = yield* asText.encodeEffect(progress)
-      expect(again).toBe(before)
+    "is a version 1 record, and reads as none",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      expect(before).toMatch(/^\{"version":1,/)
+      assertNone(S.decodeUnknownOption(Kept)(before))
+      const failure = yield* Effect.flip(SavedProgress.FromJson.decodeEffect(before))
+      assertTrue(S.isSchemaError(failure))
     })
   )
 
   it.effect(
-    "gives the region the same decisions and the same undo and redo history",
+    "is replaced by the next write, as version 2 with no decisions in it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const progress = yield* asText.decodeEffect(before)
-      assertTrue(O.isSome(progress.review), "expected a present test value")
-      const review = progress.review.value
-      const state = restoredReview(review)
-      expect(A.sort([...HashMap.keys(state.decisions)], Order.String)).toEqual(["row-148", "row-195"])
-      expect(O.map(HashMap.get(state.decisions, "row-148"), (d) => d.accepted)).toEqual(O.some(["sku"]))
-      expect(A.map(state.undo, (step) => step.label)).toEqual(["2 fixes accepted"])
-      expect(A.map(state.redo, (step) => step.label)).toEqual(["2 rows left out"])
-      // The redo step holds the two rows as they were when it was undone: left out, not kept before.
-      const redo = state.redo[0]
-      assertDefined(redo)
-      const redone = redo.before
-      expect(O.map(O.flatten(HashMap.get(redone, "row-55")), (d) => d.place)).toEqual(
-        O.some({ kind: "LeftOut", wasKept: false })
+      const now = DateTime.makeUnsafe("2026-12-10T12:00:00.000Z")
+      const next = progressWith({ before: O.none(), change: { step: "review", decided: 2 }, now })
+      const text = yield* S.encodeEffect(Kept)(next)
+      expect(text).toBe(
+        '{"version":2,"step":"review","file":null,"decided":2,"needed":0,"savedAt":"2026-12-10T12:00:00.000Z"}'
       )
-      // Redo after the restore puts the two rows back out.
-      const rows: ReadonlyArray<ReviewRow> = A.map(["row-55", "row-191", "row-148", "row-195"], (id, i) =>
-        ReviewRow.make({
-          id,
-          line: i + 2,
-          cells: {}
-        })
-      )
-      const after = act({
-        columns: reviewColumns,
-        recheck: O.none(),
-        fixable: fixableBy([]),
-        rejects: false,
-        rows,
-        state,
-        action: Action.cases.Redo.make({})
-      }).state
-      expect(O.map(R.get(R.fromEntries(after.decisions), "row-191"), (d) => d.place.kind)).toEqual(O.some("LeftOut"))
+      const back = yield* S.decodeEffect(Kept)(text)
+      expect(back).toEqual(next)
     })
   )
 })
