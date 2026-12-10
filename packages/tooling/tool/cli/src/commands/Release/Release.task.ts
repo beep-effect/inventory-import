@@ -893,10 +893,11 @@ const mainReleaseSubjects = Effect.fnUntraced(function* (
  * Whether the release branch is already there. A branch left by a run that stopped is taken up again when it is still
  * exactly where main is, and refused otherwise.
  */
-const leftBranch = Effect.fn("Release.leftBranch")(function* (
-  target: string,
-  kind: ReleaseKind
-): Effect.fn.Return<boolean, RepoError | ReleaseStopped, Repo> {
+const leftBranch = Effect.fn("Release.leftBranch")(function* (planned: {
+  readonly target: string
+  readonly kind: ReleaseKind
+}): Effect.fn.Return<boolean, RepoError | ReleaseStopped, Repo> {
+  const { target, kind } = planned
   const exists = yield* holds(["rev-parse", "--verify", "--quiet", `refs/heads/${target}`])
   if (!exists) return false
   const behind = yield* isAncestor({ ancestor: target, of: "HEAD" })
@@ -950,7 +951,7 @@ const fromMain: {
       from: O.getOrElse(highest(everything), () => computedVersion({ major: 0, minor: 0, patch: 0 }))
     })
     const target = branchOf(version)
-    const exists = yield* leftBranch(target, kind)
+    const exists = yield* leftBranch({ target, kind })
     // The notes list what the highest release does not carry. Its tag is not on main, and a fix it shipped as a patch
     // is on main under another hash, so the commits are compared by their change: a fix that release carries as it
     // landed is not listed again. One it carries with changes, or one an older line released later, is.
@@ -1047,11 +1048,12 @@ const onReleaseBranch: {
  * or minor version is worked out as the next above all of them, so only a patch can be refused here: when the
  * app's file on the branch already says a version at or above the next patch.
  */
-const refuseNotHigher = Effect.fn("Release.refuseNotHigher")(function* (
-  kind: ReleaseKind,
-  everything: ReadonlyArray<Version>,
-  version: Version
-): Effect.fn.Return<void, ReleaseStopped> {
+const refuseNotHigher = Effect.fn("Release.refuseNotHigher")(function* (input: {
+  readonly kind: ReleaseKind
+  readonly everything: ReadonlyArray<Version>
+  readonly version: Version
+}): Effect.fn.Return<void, ReleaseStopped> {
+  const { kind, everything, version } = input
   const compared = ReleaseKind.is.patch(kind)
     ? A.filter(everything, (one) => one.major === version.major && one.minor === version.minor)
     : everything
@@ -1076,10 +1078,11 @@ const writeLockVersion = Effect.fn("Release.writeLockVersion")(function* (
 })
 
 /** Writes the release's notes under the heading, above the older notes: the last release's, or the branch's own. */
-const writeNotes = Effect.fn("Release.writeNotes")(function* (
-  kept: O.Option<string>,
-  notes: string
-): Effect.fn.Return<void, RepoError, Repo> {
+const writeNotes = Effect.fn("Release.writeNotes")(function* (input: {
+  readonly kept: O.Option<string>
+  readonly notes: string
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const { kept, notes } = input
   const repo = yield* Repo
   const notesPath = repo.join(repo.root, notesFile)
   const onBranch = (yield* repo.exists(notesPath)) ? yield* repo.text(notesPath) : "# Releases\n"
@@ -1125,7 +1128,7 @@ export const release = Effect.fn("Release.release")(function* (
 
     // The tag goes on a release branch whose major and minor are its own by how the plan is made: a major or minor's
     // branch is named from its version, and a patch's version is the next on the branch it is run on.
-    yield* refuseNotHigher(kind, everything, planned.version)
+    yield* refuseNotHigher({ kind, everything, version: planned.version })
 
     // The check runs on the commit the release is made from, before anything is made.
     const check = yield* ReleaseCheck
@@ -1141,7 +1144,7 @@ export const release = Effect.fn("Release.release")(function* (
     const notes = notesOf({ tag, date, subjects: planned.subjects, changed: planned.changed })
     yield* repo.write(repo.join(repo.root, versionFile), withVersion(appText, planned.version))
     const locked = yield* writeLockVersion(planned.version)
-    yield* writeNotes(planned.older, notes)
+    yield* writeNotes({ kept: planned.older, notes })
     yield* git("stage the version and the notes", ["add", versionFile, notesFile, ...(locked ? [lockFile] : [])])
     yield* git("commit the release", ["commit", "-m", `chore: release ${tag}`])
     yield* git(`make the tag ${tag}`, ["tag", "-a", tag, "-m", `${tag}\n\n${notes}`])
@@ -1774,10 +1777,13 @@ const tagLockProblem = Effect.fnUntraced(function* ({
 })
 
 /** The tag's commit refused unless it has exactly one parent, as a release commit has. */
-const tagParentProblem = Effect.fnUntraced(function* (
-  tag: string,
-  commit: string
-): Effect.fn.Return<O.Option<TagFinding>, RepoError, Repo> {
+const tagParentProblem = Effect.fnUntraced(function* ({
+  tag,
+  commit
+}: {
+  readonly tag: string
+  readonly commit: string
+}): Effect.fn.Return<O.Option<TagFinding>, RepoError, Repo> {
   const parents = yield* asked(["rev-list", "--parents", "-n", "1", commit])
   if (parents.code !== 0) return O.some(cannotReadTag(tag)("read the commit's parents", parents.said))
   if (A.length(Str.split(" ")(parents.printed)) !== 2) {
@@ -1793,7 +1799,7 @@ const tagCommitProblem = Effect.fnUntraced(function* ({
   version
 }: TaggedCommit): Effect.fn.Return<O.Option<TagFinding>, RepoError, Repo> {
   // The commit itself: what `release` commits, and nothing more.
-  const parentProblem = yield* tagParentProblem(tag, commit)
+  const parentProblem = yield* tagParentProblem({ tag, commit })
   if (O.isSome(parentProblem)) return parentProblem
   const file = yield* asked(["show", `${commit}:${versionFile}`])
   if (file.code !== 0) return O.some(cannotReadTag(tag)(`read ${versionFile} at the tag`, file.said))
@@ -1970,21 +1976,24 @@ export const verifyHead = Effect.fn("Release.verifyHead")(function* (input: {
   const { branch } = input
   if (O.isNone(releaseLineOf(branch))) return A.of<TagFinding>(TagFinding.cases.NotAReleaseBranch.make({ branch }))
   const commit = short(input.commit)
-  const cannotTell = headCannotTell(commit)
   if (!CommitSha.is(input.commit)) {
-    return cannotTell("read the commit", `"${input.commit}" is not a commit's full hash`)
+    return headCannotTell({ commit, step: "read the commit", said: `"${input.commit}" is not a commit's full hash` })
   }
   const head = yield* asked(["rev-parse", "--verify", `refs/remotes/origin/${branch}^{commit}`])
-  if (head.code !== 0) return cannotTell(`read where origin/${branch} is`, head.said)
+  if (head.code !== 0) return headCannotTell({ commit, step: `read where origin/${branch} is`, said: head.said })
   if (head.printed !== input.commit) return A.of<TagFinding>(TagFinding.cases.Moved.make({ branch, commit }))
   return yield* headTagFindings({ branch, commit: input.commit })
 })
 
 /** A finding that git could not answer a step of `release verify-head` about a commit, shown by its short hash. */
-const headCannotTell =
-  (commit: string) =>
-  (step: string, said: string): A.NonEmptyArray<TagFinding> =>
-    A.of<TagFinding>(TagFinding.cases.CannotTell.make({ tag: commit, said: `git could not ${step}: ${said}` }))
+const headCannotTell = (problem: {
+  readonly commit: string
+  readonly step: string
+  readonly said: string
+}): A.NonEmptyArray<TagFinding> =>
+  A.of<TagFinding>(
+    TagFinding.cases.CannotTell.make({ tag: problem.commit, said: `git could not ${problem.step}: ${problem.said}` })
+  )
 
 /** The one `v*` tag on a release branch's head, judged by `verifyTag` when it is a release of the branch's own line. */
 const headTagFindings = Effect.fnUntraced(function* (input: {
@@ -1994,7 +2003,7 @@ const headTagFindings = Effect.fnUntraced(function* (input: {
   const { branch } = input
   const commit = short(input.commit)
   const listed = yield* asked(["tag", "--points-at", input.commit, "--list", "v*"])
-  if (listed.code !== 0) return headCannotTell(commit)("list the tags on the commit", listed.said)
+  if (listed.code !== 0) return headCannotTell({ commit, step: "list the tags on the commit", said: listed.said })
   const tags = linesOf(listed.printed)
   const [tag, ...more] = tags
   if (tag === undefined) return A.of<TagFinding>(TagFinding.cases.NoTag.make({ branch, commit }))
