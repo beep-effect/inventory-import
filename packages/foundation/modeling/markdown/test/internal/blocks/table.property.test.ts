@@ -1,13 +1,17 @@
 import { assert, describe, it, vi } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import type { MarkdownParseError, MarkdownStringifyError } from "@beep/markdown/Markdown"
 import { Markdown } from "@beep/markdown/Markdown"
 import type { Paragraph, Root, Table, TableAlign, TableCell } from "@beep/markdown/MarkdownNode"
 
@@ -21,57 +25,74 @@ import { withoutPositions } from "../../support/stripPositions.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
-const replaceHeaderTrigger = (dialect: BlockDialect, trigger: (start: BlockStart) => BlockStartTrigger): BlockDialect =>
+const replaceHeaderTrigger = (args: {
+  readonly dialect: BlockDialect
+  readonly trigger: (start: BlockStart) => BlockStartTrigger
+}): BlockDialect =>
   new BlockDialect(
-    dialect.constructs,
-    A.map(dialect.starts, (start) => (start === tableHeaderStart ? new BlockStart(start.name, trigger(start)) : start)),
-    dialect.mayStartBlock
+    args.dialect.constructs,
+    A.map(args.dialect.starts, (start) =>
+      start === tableHeaderStart ? new BlockStart(start.name, args.trigger(start)) : start
+    ),
+    args.dialect.mayStartBlock
   )
 
-const withHeaderTrigger = <A>(trigger: (start: BlockStart) => BlockStartTrigger, parse: () => A): A => {
+const withHeaderTrigger = <A>(args: {
+  readonly trigger: (start: BlockStart) => BlockStartTrigger
+  readonly parse: () => A
+}): A => {
   const lookup = vi
     .spyOn(BlockRegistry, "blockDialect")
-    .mockReturnValue(replaceHeaderTrigger(BlockRegistry.blockDialect("gfm"), trigger))
-  const outcome = Result.try({ try: parse, catch: identity })
+    .mockReturnValue(replaceHeaderTrigger({ dialect: BlockRegistry.blockDialect("gfm"), trigger: args.trigger }))
+  const outcome = Result.try({ try: args.parse, catch: identity })
   lookup.mockRestore()
   return Result.getOrThrowWith(outcome, identity)
 }
 
-const isDelimiterUnderParagraph = (scanner: BlockScanner, container: BlockNode): boolean =>
-  container.type === "paragraph" && scanner.currentLine === "| --- |"
+const isDelimiterUnderParagraph = (args: { readonly scanner: BlockScanner; readonly container: BlockNode }): boolean =>
+  args.container.type === "paragraph" && args.scanner.currentLine === "| --- |"
 
-const countSegmentReads = (container: BlockNode, reads: { count: number }): void => {
-  const measured = A.map(container.segments, (segment) => ({
+const countSegmentReads = (args: {
+  readonly container: BlockNode
+  readonly reads: MutableRef.MutableRef<number>
+}): void => {
+  const measured = A.map(args.container.segments, (segment) => ({
     get textOffset() {
-      reads.count += 1
+      MutableRef.increment(args.reads)
       return segment.textOffset
     },
     get sourceOffset() {
-      reads.count += 1
+      MutableRef.increment(args.reads)
       return segment.sourceOffset
     },
     get length() {
-      reads.count += 1
+      MutableRef.increment(args.reads)
       return segment.length
     }
   }))
-  container.segments.length = 0
-  for (const segment of measured) container.segments.push(segment)
+  args.container.segments.length = 0
+  for (const segment of measured) args.container.segments.push(segment)
 }
 
-const blockAt = (block: BlockNode | undefined, index: number): BlockNode =>
-  block?.children[index] ?? assert.fail(`expected child block ${index}`)
+const blockAt = (args: { readonly block: BlockNode | undefined; readonly index: number }): BlockNode => {
+  const child = args.block?.children[args.index]
+  assertDefined(child)
+  return child
+}
 
 type TopLevel = Root["children"][number]
 
 const asTable = (node: TopLevel | undefined): Table =>
-  node !== undefined && node.type === "table" ? node : assert.fail(`expected a table, got ${node?.type}`)
+  P.isNotUndefined(node) && node.type === "table" ? node : assert.fail(`expected a table, got ${node?.type}`)
 
 const asParagraph = (node: TopLevel | undefined): Paragraph =>
-  node !== undefined && node.type === "paragraph" ? node : assert.fail(`expected a paragraph, got ${node?.type}`)
+  P.isNotUndefined(node) && node.type === "paragraph" ? node : assert.fail(`expected a paragraph, got ${node?.type}`)
 
-const headerCell = (table: Table, index: number): TableCell =>
-  table.children[0]?.children[index] ?? assert.fail(`expected header cell ${index}`)
+const headerCell = (args: { readonly table: Table; readonly index: number }): TableCell => {
+  const cell = args.table.children[0]?.children[args.index]
+  assertDefined(cell)
+  return cell
+}
 
 const firstText = (node: Paragraph | TableCell): string | undefined => {
   const first = node.children[0]
@@ -86,7 +107,8 @@ const words = S.Array(S.Literals(["alpha", "beta", "gamma", "delta", "é", "世�
 
 // literal-case: CommonMark, GFM, and mdast specification spellings
 const styles = Arbitrary.schema(S.Literals(["---", ":---", "---:", ":---:"]))
-const sourceOf = (text: string, style: string) => `| ${text} | other |\n| ${style} | --- |\n| body | tail |\n`
+const sourceOf = (args: { readonly text: string; readonly style: string }): string =>
+  `| ${args.text} | other |\n| ${args.style} | --- |\n| body | tail |\n`
 
 describe("table parser properties", () => {
   it.effect("bounds provenance reads while reclaiming a paragraph above escaped header pipes", () =>
@@ -94,27 +116,27 @@ describe("table parser properties", () => {
       for (const scale of [500, 1_000, 2_000]) {
         const prefix = Str.repeat(scale)("lead\n")
         const source = `${prefix}| ${Str.repeat(scale)("a\\|")} z |\n| --- |\n`
-        const reads = { count: 0 }
+        const reads = MutableRef.make(0)
         let promotionReads = 0
         let promotions = 0
-        const root = withHeaderTrigger(
-          (start) =>
+        const root = withHeaderTrigger({
+          trigger: (start) =>
             dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
-              if (!isDelimiterUnderParagraph(scanner, container)) return start.trigger(scanner, container)
-              countSegmentReads(container, reads)
+              if (!isDelimiterUnderParagraph({ scanner, container })) return start.trigger(scanner, container)
+              countSegmentReads({ container, reads })
               const result = start.trigger(scanner, container)
-              promotionReads = reads.count
+              promotionReads = MutableRef.get(reads)
               promotions += 1
               return result
             }),
-          () => parseBlocks(source, { dialect: "gfm" }).root
-        )
+          parse: () => parseBlocks(source, { dialect: "gfm" }).root
+        })
         assert.strictEqual(promotions, 1)
         assert.isAbove(promotionReads, scale)
         assert.isAtMost(promotionReads, 30 * (scale + 1), `segment reads at scale ${scale}`)
         assert.strictEqual(root.children.length, 2)
         assert.strictEqual(firstText(asParagraph(root.children[0])), Str.slice(0, prefix.length - 1)(prefix))
-        const cell = headerCell(asTable(root.children[1]), 0)
+        const cell = headerCell({ table: asTable(root.children[1]), index: 0 })
         assert.strictEqual(cell.position.start.offset, prefix.length + 2)
         assert.strictEqual(cell.position.end.offset, prefix.length + scale * 3 + 4)
         assert.strictEqual(firstText(cell), `${Str.repeat(scale)("a|")} z`)
@@ -124,14 +146,14 @@ describe("table parser properties", () => {
   it.effect("keeps reclaimed and header segment boundaries around escapes and injected newlines", () =>
     Effect.sync(() => {
       let promotions = 0
-      const root = withHeaderTrigger(
-        (start) =>
+      const root = withHeaderTrigger({
+        trigger: (start) =>
           dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
             const result = start.trigger(scanner, container)
             if (result !== 2) return result
             promotions += 1
             const table = scanner.tip
-            const reclaimed = blockAt(table.parent, 0)
+            const reclaimed = blockAt({ block: table.parent, index: 0 })
             assert.strictEqual(reclaimed.type, "paragraph")
             assert.strictEqual(reclaimed.stringContent, "a|b\nc|d\n")
             assert.deepStrictEqual(reclaimed.segments, [
@@ -140,19 +162,21 @@ describe("table parser properties", () => {
               { textOffset: 4, sourceOffset: 5, length: 1 },
               { textOffset: 5, sourceOffset: 7, length: 2 }
             ])
-            const row = blockAt(table, 0)
-            assert.strictEqual(blockAt(row, 0).stringContent, "e|f|g ")
-            assert.deepStrictEqual(blockAt(row, 0).segments, [
+            const row = blockAt({ block: table, index: 0 })
+            assert.strictEqual(blockAt({ block: row, index: 0 }).stringContent, "e|f|g ")
+            assert.deepStrictEqual(blockAt({ block: row, index: 0 }).segments, [
               { textOffset: 0, sourceOffset: 12, length: 1 },
               { textOffset: 1, sourceOffset: 14, length: 2 },
               { textOffset: 3, sourceOffset: 17, length: 3 }
             ])
-            assert.strictEqual(blockAt(row, 1).stringContent, "tail ")
-            assert.deepStrictEqual(blockAt(row, 1).segments, [{ textOffset: 0, sourceOffset: 22, length: 5 }])
+            assert.strictEqual(blockAt({ block: row, index: 1 }).stringContent, "tail ")
+            assert.deepStrictEqual(blockAt({ block: row, index: 1 }).segments, [
+              { textOffset: 0, sourceOffset: 22, length: 5 }
+            ])
             return result
           }),
-        () => parseBlocks("a\\|b\nc\\|d\n| e\\|f\\|g | tail |\n| --- | --- |\n", { dialect: "gfm" }).root
-      )
+        parse: () => parseBlocks("a\\|b\nc\\|d\n| e\\|f\\|g | tail |\n| --- | --- |\n", { dialect: "gfm" }).root
+      })
       assert.strictEqual(promotions, 1)
       assert.strictEqual(root.children.length, 2)
     })
@@ -160,10 +184,10 @@ describe("table parser properties", () => {
   it.effect("drops zero-width provenance runs while unescaping a header cell", () =>
     Effect.sync(() => {
       let promotions = 0
-      const root = withHeaderTrigger(
-        (start) =>
+      const root = withHeaderTrigger({
+        trigger: (start) =>
           dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
-            if (!isDelimiterUnderParagraph(scanner, container)) return start.trigger(scanner, container)
+            if (!isDelimiterUnderParagraph({ scanner, container })) return start.trigger(scanner, container)
             container.segments.length = 0
             container.segments.push(
               { textOffset: 0, sourceOffset: 0, length: 3 },
@@ -173,7 +197,7 @@ describe("table parser properties", () => {
             const result = start.trigger(scanner, container)
             assert.strictEqual(result, 2)
             promotions += 1
-            const cell = blockAt(blockAt(scanner.tip, 0), 0)
+            const cell = blockAt({ block: blockAt({ block: scanner.tip, index: 0 }), index: 0 })
             assert.strictEqual(cell.stringContent, "abc|def ")
             assert.deepStrictEqual(cell.segments, [
               { textOffset: 0, sourceOffset: 2, length: 1 },
@@ -182,15 +206,15 @@ describe("table parser properties", () => {
             ])
             return result
           }),
-        () => parseBlocks("| abc\\|def |\n| --- |\n", { dialect: "gfm" }).root
-      )
+        parse: () => parseBlocks("| abc\\|def |\n| --- |\n", { dialect: "gfm" }).root
+      })
       assert.strictEqual(promotions, 1)
-      assert.strictEqual(firstText(headerCell(asTable(root.children[0]), 0)), "abc|def")
+      assert.strictEqual(firstText(headerCell({ table: asTable(root.children[0]), index: 0 })), "abc|def")
     })
   )
   it.effect(
     "scanner models retain text provenance, cell boundaries and optional scan status",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const source = RowSource.make({
         text: "  a\\|b | tail |\n",
         segments: [{ textOffset: 0, sourceOffset: 10, length: 15 }]
@@ -227,29 +251,27 @@ describe("table parser properties", () => {
   )
   it.effect(
     "escaped cell text keeps its original source span",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, MarkdownParseError> {
       const source = "| a\\|b | tail |\n| --- | --- |\n| c | d |\n"
       const root = yield* Markdown.parse(source)
       const table = root.children[0]
       assert.ok(table?.type === "table")
       if (table?.type === "table") {
         const cell = table.children[0]?.children[0]
-        assert.ok(cell !== undefined)
-        if (cell !== undefined) {
-          assert.strictEqual(cell.position.start.offset, 2)
-          assert.strictEqual(cell.position.end.offset, 6)
-          assert.strictEqual(Str.slice(cell.position.start.offset, cell.position.end.offset)(source), "a\\|b")
-          const text = cell.children[0]
-          assert.strictEqual(text?.type === "text" ? text.value : undefined, "a|b")
-        }
+        assertDefined(cell)
+        assert.strictEqual(cell.position.start.offset, 2)
+        assert.strictEqual(cell.position.end.offset, 6)
+        assert.strictEqual(Str.slice(cell.position.start.offset, cell.position.end.offset)(source), "a\\|b")
+        const text = cell.children[0]
+        assert.strictEqual(text?.type === "text" ? text.value : undefined, "a|b")
       }
     })
   )
   it.effect.prop(
     "parse/stringify preserves all semantic fields and stabilizes",
     [words, styles],
-    Effect.fnUntraced(function* ([text, style]) {
-      const source = sourceOf(text, style)
+    Effect.fnUntraced(function* ([text, style]): Effect.fn.Return<void, MarkdownParseError | MarkdownStringifyError> {
+      const source = sourceOf({ text, style })
       const parsed = yield* Markdown.parse(source)
       const serialized = yield* Markdown.stringify(parsed)
       const reparsed = yield* Markdown.parse(serialized)
@@ -277,15 +299,14 @@ class TableShape extends S.Opaque<TableShape, { readonly brand: unique symbol }>
   })
 ) {}
 
-const rowLine = (cells: ReadonlyArray<string>, outerPipes: boolean): string =>
-  outerPipes ? `| ${A.join(cells, " | ")} |` : A.join(cells, " | ")
+const rowLine = (args: { readonly cells: ReadonlyArray<string>; readonly outerPipes: boolean }): string =>
+  args.outerPipes ? `| ${A.join(args.cells, " | ")} |` : A.join(args.cells, " | ")
 
 const expectedText = (cell: string): string => Str.replaceAll("`", "")(Str.replaceAll("\\|", "|")(cell))
 
 const alignOf = (marker: string): TableAlign | null => {
-  const trimmed = Str.trim(marker)
-  const left = Str.startsWith(":")(trimmed)
-  const right = Str.endsWith(":")(trimmed)
+  const left = /^\s*:/.test(marker)
+  const right = /:\s*$/.test(marker)
   return left && right ? "center" : left ? "left" : right ? "right" : null
 }
 
@@ -297,15 +318,15 @@ describe("table scanner reference model", () => {
       Effect.sync(() => {
         const columns = shape.header.length
         const lines = [
-          rowLine(
-            A.map(shape.header, ({ cell }) => cell),
-            shape.outerPipes
-          ),
-          rowLine(
-            A.map(shape.header, ({ marker }) => marker),
-            true
-          ),
-          ...A.map(shape.body, (row) => rowLine(row, true))
+          rowLine({
+            cells: A.map(shape.header, ({ cell }) => cell),
+            outerPipes: shape.outerPipes
+          }),
+          rowLine({
+            cells: A.map(shape.header, ({ marker }) => marker),
+            outerPipes: true
+          }),
+          ...A.map(shape.body, (row) => rowLine({ cells: row, outerPipes: true }))
         ]
         const source = `${A.join(lines, "\n")}\n`
         const table = parseBlocks(source, { dialect: "gfm" }).root.children[0]
@@ -330,7 +351,7 @@ describe("table scanner reference model", () => {
           ...A.map(shape.body, (row) =>
             A.map(
               A.makeBy(columns, (index) => row[index]),
-              (cell) => (cell === undefined ? "" : expectedText(cell))
+              (cell) => (P.isUndefined(cell) ? "" : expectedText(cell))
             )
           )
         ]

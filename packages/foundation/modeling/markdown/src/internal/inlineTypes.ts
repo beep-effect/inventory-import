@@ -6,6 +6,7 @@
 
 import type * as HashMap from "effect/HashMap"
 import type * as HashSet from "effect/HashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as S from "effect/Schema"
 
 import type { Definition } from "../MarkdownNode.ts"
@@ -33,13 +34,6 @@ export class InlineSource extends S.Opaque<InlineSource, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * The encoded (plain) shape of {@link InlineSource}, which is what the inline
- * parser accepts: the block pass hands it plain fields and nothing is decoded
- * on the way in.
- *
- * @category models
- */
 export declare namespace InlineSource {
   /**
    * The plain encoded fields of {@link InlineSource}.
@@ -85,31 +79,19 @@ export class Delimiter {
    *
    */
   readonly cc: string
-  /**
-   * The stack entry above this one.
-   *
-   */
-  next: Delimiter | undefined = undefined
+  private readonly _next = MutableRef.make<Delimiter | undefined>(undefined)
   /**
    * The text node carrying the run; emphasis truncates it in place.
    *
    */
   readonly node: InlineNode
-  /**
-   * How many delimiters are still unused.
-   *
-   */
-  numdelims: number
+  private readonly _numdelims: MutableRef.MutableRef<number>
   /**
    * How many there were to begin with — the multiple-of-three rule reads this.
    *
    */
   readonly origdelims: number
-  /**
-   * The stack entry below this one.
-   *
-   */
-  previous: Delimiter | undefined
+  private readonly _previous: MutableRef.MutableRef<Delimiter | undefined>
 
   constructor(
     cc: string,
@@ -121,11 +103,44 @@ export class Delimiter {
   ) {
     this.cc = cc
     this.node = node
-    this.numdelims = numdelims
+    this._numdelims = MutableRef.make(numdelims)
     this.origdelims = numdelims
     this.canOpen = canOpen
     this.canClose = canClose
-    this.previous = previous
+    this._previous = MutableRef.make(previous)
+  }
+
+  /**
+   * The stack entry above this one.
+   *
+   */
+  get next(): Delimiter | undefined {
+    return MutableRef.get(this._next)
+  }
+  set next(value: Delimiter | undefined) {
+    MutableRef.set(this._next, value)
+  }
+
+  /**
+   * How many delimiters are still unused.
+   *
+   */
+  get numdelims(): number {
+    return MutableRef.get(this._numdelims)
+  }
+  set numdelims(value: number) {
+    MutableRef.set(this._numdelims, value)
+  }
+
+  /**
+   * The stack entry below this one.
+   *
+   */
+  get previous(): Delimiter | undefined {
+    return MutableRef.get(this._previous)
+  }
+  set previous(value: Delimiter | undefined) {
+    MutableRef.set(this._previous, value)
   }
 }
 
@@ -145,16 +160,8 @@ export class Delimiter {
  * @category models
  */
 export class Bracket {
-  /**
-   * Cleared when an enclosing link forms — links do not nest.
-   *
-   */
-  active = true
-  /**
-   * Whether another bracket opened after this one.
-   *
-   */
-  bracketAfter = false
+  private readonly _active = MutableRef.make(true)
+  private readonly _bracketAfter = MutableRef.make(false)
   /**
    * Whether this opener was `![`.
    *
@@ -194,6 +201,28 @@ export class Bracket {
     this.previous = previous
     this.previousDelimiter = previousDelimiter
   }
+
+  /**
+   * Cleared when an enclosing link forms — links do not nest.
+   *
+   */
+  get active(): boolean {
+    return MutableRef.get(this._active)
+  }
+  set active(value: boolean) {
+    MutableRef.set(this._active, value)
+  }
+
+  /**
+   * Whether another bracket opened after this one.
+   *
+   */
+  get bracketAfter(): boolean {
+    return MutableRef.get(this._bracketAfter)
+  }
+  set bracketAfter(value: boolean) {
+    MutableRef.set(this._bracketAfter, value)
+  }
 }
 
 /**
@@ -218,7 +247,35 @@ export interface InlineScanner {
    *
    */
   readonly addBracket: {
+    /**
+     * Data-first: push a bracket node with its index and image flag.
+     *
+     * **Example** (Push a link bracket opener)
+     *
+     * ```ts
+     * import { makeInlineNode } from "./inlineNode.ts"
+     * import type { InlineScanner } from "./inlineTypes.ts"
+     *
+     * const push = (scanner: InlineScanner) => scanner.addBracket(makeInlineNode("text", 0, 1, "["), 0, false)
+     * void push
+     * ```
+     */
     (node: InlineNode, index: number, image: boolean): void
+    /**
+     * Data-last: bind the index and image flag for a pipe.
+     *
+     * **Example** (Pipe a bracket node into addBracket)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import { makeInlineNode } from "./inlineNode.ts"
+     * import type { InlineScanner } from "./inlineTypes.ts"
+     *
+     * const push = (scanner: InlineScanner) => pipe(makeInlineNode("text", 0, 1, "["), scanner.addBracket(0, false))
+     * void push
+     * ```
+     */
     (index: number, image: boolean): (node: InlineNode) => void
   }
   /**
@@ -226,14 +283,41 @@ export interface InlineScanner {
    *
    */
   readonly appendText: {
+    /**
+     * Data-first: append a text node with its literal value and local span.
+     *
+     * **Example** (Append a literal text run)
+     *
+     * ```ts
+     * import type { InlineScanner } from "./inlineTypes.ts"
+     *
+     * const emit = (scanner: InlineScanner) => scanner.appendText("hello", 0, 5)
+     * void emit
+     * ```
+     */
     (value: string, from: number, to: number): InlineNode
+    /**
+     * Data-last: bind the local span for a pipe over the literal value.
+     *
+     * **Example** (Pipe a literal string into appendText)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { InlineScanner } from "./inlineTypes.ts"
+     *
+     * const emit = (scanner: InlineScanner) => pipe("hello", scanner.appendText(0, 5))
+     * void emit
+     * ```
+     */
     (from: number, to: number): (value: string) => InlineNode
   }
   /**
    * The bracket stack top.
    *
    */
-  brackets: Bracket | undefined
+  get brackets(): Bracket | undefined
+  set brackets(value: Bracket | undefined)
   /**
    * The start of the next backtick run of exactly `length`, at or after
    * `from`, or `undefined` when there is none.
@@ -246,14 +330,41 @@ export interface InlineScanner {
    *
    */
   readonly closingBacktickRun: {
+    /**
+     * Data-first: find the next closing backtick run from an offset and length.
+     *
+     * **Example** (Locate a closing double-backtick run)
+     *
+     * ```ts
+     * import type { InlineScanner } from "./inlineTypes.ts"
+     *
+     * const find = (scanner: InlineScanner) => scanner.closingBacktickRun(2, 2)
+     * void find
+     * ```
+     */
     (from: number, length: number): number | undefined
+    /**
+     * Data-last: bind the run length for a pipe over the start offset.
+     *
+     * **Example** (Pipe an offset into closingBacktickRun)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { InlineScanner } from "./inlineTypes.ts"
+     *
+     * const find = (scanner: InlineScanner) => pipe(2, scanner.closingBacktickRun(2))
+     * void find
+     * ```
+     */
     (length: number): (from: number) => number | undefined
   }
   /**
    * The delimiter stack top.
    *
    */
-  delimiters: Delimiter | undefined
+  get delimiters(): Delimiter | undefined
+  set delimiters(value: Delimiter | undefined)
   /**
    * The case-folded labels a GFM footnote reference may form against.
    *
@@ -270,7 +381,8 @@ export interface InlineScanner {
    * The cursor.
    *
    */
-  pos: number
+  get pos(): number
+  set pos(value: number)
   /**
    * The definitions a reference may resolve against.
    *

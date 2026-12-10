@@ -1,5 +1,8 @@
 /**
  * Ported from cmark-gfm 0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014 GitHub Inc.
  * License: BSD-style (see the cmark-gfm COPYING file)
  *
@@ -74,28 +77,44 @@ const looksLikeFootnote: {
  * cmark-gfm's footnote branch: form a reference, or leave the whole span as
  * the literal text upstream's post-pass would have rewritten it to.
  *
- * **Example** (Prepare a footnote close fallback)
- *
- * ```ts
- * import { footnoteReferenceFallback } from "./footnoteReference.ts"
- * import { makeInlineNode } from "../inlineNode.ts"
- *
- * const opener = {
- *   node: makeInlineNode("text", 0, 1, "["),
- *   previous: undefined,
- *   previousDelimiter: undefined,
- *   index: 0,
- *   image: false,
- *   active: true,
- * }
- * const closeFootnote = footnoteReferenceFallback(opener, 3, 4)
- * void (typeof closeFootnote)
- * ```
- *
  * @category converting
  */
 export const footnoteReferenceFallback: {
+  /**
+   * Data-first: evaluate the footnote fallback directly against `scanner`.
+   *
+   * **Example** (Run the footnote close fallback directly)
+   *
+   * ```ts
+   * import { makeInlineNode } from "../inlineNode.ts"
+   * import type { InlineScanner } from "../inlineTypes.ts"
+   * import { Bracket } from "../inlineTypes.ts"
+   * import { footnoteReferenceFallback } from "./footnoteReference.ts"
+   *
+   * const opener = new Bracket(makeInlineNode("text", 0, 1, "["), 0, false, undefined, undefined)
+   * const close = (scanner: InlineScanner) => footnoteReferenceFallback(scanner, opener, 3, 4)
+   * void close
+   * ```
+   */
   (scanner: InlineScanner, opener: Bracket, bracketPos: number, afterBracket: number): boolean
+  /**
+   * Data-last: bind the bracket opener and offsets for a pipe over a scanner.
+   *
+   * **Example** (Pipe a scanner into footnoteReferenceFallback)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { makeInlineNode } from "../inlineNode.ts"
+   * import type { InlineScanner } from "../inlineTypes.ts"
+   * import { Bracket } from "../inlineTypes.ts"
+   * import { footnoteReferenceFallback } from "./footnoteReference.ts"
+   *
+   * const opener = new Bracket(makeInlineNode("text", 0, 1, "["), 0, false, undefined, undefined)
+   * const close = (scanner: InlineScanner) => pipe(scanner, footnoteReferenceFallback(opener, 3, 4))
+   * void close
+   * ```
+   */
   (opener: Bracket, bracketPos: number, afterBracket: number): (scanner: InlineScanner) => boolean
 } = dual(4, (scanner: InlineScanner, opener: Bracket, bracketPos: number, afterBracket: number): boolean => {
   if (!looksLikeFootnote(scanner.subject, opener.index, bracketPos)) {
@@ -153,7 +172,7 @@ export const footnoteReferenceFallback: {
  * ```ts
  * import { gfmLinkCloseConstruct } from "./footnoteReference.ts"
  *
- * void (gfmLinkCloseConstruct.triggers.join(""))
+ * void (gfmLinkCloseConstruct.triggers)
  * ```
  *
  * @category converting
@@ -175,7 +194,7 @@ export const gfmLinkCloseConstruct = makeLinkCloseConstruct(footnoteReferenceFal
  * ```ts
  * import { gfmImageOpenConstruct } from "./footnoteReference.ts"
  *
- * void (gfmImageOpenConstruct.triggers.join(""))
+ * void (gfmImageOpenConstruct.triggers)
  * ```
  *
  * @category converting

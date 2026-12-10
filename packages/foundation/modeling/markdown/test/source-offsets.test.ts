@@ -9,22 +9,32 @@ import { Point } from "@beep/markdown/MarkdownNode"
 
 import { sourceOffsetAt } from "../src/internal/segments.ts"
 
-const blockquoteAt = (children: ReadonlyArray<Root["children"][number]>, index: number): Blockquote => {
-  const node = children[index]
+const blockquoteAt = (args: {
+  readonly children: ReadonlyArray<Root["children"][number]>
+  readonly index: number
+}): Blockquote => {
+  const node = args.children[args.index]
   if (node?.type !== "blockquote") return assert.fail("expected a blockquote")
   return node
 }
 
-const definitionAt = (children: ReadonlyArray<FlowContent>, index: number, message: string): Definition => {
-  const node = children[index]
-  if (node?.type !== "definition") return assert.fail(message)
+const definitionAt = (args: {
+  readonly children: ReadonlyArray<FlowContent>
+  readonly index: number
+  readonly message: string
+}): Definition => {
+  const node = args.children[args.index]
+  if (node?.type !== "definition") return assert.fail(args.message)
   return node
 }
 
-const assertScaledDefinitions = (children: ReadonlyArray<FlowContent>, lines: ReadonlyArray<string>): void => {
+const assertScaledDefinitions = (args: {
+  readonly children: ReadonlyArray<FlowContent>
+  readonly lines: ReadonlyArray<string>
+}): void => {
   let offset = 0
-  A.forEach(lines, (line, index) => {
-    const definition = definitionAt(children, index, "expected a definition")
+  A.forEach(args.lines, (line, index) => {
+    const definition = definitionAt({ children: args.children, index, message: "expected a definition" })
     assert.strictEqual(definition.identifier, `key${index}`)
     assert.strictEqual(definition.url, `/target${index}`)
     assert.deepStrictEqual(
@@ -41,22 +51,28 @@ const assertScaledDefinitions = (children: ReadonlyArray<FlowContent>, lines: Re
   })
 }
 
-const assertSetextTail = (
-  children: ReadonlyArray<FlowContent>,
-  size: number,
-  tailOffset: number,
-  sourceLength: number
-): void => {
-  const heading = children[size + 2]
+const assertSetextTail = (args: {
+  readonly children: ReadonlyArray<FlowContent>
+  readonly size: number
+  readonly tailOffset: number
+  readonly sourceLength: number
+}): void => {
+  const heading = args.children[args.size + 2]
   if (heading?.type !== "heading") assert.fail("expected the surviving setext heading")
-  assert.deepStrictEqual(heading.position.start, Point.make({ offset: tailOffset + 2, line: size + 4, column: 3 }))
-  assert.deepStrictEqual(heading.position.end, Point.make({ offset: sourceLength - 2, line: size + 5, column: 6 }))
+  assert.deepStrictEqual(
+    heading.position.start,
+    Point.make({ offset: args.tailOffset + 2, line: args.size + 4, column: 3 })
+  )
+  assert.deepStrictEqual(
+    heading.position.end,
+    Point.make({ offset: args.sourceLength - 2, line: args.size + 5, column: 6 })
+  )
   const emphasis = heading.children[1]
   if (emphasis?.type !== "emphasis") assert.fail("expected positioned emphasis")
-  assert.strictEqual(emphasis.position.start.offset, tailOffset + 7)
-  assert.strictEqual(emphasis.position.end.offset, tailOffset + 13)
-  assert.strictEqual(emphasis.children[0]?.position.start.offset, tailOffset + 8)
-  assert.strictEqual(emphasis.children[0]?.position.end.offset, tailOffset + 12)
+  assert.strictEqual(emphasis.position.start.offset, args.tailOffset + 7)
+  assert.strictEqual(emphasis.position.end.offset, args.tailOffset + 13)
+  assert.strictEqual(emphasis.children[0]?.position.start.offset, args.tailOffset + 8)
+  assert.strictEqual(emphasis.children[0]?.position.end.offset, args.tailOffset + 12)
 }
 
 describe("segmented source offsets", () => {
@@ -140,14 +156,22 @@ describe("segmented source offsets", () => {
       const prefix = A.join(lines, "")
       const source = prefix + duplicate + multiline + tail
       const root = Result.getOrThrow(Markdown.parseResult(source))
-      const quote = blockquoteAt(root.children, 0)
+      const quote = blockquoteAt({ children: root.children, index: 0 })
       assert.strictEqual(quote.children.length, size + 3)
-      assertScaledDefinitions(quote.children, lines)
-      const repeated = definitionAt(quote.children, size, "expected the duplicate definition")
+      assertScaledDefinitions({ children: quote.children, lines })
+      const repeated = definitionAt({
+        children: quote.children,
+        index: size,
+        message: "expected the duplicate definition"
+      })
       assert.strictEqual(repeated.identifier, "key0")
       assert.strictEqual(repeated.url, "/ignored")
       assert.strictEqual(repeated.position.start.offset, prefix.length + 2)
-      const titled = definitionAt(quote.children, size + 1, "expected the multiline definition")
+      const titled = definitionAt({
+        children: quote.children,
+        index: size + 1,
+        message: "expected the multiline definition"
+      })
       assert.strictEqual(titled.title, "title")
       assert.deepStrictEqual(
         titled.position.start,
@@ -157,7 +181,12 @@ describe("segmented source offsets", () => {
         titled.position.end,
         Point.make({ offset: prefix.length + duplicate.length + multiline.length - 2, line: size + 3, column: 12 })
       )
-      assertSetextTail(quote.children, size, prefix.length + duplicate.length + multiline.length, source.length)
+      assertSetextTail({
+        children: quote.children,
+        size,
+        tailOffset: prefix.length + duplicate.length + multiline.length,
+        sourceLength: source.length
+      })
     }
   })
 })

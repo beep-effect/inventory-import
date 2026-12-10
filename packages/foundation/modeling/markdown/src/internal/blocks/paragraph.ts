@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -14,6 +17,7 @@
  */
 
 import { dual } from "effect/Function"
+import * as Str from "effect/String"
 
 import type { Paragraph } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner } from "../blockTypes.ts"
@@ -51,7 +55,7 @@ export const paragraphConstruct = new BlockConstruct("paragraph", true, {
   // `<p></p>` out of the tree. A paragraph that held only link reference
   // definitions is the case that makes this reachable.
   materialize: inlineHostMaterializer((block, inline, context) =>
-    inline.text.length === 0
+    Str.isEmpty(inline.text)
       ? undefined
       : trustedNode<Paragraph>({
           type: "paragraph",

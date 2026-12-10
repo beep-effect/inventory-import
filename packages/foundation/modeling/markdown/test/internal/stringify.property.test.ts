@@ -1,27 +1,25 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
-import * as S from "effect/Schema"
-
-import { UnknownValue } from "@beep/schema/Wire"
-
-import { fcRuns } from "../support/fcRuns.ts"
-
-const runs = { arbitrary: fcRuns(100) }
-
-import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Paragraph, Root, Text } from "@beep/markdown/MarkdownNode"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { parseBlocks } from "../../src/internal/blockParser.ts"
 import { stringifyTree } from "../../src/internal/stringify.ts"
+import { fcRuns } from "../support/fcRuns.ts"
 import { renderHtml } from "../support/htmlWriter.ts"
 import { normalizeHtml } from "../support/normalizeHtml.ts"
 import { renderOracleHtml } from "../support/oracle.ts"
+
+const runs = { arbitrary: fcRuns(100) }
 
 const prose = Arbitrary.schema(S.String).pipe(
   Arbitrary.map(
@@ -98,10 +96,17 @@ describe("text escaping against commonmark.js 0.31.2 with fixed seeds and high r
   const textValue = Arbitrary.schema(S.Array(Fragment).check(S.isMinLength(1), S.isMaxLength(24))).pipe(
     Arbitrary.map((parts) => A.join(parts, ""))
   )
-  const paragraphOf = (value: string, escapeStyle?: "literal"): Root =>
+  const paragraphOf = (args: { readonly value: string; readonly escapeStyle?: "literal" }): Root =>
     Root.make({
       children: [
-        Paragraph.make({ children: [Text.make({ value, ...(escapeStyle === undefined ? {} : { escapeStyle }) })] })
+        Paragraph.make({
+          children: [
+            Text.make({
+              value: args.value,
+              ...(P.isUndefined(args.escapeStyle) ? {} : { escapeStyle: args.escapeStyle })
+            })
+          ]
+        })
       ]
     })
   const ours = (markdown: string): string =>
@@ -113,7 +118,7 @@ describe("text escaping against commonmark.js 0.31.2 with fixed seeds and high r
     [textValue],
     ([raw]) => {
       const framedText = `x${raw}x`
-      const tree = paragraphOf(framedText)
+      const tree = paragraphOf({ value: framedText })
       const emitted = stringifyTree(tree)
       assert.strictEqual(
         oracle(emitted),
@@ -134,7 +139,7 @@ describe("text escaping against commonmark.js 0.31.2 with fixed seeds and high r
     "literal escaping keeps the text one paragraph and parses as the oracle parses it",
     [textValue],
     ([raw]) => {
-      const emitted = stringifyTree(paragraphOf(`x${raw}x`, "literal"))
+      const emitted = stringifyTree(paragraphOf({ value: `x${raw}x`, escapeStyle: "literal" }))
       const reparsed = parseBlocks(emitted, { dialect: "commonmark" }).root
       assert.deepStrictEqual(
         A.map(reparsed.children, (child) => child.type),

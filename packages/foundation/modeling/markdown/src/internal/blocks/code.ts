@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -55,16 +58,16 @@ const finalizeIndented = (block: BlockNode): void => {
 }
 
 /** Record the trimmed info string as mdast's `lang` (first word) and `meta` (the rest). */
-const recordInfo = (block: BlockNode, info: string): void => {
-  O.match(Str.search(reInfoSeparator)(info), {
+const recordInfo = (args: { readonly block: BlockNode; readonly info: string }): void => {
+  O.match(Str.search(reInfoSeparator)(args.info), {
     onNone: () => {
-      block.data.lang = unescapeString(info)
+      args.block.data.lang = unescapeString(args.info)
     },
     onSome: (wordEnd) => {
-      block.data.lang = unescapeString(Str.slice(0, wordEnd)(info))
+      args.block.data.lang = unescapeString(Str.slice(0, wordEnd)(args.info))
       // Trimming the info string makes the suffix after an internal
       // separator nonempty.
-      block.data.meta = unescapeString(Str.trim(Str.slice(wordEnd)(info)))
+      args.block.data.meta = unescapeString(Str.trim(Str.slice(wordEnd)(args.info)))
     }
   })
 }
@@ -93,8 +96,8 @@ const finalizeFenced = (block: BlockNode): void => {
     }
   })
   const info = Str.trim(firstLine)
-  if (info.length > 0) {
-    recordInfo(block, info)
+  if (Str.isNonEmpty(info)) {
+    recordInfo({ block, info })
   }
 }
 
@@ -103,33 +106,33 @@ const finalizeFenced = (block: BlockNode): void => {
  * does not close `block`: at most three columns of indent, the opening
  * fence's character, and at least as long as the opening fence.
  */
-const closingFenceLength = (scanner: BlockScanner, block: BlockNode): number => {
-  const line = scanner.currentLine
-  if (scanner.indent > 3 || unitAt(line, scanner.nextNonspace) !== block.data.fenceChar) {
+const closingFenceLength = (args: { readonly scanner: BlockScanner; readonly block: BlockNode }): number => {
+  const line = args.scanner.currentLine
+  if (args.scanner.indent > 3 || unitAt(line, args.scanner.nextNonspace) !== args.block.data.fenceChar) {
     return 0
   }
-  reClosingCodeFence.lastIndex = scanner.nextNonspace
+  reClosingCodeFence.lastIndex = args.scanner.nextNonspace
   const closing = reClosingCodeFence.exec(line)
-  return closing === null || closing[0].length < (block.data.fenceLength ?? 3) ? 0 : closing[0].length
+  return closing === null || closing[0].length < (args.block.data.fenceLength ?? 3) ? 0 : closing[0].length
 }
 
 /**
  * A fenced block continues until its closing fence; inside it, up to as many
  * leading spaces as the opening fence was indented by are skipped.
  */
-const continueFenced = (scanner: BlockScanner, block: BlockNode): BlockContinueResult => {
-  const closing = closingFenceLength(scanner, block)
+const continueFenced = (args: { readonly scanner: BlockScanner; readonly block: BlockNode }): BlockContinueResult => {
+  const closing = closingFenceLength(args)
   if (closing > 0) {
     // A closing fence ends the block and the line together.
-    block.data.fenceClosed = true
-    scanner.setLastLineLength(scanner.offset + scanner.indent + closing)
-    scanner.finalizeBlock(block, scanner.lineNumber)
+    args.block.data.fenceClosed = true
+    args.scanner.setLastLineLength(args.scanner.offset + args.scanner.indent + closing)
+    args.scanner.finalizeBlock(args.block, args.scanner.lineNumber)
     return 2
   }
 
-  let remaining = block.data.fenceOffset ?? 0
-  while (remaining > 0 && isSpaceOrTab(unitAt(scanner.currentLine, scanner.offset))) {
-    scanner.advanceOffset(1, true)
+  let remaining = args.block.data.fenceOffset ?? 0
+  while (remaining > 0 && isSpaceOrTab(unitAt(args.scanner.currentLine, args.scanner.offset))) {
+    args.scanner.advanceOffset(1, true)
     remaining -= 1
   }
   return 0
@@ -165,7 +168,7 @@ const continueIndented = (scanner: BlockScanner): BlockContinueResult => {
 export const codeConstruct = new BlockConstruct("code", true, {
   canContain: containsNothing,
   continue: dual(2, (scanner: BlockScanner, block: BlockNode): BlockContinueResult =>
-    block.data.isFenced === true ? continueFenced(scanner, block) : continueIndented(scanner)
+    block.data.isFenced === true ? continueFenced({ scanner, block }) : continueIndented(scanner)
   ),
   finalize: dual(2, (_scanner: BlockScanner, block: BlockNode): void => {
     if (block.data.isFenced === true) {

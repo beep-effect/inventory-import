@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -12,7 +13,7 @@ describe("line index properties", () => {
   it.effect.prop(
     "InvalidLineTableError decodes every encoding to an equivalent value without failure",
     [Arbitrary.schema(InvalidLineTableError)],
-    Effect.fnUntraced(function* ([value]) {
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* InvalidLineTableError.encodeEffect(value)
       const decoded = yield* InvalidLineTableError.decodeEffect(encoded)
       assert.strictEqual(InvalidLineTableError.equivalence(value, decoded), true)
@@ -31,7 +32,7 @@ describe("line index properties", () => {
           const prefix = Str.split("\n")(Str.slice(0, offset)(text))
           assert.deepStrictEqual(index.positionAt(offset), {
             line: prefix.length,
-            column: (prefix[prefix.length - 1]?.length ?? 0) + 1
+            column: A.lastNonEmpty(prefix).length + 1
           })
         }
         assert.deepStrictEqual(index.positionAt(-1), { line: 1, column: 1 })

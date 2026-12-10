@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import type { MarkdownParseError, MarkdownStringifyError } from "@beep/markdown/Markdown"
 import { Markdown } from "@beep/markdown/Markdown"
 
 import { fcRuns } from "../../support/fcRuns.ts"
@@ -18,14 +19,15 @@ const words = S.Array(S.Literals(["alpha", "beta", "gamma", "delta", "é", "世�
 
 // literal-case: CommonMark, GFM, and mdast specification spellings
 const styles = Arbitrary.schema(S.Literals(["-", "+", "*", "1.", "3)"]))
-const sourceOf = (text: string, style: string) => `${style} ${text}\n${style} second item\n`
+const sourceOf = (args: { readonly text: string; readonly style: string }): string =>
+  `${args.style} ${args.text}\n${args.style} second item\n`
 
 describe("list parser properties", () => {
   it.effect.prop(
     "parse/stringify preserves all semantic fields and stabilizes",
     [words, styles],
-    Effect.fnUntraced(function* ([text, style]) {
-      const source = sourceOf(text, style)
+    Effect.fnUntraced(function* ([text, style]): Effect.fn.Return<void, MarkdownParseError | MarkdownStringifyError> {
+      const source = sourceOf({ text, style })
       const parsed = yield* Markdown.parse(source)
       const serialized = yield* Markdown.stringify(parsed)
       const reparsed = yield* Markdown.parse(serialized)

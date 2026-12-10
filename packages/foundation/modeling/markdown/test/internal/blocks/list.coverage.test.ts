@@ -1,10 +1,24 @@
 import { assert, describe, it } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 
+import type { List, ListItem, Root } from "@beep/markdown/MarkdownNode"
 import { Position } from "@beep/markdown/MarkdownNode"
 
-import type { BlockNode, BlockScanner, MaterializeContext } from "../../../src/internal/blockTypes.ts"
+import { parseBlocks } from "../../../src/internal/blockParser.ts"
+import type {
+  BlockNode,
+  BlockScanner,
+  BlockType,
+  InlineHost,
+  MaterializeContext,
+  MaterializedBlock,
+  PreparedInline
+} from "../../../src/internal/blockTypes.ts"
 import { ListData, makeBlockNode } from "../../../src/internal/blockTypes.ts"
+import { listConstruct, listItemConstruct, listItemStart } from "../../../src/internal/blocks/list.ts"
 
 const context: MaterializeContext = {
   position: dual(2, (start: number, end: number): Position =>
@@ -22,12 +36,17 @@ const context: MaterializeContext = {
   }),
   registerInline: dual(2, (_parent: InlineHost, _prepared: PreparedInline): void => {})
 }
-const scannerFor = (currentLine: string, tip: BlockNode, indent = 0): BlockScanner => {
+const scannerFor = (args: {
+  readonly currentLine: string
+  readonly tip: BlockNode
+  readonly indent?: number
+}): BlockScanner => {
+  const indent = P.isNumber(args.indent) ? args.indent : 0
   let offset = 0
   let column = 0
-  let currentTip = tip
+  let currentTip = args.tip
   return {
-    currentLine,
+    currentLine: args.currentLine,
     lineStart: 0,
     lineNumber: 2,
     get offset() {
@@ -40,7 +59,7 @@ const scannerFor = (currentLine: string, tip: BlockNode, indent = 0): BlockScann
     nextNonspaceColumn: indent,
     indent,
     indented: indent >= 4,
-    blank: Str.trim(currentLine).length === 0,
+    blank: !/\S/.test(args.currentLine),
     get tip() {
       return currentTip
     },
@@ -86,29 +105,18 @@ const scannerFor = (currentLine: string, tip: BlockNode, indent = 0): BlockScann
     }),
     finalizeBlock: dual(2, (block: BlockNode, _lineNumber: number): void => {
       block.open = false
-      currentTip = block.parent ?? tip
+      currentTip = P.isNotUndefined(block.parent) ? block.parent : args.tip
     })
   }
 }
 
-import * as A from "effect/Array"
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
-import * as Str from "effect/String"
-
-import type { List, ListItem, Root } from "@beep/markdown/MarkdownNode"
-
-import { parseBlocks } from "../../../src/internal/blockParser.ts"
-import type { BlockType, InlineHost, MaterializedBlock, PreparedInline } from "../../../src/internal/blockTypes.ts"
-import { listConstruct, listItemConstruct, listItemStart } from "../../../src/internal/blocks/list.ts"
-
 type AnyBlock = MaterializedBlock | Root["children"][number]
 
 const asList = (node: AnyBlock | undefined): List =>
-  node !== undefined && node.type === "list" ? node : assert.fail(`expected a list, got ${node?.type}`)
+  P.isNotUndefined(node) && node.type === "list" ? node : assert.fail(`expected a list, got ${node?.type}`)
 
 const asListItem = (node: AnyBlock | undefined): ListItem =>
-  node !== undefined && node.type === "listItem" ? node : assert.fail(`expected a list item, got ${node?.type}`)
+  P.isNotUndefined(node) && node.type === "listItem" ? node : assert.fail(`expected a list item, got ${node?.type}`)
 
 const childTypes = (source: string): ReadonlyArray<string> =>
   A.map(parseBlocks(source).root.children, (child) => child.type)
@@ -120,7 +128,7 @@ describe("list construct coverage", () => {
     Effect.sync(() => {
       const block = makeBlockNode("list", 2, 1)
       assert.strictEqual(asList(listConstruct.materialize(block, [], context)).spread, false)
-      listConstruct.finalize?.(scannerFor("", block), block)
+      listConstruct.finalize?.(scannerFor({ currentLine: "", tip: block }), block)
       assert.strictEqual(block.data.spread, false)
       const node = asList(listConstruct.materialize(block, [], context))
       assert.deepStrictEqual([node.ordered, node.spread, node.start], [false, false, undefined])
@@ -128,24 +136,27 @@ describe("list construct coverage", () => {
       data.padding = 2
       block.data.listData = data
       assert.strictEqual(asList(listConstruct.materialize(block, [], context)).start, undefined)
-      assert.strictEqual(listItemConstruct.continue(scannerFor("", block), block), 1)
+      assert.strictEqual(listItemConstruct.continue(scannerFor({ currentLine: "", tip: block }), block), 1)
       const item = makeBlockNode("listItem", 5, 1)
-      listItemConstruct.finalize?.(scannerFor("", item), item)
+      listItemConstruct.finalize?.(scannerFor({ currentLine: "", tip: item }), item)
       assert.strictEqual(item.endOffset, 5)
-      assert.strictEqual(listItemConstruct.continue(scannerFor("text", item), item), 1)
+      assert.strictEqual(listItemConstruct.continue(scannerFor({ currentLine: "text", tip: item }), item), 1)
     })
   )
   it.effect("refuses a deeply indented marker inside a list", () =>
     Effect.sync(() => {
       const block = makeBlockNode("list", 0, 1)
-      assert.strictEqual(listItemStart.trigger(scannerFor("    - text", block, 4), block), 0)
+      assert.strictEqual(
+        listItemStart.trigger(scannerFor({ currentLine: "    - text", tip: block, indent: 4 }), block),
+        0
+      )
       assert.deepStrictEqual(block.children, [])
     })
   )
   it.effect("opens list metadata when an existing container has none", () =>
     Effect.sync(() => {
       const block = makeBlockNode("list", 0, 1)
-      const scanner = scannerFor("- item", block)
+      const scanner = scannerFor({ currentLine: "- item", tip: block })
       assert.strictEqual(listItemStart.trigger(scanner, block), 1)
       assert.strictEqual(block.children[0]?.type, "list")
       assert.strictEqual(scanner.tip.type, "listItem")
@@ -165,7 +176,7 @@ describe("list construct coverage", () => {
       assert.isTrue(asList(firstChild("- a\n\n- b\n")).spread)
       assert.isTrue(asListItem(asList(firstChild("- a\n\n  b\n")).children[0]).spread)
       const paragraph = makeBlockNode("paragraph", 0, 1)
-      assert.strictEqual(listItemStart.trigger(scannerFor("+", paragraph), paragraph), 0)
+      assert.strictEqual(listItemStart.trigger(scannerFor({ currentLine: "+", tip: paragraph }), paragraph), 0)
       const item = makeBlockNode("listItem", 0, 1)
       assert.isFalse(asListItem(listItemConstruct.materialize(item, [], context)).spread)
     })

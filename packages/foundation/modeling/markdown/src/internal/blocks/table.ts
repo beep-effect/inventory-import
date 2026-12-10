@@ -1,5 +1,8 @@
 /**
  * Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014, John MacFarlane; Copyright (c) 2015, GitHub, Inc.
  * License: BSD-2-Clause
  *
@@ -46,6 +49,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -54,13 +58,14 @@ import type { BlockContinueResult, BlockNode, BlockScanner, BlockStartResult } f
 import {
   BlockConstruct,
   BlockStart,
+  BlockType,
+  RawInlineSegment,
+  TableData,
   containerMaterializer,
   containsNothing,
   inlineHostMaterializer,
   neverContinues,
-  RawInlineSegment,
   tableCellChildren,
-  TableData,
   tableRowChildren
 } from "../blockTypes.ts"
 import { $I } from "../identity.ts"
@@ -102,9 +107,6 @@ export class RowSource extends S.Opaque<RowSource, { readonly brand: unique symb
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace RowSource {
   /**
    * The plain row-source record the scanners read: a constructed {@link RowSource} or an object literal with the same fields.
@@ -133,9 +135,6 @@ export class RawCell extends S.Opaque<RawCell, { readonly brand: unique symbol }
   }).pipe($I.annotate("RawCell", { description: "A cell's source boundaries before unescaping and trimming." }))
 ) {}
 
-/**
- * @category models
- */
 export declare namespace RawCell {
   /**
    * The plain cell-boundary record the row scanner emits: a constructed {@link RawCell} or an object literal with the same fields.
@@ -171,9 +170,6 @@ export class ScannedRow extends S.Opaque<ScannedRow, { readonly brand: unique sy
   }).pipe($I.annotate("ScannedRow", { description: "Scanned cell boundaries and the row's paragraph-relative start." }))
 ) {}
 
-/**
- * @category models
- */
 export declare namespace ScannedRow {
   /**
    * The plain scanned-row record: a constructed {@link ScannedRow} or an object literal with the same fields.
@@ -193,9 +189,9 @@ export declare namespace ScannedRow {
 // that allocates nothing and yields `""` past the end of the text.
 
 /** Skip a run of re2c `spacechar`s starting at `from`; returns the index after it. */
-const skipSpaceChars = (text: string, from: number): number => {
-  let index = from
-  while (isSpaceChar(unitAt(text, index))) {
+const skipSpaceChars = (args: { readonly text: string; readonly from: number }): number => {
+  let index = args.from
+  while (isSpaceChar(unitAt(args.text, index))) {
     index += 1
   }
   return index
@@ -206,7 +202,7 @@ const scanCellEnd: {
   (text: string, from: number): number
   (from: number): (text: string) => number
 } = dual(2, (text: string, from: number): number =>
-  unitAt(text, from) === "|" ? skipSpaceChars(text, from + 1) - from : 0
+  unitAt(text, from) === "|" ? skipSpaceChars({ text, from: from + 1 }) - from : 0
 )
 
 /**
@@ -245,22 +241,22 @@ const scanRowEnd: {
  * One delimiter marker, `spacechar* [:]? [-]+ [:]? spacechar*`, at `from`.
  * Returns the index after it, or `-1` when no dash run is there.
  */
-const scanDelimiterMarker = (line: string, from: number): number => {
-  let index = skipSpaceChars(line, from)
-  if (unitAt(line, index) === ":") {
+const scanDelimiterMarker = (args: { readonly line: string; readonly from: number }): number => {
+  let index = skipSpaceChars({ text: args.line, from: args.from })
+  if (unitAt(args.line, index) === ":") {
     index += 1
   }
   const dashesStart = index
-  while (unitAt(line, index) === "-") {
+  while (unitAt(args.line, index) === "-") {
     index += 1
   }
   if (index === dashesStart) {
     return -1
   }
-  if (unitAt(line, index) === ":") {
+  if (unitAt(args.line, index) === ":") {
     index += 1
   }
-  return skipSpaceChars(line, index)
+  return skipSpaceChars({ text: args.line, from: index })
 }
 
 /**
@@ -280,7 +276,7 @@ const scanDelimiterRowLine: {
 } = dual(2, (line: string, from: number): boolean => {
   let index = unitAt(line, from) === "|" ? from + 1 : from
   for (;;) {
-    index = scanDelimiterMarker(line, index)
+    index = scanDelimiterMarker({ line, from: index })
     if (index === -1) {
       return false
     }
@@ -290,7 +286,7 @@ const scanDelimiterRowLine: {
     }
     index += 1
     // A pipe with nothing but whitespace after it is the trailing pipe.
-    if (skipSpaceChars(line, index) >= line.length) {
+    if (skipSpaceChars({ text: line, from: index }) >= line.length) {
       return true
     }
   }
@@ -303,9 +299,13 @@ const scanDelimiterRowLine: {
  * the cell begins where its column does. Upstream's `internal_offset` is that
  * distance; here the two positions are kept side by side instead.
  */
-const cellStart = (text: string, offset: number, paragraphOffset: number): number => {
-  let start = offset
-  while (start > paragraphOffset && unitAt(text, start - 1) !== "|") {
+const cellStart = (args: {
+  readonly text: string
+  readonly offset: number
+  readonly paragraphOffset: number
+}): number => {
+  let start = args.offset
+  while (start > args.paragraphOffset && unitAt(args.text, start - 1) !== "|") {
     start -= 1
   }
   return start
@@ -313,15 +313,43 @@ const cellStart = (text: string, offset: number, paragraphOffset: number): numbe
 
 /** The mutable state of one `row_from_string` scan (D-42). */
 class RowScan {
-  cells: RawCell.Encoded[] = []
-  expectMoreCells = true
-  offset: number
-  paragraphOffset = 0
+  private readonly _cells = MutableRef.make(A.empty<RawCell.Encoded>())
+  private readonly _expectMoreCells = MutableRef.make(true)
+  private readonly _offset: MutableRef.MutableRef<number>
+  private readonly _paragraphOffset = MutableRef.make(0)
   readonly text: string
 
   constructor(text: string) {
     this.text = text
-    this.offset = scanCellEnd(text, 0)
+    this._offset = MutableRef.make(scanCellEnd(text, 0))
+  }
+
+  get cells(): Array<RawCell.Encoded> {
+    return MutableRef.get(this._cells)
+  }
+  set cells(value: Array<RawCell.Encoded>) {
+    MutableRef.set(this._cells, value)
+  }
+
+  get expectMoreCells(): boolean {
+    return MutableRef.get(this._expectMoreCells)
+  }
+  set expectMoreCells(value: boolean) {
+    MutableRef.set(this._expectMoreCells, value)
+  }
+
+  get offset(): number {
+    return MutableRef.get(this._offset)
+  }
+  set offset(value: number) {
+    MutableRef.set(this._offset, value)
+  }
+
+  get paragraphOffset(): number {
+    return MutableRef.get(this._paragraphOffset)
+  }
+  set paragraphOffset(value: number) {
+    MutableRef.set(this._paragraphOffset, value)
   }
 
   /** Scan one cell and the pipe after it; returns whether a pipe followed. */
@@ -330,7 +358,7 @@ class RowScan {
     const pipeMatched = scanCellEnd(this.text, this.offset + cellMatched)
     if (cellMatched > 0 || pipeMatched > 0) {
       this.cells.push({
-        start: cellStart(this.text, this.offset, this.paragraphOffset),
+        start: cellStart({ text: this.text, offset: this.offset, paragraphOffset: this.paragraphOffset }),
         contentStart: this.offset,
         end: this.offset + cellMatched
       })
@@ -349,7 +377,7 @@ class RowScan {
     this.expectMoreCells = rowEnd > 0 && this.offset !== this.text.length
     if (this.expectMoreCells) {
       this.paragraphOffset = this.offset
-      this.cells = []
+      this.cells = A.empty<RawCell.Encoded>()
       this.offset += scanCellEnd(this.text, this.offset)
     }
   }
@@ -376,7 +404,7 @@ const scanRowSource = (source: RowSource.Encoded): ScannedRow.Encoded => {
 
 const rowFromSource = (source: RowSource.Encoded): ScannedRow.Encoded | undefined => {
   const row = scanRowSource(source)
-  return row.complete === true && row.cells.length > 0 ? row : undefined
+  return row.complete === true && A.isReadonlyArrayNonEmpty(row.cells) ? row : undefined
 }
 
 // --- cell content ---------------------------------------------------------
@@ -404,9 +432,6 @@ export class CellContent extends S.Opaque<CellContent, { readonly brand: unique 
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace CellContent {
   /**
    * The plain cell-content record: a constructed {@link CellContent} or an object literal with the same fields.
@@ -431,10 +456,14 @@ export declare namespace CellContent {
  * lookahead stops at `to`, because past it lies the delimiter pipe that ended
  * the cell and unescaping into it would eat a column boundary.
  */
-const escapedPipeBackslashes = (text: string, from: number, to: number): ReadonlyArray<number> => {
+const escapedPipeBackslashes = (args: {
+  readonly text: string
+  readonly from: number
+  readonly to: number
+}): ReadonlyArray<number> => {
   const drops: number[] = []
-  for (let index = from; index < to; index += 1) {
-    if (unitAt(text, index) === "\\" && index + 1 < to && unitAt(text, index + 1) === "|") {
+  for (let index = args.from; index < args.to; index += 1) {
+    if (unitAt(args.text, index) === "\\" && index + 1 < args.to && unitAt(args.text, index + 1) === "|") {
       drops.push(index)
       index += 1
     }
@@ -449,39 +478,61 @@ const escapedPipeBackslashes = (text: string, from: number, to: number): Readonl
  * every preceding paragraph line per interval.
  */
 class SegmentRebuilder {
-  content = ""
-  readonly segments: RawInlineSegment.Encoded[] = []
-  private index = 0
+  private readonly _content = MutableRef.make("")
+  private readonly _segments = MutableRef.make(A.empty<RawInlineSegment.Encoded>())
+  private readonly _index = MutableRef.make(0)
   private readonly source: RowSource.Encoded
 
   constructor(source: RowSource.Encoded) {
     this.source = source
   }
 
-  keep(cursor: number, end: number): void {
+  get content(): string {
+    return MutableRef.get(this._content)
+  }
+  set content(value: string) {
+    MutableRef.set(this._content, value)
+  }
+
+  get segments(): Array<RawInlineSegment.Encoded> {
+    return MutableRef.get(this._segments)
+  }
+
+  private get index(): number {
+    return MutableRef.get(this._index)
+  }
+  private set index(value: number) {
+    MutableRef.set(this._index, value)
+  }
+
+  keep(args: { readonly cursor: number; readonly end: number }): void {
     const runs = this.source.segments
     for (let segment = runs[this.index]; segment !== undefined; segment = runs[this.index]) {
       const segmentStart = segment.textOffset
       const segmentEnd = segmentStart + segment.length
-      if (segmentStart >= end) {
+      if (segmentStart >= args.end) {
         break
       }
-      this.copyOverlap(segment, cursor, end)
-      if (segmentEnd > end) {
+      this.copyOverlap({ segment, cursor: args.cursor, end: args.end })
+      if (segmentEnd > args.end) {
         break
       }
       this.index += 1
     }
-    this.content += Str.slice(cursor, end)(this.source.text)
+    this.content += Str.slice(args.cursor, args.end)(this.source.text)
   }
 
-  private copyOverlap(segment: RawInlineSegment.Encoded, cursor: number, end: number): void {
-    const start = Math.max(segment.textOffset, cursor)
-    const stop = Math.min(segment.textOffset + segment.length, end)
+  private copyOverlap(args: {
+    readonly segment: RawInlineSegment.Encoded
+    readonly cursor: number
+    readonly end: number
+  }): void {
+    const start = Math.max(args.segment.textOffset, args.cursor)
+    const stop = Math.min(args.segment.textOffset + args.segment.length, args.end)
     if (stop > start) {
       this.segments.push({
-        textOffset: this.content.length + start - cursor,
-        sourceOffset: segment.sourceOffset + start - segment.textOffset,
+        textOffset: this.content.length + start - args.cursor,
+        sourceOffset: args.segment.sourceOffset + start - args.segment.textOffset,
         length: stop - start
       })
     }
@@ -496,8 +547,8 @@ const cellContent: {
   (source: RowSource.Encoded, from: number, to: number): CellContent.Encoded
   (from: number, to: number): (source: RowSource.Encoded) => CellContent.Encoded
 } = dual(3, (source: RowSource.Encoded, from: number, to: number): CellContent.Encoded => {
-  const drops = escapedPipeBackslashes(source.text, from, to)
-  if (drops.length === 0) {
+  const drops = escapedPipeBackslashes({ text: source.text, from, to })
+  if (A.isReadonlyArrayEmpty(drops)) {
     return { text: Str.slice(from, to)(source.text), segments: sliceWithSegments(source.segments, from, to) }
   }
 
@@ -505,7 +556,7 @@ const cellContent: {
   let cursor = from
   for (const drop of [...drops, to]) {
     if (drop > cursor) {
-      rebuilder.keep(cursor, drop)
+      rebuilder.keep({ cursor, end: drop })
     }
     cursor = drop + 1
   }
@@ -661,6 +712,29 @@ const addRow: {
 
 // --- block starts ---------------------------------------------------------
 
+const reclaimLeadingParagraph = (args: {
+  readonly scanner: BlockScanner
+  readonly container: BlockNode
+  readonly headerSource: RowSource.Encoded
+  readonly paragraphOffset: number
+  readonly headerStart: number
+}): void => {
+  const reclaimed = cellContent(args.headerSource, 0, args.paragraphOffset)
+  const paragraph = args.scanner.insertBefore(args.container, "paragraph")
+  paragraph.stringContent = reclaimed.text
+  for (const segment of reclaimed.segments) {
+    paragraph.segments.push(segment)
+  }
+  paragraph.endOffset = args.headerStart
+  paragraph.endLine = Math.max(args.scanner.lineNumber - 2, paragraph.startLine)
+}
+
+const canStartTableHeader = (args: { readonly scanner: BlockScanner; readonly container: BlockNode }): boolean =>
+  !args.scanner.indented &&
+  BlockType.is.paragraph(args.container.type) &&
+  args.container.data.tableVisited !== true &&
+  scanDelimiterRowLine(args.scanner.currentLine, args.scanner.nextNonspace)
+
 /**
  * The header start: a delimiter row under a paragraph promotes that paragraph
  * into a table.
@@ -679,30 +753,10 @@ const addRow: {
  *
  * @category converting
  */
-const reclaimLeadingParagraph = (args: {
-  readonly scanner: BlockScanner
-  readonly container: BlockNode
-  readonly headerSource: RowSource
-  readonly paragraphOffset: number
-  readonly headerStart: number
-}): void => {
-  const reclaimed = cellContent(args.headerSource, 0, args.paragraphOffset)
-  const paragraph = args.scanner.insertBefore(args.container, "paragraph")
-  paragraph.stringContent = reclaimed.text
-  for (const segment of reclaimed.segments) {
-    paragraph.segments.push(segment)
-  }
-  paragraph.endOffset = args.headerStart
-  paragraph.endLine = Math.max(args.scanner.lineNumber - 2, paragraph.startLine)
-}
-
 export const tableHeaderStart = new BlockStart(
   "tableHeader",
   dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
-    if (scanner.indented || container.type !== "paragraph" || container.data.tableVisited === true) {
-      return 0
-    }
-    if (!scanDelimiterRowLine(scanner.currentLine, scanner.nextNonspace)) {
+    if (!canStartTableHeader({ scanner, container })) {
       return 0
     }
 
@@ -769,7 +823,7 @@ export const tableHeaderStart = new BlockStart(
 export const tableRowStart = new BlockStart(
   "tableRow",
   dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
-    if (scanner.indented || scanner.blank || container.type !== "table") {
+    if (scanner.indented || scanner.blank || !BlockType.is.table(container.type)) {
       return 0
     }
     const data = container.data.tableData
@@ -822,7 +876,7 @@ export const tableConstruct = new BlockConstruct("table", false, {
   }),
   materialize: containerMaterializer((block, children, context) => {
     const rows = tableRowChildren(children)
-    if (rows.length === 0) {
+    if (A.isReadonlyArrayEmpty(rows)) {
       return undefined
     }
     return trustedNode<Table>({

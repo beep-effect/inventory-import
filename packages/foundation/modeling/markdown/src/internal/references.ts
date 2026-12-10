@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -29,6 +32,7 @@
  * @packageDocumentation
  */
 
+import * as MutableRef from "effect/MutableRef"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -122,7 +126,7 @@ const C_OPEN_PAREN = "("
 const C_CLOSE_PAREN = ")"
 
 /** The `(` nesting after `char` — `-1` for a `)` that closes nothing. */
-const nestingAfter = (char: string, openParens: number): number => {
+const nestingAfter = ({ char, openParens }: { readonly char: string; readonly openParens: number }): number => {
   if (char === C_OPEN_PAREN) {
     return openParens + 1
   }
@@ -145,22 +149,30 @@ const nestingAfter = (char: string, openParens: number): number => {
  * @category converting
  */
 export class ReferenceScanner {
+  private readonly _pos = MutableRef.make(0)
+
   /**
    * Tracks the next character to scan, starting at the beginning of the subject.
    *
    * **Example** (Inspect the cursor after consuming a label)
    *
    * ```ts
-   * import { ReferenceScanner } from "./references.ts";
+   * import { ReferenceScanner } from "./references.ts"
    *
-   * const scanner = new ReferenceScanner("[x]");
-   * scanner.parseLinkLabel();
-   * void (scanner.pos)
+   * const scanner = new ReferenceScanner("[x]")
+   * scanner.parseLinkLabel()
+   * void scanner.pos
    * ```
    *
-   * @category models
+   * @category getters
    */
-  pos = 0
+  get pos(): number {
+    return MutableRef.get(this._pos)
+  }
+
+  set pos(value: number) {
+    MutableRef.set(this._pos, value)
+  }
 
   /**
    * Retains the complete input while the cursor advances through it.
@@ -189,11 +201,13 @@ export class ReferenceScanner {
    * **Example** (Read past the subject)
    *
    * ```ts
-   * import { ReferenceScanner } from "./references.ts";
+   * import * as Str from "effect/String"
    *
-   * const scanner = new ReferenceScanner("a");
-   * scanner.pos = 1;
-   * void (scanner.peek() === "")
+   * import { ReferenceScanner } from "./references.ts"
+   *
+   * const scanner = new ReferenceScanner("a")
+   * scanner.pos = 1
+   * void Str.isEmpty(scanner.peek())
    * ```
    *
    * @category converting
@@ -306,7 +320,7 @@ export class ReferenceScanner {
   private walkBareDestination(): number {
     let openParens = 0
     for (let char = this.skipDestinationRun(); DESTINATION_STOPS[char] !== true; char = this.skipDestinationRun()) {
-      const nesting = nestingAfter(char, openParens)
+      const nesting = nestingAfter({ char, openParens })
       if (nesting < 0) {
         // A `)` that closes nothing ends the destination.
         return 0
@@ -444,9 +458,6 @@ export class ParsedReference extends S.Opaque<ParsedReference, { readonly brand:
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace ParsedReference {
   /**
    * The plain encoded fields of {@link ParsedReference}.

@@ -3,7 +3,6 @@ import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 
 import {
   Blockquote,

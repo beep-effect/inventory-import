@@ -1,7 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { identity } from "effect/Function"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { MarkdownDialect as Dialect } from "@beep/markdown/Markdown"
@@ -14,11 +13,14 @@ import { loadGfmExtensionsExamples, loadGfmSpecExtensionExamples, loadSpecExampl
 import { renderHtml } from "../support/htmlWriter.ts"
 import { normalizeHtml } from "../support/normalizeHtml.ts"
 
-const roundTrip = (markdown: string, dialect: Dialect): { before: string; after: string; emitted: string } => {
-  const gfm = dialect === "gfm"
-  const first = parseBlocks(markdown, { dialect: dialect }).root
+const roundTrip = (args: {
+  readonly markdown: string
+  readonly dialect: Dialect
+}): { readonly before: string; readonly after: string; readonly emitted: string } => {
+  const gfm = args.dialect === "gfm"
+  const first = parseBlocks(args.markdown, { dialect: args.dialect }).root
   const emitted = stringifyTree(first)
-  const second = parseBlocks(emitted, { dialect: dialect }).root
+  const second = parseBlocks(emitted, { dialect: args.dialect }).root
   return {
     before: normalizeHtml(renderHtml(first, { gfm })),
     after: normalizeHtml(renderHtml(second, { gfm })),
@@ -26,20 +28,20 @@ const roundTrip = (markdown: string, dialect: Dialect): { before: string; after:
   }
 }
 
-const runCorpus = (
-  name: string,
-  examples: ReadonlyArray<SpecExample>,
-  dialect: Dialect,
-  expectedCount: number
-): void => {
-  describe(name, () => {
+const runCorpus = (args: {
+  readonly name: string
+  readonly examples: ReadonlyArray<SpecExample>
+  readonly dialect: Dialect
+  readonly expectedCount: number
+}): void => {
+  describe(args.name, () => {
     it("carries the whole corpus", () => {
-      assert.strictEqual(examples.length, expectedCount)
+      assert.strictEqual(args.examples.length, args.expectedCount)
     })
 
-    for (const example of examples) {
+    for (const example of args.examples) {
       it(`example ${example.example} (${example.section})`, () => {
-        const { before, after, emitted } = roundTrip(example.markdown, dialect)
+        const { before, after, emitted } = roundTrip({ markdown: example.markdown, dialect: args.dialect })
         assert.strictEqual(
           after,
           before,
@@ -51,10 +53,30 @@ const runCorpus = (
 }
 
 describe("stringify re-parse equivalence: a render difference after parse, stringify, re-parse is a serialization bug", () => {
-  runCorpus("CommonMark spec under commonmark", loadSpecExamples(), "commonmark", 652)
-  runCorpus("CommonMark spec under gfm", loadSpecExamples(), "gfm", 652)
-  runCorpus("GFM spec extensions", loadGfmSpecExtensionExamples(), "gfm", 22)
-  runCorpus("cmark-gfm extensions.txt", loadGfmExtensionsExamples(), "gfm", 30)
+  runCorpus({
+    name: "CommonMark spec under commonmark",
+    examples: loadSpecExamples(),
+    dialect: "commonmark",
+    expectedCount: 652
+  })
+  runCorpus({
+    name: "CommonMark spec under gfm",
+    examples: loadSpecExamples(),
+    dialect: "gfm",
+    expectedCount: 652
+  })
+  runCorpus({
+    name: "GFM spec extensions",
+    examples: loadGfmSpecExtensionExamples(),
+    dialect: "gfm",
+    expectedCount: 22
+  })
+  runCorpus({
+    name: "cmark-gfm extensions.txt",
+    examples: loadGfmExtensionsExamples(),
+    dialect: "gfm",
+    expectedCount: 30
+  })
 })
 
 describe("stringify cost", () => {
@@ -117,7 +139,7 @@ describe("decoded syntax round-trip regressions", () => {
   for (const dialect of ["commonmark", "gfm"] as const) {
     for (const [name, source] of examples) {
       it(`${name} under ${dialect}`, () => {
-        const { before, after } = roundTrip(source, dialect)
+        const { before, after } = roundTrip({ markdown: source, dialect })
         assert.strictEqual(after, before)
       })
     }

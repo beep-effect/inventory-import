@@ -3,6 +3,8 @@
  * exactly the way the block pass prepares a paragraph's content, without
  * running the block pass at all.
  *
+ * **Details**
+ *
  * The whole input is treated as ONE paragraph's inline content: lines are
  * preprocessed (terminators stripped, U+0000 replaced) and joined with `\n`,
  * the commonmark.js paragraph trim applies, and the inline pass runs over the
@@ -27,6 +29,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Num from "effect/Number"
+import * as Str from "effect/String"
 
 import type { Definition, PhrasingContent, Point, Position, Position as PositionClass } from "../MarkdownNode.ts"
 import type { RawInlineSegment } from "./blockTypes.ts"
@@ -55,19 +58,34 @@ const EMPTY_REFMAP = HashMap.empty<string, Definition>()
  * A hardening trip throws the raw `GuardExceeded` carrier; the facade is
  * responsible for materializing the typed error.
  *
- * **Example** (Parse plain inline text in both call styles)
- *
- * ```ts
- * import { parsePhrasingText } from "./phrasing.ts"
- *
- * void [parsePhrasingText("hello", "commonmark").length]
- * void (parsePhrasingText("commonmark")("   ").length)
- * ```
- *
  * @category converting
  */
 export const parsePhrasingText: {
+  /**
+   * Data-first: pass the text fragment and inline dialect together.
+   *
+   * **Example** (Parse plain inline text directly)
+   *
+   * ```ts
+   * import { parsePhrasingText } from "./phrasing.ts"
+   *
+   * void parsePhrasingText("hello", "commonmark")
+   * ```
+   */
   (text: string, dialect: InlineDialectName): ReadonlyArray<PhrasingContent>
+  /**
+   * Data-last: choose the inline dialect first for use in a pipe.
+   *
+   * **Example** (Pipe whitespace-only phrasing text into an empty result)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { parsePhrasingText } from "./phrasing.ts"
+   *
+   * void pipe("   ", parsePhrasingText("commonmark"))
+   * ```
+   */
   (dialect: InlineDialectName): (text: string) => ReadonlyArray<PhrasingContent>
 } = dual(2, (text: string, dialect: InlineDialectName): ReadonlyArray<PhrasingContent> => {
   const lines = preprocessLines(text)
@@ -79,7 +97,7 @@ export const parsePhrasingText: {
   }
 
   const trimmed = trimWithSegments(content, segments, /\s/)
-  if (trimmed.text.length === 0) {
+  if (Str.isEmpty(trimmed.text)) {
     return []
   }
 

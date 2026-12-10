@@ -1,11 +1,13 @@
 /**
  * Canonical markdown serialization: an mdast-shaped tree in, markdown source
  * out. Original code (nothing here is ported verbatim); commonmark.js's
- * excluded render/commonmark.js and mdast-util-to-markdown informed the
+ * excluded `commonmark` renderer and mdast-util-to-markdown informed the
  * escaping approach as prior art, but the operational authority is the
  * corpus-wide re-parse property in
  * `stringify-roundtrip.e2e.test`: emitted text must re-parse
  * to a render-equivalent document.
+ *
+ * **Details**
  *
  * THE CANONICAL DEFAULTS TABLE — fidelity fields win when present; when
  * absent these spellings apply:
@@ -65,6 +67,7 @@
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
+import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -87,18 +90,21 @@ import type {
   Heading,
   List,
   ListItem,
-  MdxjsEsm,
   MdxJsxAttributeContent,
+  MdxJsxExpressionAttribute,
   MdxJsxFlowElement,
   MdxJsxTextElement,
+  MdxjsEsm,
   Paragraph,
   PhrasingContent,
   ReferenceType,
   Root,
   Strong,
   Table,
-  TableAlign
+  TableAlign,
+  Text
 } from "../MarkdownNode.ts"
+import { MarkdownNodeKind } from "../MarkdownNode.ts"
 import { GuardExceeded } from "./carriers.ts"
 import { $I } from "./identity.ts"
 import { MAX_NESTING_DEPTH } from "./limits.ts"
@@ -138,8 +144,28 @@ const ORDERED_MARKER = /^\d{1,9}[.)]/
 /**
  * The serializer's mutable state.
  */
-interface StringifyState {
-  depth: number
+class StringifyState {
+  private readonly _depth = MutableRef.make(0)
+  private readonly _jsxDepth = MutableRef.make(0)
+  /**
+   * Whether the tree contains any MDX node. MDX makes `{` significant in
+   * text, so text escaping defends it — but only then, keeping non-MDX
+   * trees byte-identical to the published canonical form.
+   */
+  readonly mdx: boolean
+
+  constructor(mdx: boolean) {
+    this.mdx = mdx
+  }
+
+  get depth(): number {
+    return MutableRef.get(this._depth)
+  }
+
+  set depth(value: number) {
+    MutableRef.set(this._depth, value)
+  }
+
   /**
    * MDX JSX flow-element nesting depth — how many `mdxJsxFlowElement`
    * ancestors enclose the current emission, counted from the nearest
@@ -147,19 +173,23 @@ interface StringifyState {
    * indentation; the oracle's `inferDepth` break). Drives the two-space
    * child indentation inside flow elements.
    */
-  jsxDepth: number
-  /**
-   * Whether the tree contains any MDX node. MDX makes `{` significant in
-   * text, so text escaping defends it — but only then, keeping non-MDX
-   * trees byte-identical to the published canonical form.
-   */
-  readonly mdx: boolean
+  get jsxDepth(): number {
+    return MutableRef.get(this._jsxDepth)
+  }
+
+  set jsxDepth(value: number) {
+    MutableRef.set(this._jsxDepth, value)
+  }
+}
+
+interface PositionedNode {
+  readonly position: { readonly start: { readonly offset: number } }
 }
 
 const guard: {
-  (state: StringifyState, node: { position: { start: { offset: number } } }): void
-  (node: { position: { start: { offset: number } } }): (state: StringifyState) => void
-} = dual(2, (state: StringifyState, node: { position: { start: { offset: number } } }): void => {
+  (state: StringifyState, node: PositionedNode): void
+  (node: PositionedNode): (state: StringifyState) => void
+} = dual(2, (state: StringifyState, node: PositionedNode): void => {
   state.depth += 1
   if (state.depth > MAX_NESTING_DEPTH) {
     return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, state.depth, node.position.start.offset))
@@ -325,14 +355,14 @@ interface EscapeInput {
  * start, and the index of the character being escaped.
  */
 class EscapeCursor implements EscapeInput {
-  out = ""
-  index = 0
-  lineStart: boolean
+  private readonly _out = MutableRef.make("")
+  private readonly _index = MutableRef.make(0)
+  private readonly _lineStart: MutableRef.MutableRef<boolean>
   // The last two (never empty) pushes: together they hold the output's last
   // two characters, so a newline's hard-break check never reads `out`, whose
   // rope a read would flatten.
-  previousPush = ""
-  lastPush = ""
+  private readonly _previousPush = MutableRef.make("")
+  private readonly _lastPush = MutableRef.make("")
   readonly context: InlineContext
   readonly followingText: string
   readonly mdx: boolean
@@ -345,15 +375,55 @@ class EscapeCursor implements EscapeInput {
     this.mdx = input.mdx
     this.nonTextFollows = input.nonTextFollows
     this.value = input.value
-    this.lineStart = atLineStart
+    this._lineStart = MutableRef.make(atLineStart)
+  }
+
+  get out(): string {
+    return MutableRef.get(this._out)
+  }
+
+  set out(value: string) {
+    MutableRef.set(this._out, value)
+  }
+
+  get index(): number {
+    return MutableRef.get(this._index)
+  }
+
+  set index(value: number) {
+    MutableRef.set(this._index, value)
+  }
+
+  get lineStart(): boolean {
+    return MutableRef.get(this._lineStart)
+  }
+
+  set lineStart(value: boolean) {
+    MutableRef.set(this._lineStart, value)
+  }
+
+  get previousPush(): string {
+    return MutableRef.get(this._previousPush)
+  }
+
+  set previousPush(value: string) {
+    MutableRef.set(this._previousPush, value)
+  }
+
+  get lastPush(): string {
+    return MutableRef.get(this._lastPush)
+  }
+
+  set lastPush(value: string) {
+    MutableRef.set(this._lastPush, value)
   }
 
   /** Append `text`, recording whether the emission now sits at a line start. */
-  push(text: string, lineStart: boolean): void {
-    this.out += text
-    this.lineStart = lineStart
+  push(args: { readonly lineStart: boolean; readonly text: string }): void {
+    this.out += args.text
+    this.lineStart = args.lineStart
     this.previousPush = this.lastPush
-    this.lastPush = text
+    this.lastPush = args.text
   }
 
   /**
@@ -361,7 +431,7 @@ class EscapeCursor implements EscapeInput {
    * append, and move the cursor to its last character.
    */
   pushRun(end: number): void {
-    this.push(Str.slice(this.index, end)(this.value), false)
+    this.push({ lineStart: false, text: Str.slice(this.index, end)(this.value) })
     this.index = end - 1
   }
 
@@ -396,11 +466,11 @@ class EscapeCursor implements EscapeInput {
    */
   newline(blankHazard: boolean): void {
     if (this.context.singleLine) {
-      this.push(" ", false)
+      this.push({ lineStart: false, text: " " })
     } else if (blankHazard) {
-      this.push("&#10;", false)
+      this.push({ lineStart: false, text: "&#10;" })
     } else {
-      this.push("\n", true)
+      this.push({ lineStart: true, text: "\n" })
     }
   }
 
@@ -412,7 +482,7 @@ class EscapeCursor implements EscapeInput {
   leadingWhitespace(char: string): boolean {
     const reference = LEADING_WHITESPACE_REFERENCE[char]
     if (reference !== undefined) {
-      this.push(reference, false)
+      this.push({ lineStart: false, text: reference })
     }
     return reference !== undefined
   }
@@ -425,7 +495,7 @@ class EscapeCursor implements EscapeInput {
 
   /** Emit an ordered-list marker escaped, consuming it whole. */
   pushOrderedMarker(marker: string): void {
-    this.push(escapeOrderedMarker(marker), false)
+    this.push({ lineStart: false, text: escapeOrderedMarker(marker) })
     this.index += marker.length - 1
   }
 }
@@ -490,7 +560,7 @@ const CONTEXTUAL_ESCAPE: Readonly<Record<string, (cursor: EscapeCursor) => strin
 /**
  * The canonical spelling of one inline character away from a line start.
  */
-const canonicalInlineChar = (cursor: EscapeCursor, char: string): string => {
+const canonicalInlineChar = ({ char, cursor }: { readonly char: string; readonly cursor: EscapeCursor }): string => {
   if (ALWAYS_ESCAPE[char] === true) return `\\${char}`
   const contextual = CONTEXTUAL_ESCAPE[char]
   return contextual === undefined ? char : contextual(cursor)
@@ -500,7 +570,7 @@ const canonicalInlineChar = (cursor: EscapeCursor, char: string): string => {
  * The canonical line-start escapes: indentation, an ordered-list marker, a
  * block-opening character. Returns whether the character was emitted.
  */
-const canonicalLineStart = (cursor: EscapeCursor, char: string): boolean => {
+const canonicalLineStart = ({ char, cursor }: { readonly char: string; readonly cursor: EscapeCursor }): boolean => {
   if (cursor.leadingWhitespace(char)) return true
   const marker = cursor.orderedMarker()
   if (marker !== undefined) {
@@ -508,7 +578,7 @@ const canonicalLineStart = (cursor: EscapeCursor, char: string): boolean => {
     return true
   }
   if (LINE_START_ESCAPE[char] === true) {
-    cursor.push(`\\${char}`, false)
+    cursor.push({ lineStart: false, text: `\\${char}` })
     return true
   }
   return false
@@ -530,7 +600,13 @@ const canonicalLineStart = (cursor: EscapeCursor, char: string): boolean => {
  * at all. Trailing emitted spaces must not turn a soft newline into a hard
  * break, including across Text siblings.
  */
-const canonicalNewline = (cursor: EscapeCursor, precedingText: string): void => {
+const canonicalNewline = ({
+  cursor,
+  precedingText
+}: {
+  readonly cursor: EscapeCursor
+  readonly precedingText: string
+}): void => {
   const hardBreak = cursor.endsWithTwoSpaces(lastTwo(precedingText))
   cursor.newline(cursor.adjacentNewline() || cursor.lineStart || hardBreak)
 }
@@ -560,16 +636,22 @@ const CANONICAL_SPECIAL: Readonly<Record<string, true>> = {
  * Escape the character at the cursor's index canonically, or append the run
  * of characters up to the next one that may need an escape.
  */
-const canonicalStep = (cursor: EscapeCursor, precedingText: string): void => {
+const canonicalStep = ({
+  cursor,
+  precedingText
+}: {
+  readonly cursor: EscapeCursor
+  readonly precedingText: string
+}): void => {
   const char = charAt(cursor.value, cursor.index)
   if (!cursor.lineStart && CANONICAL_SPECIAL[char] !== true) {
     cursor.pushRun(cursor.nextSpecial(reCanonicalSpecial))
   } else if (char === "\r") {
-    cursor.push("&#13;", false)
+    cursor.push({ lineStart: false, text: "&#13;" })
   } else if (char === "\n") {
-    canonicalNewline(cursor, precedingText)
-  } else if (!cursor.lineStart || !canonicalLineStart(cursor, char)) {
-    cursor.push(canonicalInlineChar(cursor, char), false)
+    canonicalNewline({ cursor, precedingText })
+  } else if (!cursor.lineStart || !canonicalLineStart({ char, cursor })) {
+    cursor.push({ lineStart: false, text: canonicalInlineChar({ char, cursor }) })
   }
 }
 
@@ -590,7 +672,7 @@ const escapeText: {
     followingText: string,
     nonTextFollows: boolean,
     precedingText?: string
-  ): { text: string; atLineStart: boolean }
+  ): { readonly atLineStart: boolean; readonly text: string }
   (
     context: InlineContext,
     atLineStart: boolean,
@@ -598,7 +680,7 @@ const escapeText: {
     followingText: string,
     nonTextFollows: boolean,
     precedingText?: string
-  ): (value: string) => { text: string; atLineStart: boolean }
+  ): (value: string) => { readonly atLineStart: boolean; readonly text: string }
 } = dual(
   (args) => P.isString(args[0]),
   (
@@ -609,10 +691,10 @@ const escapeText: {
     followingText: string,
     nonTextFollows: boolean,
     precedingText = ""
-  ): { text: string; atLineStart: boolean } => {
+  ): { readonly atLineStart: boolean; readonly text: string } => {
     const cursor = new EscapeCursor({ value, context, mdx, followingText, nonTextFollows }, atLineStart)
     for (; cursor.index < value.length; cursor.index += 1) {
-      canonicalStep(cursor, precedingText)
+      canonicalStep({ cursor, precedingText })
     }
     return { text: cursor.out, atLineStart: cursor.lineStart }
   }
@@ -759,7 +841,7 @@ const literalLineAt = (cursor: EscapeCursor): { readonly line: string; readonly 
  * space, tab or the line end follows, a block-opening line. Returns whether
  * the character was emitted.
  */
-const literalLineStart = (cursor: EscapeCursor, char: string): boolean => {
+const literalLineStart = ({ char, cursor }: { readonly char: string; readonly cursor: EscapeCursor }): boolean => {
   if (cursor.leadingWhitespace(char)) return true
   const { line, open } = literalLineAt(cursor)
   // The marker is read off the whole known line, so one split across a text
@@ -774,7 +856,7 @@ const literalLineStart = (cursor: EscapeCursor, char: string): boolean => {
     return false
   }
   if (literalLineOpensBlock(line, open)) {
-    cursor.push(`\\${char}`, false)
+    cursor.push({ lineStart: false, text: `\\${char}` })
     return true
   }
   return false
@@ -839,7 +921,7 @@ const LITERAL_SPECIAL: Readonly<Record<string, true>> = {
  */
 const pushLiteralChar = (args: { readonly cursor: EscapeCursor; readonly char: string }): void => {
   const escape = LITERAL_ESCAPE[args.char]
-  args.cursor.push(escape === undefined ? args.char : escape(args.cursor), false)
+  args.cursor.push({ lineStart: false, text: escape === undefined ? args.char : escape(args.cursor) })
 }
 
 const literalStep = (cursor: EscapeCursor): void => {
@@ -852,7 +934,7 @@ const literalStep = (cursor: EscapeCursor): void => {
     cursor.newline(cursor.adjacentNewline() || cursor.lineStart)
     return
   }
-  if (!cursor.lineStart || !literalLineStart(cursor, char)) {
+  if (!cursor.lineStart || !literalLineStart({ char, cursor })) {
     pushLiteralChar({ cursor, char })
   }
 }
@@ -865,14 +947,14 @@ const literalText: {
     mdx: boolean,
     followingText: string,
     nonTextFollows: boolean
-  ): { text: string; atLineStart: boolean }
+  ): { readonly atLineStart: boolean; readonly text: string }
   (
     context: InlineContext,
     atLineStart: boolean,
     mdx: boolean,
     followingText: string,
     nonTextFollows: boolean
-  ): (value: string) => { text: string; atLineStart: boolean }
+  ): (value: string) => { readonly atLineStart: boolean; readonly text: string }
 } = dual(
   6,
   (
@@ -882,7 +964,7 @@ const literalText: {
     mdx: boolean,
     followingText: string,
     nonTextFollows: boolean
-  ): { text: string; atLineStart: boolean } => {
+  ): { readonly atLineStart: boolean; readonly text: string } => {
     const cursor = new EscapeCursor({ value, context, mdx, followingText, nonTextFollows }, atLineStart)
     for (; cursor.index < value.length; cursor.index += 1) {
       literalStep(cursor)
@@ -1038,27 +1120,115 @@ const nestedMarker: {
  * child flips away from it; mid-run children only flip away from an actual
  * adjacent marker char.
  */
-interface InlineRun {
-  atEdge: boolean
-  atLineStart: boolean
+class InlineRun {
+  private readonly _atEdge = MutableRef.make(true)
+  private readonly _atLineStart: MutableRef.MutableRef<boolean>
   readonly children: ReadonlyArray<PhrasingContent>
   readonly context: InlineContext
-  index: number
+  private readonly _index = MutableRef.make(0)
   readonly junctionGuard: JunctionGuard | undefined
   // The output is `out` + `pending`: the last emitted chunk stays pending so
   // its end can be read or rewritten without touching `out`, whose rope a
   // read would flatten (per child, that made a long paragraph quadratic).
-  out: string
-  pending: string
-  previous: string
+  private readonly _out = MutableRef.make("")
+  private readonly _pending = MutableRef.make("")
+  private readonly _previous = MutableRef.make("")
   readonly state: StringifyState
-  textRun: string
-  textRunEnd: number
-  textRunOffset: number
+  private readonly _textRun = MutableRef.make("")
+  private readonly _textRunEnd = MutableRef.make(0)
+  private readonly _textRunOffset = MutableRef.make(0)
+
+  constructor(args: {
+    readonly children: ReadonlyArray<PhrasingContent>
+    readonly context: InlineContext
+    readonly junctionGuard: JunctionGuard | undefined
+    readonly startsLine: boolean
+    readonly state: StringifyState
+  }) {
+    this.children = args.children
+    this.context = args.context
+    this.junctionGuard = args.junctionGuard
+    this._atLineStart = MutableRef.make(args.startsLine)
+    this.state = args.state
+  }
+
+  get atEdge(): boolean {
+    return MutableRef.get(this._atEdge)
+  }
+
+  set atEdge(value: boolean) {
+    MutableRef.set(this._atEdge, value)
+  }
+
+  get atLineStart(): boolean {
+    return MutableRef.get(this._atLineStart)
+  }
+
+  set atLineStart(value: boolean) {
+    MutableRef.set(this._atLineStart, value)
+  }
+
+  get index(): number {
+    return MutableRef.get(this._index)
+  }
+
+  set index(value: number) {
+    MutableRef.set(this._index, value)
+  }
+
+  get out(): string {
+    return MutableRef.get(this._out)
+  }
+
+  set out(value: string) {
+    MutableRef.set(this._out, value)
+  }
+
+  get pending(): string {
+    return MutableRef.get(this._pending)
+  }
+
+  set pending(value: string) {
+    MutableRef.set(this._pending, value)
+  }
+
+  get previous(): string {
+    return MutableRef.get(this._previous)
+  }
+
+  set previous(value: string) {
+    MutableRef.set(this._previous, value)
+  }
+
+  get textRun(): string {
+    return MutableRef.get(this._textRun)
+  }
+
+  set textRun(value: string) {
+    MutableRef.set(this._textRun, value)
+  }
+
+  get textRunEnd(): number {
+    return MutableRef.get(this._textRunEnd)
+  }
+
+  set textRunEnd(value: number) {
+    MutableRef.set(this._textRunEnd, value)
+  }
+
+  get textRunOffset(): number {
+    return MutableRef.get(this._textRunOffset)
+  }
+
+  set textRunOffset(value: number) {
+    MutableRef.set(this._textRunOffset, value)
+  }
 }
 
+const isTextNode = (node: PhrasingContent): node is Text => MarkdownNodeKind.is.text(node.type)
+
 /** Append a (non-empty) chunk to the run's output, committing the previously pending one. */
-const emit = (run: InlineRun, text: string): void => {
+const emit = ({ run, text }: { readonly run: InlineRun; readonly text: string }): void => {
   if (Str.isNonEmpty(text)) {
     run.out += run.pending
     run.previous = run.pending
@@ -1070,7 +1240,7 @@ const emit = (run: InlineRun, text: string): void => {
  * Internal seam for measuring the text inspected at inline output boundaries.
  *
  * **Example** (Read a chunk tail)
- * ```ts import.meta.vitest name="Read a chunk tail"
+ * ```ts
  * import { inlineOutput } from "./stringify.ts";
  * inlineOutput.tail("abc") // => "bc"
  * ```
@@ -1100,7 +1270,11 @@ const bangGuard = (run: InlineRun): void => {
 const openTextRun = (run: InlineRun): void => {
   const values: Array<string> = []
   run.textRunEnd = run.index
-  for (let next = run.children[run.textRunEnd]; next?.type === "text"; next = run.children[run.textRunEnd]) {
+  for (
+    let next = run.children[run.textRunEnd];
+    next !== undefined && isTextNode(next);
+    next = run.children[run.textRunEnd]
+  ) {
     values.push(next.value)
     run.textRunEnd += 1
   }
@@ -1112,7 +1286,7 @@ const openTextRun = (run: InlineRun): void => {
 const nextNonEmptySibling = (run: InlineRun): PhrasingContent | undefined => {
   let nextIndex = run.index + 1
   let next = run.children[nextIndex]
-  while (next?.type === "text" && Str.isEmpty(next.value)) {
+  while (next !== undefined && isTextNode(next) && Str.isEmpty(next.value)) {
     nextIndex += 1
     next = run.children[nextIndex]
   }
@@ -1122,11 +1296,17 @@ const nextNonEmptySibling = (run: InlineRun): PhrasingContent | undefined => {
 const reLeadingAlphanumeric = /^[\p{L}\p{N}]/u
 
 /** Whether an `_` marker would sit against a letter or number on either side. */
-const underscoreAgainstAlphanumeric = (run: InlineRun, lastChar: string | undefined): boolean => {
+const underscoreAgainstAlphanumeric = ({
+  lastChar,
+  run
+}: {
+  readonly lastChar: string | undefined
+  readonly run: InlineRun
+}): boolean => {
   const next = nextNonEmptySibling(run)
   return (
     (lastChar !== undefined && reAlphanumeric.test(lastChar)) ||
-    (next?.type === "text" && reLeadingAlphanumeric.test(next.value))
+    (next !== undefined && isTextNode(next) && reLeadingAlphanumeric.test(next.value))
   )
 }
 
@@ -1135,19 +1315,32 @@ const underscoreAgainstAlphanumeric = (run: InlineRun, lastChar: string | undefi
  * edge, otherwise its fidelity flipped away from an adjacent marker; an
  * underscore beside a letter or number cannot preserve emphasis.
  */
-const emphasisChildMarker = (child: Emphasis | Strong, run: InlineRun): EmphasisChar => {
+const emphasisChildMarker = ({
+  child,
+  run
+}: {
+  readonly child: Emphasis | Strong
+  readonly run: InlineRun
+}): EmphasisChar => {
   const lastChar = lastCodePoint(runTail(run))
   const adjacentMarker = lastChar === "*" || lastChar === "_" ? lastChar : undefined
   const marker =
     run.atEdge && run.junctionGuard !== undefined
       ? nestedMarker(child.type, child.markerChar, run.junctionGuard)
       : emphasisMarker(child.markerChar, adjacentMarker)
-  return marker === "_" && underscoreAgainstAlphanumeric(run, lastChar) ? "*" : marker
+  return marker === "_" && underscoreAgainstAlphanumeric({ lastChar, run }) ? "*" : marker
 }
 
 /** The bracket suffix of a reference: the label of a full reference, `[]` collapsed, nothing shortcut. */
-const referenceSuffix = (referenceType: ReferenceType, label: string, full: string): string =>
-  referenceType === "full" ? full : referenceType === "collapsed" ? `[${label}][]` : `[${label}]`
+const referenceSuffix = ({
+  full,
+  label,
+  referenceType
+}: {
+  readonly full: string
+  readonly label: string
+  readonly referenceType: ReferenceType
+}): string => (referenceType === "full" ? full : referenceType === "collapsed" ? `[${label}][]` : `[${label}]`)
 
 const serializeInline = Match.type<PhrasingContent>().pipe(
   Match.discriminator("type")("text", (child) => (run: InlineRun) => {
@@ -1165,49 +1358,49 @@ const serializeInline = Match.type<PhrasingContent>().pipe(
       // Only its last two characters are read, and only at a newline.
       run.previous + run.pending
     )
-    emit(run, escaped.text)
+    emit({ run, text: escaped.text })
     run.atLineStart = escaped.atLineStart
   }),
   Match.discriminator("type")("inlineCode", (child) => (run: InlineRun) => {
-    emit(run, inlineCode(child.value))
+    emit({ run, text: inlineCode(child.value) })
     run.atLineStart = false
   }),
   Match.discriminator("type")("html", (child) => (run: InlineRun) => {
-    emit(run, child.value)
+    emit({ run, text: child.value })
     run.atLineStart = false
   }),
   Match.discriminator("type")("break", (child) => (run: InlineRun) => {
     if (run.context.singleLine) {
-      emit(run, " ")
+      emit({ run, text: " " })
       run.atLineStart = false
     } else {
-      emit(run, child.breakStyle === "spaces" ? "  \n" : "\\\n")
+      emit({ run, text: child.breakStyle === "spaces" ? "  \n" : "\\\n" })
       run.atLineStart = true
     }
   }),
   Match.discriminator("type")("emphasis", "strong", (child) => (run: InlineRun) => {
     const kind = child.type
-    const marker = emphasisChildMarker(child, run)
-    const markers = kind === "strong" ? Str.repeat(2)(marker) : marker
+    const marker = emphasisChildMarker({ child, run })
+    const markers = MarkdownNodeKind.is.strong(kind) ? Str.repeat(2)(marker) : marker
     const inner = serializeInlines(child.children, run.context, run.state, false, { parent: kind, marker })
-    emit(run, `${markers}${inner}${markers}`)
+    emit({ run, text: `${markers}${inner}${markers}` })
     run.atLineStart = false
   }),
   Match.discriminator("type")("delete", (child) => (run: InlineRun) => {
-    emit(run, `~~${serializeInlines(child.children, run.context, run.state, false)}~~`)
+    emit({ run, text: `~~${serializeInlines(child.children, run.context, run.state, false)}~~` })
     run.atLineStart = false
   }),
   Match.discriminator("type")("link", (child) => (run: InlineRun) => {
     bangGuard(run)
-    emit(
+    emit({
       run,
-      `[${serializeInlines(child.children, run.context, run.state, false)}](${destination(child.url)}${titleSuffix(child.title)})`
-    )
+      text: `[${serializeInlines(child.children, run.context, run.state, false)}](${destination(child.url)}${titleSuffix(child.title)})`
+    })
     run.atLineStart = false
   }),
   Match.discriminator("type")("image", (child) => (run: InlineRun) => {
     const alt = escapeText(child.alt ?? "", run.context, false, run.state.mdx, "", false).text
-    emit(run, `![${alt}](${destination(child.url)}${titleSuffix(child.title)})`)
+    emit({ run, text: `![${alt}](${destination(child.url)}${titleSuffix(child.title)})` })
     run.atLineStart = false
   }),
   Match.discriminator("type")("linkReference", (child) => (run: InlineRun) => {
@@ -1217,28 +1410,39 @@ const serializeInline = Match.type<PhrasingContent>().pipe(
     bangGuard(run)
     const label = escapeLabel(child.label ?? child.identifier)
     const full = (): string => `[${serializeInlines(child.children, run.context, run.state, false)}][${label}]`
-    emit(run, referenceSuffix(child.referenceType, label, child.referenceType === "full" ? full() : ""))
+    emit({
+      run,
+      text: referenceSuffix({
+        full: child.referenceType === "full" ? full() : "",
+        label,
+        referenceType: child.referenceType
+      })
+    })
     run.atLineStart = false
   }),
   Match.discriminator("type")("imageReference", (child) => (run: InlineRun) => {
     const label = escapeLabel(child.label ?? child.identifier)
     const alt = (): string => escapeText(child.alt ?? "", run.context, false, run.state.mdx, "", false).text
-    emit(
+    emit({
       run,
-      `!${referenceSuffix(child.referenceType, label, child.referenceType === "full" ? `[${alt()}][${label}]` : "")}`
-    )
+      text: `!${referenceSuffix({
+        full: child.referenceType === "full" ? `[${alt()}][${label}]` : "",
+        label,
+        referenceType: child.referenceType
+      })}`
+    })
     run.atLineStart = false
   }),
   Match.discriminator("type")("footnoteReference", (child) => (run: InlineRun) => {
-    emit(run, `[^${escapeLabel(child.label ?? child.identifier)}]`)
+    emit({ run, text: `[^${escapeLabel(child.label ?? child.identifier)}]` })
     run.atLineStart = false
   }),
   Match.discriminator("type")("mdxJsxTextElement", (child) => (run: InlineRun) => {
-    emit(run, serializeMdxJsxText(child, run.context, run.state))
+    emit({ run, text: serializeMdxJsxText(child, run.context, run.state) })
     run.atLineStart = false
   }),
   Match.discriminator("type")("mdxTextExpression", (child) => (run: InlineRun) => {
-    emit(run, mdxExpression(child.value))
+    emit({ run, text: mdxExpression(child.value) })
     run.atLineStart = false
   }),
   Match.exhaustive
@@ -1276,21 +1480,7 @@ const serializeInlines: {
     startsLine: boolean,
     junctionGuard?: JunctionGuard
   ): string => {
-    const run: InlineRun = {
-      out: "",
-      pending: "",
-      previous: "",
-      atLineStart: startsLine,
-      index: 0,
-      textRunEnd: 0,
-      textRun: "",
-      textRunOffset: 0,
-      children,
-      context,
-      state,
-      junctionGuard,
-      atEdge: true
-    }
+    const run = new InlineRun({ children, context, junctionGuard, startsLine, state })
     for (const child of children) {
       guard(state, child)
       run.atEdge = Str.isEmpty(run.pending) || run.index === children.length - 1
@@ -1385,6 +1575,12 @@ const mapMdxLines: {
 const mdxExpression = (value: string): string =>
   `{${mapMdxLines(value, (line, index, blank) => (index === 0 || blank ? line : `  ${line}`))}}`
 
+const isMdxJsxExpressionAttribute = (attribute: MdxJsxAttributeContent): attribute is MdxJsxExpressionAttribute =>
+  MarkdownNodeKind.is.mdxJsxExpressionAttribute(attribute.type)
+
+const isMdxJsxFlowElement = (node: FlowContent): node is MdxJsxFlowElement =>
+  MarkdownNodeKind.is.mdxJsxFlowElement(node.type)
+
 /**
  * Serialize one JSX attribute. A `null` or absent value is a boolean
  * attribute; a string value is quoted with `"` (the oracle default), the
@@ -1392,7 +1588,7 @@ const mdxExpression = (value: string): string =>
  * it; an expression value goes between braces.
  */
 const serializeMdxAttribute = (attribute: MdxJsxAttributeContent): string => {
-  if (attribute.type === "mdxJsxExpressionAttribute") {
+  if (isMdxJsxExpressionAttribute(attribute)) {
     return `{${attribute.value}}`
   }
   const value = attribute.value
@@ -1413,9 +1609,9 @@ const serializeMdxJsxText: {
   (context: InlineContext, state: StringifyState): (node: MdxJsxTextElement) => string
 } = dual(3, (node: MdxJsxTextElement, context: InlineContext, state: StringifyState): string => {
   const attributes = A.map(node.attributes, serializeMdxAttribute)
-  const selfClosing = node.name !== null && node.children.length === 0
+  const selfClosing = node.name !== null && A.isReadonlyArrayEmpty(node.children)
   let out = `<${node.name ?? ""}`
-  if (attributes.length > 0) {
+  if (A.isReadonlyArrayNonEmpty(attributes)) {
     out += ` ${A.join(attributes, " ")}`
   }
   if (selfClosing) {
@@ -1452,7 +1648,7 @@ const mdxJsxFlowOpeningTag: {
   (indent: string): (node: MdxJsxFlowElement) => string
 } = dual(2, (node: MdxJsxFlowElement, indent: string): string => {
   const attributes = A.map(node.attributes, serializeMdxAttribute)
-  const selfClosing = node.name !== null && node.children.length === 0
+  const selfClosing = node.name !== null && A.isReadonlyArrayEmpty(node.children)
   const attributesOnOneLine = A.join(attributes, " ")
   const attributesOnTheirOwnLine = reLineTerminator.test(attributesOnOneLine)
   // Only the first line of each attribute is indented — attribute VALUES
@@ -1484,7 +1680,7 @@ const mdxJsxFlowChildren: {
   state.jsxDepth += 1
   const childIndent = Str.repeat(state.jsxDepth)("  ")
   const parts = A.map(node.children, (child) => {
-    if (child.type === "mdxJsxFlowElement") {
+    if (isMdxJsxFlowElement(child)) {
       guard(state, child)
       const rendered = serializeMdxJsxFlow(child, state)
       unguard(state)
@@ -1506,8 +1702,8 @@ const serializeMdxJsxFlow: {
   (state: StringifyState): (node: MdxJsxFlowElement) => string
 } = dual(2, (node: MdxJsxFlowElement, state: StringifyState): string => {
   const indent = Str.repeat(state.jsxDepth)("  ")
-  const children = node.children.length > 0 ? mdxJsxFlowChildren(node, state) : ""
-  const closing = node.name !== null && node.children.length === 0 ? "" : `${indent}</${node.name ?? ""}>`
+  const children = A.isReadonlyArrayNonEmpty(node.children) ? mdxJsxFlowChildren(node, state) : ""
+  const closing = node.name !== null && A.isReadonlyArrayEmpty(node.children) ? "" : `${indent}</${node.name ?? ""}>`
   return `${mdxJsxFlowOpeningTag(node, indent)}${children}${closing}`
 })
 
@@ -1663,7 +1859,8 @@ const serializeFootnoteDefinition: {
   // Indented code cannot share the marker line — its leading spaces would
   // be stripped as marker padding and the line would re-parse as a
   // paragraph. The bare-marker form starts the content on its own line.
-  const bareMarker = node.children[0]?.type === "code"
+  const firstChild = node.children[0]
+  const bareMarker = firstChild !== undefined && MarkdownNodeKind.is.code(firstChild.type)
   if (bareMarker) {
     return A.join([marker, ...A.map(lines, (line) => (Str.isEmpty(line) ? "" : `    ${line}`))], "\n")
   }
@@ -1802,12 +1999,14 @@ const interruptsParagraph = Match.type<Block>().pipe(
   Match.orElse(() => false)
 )
 
+const isCodeBlock = (node: Block): node is Code => MarkdownNodeKind.is.code(node.type)
+
 /**
  * Whether `prev` and `next` may sit on adjacent lines with no blank line
  * between them without either absorbing the other on re-parse. Drives tight
  * list items; anything not provably safe takes the blank line.
  */
-const canJoinWithoutBlankDispatch = Match.type<{ prev: Block; next: Block }>().pipe(
+const canJoinWithoutBlankDispatch = Match.type<{ readonly prev: Block; readonly next: Block }>().pipe(
   Match.when({ prev: { type: "heading" } }, () => true),
   Match.when({ prev: { type: "thematicBreak" } }, () => true),
   Match.when({ prev: { type: "code" } }, ({ prev, next }) => {
@@ -1815,12 +2014,15 @@ const canJoinWithoutBlankDispatch = Match.type<{ prev: Block; next: Block }>().p
     // insufficiently indented line — but another indented block would
     // merge into it.
     if (prev.fenceChar !== undefined || prev.lang !== undefined || prev.meta !== undefined) return true
-    return !(next.type === "code" && next.fenceChar === undefined && next.lang === undefined && next.meta === undefined)
+    return !(isCodeBlock(next) && next.fenceChar === undefined && next.lang === undefined && next.meta === undefined)
   }),
   Match.when({ prev: { type: "paragraph" } }, ({ next }) => interruptsParagraph(next)),
   Match.when(
     { prev: { type: "blockquote" } },
-    ({ next }) => next.type !== "blockquote" && next.type !== "paragraph" && interruptsParagraph(next)
+    ({ next }) =>
+      !MarkdownNodeKind.is.blockquote(next.type) &&
+      !MarkdownNodeKind.is.paragraph(next.type) &&
+      interruptsParagraph(next)
   ),
   Match.orElse(() => false)
 )
@@ -1834,11 +2036,35 @@ const canJoinWithoutBlank: {
  * Serialize a sequence of flow blocks, handling sibling adjacency. With
  * `tight`, safe pairs join with a bare newline (tight-list items).
  */
-interface BlockRun {
-  readonly parts: string[]
-  previous: Block | undefined
-  previousListMarker: string | undefined
+class BlockRun {
+  private readonly _parts = MutableRef.make(A.empty<string>())
+  private readonly _previous = MutableRef.make<Block | undefined>(undefined)
+  private readonly _previousListMarker = MutableRef.make<string | undefined>(undefined)
   readonly state: StringifyState
+
+  constructor(state: StringifyState) {
+    this.state = state
+  }
+
+  get parts(): Array<string> {
+    return MutableRef.get(this._parts)
+  }
+
+  get previous(): Block | undefined {
+    return MutableRef.get(this._previous)
+  }
+
+  set previous(value: Block | undefined) {
+    MutableRef.set(this._previous, value)
+  }
+
+  get previousListMarker(): string | undefined {
+    return MutableRef.get(this._previousListMarker)
+  }
+
+  set previousListMarker(value: string | undefined) {
+    MutableRef.set(this._previousListMarker, value)
+  }
 }
 
 const serializeBlock = Match.type<Block>().pipe(
@@ -1857,7 +2083,7 @@ const serializeBlock = Match.type<Block>().pipe(
   Match.discriminator("type")("code", (child) => (run: BlockRun) => {
     // An indented block right after a list would be absorbed into
     // its last item on re-parse; force a fence there.
-    run.parts.push(serializeCode(child, run.previous?.type === "list"))
+    run.parts.push(serializeCode(child, run.previous !== undefined && MarkdownNodeKind.is.list(run.previous.type)))
     run.previousListMarker = undefined
   }),
   Match.discriminator("type")("html", (child) => (run: BlockRun) => {
@@ -1921,10 +2147,9 @@ const serializeBlocks: {
 } = dual(
   (args) => A.isArray(args[0]),
   (children: ReadonlyArray<Block>, state: StringifyState, tight?: boolean): string => {
-    const parts: string[] = []
     const nodes: Block[] = []
     let previous: Block | undefined
-    const run: BlockRun = { parts, state, previous: undefined, previousListMarker: undefined }
+    const run = new BlockRun(state)
     for (const child of children) {
       guard(state, child)
       serializeBlock(child)(run)
@@ -1932,10 +2157,10 @@ const serializeBlocks: {
       nodes.push(child)
       unguard(state)
     }
-    if (tight !== true) return A.join(parts, "\n\n")
+    if (tight !== true) return A.join(run.parts, "\n\n")
     let out = ""
     previous = undefined
-    for (const [node, part] of A.zip(nodes, parts)) {
+    for (const [node, part] of A.zip(nodes, run.parts)) {
       if (previous !== undefined) {
         out += canJoinWithoutBlank(previous, node) ? "\n" : "\n\n"
       }
@@ -1962,13 +2187,13 @@ const serializeBlocks: {
  * import { Root } from "@beep/markdown/MarkdownNode";
  *
  * const root = Root.make({ children: [] });
- * void (JSON.stringify(stringifyTree(root)))
+ * void (stringifyTree(root))
  * ```
  *
  * @category formatting
  */
 export const stringifyTree = (root: Root): string => {
-  const state: StringifyState = { depth: 0, jsxDepth: 0, mdx: treeContainsMdx(root) }
+  const state = new StringifyState(treeContainsMdx(root))
   const body = serializeBlocks(root.children, state)
   return Str.isEmpty(body) ? "" : `${body}\n`
 }

@@ -1,5 +1,8 @@
 /**
  * Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014, John MacFarlane; Copyright (c) 2015, GitHub, Inc.
  * License: BSD-2-Clause
  *
@@ -50,7 +53,7 @@ import * as Str from "effect/String"
 
 import { $I } from "../identity.ts"
 import type { InlineNode } from "../inlineNode.ts"
-import { appendChild, childrenOf, insertAfter, makeInlineNode, unlink } from "../inlineNode.ts"
+import { InlineNodeType, appendChild, childrenOf, insertAfter, makeInlineNode, unlink } from "../inlineNode.ts"
 import type { InlineScanner } from "../inlineTypes.ts"
 import { InlineConstruct } from "../inlineTypes.ts"
 import { unitAt } from "../patterns.ts"
@@ -173,21 +176,42 @@ const autolinkDelim: {
  * the underscores in the last two dot-separated segments.
  */
 class DomainTally {
-  dots = 0
-  underscoresLast = 0
-  underscoresPenultimate = 0
+  private readonly _dots = MutableRef.make(0)
+  private readonly _underscoresLast = MutableRef.make(0)
+  private readonly _underscoresPenultimate = MutableRef.make(0)
+
+  get dots(): number {
+    return MutableRef.get(this._dots)
+  }
+  set dots(value: number) {
+    MutableRef.set(this._dots, value)
+  }
+
+  get underscoresLast(): number {
+    return MutableRef.get(this._underscoresLast)
+  }
+  set underscoresLast(value: number) {
+    MutableRef.set(this._underscoresLast, value)
+  }
+
+  get underscoresPenultimate(): number {
+    return MutableRef.get(this._underscoresPenultimate)
+  }
+  set underscoresPenultimate(value: number) {
+    MutableRef.set(this._underscoresPenultimate, value)
+  }
 
   /**
    * Walk the domain of `size` units from `base`, stepping over a backslash
    * escape, and return the index (relative to `base`) where it stops.
    */
-  scan(subject: string, base: number, size: number): number {
+  scan(args: { readonly subject: string; readonly base: number; readonly size: number }): number {
     let index = 1
-    for (; index < size - 1; index += 1) {
-      if (unitAt(subject, base + index) === "\\" && index < size - 2) {
+    for (; index < args.size - 1; index += 1) {
+      if (unitAt(args.subject, args.base + index) === "\\" && index < args.size - 2) {
         index += 1
       }
-      if (!this.admit(subject, base + index)) {
+      if (!this.admit({ subject: args.subject, index: args.base + index })) {
         break
       }
     }
@@ -195,8 +219,8 @@ class DomainTally {
   }
 
   /** Count the character at `index`; `false` when it ends the domain. */
-  private admit(subject: string, index: number): boolean {
-    const char = unitAt(subject, index)
+  private admit(args: { readonly subject: string; readonly index: number }): boolean {
+    const char = unitAt(args.subject, args.index)
     if (char === "_") {
       this.underscoresLast += 1
       return true
@@ -207,7 +231,7 @@ class DomainTally {
       this.dots += 1
       return true
     }
-    return char === "-" || isValidHostChar(subject, index)
+    return char === "-" || isValidHostChar(args.subject, args.index)
   }
 }
 
@@ -228,7 +252,7 @@ const checkDomain: {
   (base: number, size: number, allowShort: boolean): (subject: string) => number
 } = dual(4, (subject: string, base: number, size: number, allowShort: boolean): number => {
   const tally = new DomainTally()
-  const index = tally.scan(subject, base, size)
+  const index = tally.scan({ subject, base, size })
 
   if (tally.underscoresPenultimate + tally.underscoresLast > 0 && tally.dots <= 10) {
     return 0
@@ -288,7 +312,7 @@ const appendLiteralLink: {
  * ```ts
  * import { wwwAutolinkConstruct } from "./autolinkLiteral.ts"
  *
- * void (wwwAutolinkConstruct.triggers.join(""))
+ * void (wwwAutolinkConstruct.triggers)
  * ```
  *
  * @category converting
@@ -362,7 +386,7 @@ const urlLinkEnd: {
  * ```ts
  * import { urlAutolinkConstruct } from "./autolinkLiteral.ts"
  *
- * void (urlAutolinkConstruct.triggers.join(""))
+ * void (urlAutolinkConstruct.triggers)
  * ```
  *
  * @category converting
@@ -461,11 +485,14 @@ class EmailCandidate {
    * How far the local part runs back from the `@` at `at`, looking no further
    * than `maxRewind` — accepting a `mailto:` or `xmpp:` prefix on the way.
    */
-  rewindFrom(data: string, at: number, maxRewind: number): number {
+  rewindFrom(args: { readonly data: string; readonly at: number; readonly maxRewind: number }): number {
     let rewind = 0
-    for (; rewind < maxRewind; rewind += 1) {
-      const char = unitAt(data, at - rewind - 1)
-      if (!reLocalPartChar.test(char) && (char !== ":" || !this.acceptProtocol(data, at, rewind, maxRewind))) {
+    for (; rewind < args.maxRewind; rewind += 1) {
+      const char = unitAt(args.data, args.at - rewind - 1)
+      if (
+        !reLocalPartChar.test(char) &&
+        (char !== ":" || !this.acceptProtocol({ data: args.data, at: args.at, rewind, maxRewind: args.maxRewind }))
+      ) {
         break
       }
     }
@@ -476,22 +503,30 @@ class EmailCandidate {
    * How far the domain runs on from the `@` at `at`; it stops AT a second
    * `@`, which the caller re-anchors on.
    */
-  domainFrom(data: string, at: number): number {
-    const bound = data.length - at
+  domainFrom(args: { readonly data: string; readonly at: number }): number {
+    const bound = args.data.length - args.at
     let linkEnd = 1
-    while (linkEnd < bound && this.admitDomainChar(data, at + linkEnd, linkEnd === bound - 1)) {
+    while (
+      linkEnd < bound &&
+      this.admitDomainChar({ data: args.data, index: args.at + linkEnd, last: linkEnd === bound - 1 })
+    ) {
       linkEnd += 1
     }
     return linkEnd
   }
 
   /** Accept the protocol whose `:` sits `rewind` before the `@`, if any. */
-  private acceptProtocol(data: string, at: number, rewind: number, maxRewind: number): boolean {
-    if (validateProtocol("mailto:", data, at, rewind, maxRewind)) {
+  private acceptProtocol(args: {
+    readonly data: string
+    readonly at: number
+    readonly rewind: number
+    readonly maxRewind: number
+  }): boolean {
+    if (validateProtocol("mailto:", args.data, args.at, args.rewind, args.maxRewind)) {
       this.autoMailto = false
       return true
     }
-    if (validateProtocol("xmpp:", data, at, rewind, maxRewind)) {
+    if (validateProtocol("xmpp:", args.data, args.at, args.rewind, args.maxRewind)) {
       this.autoMailto = false
       this.isXmpp = true
       return true
@@ -504,12 +539,12 @@ class EmailCandidate {
    * alphanumeric follows it; `last` marks the run's final character, which
    * has nothing after it.
    */
-  private admitDomainChar(data: string, index: number, last: boolean): boolean {
-    const char = unitAt(data, index)
+  private admitDomainChar(args: { readonly data: string; readonly index: number; readonly last: boolean }): boolean {
+    const char = unitAt(args.data, args.index)
     if (reAlnum.test(char)) {
       return true
     }
-    if (char === "." && !last && reAlnum.test(unitAt(data, index + 1))) {
+    if (char === "." && !args.last && reAlnum.test(unitAt(args.data, args.index + 1))) {
       this.dots += 1
       return true
     }
@@ -547,13 +582,17 @@ const scanCandidate: {
   let floor = from
   let anchor = at
   while (true) {
-    const rewind = candidate.rewindFrom(data, anchor, anchor - floor)
+    const rewind = candidate.rewindFrom({ data, at: anchor, maxRewind: anchor - floor })
     if (rewind === 0) {
       return anchor + 1
     }
-    const linkEnd = candidate.domainFrom(data, anchor)
+    const linkEnd = candidate.domainFrom({ data, at: anchor })
     if (unitAt(data, anchor + linkEnd) !== "@") {
-      return finishCandidate(data, anchor, rewind, linkEnd, candidate, matches)
+      const finished = finishCandidate({ data, anchor, rewind, linkEnd, candidate })
+      if (finished.match !== undefined) {
+        matches.push(finished.match)
+      }
+      return finished.nextCursor
     }
     floor = anchor + 1
     anchor += linkEnd
@@ -562,26 +601,27 @@ const scanCandidate: {
 
 /**
  * Accept or reject a candidate whose domain ended at `anchor + linkEnd`, and
- * return where the next search starts.
+ * return the accepted match (if any) plus where the next search starts.
  */
-const finishCandidate = (
-  data: string,
-  anchor: number,
-  rewind: number,
-  linkEnd: number,
-  candidate: EmailCandidate,
-  matches: Array<EmailMatch>
-): number => {
-  const last = unitAt(data, anchor + linkEnd - 1)
-  if (linkEnd < 2 || candidate.dots === 0 || (!reAlpha.test(last) && last !== ".")) {
-    return anchor + linkEnd
+const finishCandidate = (args: {
+  readonly data: string
+  readonly anchor: number
+  readonly rewind: number
+  readonly linkEnd: number
+  readonly candidate: EmailCandidate
+}): { readonly nextCursor: number; readonly match: EmailMatch | undefined } => {
+  const last = unitAt(args.data, args.anchor + args.linkEnd - 1)
+  if (args.linkEnd < 2 || args.candidate.dots === 0 || (!reAlpha.test(last) && last !== ".")) {
+    return { nextCursor: args.anchor + args.linkEnd, match: undefined }
   }
 
-  const from = anchor - rewind
-  const to = anchor + autolinkDelim(data, anchor, linkEnd)
-  const text = Str.slice(from, to)(data)
-  matches.push(EmailMatch.make({ from, to, url: candidate.autoMailto ? `mailto:${text}` : text }))
-  return to
+  const from = args.anchor - args.rewind
+  const to = args.anchor + autolinkDelim(args.data, args.anchor, args.linkEnd)
+  const text = Str.slice(from, to)(args.data)
+  return {
+    nextCursor: to,
+    match: EmailMatch.make({ from, to, url: args.candidate.autoMailto ? `mailto:${text}` : text })
+  }
 }
 
 /**
@@ -637,7 +677,7 @@ const linkifyRun = (pieces: ReadonlyArray<RunPiece>): void => {
   )
   const escapes = escapedRunOffsets(pieces)
   const matches = A.filter(scanEmails(merged), (match) => escapes[match.from] === escapes[match.to])
-  if (matches.length === 0) {
+  if (A.isReadonlyArrayEmpty(matches)) {
     return
   }
 
@@ -731,7 +771,7 @@ const linkifyRun = (pieces: ReadonlyArray<RunPiece>): void => {
  */
 export const linkifyEmails = (root: InlineNode): void => {
   const pending: InlineNode[] = [root]
-  while (pending.length > 0) {
+  while (A.isReadonlyArrayNonEmpty(pending)) {
     const container = A.getUnsafe(pending, pending.length - 1)
     pending.pop()
     linkifyContainer(container, pending)
@@ -750,7 +790,7 @@ const linkifyContainer: {
   let valueLength = 0
 
   for (const child of childrenOf(container)) {
-    if (child.type === "text") {
+    if (InlineNodeType.is.text(child.type)) {
       pieces.push({ node: child, valueStart: valueLength })
       valueLength += child.value.length
       continue
@@ -761,7 +801,7 @@ const linkifyContainer: {
     valueLength = 0
     // A formed link is closed to autolinking — upstream's `in_link`
     // flag, which is why `[foo@bar.baz](/x)` stays one link.
-    if (child.type !== "link" && child.type !== "linkReference") {
+    if (!InlineNodeType.is.link(child.type) && !InlineNodeType.is.linkReference(child.type)) {
       pending.push(child)
     }
   }

@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -16,8 +19,7 @@
  */
 
 import * as A from "effect/Array"
-import { identity } from "effect/Function"
-import * as P from "effect/Predicate"
+import { dual, identity } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -76,9 +78,6 @@ export class SourceLine extends S.Opaque<SourceLine, { readonly brand: unique sy
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace SourceLine {
   /**
    * The plain line record the preprocessor emits: a constructed {@link SourceLine} or an object literal with the same fields.
@@ -102,7 +101,13 @@ const splitOnNewline = Str.split("\n")
  * Split a text holding no `\r`: one native split on `\n`, offsets accumulated
  * from the line lengths. The common case, and as fast as a character scan.
  */
-const splitNewlineOnly = (text: string, normalize: (line: string) => string): Array<SourceLine.Encoded> => {
+const splitNewlineOnly = ({
+  normalize,
+  text
+}: {
+  readonly normalize: (line: string) => string
+  readonly text: string
+}): Array<SourceLine.Encoded> => {
   const parts = splitOnNewline(text)
   const lines: Array<SourceLine.Encoded> = []
   const last = parts.length - 1
@@ -116,7 +121,7 @@ const splitNewlineOnly = (text: string, normalize: (line: string) => string): Ar
   // the empty string upstream drops (`input.charCodeAt(len - 1) === 10`) —
   // unless it is the whole of an empty text, which is one empty line.
   const tail = A.getUnsafe(parts, last)
-  if (tail.length > 0 || last === 0) {
+  if (Str.isNonEmpty(tail) || last === 0) {
     lines.push({ text: normalize(tail), start })
   }
   return lines
@@ -127,7 +132,13 @@ const splitNewlineOnly = (text: string, normalize: (line: string) => string): Ar
  * `\r` at the very end keeps a final blank line, which is upstream's rule too
  * (it drops the remainder only after a `\n`).
  */
-const splitAnyTerminator = (text: string, normalize: (line: string) => string): Array<SourceLine.Encoded> => {
+const splitAnyTerminator = ({
+  normalize,
+  text
+}: {
+  readonly normalize: (line: string) => string
+  readonly text: string
+}): Array<SourceLine.Encoded> => {
   const lines: Array<SourceLine.Encoded> = []
   let start = 0
   // The shared global regex is reset on entry, and `exec` always runs it to
@@ -161,7 +172,7 @@ const splitAnyTerminator = (text: string, normalize: (line: string) => string): 
  * ```ts
  * import { preprocessLines } from "./preprocess.ts";
  *
- * void (JSON.stringify(preprocessLines("a\u0000\r\nb\n")))
+ * void (preprocessLines("a\u0000\r\nb\n"))
  * void (preprocessLines("foo\r").length)
  * ```
  *
@@ -172,7 +183,7 @@ export const preprocessLines = (text: string): ReadonlyArray<SourceLine.Encoded>
   // engine input built once per parse, and its consumers only read the two
   // fields. A text with no U+0000 anywhere skips the per-line check.
   const normalize = hasNul(text) ? replaceNul : identity
-  return hasCarriageReturn(text) ? splitAnyTerminator(text, normalize) : splitNewlineOnly(text, normalize)
+  return hasCarriageReturn(text) ? splitAnyTerminator({ normalize, text }) : splitNewlineOnly({ normalize, text })
 }
 
 const hasNul = Str.includes("\u0000")
@@ -256,39 +267,54 @@ export const columnsToNextTabStop = (column: number): number => TAB_STOP - (colu
  * same thing without copying the remainder out of the line first. The
  * pattern's `lastIndex` is set on every call, so one module-level pattern
  * serves every caller.
- Both call forms are kept, but the form is chosen by the first argument's
- * type rather than by `dual`, because it runs per line per block start (see
- * `unitAt` in `patterns.ts`).
  *
  * **Gotchas**
  *
  * The pattern must carry the `y` flag and no leading `^`: a caret anchors to
  * the start of the whole subject, not to `index`.
  *
- * **Example** (Test a marker at the scan position)
- *
- * ```ts
- * import { matchesAt } from "./preprocess.ts";
- *
- * const marker = /[*+-]/y;
- * void [matchesAt(marker, "  - item", 2), matchesAt(marker, "  - item", 0)]
- * ```
- *
  * @category predicates
  */
-export function matchesAt(pattern: RegExp, subject: string, index: number): boolean
-export function matchesAt(subject: string, index: number): (pattern: RegExp) => boolean
-export function matchesAt(
-  patternOrSubject: RegExp | string,
-  subjectOrIndex: string | number,
-  index?: number
-): boolean | ((pattern: RegExp) => boolean) {
-  return P.isString(patternOrSubject)
-    ? (pattern: RegExp): boolean => testAt(pattern, patternOrSubject, Number(subjectOrIndex))
-    : testAt(patternOrSubject, String(subjectOrIndex), Number(index))
-}
+export const matchesAt: {
+  /**
+   * Data-first: test `pattern` against `subject` at `index`.
+   *
+   * **Example** (Test a marker at the scan position)
+   *
+   * ```ts
+   * import { matchesAt } from "./preprocess.ts"
+   *
+   * const marker = /[*+-]/y
+   * void [matchesAt(marker, "  - item", 2), matchesAt(marker, "  - item", 0)]
+   * ```
+   */
+  (pattern: RegExp, subject: string, index: number): boolean
+  /**
+   * Data-last: supply `subject` and `index` first for use in a pipe.
+   *
+   * **Example** (Pipe a sticky pattern into a positioned match test)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { matchesAt } from "./preprocess.ts"
+   *
+   * const marker = /[*+-]/y
+   * void pipe(marker, matchesAt("  - item", 2))
+   * ```
+   */
+  (subject: string, index: number): (pattern: RegExp) => boolean
+} = dual(3, (pattern: RegExp, subject: string, index: number): boolean => testAt({ index, pattern, subject }))
 
-const testAt = (pattern: RegExp, subject: string, index: number): boolean => {
+const testAt = ({
+  index,
+  pattern,
+  subject
+}: {
+  readonly index: number
+  readonly pattern: RegExp
+  readonly subject: string
+}): boolean => {
   pattern.lastIndex = index
   return pattern.test(subject)
 }

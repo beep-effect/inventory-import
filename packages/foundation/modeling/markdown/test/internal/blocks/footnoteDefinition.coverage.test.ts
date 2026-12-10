@@ -1,5 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 
 import { Position } from "@beep/markdown/MarkdownNode"
 
@@ -12,8 +14,12 @@ import type {
   PreparedInline
 } from "../../../src/internal/blockTypes.ts"
 import { makeBlockNode } from "../../../src/internal/blockTypes.ts"
+import {
+  footnoteDefinitionConstruct,
+  footnoteDefinitionStart
+} from "../../../src/internal/blocks/footnoteDefinition.ts"
 
-const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
+const scanner = (overrides?: Partial<BlockScanner>): BlockScanner => {
   let offset = 0
   return {
     currentLine: "",
@@ -37,7 +43,7 @@ const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
       }
     ),
     advanceNextNonspace: () => {
-      offset = overrides.nextNonspace ?? 0
+      offset = P.isNumber(overrides?.nextNonspace) ? overrides.nextNonspace : 0
     },
     findNextNonspace: () => {},
     closeUnmatchedBlocks: () => {},
@@ -70,14 +76,6 @@ const context: MaterializeContext = {
   }),
   registerInline: dual(2, (_parent: InlineHost, _prepared: PreparedInline): void => {})
 }
-
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
-
-import {
-  footnoteDefinitionConstruct,
-  footnoteDefinitionStart
-} from "../../../src/internal/blocks/footnoteDefinition.ts"
 
 describe("footnote definition construct coverage", () => {
   it.effect("missing metadata drops a block and Unicode whitespace labels do not open one", () =>

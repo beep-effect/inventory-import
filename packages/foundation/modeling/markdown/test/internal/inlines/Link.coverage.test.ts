@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 
+import type { MarkdownParseError } from "@beep/markdown/Markdown"
 import { Markdown } from "@beep/markdown/Markdown"
 
 import { parsePhrasingText } from "../../../src/internal/phrasing.ts"
@@ -30,7 +31,7 @@ describe("link and image formation", () => {
   )
   it.effect(
     "retains reference labels and flattens a nested reference image into its parent's alt",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, MarkdownParseError> {
       const root = yield* Markdown.parse("![![inner][ref]][ref]\n\n[ref]: /u\n")
       const paragraph = root.children[0]
       if (paragraph?.type !== "paragraph") assert.fail("expected paragraph")

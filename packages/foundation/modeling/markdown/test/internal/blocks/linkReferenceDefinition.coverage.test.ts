@@ -1,10 +1,20 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 
 import { Position } from "@beep/markdown/MarkdownNode"
 
-import type { BlockNode, BlockScanner, MaterializeContext } from "../../../src/internal/blockTypes.ts"
+import type {
+  BlockNode,
+  BlockScanner,
+  BlockType,
+  InlineHost,
+  MaterializeContext,
+  PreparedInline
+} from "../../../src/internal/blockTypes.ts"
 import { DefinitionData, makeBlockNode } from "../../../src/internal/blockTypes.ts"
+import { definitionConstruct, extractDefinitions } from "../../../src/internal/blocks/linkReferenceDefinition.ts"
 
 const context: MaterializeContext = {
   position: dual(2, (start: number, end: number): Position =>
@@ -22,12 +32,17 @@ const context: MaterializeContext = {
   }),
   registerInline: dual(2, (_parent: InlineHost, _prepared: PreparedInline): void => {})
 }
-const scannerFor = (currentLine: string, tip: BlockNode, indent = 0): BlockScanner => {
+const scannerFor = (args: {
+  readonly currentLine: string
+  readonly tip: BlockNode
+  readonly indent?: number
+}): BlockScanner => {
+  const indent = P.isNumber(args.indent) ? args.indent : 0
   let offset = 0
   let column = 0
-  let currentTip = tip
+  let currentTip = args.tip
   return {
-    currentLine,
+    currentLine: args.currentLine,
     lineStart: 0,
     lineNumber: 2,
     get offset() {
@@ -40,7 +55,7 @@ const scannerFor = (currentLine: string, tip: BlockNode, indent = 0): BlockScann
     nextNonspaceColumn: indent,
     indent,
     indented: indent >= 4,
-    blank: Str.trim(currentLine).length === 0,
+    blank: !/\S/.test(args.currentLine),
     get tip() {
       return currentTip
     },
@@ -86,17 +101,10 @@ const scannerFor = (currentLine: string, tip: BlockNode, indent = 0): BlockScann
     }),
     finalizeBlock: dual(2, (block: BlockNode, _lineNumber: number): void => {
       block.open = false
-      currentTip = block.parent ?? tip
+      currentTip = P.isNotUndefined(block.parent) ? block.parent : args.tip
     })
   }
 }
-
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
-import * as Str from "effect/String"
-
-import type { BlockType, InlineHost, PreparedInline } from "../../../src/internal/blockTypes.ts"
-import { definitionConstruct, extractDefinitions } from "../../../src/internal/blocks/linkReferenceDefinition.ts"
 
 describe("definition construct coverage", () => {
   it.effect("leaves an orphan paragraph unchanged and appends before a detached child", () =>
@@ -117,7 +125,7 @@ describe("definition construct coverage", () => {
     Effect.sync(() => {
       const block = makeBlockNode("definition", 4, 1)
       assert.strictEqual(definitionConstruct.canContain("paragraph"), false)
-      assert.strictEqual(definitionConstruct.continue(scannerFor("", block), block), 1)
+      assert.strictEqual(definitionConstruct.continue(scannerFor({ currentLine: "", tip: block }), block), 1)
       assert.strictEqual(definitionConstruct.materialize(block, [], context), undefined)
       block.data.definition = DefinitionData.make({ key: "id", identifier: "id", label: "Id", url: "/target" })
       const node = definitionConstruct.materialize(block, [], context)

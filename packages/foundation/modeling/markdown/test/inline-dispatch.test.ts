@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertNone, assertSuccess } from "@effect/vitest/utils"
+import { assertNone, assertSome, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -24,10 +24,10 @@ describe("inline dispatch: trigger precedence and materialization over a per-cha
   it("keeps autolinks before raw HTML in each trigger bucket", () => {
     for (const dialect of ["commonmark", "gfm"] as const) {
       const registry = inlineDialect(dialect)
-      assert.deepStrictEqual(
-        A.map(
-          O.getOrElse(R.get(registry.byTrigger, "<"), () => []),
-          (construct) => construct.name
+      assertSome(
+        O.map(
+          R.get(registry.byTrigger, "<"),
+          A.map((construct) => construct.name)
         ),
         ["autolink", "rawHtml"]
       )
@@ -42,12 +42,11 @@ describe("inline dispatch: trigger precedence and materialization over a per-cha
         Result.map(result, () => undefined),
         undefined
       )
-      if (Result.isSuccess(result)) {
-        assert.strictEqual(result.success.length, 1)
-        assert.strictEqual(result.success[0]?.type, type)
-        assert.strictEqual(result.success[0]?.position.start.offset, 0)
-        assert.strictEqual(result.success[0]?.position.end.offset, source.length)
-      }
+      const nodes = Result.getOrThrow(result)
+      assert.strictEqual(nodes.length, 1)
+      assert.strictEqual(nodes[0]?.type, type)
+      assert.strictEqual(nodes[0]?.position.start.offset, 0)
+      assert.strictEqual(nodes[0]?.position.end.offset, source.length)
     })
   }
 
@@ -61,14 +60,13 @@ describe("inline dispatch: trigger precedence and materialization over a per-cha
         Result.map(result, () => undefined),
         undefined
       )
-      if (Result.isSuccess(result)) {
-        assert.deepStrictEqual(
-          A.map(result.success, (node) => node.type),
-          ["text", "break", "text"]
-        )
-        const lineBreak = result.success[1]
-        assert.strictEqual(lineBreak?.type === "break" ? lineBreak.breakStyle : undefined, style)
-      }
+      const nodes = Result.getOrThrow(result)
+      assert.deepStrictEqual(
+        A.map(nodes, (node) => node.type),
+        ["text", "break", "text"]
+      )
+      const lineBreak = nodes[1]
+      assert.strictEqual(lineBreak?.type === "break" ? lineBreak.breakStyle : undefined, style)
     }
   })
 
@@ -79,10 +77,9 @@ describe("inline dispatch: trigger precedence and materialization over a per-cha
       Result.map(result, () => undefined),
       undefined
     )
-    if (Result.isSuccess(result)) {
-      assert.strictEqual(result.success.length, 1)
-      const [text] = result.success
-      assert.strictEqual(text?.type === "text" ? text.value : undefined, source)
-    }
+    const nodes = Result.getOrThrow(result)
+    assert.strictEqual(nodes.length, 1)
+    const [text] = nodes
+    assert.strictEqual(text?.type === "text" ? text.value : undefined, source)
   })
 })

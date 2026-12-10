@@ -1,5 +1,8 @@
 /**
  * Ported from cmark-gfm 0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014 GitHub Inc.
  * License: BSD-style (see the cmark-gfm COPYING file)
  *
@@ -46,10 +49,10 @@ import type { BlockContinueResult, BlockNode, BlockScanner, BlockStartResult } f
 import {
   BlockConstruct,
   BlockStart,
+  FootnoteData,
   containerMaterializer,
   containsFlow,
-  flowChildren,
-  FootnoteData
+  flowChildren
 } from "../blockTypes.ts"
 import { trustedNode } from "../nodes.ts"
 import { normalizeLabelText } from "../references.ts"
@@ -102,7 +105,7 @@ export const footnoteDefinitionConstruct = new BlockConstruct("footnoteDefinitio
     }
     // Upstream tests `input->data[0] == '\n'` — the RAW line, before any
     // indent is skipped, so a line of spaces is not blank enough.
-    return scanner.currentLine.length === 0 ? 0 : 1
+    return Str.isEmpty(scanner.currentLine) ? 0 : 1
   }),
   materialize: containerMaterializer((block, children, context) => {
     const footnote = block.data.footnote

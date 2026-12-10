@@ -1,4 +1,5 @@
 import { assert, expectTypeOf, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Result from "effect/Result"
 
 import { Markdown } from "@beep/markdown/Markdown"
@@ -11,7 +12,8 @@ it("uses the named table-alignment domain from delimiter parsing through the tab
   const root = Result.getOrThrow(Markdown.parseResult("| a | b | c | d |\n| :- | -: | :-: | - |\n"))
   const table = root.children[0]
   if (table?.type !== "table") assert.fail("expected a table")
-  const align: ReadonlyArray<TableAlign | null> = table.align ?? []
+  assertDefined(table.align)
+  const align: ReadonlyArray<TableAlign | null> = table.align
   assert.deepStrictEqual(align, ["left", "right", "center", null])
   assert.isTrue(TableAlign.is.left(align[0]))
   assert.isTrue(TableAlign.is.right(align[1]))

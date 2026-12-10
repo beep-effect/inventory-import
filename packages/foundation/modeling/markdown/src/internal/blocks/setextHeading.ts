@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -13,9 +16,10 @@
  */
 
 import { dual } from "effect/Function"
+import * as Str from "effect/String"
 
 import type { BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
-import { BlockStart } from "../blockTypes.ts"
+import { BlockStart, BlockType } from "../blockTypes.ts"
 import { unitAt } from "../patterns.ts"
 import { extractDefinitions } from "./linkReferenceDefinition.ts"
 
@@ -44,7 +48,7 @@ const reSetextHeadingLine = /(?:=+|-+)[ \t]*$/y
 export const setextHeadingStart = new BlockStart(
   "setextHeading",
   dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
-    if (scanner.indented || container.type !== "paragraph") {
+    if (scanner.indented || !BlockType.is.paragraph(container.type)) {
       return 0
     }
 
@@ -59,7 +63,7 @@ export const setextHeadingStart = new BlockStart(
     // Definitions come off the front first: `[a]: /b` under a `---` is a
     // definition plus a thematic break, not a heading.
     extractDefinitions(container)
-    if (container.stringContent.length === 0) {
+    if (Str.isEmpty(container.stringContent)) {
       return 0
     }
 

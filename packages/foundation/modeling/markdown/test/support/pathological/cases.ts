@@ -1,20 +1,29 @@
-// Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
-// License: BSD-2-Clause (https://github.com/github/cmark-gfm/blob/master/COPYING)
-// Port notes: every case in upstream's `pathological` dict is carried over
-// AS DATA except the already-disabled "many references" entry (commented out
-// upstream itself, never active). The "tables" case — upstream's one
-// GFM-extension case — runs under the `gfm` dialect. Construction (repeat counts,
-// nesting shapes) and expected-output regexes are preserved faithfully,
-// translated from Python `re` syntax to JS `RegExp` syntax 1:1 — no pattern
-// was loosened or tightened. "reference collisions" replicates upstream's
-// `hash_collisions()` helper exactly: a bad hash function operating over
-// BigInt with Python's infinite-precision two's-complement masking semantics
-// (verified against a live `python3` run of the same algorithm — identical
-// bad_key and document for COUNT=50000, REFMAP_SIZE=16). Upstream's 5-second
-// per-case TIMEOUT is widened to 8000ms per case.
+/**
+ * Pathological input cases ported from cmark-gfm.
+ *
+ * **Details**
+ *
+ * Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ * License: BSD-2-Clause (https://github.com/github/cmark-gfm/blob/master/COPYING)
+ * Port notes: every case in upstream's `pathological` dict is carried over
+ * AS DATA except the already-disabled "many references" entry (commented out
+ * upstream itself, never active). The "tables" case — upstream's one
+ * GFM-extension case — runs under the `gfm` dialect. Construction (repeat counts,
+ * nesting shapes) and expected-output regexes are preserved faithfully,
+ * translated from Python `re` syntax to JS `RegExp` syntax 1:1 — no pattern
+ * was loosened or tightened. "reference collisions" replicates upstream's
+ * `hash_collisions()` helper exactly: a bad hash function operating over
+ * BigInt with Python's infinite-precision two's-complement masking semantics
+ * (verified against a live `python3` run of the same algorithm — identical
+ * bad_key and document for COUNT=50000, REFMAP_SIZE=16). Upstream's 5-second
+ * per-case TIMEOUT is widened to 8000ms per case.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -63,7 +72,7 @@ const hashCollisions = (): { readonly document: string; readonly badKey: string 
   }
 
   const [badKey, ...rest] = collisions
-  if (badKey === undefined) {
+  if (P.isUndefined(badKey)) {
     return Result.getOrThrowWith(
       Result.fail(new Error("hashCollisions: no collisions found (unreachable for COUNT=50000)")),
       identity

@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { identity } from "effect/Function"
 import * as Num from "effect/Number"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -21,12 +22,11 @@ const nestingBomb = `${Str.repeat(MAX_NESTING_DEPTH + 44)(">")} foo\n`
 const delimitersPerNestingLevel = 2
 const emphasisBomb = `${Str.repeat(delimitersPerNestingLevel * MAX_NESTING_DEPTH + 20)("*")}a${Str.repeat(delimitersPerNestingLevel * MAX_NESTING_DEPTH + 20)("*")}`
 
-const walk = (node: MarkdownNode, visit: (n: MarkdownNode) => void): void => {
-  visit(node)
-  const children = "children" in node ? node.children : undefined
-  if (children !== undefined) {
-    for (const child of children) {
-      walk(child, visit)
+const walk = (args: { readonly node: MarkdownNode; readonly visit: (n: MarkdownNode) => void }): void => {
+  args.visit(args.node)
+  if ("children" in args.node && P.isNotUndefined(args.node.children)) {
+    for (const child of args.node.children) {
+      walk({ node: child, visit: args.visit })
     }
   }
 }
@@ -43,9 +43,8 @@ const throwingOptions = (): MarkdownParseOptions =>
 describe("Markdown.parseResult", () => {
   it("succeeds with a Root tree", () => {
     const result = Markdown.parseResult("# Title\n\nBody *text*.\n")
-    assertSuccess(result, Result.getOrThrow(result))
-    if (Result.isFailure(result)) return
-    const root = result.success
+    const root = Result.getOrThrow(result)
+    assertSuccess(result, root)
     assert(S.is(Root)(root))
     assert.strictEqual(root.type, "root")
     assert.deepStrictEqual(
@@ -56,37 +55,36 @@ describe("Markdown.parseResult", () => {
 
   it("succeeds on the empty document", () => {
     const result = Markdown.parseResult("")
-    assertSuccess(result, Result.getOrThrow(result))
-    if (Result.isFailure(result)) return
-    assert.deepStrictEqual(result.success.children, [])
+    const root = Result.getOrThrow(result)
+    assertSuccess(result, root)
+    assert.deepStrictEqual(root.children, [])
   })
 
   it("materializes a tripped guard as a typed MarkdownParseError", () => {
     const result = Markdown.parseResult(nestingBomb)
-    assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-    if (Result.isSuccess(result)) return
-    const error = result.failure
+    const error = result.pipe(Result.flip, Result.getOrThrow)
+    assertFailure(result, error)
     assert.instanceOf(error, MarkdownParseError)
     assert.strictEqual(error.diagnostic.code, "NestingDepthExceeded")
   })
 
   it("materializes an inline-pass guard trip the same way as a block-pass one", () => {
     const result = Markdown.parseResult(emphasisBomb)
-    assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-    if (Result.isSuccess(result)) return
+    const error = result.pipe(Result.flip, Result.getOrThrow)
+    assertFailure(result, error)
     assert.instanceOf(
-      result.failure,
+      error,
       MarkdownParseError,
       "same typed outcome from a different throw site: the facade must not have learned only the block pass's carrier shape"
     )
-    assert.strictEqual(result.failure.diagnostic.code, "NestingDepthExceeded")
+    assert.strictEqual(error.diagnostic.code, "NestingDepthExceeded")
   })
 
   it("derives the position of an inline-pass guard trip from its offset", () => {
     const result = Markdown.parseResult(`para\n\n${emphasisBomb}`)
-    assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-    if (Result.isSuccess(result)) return
-    const { line, character, offset } = result.failure.diagnostic
+    const error = result.pipe(Result.flip, Result.getOrThrow)
+    assertFailure(result, error)
+    const { line, character, offset } = error.diagnostic
     assert.strictEqual(line, 2, "third line, zero-based 2")
     assert.isAbove(character, 0)
     assert.strictEqual(
@@ -98,9 +96,9 @@ describe("Markdown.parseResult", () => {
 
   it("populates line and character on the guard diagnostic", () => {
     const result = Markdown.parseResult(`a\n\n${nestingBomb}`)
-    assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-    if (Result.isSuccess(result)) return
-    const { offset, line, character } = result.failure.diagnostic
+    const error = result.pipe(Result.flip, Result.getOrThrow)
+    assertFailure(result, error)
+    const { offset, line, character } = error.diagnostic
     assert.strictEqual(
       line,
       2,
@@ -112,22 +110,20 @@ describe("Markdown.parseResult", () => {
 
   it("names the code, position and message in the error message", () => {
     const result = Markdown.parseResult(nestingBomb)
-    if (Result.isSuccess(result)) {
-      assert.fail("expected the nesting bomb to fail")
-    }
-    assert.include(result.failure.message, "NestingDepthExceeded")
+    const error = result.pipe(Result.flip, Result.getOrThrow)
+    assertFailure(result, error)
+    assert.include(error.message, "NestingDepthExceeded")
   })
 
   it("renders the message position 1-based while the diagnostic fields stay 0-based", () => {
     const result = Markdown.parseResult(`a\n\n${nestingBomb}`)
-    if (Result.isSuccess(result)) {
-      assert.fail("expected the nesting bomb to fail")
-    }
-    const { line, character } = result.failure.diagnostic
+    const error = result.pipe(Result.flip, Result.getOrThrow)
+    assertFailure(result, error)
+    const { line, character } = error.diagnostic
     assert.strictEqual(line, 2)
     assert.isAbove(character, 0)
-    assert.include(result.failure.message, `NestingDepthExceeded at 3:${character + 1} `)
-    assert.notInclude(result.failure.message, `at ${line}:${character} `)
+    assert.include(error.message, `NestingDepthExceeded at 3:${character + 1} `)
+    assert.notInclude(error.message, `at ${line}:${character} `)
   })
 
   it("rethrows a non-carrier as a defect rather than converting it", () => {
@@ -145,19 +141,19 @@ describe("Markdown.parseResult", () => {
 describe("Markdown.parse", () => {
   it.effect(
     "succeeds with the same tree parseResult returns",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, MarkdownParseError> {
       const source = "# Title\n\n- a\n- b\n\n[x]: /u\n"
       const viaEffect = yield* Markdown.parse(source)
       const viaResult = Markdown.parseResult(source)
-      assertSuccess(viaResult, Result.getOrThrow(viaResult))
-      if (Result.isFailure(viaResult)) return
-      assert.deepStrictEqual(viaEffect, viaResult.success)
+      const expected = Result.getOrThrow(viaResult)
+      assertSuccess(viaResult, expected)
+      assert.deepStrictEqual(viaEffect, expected)
     })
   )
 
   it.effect(
     "fails with the same error parseResult fails with",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const viaEffect = yield* Effect.exit(Markdown.parse(nestingBomb))
       const viaResult = Markdown.parseResult(nestingBomb)
       assertFailure(viaResult, viaResult.pipe(Result.flip, Result.getOrThrow))
@@ -167,7 +163,7 @@ describe("Markdown.parse", () => {
 
   it.effect(
     "surfaces a non-carrier throw as a defect, not a typed failure",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* Effect.exit(Markdown.parse("a paragraph\n", throwingOptions()))
       assertExitFailure(
         exit,
@@ -193,10 +189,8 @@ describe("MarkdownParseOptions", () => {
   const gfmOnlyStrikethrough = "~~struck~~\n"
 
   const firstChildTypes = (result: Result.Result<Root, MarkdownParseError>): ReadonlyArray<string> => {
-    if (Result.isFailure(result)) {
-      assert.fail("expected the parse to succeed")
-    }
-    const paragraph = result.success.children[0]
+    const root = Result.getOrThrow(result)
+    const paragraph = root.children[0]
     assert(S.is(Paragraph)(paragraph))
     return A.map(paragraph.children, (child) => child.type)
   }
@@ -206,11 +200,11 @@ describe("MarkdownParseOptions", () => {
     const explicit = Markdown.parseResult(gfmOnlyStrikethrough, MarkdownParseOptions.make({ dialect: "gfm" }))
     const empty = Markdown.parseResult(gfmOnlyStrikethrough, MarkdownParseOptions.make({}))
     assert.deepStrictEqual(firstChildTypes(implicit), ["delete"])
-    if (Result.isFailure(implicit) || Result.isFailure(explicit) || Result.isFailure(empty)) {
-      assert.fail("expected every options form to parse")
-    }
-    assert.deepStrictEqual(explicit.success, implicit.success)
-    assert.deepStrictEqual(empty.success, implicit.success)
+    const implicitRoot = Result.getOrThrow(implicit)
+    const explicitRoot = Result.getOrThrow(explicit)
+    const emptyRoot = Result.getOrThrow(empty)
+    assert.deepStrictEqual(explicitRoot, implicitRoot)
+    assert.deepStrictEqual(emptyRoot, implicitRoot)
   })
 
   it("honors an explicit commonmark dialect by disabling every extension", () => {
@@ -235,7 +229,7 @@ describe("Markdown.MarkdownFromString", () => {
 
   it.effect(
     "decodes markdown source into a Root",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const root = yield* decode("para *em*\n")
       assert(S.is(Root)(root))
       assert.deepStrictEqual(
@@ -247,7 +241,7 @@ describe("Markdown.MarkdownFromString", () => {
 
   it.effect(
     "fails to decode a non-string",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const exit = yield* Effect.exit(decode(42))
       const error = Exit.findError(exit)
       assertSuccess(error, Result.getOrThrow(error))
@@ -256,7 +250,7 @@ describe("Markdown.MarkdownFromString", () => {
 
   it.effect(
     "encodes a tree back to markdown source",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const root = yield* decode("para *em*\n")
       const emitted = yield* encode(root)
       assert.strictEqual(emitted, "para *em*\n")
@@ -265,7 +259,7 @@ describe("Markdown.MarkdownFromString", () => {
 
   it.effect(
     "admits a decoded tree once, through the decode target alone",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const parseResult = vi.spyOn(Markdown, "parseResult")
       const parse = vi.spyOn(Markdown, "parse")
       yield* Effect.gen(function* () {
@@ -295,7 +289,9 @@ describe("Markdown parse invariants", () => {
     S.Int.check(S.isBetween({ minimum: 0xe000, maximum: 0x10ffff }))
   ])
   const HostilePart = S.Union([
+    // literal-case: CommonMark punctuation and control characters
     S.Literals(["\u0000", "\uD800", "\uDFFF", "\uFFFD", "\r\n", "\r", "\n", "\t", " "]),
+    // literal-case: CommonMark punctuation and control characters
     S.Literals(["#", "*", "_", "`", ">", "-", "[", "]", "(", ")", "!", "\\", "~", "<", "&", "|"]),
     S.String.check(S.isMaxLength(8)),
     S.Array(ScalarValue).check(S.isMaxLength(8))
@@ -342,15 +338,22 @@ describe("Markdown parse invariants", () => {
     [hostileText],
     ([text]) => {
       const result = Markdown.parseResult(text)
-      if (Result.isFailure(result)) return true
-      let ok = true
-      walk(result.success, (node) => {
-        const { start, end } = node.position
-        if (!(Num.between({ minimum: 0, maximum: end.offset })(start.offset) && end.offset <= text.length)) {
-          ok = false
+      return Result.match(result, {
+        onFailure: () => true,
+        onSuccess: (root) => {
+          let ok = true
+          walk({
+            node: root,
+            visit: (node) => {
+              const { start, end } = node.position
+              if (!(Num.between({ minimum: 0, maximum: end.offset })(start.offset) && end.offset <= text.length)) {
+                ok = false
+              }
+            }
+          })
+          return ok
         }
       })
-      return ok
     },
     { arbitrary: { runs: 250, size: 40 } }
   )
@@ -376,15 +379,18 @@ describe("Markdown parse invariants", () => {
       "\n"
     )
     const result = Markdown.parseResult(source)
-    assertSuccess(result, Result.getOrThrow(result))
-    if (Result.isFailure(result)) return
+    const root = Result.getOrThrow(result)
+    assertSuccess(result, root)
     let count = 0
-    walk(result.success, (node) => {
-      count++
-      const { start, end } = node.position
-      assert.isAtLeast(start.offset, 0)
-      assert.isAtMost(start.offset, end.offset)
-      assert.isAtMost(end.offset, source.length)
+    walk({
+      node: root,
+      visit: (node) => {
+        count++
+        const { start, end } = node.position
+        assert.isAtLeast(start.offset, 0)
+        assert.isAtMost(start.offset, end.offset)
+        assert.isAtMost(end.offset, source.length)
+      }
     })
     assert.isAbove(count, 15, "guard against a silently-empty walk")
   })

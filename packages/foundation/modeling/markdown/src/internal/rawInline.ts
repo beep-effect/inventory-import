@@ -1,6 +1,8 @@
 /**
  * The leaf-block content seam between the block pass and the inline pass.
  *
+ * **Details**
+ *
  * commonmark.js hands `block._string_content.trim()` straight to its inline
  * parser and lets inline nodes inherit the leaf's sourcepos. This port trims
  * with the source provenance attached (`segments.ts`), so the inline pass can
@@ -17,6 +19,7 @@ import * as Str from "effect/String"
 
 import type { Definition, PhrasingContent, Position } from "../MarkdownNode.ts"
 import type { BlockNode, PreparedInline, RawInlineSegment } from "./blockTypes.ts"
+import { BlockType } from "./blockTypes.ts"
 import { parseInlines } from "./inlineParser.ts"
 import type { InlineDialectName } from "./inlineRegistry.ts"
 import { unitAt } from "./patterns.ts"
@@ -47,25 +50,40 @@ const reCmarkSpace = /[ \t\n\r]/
  * Exported for the phrasing-level parse entry point (`phrasing.ts`), which
  * prepares content the same way a paragraph does.
  *
- * **Example** (Trim content while retaining its source range)
- *
- * ```ts
- * import { trimWithSegments } from "./rawInline.ts";
- *
- * const trimmed = trimWithSegments("  hi  ", [
- *   { textOffset: 0, sourceOffset: 10, length: 6 },
- * ], /\s/);
- * void (JSON.stringify(trimmed))
- * ```
- *
  * @category converting
  */
 export const trimWithSegments: {
+  /**
+   * Data-first: pass the text, segments and whitespace pattern together.
+   *
+   * **Example** (Trim content while retaining its source range)
+   *
+   * ```ts
+   * import { trimWithSegments } from "./rawInline.ts"
+   *
+   * const trimmed = trimWithSegments("  hi  ", [{ textOffset: 0, sourceOffset: 10, length: 6 }], /\s/)
+   * void trimmed
+   * ```
+   */
   (
     text: string,
     segments: ReadonlyArray<RawInlineSegment.Encoded>,
     whitespace: RegExp
   ): { readonly text: string; readonly segments: ReadonlyArray<RawInlineSegment.Encoded> }
+  /**
+   * Data-last: fix the segments and whitespace pattern first for use in a pipe.
+   *
+   * **Example** (Pipe text through provenance-preserving trimming)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { trimWithSegments } from "./rawInline.ts"
+   *
+   * const trimmed = pipe("  hi  ", trimWithSegments([{ textOffset: 0, sourceOffset: 10, length: 6 }], /\s/))
+   * void trimmed
+   * ```
+   */
   (
     segments: ReadonlyArray<RawInlineSegment.Encoded>,
     whitespace: RegExp
@@ -96,33 +114,44 @@ export const trimWithSegments: {
  * Prepare a leaf block's accumulated content and run the inline pass over it:
  * trim it, keep its source provenance, and parse it into phrasing content.
  *
- * **Example** (Prepare paragraph text with absolute inline positions)
- *
- * ```ts
- * import * as HashMap from "effect/HashMap";
- * import { dual } from "effect/Function";
- * import { Point, Position } from "@beep/markdown/MarkdownNode";
- * import type { Definition } from "@beep/markdown/MarkdownNode";
- * import type { BlockNode } from "./blockTypes.ts";
- * import { prepareInline } from "./rawInline.ts";
- *
- * const block: BlockNode = {
- *   type: "paragraph", parent: undefined, children: [], open: false,
- *   stringContent: "  hi  ",
- *   segments: [{ textOffset: 0, sourceOffset: 0, length: 6 }],
- *   startOffset: 0, endOffset: 6, startLine: 1, endLine: 1, depth: 1, data: {},
- * };
- * const position = dual(2, (start: number, end: number): Position => Position.make({
- *   start: Point.make({ line: 1, column: start + 1, offset: start }),
- *   end: Point.make({ line: 1, column: end + 1, offset: end }),
- * }));
- * const prepared = prepareInline(block, position, HashMap.empty<string, Definition>());
- * void [prepared.text, prepared.startOffset, prepared.endOffset, prepared.children.length]
- * ```
- *
  * @category converting
  */
 export const prepareInline: {
+  /**
+   * Data-first: pass the leaf block, position builder, reference map, dialect and footnote labels together.
+   *
+   * **Example** (Prepare paragraph text with absolute inline positions)
+   *
+   * ```ts
+   * import { dual } from "effect/Function"
+   * import * as HashMap from "effect/HashMap"
+   *
+   * import type { Definition } from "@beep/markdown/MarkdownNode"
+   * import { Point, Position } from "@beep/markdown/MarkdownNode"
+   *
+   * import { makeBlockNode } from "./blockTypes.ts"
+   * import { prepareInline } from "./rawInline.ts"
+   *
+   * const block = makeBlockNode("paragraph", 0, 1, 1)
+   * block.stringContent = "  hi  "
+   * block.segments.push({ textOffset: 0, sourceOffset: 0, length: 6 })
+   * block.endOffset = 6
+   * block.open = false
+   * const position: {
+   *   (start: number, end: number): Position
+   *   (end: number): (start: number) => Position
+   * } = dual(
+   *   2,
+   *   (start: number, end: number): Position =>
+   *     Position.make({
+   *       start: Point.make({ line: 1, column: start + 1, offset: start }),
+   *       end: Point.make({ line: 1, column: end + 1, offset: end })
+   *     })
+   * )
+   * const prepared = prepareInline(block, position, HashMap.empty<string, Definition>(), "commonmark", undefined)
+   * void [prepared.text, prepared.startOffset, prepared.endOffset]
+   * ```
+   */
   (
     block: BlockNode,
     position: PositionOf,
@@ -130,6 +159,44 @@ export const prepareInline: {
     dialect?: InlineDialectName,
     footnoteLabels?: HashSet.HashSet<string>
   ): PreparedInline
+  /**
+   * Data-last: configure position, reference map, dialect and footnote labels first for use in a pipe.
+   *
+   * **Example** (Pipe a leaf block into inline preparation)
+   *
+   * ```ts
+   * import { dual, pipe } from "effect/Function"
+   * import * as HashMap from "effect/HashMap"
+   *
+   * import type { Definition } from "@beep/markdown/MarkdownNode"
+   * import { Point, Position } from "@beep/markdown/MarkdownNode"
+   *
+   * import { makeBlockNode } from "./blockTypes.ts"
+   * import { prepareInline } from "./rawInline.ts"
+   *
+   * const block = makeBlockNode("paragraph", 0, 1, 1)
+   * block.stringContent = "  hi  "
+   * block.segments.push({ textOffset: 0, sourceOffset: 0, length: 6 })
+   * block.endOffset = 6
+   * block.open = false
+   * const position: {
+   *   (start: number, end: number): Position
+   *   (end: number): (start: number) => Position
+   * } = dual(
+   *   2,
+   *   (start: number, end: number): Position =>
+   *     Position.make({
+   *       start: Point.make({ line: 1, column: start + 1, offset: start }),
+   *       end: Point.make({ line: 1, column: end + 1, offset: end })
+   *     })
+   * )
+   * const prepared = pipe(
+   *   block,
+   *   prepareInline(position, HashMap.empty<string, Definition>(), "commonmark", undefined)
+   * )
+   * void [prepared.text, prepared.startOffset]
+   * ```
+   */
   (
     position: PositionOf,
     refmap: HashMap.HashMap<string, Definition>,
@@ -148,15 +215,16 @@ export const prepareInline: {
     const { text, segments } = trimWithSegments(
       block.stringContent,
       block.segments,
-      block.type === "tableCell" ? reCmarkSpace : reWhitespace
+      BlockType.is.tableCell(block.type) ? reCmarkSpace : reWhitespace
     )
     const first = segments[0]
     const last = segments[segments.length - 1]
     const startOffset = first === undefined ? block.startOffset : first.sourceOffset
     const endOffset = last === undefined ? startOffset : last.sourceOffset + last.length
 
-    const children: ReadonlyArray<PhrasingContent> =
-      text.length === 0 ? [] : parseInlines({ text, startOffset, segments }, refmap, position, dialect, footnoteLabels)
+    const children: ReadonlyArray<PhrasingContent> = Str.isEmpty(text)
+      ? []
+      : parseInlines({ text, startOffset, segments }, refmap, position, dialect, footnoteLabels)
 
     return { text, startOffset, endOffset, segments, children }
   }

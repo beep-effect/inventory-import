@@ -36,7 +36,7 @@ it.effect("rejects children and materializes a synthetic break without inventing
   })
 )
 
-const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
+const scanner = (overrides?: Partial<BlockScanner>): BlockScanner => {
   let offset = 0
   return {
     currentLine: "",
@@ -60,7 +60,7 @@ const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
       }
     ),
     advanceNextNonspace: () => {
-      offset = overrides.nextNonspace ?? 0
+      offset = P.isNumber(overrides?.nextNonspace) ? overrides.nextNonspace : 0
     },
     findNextNonspace: () => {},
     closeUnmatchedBlocks: () => {},

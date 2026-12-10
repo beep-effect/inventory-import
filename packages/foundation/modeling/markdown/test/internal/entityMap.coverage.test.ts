@@ -32,6 +32,6 @@ it.effect("exposes the complete ordered HTML5 table through every ReadonlyMap vi
     assert.deepStrictEqual(visited, entries)
     assert.strictEqual(receiver.visits, entries.length)
     assert.strictEqual(HashMap.has(ENTITY_MAP, "&amp;"), false)
-    assertNone(HashMap.get(ENTITY_MAP, "missing"))
+    assertNone(ENTITY_MAP.pipe(HashMap.get("missing")))
   })
 )

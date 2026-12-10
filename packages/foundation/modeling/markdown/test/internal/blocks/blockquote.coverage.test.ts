@@ -1,10 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 
 import type { BlockNode, BlockScanner, BlockType } from "../../../src/internal/blockTypes.ts"
 import { makeBlockNode } from "../../../src/internal/blockTypes.ts"
+import { blockquoteStart } from "../../../src/internal/blocks/blockquote.ts"
 
-const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
+const scanner = (overrides?: Partial<BlockScanner>): BlockScanner => {
   let offset = 0
   return {
     currentLine: "",
@@ -28,7 +31,7 @@ const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
       }
     ),
     advanceNextNonspace: () => {
-      offset = overrides.nextNonspace ?? 0
+      offset = P.isNumber(overrides?.nextNonspace) ? overrides.nextNonspace : 0
     },
     findNextNonspace: () => {},
     closeUnmatchedBlocks: () => {},
@@ -50,11 +53,6 @@ const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
     ...overrides
   }
 }
-
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
-
-import { blockquoteStart } from "../../../src/internal/blocks/blockquote.ts"
 
 describe("blockquote marker boundary coverage", () => {
   it.effect("a bare marker opens a quote without consuming a nonexistent following space", () =>

@@ -4,14 +4,16 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import type { PhrasingContent } from "@beep/markdown/MarkdownNode"
 import { InlineCode, Position, Text } from "@beep/markdown/MarkdownNode"
 
-import { isGuardExceeded } from "../../src/internal/carriers.ts"
+import { GuardExceeded } from "../../src/internal/carriers.ts"
 import { appendChild, makeInlineNode } from "../../src/internal/inlineNode.ts"
 import { parseInlines } from "../../src/internal/inlineParser.ts"
 import * as Registry from "../../src/internal/inlineRegistry.ts"
@@ -34,9 +36,9 @@ const withCleanup = <A>(args: { readonly run: () => A; readonly cleanup: () => v
 }
 
 const drive: {
-  (text: string, exercise: (scanner: InlineScanner) => void): ReturnType<typeof parseInlines>
-  (exercise: (scanner: InlineScanner) => void): (text: string) => ReturnType<typeof parseInlines>
-} = dual(2, (text: string, exercise: (scanner: InlineScanner) => void) => {
+  (text: string, exercise: (scanner: InlineScanner) => void): ReadonlyArray<PhrasingContent>
+  (exercise: (scanner: InlineScanner) => void): (text: string) => ReadonlyArray<PhrasingContent>
+} = dual(2, (text: string, exercise: (scanner: InlineScanner) => void): ReadonlyArray<PhrasingContent> => {
   const spy = vi.spyOn(Registry, "inlineDialect").mockReturnValue({
     byTrigger: {},
     postprocess: [],
@@ -234,7 +236,7 @@ it.effect("bounds bracket visits when each link close leaves older image and ina
                       const bracket = scanner.brackets
                       if (
                         (construct.name === "linkOpen" || construct.name === "imageOpen") &&
-                        bracket !== undefined &&
+                        P.isNotUndefined(bracket) &&
                         bracket !== previous
                       ) {
                         const image = bracket.image
@@ -311,7 +313,7 @@ it.effect("retains unmatched delimiters and pairs asymmetric delimiter runs", ()
     ]) {
       const source = { text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] }
       const nodes = parseInlines(source, HashMap.empty(), position, "gfm")
-      assert.strictEqual(nodes.length > 0, true)
+      assert.strictEqual(A.isReadonlyArrayNonEmpty(nodes), true)
       assert.strictEqual(nodes[0]?.position.start.offset, 0)
       assert.strictEqual(nodes[nodes.length - 1]?.position.end.offset, text.length)
     }
@@ -320,7 +322,7 @@ it.effect("retains unmatched delimiters and pairs asymmetric delimiter runs", ()
 
 it.effect(
   "reports the exact source offset and actual depth when inline nesting exceeds the guard",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const result = yield* Effect.result(
       Effect.try({
         try: () =>
@@ -335,12 +337,12 @@ it.effect(
             }
             appendChild(parent, makeInlineNode("text", 0, 1, "x"))
           }),
-        catch: (error) => (isGuardExceeded(error) ? error : undefined)
+        catch: (error) => (GuardExceeded.is(error) ? error : undefined)
       })
     )
     assertFailure(
       Result.mapError(result, (error) =>
-        isGuardExceeded(error)
+        GuardExceeded.is(error)
           ? { reason: error.reason, limit: error.limit, actual: error.actual, offset: error.offset }
           : undefined
       ),

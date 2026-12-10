@@ -12,11 +12,11 @@ const runs = { arbitrary: fcRuns(100) }
 import { assertNone, assertSome } from "@effect/vitest/utils"
 
 import {
+  ParsedReference,
+  ReferenceScanner,
   normalizeLabelText,
   normalizeReference,
-  ParsedReference,
-  parseReference,
-  ReferenceScanner
+  parseReference
 } from "../../src/internal/references.ts"
 import { codePointWord } from "./inlines/propertyFloor.ts"
 

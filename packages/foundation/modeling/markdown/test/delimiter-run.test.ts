@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -16,8 +17,8 @@ import { DelimiterRun, scanDelims } from "../src/internal/inlines/emphasis.ts"
 class ScanDelimsCursorScanner implements InlineScanner {
   readonly refmap = HashMap.empty<string, Definition>()
   readonly footnoteLabels = HashSet.empty<string>()
-  delimiters: Delimiter | undefined = undefined
-  brackets: Bracket | undefined = undefined
+  private readonly _delimiters = MutableRef.make<Delimiter | undefined>(undefined)
+  private readonly _brackets = MutableRef.make<Bracket | undefined>(undefined)
   readonly closingBacktickRun = dual(2, (_from: number, _length: number): number | undefined => undefined)
   readonly appendText = dual(3, (value: string, from: number, to: number): InlineNode =>
     makeInlineNode("text", from, to, value)
@@ -25,11 +26,35 @@ class ScanDelimsCursorScanner implements InlineScanner {
   readonly addBracket = dual(3, (_node: InlineNode, _index: number, _image: boolean): void => {})
 
   readonly subject: string
-  pos: number
+  private readonly _pos: MutableRef.MutableRef<number>
 
   constructor(subject: string, pos: number) {
     this.subject = subject
-    this.pos = pos
+    this._pos = MutableRef.make(pos)
+  }
+
+  get delimiters(): Delimiter | undefined {
+    return MutableRef.get(this._delimiters)
+  }
+
+  set delimiters(value: Delimiter | undefined) {
+    MutableRef.set(this._delimiters, value)
+  }
+
+  get brackets(): Bracket | undefined {
+    return MutableRef.get(this._brackets)
+  }
+
+  set brackets(value: Bracket | undefined) {
+    MutableRef.set(this._brackets, value)
+  }
+
+  get pos(): number {
+    return MutableRef.get(this._pos)
+  }
+
+  set pos(value: number) {
+    MutableRef.set(this._pos, value)
   }
 
   peek(): string {

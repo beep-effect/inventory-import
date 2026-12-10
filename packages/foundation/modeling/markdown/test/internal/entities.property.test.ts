@@ -3,6 +3,7 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -13,7 +14,7 @@ import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 const scalar = S.Int.check(S.isBetween({ minimum: 1, maximum: 0x10ffff })).check(
-  S.makeFilter((code) => code < 0xd800 || code > 0xdfff)
+  S.makeFilter((code) => !Num.between({ minimum: 0xd800, maximum: 0xdfff })(code))
 )
 
 it.effect.prop(

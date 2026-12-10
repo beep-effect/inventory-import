@@ -1,5 +1,8 @@
 /**
  * Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014, John MacFarlane; Copyright (c) 2015, GitHub, Inc.
  * License: BSD-2-Clause
  *
@@ -86,23 +89,46 @@ const handleTilde = (scanner: InlineScanner): boolean => {
  * Only equal-length runs form a `delete` node. Both matched and mismatched
  * pairs remove the delimiters from the closer back through the opener.
  *
- * **Example** (Prepare a curried strikethrough insertion)
- *
- * ```ts
- * import { C_TILDE, insertStrikethrough } from "./strikethrough.ts"
- * import { makeInlineNode } from "../inlineNode.ts"
- * import { Delimiter } from "../inlineTypes.ts"
- *
- * const opener = new Delimiter(C_TILDE, makeInlineNode("text", 0, 2, "~~"), 2, true, false, undefined)
- * const closer = new Delimiter(C_TILDE, makeInlineNode("text", 6, 8, "~~"), 2, false, true, opener)
- * const insert = insertStrikethrough(opener, closer)
- * void (typeof insert)
- * ```
- *
  * @category converting
  */
 export const insertStrikethrough: {
+  /**
+   * Data-first: pair `opener` and `closer` directly on `scanner`.
+   *
+   * **Example** (Insert a strikethrough node directly)
+   *
+   * ```ts
+   * import { makeInlineNode } from "../inlineNode.ts"
+   * import type { InlineScanner } from "../inlineTypes.ts"
+   * import { Delimiter } from "../inlineTypes.ts"
+   * import { C_TILDE, insertStrikethrough } from "./strikethrough.ts"
+   *
+   * const opener = new Delimiter(C_TILDE, makeInlineNode("text", 0, 2, "~~"), 2, true, false, undefined)
+   * const closer = new Delimiter(C_TILDE, makeInlineNode("text", 6, 8, "~~"), 2, false, true, opener)
+   * const insert = (scanner: InlineScanner) => insertStrikethrough(scanner, opener, closer)
+   * void insert
+   * ```
+   */
   (scanner: InlineScanner, opener: Delimiter, closer: Delimiter): Delimiter | undefined
+  /**
+   * Data-last: bind `opener` and `closer` for a pipe over a scanner.
+   *
+   * **Example** (Pipe a scanner into insertStrikethrough)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { makeInlineNode } from "../inlineNode.ts"
+   * import type { InlineScanner } from "../inlineTypes.ts"
+   * import { Delimiter } from "../inlineTypes.ts"
+   * import { C_TILDE, insertStrikethrough } from "./strikethrough.ts"
+   *
+   * const opener = new Delimiter(C_TILDE, makeInlineNode("text", 0, 2, "~~"), 2, true, false, undefined)
+   * const closer = new Delimiter(C_TILDE, makeInlineNode("text", 6, 8, "~~"), 2, false, true, opener)
+   * const insert = (scanner: InlineScanner) => pipe(scanner, insertStrikethrough(opener, closer))
+   * void insert
+   * ```
+   */
   (opener: Delimiter, closer: Delimiter): (scanner: InlineScanner) => Delimiter | undefined
 } = dual(3, (scanner: InlineScanner, opener: Delimiter, closer: Delimiter): Delimiter | undefined => {
   const resume = closer.next

@@ -1,26 +1,37 @@
-// Test-only HTML writer. The product ships no HTML — this exists solely so
-// the CommonMark spec corpus can be asserted by normalized-HTML equivalence,
-// which is the same trick mdast-util-from-markdown uses to prove itself.
-//
-// Every rendering rule here is a direct port of commonmark.js@0.31.2
-// `html` and `renderer`, including the escaping
-// (`escapeXml` from `common`) and the URL normalization (`normalizeURI`,
-// which delegates to `mdurl@2.0.0`'s `encode`). Where this file departs from
-// that source it says so and says why. Do not "clean up" a rule here without
-// checking it against the upstream file — these rules decide all 652 corpus
-// verdicts, and a tidier rule that disagrees with commonmark.js is a bug.
-//
-// commonmark.js is BSD-2-Clause, Copyright (c) 2014-2020 John MacFarlane.
-// mdurl is MIT, Copyright (c) 2015 Vitaly Puzrin, Alex Kocharin.
+/**
+ * Test-only HTML writer for CommonMark spec corpus assertions.
+ *
+ * **Details**
+ *
+ * The product ships no HTML — this exists solely so the CommonMark spec corpus
+ * can be asserted by normalized-HTML equivalence, which is the same trick
+ * mdast-util-from-markdown uses to prove itself.
+ *
+ * Every rendering rule here is a direct port of commonmark.js@0.31.2 `html`
+ * and `renderer`, including the escaping (`escapeXml` from `common`) and the
+ * URL normalization (`normalizeURI`, which delegates to `mdurl@2.0.0`'s
+ * `encode`). Where this file departs from that source it says so and says why.
+ * Do not "clean up" a rule here without checking it against the upstream file
+ * — these rules decide all 652 corpus verdicts, and a tidier rule that
+ * disagrees with commonmark.js is a bug.
+ *
+ * commonmark.js is BSD-2-Clause, Copyright (c) 2014-2020 John MacFarlane.
+ * mdurl is MIT, Copyright (c) 2015 Vitaly Puzrin, Alex Kocharin.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import type {
@@ -56,7 +67,14 @@ const XML_ESCAPES: Readonly<Record<string, string>> = Object.freeze({
   '"': "&quot;"
 })
 
-const replaceUnsafeChar = (s: string): string => XML_ESCAPES[s] ?? s
+const decodeTrim = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.trim())))
+const decodeLower = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
+const decodeUpper = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toUpperCase())))
+
+const replaceUnsafeChar = (s: string): string => {
+  const escaped = XML_ESCAPES[s]
+  return P.isUndefined(escaped) ? s : escaped
+}
 
 /**
  * commonmark.js `common` `escapeXml`: the four XML specials, nothing
@@ -69,16 +87,16 @@ const ENCODE_DEFAULT_CHARS = ";/?:@&=+$,-_.!~*'()#"
 
 const ASCII_ALPHANUMERIC = /^[0-9a-z]$/i
 
-const encodeAsciiUnit = (ch: string, code: number): string =>
-  ASCII_ALPHANUMERIC.test(ch) || Str.includes(ch)(ENCODE_DEFAULT_CHARS)
-    ? ch
-    : `%${pipe(code.toString(16), Str.toUpperCase, Str.padStart(2, "0"))}`
+const encodeAsciiUnit = (args: { readonly ch: string; readonly code: number }): string =>
+  ASCII_ALPHANUMERIC.test(args.ch) || Str.includes(args.ch)(ENCODE_DEFAULT_CHARS)
+    ? args.ch
+    : `%${pipe(args.code.toString(16), decodeUpper, Str.padStart(2, "0"))}`
 
 const ASCII_ENCODING: Readonly<Record<string, string>> = Object.freeze(
   R.fromEntries(
     A.makeBy(128, (code) => {
       const ch = String.fromCharCode(code)
-      return [ch, encodeAsciiUnit(ch, code)] as const
+      return [ch, encodeAsciiUnit({ ch, code })] as const
     })
   )
 )
@@ -91,7 +109,8 @@ const encodedReplacementChar = "%EF%BF%BD"
 const encodeUriToken = (token: string): string => {
   if (PERCENT_ESCAPE.test(token)) return token
   if (LONE_SURROGATE.test(token)) return encodedReplacementChar
-  return ASCII_ENCODING[token] ?? encodeURIComponent(token)
+  const encoded = ASCII_ENCODING[token]
+  return P.isUndefined(encoded) ? encodeURIComponent(token) : encoded
 }
 
 /**
@@ -99,9 +118,12 @@ const encodeUriToken = (token: string): string => {
  * set, falling back to the input if it throws.
  */
 export const normalizeUri = (uri: string): string =>
-  Result.getOrElse(
+  Result.match(
     Result.try(() => BStr.replaceAllWith(uri, URI_TOKEN, encodeUriToken)),
-    () => uri
+    {
+      onFailure: () => uri,
+      onSuccess: (normalized) => `${normalized}`
+    }
   )
 
 const LABEL_WHITESPACE = /[ \t\r\n]+/g
@@ -116,14 +138,14 @@ const LABEL_WHITESPACE = /[ \t\r\n]+/g
  * lowercase (mdast's convention) and one normalized uppercase both resolve.
  */
 export const normalizeLabel = (label: string): string =>
-  pipe(label, Str.trim, Str.replace(LABEL_WHITESPACE, " "), Str.toLowerCase, Str.toUpperCase)
+  pipe(label, decodeTrim, Str.replace(LABEL_WHITESPACE, " "), decodeLower, decodeUpper)
 
-const collectFirstByLabel = <N extends Definition | FootnoteDefinition>(
-  root: Root,
-  isKind: (node: FlowContent) => node is N
-): MutableHashMap.MutableHashMap<string, N> => {
+const collectFirstByLabel = <N extends Definition | FootnoteDefinition>(args: {
+  readonly root: Root
+  readonly isKind: (node: FlowContent) => node is N
+}): MutableHashMap.MutableHashMap<string, N> => {
   const definitions = MutableHashMap.empty<string, N>()
-  for (const node of A.filter(flowNodes(root.children), isKind)) {
+  for (const node of A.filter(flowNodes(args.root.children), args.isKind)) {
     const key = normalizeLabel(node.identifier)
     if (!MutableHashMap.has(definitions, key)) MutableHashMap.set(definitions, key, node)
   }
@@ -171,7 +193,7 @@ const flowStep = Match.type<FlowContent>().pipe(
     paragraph:
       (node): WriterStep =>
       (writer) =>
-        writer.paragraph(node, false),
+        writer.paragraph({ node, tight: false }),
     heading:
       (node): WriterStep =>
       (writer) =>
@@ -222,23 +244,23 @@ const phrasingStep = Match.type<PhrasingContent>().pipe(
     emphasis:
       (node): WriterStep =>
       (writer) =>
-        writer.wrapped("em", node.children),
+        writer.wrapped({ tagname: "em", children: node.children }),
     strong:
       (node): WriterStep =>
       (writer) =>
-        writer.wrapped("strong", node.children),
+        writer.wrapped({ tagname: "strong", children: node.children }),
     delete:
       (node): WriterStep =>
       (writer) =>
-        writer.wrapped("del", node.children),
+        writer.wrapped({ tagname: "del", children: node.children }),
     link:
       (node): WriterStep =>
       (writer) =>
-        writer.link(node.url, node.title, node.children),
+        writer.link({ url: node.url, title: node.title, children: node.children }),
     image:
       (node): WriterStep =>
       (writer) =>
-        writer.image(node.url, node.title, node.alt ?? ""),
+        writer.image({ url: node.url, title: node.title, alt: P.isUndefined(node.alt) ? "" : node.alt }),
     linkReference:
       (node): WriterStep =>
       (writer) =>
@@ -268,21 +290,57 @@ const isFlowContent = (child: DocumentChild): child is FlowContent =>
   child.type !== "frontmatter" && child.type !== "mdxjsEsm"
 
 class HtmlWriter {
-  private buffer = ""
-  private lastOut = "\n"
-  private disableTags = 0
+  private readonly _buffer = MutableRef.make("")
+  private readonly _lastOut = MutableRef.make("\n")
+  private readonly _disableTags = MutableRef.make(0)
   private readonly definitions: MutableHashMap.MutableHashMap<string, Definition>
   private readonly footnoteDefinitions: MutableHashMap.MutableHashMap<string, FootnoteDefinition>
   private readonly gfm: boolean
   private readonly footnoteIndex = MutableHashMap.empty<string, number>()
   private readonly footnoteRefCount = MutableHashMap.empty<string, number>()
-  private readonly footnoteOrder: Array<FootnoteDefinition> = []
-  private nextFootnoteIndex = 1
+  private readonly _footnoteOrder = MutableRef.make<ReadonlyArray<FootnoteDefinition>>([])
+  private readonly _nextFootnoteIndex = MutableRef.make(1)
 
   constructor(root: Root, gfm: boolean) {
-    this.definitions = collectFirstByLabel(root, isDefinition)
-    this.footnoteDefinitions = collectFirstByLabel(root, isFootnoteDefinition)
+    this.definitions = collectFirstByLabel({ root, isKind: isDefinition })
+    this.footnoteDefinitions = collectFirstByLabel({ root, isKind: isFootnoteDefinition })
     this.gfm = gfm
+  }
+
+  private get buffer(): string {
+    return MutableRef.get(this._buffer)
+  }
+
+  private set buffer(value: string) {
+    MutableRef.set(this._buffer, value)
+  }
+
+  private get lastOut(): string {
+    return MutableRef.get(this._lastOut)
+  }
+
+  private set lastOut(value: string) {
+    MutableRef.set(this._lastOut, value)
+  }
+
+  private get disableTags(): number {
+    return MutableRef.get(this._disableTags)
+  }
+
+  private set disableTags(value: number) {
+    MutableRef.set(this._disableTags, value)
+  }
+
+  private get footnoteOrder(): ReadonlyArray<FootnoteDefinition> {
+    return MutableRef.get(this._footnoteOrder)
+  }
+
+  private get nextFootnoteIndex(): number {
+    return MutableRef.get(this._nextFootnoteIndex)
+  }
+
+  private set nextFootnoteIndex(value: number) {
+    MutableRef.set(this._nextFootnoteIndex, value)
   }
 
   private lit(s: string): void {
@@ -300,15 +358,21 @@ class HtmlWriter {
     }
   }
 
-  private tag(name: string, attrs: ReadonlyArray<Attr> = [], selfclosing = false): void {
+  private tag(args: {
+    readonly name: string
+    readonly attrs?: ReadonlyArray<Attr>
+    readonly selfclosing?: boolean
+  }): void {
     if (this.disableTags > 0) {
       return
     }
-    this.buffer += `<${name}`
-    for (const [attrName, attrValue] of attrs) {
-      this.buffer += ` ${attrName}="${attrValue}"`
+    this.buffer += `<${args.name}`
+    if (P.isNotUndefined(args.attrs)) {
+      for (const [attrName, attrValue] of args.attrs) {
+        this.buffer += ` ${attrName}="${attrValue}"`
+      }
     }
-    if (selfclosing) {
+    if (args.selfclosing === true) {
       this.buffer += " /"
     }
     this.buffer += ">"
@@ -333,30 +397,30 @@ class HtmlWriter {
     for (const node of nodes) phrasingStep(node)(this)
   }
 
-  paragraph(node: Paragraph, tight: boolean): void {
-    if (tight) {
-      this.renderPhrasing(node.children)
+  paragraph(args: { readonly node: Paragraph; readonly tight: boolean }): void {
+    if (args.tight) {
+      this.renderPhrasing(args.node.children)
       return
     }
     this.cr()
-    this.tag("p")
-    this.renderPhrasing(node.children)
-    this.tag("/p")
+    this.tag({ name: "p" })
+    this.renderPhrasing(args.node.children)
+    this.tag({ name: "/p" })
     this.cr()
   }
 
   heading(node: Heading): void {
     const tagname = `h${node.depth}`
     this.cr()
-    this.tag(tagname)
+    this.tag({ name: tagname })
     this.renderPhrasing(node.children)
-    this.tag(`/${tagname}`)
+    this.tag({ name: `/${tagname}` })
     this.cr()
   }
 
   thematicBreak(): void {
     this.cr()
-    this.tag("hr", [], true)
+    this.tag({ name: "hr", selfclosing: true })
     this.cr()
   }
 
@@ -368,71 +432,73 @@ class HtmlWriter {
 
   blockquote(node: Blockquote): void {
     this.cr()
-    this.tag("blockquote")
+    this.tag({ name: "blockquote" })
     this.cr()
     this.renderFlow(node.children)
     this.cr()
-    this.tag("/blockquote")
+    this.tag({ name: "/blockquote" })
     this.cr()
   }
 
   list(node: List): void {
     const tagname = node.ordered === true ? "ol" : "ul"
     const attrs: ReadonlyArray<Attr> =
-      node.start !== undefined && node.start !== 1 ? [["start", String(node.start)]] : []
+      P.isNotUndefined(node.start) && node.start !== 1 ? [["start", String(node.start)]] : []
     const tight = node.spread !== true
 
     this.cr()
-    this.tag(tagname, attrs)
+    this.tag({ name: tagname, attrs })
     this.cr()
     for (const item of node.children) {
-      this.listItem(item, tight)
+      this.listItem({ node: item, tight })
     }
     this.cr()
-    this.tag(`/${tagname}`)
+    this.tag({ name: `/${tagname}` })
     this.cr()
   }
 
-  private listItem(node: ListItem, tight: boolean): void {
-    this.tag("li")
-    if (node.checked !== undefined) {
+  private listItem(args: { readonly node: ListItem; readonly tight: boolean }): void {
+    this.tag({ name: "li" })
+    if (P.isNotUndefined(args.node.checked)) {
       this.lit(
-        node.checked ? '<input type="checkbox" checked="" disabled="" /> ' : '<input type="checkbox" disabled="" /> '
+        args.node.checked
+          ? '<input type="checkbox" checked="" disabled="" /> '
+          : '<input type="checkbox" disabled="" /> '
       )
     }
-    for (const child of node.children) {
+    for (const child of args.node.children) {
       if (child.type === "paragraph") {
-        this.paragraph(child, tight)
+        this.paragraph({ node: child, tight: args.tight })
       } else {
         this.renderFlow([child])
       }
     }
-    this.tag("/li")
+    this.tag({ name: "/li" })
     this.cr()
   }
 
   codeBlock(node: Code): void {
     const attrs: ReadonlyArray<Attr> =
-      node.lang !== undefined && node.lang.length > 0 ? [["class", languageClass(escapeXml(node.lang))]] : []
+      P.isNotUndefined(node.lang) && Str.isNonEmpty(node.lang) ? [["class", languageClass(escapeXml(node.lang))]] : []
     this.cr()
-    this.tag("pre")
-    this.tag("code", attrs)
+    this.tag({ name: "pre" })
+    this.tag({ name: "code", attrs })
     this.out(node.value)
-    this.tag("/code")
-    this.tag("/pre")
+    this.tag({ name: "/code" })
+    this.tag({ name: "/pre" })
     this.cr()
   }
 
   table(node: Table): void {
     this.cr()
-    this.tag("table")
-    const align: ReadonlyArray<TableAlign | null> = node.align ?? []
+    this.tag({ name: "table" })
+    const align: ReadonlyArray<TableAlign | null> = P.isUndefined(node.align) ? [] : node.align
     const [header, ...body] = node.children
-    if (header !== undefined) {
+    if (P.isNotUndefined(header)) {
       this.cr()
       this.lit("<thead>")
       this.cr()
-      this.tableRow(header, true, align)
+      this.tableRow({ row: header, isHeader: true, align })
       this.cr()
       this.lit("</thead>")
     }
@@ -442,72 +508,85 @@ class HtmlWriter {
         this.lit("<tbody>")
         this.cr()
       }
-      this.tableRow(row, false, align)
+      this.tableRow({ row, isHeader: false, align })
     })
     if (A.isReadonlyArrayNonEmpty(body)) {
       this.cr()
       this.lit("</tbody>")
     }
     this.cr()
-    this.tag("/table")
+    this.tag({ name: "/table" })
     this.cr()
   }
 
-  private tableRow(row: Table["children"][number], isHeader: boolean, align: ReadonlyArray<TableAlign | null>): void {
-    this.tag("tr")
-    A.forEach(row.children, (cell, cellIndex) => {
-      this.tableCell(cell, isHeader, align[cellIndex] ?? null)
+  private tableRow(args: {
+    readonly row: Table["children"][number]
+    readonly isHeader: boolean
+    readonly align: ReadonlyArray<TableAlign | null>
+  }): void {
+    this.tag({ name: "tr" })
+    A.forEach(args.row.children, (cell, cellIndex) => {
+      const cellAlign = args.align[cellIndex]
+      this.tableCell({ node: cell, isHeader: args.isHeader, align: P.isUndefined(cellAlign) ? null : cellAlign })
     })
     this.cr()
-    this.tag("/tr")
+    this.tag({ name: "/tr" })
   }
 
-  private tableCell(node: TableCell, isHeader: boolean, align: TableAlign | null): void {
-    const attrs: ReadonlyArray<Attr> = align === null ? [] : [["align", align]]
+  private tableCell(args: {
+    readonly node: TableCell
+    readonly isHeader: boolean
+    readonly align: TableAlign | null
+  }): void {
+    const attrs: ReadonlyArray<Attr> = P.isNull(args.align) ? [] : [["align", args.align]]
     this.cr()
-    this.tag(isHeader ? "th" : "td", attrs)
-    this.renderPhrasing(node.children)
-    this.tag(isHeader ? "/th" : "/td")
+    this.tag({ name: args.isHeader ? "th" : "td", attrs })
+    this.renderPhrasing(args.node.children)
+    this.tag({ name: args.isHeader ? "/th" : "/td" })
   }
 
   lineBreak(): void {
-    this.tag("br", [], true)
+    this.tag({ name: "br", selfclosing: true })
     this.cr()
   }
 
   inlineCode(value: string): void {
-    this.tag("code")
+    this.tag({ name: "code" })
     this.out(value)
-    this.tag("/code")
+    this.tag({ name: "/code" })
   }
 
   htmlInline(value: string): void {
     this.lit(this.raw(value))
   }
 
-  wrapped(tagname: string, children: ReadonlyArray<PhrasingContent>): void {
-    this.tag(tagname)
-    this.renderPhrasing(children)
-    this.tag(`/${tagname}`)
+  wrapped(args: { readonly tagname: string; readonly children: ReadonlyArray<PhrasingContent> }): void {
+    this.tag({ name: args.tagname })
+    this.renderPhrasing(args.children)
+    this.tag({ name: `/${args.tagname}` })
   }
 
-  link(url: string, title: string | undefined, children: ReadonlyArray<PhrasingContent>): void {
-    const attrs: ReadonlyArray<Attr> = [["href", escapeXml(normalizeUri(url))], ...titleAttr(title)]
-    this.tag("a", attrs)
-    this.renderPhrasing(children)
-    this.tag("/a")
+  link(args: {
+    readonly url: string
+    readonly title: string | undefined
+    readonly children: ReadonlyArray<PhrasingContent>
+  }): void {
+    const attrs: ReadonlyArray<Attr> = [["href", escapeXml(normalizeUri(args.url))], ...titleAttr(args.title)]
+    this.tag({ name: "a", attrs })
+    this.renderPhrasing(args.children)
+    this.tag({ name: "/a" })
   }
 
-  image(url: string, title: string | undefined, alt: string): void {
+  image(args: { readonly url: string; readonly title: string | undefined; readonly alt: string }): void {
     if (this.disableTags === 0) {
-      this.lit(`<img src="${escapeXml(normalizeUri(url))}" alt="`)
+      this.lit(`<img src="${escapeXml(normalizeUri(args.url))}" alt="`)
     }
     this.disableTags += 1
-    this.lit(escapeXml(alt))
+    this.lit(escapeXml(args.alt))
     this.disableTags -= 1
     if (this.disableTags === 0) {
-      if (title !== undefined && Str.isNonEmpty(title)) {
-        this.lit(`" title="${escapeXml(title)}`)
+      if (P.isNotUndefined(args.title) && Str.isNonEmpty(args.title)) {
+        this.lit(`" title="${escapeXml(args.title)}`)
       }
       this.lit('" />')
     }
@@ -521,22 +600,23 @@ class HtmlWriter {
           this.out("[")
           this.renderPhrasing(node.children)
           this.out("]")
-          this.out(REFERENCE_SUFFIX[node.referenceType](node.label ?? node.identifier))
+          this.out(REFERENCE_SUFFIX[node.referenceType](P.isUndefined(node.label) ? node.identifier : node.label))
         },
-        onSome: (definition) => this.link(definition.url, definition.title, node.children)
+        onSome: (definition) => this.link({ url: definition.url, title: definition.title, children: node.children })
       })
     )
   }
 
   imageReference(node: ImageReference): void {
+    const alt = P.isUndefined(node.alt) ? "" : node.alt
     this.definitions.pipe(
       MutableHashMap.get(normalizeLabel(node.identifier)),
       O.match({
         onNone: () => {
-          this.out(`![${node.alt ?? ""}]`)
-          this.out(REFERENCE_SUFFIX[node.referenceType](node.label ?? node.identifier))
+          this.out(`![${alt}]`)
+          this.out(REFERENCE_SUFFIX[node.referenceType](P.isUndefined(node.label) ? node.identifier : node.label))
         },
-        onSome: (definition) => this.image(definition.url, definition.title, node.alt ?? "")
+        onSome: (definition) => this.image({ url: definition.url, title: definition.title, alt })
       })
     )
   }
@@ -546,35 +626,32 @@ class HtmlWriter {
     this.footnoteDefinitions.pipe(
       MutableHashMap.get(key),
       O.match({
-        onNone: () => this.out(`[^${node.label ?? node.identifier}]`),
-        onSome: (definition) => this.resolvedFootnoteReference(key, definition)
+        onNone: () => this.out(`[^${P.isUndefined(node.label) ? node.identifier : node.label}]`),
+        onSome: (definition) => this.resolvedFootnoteReference({ key, definition })
       })
     )
   }
 
-  private footnoteNumber(key: string, definition: FootnoteDefinition): number {
-    return this.footnoteIndex.pipe(
-      MutableHashMap.get(key),
-      O.getOrElse(() => {
-        const index = this.nextFootnoteIndex
-        this.nextFootnoteIndex += 1
-        MutableHashMap.set(this.footnoteIndex, key, index)
-        this.footnoteOrder.push(definition)
-        return index
-      })
-    )
+  private footnoteNumber(args: { readonly key: string; readonly definition: FootnoteDefinition }): number {
+    if (!MutableHashMap.has(this.footnoteIndex, args.key)) {
+      const index = this.nextFootnoteIndex
+      this.nextFootnoteIndex += 1
+      MutableHashMap.set(this.footnoteIndex, args.key, index)
+      MutableRef.update(this._footnoteOrder, A.append(args.definition))
+      return index
+    }
+    return O.getOrThrow(MutableHashMap.get(this.footnoteIndex, args.key))
   }
 
-  private resolvedFootnoteReference(key: string, definition: FootnoteDefinition): void {
-    const index = this.footnoteNumber(key, definition)
-    const refIx =
-      this.footnoteRefCount.pipe(
-        MutableHashMap.get(key),
-        O.getOrElse(() => 0)
-      ) + 1
-    MutableHashMap.set(this.footnoteRefCount, key, refIx)
+  private resolvedFootnoteReference(args: { readonly key: string; readonly definition: FootnoteDefinition }): void {
+    const index = this.footnoteNumber(args)
+    const refIx = O.match(MutableHashMap.get(this.footnoteRefCount, args.key), {
+      onNone: () => 1,
+      onSome: (count) => count + 1
+    })
+    MutableHashMap.set(this.footnoteRefCount, args.key, refIx)
 
-    const escId = escapeXml(normalizeUri(definition.identifier))
+    const escId = escapeXml(normalizeUri(args.definition.identifier))
     this.lit(`<sup class="footnote-ref"><a href="#fn-${escId}" id="fnref-${escId}`)
     if (refIx > 1) {
       this.lit(`-${refIx}`)
@@ -583,7 +660,7 @@ class HtmlWriter {
   }
 
   private renderFootnoteSection(): void {
-    if (this.footnoteOrder.length === 0) {
+    if (A.isReadonlyArrayEmpty(this.footnoteOrder)) {
       return
     }
     this.cr()
@@ -603,49 +680,52 @@ class HtmlWriter {
   private footnoteDefinitionItem(node: FootnoteDefinition): void {
     const escId = escapeXml(normalizeUri(node.identifier))
     this.cr()
-    this.tag("li", [["id", `fn-${escId}`]])
+    this.tag({ name: "li", attrs: [["id", `fn-${escId}`]] })
     this.cr()
 
-    const backrefHtml = this.buildFootnoteBackref(node, escId)
+    const backrefHtml = this.buildFootnoteBackref({ node, escId })
     const last = A.last(node.children)
     const backrefParagraph = O.filter(last, (child): child is Paragraph => child.type === "paragraph")
-    const leading = O.isSome(backrefParagraph) ? A.dropRight(node.children, 1) : node.children
-    this.renderFlow(leading)
     O.match(backrefParagraph, {
       onNone: () => {
+        this.renderFlow(node.children)
         this.lit(backrefHtml)
         this.cr()
       },
-      onSome: (paragraph) => this.footnoteParagraph(paragraph, backrefHtml)
+      onSome: (paragraph) => {
+        this.renderFlow(A.dropRight(node.children, 1))
+        this.footnoteParagraph({ node: paragraph, backrefHtml })
+      }
     })
 
-    this.tag("/li")
+    this.tag({ name: "/li" })
     this.cr()
   }
 
-  private footnoteParagraph(node: Paragraph, backrefHtml: string): void {
+  private footnoteParagraph(args: { readonly node: Paragraph; readonly backrefHtml: string }): void {
     this.cr()
-    this.tag("p")
-    this.renderPhrasing(node.children)
+    this.tag({ name: "p" })
+    this.renderPhrasing(args.node.children)
     this.lit(" ")
-    this.lit(backrefHtml)
-    this.tag("/p")
+    this.lit(args.backrefHtml)
+    this.tag({ name: "/p" })
     this.cr()
   }
 
   /** Ported from cmark-gfm's `S_put_footnote_backref` (html). */
-  private buildFootnoteBackref(node: FootnoteDefinition, escId: string): string {
-    const key = normalizeLabel(node.identifier)
-    const index = this.footnoteIndex.pipe(MutableHashMap.get(key), O.getOrUndefined)
-    const useCount = this.footnoteRefCount.pipe(
-      MutableHashMap.get(key),
-      O.getOrElse(() => 0)
-    )
-
-    const first = `<a href="#fnref-${escId}" class="footnote-backref" data-footnote-backref data-footnote-backref-idx="${index}" aria-label="Back to reference ${index}">↩</a>`
+  private buildFootnoteBackref(args: { readonly node: FootnoteDefinition; readonly escId: string }): string {
+    const key = normalizeLabel(args.node.identifier)
+    const index = O.match(MutableHashMap.get(this.footnoteIndex, key), {
+      onNone: () => "undefined",
+      onSome: (n) => String(n)
+    })
+    const first = `<a href="#fnref-${args.escId}" class="footnote-backref" data-footnote-backref data-footnote-backref-idx="${index}" aria-label="Back to reference ${index}">↩</a>`
     const repeat = (useIndex: number): string =>
-      ` <a href="#fnref-${escId}-${useIndex}" class="footnote-backref" data-footnote-backref data-footnote-backref-idx="${index}-${useIndex}" aria-label="Back to reference ${index}-${useIndex}">↩<sup class="footnote-ref">${useIndex}</sup></a>`
-    return useCount < 2 ? first : first + A.join(A.map(A.range(2, useCount), repeat), "")
+      ` <a href="#fnref-${args.escId}-${useIndex}" class="footnote-backref" data-footnote-backref data-footnote-backref-idx="${index}-${useIndex}" aria-label="Back to reference ${index}-${useIndex}">↩<sup class="footnote-ref">${useIndex}</sup></a>`
+    return O.match(MutableHashMap.get(this.footnoteRefCount, key), {
+      onNone: () => first,
+      onSome: (useCount) => (useCount < 2 ? first : first + A.join(A.map(A.range(2, useCount), repeat), ""))
+    })
   }
 }
 
@@ -655,7 +735,7 @@ const languageClass = (escapedLang: string): string =>
   LANGUAGE_PREFIX.test(escapedLang) ? escapedLang : `language-${escapedLang}`
 
 const titleAttr = (title: string | undefined): ReadonlyArray<Attr> =>
-  title !== undefined && Str.isNonEmpty(title) ? [["title", escapeXml(title)]] : []
+  P.isNotUndefined(title) && Str.isNonEmpty(title) ? [["title", escapeXml(title)]] : []
 
 /**
  * Renders a document to spec-conventional HTML, the form the CommonMark and
@@ -677,5 +757,5 @@ export const renderHtml: {
   (options?: { readonly gfm?: boolean }): (root: Root) => string
 } = dual(
   (args) => P.hasProperty(args[0], "type"),
-  (root: Root, options?: { readonly gfm?: boolean }): string => new HtmlWriter(root, options?.gfm ?? false).render(root)
+  (root: Root, options?: { readonly gfm?: boolean }): string => new HtmlWriter(root, options?.gfm === true).render(root)
 )

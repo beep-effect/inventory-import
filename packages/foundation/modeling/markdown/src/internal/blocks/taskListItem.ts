@@ -1,5 +1,8 @@
 /**
  * Ported from cmark-gfm 0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014 GitHub, Inc.
  * License: BSD-2-Clause (see `COPYING`)
  *
@@ -41,7 +44,7 @@
 import { dual } from "effect/Function"
 
 import type { BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
-import { BlockStart } from "../blockTypes.ts"
+import { BlockStart, BlockType } from "../blockTypes.ts"
 
 /**
  * `_scan_tasklist`, as the generated scanner accepts it.
@@ -86,7 +89,7 @@ export const taskListItemStart = new BlockStart(
   dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
     // Upstream's `node_type != CMARK_NODE_ITEM` guard: the hook only ever
     // decorates the item the list start opened on this same line.
-    if (container.type !== "listItem") {
+    if (!BlockType.is.listItem(container.type)) {
       return 0
     }
 

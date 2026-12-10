@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -27,7 +30,7 @@ const reEscapable = new RegExp(`^${ESCAPABLE}`)
  * ```ts
  * import { escapeConstruct } from "./escape.ts"
  *
- * void (escapeConstruct.triggers.includes(92))
+ * void (escapeConstruct.triggers)
  * ```
  *
  * @category converting

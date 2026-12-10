@@ -10,8 +10,11 @@ import { UnknownValue } from "@beep/schema/Wire"
 
 import { parseBlocks } from "../src/internal/blockParser.ts"
 
-const inlinesOf = (source: string, dialect: "commonmark" | "gfm" = "gfm"): ReadonlyArray<PhrasingContent> => {
-  const [first] = parseBlocks(source, { dialect: dialect }).root.children
+const inlinesOf = (args: {
+  readonly source: string
+  readonly dialect: "commonmark" | "gfm"
+}): ReadonlyArray<PhrasingContent> => {
+  const [first] = parseBlocks(args.source, { dialect: args.dialect }).root.children
   return first?.type === "paragraph" || first?.type === "heading" ? first.children : []
 }
 
@@ -36,7 +39,10 @@ const sketch = (nodes: ReadonlyArray<PhrasingContent>): string =>
     ","
   )
 
-const shape = (source: string, dialect: "commonmark" | "gfm" = "gfm"): string => sketch(inlinesOf(source, dialect))
+const shapeIn = (args: { readonly source: string; readonly dialect: "commonmark" | "gfm" }): string =>
+  sketch(inlinesOf(args))
+
+const shape = (source: string): string => shapeIn({ source, dialect: "gfm" })
 
 describe("gfm strikethrough rules the spec examples only sample, per cmark-gfm 0.29.0.gfm.13", () => {
   describe("tilde run lengths", () => {
@@ -103,8 +109,8 @@ describe("gfm strikethrough rules the spec examples only sample, per cmark-gfm 0
   })
 
   it("is inert under the commonmark dialect", () => {
-    assert.strictEqual(shape("~~foo~~", "commonmark"), '"~~foo~~"')
-    assert.strictEqual(shape("~foo~", "commonmark"), '"~foo~"')
+    assert.strictEqual(shapeIn({ source: "~~foo~~", dialect: "commonmark" }), '"~~foo~~"')
+    assert.strictEqual(shapeIn({ source: "~foo~", dialect: "commonmark" }), '"~foo~"')
   })
 })
 
@@ -283,8 +289,8 @@ describe("gfm autolink literal rules the spec examples only sample, per cmark-gf
   })
 
   it("is inert under the commonmark dialect", () => {
-    assert.strictEqual(shape("www.a.com", "commonmark"), '"www.a.com"')
-    assert.strictEqual(shape("http://a.com", "commonmark"), '"http://a.com"')
-    assert.strictEqual(shape("foo@bar.baz", "commonmark"), '"foo@bar.baz"')
+    assert.strictEqual(shapeIn({ source: "www.a.com", dialect: "commonmark" }), '"www.a.com"')
+    assert.strictEqual(shapeIn({ source: "http://a.com", dialect: "commonmark" }), '"http://a.com"')
+    assert.strictEqual(shapeIn({ source: "foo@bar.baz", dialect: "commonmark" }), '"foo@bar.baz"')
   })
 })

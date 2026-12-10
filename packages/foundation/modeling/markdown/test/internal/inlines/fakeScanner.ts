@@ -1,10 +1,11 @@
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
+import * as MutableRef from "effect/MutableRef"
 
 import type { InlineNode } from "../../../src/internal/inlineNode.ts"
 import { makeInlineNode } from "../../../src/internal/inlineNode.ts"
-import type { InlineScanner } from "../../../src/internal/inlineTypes.ts"
+import type { Bracket, Delimiter, InlineScanner } from "../../../src/internal/inlineTypes.ts"
 import { matchFrom, unitAt } from "../../../src/internal/patterns.ts"
 
 /**
@@ -13,16 +14,34 @@ import { matchFrom, unitAt } from "../../../src/internal/patterns.ts"
  *
  * @category constructors
  */
-export const fakeScanner = (subject: string): InlineScanner & { readonly emitted: Array<string> } => {
+export const fakeScanner = (subject: string): InlineScanner & { readonly emitted: ReadonlyArray<string> } => {
   const emitted: Array<string> = []
-  const scanner: InlineScanner & { readonly emitted: Array<string> } = {
+  const posRef = MutableRef.make(0)
+  const delimitersRef = MutableRef.make<Delimiter | undefined>(undefined)
+  const bracketsRef = MutableRef.make<Bracket | undefined>(undefined)
+  const scanner: InlineScanner & { readonly emitted: ReadonlyArray<string> } = {
     emitted,
     subject,
-    pos: 0,
+    get pos() {
+      return MutableRef.get(posRef)
+    },
+    set pos(value: number) {
+      MutableRef.set(posRef, value)
+    },
     refmap: HashMap.empty(),
     footnoteLabels: HashSet.empty(),
-    delimiters: undefined,
-    brackets: undefined,
+    get delimiters() {
+      return MutableRef.get(delimitersRef)
+    },
+    set delimiters(value: Delimiter | undefined) {
+      MutableRef.set(delimitersRef, value)
+    },
+    get brackets() {
+      return MutableRef.get(bracketsRef)
+    },
+    set brackets(value: Bracket | undefined) {
+      MutableRef.set(bracketsRef, value)
+    },
     peek: () => unitAt(subject, scanner.pos),
     match: (pattern) => matchFrom(scanner, pattern),
     matchAhead: () => undefined,

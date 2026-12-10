@@ -3,6 +3,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 
 import {
   Markdown,
@@ -11,19 +12,22 @@ import {
   MarkdownParseOptions,
   MarkdownStringifyError
 } from "@beep/markdown/Markdown"
+import { Paragraph, Root } from "@beep/markdown/MarkdownNode"
 
 import { fcRuns } from "./support/fcRuns.ts"
+import { renderHtml } from "./support/htmlWriter.ts"
+import { normalizeHtml } from "./support/normalizeHtml.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
+const roundTrips = <T, E>(args: { readonly name: string; readonly schema: S.Codec<T, E> }): void => {
   it.effect.prop(
-    `${name}: decoding an encoding succeeds and preserves the value`,
-    [Arbitrary.schema(schema)],
-    Effect.fnUntraced(function* ([value]) {
-      const encoded = yield* S.encodeEffect(schema)(value)
-      const decoded = yield* S.decodeEffect(schema)(encoded)
-      assert.isTrue(S.toEquivalence(schema)(decoded, value))
-      const value1 = yield* S.encodeEffect(schema)(decoded)
+    `${args.name}: decoding an encoding succeeds and preserves the value`,
+    [Arbitrary.schema(args.schema)],
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(args.schema)(value)
+      const decoded = yield* S.decodeEffect(args.schema)(encoded)
+      assert.isTrue(S.toEquivalence(args.schema)(decoded, value))
+      const value1 = yield* S.encodeEffect(args.schema)(decoded)
       assert.deepStrictEqual(value1, encoded)
     }),
     runs
@@ -31,18 +35,11 @@ const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
 }
 
 describe("Markdown schema property floor", () => {
-  roundTrips("MarkdownDialect", MarkdownDialect)
-  roundTrips("MarkdownParseOptions", MarkdownParseOptions)
-  roundTrips("MarkdownParseError", MarkdownParseError)
-  roundTrips("MarkdownStringifyError", MarkdownStringifyError)
+  roundTrips({ name: "MarkdownDialect", schema: MarkdownDialect })
+  roundTrips({ name: "MarkdownParseOptions", schema: MarkdownParseOptions })
+  roundTrips({ name: "MarkdownParseError", schema: MarkdownParseError })
+  roundTrips({ name: "MarkdownStringifyError", schema: MarkdownStringifyError })
 })
-
-import * as Str from "effect/String"
-
-import { Paragraph, Root } from "@beep/markdown/MarkdownNode"
-
-import { renderHtml } from "./support/htmlWriter.ts"
-import { normalizeHtml } from "./support/normalizeHtml.ts"
 
 const Word = S.String.check(S.isPattern(/^[a-z]{1,12}$/))
 class Sample extends S.Opaque<Sample, { readonly brand: unique symbol }>()(S.Struct({ title: Word, content: Word })) {}
@@ -59,7 +56,7 @@ for (const dialect of ["commonmark", "gfm"] as const) {
   it.effect.prop(
     `${dialect} fromString codec decodes its encoding without failure and preserves semantics`,
     [sourceParsedRoots],
-    Effect.fnUntraced(function* ([root]) {
+    Effect.fnUntraced(function* ([root]): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* codec.encodeEffect(root)
       const decoded = yield* codec.decodeEffect(encoded)
       assert.deepStrictEqual(
@@ -86,7 +83,7 @@ const defaultGenerated = Sample.pipe(
 it.effect.prop(
   "MarkdownFromString decode(encode(x)) preserves structural content and decoding never fails",
   [defaultGenerated],
-  Effect.fnUntraced(function* ([root]) {
+  Effect.fnUntraced(function* ([root]): Effect.fn.Return<void, S.SchemaError> {
     const encoded = yield* defaultCodec.encodeEffect(root)
     const decoded = yield* defaultCodec.decodeEffect(encoded)
     assert.deepStrictEqual(decoded, root)
@@ -103,7 +100,7 @@ it.effect.prop(
 it.effect.prop(
   "parse/stringify is faithful and idempotent and retains setext, bullet, emphasis and fence spelling",
   [Arbitrary.schema(Sample), Arbitrary.schema(MarkdownDialect)],
-  Effect.fnUntraced(function* ([sample, dialect]) {
+  Effect.fnUntraced(function* ([sample, dialect]): Effect.fn.Return<void, MarkdownParseError | MarkdownStringifyError> {
     const options = MarkdownParseOptions.make({ dialect })
     const root = yield* Markdown.parse(render(sample), options)
     const formatted = yield* Markdown.stringify(root)
@@ -124,7 +121,7 @@ it.effect.prop(
 it.effect.prop(
   "phrasing parse/stringify preserves inline semantics and stabilizes formatting",
   [Arbitrary.schema(Sample), Arbitrary.schema(MarkdownDialect)],
-  Effect.fnUntraced(function* ([sample, dialect]) {
+  Effect.fnUntraced(function* ([sample, dialect]): Effect.fn.Return<void, MarkdownParseError | MarkdownStringifyError> {
     const options = MarkdownParseOptions.make({ dialect })
     const source = `*${sample.title}* and **${sample.content}** with [link](/${sample.title})`
     const children = yield* Markdown.parsePhrasing(source, options)

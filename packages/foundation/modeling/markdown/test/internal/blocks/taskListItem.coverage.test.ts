@@ -1,15 +1,23 @@
 import { assert, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 
-import type { BlockNode, BlockScanner } from "../../../src/internal/blockTypes.ts"
+import type { BlockNode, BlockScanner, BlockType } from "../../../src/internal/blockTypes.ts"
 import { makeBlockNode } from "../../../src/internal/blockTypes.ts"
+import { taskListItemStart } from "../../../src/internal/blocks/taskListItem.ts"
 
-const scannerFor = (currentLine: string, tip: BlockNode, indent = 0): BlockScanner => {
+const scannerFor = (args: {
+  readonly currentLine: string
+  readonly tip: BlockNode
+  readonly indent?: number
+}): BlockScanner => {
+  const indent = P.isNumber(args.indent) ? args.indent : 0
   let offset = 0
   let column = 0
-  let currentTip = tip
+  let currentTip = args.tip
   return {
-    currentLine,
+    currentLine: args.currentLine,
     lineStart: 0,
     lineNumber: 2,
     get offset() {
@@ -22,7 +30,7 @@ const scannerFor = (currentLine: string, tip: BlockNode, indent = 0): BlockScann
     nextNonspaceColumn: indent,
     indent,
     indented: indent >= 4,
-    blank: Str.trim(currentLine).length === 0,
+    blank: !/\S/.test(args.currentLine),
     get tip() {
       return currentTip
     },
@@ -68,22 +76,15 @@ const scannerFor = (currentLine: string, tip: BlockNode, indent = 0): BlockScann
     }),
     finalizeBlock: dual(2, (block: BlockNode, _lineNumber: number): void => {
       block.open = false
-      currentTip = block.parent ?? tip
+      currentTip = P.isNotUndefined(block.parent) ? block.parent : args.tip
     })
   }
 }
 
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
-import * as Str from "effect/String"
-
-import type { BlockType } from "../../../src/internal/blockTypes.ts"
-import { taskListItemStart } from "../../../src/internal/blocks/taskListItem.ts"
-
 it.effect("an unrecognized checkbox remains literal item content", () =>
   Effect.sync(() => {
     const block = makeBlockNode("listItem", 0, 1)
-    const scanner = scannerFor("- [z] task", block)
+    const scanner = scannerFor({ currentLine: "- [z] task", tip: block })
     assert.strictEqual(taskListItemStart.trigger(scanner, block), 0)
     assert.strictEqual(block.data.checked, undefined)
     assert.strictEqual(scanner.offset, 0)

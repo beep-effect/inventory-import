@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -12,7 +15,7 @@
 import { dual } from "effect/Function"
 
 import type { BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
-import { BlockStart } from "../blockTypes.ts"
+import { BlockStart, BlockType } from "../blockTypes.ts"
 import { CODE_INDENT } from "../preprocess.ts"
 
 /**
@@ -36,7 +39,7 @@ import { CODE_INDENT } from "../preprocess.ts"
 export const indentedCodeStart = new BlockStart(
   "indentedCode",
   dual(2, (scanner: BlockScanner, _container: BlockNode): BlockStartResult => {
-    if (!scanner.indented || scanner.tip.type === "paragraph" || scanner.blank) {
+    if (!scanner.indented || BlockType.is.paragraph(scanner.tip.type) || scanner.blank) {
       return 0
     }
 

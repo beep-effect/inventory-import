@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -36,7 +39,7 @@
  * those stacks build, and it shares the block pass's depth cap: emphasis can
  * nest as deeply as the input has balanced delimiters.
  *
- * Imports node classes from `../MarkdownNode.js` (the sanctioned exception to
+ * Imports node classes from `MarkdownNode` (the sanctioned exception to
  * the cycle firewall) and nothing else public.
  *
  * @packageDocumentation
@@ -48,9 +51,9 @@ import type * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
-import * as Struct from "effect/Struct"
 
 import { defect } from "@beep/utils/Defect"
 import * as O from "@beep/utils/Option"
@@ -74,7 +77,15 @@ import type {
 } from "../MarkdownNode.ts"
 import { GuardExceeded } from "./carriers.ts"
 import type { InlineNode } from "./inlineNode.ts"
-import { appendChild, childrenOf, insertAfter, makeInlineNode, moveSiblings, unlink } from "./inlineNode.ts"
+import {
+  InlineNodeType,
+  appendChild,
+  childrenOf,
+  insertAfter,
+  makeInlineNode,
+  moveSiblings,
+  unlink
+} from "./inlineNode.ts"
 import type { InlineDialectName } from "./inlineRegistry.ts"
 import { inlineDialect } from "./inlineRegistry.ts"
 import type { Delimiter, InlineConstruct, InlineDialect, InlineScanner, InlineSource } from "./inlineTypes.ts"
@@ -142,28 +153,28 @@ const openersBottomIndex = (closer: Delimiter): number =>
  * when the two lengths sum to a multiple of three unless both are themselves
  * multiples of three.
  */
-const canPair = (opener: Delimiter, closer: Delimiter): boolean => {
+const canPair = (args: { readonly opener: Delimiter; readonly closer: Delimiter }): boolean => {
   const oddMatch =
-    (closer.canOpen || opener.canClose) &&
-    closer.origdelims % 3 !== 0 &&
-    (opener.origdelims + closer.origdelims) % 3 === 0
-  return opener.cc === closer.cc && opener.canOpen && !oddMatch
+    (args.closer.canOpen || args.opener.canClose) &&
+    args.closer.origdelims % 3 !== 0 &&
+    (args.opener.origdelims + args.closer.origdelims) % 3 === 0
+  return args.opener.cc === args.closer.cc && args.opener.canOpen && !oddMatch
 }
 
 /**
  * The nearest opener below `closer` it can pair with, searching no further
  * than `stackBottom` or the slot's recorded `bottom`.
  */
-const findOpener = (
-  closer: Delimiter,
-  stackBottom: Delimiter | undefined,
-  bottom: Delimiter | undefined
-): Delimiter | undefined => {
-  for (let opener = closer.previous; opener !== undefined; opener = opener.previous) {
-    if (opener === stackBottom || opener === bottom) {
+const findOpener = (args: {
+  readonly closer: Delimiter
+  readonly stackBottom: Delimiter | undefined
+  readonly bottom: Delimiter | undefined
+}): Delimiter | undefined => {
+  for (let opener = args.closer.previous; opener !== undefined; opener = opener.previous) {
+    if (opener === args.stackBottom || opener === args.bottom) {
       return undefined
     }
-    if (canPair(opener, closer)) {
+    if (canPair({ opener, closer: args.closer })) {
       return opener
     }
   }
@@ -181,7 +192,10 @@ type PositionOf = {
 }
 
 type MaterializeChildren = (node: InlineNode) => ReadonlyArray<PhrasingContent>
-type MaterializableInlineNode = InlineNode & { readonly type: Exclude<InlineNode["type"], "text"> }
+interface MaterializableInlineNode {
+  readonly node: InlineNode
+  readonly type: Exclude<InlineNodeType, "text">
+}
 type InlineMaterializer = {
   (position: Position, materializeChildren: MaterializeChildren): PhrasingContent
   (materializeChildren: MaterializeChildren): (position: Position) => PhrasingContent
@@ -191,17 +205,17 @@ type InlineMaterializer = {
 // and the current parser's depth-checked child materializer.
 const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
   Match.withReturnType<InlineMaterializer>(),
-  Match.when({ type: "inlineCode" }, (node) =>
+  Match.when({ type: "inlineCode" }, ({ node }) =>
     dual(2, (position: Position, _materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<InlineCode>({ type: "inlineCode", value: node.value, position })
     )
   ),
-  Match.when({ type: "html" }, (node) =>
+  Match.when({ type: "html" }, ({ node }) =>
     dual(2, (position: Position, _materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<Html>({ type: "html", value: node.value, position })
     )
   ),
-  Match.when({ type: "break" }, (node) =>
+  Match.when({ type: "break" }, ({ node }) =>
     dual(2, (position: Position, _materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<Break>({
         type: "break",
@@ -210,7 +224,7 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
       })
     )
   ),
-  Match.when({ type: "emphasis" }, (node) =>
+  Match.when({ type: "emphasis" }, ({ node }) =>
     dual(2, (position: Position, materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<Emphasis>({
         type: "emphasis",
@@ -220,12 +234,12 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
       })
     )
   ),
-  Match.when({ type: "delete" }, (node) =>
+  Match.when({ type: "delete" }, ({ node }) =>
     dual(2, (position: Position, materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<Delete>({ type: "delete", children: materializeChildren(node), position })
     )
   ),
-  Match.when({ type: "strong" }, (node) =>
+  Match.when({ type: "strong" }, ({ node }) =>
     dual(2, (position: Position, materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<Strong>({
         type: "strong",
@@ -235,7 +249,7 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
       })
     )
   ),
-  Match.when({ type: "link" }, (node) =>
+  Match.when({ type: "link" }, ({ node }) =>
     dual(2, (position: Position, materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<Link>({
         type: "link",
@@ -246,7 +260,7 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
       })
     )
   ),
-  Match.when({ type: "image" }, (node) =>
+  Match.when({ type: "image" }, ({ node }) =>
     dual(2, (position: Position, _materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<Image>({
         type: "image",
@@ -257,7 +271,7 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
       })
     )
   ),
-  Match.when({ type: "linkReference" }, (node) =>
+  Match.when({ type: "linkReference" }, ({ node }) =>
     dual(2, (position: Position, materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<LinkReference>({
         type: "linkReference",
@@ -269,7 +283,7 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
       })
     )
   ),
-  Match.when({ type: "footnoteReference" }, (node) =>
+  Match.when({ type: "footnoteReference" }, ({ node }) =>
     dual(2, (position: Position, _materializeChildren: MaterializeChildren): PhrasingContent =>
       // The GFM counterpart of `linkReference`, and unresolved for the
       // same reason: which definition it points at is the consumer's
@@ -282,7 +296,7 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
       })
     )
   ),
-  Match.when({ type: "imageReference" }, (node) =>
+  Match.when({ type: "imageReference" }, ({ node }) =>
     dual(2, (position: Position, _materializeChildren: MaterializeChildren): PhrasingContent =>
       trustedNode<ImageReference>({
         type: "imageReference",
@@ -299,16 +313,16 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
 
 class InlineParser implements InlineScanner {
   readonly subject: string
-  pos = 0
+  private readonly _pos = MutableRef.make(0)
   readonly refmap: HashMap.HashMap<string, Definition>
   readonly footnoteLabels: HashSet.HashSet<string>
-  delimiters: Delimiter | undefined
-  brackets: Bracket | undefined
+  private readonly _delimiters = MutableRef.make<Delimiter | undefined>(undefined)
+  private readonly _brackets = MutableRef.make<Bracket | undefined>(undefined)
 
   /**
    * How many link openers on the stack are still active (see `deactivateLinkOpeners`).
    */
-  private activeLinkOpeners = 0
+  private readonly _activeLinkOpeners = MutableRef.make(0)
   /**
    * Per-needle memo of the offset from which it no longer occurs.
    */
@@ -316,7 +330,7 @@ class InlineParser implements InlineScanner {
   /**
    * Backtick run starts, by run length; built on first use.
    */
-  private backtickRuns: MutableHashMap.MutableHashMap<number, number[]> | undefined
+  private readonly _backtickRuns = MutableRef.make<ReturnType<typeof indexBacktickRuns> | undefined>(undefined)
 
   private readonly source: InlineSource.Encoded
   private readonly dialect: InlineDialect
@@ -340,6 +354,41 @@ class InlineParser implements InlineScanner {
     this.refmap = refmap
     this.footnoteLabels = footnoteLabels
     this.root = makeInlineNode("text", 0, source.text.length)
+  }
+
+  get pos(): number {
+    return MutableRef.get(this._pos)
+  }
+  set pos(value: number) {
+    MutableRef.set(this._pos, value)
+  }
+
+  get delimiters(): Delimiter | undefined {
+    return MutableRef.get(this._delimiters)
+  }
+  set delimiters(value: Delimiter | undefined) {
+    MutableRef.set(this._delimiters, value)
+  }
+
+  get brackets(): Bracket | undefined {
+    return MutableRef.get(this._brackets)
+  }
+  set brackets(value: Bracket | undefined) {
+    MutableRef.set(this._brackets, value)
+  }
+
+  private get activeLinkOpeners(): number {
+    return MutableRef.get(this._activeLinkOpeners)
+  }
+  private set activeLinkOpeners(value: number) {
+    MutableRef.set(this._activeLinkOpeners, value)
+  }
+
+  private get backtickRuns(): ReturnType<typeof indexBacktickRuns> | undefined {
+    return MutableRef.get(this._backtickRuns)
+  }
+  private set backtickRuns(value: ReturnType<typeof indexBacktickRuns> | undefined) {
+    MutableRef.set(this._backtickRuns, value)
   }
 
   // --- cursor -------------------------------------------------------------
@@ -405,10 +454,12 @@ class InlineParser implements InlineScanner {
   readonly closingBacktickRun: InlineScanner["closingBacktickRun"] = dual(
     2,
     (from: number, length: number): number | undefined => {
-      if (this.backtickRuns === undefined) {
-        this.backtickRuns = indexBacktickRuns(this.subject)
+      let runs = this.backtickRuns
+      if (runs === undefined) {
+        runs = indexBacktickRuns(this.subject)
+        this.backtickRuns = runs
       }
-      const starts = this.backtickRuns.pipe(MutableHashMap.get(length), O.getOrUndefined)
+      const starts = runs.pipe(MutableHashMap.get(length), O.getOrUndefined)
       if (starts === undefined) {
         return undefined
       }
@@ -472,7 +523,11 @@ class InlineParser implements InlineScanner {
    */
   private trailingTextLength(limit: number): number {
     let available = 0
-    for (let node = this.root.lastChild; node?.type === "text" && available < limit; node = node.prev) {
+    for (
+      let node = this.root.lastChild;
+      node !== undefined && InlineNodeType.is.text(node.type) && available < limit;
+      node = node.prev
+    ) {
       available += node.value.length
     }
     return available
@@ -480,7 +535,7 @@ class InlineParser implements InlineScanner {
 
   trimTrailingSpaces(): number {
     const last = this.root.lastChild
-    if (last === undefined || last.type !== "text") {
+    if (last === undefined || !InlineNodeType.is.text(last.type)) {
       return 0
     }
 
@@ -490,7 +545,7 @@ class InlineParser implements InlineScanner {
       return 0
     }
 
-    if (trimmed.length === 0) {
+    if (Str.isEmpty(trimmed)) {
       unlink(last)
       return removed
     }
@@ -513,10 +568,10 @@ class InlineParser implements InlineScanner {
     }
   }
 
-  private removeDelimitersBetween(bottom: Delimiter, top: Delimiter): void {
-    if (bottom.next !== top) {
-      bottom.next = top
-      top.previous = bottom
+  private removeDelimitersBetween(args: { readonly bottom: Delimiter; readonly top: Delimiter }): void {
+    if (args.bottom.next !== args.top) {
+      args.bottom.next = args.top
+      args.top.previous = args.bottom
     }
   }
 
@@ -584,7 +639,7 @@ class InlineParser implements InlineScanner {
    * ```
    */
   processEmphasis(stackBottom: Delimiter | undefined): void {
-    const openersBottom: Array<Delimiter | undefined> = new Array(20).fill(stackBottom)
+    const openersBottom = MutableHashMap.empty<number, Delimiter | undefined>()
 
     let closer = this.delimiters
     while (closer !== undefined && closer.previous !== stackBottom) {
@@ -592,7 +647,7 @@ class InlineParser implements InlineScanner {
     }
 
     while (closer !== undefined) {
-      closer = closer.canClose ? this.processCloser(closer, stackBottom, openersBottom) : closer.next
+      closer = closer.canClose ? this.processCloser({ closer, stackBottom, openersBottom }) : closer.next
     }
 
     while (this.delimiters !== undefined && this.delimiters !== stackBottom) {
@@ -604,27 +659,28 @@ class InlineParser implements InlineScanner {
    * Pair `closer` with the nearest opener it can, and return the delimiter
    * the walk continues from.
    */
-  private processCloser(
-    closer: Delimiter,
-    stackBottom: Delimiter | undefined,
-    openersBottom: Array<Delimiter | undefined>
-  ): Delimiter | undefined {
-    const slot = openersBottomIndex(closer)
-    const opener = findOpener(closer, stackBottom, openersBottom[slot])
+  private processCloser(args: {
+    readonly closer: Delimiter
+    readonly stackBottom: Delimiter | undefined
+    readonly openersBottom: MutableHashMap.MutableHashMap<number, Delimiter | undefined>
+  }): Delimiter | undefined {
+    const slot = openersBottomIndex(args.closer)
+    const bottom = O.getOrElse(MutableHashMap.get(args.openersBottom, slot), () => args.stackBottom)
+    const opener = findOpener({ closer: args.closer, stackBottom: args.stackBottom, bottom })
     if (opener !== undefined) {
       // GFM strikethrough rides the same stack; the pairing rules that
       // differ from emphasis live in the construct module.
-      return closer.cc === C_ASTERISK || closer.cc === C_UNDERSCORE
-        ? this.insertEmphasis(opener, closer)
-        : insertStrikethrough(this, opener, closer)
+      return args.closer.cc === C_ASTERISK || args.closer.cc === C_UNDERSCORE
+        ? this.insertEmphasis({ opener, closer: args.closer })
+        : insertStrikethrough(this, opener, args.closer)
     }
 
     // Nothing above this point can ever match this closer, so future
     // searches stop here.
-    const next = closer.next
-    openersBottom[slot] = closer.previous
-    if (!closer.canOpen) {
-      this.removeDelimiter(closer)
+    const next = args.closer.next
+    MutableHashMap.set(args.openersBottom, slot, args.closer.previous)
+    if (!args.closer.canOpen) {
+      this.removeDelimiter(args.closer)
     }
     return next
   }
@@ -634,7 +690,8 @@ class InlineParser implements InlineScanner {
    * emphasis or strong node, and return the delimiter the walk continues
    * from — the closer itself while it still has delimiters to spend.
    */
-  private insertEmphasis(opener: Delimiter, closer: Delimiter): Delimiter | undefined {
+  private insertEmphasis(args: { readonly opener: Delimiter; readonly closer: Delimiter }): Delimiter | undefined {
+    const { opener, closer } = args
     // Two delimiters make strong emphasis, one makes emphasis.
     const useDelims = closer.numdelims >= 2 && opener.numdelims >= 2 ? 2 : 1
     const openerNode = opener.node
@@ -651,7 +708,7 @@ class InlineParser implements InlineScanner {
     emphasis.data.markerChar = closer.cc === C_UNDERSCORE ? "_" : "*"
     moveSiblings(emphasis, openerNode.next, closerNode)
     insertAfter(openerNode, emphasis)
-    this.removeDelimitersBetween(opener, closer)
+    this.removeDelimitersBetween({ bottom: opener, top: closer })
 
     if (opener.numdelims === 0) {
       unlink(openerNode)
@@ -672,15 +729,15 @@ class InlineParser implements InlineScanner {
     return sourceOffsetAt(this.source.segments, index, this.source.startOffset)
   }
 
-  private position(from: number, to: number): Position {
-    const start = this.offsetAt(from)
+  private position(args: { readonly from: number; readonly to: number }): Position {
+    const start = this.offsetAt(args.from)
     // `to` is exclusive, so it binds to one past the last included
     // character's source — not to the next segment's start. The two
     // disagree only where the subject dropped source text at a segment
     // boundary (stripped continuation indentation after a line ending):
     // there the node must end just past the line ending it consumed, the
     // shape mdast-util emits, pinned by the interop corpus.
-    const end = to > from ? this.offsetAt(to - 1) + 1 : this.offsetAt(to)
+    const end = args.to > args.from ? this.offsetAt(args.to - 1) + 1 : this.offsetAt(args.to)
     return this.positionOf(start, Math.max(end, start))
   }
 
@@ -709,9 +766,11 @@ class InlineParser implements InlineScanner {
    * void (nodes.length)
    * ```
    */
-  private materialize(parent: InlineNode, depth: number): ReadonlyArray<PhrasingContent> {
-    if (depth > MAX_NESTING_DEPTH) {
-      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, this.offsetAt(parent.start)))
+  private materialize(args: { readonly parent: InlineNode; readonly depth: number }): ReadonlyArray<PhrasingContent> {
+    if (args.depth > MAX_NESTING_DEPTH) {
+      return defect(
+        GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, args.depth, this.offsetAt(args.parent.start))
+      )
     }
 
     const children: PhrasingContent[] = []
@@ -721,20 +780,21 @@ class InlineParser implements InlineScanner {
       if (pendingText === undefined) {
         return
       }
-      if (pendingText.value.length > 0) {
+      if (Str.isNonEmpty(pendingText.value)) {
         children.push(
           trustedNode<Text>({
             type: "text",
             value: pendingText.value,
-            position: this.position(pendingText.start, pendingText.end)
+            position: this.position({ from: pendingText.start, to: pendingText.end })
           })
         )
       }
       pendingText = undefined
     }
 
-    for (const node of childrenOf(parent)) {
-      if (node.type === "text") {
+    for (const node of childrenOf(args.parent)) {
+      const nodeType = node.type
+      if (InlineNodeType.is.text(nodeType)) {
         // Merge the run rather than emitting a node per construct: two
         // text nodes side by side are one mdast text node.
         if (pendingText === undefined) {
@@ -747,16 +807,21 @@ class InlineParser implements InlineScanner {
       }
 
       flushText()
-      children.push(this.materializeNode(Struct.assign(node, { type: node.type }), depth))
+      children.push(this.materializeNode({ node, type: nodeType, depth: args.depth }))
     }
 
     flushText()
     return children
   }
 
-  private materializeNode(node: MaterializableInlineNode, depth: number): PhrasingContent {
-    return materializeInlineNode(node)(this.position(node.start, node.end), (child: InlineNode) =>
-      this.materialize(child, depth + 1)
+  private materializeNode(args: {
+    readonly node: InlineNode
+    readonly type: Exclude<InlineNodeType, "text">
+    readonly depth: number
+  }): PhrasingContent {
+    return materializeInlineNode({ node: args.node, type: args.type })(
+      this.position({ from: args.node.start, to: args.node.end }),
+      (child: InlineNode) => this.materialize({ parent: child, depth: args.depth + 1 })
     )
   }
 
@@ -819,7 +884,7 @@ class InlineParser implements InlineScanner {
     for (const pass of this.dialect.postprocess) {
       pass(this.root)
     }
-    return this.materialize(this.root, 0)
+    return this.materialize({ parent: this.root, depth: 0 })
   }
 }
 
@@ -834,26 +899,37 @@ class InlineParser implements InlineScanner {
  * eagerly resolved link. `position` comes from the block pass, which owns the
  * line index.
  *
- * **Example** (Keep an unresolved reference literal)
- *
- * ```ts
- * import * as HashMap from "effect/HashMap";
- * import { dual } from "effect/Function";
- * import { Point, Position } from "@beep/markdown/MarkdownNode";
- * import { parseInlines } from "./inlineParser.ts";
- *
- * const position = dual(2, (start: number, end: number): Position => Position.make({
- *   start: Point.make({ line: 1, column: start + 1, offset: start }),
- *   end: Point.make({ line: 1, column: end + 1, offset: end }),
- * }));
- * const text = "[foo]";
- * const nodes = parseInlines({ text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] }, HashMap.empty(), position);
- * void (nodes[0]?.type)
- * ```
- *
  * @category converting
  */
 export const parseInlines: {
+  /**
+   * Data-first: pass the inline source together with the reference map and position builder.
+   *
+   * **Example** (Keep an unresolved reference literal)
+   *
+   * ```ts
+   * import { dual } from "effect/Function"
+   * import * as HashMap from "effect/HashMap"
+   *
+   * import { Point, Position } from "@beep/markdown/MarkdownNode"
+   *
+   * import { parseInlines } from "./inlineParser.ts"
+   *
+   * const position = dual(2, (start: number, end: number): Position =>
+   *   Position.make({
+   *     start: Point.make({ line: 1, column: start + 1, offset: start }),
+   *     end: Point.make({ line: 1, column: end + 1, offset: end })
+   *   })
+   * )
+   * const text = "[foo]"
+   * const nodes = parseInlines(
+   *   { text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] },
+   *   HashMap.empty(),
+   *   position
+   * )
+   * void (nodes[0]?.type)
+   * ```
+   */
   (
     source: InlineSource.Encoded,
     refmap: HashMap.HashMap<string, Definition>,
@@ -861,6 +937,33 @@ export const parseInlines: {
     dialect?: InlineDialectName,
     footnoteLabels?: HashSet.HashSet<string>
   ): ReadonlyArray<PhrasingContent>
+  /**
+   * Data-last: bind the reference map and position builder for a pipe over an inline source.
+   *
+   * **Example** (Pipe an inline source into parseInlines)
+   *
+   * ```ts
+   * import { dual, pipe } from "effect/Function"
+   * import * as HashMap from "effect/HashMap"
+   *
+   * import { Point, Position } from "@beep/markdown/MarkdownNode"
+   *
+   * import { parseInlines } from "./inlineParser.ts"
+   *
+   * const position = dual(2, (start: number, end: number): Position =>
+   *   Position.make({
+   *     start: Point.make({ line: 1, column: start + 1, offset: start }),
+   *     end: Point.make({ line: 1, column: end + 1, offset: end })
+   *   })
+   * )
+   * const text = "[foo]"
+   * const nodes = pipe(
+   *   { text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] },
+   *   parseInlines(HashMap.empty(), position)
+   * )
+   * void (nodes[0]?.type)
+   * ```
+   */
   (
     refmap: HashMap.HashMap<string, Definition>,
     position: PositionOf,

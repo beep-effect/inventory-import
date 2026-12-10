@@ -6,6 +6,7 @@ import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 
 import { Heading, ListItem, Paragraph, Root, TableCell, TableRow, Text } from "@beep/markdown/MarkdownNode"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { MaterializedBlock } from "../../src/internal/blockTypes.ts"
 import {
@@ -14,28 +15,29 @@ import {
   BlockNode,
   BlockStartResult,
   BlockType,
-  containsFlow,
-  containsNothing,
   DefinitionData,
-  flowChildren,
   FootnoteData,
   ListData,
-  listItemChildren,
   ListType,
-  makeBlockNode,
   PreparedInline,
   RawInlineSegment,
   RawInlineSlice,
-  tableCellChildren,
   TableData,
+  containsFlow,
+  containsNothing,
+  flowChildren,
+  listItemChildren,
+  makeBlockNode,
+  tableCellChildren,
   tableRowChildren
 } from "../../src/internal/blockTypes.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+type Tag = "root" | "paragraph" | "listItem" | "tableRow" | "tableCell"
 // literal-case: CommonMark, GFM, and mdast specification spellings
-const Tags = S.Array(S.Literals(["root", "paragraph", "listItem", "tableRow", "tableCell"]))
-const construct = (tag: (typeof Tags.Type)[number]): MaterializedBlock =>
+const Tags = S.Array(LiteralKit(["root", "paragraph", "listItem", "tableRow", "tableCell"]))
+const construct = (tag: Tag): MaterializedBlock =>
   Match.value(tag).pipe(
     Match.when("root", () => Root.make({ children: [] })),
     Match.when("paragraph", () => Paragraph.make({ children: [] })),
@@ -103,7 +105,7 @@ describe("blockTypes properties", () => {
 it.effect.prop(
   "RawInlineSegment decodes finite plain source runs",
   [Arbitrary.schema(RawInlineSegment)],
-  Effect.fnUntraced(function* ([segment]) {
+  Effect.fnUntraced(function* ([segment]): Effect.fn.Return<void, S.SchemaError> {
     const decoded = yield* S.decodeEffect(RawInlineSegment)(segment)
     assert.deepStrictEqual(decoded, segment)
     assert.isFalse("_tag" in decoded)
@@ -163,7 +165,7 @@ it.effect.prop(
 it.effect.prop(
   "definition payload schema round-trips the exact optional title key",
   [Arbitrary.schema(DefinitionData)],
-  Effect.fnUntraced(function* ([definition]) {
+  Effect.fnUntraced(function* ([definition]): Effect.fn.Return<void, S.SchemaError> {
     const encoded = yield* S.encodeEffect(DefinitionData)(definition)
     const decoded = yield* S.decodeEffect(DefinitionData)(encoded)
     assert.deepStrictEqual(decoded, definition)
@@ -176,7 +178,7 @@ it.effect.prop(
 it.effect.prop(
   "footnote payload schema round-trips normalized and raw labels",
   [Arbitrary.schema(FootnoteData)],
-  Effect.fnUntraced(function* ([footnote]) {
+  Effect.fnUntraced(function* ([footnote]): Effect.fn.Return<void, S.SchemaError> {
     const encoded = yield* S.encodeEffect(FootnoteData)(footnote)
     const decoded = yield* S.decodeEffect(FootnoteData)(encoded)
     assert.deepStrictEqual(decoded, footnote)
@@ -205,17 +207,17 @@ it("payload schemas retain required fields and verdict schemas retain numeric co
 it("mutable engine records start from their documented defaults", () => {
   const list = new ListData("ordered", 2)
   assert.deepStrictEqual(
-    [list.type, list.markerOffset, list.padding, list.tight, "start" in list, "bulletChar" in list],
-    ["ordered", 2, 0, true, false, false]
+    [list.type, list.markerOffset, list.padding, list.tight, list.start, list.bulletChar],
+    ["ordered", 2, 0, true, undefined, undefined]
   )
   assert.deepStrictEqual(ListType.literals, ["bullet", "ordered"])
   const table = new TableData(["left", null], 2)
   assert.deepStrictEqual([table.align, table.columns, table.rows, table.nonemptyCells], [["left", null], 2, 0, 0])
   const data = new BlockData()
-  assert.isFalse("lang" in data, "declared, not initialized: an unset field is absent, not undefined")
-  assert.isFalse("listData" in data)
+  assert.isUndefined(data.lang)
+  assert.isUndefined(data.listData)
   data.lang = "ts"
-  assert.isTrue("lang" in data)
+  assert.strictEqual(data.lang, "ts")
   assert.isFalse(containsNothing("paragraph"))
   assert.isTrue(containsFlow("paragraph"))
   assert.isFalse(containsFlow("listItem"))

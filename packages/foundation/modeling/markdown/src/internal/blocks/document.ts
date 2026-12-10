@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -12,7 +15,7 @@
  */
 
 import type { Root } from "../../MarkdownNode.ts"
-import { alwaysContinues, BlockConstruct, containerMaterializer, containsFlow, flowChildren } from "../blockTypes.ts"
+import { BlockConstruct, alwaysContinues, containerMaterializer, containsFlow, flowChildren } from "../blockTypes.ts"
 import { trustedNode } from "../nodes.ts"
 
 /**

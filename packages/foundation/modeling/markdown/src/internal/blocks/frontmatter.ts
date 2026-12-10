@@ -2,6 +2,8 @@
  * The frontmatter capture — an offset-0 pre-scan, deliberately NOT a
  * registry construct.
  *
+ * **Details**
+ *
  * A registry entry would give this construct powers it must never have:
  * block starts can fire on any line, and frontmatter exists only as the very
  * first thing in a document. The scan runs once, before the line loop, and
@@ -28,11 +30,11 @@
  * `closeSequence` states consume `markdownSpace` before the line ending),
  * so remark-frontmatter agrees; gray-matter trims the opening line's
  * language hint and closes on any line that starts with the delimiter; and
- * @changesets/parse 1.0.0 closes on `---` followed by any whitespace. A
+ * `changesets/parse` 1.0.0 closes on `---` followed by any whitespace. A
  * widening of the upstream kit grammar, which required the exact fence.
  * Leading indentation is still not a fence: micromark (`Indent not
  * allowed`) and gray-matter (an offset-0 `startsWith` and a `\n---` close)
- * reject it, and only @changesets/parse accepts it. Line terminators are
+ * reject it, and only `changesets/parse` accepts it. Line terminators are
  * already stripped by the preprocessor, so CRLF sources need no special
  * casing here.
  * - No closing fence, no frontmatter: the scan returns null and the
@@ -50,6 +52,8 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { FrontmatterFormat } from "../../MarkdownNode.ts"
 import { $I } from "../identity.ts"
@@ -82,7 +86,8 @@ const openingRule = (line: string): FenceRule | undefined =>
   FENCES.pipe(HashMap.get(fenceSpelling(line)), O.getOrUndefined)
 
 /** Whether `line` is `rule`'s closing fence, trailing spaces and tabs allowed. */
-const isClosingFence = (line: string, rule: FenceRule): boolean => fenceSpelling(line) === rule.close
+const isClosingFence = (args: { readonly line: string; readonly rule: FenceRule }): boolean =>
+  fenceSpelling(args.line) === args.rule.close
 
 /**
  * A preprocessed frontmatter capture with raw interior terminators and source boundaries.
@@ -117,9 +122,6 @@ export class FrontmatterCapture extends S.Opaque<FrontmatterCapture, { readonly 
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace FrontmatterCapture {
   /**
    * The plain capture record: a constructed {@link FrontmatterCapture} or an object literal with the same fields.
@@ -139,13 +141,17 @@ export declare namespace FrontmatterCapture {
  * joined by the source's own terminators between them (a terminator never
  * holds U+0000, so slicing it from the source is exact).
  */
-const interiorValue = (lines: ReadonlyArray<SourceLine.Encoded>, closeIndex: number, text: string): string => {
+const interiorValue = (args: {
+  readonly lines: ReadonlyArray<SourceLine.Encoded>
+  readonly closeIndex: number
+  readonly text: string
+}): string => {
   let value = ""
-  for (let inner = 1; inner < closeIndex; inner += 1) {
-    const current = A.getUnsafe(lines, inner)
+  for (let inner = 1; inner < args.closeIndex; inner += 1) {
+    const current = A.getUnsafe(args.lines, inner)
     value += current.text
-    if (inner + 1 < closeIndex) {
-      value += Str.slice(current.start + current.text.length, A.getUnsafe(lines, inner + 1).start)(text)
+    if (inner + 1 < args.closeIndex) {
+      value += Str.slice(current.start + current.text.length, A.getUnsafe(args.lines, inner + 1).start)(args.text)
     }
   }
   return value
@@ -166,23 +172,40 @@ const interiorValue = (lines: ReadonlyArray<SourceLine.Encoded>, closeIndex: num
  * Returns `null` when the document has no frontmatter — which is the common
  * case and never an error.
  *
- * **Example** (Capture preprocessed YAML frontmatter)
- *
- * ```ts
- * import { scanFrontmatter } from "./frontmatter.ts";
- * import { preprocessLines } from "../preprocess.ts";
- *
- * const text = "---\nname: Ada\n---\nbody";
- * const capture = scanFrontmatter(preprocessLines(text), text);
- * void (capture?.format)
- * void (capture?.value)
- * void [scanFrontmatter(preprocessLines("body"), "body")]
- * ```
- *
  * @category converting
  */
 export const scanFrontmatter: {
+  /**
+   * Data-first: pass the preprocessed lines and the original source text.
+   *
+   * **Example** (Capture preprocessed YAML frontmatter)
+   *
+   * ```ts
+   * import { preprocessLines } from "../preprocess.ts"
+   * import { scanFrontmatter } from "./frontmatter.ts"
+   *
+   * const text = "---\nname: Ada\n---\nbody"
+   * const capture = scanFrontmatter(preprocessLines(text), text)
+   * void [capture?.format, capture?.value, scanFrontmatter(preprocessLines("body"), "body")]
+   * ```
+   */
   (lines: ReadonlyArray<SourceLine.Encoded>, text: string): FrontmatterCapture | null
+  /**
+   * Data-last: bind the original source text for a pipe over preprocessed lines.
+   *
+   * **Example** (Pipe preprocessed lines into scanFrontmatter)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { preprocessLines } from "../preprocess.ts"
+   * import { scanFrontmatter } from "./frontmatter.ts"
+   *
+   * const text = "---\nname: Ada\n---\nbody"
+   * const capture = pipe(preprocessLines(text), scanFrontmatter(text))
+   * void [capture?.format, capture?.value]
+   * ```
+   */
   (text: string): (lines: ReadonlyArray<SourceLine.Encoded>) => FrontmatterCapture | null
 } = dual(2, (lines: ReadonlyArray<SourceLine.Encoded>, text: string): FrontmatterCapture | null => {
   const opening = lines[0]
@@ -192,10 +215,10 @@ export const scanFrontmatter: {
   }
   for (let closeIndex = 1; closeIndex < lines.length; closeIndex += 1) {
     const closing = A.getUnsafe(lines, closeIndex)
-    if (isClosingFence(closing.text, rule)) {
+    if (isClosingFence({ line: closing.text, rule })) {
       return FrontmatterCapture.make({
         format: rule.format,
-        value: interiorValue(lines, closeIndex, text),
+        value: interiorValue({ lines, closeIndex, text }),
         lineCount: closeIndex + 1,
         endOffset: closing.start + closing.text.length
       })
@@ -217,10 +240,16 @@ export const RawNewline = LiteralKit(["\n", "\r\n", "\r"]).pipe(
   })
 )
 
-/**
- * @category models
- */
-export type RawNewline = S.Schema.Type<typeof RawNewline>
+export type RawNewline = typeof RawNewline.Type
+
+export declare namespace RawNewline {
+  /**
+   * The encoded form accepted by `RawNewline`.
+   *
+   * @category models
+   */
+  export type Encoded = "\n" | "\r\n" | "\r"
+}
 
 /**
  * An exact raw frontmatter capture retaining value bytes, opening newline and body boundary.
@@ -254,9 +283,6 @@ export class RawFrontmatterCapture extends S.Opaque<RawFrontmatterCapture, { rea
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace RawFrontmatterCapture {
   /**
    * The plain raw capture record: a constructed {@link RawFrontmatterCapture} or an object literal with the same fields.
@@ -280,11 +306,14 @@ const decodeRawNewline = S.decodeUnknownResult(RawNewline)
  * Where the line starting at `from` ends, and where the next one starts:
  * equal at the end of `source`, where the last line has no terminator.
  */
-const lineBounds = (source: string, from: number): readonly [lineEnd: number, next: number] => {
-  reRawTerminator.lastIndex = from
-  const terminator = reRawTerminator.exec(source)
+const lineBounds = (args: {
+  readonly source: string
+  readonly from: number
+}): readonly [lineEnd: number, next: number] => {
+  reRawTerminator.lastIndex = args.from
+  const terminator = reRawTerminator.exec(args.source)
   return terminator === null
-    ? [source.length, source.length]
+    ? [args.source.length, args.source.length]
     : [terminator.index, terminator.index + terminator[0].length]
 }
 
@@ -292,19 +321,19 @@ const lineBounds = (source: string, from: number): readonly [lineEnd: number, ne
  * Scan the lines after the opening fence for `rule`'s closing fence,
  * capturing everything between the two.
  */
-const closingFence = (
-  source: string,
-  rule: FenceRule,
-  newline: RawNewline,
-  valueStart: number
-): O.Option<RawFrontmatterCapture> => {
-  for (let lineStart = valueStart; ;) {
-    const [lineEnd, next] = lineBounds(source, lineStart)
-    if (isClosingFence(Str.slice(lineStart, lineEnd)(source), rule)) {
+const closingFence = (args: {
+  readonly source: string
+  readonly rule: FenceRule
+  readonly newline: RawNewline
+  readonly valueStart: number
+}): O.Option<RawFrontmatterCapture> => {
+  for (let lineStart = args.valueStart; ;) {
+    const [lineEnd, next] = lineBounds({ source: args.source, from: lineStart })
+    if (isClosingFence({ line: Str.slice(lineStart, lineEnd)(args.source), rule: args.rule })) {
       return RawFrontmatterCapture.makeOption({
-        format: rule.format,
-        value: Str.slice(valueStart, lineStart)(source),
-        newline,
+        format: args.rule.format,
+        value: Str.slice(args.valueStart, lineStart)(args.source),
+        newline: args.newline,
         bodyOffset: next
       })
     }
@@ -352,11 +381,11 @@ export const scanRawFrontmatter = (source: string): O.Option<RawFrontmatterCaptu
   // The opening fence line: source up to the first terminator. It must be
   // a fence (trailing spaces and tabs allowed) and must be terminated — a
   // closing fence needs somewhere to live.
-  const [openingEnd, valueStart] = lineBounds(source, 0)
+  const [openingEnd, valueStart] = lineBounds({ source, from: 0 })
   const rule = openingRule(Str.slice(0, openingEnd)(source))
   if (rule === undefined || valueStart === openingEnd) {
     return O.none()
   }
   const newline = Result.getOrThrow(decodeRawNewline(Str.slice(openingEnd, valueStart)(source)))
-  return closingFence(source, rule, newline, valueStart)
+  return closingFence({ source, rule, newline, valueStart })
 }

@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -7,6 +8,7 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { MarkdownParseError, MarkdownStringifyError } from "@beep/markdown/Markdown"
 import { Markdown } from "@beep/markdown/Markdown"
 
 import { parseBlocks } from "../../../src/internal/blockParser.ts"
@@ -25,7 +27,8 @@ const words = S.Array(S.Literals(["alpha", "beta", "gamma", "delta", "é", "世�
 
 // literal-case: CommonMark, GFM, and mdast specification spellings
 const styles = Arbitrary.schema(S.Literals(["one", "Two", "THREE"]))
-const sourceOf = (text: string, style: string) => `[${style}]: /target "title"\n\n[${text}][${style}]\n`
+const sourceOf = (args: { readonly text: string; readonly style: string }): string =>
+  `[${args.style}]: /target "title"\n\n[${args.text}][${args.style}]\n`
 
 const countedDefinitionParagraph = (size: number) => {
   const reads = { count: 0 }
@@ -71,10 +74,11 @@ const countedDefinitionParagraph = (size: number) => {
   return { reads, parent, before, block, after, segments, lines, prefix, suffix }
 }
 
-const assertSplitDefinitions = (parent: BlockNode, lines: ReadonlyArray<string>): void => {
+const assertSplitDefinitions = (args: { readonly parent: BlockNode; readonly lines: ReadonlyArray<string> }): void => {
   let offset = 0
-  A.forEach(lines, (line, index) => {
-    const definition = parent.children[index + 1] ?? assert.fail(`expected definition ${index}`)
+  A.forEach(args.lines, (line, index) => {
+    const definition = args.parent.children[index + 1]
+    assertDefined(definition)
     assert.strictEqual(definition.data.definition?.identifier, `key${index}`)
     assert.strictEqual(definition.data.definition?.url, `/target${index}`)
     assert.strictEqual(
@@ -141,7 +145,7 @@ describe("linkReferenceDefinition parser properties", () => {
       assert.strictEqual(parent.children[0], before)
       assert.strictEqual(parent.children[size + 1], block)
       assert.strictEqual(parent.children[size + 2], after)
-      assertSplitDefinitions(parent, lines)
+      assertSplitDefinitions({ parent, lines })
       assert.strictEqual(block.stringContent, suffix)
       assert.strictEqual(block.startLine, 7 + size)
       assert.strictEqual(block.startOffset, 100 + prefix.length + size * 2)
@@ -163,7 +167,13 @@ describe("linkReferenceDefinition parser properties", () => {
       assert.strictEqual(definition.identifier, "key")
       assert.strictEqual(definition.url, index % 2 === 0 ? "/first" : "/later")
     }
-    assert.strictEqual(O.getOrUndefined(HashMap.get(parsed.refmap, "KEY")), parsed.root.children[0])
+    parsed.refmap.pipe(
+      HashMap.get("KEY"),
+      O.match({
+        onNone: () => assert.fail("expected KEY in refmap"),
+        onSome: (value) => assert.strictEqual(value, parsed.root.children[0])
+      })
+    )
     assert.strictEqual(parsed.definitionOrder.length, 1)
     assert.strictEqual(parsed.definitionOrder[0]?.[1], parsed.root.children[0])
   })
@@ -171,8 +181,8 @@ describe("linkReferenceDefinition parser properties", () => {
   it.effect.prop(
     "parse/stringify preserves all semantic fields and stabilizes",
     [words, styles],
-    Effect.fnUntraced(function* ([text, style]) {
-      const source = sourceOf(text, style)
+    Effect.fnUntraced(function* ([text, style]): Effect.fn.Return<void, MarkdownParseError | MarkdownStringifyError> {
+      const source = sourceOf({ text, style })
       const parsed = yield* Markdown.parse(source)
       const serialized = yield* Markdown.stringify(parsed)
       const reparsed = yield* Markdown.parse(serialized)
@@ -196,7 +206,7 @@ describe("linkReferenceDefinition parser properties", () => {
         const block = makeBlockNode("paragraph", 0, 1)
         block.parent = parent
         parent.children.push(block)
-        block.stringContent = sourceOf(text, style)
+        block.stringContent = sourceOf({ text, style })
         block.segments.push({ textOffset: 0, sourceOffset: 0, length: block.stringContent.length })
         extractDefinitions(block)
         assert.strictEqual(parent.children.length, 2)

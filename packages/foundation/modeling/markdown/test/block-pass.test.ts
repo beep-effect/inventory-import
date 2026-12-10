@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertDefined, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -10,16 +11,16 @@ import * as Str from "effect/String"
 import { Point } from "@beep/markdown/MarkdownNode"
 
 import { parseBlocks } from "../src/internal/blockParser.ts"
-import { GuardExceeded, isGuardExceeded } from "../src/internal/carriers.ts"
+import { GuardExceeded } from "../src/internal/carriers.ts"
 import { MAX_NESTING_DEPTH } from "../src/internal/limits.ts"
 import { columnsToNextTabStop, preprocessLines, replaceNul } from "../src/internal/preprocess.ts"
 
-const sliceOf = (
-  source: string,
-  node: {
+const sliceOf = (args: {
+  readonly source: string
+  readonly node: {
     readonly position: { readonly start: { readonly offset: number }; readonly end: { readonly offset: number } }
   }
-) => Str.slice(node.position.start.offset, node.position.end.offset)(source)
+}) => Str.slice(args.node.position.start.offset, args.node.position.end.offset)(args.source)
 
 describe("preprocess", () => {
   describe("line splitting", () => {
@@ -157,11 +158,12 @@ describe("block pass", () => {
 
     it("leaves fence fields genuinely absent on indented code", () => {
       const [code] = parseBlocks("    x = 1\n").root.children
-      assert.strictEqual(code?.type, "code")
-      assert.isFalse(P.hasProperty(code ?? {}, "fenceChar"))
-      assert.isFalse(P.hasProperty(code ?? {}, "fenceLength"))
-      assert.isFalse(P.hasProperty(code ?? {}, "lang"))
-      assert.isFalse(P.hasProperty(code ?? {}, "meta"))
+      assertDefined(code)
+      assert.strictEqual(code.type, "code")
+      assert.isFalse(P.hasProperty(code, "fenceChar"))
+      assert.isFalse(P.hasProperty(code, "fenceLength"))
+      assert.isFalse(P.hasProperty(code, "lang"))
+      assert.isFalse(P.hasProperty(code, "meta"))
     })
   })
 
@@ -173,8 +175,8 @@ describe("block pass", () => {
 
       assert.isDefined(heading)
       assert.isDefined(paragraph)
-      assert.strictEqual(sliceOf(source, heading), "# Title")
-      assert.strictEqual(sliceOf(source, paragraph), "Hello\nworld")
+      assert.strictEqual(sliceOf({ source, node: heading }), "# Title")
+      assert.strictEqual(sliceOf({ source, node: paragraph }), "Hello\nworld")
     })
 
     it("pulls an indented code block's end back past its trailing blank lines", () => {
@@ -184,7 +186,7 @@ describe("block pass", () => {
       assert.strictEqual(code?.type, "code")
       assert.isDefined(code)
       assert.strictEqual(
-        sliceOf(source, code),
+        sliceOf({ source, node: code }),
         "    foo",
         "the span keeps the four indent columns (mdast-util's convention, pinned by the interop corpus) and drops trailing blanks"
       )
@@ -202,7 +204,9 @@ describe("block pass", () => {
     it("keeps offsets monotonic and inside the source for every node", () => {
       const source = "# a\n\ntext one\ntext two\n\n    code\n\n***\n\n# b\n"
       const { root } = parseBlocks(source)
-      const check = (node: { position: { start: { offset: number }; end: { offset: number } } }): void => {
+      const check = (node: {
+        readonly position: { readonly start: { readonly offset: number }; readonly end: { readonly offset: number } }
+      }): void => {
         assert.isAtLeast(node.position.start.offset, 0)
         assert.isAtMost(node.position.start.offset, node.position.end.offset)
         assert.isAtMost(node.position.end.offset, source.length)
@@ -360,9 +364,11 @@ describe("container blocks", () => {
 
     it("nests a list inside a list item", () => {
       const [outer] = parseBlocks("- a\n  - b\n").root.children
-      const item = outer?.type === "list" ? outer.children[0] : undefined
+      if (outer?.type !== "list") assert.fail("expected outer list")
+      const item = outer.children[0]
+      assertDefined(item)
       assert.deepStrictEqual(
-        A.map(item?.children ?? [], (child) => child.type),
+        A.map(item.children, (child) => child.type),
         ["paragraph", "list"]
       )
     })
@@ -388,15 +394,18 @@ describe("container blocks", () => {
 
     it("leaves lang and meta absent for a bare fence", () => {
       const [code] = parseBlocks("```\nx\n```\n").root.children
-      assert.isFalse(P.hasProperty(code ?? {}, "lang"))
-      assert.isFalse(P.hasProperty(code ?? {}, "meta"))
+      assertDefined(code)
+      assert.isFalse(P.hasProperty(code, "lang"))
+      assert.isFalse(P.hasProperty(code, "meta"))
     })
 
     it("tells a fenced block from an indented one by its fence fields", () => {
       const [fenced] = parseBlocks("```\nx\n```\n").root.children
       const [indented] = parseBlocks("    x\n").root.children
-      assert.isTrue(P.hasProperty(fenced ?? {}, "fenceChar"))
-      assert.isFalse(P.hasProperty(indented ?? {}, "fenceChar"))
+      assertDefined(fenced)
+      assertDefined(indented)
+      assert.isTrue(P.hasProperty(fenced, "fenceChar"))
+      assert.isFalse(P.hasProperty(indented, "fenceChar"))
     })
   })
 
@@ -452,7 +461,7 @@ describe("container blocks", () => {
       }
       assert.strictEqual(heading.depth, 1)
       assert.strictEqual(heading.headingStyle, "setext")
-      assert.strictEqual(sliceOf(source, heading), "Foo\nbar\n===")
+      assert.strictEqual(sliceOf({ source, node: heading }), "Foo\nbar\n===")
     })
 
     it("reads a dash underline as depth two", () => {
@@ -483,7 +492,7 @@ describe("link reference definitions", () => {
     assert.strictEqual(definition.label, "foo")
     assert.strictEqual(definition.url, "/url")
     assert.strictEqual(definition.title, "title")
-    assert.strictEqual(sliceOf(source, definition), '[foo]: /url "title"')
+    assert.strictEqual(sliceOf({ source, node: definition }), '[foo]: /url "title"')
   })
 
   it("stores the decoded destination, leaving the encoding to the renderer", () => {
@@ -517,7 +526,8 @@ describe("link reference definitions", () => {
 
   it("omits an absent title rather than storing undefined", () => {
     const [definition] = parseBlocks("[foo]: /url\n").root.children
-    assert.isFalse(P.hasProperty(definition ?? {}, "title"))
+    assertDefined(definition)
+    assert.isFalse(P.hasProperty(definition, "title"))
   })
 
   describe("the refmap", () => {
@@ -535,7 +545,10 @@ describe("link reference definitions", () => {
     it("lets the first definition win", () => {
       const { refmap } = parseBlocks("[foo]: /first\n[foo]: /second\n")
       assert.strictEqual(HashMap.size(refmap), 1)
-      assert.strictEqual(refmap.pipe(HashMap.get("FOO"), O.getOrUndefined)?.url, "/first")
+      assertSome(
+        O.map(HashMap.get(refmap, "FOO"), (def) => def.url),
+        "/first"
+      )
     })
 
     it("collects definitions from inside containers", () => {
@@ -546,7 +559,10 @@ describe("link reference definitions", () => {
     it("holds a `__proto__` label as a key, never as a prototype write", () => {
       const { refmap } = parseBlocks("[__proto__]: /url\n")
       assert.isTrue(HashMap.has(refmap, "__PROTO__"))
-      assert.strictEqual(refmap.pipe(HashMap.get("__PROTO__"), O.getOrUndefined)?.url, "/url")
+      assertSome(
+        O.map(HashMap.get(refmap, "__PROTO__"), (def) => def.url),
+        "/url"
+      )
       assert.isTrue(
         HashMap.isHashMap(refmap),
         "an Effect HashMap keeps the label as data: a plain object would write a prototype instead of a key"
@@ -574,9 +590,9 @@ describe("hardening", () => {
     Result.match(outcome, {
       onSuccess: () => assert.fail("a deep document must trip the guard, not succeed"),
       onFailure: (caught) => {
-        assert.isTrue(isGuardExceeded(caught), "a deep document must trip the guard, not overflow the stack")
+        assert.isTrue(GuardExceeded.is(caught), "a deep document must trip the guard, not overflow the stack")
         assert.isFalse(caught instanceof RangeError)
-        if (isGuardExceeded(caught)) {
+        if (GuardExceeded.is(caught)) {
           assert.strictEqual(caught.reason, "NestingDepthExceeded")
           assert.strictEqual(caught.limit, MAX_NESTING_DEPTH)
         }

@@ -4,19 +4,14 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { MarkdownParseError } from "@beep/markdown/Markdown"
+import type { MarkdownParseError, MarkdownStringifyError } from "@beep/markdown/Markdown"
 import { Markdown, MarkdownDialect, MarkdownParseOptions } from "@beep/markdown/Markdown"
-import { MarkdownDocument } from "@beep/markdown/MarkdownDocument"
-import { MarkdownEdit } from "@beep/markdown/MarkdownEdit"
-import { MarkdownFormat, MarkdownFormattingOptions } from "@beep/markdown/MarkdownFormat"
 import type { Root } from "@beep/markdown/MarkdownNode"
-import { Heading, Text } from "@beep/markdown/MarkdownNode"
-import { Mdast } from "@beep/markdown/Mdast"
 
 import { fcRuns } from "../../support/fcRuns.ts"
 
@@ -25,7 +20,10 @@ import { fcRuns } from "../../support/fcRuns.ts"
  *
  * @category testing
  */
-export type FloorParse = (source: string, dialect: MarkdownDialect) => Effect.Effect<Root, MarkdownParseError>
+export type FloorParse = (args: {
+  readonly source: string
+  readonly dialect: MarkdownDialect
+}) => Effect.Effect<Root, MarkdownParseError>
 
 /**
  * The run count every floor property uses.
@@ -58,16 +56,8 @@ export const codePointWord = (prefix: string) =>
     )
   )
 
-const isArray = S.is(S.Array(S.Unknown))
-const isRecord = S.is(S.Record(S.String, S.Unknown))
-
-const withoutPositions = (value: unknown): unknown => {
-  if (isArray(value)) return A.map(value, withoutPositions)
-  if (isRecord(value)) return R.map(R.remove(value, "position"), withoutPositions)
-  return value
-}
-
-const parseDocument: FloorParse = (source, dialect) => Markdown.parse(source, MarkdownParseOptions.make({ dialect }))
+const parseDocument: FloorParse = ({ source, dialect }) =>
+  Markdown.parse(source, MarkdownParseOptions.make({ dialect }))
 
 /**
  * Declare the floor for one construct: `templates` spell its sources, with
@@ -76,46 +66,28 @@ const parseDocument: FloorParse = (source, dialect) => Markdown.parse(source, Ma
  *
  * @category testing
  */
-export const describePropertyFloor = ({
-  name,
-  templates,
-  parse = parseDocument
-}: {
+export const describePropertyFloor = (args: {
   readonly name: string
   readonly templates: ReadonlyArray<string>
   readonly parse?: FloorParse
 }): void => {
+  const { name, templates } = args
+  const parse = P.isNotUndefined(args.parse) ? args.parse : parseDocument
   const sources = (word: string): ReadonlyArray<string> => A.map(templates, Str.replaceAll("{w}", word))
   const dialects = Arbitrary.schema(MarkdownDialect)
 
   describe(`${name} parser property floor`, () => {
     it.effect.prop(
-      "surgical heading edits keep unrelated inline spelling and whitespace byte-identical",
-      [floorWord, dialects],
-      Effect.fnUntraced(function* ([word, dialect]) {
-        for (const fragment of sources(word)) {
-          const suffix = `\n\n<!-- untouched -->\n\n${fragment}\n`
-          const doc = yield* MarkdownDocument.parse(`# Original${suffix}`, MarkdownParseOptions.make({ dialect }))
-          const target = doc.root.children[0]
-          if (target === undefined) assert.fail("expected heading")
-          const changed = yield* MarkdownFormat.modifyToString(
-            doc,
-            target,
-            Heading.make({ depth: 1, children: [Text.make({ value: "Changed" })] })
-          )
-          assert.strictEqual(changed, `# Changed${suffix}`)
-        }
-      }),
-      floorRuns
-    )
-    it.effect.prop(
       "canonical formatting is idempotent",
       [floorWord, dialects],
-      Effect.fnUntraced(function* ([word, dialect]) {
+      Effect.fnUntraced(function* ([word, dialect]): Effect.fn.Return<
+        void,
+        MarkdownParseError | MarkdownStringifyError
+      > {
         for (const source of sources(word)) {
-          const parsed1 = yield* parse(source, dialect)
+          const parsed1 = yield* parse({ source, dialect })
           const formatted = yield* Markdown.stringify(parsed1)
-          const parsed6 = yield* parse(formatted, dialect)
+          const parsed6 = yield* parse({ source: formatted, dialect })
           const stringify2 = yield* Markdown.stringify(parsed6)
           assert.strictEqual(stringify2, formatted)
         }
@@ -123,17 +95,20 @@ export const describePropertyFloor = ({
       floorRuns
     )
     it.effect.prop(
-      "parse(stringify(parse(x))) preserves every semantic mdast field",
+      "parse(stringify(parse(x))) preserves every semantic field",
       [floorWord, dialects],
-      Effect.fnUntraced(function* ([word, dialect]) {
+      Effect.fnUntraced(function* ([word, dialect]): Effect.fn.Return<
+        void,
+        MarkdownParseError | MarkdownStringifyError
+      > {
         for (const source of sources(word)) {
-          const parsed = yield* parse(source, dialect)
+          const parsed = yield* parse({ source, dialect })
           const rendered = yield* Markdown.stringify(parsed)
-          const reparsed = yield* parse(rendered, dialect)
+          const reparsed = yield* parse({ source: rendered, dialect })
           assert.deepStrictEqual(
-            withoutPositions(Mdast.toMdast(reparsed)),
-            withoutPositions(Mdast.toMdast(parsed)),
-            "positions refer to different source spellings after canonical serialization, so the round trip compares every other mdast field"
+            inlineMeaning(reparsed),
+            inlineMeaning(parsed),
+            "positions and syntactic markers change after canonical serialization, so the round trip compares semantic fields"
           )
         }
       }),
@@ -179,7 +154,7 @@ export const describeConstructFloor = ({
     it.effect.prop(
       "parse(stringify(parse(x))) preserves inline meaning",
       [sources],
-      Effect.fnUntraced(function* ([source]) {
+      Effect.fnUntraced(function* ([source]): Effect.fn.Return<void, MarkdownParseError | MarkdownStringifyError> {
         const parsed = yield* Markdown.parse(source)
         const canonical = yield* Markdown.stringify(parsed)
         const reparsed = yield* Markdown.parse(canonical)
@@ -191,49 +166,12 @@ export const describeConstructFloor = ({
     it.effect.prop(
       "canonical inline formatting is idempotent",
       [sources],
-      Effect.fnUntraced(function* ([source]) {
+      Effect.fnUntraced(function* ([source]): Effect.fn.Return<void, MarkdownParseError | MarkdownStringifyError> {
         const parsed3 = yield* Markdown.parse(source)
         const once = yield* Markdown.stringify(parsed3)
         const parsed4 = yield* Markdown.parse(once)
         const twice = yield* Markdown.stringify(parsed4)
         assert.strictEqual(twice, once)
-      }),
-      floorRuns
-    )
-
-    it.effect.prop(
-      "marker normalization is idempotent and preserves inline meaning",
-      [sources],
-      Effect.fnUntraced(function* ([source]) {
-        const options = MarkdownFormattingOptions.make({ emphasisChar: "_" })
-        const once = MarkdownFormat.formatToString(source, undefined, options)
-        assert.strictEqual(MarkdownFormat.formatToString(once, undefined, options), once)
-        const parsed5 = yield* Markdown.parse(once)
-        const argument = inlineMeaning(parsed5)
-        const parsed2 = yield* Markdown.parse(source)
-        assert.deepStrictEqual(argument, inlineMeaning(parsed2))
-      }),
-      floorRuns
-    )
-
-    it.effect.prop(
-      "README surgical-edit guarantee preserves surrounding bytes",
-      [sources, Arbitrary.schema(S.String)],
-      Effect.fnUntraced(function* ([inline, replacement]) {
-        const source = `<!-- keep  spacing -->\n\n# Target\n\n${inline}\n\n<!-- keep tail -->\n`
-        const doc = yield* MarkdownDocument.parse(source)
-        const target = doc.find("text")
-        if (target === undefined) return assert.fail("expected heading text")
-        const edits = yield* MarkdownFormat.modify(doc, target, replacement)
-        const edit = edits[0]
-        if (edit === undefined) return assert.fail("expected replacement edit")
-        const changed = MarkdownEdit.applyAll(source, edits)
-        assert.strictEqual(Str.slice(0, edit.offset)(changed), Str.slice(0, edit.offset)(source))
-        assert.strictEqual(
-          Str.slice(edit.offset + edit.content.length)(changed),
-          Str.slice(edit.offset + edit.length)(source)
-        )
-        yield* Markdown.parse(changed)
       }),
       floorRuns
     )

@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -27,6 +30,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
@@ -51,6 +55,7 @@ import type {
   TableRow,
   ThematicBreakChar
 } from "../MarkdownNode.ts"
+import { MarkdownNodeKind } from "../MarkdownNode.ts"
 import { $I } from "./identity.ts"
 
 /**
@@ -77,10 +82,31 @@ export const BlockType = LiteralKit([
   "tableCell"
 ]).pipe($I.annotate("BlockType", { description: "Block construct kinds recognized by the engine." }))
 
-/**
- * @category models
- */
-export type BlockType = S.Schema.Type<typeof BlockType>
+export type BlockType = typeof BlockType.Type
+
+export declare namespace BlockType {
+  /**
+   * The encoded form accepted by `BlockType`.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "document"
+    | "blockquote"
+    | "list"
+    | "listItem"
+    | "paragraph"
+    | "heading"
+    | "thematicBreak"
+    | "code"
+    | "html"
+    | "definition"
+    | "table"
+    | "tableRow"
+    | "tableCell"
+    | "footnoteDefinition"
+    | "frontmatter"
+}
 
 /**
  * A contiguous source run copied into a leaf block's inline text.
@@ -108,9 +134,6 @@ export class RawInlineSegment extends S.Opaque<RawInlineSegment, { readonly bran
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace RawInlineSegment {
   /**
    * The plain segment record the engine builds per copied run: a constructed {@link RawInlineSegment} or an object literal with the same fields.
@@ -257,6 +280,21 @@ export class DefinitionData extends S.Opaque<DefinitionData, { readonly brand: u
   )
 ) {}
 
+export declare namespace DefinitionData {
+  /**
+   * The encoded form accepted by `DefinitionData`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly key: string
+    readonly identifier: string
+    readonly label: string
+    readonly url: string
+    readonly title?: string
+  }
+}
+
 /**
  * A GFM footnote definition's label carried on the block.
  *
@@ -271,6 +309,19 @@ export class FootnoteData extends S.Opaque<FootnoteData, { readonly brand: uniqu
   }).pipe($I.annotate("FootnoteData", { description: "A GFM footnote definition's label carried on the block." }))
 ) {}
 
+export declare namespace FootnoteData {
+  /**
+   * The encoded form accepted by `FootnoteData`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly key: string
+    readonly identifier: string
+    readonly label: string
+  }
+}
+
 /**
  * The list kinds a bullet or ordered list marker opens.
  *
@@ -282,10 +333,16 @@ export const ListType = LiteralKit(["bullet", "ordered"]).pipe(
   $I.annotate("ListType", { description: "The list kinds a bullet or ordered list marker opens." })
 )
 
-/**
- * @category models
- */
-export type ListType = S.Schema.Type<typeof ListType>
+export type ListType = typeof ListType.Type
+
+export declare namespace ListType {
+  /**
+   * The encoded form accepted by `ListType`.
+   *
+   * @category models
+   */
+  export type Encoded = "bullet" | "ordered"
+}
 
 /**
  * A list marker's parsed shape, upstream's `_listData`.
@@ -308,22 +365,68 @@ export type ListType = S.Schema.Type<typeof ListType>
  * @category models
  */
 export class ListData {
-  declare bulletChar?: BulletChar
-  declare delimiter?: ListDelimiter
-  /** Columns of indentation before the marker. */
-  markerOffset: number
-  /** Marker width plus the spaces that follow it. */
-  padding: number
-  declare start?: number
-  /** Upstream's `tight`, written by the list's finalize. */
-  tight: boolean
+  private readonly _bulletChar = MutableRef.make<BulletChar | undefined>(undefined)
+  private readonly _delimiter = MutableRef.make<ListDelimiter | undefined>(undefined)
+  private readonly _markerOffset: MutableRef.MutableRef<number>
+  private readonly _padding = MutableRef.make(0)
+  private readonly _start = MutableRef.make<number | undefined>(undefined)
+  private readonly _tight = MutableRef.make(true)
   readonly type: ListType
 
   constructor(type: ListType, markerOffset: number) {
     this.type = type
-    this.markerOffset = markerOffset
-    this.padding = 0
-    this.tight = true
+    this._markerOffset = MutableRef.make(markerOffset)
+  }
+
+  get bulletChar(): BulletChar | undefined {
+    return MutableRef.get(this._bulletChar)
+  }
+
+  set bulletChar(value: BulletChar | undefined) {
+    MutableRef.set(this._bulletChar, value)
+  }
+
+  get delimiter(): ListDelimiter | undefined {
+    return MutableRef.get(this._delimiter)
+  }
+
+  set delimiter(value: ListDelimiter | undefined) {
+    MutableRef.set(this._delimiter, value)
+  }
+
+  /** Columns of indentation before the marker. */
+  get markerOffset(): number {
+    return MutableRef.get(this._markerOffset)
+  }
+
+  set markerOffset(value: number) {
+    MutableRef.set(this._markerOffset, value)
+  }
+
+  /** Marker width plus the spaces that follow it. */
+  get padding(): number {
+    return MutableRef.get(this._padding)
+  }
+
+  set padding(value: number) {
+    MutableRef.set(this._padding, value)
+  }
+
+  get start(): number | undefined {
+    return MutableRef.get(this._start)
+  }
+
+  set start(value: number | undefined) {
+    MutableRef.set(this._start, value)
+  }
+
+  /** Upstream's `tight`, written by the list's finalize. */
+  get tight(): boolean {
+    return MutableRef.get(this._tight)
+  }
+
+  set tight(value: boolean) {
+    MutableRef.set(this._tight, value)
   }
 }
 
@@ -351,16 +454,30 @@ export class TableData {
   readonly align: ReadonlyArray<TableAlign | null>
   /** The header's column count; every row is truncated or padded to it. */
   readonly columns: number
-  /** Cells added so far that came from real source. */
-  nonemptyCells: number
-  /** Rows added so far. */
-  rows: number
+  private readonly _nonemptyCells = MutableRef.make(0)
+  private readonly _rows = MutableRef.make(0)
 
   constructor(align: ReadonlyArray<TableAlign | null>, columns: number) {
     this.align = align
     this.columns = columns
-    this.nonemptyCells = 0
-    this.rows = 0
+  }
+
+  /** Cells added so far that came from real source. */
+  get nonemptyCells(): number {
+    return MutableRef.get(this._nonemptyCells)
+  }
+
+  set nonemptyCells(value: number) {
+    MutableRef.set(this._nonemptyCells, value)
+  }
+
+  /** Rows added so far. */
+  get rows(): number {
+    return MutableRef.get(this._rows)
+  }
+
+  set rows(value: number) {
+    MutableRef.set(this._rows, value)
   }
 }
 
@@ -371,9 +488,8 @@ export class TableData {
  *
  * **Details**
  *
- * Mutable engine state (D-42). Every field is optional and declared rather
- * than initialized, so an unset field is absent rather than `undefined`
- * (`exactOptionalPropertyTypes` is on).
+ * Mutable engine state (D-42). Every field starts unset (`undefined`) until a
+ * block construct writes it.
  *
  * **Example** (Record a heading's depth)
  *
@@ -382,52 +498,196 @@ export class TableData {
  *
  * const data = new BlockData()
  * data.level = 2
- * void [data.level, "lang" in data]
+ * void [data.level, data.lang]
  * ```
  *
  * @category models
  */
 export class BlockData {
+  private readonly _checked = MutableRef.make<boolean | undefined>(undefined)
+  private readonly _definition = MutableRef.make<DefinitionData | undefined>(undefined)
+  private readonly _fenceChar = MutableRef.make<FenceChar | undefined>(undefined)
+  private readonly _fenceClosed = MutableRef.make<boolean | undefined>(undefined)
+  private readonly _fenceLength = MutableRef.make<number | undefined>(undefined)
+  private readonly _fenceOffset = MutableRef.make<number | undefined>(undefined)
+  private readonly _footnote = MutableRef.make<FootnoteData | undefined>(undefined)
+  private readonly _headingStyle = MutableRef.make<HeadingStyle | undefined>(undefined)
+  private readonly _htmlBlockType = MutableRef.make<number | undefined>(undefined)
+  private readonly _isFenced = MutableRef.make<boolean | undefined>(undefined)
+  private readonly _lang = MutableRef.make<string | undefined>(undefined)
+  private readonly _level = MutableRef.make<HeadingDepth | undefined>(undefined)
+  private readonly _listData = MutableRef.make<ListData | undefined>(undefined)
+  private readonly _markerChar = MutableRef.make<ThematicBreakChar | undefined>(undefined)
+  private readonly _meta = MutableRef.make<string | undefined>(undefined)
+  private readonly _spread = MutableRef.make<boolean | undefined>(undefined)
+  private readonly _tableData = MutableRef.make<TableData | undefined>(undefined)
+  private readonly _tableVisited = MutableRef.make<boolean | undefined>(undefined)
+
   /**
    * A GFM task-list item's checkbox state, set by the task-list block start
    * and absent on every item that carried no marker (and under every dialect
    * that has no such start).
    */
-  declare checked?: boolean
+  get checked(): boolean | undefined {
+    return MutableRef.get(this._checked)
+  }
+
+  set checked(value: boolean | undefined) {
+    MutableRef.set(this._checked, value)
+  }
+
   /** A split-out link reference definition (see {@link BlockType}). */
-  declare definition?: DefinitionData
-  declare fenceChar?: FenceChar
+  get definition(): DefinitionData | undefined {
+    return MutableRef.get(this._definition)
+  }
+
+  set definition(value: DefinitionData | undefined) {
+    MutableRef.set(this._definition, value)
+  }
+
+  get fenceChar(): FenceChar | undefined {
+    return MutableRef.get(this._fenceChar)
+  }
+
+  set fenceChar(value: FenceChar | undefined) {
+    MutableRef.set(this._fenceChar, value)
+  }
+
   /** Fenced code: set when a closing fence ended the block; absent on an unterminated one. */
-  declare fenceClosed?: boolean
-  declare fenceLength?: number
-  declare fenceOffset?: number
+  get fenceClosed(): boolean | undefined {
+    return MutableRef.get(this._fenceClosed)
+  }
+
+  set fenceClosed(value: boolean | undefined) {
+    MutableRef.set(this._fenceClosed, value)
+  }
+
+  get fenceLength(): number | undefined {
+    return MutableRef.get(this._fenceLength)
+  }
+
+  set fenceLength(value: number | undefined) {
+    MutableRef.set(this._fenceLength, value)
+  }
+
+  get fenceOffset(): number | undefined {
+    return MutableRef.get(this._fenceOffset)
+  }
+
+  set fenceOffset(value: number | undefined) {
+    MutableRef.set(this._fenceOffset, value)
+  }
+
   /** A GFM footnote definition's label, set by the footnote block start. */
-  declare footnote?: FootnoteData
+  get footnote(): FootnoteData | undefined {
+    return MutableRef.get(this._footnote)
+  }
+
+  set footnote(value: FootnoteData | undefined) {
+    MutableRef.set(this._footnote, value)
+  }
+
   /** Which spelling produced a heading. */
-  declare headingStyle?: HeadingStyle
+  get headingStyle(): HeadingStyle | undefined {
+    return MutableRef.get(this._headingStyle)
+  }
+
+  set headingStyle(value: HeadingStyle | undefined) {
+    MutableRef.set(this._headingStyle, value)
+  }
+
   /** HTML block kind, 1 through 7. */
-  declare htmlBlockType?: number
+  get htmlBlockType(): number | undefined {
+    return MutableRef.get(this._htmlBlockType)
+  }
+
+  set htmlBlockType(value: number | undefined) {
+    MutableRef.set(this._htmlBlockType, value)
+  }
+
   /** Fenced code: set by the fenced-code start, absent for indented code. */
-  declare isFenced?: boolean
+  get isFenced(): boolean | undefined {
+    return MutableRef.get(this._isFenced)
+  }
+
+  set isFenced(value: boolean | undefined) {
+    MutableRef.set(this._isFenced, value)
+  }
+
   /** Fenced code info string, split at finalize. */
-  declare lang?: string
+  get lang(): string | undefined {
+    return MutableRef.get(this._lang)
+  }
+
+  set lang(value: string | undefined) {
+    MutableRef.set(this._lang, value)
+  }
+
   /** Heading depth, set by the ATX and setext starts. */
-  declare level?: HeadingDepth
+  get level(): HeadingDepth | undefined {
+    return MutableRef.get(this._level)
+  }
+
+  set level(value: HeadingDepth | undefined) {
+    MutableRef.set(this._level, value)
+  }
+
   /** List and list-item bookkeeping. */
-  declare listData?: ListData
+  get listData(): ListData | undefined {
+    return MutableRef.get(this._listData)
+  }
+
+  set listData(value: ListData | undefined) {
+    MutableRef.set(this._listData, value)
+  }
+
   /** Which character drew a thematic break. */
-  declare markerChar?: ThematicBreakChar
-  declare meta?: string
+  get markerChar(): ThematicBreakChar | undefined {
+    return MutableRef.get(this._markerChar)
+  }
+
+  set markerChar(value: ThematicBreakChar | undefined) {
+    MutableRef.set(this._markerChar, value)
+  }
+
+  get meta(): string | undefined {
+    return MutableRef.get(this._meta)
+  }
+
+  set meta(value: string | undefined) {
+    MutableRef.set(this._meta, value)
+  }
+
   /** mdast's `spread`, computed for a list and each of its items at finalize. */
-  declare spread?: boolean
+  get spread(): boolean | undefined {
+    return MutableRef.get(this._spread)
+  }
+
+  set spread(value: boolean | undefined) {
+    MutableRef.set(this._spread, value)
+  }
+
   /** GFM table bookkeeping, set by the table block starts. */
-  declare tableData?: TableData
+  get tableData(): TableData | undefined {
+    return MutableRef.get(this._tableData)
+  }
+
+  set tableData(value: TableData | undefined) {
+    MutableRef.set(this._tableData, value)
+  }
+
   /**
    * Set on a paragraph whose delimiter row failed to match its header —
    * cmark-gfm's `CMARK_NODE__TABLE_VISITED`, which stops a paragraph being
    * rescanned for a table once for every line it goes on to absorb.
    */
-  declare tableVisited?: boolean
+  get tableVisited(): boolean | undefined {
+    return MutableRef.get(this._tableVisited)
+  }
+
+  set tableVisited(value: boolean | undefined) {
+    MutableRef.set(this._tableVisited, value)
+  }
 }
 
 /**
@@ -452,39 +712,98 @@ export class BlockData {
  * @category models
  */
 export class BlockNode {
-  readonly children: BlockNode[]
+  private readonly _children = MutableRef.make(A.empty<BlockNode>())
   readonly data: BlockData
   /**
    * Distance from the document, which is depth 0. Recorded at open time so
    * the nesting guard is a comparison rather than a walk up the parents.
    */
   readonly depth: number
-  endLine: number
-  endOffset: number
-  /** False once the block has been finalized. */
-  open: boolean
-  parent: BlockNode | undefined
-  /** Source provenance of `stringContent` (see {@link RawInlineSegment}). */
-  readonly segments: RawInlineSegment.Encoded[]
-  startLine: number
-  startOffset: number
-  /** Accumulated line content, for constructs whose `acceptsLines` is true. */
-  stringContent: string
+  private readonly _endLine: MutableRef.MutableRef<number>
+  private readonly _endOffset: MutableRef.MutableRef<number>
+  private readonly _open = MutableRef.make(true)
+  private readonly _parent = MutableRef.make<BlockNode | undefined>(undefined)
+  private readonly _segments = MutableRef.make(A.empty<RawInlineSegment.Encoded>())
+  private readonly _startLine: MutableRef.MutableRef<number>
+  private readonly _startOffset: MutableRef.MutableRef<number>
+  private readonly _stringContent = MutableRef.make("")
   readonly type: BlockType
 
   constructor(type: BlockType, startOffset: number, startLine: number, depth: number) {
     this.type = type
     this.depth = depth
-    this.parent = undefined
-    this.children = []
-    this.open = true
-    this.stringContent = ""
-    this.segments = []
-    this.startOffset = startOffset
-    this.endOffset = startOffset
-    this.startLine = startLine
-    this.endLine = startLine
+    this._startOffset = MutableRef.make(startOffset)
+    this._endOffset = MutableRef.make(startOffset)
+    this._startLine = MutableRef.make(startLine)
+    this._endLine = MutableRef.make(startLine)
     this.data = new BlockData()
+  }
+
+  get children(): Array<BlockNode> {
+    return MutableRef.get(this._children)
+  }
+
+  get endLine(): number {
+    return MutableRef.get(this._endLine)
+  }
+
+  set endLine(value: number) {
+    MutableRef.set(this._endLine, value)
+  }
+
+  get endOffset(): number {
+    return MutableRef.get(this._endOffset)
+  }
+
+  set endOffset(value: number) {
+    MutableRef.set(this._endOffset, value)
+  }
+
+  /** False once the block has been finalized. */
+  get open(): boolean {
+    return MutableRef.get(this._open)
+  }
+
+  set open(value: boolean) {
+    MutableRef.set(this._open, value)
+  }
+
+  get parent(): BlockNode | undefined {
+    return MutableRef.get(this._parent)
+  }
+
+  set parent(value: BlockNode | undefined) {
+    MutableRef.set(this._parent, value)
+  }
+
+  /** Source provenance of `stringContent` (see {@link RawInlineSegment}). */
+  get segments(): Array<RawInlineSegment.Encoded> {
+    return MutableRef.get(this._segments)
+  }
+
+  get startLine(): number {
+    return MutableRef.get(this._startLine)
+  }
+
+  set startLine(value: number) {
+    MutableRef.set(this._startLine, value)
+  }
+
+  get startOffset(): number {
+    return MutableRef.get(this._startOffset)
+  }
+
+  set startOffset(value: number) {
+    MutableRef.set(this._startOffset, value)
+  }
+
+  /** Accumulated line content, for constructs whose `acceptsLines` is true. */
+  get stringContent(): string {
+    return MutableRef.get(this._stringContent)
+  }
+
+  set stringContent(value: string) {
+    MutableRef.set(this._stringContent, value)
   }
 }
 
@@ -499,10 +818,16 @@ export const BlockContinueResult = LiteralKit([0, 1, 2]).pipe(
   $I.annotate("BlockContinueResult", { description: "The numeric verdicts returned by a block continue scanner." })
 )
 
-/**
- * @category models
- */
-export type BlockContinueResult = S.Schema.Type<typeof BlockContinueResult>
+export type BlockContinueResult = typeof BlockContinueResult.Type
+
+export declare namespace BlockContinueResult {
+  /**
+   * The encoded form accepted by `BlockContinueResult`.
+   *
+   * @category models
+   */
+  export type Encoded = 0 | 1 | 2
+}
 
 /**
  * The numeric verdicts returned by a block start scanner.
@@ -515,10 +840,16 @@ export const BlockStartResult = LiteralKit([0, 1, 2]).pipe(
   $I.annotate("BlockStartResult", { description: "The numeric verdicts returned by a block start scanner." })
 )
 
-/**
- * @category models
- */
-export type BlockStartResult = S.Schema.Type<typeof BlockStartResult>
+export type BlockStartResult = typeof BlockStartResult.Type
+
+export declare namespace BlockStartResult {
+  /**
+   * The encoded form accepted by `BlockStartResult`.
+   *
+   * @category models
+   */
+  export type Encoded = 0 | 1 | 2
+}
 
 /**
  * The parser surface a construct may drive: upstream's scanner state and the
@@ -535,7 +866,33 @@ export type BlockStartResult = S.Schema.Type<typeof BlockStartResult>
 export interface BlockScanner {
   /** Open a block of `type` as a child of the tip, starting at `offsetInLine`. */
   readonly addChild: {
+    /**
+     * Data-first: pass the child block type and in-line start offset together.
+     *
+     * **Example** (Open a paragraph child at offset zero)
+     *
+     * ```ts
+     * import type { BlockScanner } from "./blockTypes.ts"
+     *
+     * const open = (scanner: BlockScanner) => scanner.addChild("paragraph", 0)
+     * void open
+     * ```
+     */
     (type: BlockType, offsetInLine: number): BlockNode
+    /**
+     * Data-last: fix the in-line start offset first for use in a pipe.
+     *
+     * **Example** (Pipe a block type into `addChild`)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { BlockScanner } from "./blockTypes.ts"
+     *
+     * const open = (scanner: BlockScanner) => pipe("paragraph" as const, scanner.addChild(0))
+     * void open
+     * ```
+     */
     (offsetInLine: number): (type: BlockType) => BlockNode
   }
   /** Append the rest of the current line to the tip's content. */
@@ -544,7 +901,33 @@ export interface BlockScanner {
   advanceNextNonspace(): void
   /** Advance `count` characters, or `count` columns when `columns` is true. */
   readonly advanceOffset: {
+    /**
+     * Data-first: advance by `count` characters or columns directly.
+     *
+     * **Example** (Advance two characters)
+     *
+     * ```ts
+     * import type { BlockScanner } from "./blockTypes.ts"
+     *
+     * const step = (scanner: BlockScanner) => scanner.advanceOffset(2, false)
+     * void step
+     * ```
+     */
     (count: number, columns?: boolean): void
+    /**
+     * Data-last: fix the column mode first for use in a pipe.
+     *
+     * **Example** (Pipe a column advance count)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { BlockScanner } from "./blockTypes.ts"
+     *
+     * const step = (scanner: BlockScanner) => pipe(2, scanner.advanceOffset(true))
+     * void step
+     * ```
+     */
     (columns?: boolean): (count: number) => void
   }
   /** Whether every open block matched this line. */
@@ -559,7 +942,33 @@ export interface BlockScanner {
   readonly currentLine: string
   /** Close `block`, ending it at the end of `lineNumber`. */
   readonly finalizeBlock: {
+    /**
+     * Data-first: pass the block and closing line number together.
+     *
+     * **Example** (Finalize an open block on line one)
+     *
+     * ```ts
+     * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const close = (scanner: BlockScanner, block: BlockNode) => scanner.finalizeBlock(block, 1)
+     * void close
+     * ```
+     */
     (block: BlockNode, lineNumber: number): void
+    /**
+     * Data-last: fix the closing line number first for use in a pipe.
+     *
+     * **Example** (Pipe a block into `finalizeBlock`)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const close = (scanner: BlockScanner, block: BlockNode) => pipe(block, scanner.finalizeBlock(1))
+     * void close
+     * ```
+     */
     (lineNumber: number): (block: BlockNode) => void
   }
   /**
@@ -590,7 +999,33 @@ export interface BlockScanner {
    * back into the tree as the paragraph they were.
    */
   readonly insertBefore: {
+    /**
+     * Data-first: pass the anchor block and sibling block type together.
+     *
+     * **Example** (Insert a preceding paragraph sibling)
+     *
+     * ```ts
+     * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const insert = (scanner: BlockScanner, block: BlockNode) => scanner.insertBefore(block, "paragraph")
+     * void insert
+     * ```
+     */
     (block: BlockNode, type: BlockType): BlockNode
+    /**
+     * Data-last: fix the sibling block type first for use in a pipe.
+     *
+     * **Example** (Pipe an anchor block into `insertBefore`)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const insert = (scanner: BlockScanner, block: BlockNode) => pipe(block, scanner.insertBefore("paragraph"))
+     * void insert
+     * ```
+     */
     (type: BlockType): (block: BlockNode) => BlockNode
   }
   /** 1-based number of the current line. */
@@ -609,7 +1044,33 @@ export interface BlockScanner {
    * `insertAfter` + `unlink` pair in the setext-heading start.
    */
   readonly replaceBlock: {
+    /**
+     * Data-first: pass the block and replacement type together.
+     *
+     * **Example** (Promote a paragraph block to a heading)
+     *
+     * ```ts
+     * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const swap = (scanner: BlockScanner, block: BlockNode) => scanner.replaceBlock(block, "heading")
+     * void swap
+     * ```
+     */
     (block: BlockNode, type: BlockType): BlockNode
+    /**
+     * Data-last: fix the replacement block type first for use in a pipe.
+     *
+     * **Example** (Pipe a block into `replaceBlock`)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const swap = (scanner: BlockScanner, block: BlockNode) => pipe(block, scanner.replaceBlock("heading"))
+     * void swap
+     * ```
+     */
     (type: BlockType): (block: BlockNode) => BlockNode
   }
   /**
@@ -625,7 +1086,33 @@ export interface BlockScanner {
    * either, and the caller re-establishes it on the next `advanceOffset`.
    */
   readonly setScanPosition: {
+    /**
+     * Data-first: pass the offset and column together.
+     *
+     * **Example** (Reset the scan cursor to column zero)
+     *
+     * ```ts
+     * import type { BlockScanner } from "./blockTypes.ts"
+     *
+     * const rewind = (scanner: BlockScanner) => scanner.setScanPosition(0, 0)
+     * void rewind
+     * ```
+     */
     (offset: number, column: number): void
+    /**
+     * Data-last: fix the column first for use in a pipe.
+     *
+     * **Example** (Pipe an offset into `setScanPosition`)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { BlockScanner } from "./blockTypes.ts"
+     *
+     * const rewind = (scanner: BlockScanner) => pipe(0, scanner.setScanPosition(0))
+     * void rewind
+     * ```
+     */
     (column: number): (offset: number) => void
   }
   /** The deepest open block. */
@@ -650,12 +1137,66 @@ export interface MaterializeContext {
   inlineSlice(block: BlockNode): PreparedInline
   /** Build a {@link Position} from an absolute source range. */
   readonly position: {
+    /**
+     * Data-first: pass the start and end source offsets together.
+     *
+     * **Example** (Build a source position directly)
+     *
+     * ```ts
+     * import type { MaterializeContext } from "./blockTypes.ts"
+     *
+     * const span = (context: MaterializeContext) => context.position(0, 4)
+     * void span
+     * ```
+     */
     (startOffset: number, endOffset: number): Position
+    /**
+     * Data-last: fix the end offset first for use in a pipe.
+     *
+     * **Example** (Pipe a start offset into `position`)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { MaterializeContext } from "./blockTypes.ts"
+     *
+     * const span = (context: MaterializeContext) => pipe(0, context.position(4))
+     * void span
+     * ```
+     */
     (endOffset: number): (startOffset: number) => Position
   }
   /** Record a leaf's raw inline text against the node that will own it. */
   readonly registerInline: {
+    /**
+     * Data-first: pass the inline host node and prepared inline slice together.
+     *
+     * **Example** (Register prepared inline text against a host node)
+     *
+     * ```ts
+     * import type { InlineHost, MaterializeContext, PreparedInline } from "./blockTypes.ts"
+     *
+     * const register = (context: MaterializeContext, parent: InlineHost, prepared: PreparedInline) =>
+     *   context.registerInline(parent, prepared)
+     * void register
+     * ```
+     */
     (parent: InlineHost, prepared: PreparedInline): void
+    /**
+     * Data-last: fix the prepared inline slice first for use in a pipe.
+     *
+     * **Example** (Pipe an inline host into `registerInline`)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { InlineHost, MaterializeContext, PreparedInline } from "./blockTypes.ts"
+     *
+     * const register = (context: MaterializeContext, parent: InlineHost, prepared: PreparedInline) =>
+     *   pipe(parent, context.registerInline(prepared))
+     * void register
+     * ```
+     */
     (prepared: PreparedInline): (parent: InlineHost) => void
   }
 }
@@ -672,12 +1213,74 @@ export interface BlockBehaviour {
   canContain(child: BlockType): boolean
   /** Whether this block continues on the scanner's current line. */
   readonly continue: {
+    /**
+     * Data-first: pass the scanner and open block together.
+     *
+     * **Example** (Check whether a construct continues on the current line)
+     *
+     * ```ts
+     * import type { BlockBehaviour, BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const check = (behaviour: BlockBehaviour, scanner: BlockScanner, block: BlockNode) =>
+     *   behaviour.continue(scanner, block)
+     * void check
+     * ```
+     */
     (scanner: BlockScanner, block: BlockNode): BlockContinueResult
+    /**
+     * Data-last: fix the open block first for use in a pipe.
+     *
+     * **Example** (Pipe a scanner into `continue`)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { BlockBehaviour, BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const check = (behaviour: BlockBehaviour, scanner: BlockScanner, block: BlockNode) =>
+     *   pipe(scanner, behaviour.continue(block))
+     * void check
+     * ```
+     */
     (block: BlockNode): (scanner: BlockScanner) => BlockContinueResult
   }
   /** Post-processing when the block closes. */
   readonly finalize?: {
+    /**
+     * Data-first: pass the scanner and closing block together.
+     *
+     * **Example** (Run construct finalization directly)
+     *
+     * ```ts
+     * import type { BlockBehaviour, BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const close = (behaviour: BlockBehaviour, scanner: BlockScanner, block: BlockNode) => {
+     *   if (behaviour.finalize !== undefined) {
+     *     behaviour.finalize(scanner, block)
+     *   }
+     * }
+     * void close
+     * ```
+     */
     (scanner: BlockScanner, block: BlockNode): void
+    /**
+     * Data-last: fix the closing block first for use in a pipe.
+     *
+     * **Example** (Pipe a scanner into `finalize`)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import type { BlockBehaviour, BlockNode, BlockScanner } from "./blockTypes.ts"
+     *
+     * const close = (behaviour: BlockBehaviour, scanner: BlockScanner, block: BlockNode) => {
+     *   if (behaviour.finalize !== undefined) {
+     *     pipe(scanner, behaviour.finalize(block))
+     *   }
+     * }
+     * void close
+     * ```
+     */
     (block: BlockNode): (scanner: BlockScanner) => void
   }
   /**
@@ -787,41 +1390,79 @@ export const containerMaterializer = (
  * The `continue` of a construct that never spans a second line (a heading, a
  * thematic break, a split-out definition): every line closes it.
  *
- * **Example** (Close a single-line block on the next line)
- *
- * ```ts
- * import { neverContinues } from "./blockTypes.ts"
- * import { headingConstruct } from "./blocks/atxHeading.ts"
- *
- * void (headingConstruct.continue === neverContinues)
- * ```
- *
  * @category constructors
  */
-export const neverContinues: BlockBehaviour["continue"] = dual(
-  2,
-  (_scanner: BlockScanner, _block: BlockNode): BlockContinueResult => 1
-)
+export const neverContinues: {
+  /**
+   * Data-first: pass the scanner and block to return the close verdict `1`.
+   *
+   * **Example** (Close a single-line block directly)
+   *
+   * ```ts
+   * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+   * import { neverContinues } from "./blockTypes.ts"
+   *
+   * const check = (scanner: BlockScanner, block: BlockNode) => neverContinues(scanner, block)
+   * void check
+   * ```
+   */
+  (scanner: BlockScanner, block: BlockNode): BlockContinueResult
+  /**
+   * Data-last: fix the block first for use in a pipe.
+   *
+   * **Example** (Pipe a scanner into `neverContinues`)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+   * import { neverContinues } from "./blockTypes.ts"
+   *
+   * const check = (scanner: BlockScanner, block: BlockNode) => pipe(scanner, neverContinues(block))
+   * void check
+   * ```
+   */
+  (block: BlockNode): (scanner: BlockScanner) => BlockContinueResult
+} = dual(2, (_scanner: BlockScanner, _block: BlockNode): BlockContinueResult => 1)
 
 /**
  * The `continue` of a container that every line continues (the document and
  * a list, whose items do the matching): no line closes it.
  *
- * **Example** (Keep a list open)
- *
- * ```ts
- * import { alwaysContinues } from "./blockTypes.ts"
- * import { listConstruct } from "./blocks/list.ts"
- *
- * void (listConstruct.continue === alwaysContinues)
- * ```
- *
  * @category constructors
  */
-export const alwaysContinues: BlockBehaviour["continue"] = dual(
-  2,
-  (_scanner: BlockScanner, _block: BlockNode): BlockContinueResult => 0
-)
+export const alwaysContinues: {
+  /**
+   * Data-first: pass the scanner and block to return the continue verdict `0`.
+   *
+   * **Example** (Keep a container open directly)
+   *
+   * ```ts
+   * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+   * import { alwaysContinues } from "./blockTypes.ts"
+   *
+   * const check = (scanner: BlockScanner, block: BlockNode) => alwaysContinues(scanner, block)
+   * void check
+   * ```
+   */
+  (scanner: BlockScanner, block: BlockNode): BlockContinueResult
+  /**
+   * Data-last: fix the block first for use in a pipe.
+   *
+   * **Example** (Pipe a scanner into `alwaysContinues`)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import type { BlockNode, BlockScanner } from "./blockTypes.ts"
+   * import { alwaysContinues } from "./blockTypes.ts"
+   *
+   * const check = (scanner: BlockScanner, block: BlockNode) => pipe(scanner, alwaysContinues(block))
+   * void check
+   * ```
+   */
+  (block: BlockNode): (scanner: BlockScanner) => BlockContinueResult
+} = dual(2, (_scanner: BlockScanner, _block: BlockNode): BlockContinueResult => 0)
 
 /**
  * The `canContain` of a construct that holds no child blocks.
@@ -852,7 +1493,7 @@ export const containsNothing = (_child: BlockType): boolean => false
  *
  * @category predicates
  */
-export const containsFlow = (child: BlockType): boolean => child !== "listItem"
+export const containsFlow = (child: BlockType): boolean => !BlockType.is.listItem(child)
 
 /**
  * One block construct: the block type it builds, whether it absorbs line
@@ -918,7 +1559,10 @@ export const flowChildren = (children: ReadonlyArray<MaterializedBlock>): Readon
   A.filter(
     children,
     (child): child is FlowContent =>
-      child.type !== "root" && child.type !== "listItem" && child.type !== "tableRow" && child.type !== "tableCell"
+      !MarkdownNodeKind.is.root(child.type) &&
+      !MarkdownNodeKind.is.listItem(child.type) &&
+      !MarkdownNodeKind.is.tableRow(child.type) &&
+      !MarkdownNodeKind.is.tableCell(child.type)
   )
 
 /**
@@ -945,7 +1589,7 @@ export const flowChildren = (children: ReadonlyArray<MaterializedBlock>): Readon
  * @category combinators
  */
 export const listItemChildren = (children: ReadonlyArray<MaterializedBlock>): ReadonlyArray<ListItem> =>
-  A.filter(children, (child): child is ListItem => child.type === "listItem")
+  A.filter(children, (child): child is ListItem => MarkdownNodeKind.is.listItem(child.type))
 
 /**
  *  Narrow materialized children to the rows a table contains.
@@ -971,7 +1615,7 @@ export const listItemChildren = (children: ReadonlyArray<MaterializedBlock>): Re
  * @category combinators
  */
 export const tableRowChildren = (children: ReadonlyArray<MaterializedBlock>): ReadonlyArray<TableRow> =>
-  A.filter(children, (child): child is TableRow => child.type === "tableRow")
+  A.filter(children, (child): child is TableRow => MarkdownNodeKind.is.tableRow(child.type))
 
 /**
  *  Narrow materialized children to the cells a table row contains.
@@ -997,7 +1641,7 @@ export const tableRowChildren = (children: ReadonlyArray<MaterializedBlock>): Re
  * @category combinators
  */
 export const tableCellChildren = (children: ReadonlyArray<MaterializedBlock>): ReadonlyArray<TableCell> =>
-  A.filter(children, (child): child is TableCell => child.type === "tableCell")
+  A.filter(children, (child): child is TableCell => MarkdownNodeKind.is.tableCell(child.type))
 
 /**
  * A block start's trigger: try to open a block at the scanner's position.
@@ -1150,20 +1794,36 @@ export class BlockDialect {
  * its start position. Depth defaults to zero; the curried form accepts the
  * source position before the block type.
  *
- * **Example** (Open a paragraph at its source position)
- *
- * ```ts
- * import { makeBlockNode } from "./blockTypes.ts";
- *
- * const block = makeBlockNode("paragraph", 12, 3, 1);
- *
- * void [block.type, block.open, block.startOffset, block.depth]
- * ```
- *
  * @category constructors
  */
 export const makeBlockNode: {
+  /**
+   * Data-first: pass the block type, start offset, start line and depth together.
+   *
+   * **Example** (Open a paragraph at its source position)
+   *
+   * ```ts
+   * import { makeBlockNode } from "./blockTypes.ts"
+   *
+   * const block = makeBlockNode("paragraph", 12, 3, 1)
+   * void [block.type, block.open, block.startOffset, block.depth]
+   * ```
+   */
   (type: BlockType, startOffset: number, startLine: number, depth?: number): BlockNode
+  /**
+   * Data-last: fix the start offset, start line and depth first for use in a pipe.
+   *
+   * **Example** (Pipe a block type into `makeBlockNode`)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { makeBlockNode } from "./blockTypes.ts"
+   *
+   * const block = pipe("paragraph" as const, makeBlockNode(12, 3, 1))
+   * void [block.type, block.depth]
+   * ```
+   */
   (startOffset: number, startLine: number, depth?: number): (type: BlockType) => BlockNode
 } = dual(
   (args) => P.isString(args[0]),

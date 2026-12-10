@@ -28,23 +28,28 @@ describe("dialect matrix: commonmark vs gfm over the spec corpus, each side thro
   })
 
   for (const example of examples) {
-    const expectation = O.getOrUndefined(HashMap.get(EXPECTED_GFM_DIVERGENT, example.example))
-    it(`example ${example.example}${expectation === undefined ? "" : ` diverges (${expectation})`}`, () => {
+    const expectation = HashMap.get(EXPECTED_GFM_DIVERGENT, example.example)
+    const suffix = O.match(expectation, {
+      onNone: () => "",
+      onSome: (reason) => ` diverges (${reason})`
+    })
+    it(`example ${example.example}${suffix}`, () => {
       const commonmark = normalizeHtml(renderHtml(parseBlocks(example.markdown, { dialect: "commonmark" }).root))
       const gfm = normalizeHtml(renderHtml(parseBlocks(example.markdown, { dialect: "gfm" }).root, { gfm: true }))
-      if (expectation === undefined) {
-        assert.strictEqual(
-          gfm,
-          commonmark,
-          `dialects diverge on an example not in EXPECTED_GFM_DIVERGENT: gfm must stay additive over the commonmark substrate, and its side renders in gfm mode because the tagfilter is GFM output contract, not parse behavior`
-        )
-      } else {
-        assert.notStrictEqual(
-          gfm,
-          commonmark,
-          `listed as divergent (${expectation}) but the dialects agree — stale entry that would hide a construct silently switching off`
-        )
-      }
+      O.match(expectation, {
+        onNone: () =>
+          assert.strictEqual(
+            gfm,
+            commonmark,
+            `dialects diverge on an example not in EXPECTED_GFM_DIVERGENT: gfm must stay additive over the commonmark substrate, and its side renders in gfm mode because the tagfilter is GFM output contract, not parse behavior`
+          ),
+        onSome: (reason) =>
+          assert.notStrictEqual(
+            gfm,
+            commonmark,
+            `listed as divergent (${reason}) but the dialects agree — stale entry that would hide a construct silently switching off`
+          )
+      })
     })
   }
 })

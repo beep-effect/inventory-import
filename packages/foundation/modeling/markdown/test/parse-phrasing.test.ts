@@ -11,19 +11,20 @@ import type { PhrasingContent } from "@beep/markdown/MarkdownNode"
 
 import { MAX_NESTING_DEPTH } from "../src/internal/limits.ts"
 
-const phrasing = (text: string, options?: MarkdownParseOptions.Encoded) => {
-  const result = Markdown.parsePhrasingResult(text, options)
-  assertSuccess(result, Result.getOrThrow(result))
-  return Result.isSuccess(result) ? result.success : []
+const phrasingWith = (args: { readonly text: string; readonly options?: MarkdownParseOptions.Encoded }) => {
+  const result = Markdown.parsePhrasingResult(args.text, args.options)
+  const nodes = Result.getOrThrow(result)
+  assertSuccess(result, nodes)
+  return nodes
 }
+
+const phrasing = (text: string) => phrasingWith({ text })
 
 const splicedFromFullParse = (text: string): ReadonlyArray<PhrasingContent> => {
   const parsed = Markdown.parseResult(text)
-  assertSuccess(parsed, Result.getOrThrow(parsed))
-  if (!Result.isSuccess(parsed)) {
-    return []
-  }
-  const [block] = parsed.success.children
+  const root = Result.getOrThrow(parsed)
+  assertSuccess(parsed, root)
+  const [block] = root.children
   assert.strictEqual(block?.type, "paragraph")
   return block?.type === "paragraph" ? block.children : []
 }
@@ -86,7 +87,7 @@ describe("Markdown.parsePhrasingResult", () => {
   it("honors the dialect option", () => {
     const gfm = phrasing("~~x~~")
     assert.strictEqual(gfm[0]?.type, "delete")
-    const commonmark = phrasing("~~x~~", { dialect: "commonmark" })
+    const commonmark = phrasingWith({ text: "~~x~~", options: { dialect: "commonmark" } })
     assert.strictEqual(commonmark[0]?.type, "text")
   })
 
@@ -98,16 +99,15 @@ describe("Markdown.parsePhrasingResult", () => {
   it("fails typed on a hardening-guard trip", () => {
     const markers = Str.repeat((MAX_NESTING_DEPTH + 10) * 2)("*")
     const result = Markdown.parsePhrasingResult(`${markers}a${markers}`)
-    assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-    if (Result.isFailure(result)) {
-      assert.instanceOf(result.failure, MarkdownParseError)
-      assert.strictEqual(result.failure.diagnostic.code, "NestingDepthExceeded")
-    }
+    const failure = result.pipe(Result.flip, Result.getOrThrow)
+    assertFailure(result, failure)
+    assert.instanceOf(failure, MarkdownParseError)
+    assert.strictEqual(failure.diagnostic.code, "NestingDepthExceeded")
   })
 
   it.effect(
     "the Effect twin agrees with the Result primitive",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, MarkdownParseError> {
       const nodes = yield* Markdown.parsePhrasing("x *y*")
       assert.deepStrictEqual(nodes, phrasing("x *y*"))
     })

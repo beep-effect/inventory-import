@@ -1,7 +1,6 @@
 import { dual, identity } from "effect/Function"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { UnknownValue } from "@beep/schema/Wire"

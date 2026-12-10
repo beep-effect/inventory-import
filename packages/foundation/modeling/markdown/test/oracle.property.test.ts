@@ -1,8 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertSome } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
+import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Markdown } from "@beep/markdown/Markdown"
@@ -14,10 +17,11 @@ import { renderHtml } from "./support/htmlWriter.ts"
 import { normalizeHtml } from "./support/normalizeHtml.ts"
 import { renderOracleHtml } from "./support/oracle.ts"
 
-const renderOurs = (markdown: string): string | undefined => {
-  const result = Markdown.parseResult(markdown, { dialect: "commonmark" })
-  return Result.isFailure(result) ? undefined : normalizeHtml(renderHtml(result.success))
-}
+const renderOurs = (markdown: string): O.Option<string> =>
+  Result.match(Markdown.parseResult(markdown, { dialect: "commonmark" }), {
+    onFailure: () => O.none(),
+    onSuccess: (root) => O.some(normalizeHtml(renderHtml(root)))
+  })
 
 const correctOracleDefect = (html: string): string => Str.replaceAll("<p></p>", "")(html)
 
@@ -152,15 +156,17 @@ const blockish = Arbitrary.schema(
 )
 
 const agreesWithOracle = (markdown: string): boolean => {
-  const ours = renderOurs(markdown)
-  if (ours !== undefined) {
-    const oracle = correctOracleDefect(normalizeHtml(renderOracleHtml(markdown)))
-    assert.strictEqual(
-      ours,
-      oracle,
-      `disagreement on input:\n${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(markdown), identity)}`
-    )
-  }
+  O.match(renderOurs(markdown), {
+    onNone: () => undefined,
+    onSome: (ours) => {
+      const oracle = correctOracleDefect(normalizeHtml(renderOracleHtml(markdown)))
+      assert.strictEqual(
+        ours,
+        oracle,
+        `disagreement on input:\n${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(markdown), identity)}`
+      )
+    }
+  })
   return true
 }
 
@@ -168,18 +174,35 @@ describe("differential oracle: commonmark.js 0.31.2", () => {
   it("agrees with the reference implementation on every spec corpus input", () => {
     const examples = loadSpecExamples()
     assert.strictEqual(examples.length, 652, "a corpus that failed to load must fail this test, not pass it vacuously")
-    const disagreements: Array<{ example: number; markdown: string; ours: string; oracle: string }> = []
+    const disagreements: Array<{
+      readonly example: number
+      readonly markdown: string
+      readonly ours: string
+      readonly oracle: string
+    }> = []
     for (const example of examples) {
       const ours = renderOurs(example.markdown)
       const oracle = correctOracleDefect(normalizeHtml(renderOracleHtml(example.markdown)))
-      if (ours !== oracle) {
-        disagreements.push({
-          example: example.example,
-          markdown: example.markdown,
-          ours: ours ?? "<guard trip>",
-          oracle
-        })
-      }
+      O.match(ours, {
+        onNone: () => {
+          disagreements.push({
+            example: example.example,
+            markdown: example.markdown,
+            ours: "<guard trip>",
+            oracle
+          })
+        },
+        onSome: (html) => {
+          if (html !== oracle) {
+            disagreements.push({
+              example: example.example,
+              markdown: example.markdown,
+              ours: html,
+              oracle
+            })
+          }
+        }
+      })
     }
     assert.deepStrictEqual(
       A.map(disagreements, (d) => d.example),
@@ -191,19 +214,7 @@ describe("differential oracle: commonmark.js 0.31.2", () => {
   it.prop(
     "agrees with the reference implementation on generated markdown of up to 12 lines, multi-line constructs included",
     [markdownish],
-    ([markdown]) => {
-      const ours = renderOurs(markdown)
-      if (ours === undefined) {
-        return true
-      }
-      const oracle = correctOracleDefect(normalizeHtml(renderOracleHtml(markdown)))
-      assert.strictEqual(
-        ours,
-        oracle,
-        `disagreement on input:\n${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(markdown), identity)}`
-      )
-      return true
-    },
+    ([markdown]) => agreesWithOracle(markdown),
     { arbitrary: { runs: 250, size: 12 } }
   )
 
@@ -230,15 +241,13 @@ describe("differential oracle: commonmark.js 0.31.2", () => {
     )
 
     const result = Markdown.parseResult(source)
-    if (Result.isFailure(result)) {
-      assert.fail("expected the document to parse")
-    }
+    const root = Result.getOrThrow(result)
     assert.deepStrictEqual(
-      A.map(result.success.children, (child) => child.type),
+      A.map(root.children, (child) => child.type),
       ["definition", "thematicBreak"]
     )
-    assert.strictEqual(renderOurs(source), "<hr>")
+    assertSome(renderOurs(source), "<hr>")
 
-    assert.strictEqual(renderOurs(source), correctOracleDefect(normalizeHtml(renderOracleHtml(source))))
+    assertSome(renderOurs(source), correctOracleDefect(normalizeHtml(renderOracleHtml(source))))
   })
 })

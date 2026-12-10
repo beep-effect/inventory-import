@@ -23,7 +23,7 @@ describeConstructFloor({ name: "emphasis", sources })
 it.effect.prop(
   "DelimiterRun decode(encode(x)) equals x and never fails",
   [Arbitrary.schema(DelimiterRun)],
-  Effect.fnUntraced(function* ([value]) {
+  Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
     const encoded = yield* S.encodeEffect(DelimiterRun)(value)
     const decoded = yield* S.decodeEffect(DelimiterRun)(encoded)
     assertTrue(S.toEquivalence(DelimiterRun)(decoded, value))

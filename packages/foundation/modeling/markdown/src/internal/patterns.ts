@@ -5,7 +5,6 @@
  */
 
 import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
 // Anchored and forward matching without slicing the subject.
@@ -100,30 +99,41 @@ export const globalOf = (pattern: RegExp): RegExp => clone(pattern, "g", false)
  * The `""` guard is load-bearing: a regex tested against the unguarded read
  * would test the string `"undefined"`.
  *
- * Both call forms are kept, but the form is chosen by the first argument's
- * type rather than by `dual`: JavaScriptCore does not inline the
- * `arguments.length` dispatch a `dual` wrapper adds, and on the block
- * scanner's indentation walk that wrapper alone tripled the "deeply nested
- * lists" pathological parse.
- *
- * **Example** (Read inside and past the subject)
- *
- * ```ts
- * import { unitAt } from "./patterns.ts"
- *
- * void [unitAt("ab", 1)]
- * void [unitAt("ab", 2) === ""]
- * void (unitAt(0)("ab"))
- * ```
- *
  * @category combinators
  */
-export function unitAt(subject: string, index: number): string
-export function unitAt(index: number): (subject: string) => string
-export function unitAt(subjectOrIndex: string | number, index?: number): string | ((subject: string) => string) {
-  return P.isString(subjectOrIndex)
-    ? (subjectOrIndex[Number(index)] ?? "")
-    : (subject: string): string => subject[subjectOrIndex] ?? ""
+export const unitAt: {
+  /**
+   * Data-first: read the UTF-16 code unit at `index` in `subject`.
+   *
+   * **Example** (Read a code unit inside and past the subject)
+   *
+   * ```ts
+   * import { unitAt } from "./patterns.ts"
+   *
+   * void [unitAt("ab", 1), unitAt("ab", 2)]
+   * ```
+   */
+  (subject: string, index: number): string
+  /**
+   * Data-last: fix the code-unit index first for use in a pipe.
+   *
+   * **Example** (Pipe a subject to read its first code unit)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { unitAt } from "./patterns.ts"
+   *
+   * void pipe("ab", unitAt(0))
+   * ```
+   */
+  (index: number): (subject: string) => string
+} = dual(2, (subject: string, index: number): string => subject[index] ?? "")
+
+interface MatchCursor {
+  readonly subject: string
+  get pos(): number
+  set pos(value: number)
 }
 
 /**
@@ -139,22 +149,38 @@ export function unitAt(subjectOrIndex: string | number, index?: number): string 
  * callers that hoist their sticky twin to a module constant pay no
  * per-attempt `RegExp` construction.
  *
- * **Example** (Advance past a match at the cursor)
- *
- * ```ts
- * import { matchFrom } from "./patterns.ts"
- *
- * const cursor = { subject: "a word", pos: 2 }
- * void [matchFrom(cursor, /^word/), cursor.pos]
- * void [matchFrom(cursor, /^word/), cursor.pos]
- * ```
- *
  * @category combinators
  */
 export const matchFrom: {
-  (cursor: { pos: number; readonly subject: string }, pattern: RegExp): string | undefined
-  (pattern: RegExp): (cursor: { pos: number; readonly subject: string }) => string | undefined
-} = dual(2, (cursor: { pos: number; readonly subject: string }, pattern: RegExp): string | undefined => {
+  /**
+   * Data-first: match `pattern` at `cursor.pos` and advance `cursor.pos` on success.
+   *
+   * **Example** (Advance past a match at the cursor)
+   *
+   * ```ts
+   * import { matchFrom } from "./patterns.ts"
+   *
+   * const cursor = { subject: "a word", pos: 2 }
+   * void [matchFrom(cursor, /^word/), cursor.pos]
+   * ```
+   */
+  (cursor: MatchCursor, pattern: RegExp): string | undefined
+  /**
+   * Data-last: bind `pattern` first for use in a pipe.
+   *
+   * **Example** (Pipe a cursor through a sticky pattern match)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { matchFrom } from "./patterns.ts"
+   *
+   * const cursor = { subject: "a word", pos: 2 }
+   * void [pipe(cursor, matchFrom(/^word/)), cursor.pos]
+   * ```
+   */
+  (pattern: RegExp): (cursor: MatchCursor) => string | undefined
+} = dual(2, (cursor: MatchCursor, pattern: RegExp): string | undefined => {
   const sticky = pattern.sticky ? pattern : stickyOf(pattern)
   sticky.lastIndex = cursor.pos
   const found = sticky.exec(cursor.subject)

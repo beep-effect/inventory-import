@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -63,21 +64,18 @@ describe("email autolink source boundaries", () => {
 
   it("keeps repeated boundaries ordered across decoded prefixes and several email pieces", () => {
     const source = "&amp;a_b@c.de \\!d_e@f.com &gt;g_h@i.net"
-    const [paragraph] = parseBlocks(source, { dialect: "gfm" }).root.children
-    if (paragraph === undefined || paragraph.type !== "paragraph") {
-      assert.fail("expected paragraph")
-    }
+    const paragraph = childOfType(parseBlocks(source, { dialect: "gfm" }).root.children, 0, "paragraph")
     const links = A.filter(paragraph.children, (node) => node.type === "link")
     assert.strictEqual(links.length, 3)
     const assertEmailLink = (args: { readonly index: number; readonly address: string }): void => {
       const link = links[args.index]
-      if (link === undefined) assert.fail("missing link")
-      const start = O.getOrElse(Str.indexOf(args.address)(source), () => -1)
+      assertDefined(link)
+      const start = O.getOrThrow(Str.indexOf(args.address)(source))
       assert.strictEqual(link.position.start.offset, start)
       assert.strictEqual(link.position.end.offset, start + args.address.length)
       assert.strictEqual(link.url, `mailto:${args.address}`)
       const child = link.children[0]
-      if (child === undefined) assert.fail("missing link child")
+      assertDefined(child)
       assert.strictEqual(child.position.start.offset, start)
     }
     for (const [index, address] of A.map(

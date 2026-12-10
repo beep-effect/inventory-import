@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -26,7 +29,7 @@
  * first, because the inline pass resolves references against the refmap and
  * a definition may follow the paragraph that references it.
  *
- * Imports node classes from `../MarkdownNode.js` (the sanctioned exception to
+ * Imports node classes from `MarkdownNode` (the sanctioned exception to
  * the cycle firewall) and nothing else public.
  *
  * @packageDocumentation
@@ -37,6 +40,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -46,7 +50,8 @@ import * as Str from "effect/String"
 import { defect } from "@beep/utils/Defect"
 
 import type { Definition, Frontmatter, MarkdownNode, Point, Position, Root } from "../MarkdownNode.ts"
-import { blockDialect, MarkdownDialectRaw } from "./blockRegistry.ts"
+import { MarkdownNodeKind } from "../MarkdownNode.ts"
+import { MarkdownDialectRaw, blockDialect } from "./blockRegistry.ts"
 import type {
   BlockConstruct,
   BlockDialect,
@@ -58,7 +63,7 @@ import type {
   MaterializedBlock,
   PreparedInline
 } from "./blockTypes.ts"
-import { BlockType, makeBlockNode, RawInlineSlice } from "./blockTypes.ts"
+import { BlockType, RawInlineSlice, makeBlockNode } from "./blockTypes.ts"
 import type { FrontmatterCapture } from "./blocks/frontmatter.ts"
 import { scanFrontmatter } from "./blocks/frontmatter.ts"
 import { isHtmlBlockEnd } from "./blocks/htmlBlock.ts"
@@ -91,6 +96,9 @@ const endsWithNewline = Str.endsWith("\n")
 
 /** The last child of `block`, read by index: the line loop asks once per open container per line. */
 const lastChildOf = (block: BlockNode): BlockNode | undefined => block.children[block.children.length - 1]
+
+const isRootNode = (node: MaterializedBlock): node is Root => MarkdownNodeKind.is.root(node.type)
+const isDefinitionNode = (node: MaterializedBlock): node is Definition => MarkdownNodeKind.is.definition(node.type)
 
 /**
  * Carries the block-pass document and indexes to the inline pass and facade.
@@ -166,17 +174,37 @@ export class BlockPassResult {
  */
 class ReferenceIndex {
   readonly definitionNodes = MutableHashMap.empty<number, Definition>()
-  readonly definitionOrder: Array<readonly [string, Definition]> = []
-  footnoteLabels = HashSet.empty<string>()
-  refmap = HashMap.empty<string, Definition>()
+  private readonly _definitionOrder = MutableRef.make(A.empty<readonly [string, Definition]>())
+  private readonly _footnoteLabels = MutableRef.make(HashSet.empty<string>())
+  private readonly _refmap = MutableRef.make(HashMap.empty<string, Definition>())
   private readonly seen = MutableHashMap.empty<string, Definition>()
 
+  get definitionOrder(): Array<readonly [string, Definition]> {
+    return MutableRef.get(this._definitionOrder)
+  }
+
+  get footnoteLabels(): HashSet.HashSet<string> {
+    return MutableRef.get(this._footnoteLabels)
+  }
+
+  set footnoteLabels(value: HashSet.HashSet<string>) {
+    MutableRef.set(this._footnoteLabels, value)
+  }
+
+  get refmap(): HashMap.HashMap<string, Definition> {
+    return MutableRef.get(this._refmap)
+  }
+
+  set refmap(value: HashMap.HashMap<string, Definition>) {
+    MutableRef.set(this._refmap, value)
+  }
+
   /** Index one materialized definition; the first one per label wins (CommonMark's rule). */
-  addDefinition(startOffset: number, key: string, definition: Definition): void {
-    MutableHashMap.set(this.definitionNodes, startOffset, definition)
-    if (!MutableHashMap.has(this.seen, key)) {
-      MutableHashMap.set(this.seen, key, definition)
-      this.definitionOrder.push([key, definition])
+  addDefinition(args: { readonly definition: Definition; readonly key: string; readonly startOffset: number }): void {
+    MutableHashMap.set(this.definitionNodes, args.startOffset, args.definition)
+    if (!MutableHashMap.has(this.seen, args.key)) {
+      MutableHashMap.set(this.seen, args.key, args.definition)
+      this.definitionOrder.push([args.key, args.definition])
     }
   }
 
@@ -198,24 +226,24 @@ class BlockParser implements BlockScanner {
   private readonly sourceLength: number
 
   private readonly doc: BlockNode
-  private tipNode: BlockNode | undefined
-  private oldtip: BlockNode
-  private lastMatchedContainer: BlockNode
+  private readonly _tipNode: MutableRef.MutableRef<BlockNode | undefined>
+  private readonly _oldtip: MutableRef.MutableRef<BlockNode>
+  private readonly _lastMatchedContainer: MutableRef.MutableRef<BlockNode>
 
-  currentLine = ""
-  lineStart = 0
-  lineNumber = 0
-  offset = 0
-  column = 0
-  nextNonspace = 0
-  nextNonspaceColumn = 0
-  indent = 0
-  indented = false
-  blank = false
-  allClosed = true
+  private readonly _currentLine = MutableRef.make("")
+  private readonly _lineStart = MutableRef.make(0)
+  private readonly _lineNumber = MutableRef.make(0)
+  private readonly _offset = MutableRef.make(0)
+  private readonly _column = MutableRef.make(0)
+  private readonly _nextNonspace = MutableRef.make(0)
+  private readonly _nextNonspaceColumn = MutableRef.make(0)
+  private readonly _indent = MutableRef.make(0)
+  private readonly _indented = MutableRef.make(false)
+  private readonly _blank = MutableRef.make(false)
+  private readonly _allClosed = MutableRef.make(true)
 
-  private partiallyConsumedTab = false
-  private lastLineLength = 0
+  private readonly _partiallyConsumedTab = MutableRef.make(false)
+  private readonly _lastLineLength = MutableRef.make(0)
   private readonly frontmatterCapture: FrontmatterCapture | null
 
   constructor(text: string, dialect: BlockDialect, dialectName: MarkdownDialectRaw, frontmatter: boolean) {
@@ -241,9 +269,137 @@ class BlockParser implements BlockScanner {
     this.dialect = dialect
     this.dialectName = dialectName
     this.doc = makeBlockNode("document", 0, 1)
-    this.tipNode = this.doc
-    this.oldtip = this.doc
-    this.lastMatchedContainer = this.doc
+    this._tipNode = MutableRef.make<BlockNode | undefined>(this.doc)
+    this._oldtip = MutableRef.make(this.doc)
+    this._lastMatchedContainer = MutableRef.make(this.doc)
+  }
+
+  private get tipNode(): BlockNode | undefined {
+    return MutableRef.get(this._tipNode)
+  }
+
+  private set tipNode(value: BlockNode | undefined) {
+    MutableRef.set(this._tipNode, value)
+  }
+
+  private get oldtip(): BlockNode {
+    return MutableRef.get(this._oldtip)
+  }
+
+  private set oldtip(value: BlockNode) {
+    MutableRef.set(this._oldtip, value)
+  }
+
+  private get lastMatchedContainer(): BlockNode {
+    return MutableRef.get(this._lastMatchedContainer)
+  }
+
+  private set lastMatchedContainer(value: BlockNode) {
+    MutableRef.set(this._lastMatchedContainer, value)
+  }
+
+  get currentLine(): string {
+    return MutableRef.get(this._currentLine)
+  }
+
+  set currentLine(value: string) {
+    MutableRef.set(this._currentLine, value)
+  }
+
+  get lineStart(): number {
+    return MutableRef.get(this._lineStart)
+  }
+
+  set lineStart(value: number) {
+    MutableRef.set(this._lineStart, value)
+  }
+
+  get lineNumber(): number {
+    return MutableRef.get(this._lineNumber)
+  }
+
+  set lineNumber(value: number) {
+    MutableRef.set(this._lineNumber, value)
+  }
+
+  get offset(): number {
+    return MutableRef.get(this._offset)
+  }
+
+  set offset(value: number) {
+    MutableRef.set(this._offset, value)
+  }
+
+  get column(): number {
+    return MutableRef.get(this._column)
+  }
+
+  set column(value: number) {
+    MutableRef.set(this._column, value)
+  }
+
+  get nextNonspace(): number {
+    return MutableRef.get(this._nextNonspace)
+  }
+
+  set nextNonspace(value: number) {
+    MutableRef.set(this._nextNonspace, value)
+  }
+
+  get nextNonspaceColumn(): number {
+    return MutableRef.get(this._nextNonspaceColumn)
+  }
+
+  set nextNonspaceColumn(value: number) {
+    MutableRef.set(this._nextNonspaceColumn, value)
+  }
+
+  get indent(): number {
+    return MutableRef.get(this._indent)
+  }
+
+  set indent(value: number) {
+    MutableRef.set(this._indent, value)
+  }
+
+  get indented(): boolean {
+    return MutableRef.get(this._indented)
+  }
+
+  set indented(value: boolean) {
+    MutableRef.set(this._indented, value)
+  }
+
+  get blank(): boolean {
+    return MutableRef.get(this._blank)
+  }
+
+  set blank(value: boolean) {
+    MutableRef.set(this._blank, value)
+  }
+
+  get allClosed(): boolean {
+    return MutableRef.get(this._allClosed)
+  }
+
+  set allClosed(value: boolean) {
+    MutableRef.set(this._allClosed, value)
+  }
+
+  private get partiallyConsumedTab(): boolean {
+    return MutableRef.get(this._partiallyConsumedTab)
+  }
+
+  private set partiallyConsumedTab(value: boolean) {
+    MutableRef.set(this._partiallyConsumedTab, value)
+  }
+
+  private get lastLineLength(): number {
+    return MutableRef.get(this._lastLineLength)
+  }
+
+  private set lastLineLength(value: number) {
+    MutableRef.set(this._lastLineLength, value)
   }
 
   /**
@@ -272,16 +428,16 @@ class BlockParser implements BlockScanner {
    * one, leaving the tab itself unconsumed. Returns what was consumed from
    * the `remaining` budget.
    */
-  private advanceTab(remaining: number, columns: boolean): number {
+  private advanceTab(args: { readonly columns: boolean; readonly remaining: number }): number {
     const charsToTab = columnsToNextTabStop(this.column)
-    if (!columns) {
+    if (!args.columns) {
       this.partiallyConsumedTab = false
       this.column += charsToTab
       this.offset += 1
       return 1
     }
-    this.partiallyConsumedTab = charsToTab > remaining
-    const charsToAdvance = this.partiallyConsumedTab ? remaining : charsToTab
+    this.partiallyConsumedTab = charsToTab > args.remaining
+    const charsToAdvance = this.partiallyConsumedTab ? args.remaining : charsToTab
     this.column += charsToAdvance
     this.offset += this.partiallyConsumedTab ? 0 : 1
     return charsToAdvance
@@ -296,7 +452,7 @@ class BlockParser implements BlockScanner {
 
       while (remaining > 0 && Str.isNonEmpty(char)) {
         if (char === "\t") {
-          remaining -= this.advanceTab(remaining, columns)
+          remaining -= this.advanceTab({ columns, remaining })
         } else {
           this.partiallyConsumedTab = false
           this.offset += 1
@@ -397,22 +553,32 @@ class BlockParser implements BlockScanner {
     replacement.endOffset = block.endOffset
     replacement.endLine = block.endLine
 
-    if (parent !== undefined) {
-      const at = O.getOrElse(
-        A.findFirstIndex(parent.children, (child) => child === block),
-        () => -1
-      )
-      if (at === -1) {
-        parent.children.push(replacement)
-      } else {
-        parent.children[at] = replacement
-      }
-    }
+    this.spliceParentChild({ parent, target: block, node: replacement, deleteCount: 1 })
 
     block.open = false
     this.tipNode = replacement
     return replacement
   })
+
+  private readonly spliceParentChild = (args: {
+    readonly parent: BlockNode | undefined
+    readonly target: BlockNode
+    readonly node: BlockNode
+    readonly deleteCount: 0 | 1
+  }): void => {
+    if (args.parent === undefined) {
+      return
+    }
+    const at = O.getOrElse(
+      A.findFirstIndex(args.parent.children, (child) => child === args.target),
+      () => -1
+    )
+    if (at === -1) {
+      args.parent.children.push(args.node)
+    } else {
+      args.parent.children.splice(at, args.deleteCount, args.node)
+    }
+  }
 
   readonly insertBefore: BlockScanner["insertBefore"] = dual(2, (block: BlockNode, type: BlockType): BlockNode => {
     const parent = block.parent
@@ -423,17 +589,7 @@ class BlockParser implements BlockScanner {
     // deliberately left where the caller had it.
     sibling.open = false
 
-    if (parent !== undefined) {
-      const at = O.getOrElse(
-        A.findFirstIndex(parent.children, (child) => child === block),
-        () => -1
-      )
-      if (at === -1) {
-        parent.children.push(sibling)
-      } else {
-        parent.children.splice(at, 0, sibling)
-      }
-    }
+    this.spliceParentChild({ parent, target: block, node: sibling, deleteCount: 0 })
     return sibling
   })
 
@@ -453,7 +609,7 @@ class BlockParser implements BlockScanner {
     const above = block.parent
     block.open = false
     block.endLine = lineNumber
-    block.endOffset = this.endOfLine(lineNumber, this.lastLineLength)
+    block.endOffset = this.endOfLine({ length: this.lastLineLength, lineNumber })
     this.constructOf(block.type).finalize?.(this, block)
     this.tipNode = above
   })
@@ -463,12 +619,12 @@ class BlockParser implements BlockScanner {
    * offset form of upstream's `sourcepos[1] = [lineNumber, lastLineLength]`.
    * Out-of-range line numbers clamp rather than throw.
    */
-  private endOfLine(lineNumber: number, length: number): number {
-    const index = Num.clamp({ minimum: 0, maximum: this.lines.length - 1 })(lineNumber - 1)
+  private endOfLine(args: { readonly length: number; readonly lineNumber: number }): number {
+    const index = Num.clamp({ minimum: 0, maximum: this.lines.length - 1 })(args.lineNumber - 1)
     // preprocessLines always supplies at least one line, including for
     // empty input, and the index is clamped to that nonempty table.
     const line = A.getUnsafe(this.lines, index)
-    return line.start + Num.clamp({ minimum: 0, maximum: line.text.length })(length)
+    return line.start + Num.clamp({ minimum: 0, maximum: line.text.length })(args.length)
   }
 
   // --- the line loop ------------------------------------------------------
@@ -562,7 +718,7 @@ class BlockParser implements BlockScanner {
    */
   private openNewBlocks(matched: BlockNode): BlockNode {
     let container = matched
-    let matchedLeaf = container.type !== "paragraph" && this.constructOf(container.type).acceptsLines
+    let matchedLeaf = !BlockType.is.paragraph(container.type) && this.constructOf(container.type).acceptsLines
 
     while (!matchedLeaf) {
       this.findNextNonspace()
@@ -616,14 +772,14 @@ class BlockParser implements BlockScanner {
       type: "frontmatter",
       format: capture.format,
       value: capture.value,
-      position: this.position(0, capture.endOffset)
+      position: this.position({ endOffset: capture.endOffset, startOffset: 0 })
     })
     return trustedNode<Root>({ type: "root", children: [node, ...root.children], position: root.position })
   }
 
-  private position(startOffset: number, endOffset: number): Position {
-    const start = Num.clamp({ minimum: 0, maximum: this.sourceLength })(startOffset)
-    const end = Num.clamp({ minimum: start, maximum: this.sourceLength })(endOffset)
+  private position(args: { readonly endOffset: number; readonly startOffset: number }): Position {
+    const start = Num.clamp({ minimum: 0, maximum: this.sourceLength })(args.startOffset)
+    const end = Num.clamp({ minimum: start, maximum: this.sourceLength })(args.endOffset)
     const startPoint = this.lineIndex.positionAt(start)
     const endPoint = this.lineIndex.positionAt(end)
     return trustedNode<Position>({
@@ -637,15 +793,16 @@ class BlockParser implements BlockScanner {
    * which `addChild`'s `MAX_NESTING_DEPTH` guard caps at parse time — this
    * walk can never see a tree the line loop refused to build.
    */
-  private materializeBlock(
-    block: BlockNode,
-    context: MaterializeContext,
-    definitions: MutableHashMap.MutableHashMap<number, Definition>
-  ): MaterializedBlock | undefined {
+  private materializeBlock(args: {
+    readonly block: BlockNode
+    readonly context: MaterializeContext
+    readonly definitions: MutableHashMap.MutableHashMap<number, Definition>
+  }): MaterializedBlock | undefined {
+    const { block, context, definitions } = args
     const children: MaterializedBlock[] = []
     for (const child of block.children) {
-      const node = this.materializeBlock(child, context, definitions)
-      if (node !== undefined && node.type !== "root") {
+      const node = this.materializeBlock({ block: child, context, definitions })
+      if (node !== undefined && !isRootNode(node)) {
         children.push(node)
       }
     }
@@ -654,10 +811,9 @@ class BlockParser implements BlockScanner {
     // node is what keeps the tree and the refmap pointing at one object.
     // Definition source offsets are unique; containers can share an offset,
     // so only a definition block consults this primitive-keyed index.
-    const definition =
-      block.type === "definition"
-        ? definitions.pipe(MutableHashMap.get(block.startOffset), O.getOrUndefined)
-        : undefined
+    const definition = BlockType.is.definition(block.type)
+      ? definitions.pipe(MutableHashMap.get(block.startOffset), O.getOrUndefined)
+      : undefined
     if (definition !== undefined) {
       return definition
     }
@@ -686,9 +842,14 @@ class BlockParser implements BlockScanner {
    * why `footnoteLabels` is a set of labels rather than a map to nodes; a
    * consumer wanting the node walks the tree, where it still sits.
    */
-  private collectReferences(block: BlockNode, context: MaterializeContext, index: ReferenceIndex): void {
-    if (block.type === "definition") {
-      this.collectDefinition(block, context, index)
+  private collectReferences(args: {
+    readonly block: BlockNode
+    readonly context: MaterializeContext
+    readonly index: ReferenceIndex
+  }): void {
+    const { block, context, index } = args
+    if (BlockType.is.definition(block.type)) {
+      this.collectDefinition({ block, context, index })
       return
     }
 
@@ -698,24 +859,31 @@ class BlockParser implements BlockScanner {
     }
 
     for (const child of block.children) {
-      this.collectReferences(child, context, index)
+      this.collectReferences({ block: child, context, index })
     }
   }
 
-  private collectDefinition(block: BlockNode, context: MaterializeContext, index: ReferenceIndex): void {
+  private collectDefinition(args: {
+    readonly block: BlockNode
+    readonly context: MaterializeContext
+    readonly index: ReferenceIndex
+  }): void {
+    const { block, context, index } = args
     const materialized = this.constructOf(block.type).materialize(block, [], context)
     const key = block.data.definition?.key
-    if (materialized?.type === "definition" && key !== undefined) {
-      index.addDefinition(block.startOffset, key, materialized)
+    if (materialized !== undefined && isDefinitionNode(materialized) && key !== undefined) {
+      index.addDefinition({ definition: materialized, key, startOffset: block.startOffset })
     }
   }
 
-  private validateDepth(node: MarkdownNode, depth: number): void {
-    if (depth > MAX_NESTING_DEPTH) {
-      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, node.position.start.offset))
+  private validateDepth(args: { readonly depth: number; readonly node: MarkdownNode }): void {
+    if (args.depth > MAX_NESTING_DEPTH) {
+      return defect(
+        GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, args.depth, args.node.position.start.offset)
+      )
     }
-    if ("children" in node) {
-      for (const child of node.children) this.validateDepth(child, depth + 1)
+    if ("children" in args.node) {
+      for (const child of args.node.children) this.validateDepth({ depth: args.depth + 1, node: child })
     }
   }
 
@@ -746,7 +914,7 @@ class BlockParser implements BlockScanner {
     const rawInlines: RawInlineSlice[] = []
 
     const positionOf: MaterializeContext["position"] = dual(2, (start: number, end: number): Position =>
-      this.position(start, end)
+      this.position({ endOffset: end, startOffset: start })
     )
     const context: MaterializeContext = {
       position: positionOf,
@@ -757,18 +925,22 @@ class BlockParser implements BlockScanner {
       })
     }
 
-    this.collectReferences(this.doc, context, references)
+    this.collectReferences({ block: this.doc, context, index: references })
     references.seal()
 
-    const materialized = this.materializeBlock(this.doc, context, references.definitionNodes)
-    if (materialized === undefined || materialized.type !== "root") {
+    const materialized = this.materializeBlock({
+      block: this.doc,
+      context,
+      definitions: references.definitionNodes
+    })
+    if (materialized === undefined || !isRootNode(materialized)) {
       return defect(
         BlockParserError.make({ message: "block parser: the document construct did not materialize a root" })
       )
     }
 
     const root = this.withFrontmatter(materialized)
-    this.validateDepth(root, 0)
+    this.validateDepth({ depth: 0, node: root })
 
     return new BlockPassResult(root, rawInlines, references)
   }
@@ -797,9 +969,6 @@ export class BlockParseOptions extends S.Opaque<BlockParseOptions, { readonly br
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace BlockParseOptions {
   /**
    * The plain options object the block pass accepts: a constructed
@@ -826,19 +995,37 @@ export declare namespace BlockParseOptions {
  * Every node carries a complete {@link Position}, leaf blocks have their
  * inline content parsed, and `rawInlines` reports the raw text each leaf was
  * built from.
- * **Example** (Parse a heading with the block engine)
- *
- * ```ts
- * import { parseBlocks } from "./blockParser.ts"
- *
- * const parsed = parseBlocks("# Hello\n", { dialect: "commonmark" })
- * void (parsed.root.children[0]?.type)
- * ```
  *
  * @category converting
  */
 export const parseBlocks: {
+  /**
+   * Data-first: pass the markdown text and block-parse options together.
+   *
+   * **Example** (Parse a heading with the block engine)
+   *
+   * ```ts
+   * import { parseBlocks } from "./blockParser.ts"
+   *
+   * const parsed = parseBlocks("# Hello\n", { dialect: "commonmark" })
+   * void parsed.root.children[0]?.type
+   * ```
+   */
   (text: string, options?: BlockParseOptions.Encoded): BlockPassResult
+  /**
+   * Data-last: configure block-parse options first for use in a pipe.
+   *
+   * **Example** (Pipe markdown text into the block engine)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { parseBlocks } from "./blockParser.ts"
+   *
+   * const parsed = pipe("# Hello\n", parseBlocks({ dialect: "commonmark" }))
+   * void parsed.root.children[0]?.type
+   * ```
+   */
   (options?: BlockParseOptions.Encoded): (text: string) => BlockPassResult
 } = dual(
   (args) => P.isString(args[0]),

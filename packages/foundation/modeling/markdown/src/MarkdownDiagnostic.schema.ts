@@ -35,10 +35,16 @@ export const MarkdownParseErrorCode = MarkdownParseErrorCodeRaw.pipe(
   })
 )
 
-/**
- * @category models
- */
-export type MarkdownParseErrorCode = S.Schema.Type<typeof MarkdownParseErrorCode>
+export type MarkdownParseErrorCode = typeof MarkdownParseErrorCode.Type
+
+export declare namespace MarkdownParseErrorCode {
+  /**
+   * The encoded form accepted by `MarkdownParseErrorCode`.
+   *
+   * @category models
+   */
+  export type Encoded = "NestingDepthExceeded"
+}
 
 /**
  * One structured diagnostic: its (MarkdownParseErrorCode:type), a human-readable `message`, and its exact position (`offset`/`length`, plus zero-based `line`/`character`).
@@ -93,24 +99,27 @@ export class MarkdownDiagnostic extends S.Opaque<MarkdownDiagnostic, { readonly 
    *
    * Advanced — the parse entry points call this for you.
    *
-   * **Example** (Locate an engine diagnostic after a CRLF line break)
-   *
-   * ```ts
-   * import { MarkdownDiagnostic } from "@beep/markdown/MarkdownDiagnostic"
-   *
-   * const diagnostic = MarkdownDiagnostic.fromRaw("a\r\nbc", {
-   *   code: "NestingDepthExceeded",
-   *   message: "Maximum nesting depth exceeded",
-   *   offset: 4,
-   *   length: 0,
-   * })
-   * void (diagnostic.line)
-   * void (diagnostic.character)
-   * ```
-   *
    * @category constructors
    */
   static readonly fromRaw: {
+    /**
+     * Data-first: pass the source text and raw engine diagnostic together.
+     *
+     * **Example** (Locate an engine diagnostic after a CRLF line break)
+     *
+     * ```ts
+     * import { MarkdownDiagnostic } from "@beep/markdown/MarkdownDiagnostic"
+     *
+     * const diagnostic = MarkdownDiagnostic.fromRaw("a\r\nbc", {
+     *   code: "NestingDepthExceeded",
+     *   message: "Maximum nesting depth exceeded",
+     *   offset: 4,
+     *   length: 0
+     * })
+     * void diagnostic.line
+     * void diagnostic.character
+     * ```
+     */
     (
       source: string,
       raw: {
@@ -120,6 +129,28 @@ export class MarkdownDiagnostic extends S.Opaque<MarkdownDiagnostic, { readonly 
         readonly length: number
       }
     ): MarkdownDiagnostic
+    /**
+     * Data-last: supply the raw engine diagnostic first for use in a pipe.
+     *
+     * **Example** (Pipe source text into diagnostic materialization)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import { MarkdownDiagnostic } from "@beep/markdown/MarkdownDiagnostic"
+     *
+     * const diagnostic = pipe(
+     *   "a\r\nbc",
+     *   MarkdownDiagnostic.fromRaw({
+     *     code: "NestingDepthExceeded",
+     *     message: "Maximum nesting depth exceeded",
+     *     offset: 4,
+     *     length: 0
+     *   })
+     * )
+     * void diagnostic.line
+     * ```
+     */
     (raw: {
       readonly code: MarkdownParseErrorCode
       readonly message: string
@@ -150,6 +181,22 @@ export class MarkdownDiagnostic extends S.Opaque<MarkdownDiagnostic, { readonly 
   )
 }
 
+export declare namespace MarkdownDiagnostic {
+  /**
+   * The encoded form accepted by `MarkdownDiagnostic`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly code: MarkdownParseErrorCode.Encoded
+    readonly message: string
+    readonly offset: number
+    readonly length: number
+    readonly line: number
+    readonly character: number
+  }
+}
+
 /**
  * Compute the zero-based line/character position of `offset` within `text`.
  * Recognizes `\n`, `\r` and `\r\n` as line breaks; a CRLF pair counts as a
@@ -166,7 +213,7 @@ const lineChar: {
   // advances, so a CR whose LF sits at the offset is left uncounted.
   const straddlesCrlf = limit > 0 && Str.slice(limit - 1, limit + 1)(text) === "\r\n"
   const prefix = Str.slice(0, straddlesCrlf ? limit - 1 : limit)(text)
-  const matches = A.fromIterable(prefix.matchAll(/\r\n|\r|\n/g))
+  const matches = A.fromIterable(Str.matchAll(/\r\n|\r|\n/g)(prefix))
   const line = A.length(matches)
   const lineStart = A.matchRight(matches, {
     onEmpty: () => 0,

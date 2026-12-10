@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -21,7 +24,7 @@ import * as Str from "effect/String"
 
 import type { Html } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
-import { BlockConstruct, BlockStart, containsNothing, leafMaterializer } from "../blockTypes.ts"
+import { BlockConstruct, BlockStart, BlockType, containsNothing, leafMaterializer } from "../blockTypes.ts"
 import { CLOSETAG, OPENTAG } from "../htmlTags.ts"
 import { trustedNode } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
@@ -46,16 +49,21 @@ const reTrailingNewline = /\n$/
  * Type 7 may not interrupt a paragraph, nor be opened by a line that is about
  * to become a lazy continuation of one.
  */
-const mayOpenType7 = (scanner: BlockScanner, container: BlockNode): boolean =>
-  container.type !== "paragraph" && !(!scanner.allClosed && !scanner.blank && scanner.tip.type === "paragraph")
+const mayOpenType7 = (args: { readonly scanner: BlockScanner; readonly container: BlockNode }): boolean =>
+  !BlockType.is.paragraph(args.container.type) &&
+  !(!args.scanner.allClosed && !args.scanner.blank && BlockType.is.paragraph(args.scanner.tip.type))
 
 /** The first block type whose open condition `rest` meets, or `0` for none. */
-const openingType = (rest: string, scanner: BlockScanner, container: BlockNode): number => {
-  const found = A.findFirstIndex(reHtmlBlockOpen, (pattern) => pattern.test(rest))
+const openingType = (args: {
+  readonly rest: string
+  readonly scanner: BlockScanner
+  readonly container: BlockNode
+}): number => {
+  const found = A.findFirstIndex(reHtmlBlockOpen, (pattern) => pattern.test(args.rest))
   if (O.isSome(found)) {
     return found.value + 1
   }
-  return reHtmlBlockOpen7.test(rest) && mayOpenType7(scanner, container) ? 7 : 0
+  return reHtmlBlockOpen7.test(args.rest) && mayOpenType7({ scanner: args.scanner, container: args.container }) ? 7 : 0
 }
 
 const reHtmlBlockClose: ReadonlyArray<RegExp> = [/./, /<\/(?:script|pre|textarea|style)>/i, /-->/, /\?>/, />/, /\]\]>/]
@@ -68,23 +76,40 @@ const reHtmlBlockClose: ReadonlyArray<RegExp> = [/./, /<\/(?:script|pre|textarea
  * Only types 1 through 5 have a closing pattern, and the line loop calls this
  * after the line has been appended. Types 6 and 7 end at a blank line instead.
  *
- * **Example** (Recognize a script closing line)
- *
- * ```ts
- * import { isHtmlBlockEnd } from "./htmlBlock.ts";
- * import { makeBlockNode } from "../blockTypes.ts";
- *
- * const block = makeBlockNode("html", 0, 1);
- * block.data.htmlBlockType = 1;
- *
- * void [isHtmlBlockEnd(block, "</script>")]
- * void (isHtmlBlockEnd("still inside")(block))
- * ```
- *
  * @category converting
  */
 export const isHtmlBlockEnd: {
+  /**
+   * Data-first: test whether `rest` closes `block`.
+   *
+   * **Example** (Recognize a script closing line)
+   *
+   * ```ts
+   * import { makeBlockNode } from "../blockTypes.ts"
+   * import { isHtmlBlockEnd } from "./htmlBlock.ts"
+   *
+   * const block = makeBlockNode("html", 0, 1)
+   * block.data.htmlBlockType = 1
+   * void isHtmlBlockEnd(block, "</script>")
+   * ```
+   */
   (block: BlockNode, rest: string): boolean
+  /**
+   * Data-last: bind the candidate line for a pipe over an HTML block.
+   *
+   * **Example** (Pipe an HTML block into isHtmlBlockEnd)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import { makeBlockNode } from "../blockTypes.ts"
+   * import { isHtmlBlockEnd } from "./htmlBlock.ts"
+   *
+   * const block = makeBlockNode("html", 0, 1)
+   * block.data.htmlBlockType = 1
+   * void pipe(block, isHtmlBlockEnd("still inside"))
+   * ```
+   */
   (rest: string): (block: BlockNode) => boolean
 } = dual(2, (block: BlockNode, rest: string): boolean => {
   const type = block.data.htmlBlockType
@@ -157,7 +182,11 @@ export const htmlBlockStart = new BlockStart(
       return 0
     }
 
-    const blockType = openingType(Str.slice(scanner.nextNonspace)(scanner.currentLine), scanner, container)
+    const blockType = openingType({
+      rest: Str.slice(scanner.nextNonspace)(scanner.currentLine),
+      scanner,
+      container
+    })
     if (blockType === 0) {
       return 0
     }

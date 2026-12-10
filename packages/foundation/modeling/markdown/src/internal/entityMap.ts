@@ -34,9 +34,9 @@ const decodeEntities = S.Tuple([S.String, S.String]).pipe(S.Array, S.fromJsonStr
  * import * as O from "effect/Option"
  * import { ENTITY_MAP } from "./entityMap.ts"
  *
- * void [O.getOrElse(HashMap.get(ENTITY_MAP, "amp"), () => "missing")]
+ * void [ENTITY_MAP.pipe(HashMap.get("amp"), O.getOrElse(() => "missing"))]
  * void [HashMap.has(ENTITY_MAP, "&amp;")]
- * void [O.isNone(HashMap.get(ENTITY_MAP, "unknown"))]
+ * void [ENTITY_MAP.pipe(HashMap.get("unknown"), O.isNone)]
  * ```
  *
  * @category constants

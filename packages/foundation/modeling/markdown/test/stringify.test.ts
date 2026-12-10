@@ -1,8 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertFailure } from "@effect/vitest/utils"
+import { assertDefined, assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -57,20 +58,15 @@ const paragraph = (...children: Paragraph["children"][number][]): Paragraph =>
 const rootOf = (...children: ReadonlyArray<Root["children"][number]>): Root =>
   Root.make({ children, position: throwawaySpan() })
 
-const out = (root: Root): string => {
-  const result = Markdown.stringifyResult(root)
-  if (Result.isFailure(result)) {
-    assert.fail(`stringify failed: ${result.failure.message}`)
-  }
-  return Result.getOrThrow(result)
-}
+const out = (root: Root): string =>
+  Result.getOrThrowWith(Markdown.stringifyResult(root), (failure) => new Error(`stringify failed: ${failure.message}`))
 
-const reparses = (root: Root, expectType: string): void => {
-  const emitted = out(root)
+const reparses = (args: { readonly root: Root; readonly expectType: string }): void => {
+  const emitted = out(args.root)
   const reparsed = Result.getOrThrow(Markdown.parseResult(emitted))
   assert.strictEqual(
     reparsed.children[0]?.type,
-    expectType,
+    args.expectType,
     `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
   )
 }
@@ -87,13 +83,13 @@ const destinationNodes = (root: Root): ReadonlyArray<Link | Image | Definition> 
   return [...inline, definition]
 }
 
-const twoCellTable = (first: PhrasingContent, second: PhrasingContent): Table =>
+const twoCellTable = (args: { readonly first: PhrasingContent; readonly second: PhrasingContent }): Table =>
   Table.make({
     children: [
       TableRow.make({
         children: [
-          TableCell.make({ children: [first], position: throwawaySpan() }),
-          TableCell.make({ children: [second], position: throwawaySpan() })
+          TableCell.make({ children: [args.first], position: throwawaySpan() }),
+          TableCell.make({ children: [args.second], position: throwawaySpan() })
         ],
         position: throwawaySpan()
       })
@@ -107,7 +103,9 @@ const headerCells = (emitted: string): ReadonlyArray<TableCell> => {
     assert.fail(
       `expected a table, emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
     )
-  return first.children[0]?.children ?? []
+  const row = first.children[0]
+  assertDefined(row)
+  return row.children
 }
 
 describe("Markdown.stringify — the documented canonical form, pinned row by row in its TSDoc order", () => {
@@ -510,21 +508,24 @@ describe("Markdown.stringify", () => {
         for (const value of values) {
           it(`${kind} ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(value), identity)}`, () => {
             const node = make(value)
-            const emitted = out(rootOf(twoCellTable(node, text("x"))))
+            const emitted = out(rootOf(twoCellTable({ first: node, second: text("x") })))
             const cells = headerCells(emitted)
             assert.strictEqual(
               cells.length,
               2,
               `the splitter reads an escaped backslash as one character and the post-pass counts the run; emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
             )
-            const [child] = cells[0]?.children ?? []
+            const firstCell = cells[0]
+            assertDefined(firstCell)
+            const [child] = firstCell.children
+            assertDefined(child)
             assert.strictEqual(
-              child?.type,
+              child.type,
               node.type,
               `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
             )
             assert.strictEqual(
-              child !== undefined && "value" in child ? child.value : undefined,
+              "value" in child ? child.value : undefined,
               node.value,
               `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
             )
@@ -637,7 +638,7 @@ describe("Markdown.stringify", () => {
           })
         )
       )
-      reparses(tree, "paragraph")
+      reparses({ root: tree, expectType: "paragraph" })
       const emitted = out(tree)
       const reparsed = Result.getOrThrow(Markdown.parseResult(emitted))
       const p = reparsed.children[0]
@@ -738,7 +739,7 @@ describe("Markdown.stringify", () => {
   })
 
   describe("escaping", () => {
-    const literal = (value: string, expectHtmlText: string): void => {
+    const literal = (value: string): void => {
       const emitted = out(rootOf(paragraph(text(value))))
       const reparsed = Result.getOrThrow(Markdown.parseResult(emitted))
       const p = reparsed.children[0]
@@ -755,30 +756,30 @@ describe("Markdown.stringify", () => {
       )
       const only = p.children[0]
       assert.isTrue(
-        only?.type === "text" && only.value === expectHtmlText,
+        only?.type === "text" && only.value === value,
         `round-trip: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
       )
     }
 
-    it("emphasis markers stay literal", () => literal("a *b* _c_", "a *b* _c_"))
-    it("backticks stay literal", () => literal("a `b`", "a `b`"))
-    it("brackets stay literal", () => literal("[not a link](x)", "[not a link](x)"))
-    it("footnote-shaped text stays literal", () => literal("[^note]", "[^note]"))
-    it("autolink-shaped text stays literal", () => literal("<http://x.example>", "<http://x.example>"))
-    it("entity-shaped text stays literal", () => literal("&amp; &#65;", "&amp; &#65;"))
-    it("tilde runs stay literal", () => literal("~~x~~", "~~x~~"))
-    it("backslashes stay literal", () => literal("a \\ b \\* c", "a \\ b \\* c"))
-    it("leading hash stays literal", () => literal("# not a heading", "# not a heading"))
-    it("leading quote marker stays literal", () => literal("> not a quote", "> not a quote"))
+    it("emphasis markers stay literal", () => literal("a *b* _c_"))
+    it("backticks stay literal", () => literal("a `b`"))
+    it("brackets stay literal", () => literal("[not a link](x)"))
+    it("footnote-shaped text stays literal", () => literal("[^note]"))
+    it("autolink-shaped text stays literal", () => literal("<http://x.example>"))
+    it("entity-shaped text stays literal", () => literal("&amp; &#65;"))
+    it("tilde runs stay literal", () => literal("~~x~~"))
+    it("backslashes stay literal", () => literal("a \\ b \\* c"))
+    it("leading hash stays literal", () => literal("# not a heading"))
+    it("leading quote marker stays literal", () => literal("> not a quote"))
     it("leading list markers stay literal", () => {
-      literal("- not a list", "- not a list")
-      literal("+ not a list", "+ not a list")
-      literal("1. not a list", "1. not a list")
-      literal("1) not a list", "1) not a list")
+      literal("- not a list")
+      literal("+ not a list")
+      literal("1. not a list")
+      literal("1) not a list")
     })
-    it("setext-lookalike second line stays a paragraph", () => literal("para\n===", "para\n==="))
-    it("thematic-lookalike second line stays a paragraph", () => literal("para\n---", "para\n---"))
-    it("line-start rules apply after soft breaks", () => literal("a\n# b\n> c", "a\n# b\n> c"))
+    it("setext-lookalike second line stays a paragraph", () => literal("para\n==="))
+    it("thematic-lookalike second line stays a paragraph", () => literal("para\n---"))
+    it("line-start rules apply after soft breaks", () => literal("a\n# b\n> c"))
     it("pipes stay literal under gfm", () => {
       const emitted = out(rootOf(paragraph(text("a | b\n--- | ---"))))
       const reparsed = Result.getOrThrow(Markdown.parseResult(emitted))
@@ -827,8 +828,10 @@ describe("Markdown.stringify", () => {
   })
 
   describe("inline text escaping is minimal (parse ∘ stringify identity)", () => {
-    const heading = (depth: Heading["depth"], ...children: Heading["children"][number][]): Heading =>
-      Heading.make({ depth, children, position: throwawaySpan() })
+    const heading = (args: {
+      readonly depth: Heading["depth"]
+      readonly children: ReadonlyArray<Heading["children"][number]>
+    }): Heading => Heading.make({ depth: args.depth, children: args.children, position: throwawaySpan() })
 
     const encodeJson = (value: unknown): string =>
       Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(value), identity)
@@ -836,7 +839,7 @@ describe("Markdown.stringify", () => {
     const reparsedText = (args: { readonly emitted: string; readonly expectType: string }): string => {
       const reparsed = Result.getOrThrow(Markdown.parseResult(args.emitted))
       const block = reparsed.children[0]
-      if (block === undefined) assert.fail("missing block")
+      assertDefined(block)
       assert.strictEqual(block.type, args.expectType, `emitted: ${encodeJson(args.emitted)} became ${block.type}`)
       if (block.type !== "paragraph" && block.type !== "heading") assert.fail("unreachable")
       assert.deepStrictEqual(
@@ -845,20 +848,24 @@ describe("Markdown.stringify", () => {
         `emitted: ${encodeJson(args.emitted)} split into ${encodeJson(A.map(block.children, (c) => c.type))}`
       )
       const only = block.children[0]
-      if (only === undefined || only.type !== "text") assert.fail("expected text")
+      if (!Text.is(only)) assert.fail("expected text")
       return only.value
     }
 
-    const paragraphCase = (value: string, expected: string): void => {
-      const emitted = out(rootOf(paragraph(text(value))))
-      assert.strictEqual(emitted, expected)
-      assert.strictEqual(reparsedText({ emitted, expectType: "paragraph" }), value)
+    const paragraphCase = (args: { readonly value: string; readonly expected: string }): void => {
+      const emitted = out(rootOf(paragraph(text(args.value))))
+      assert.strictEqual(emitted, args.expected)
+      assert.strictEqual(reparsedText({ emitted, expectType: "paragraph" }), args.value)
     }
 
-    const headingCase = (depth: Heading["depth"], value: string, expected: string): void => {
-      const emitted = out(rootOf(heading(depth, text(value))))
-      assert.strictEqual(emitted, expected)
-      assert.strictEqual(reparsedText({ emitted, expectType: "heading" }), value)
+    const headingCase = (args: {
+      readonly depth: Heading["depth"]
+      readonly value: string
+      readonly expected: string
+    }): void => {
+      const emitted = out(rootOf(heading({ depth: args.depth, children: [text(args.value)] })))
+      assert.strictEqual(emitted, args.expected)
+      assert.strictEqual(reparsedText({ emitted, expectType: "heading" }), args.value)
     }
 
     const stringIdentity = (source: string): void => {
@@ -868,25 +875,30 @@ describe("Markdown.stringify", () => {
 
     describe("`_` escapes only where it could open or close emphasis", () => {
       it("intraword underscores stay raw in a heading", () =>
-        headingCase(1, "DEFAULT_PIPELINE_OPTIONS", "# DEFAULT_PIPELINE_OPTIONS\n"))
-      it("intraword underscores stay raw in a paragraph", () => paragraphCase("snake_case_name", "snake_case_name\n"))
+        headingCase({ depth: 1, value: "DEFAULT_PIPELINE_OPTIONS", expected: "# DEFAULT_PIPELINE_OPTIONS\n" }))
+      it("intraword underscores stay raw in a paragraph", () =>
+        paragraphCase({ value: "snake_case_name", expected: "snake_case_name\n" }))
       it("boundary and punctuation-adjacent underscores stay escaped", () =>
-        paragraphCase("__init__", "\\_\\_init\\_\\_\n"))
-      it("space-flanked underscores stay escaped", () => paragraphCase("a _b_ c", "a \\_b\\_ c\n"))
-      it("a leading and a trailing underscore stay escaped", () => paragraphCase("_a_", "\\_a\\_\n"))
-      it("`*` stays escaped even intraword", () => paragraphCase("a*b*c", "a\\*b\\*c\n"))
+        paragraphCase({ value: "__init__", expected: "\\_\\_init\\_\\_\n" }))
+      it("space-flanked underscores stay escaped", () => paragraphCase({ value: "a _b_ c", expected: "a \\_b\\_ c\n" }))
+      it("a leading and a trailing underscore stay escaped", () =>
+        paragraphCase({ value: "_a_", expected: "\\_a\\_\n" }))
+      it("`*` stays escaped even intraword", () => paragraphCase({ value: "a*b*c", expected: "a\\*b\\*c\n" }))
       it("parse ∘ stringify is the identity on `# A_B`", () => stringIdentity("# A_B\n"))
     })
 
     describe("`&` escapes only when the following text is entity-shaped", () => {
-      it("a spaced ampersand stays raw", () => paragraphCase("Getters & Setters", "Getters & Setters\n"))
-      it("an intraword ampersand stays raw", () => paragraphCase("Q&A", "Q&A\n"))
-      it("a named reference shape is escaped", () => paragraphCase("&amp;", "\\&amp;\n"))
-      it("a decimal reference shape is escaped", () => paragraphCase("&#123;", "\\&#123;\n"))
-      it("a hexadecimal reference shape is escaped", () => paragraphCase("&#x1F600;", "\\&#x1F600;\n"))
-      it("an unknown but name-shaped run is still escaped", () => paragraphCase("&zzzz;", "\\&zzzz;\n"))
-      it("a one-letter name is not entity-shaped", () => paragraphCase("AT&T;", "AT&T;\n"))
-      it("a value-final ampersand with no sibling stays raw", () => paragraphCase("a &", "a &\n"))
+      it("a spaced ampersand stays raw", () =>
+        paragraphCase({ value: "Getters & Setters", expected: "Getters & Setters\n" }))
+      it("an intraword ampersand stays raw", () => paragraphCase({ value: "Q&A", expected: "Q&A\n" }))
+      it("a named reference shape is escaped", () => paragraphCase({ value: "&amp;", expected: "\\&amp;\n" }))
+      it("a decimal reference shape is escaped", () => paragraphCase({ value: "&#123;", expected: "\\&#123;\n" }))
+      it("a hexadecimal reference shape is escaped", () =>
+        paragraphCase({ value: "&#x1F600;", expected: "\\&#x1F600;\n" }))
+      it("an unknown but name-shaped run is still escaped", () =>
+        paragraphCase({ value: "&zzzz;", expected: "\\&zzzz;\n" }))
+      it("a one-letter name is not entity-shaped", () => paragraphCase({ value: "AT&T;", expected: "AT&T;\n" }))
+      it("a value-final ampersand with no sibling stays raw", () => paragraphCase({ value: "a &", expected: "a &\n" }))
       it("an entity split across text siblings is detected", () => {
         for (const [head, tail] of [
           ["a &", "amp;"],
@@ -896,7 +908,7 @@ describe("Markdown.stringify", () => {
           const emitted = out(rootOf(paragraph(text(head), text(tail))))
           assert.strictEqual(emitted, `a \\&${Str.slice(3)(head + tail)}\n`)
           assert.strictEqual(
-            reparsedText(emitted, "paragraph"),
+            reparsedText({ emitted, expectType: "paragraph" }),
             head + tail,
             "an entity split across Text siblings must not fuse"
           )
@@ -905,7 +917,7 @@ describe("Markdown.stringify", () => {
       it("a value-final ampersand before plain text siblings stays raw", () => {
         const emitted = out(rootOf(paragraph(text("a &"), text(" b"))))
         assert.strictEqual(emitted, "a & b\n")
-        assert.strictEqual(reparsedText(emitted, "paragraph"), "a & b")
+        assert.strictEqual(reparsedText({ emitted, expectType: "paragraph" }), "a & b")
       })
       it("an entity-prefix run before a non-text sibling is conservatively escaped", () => {
         const emitted = out(
@@ -917,36 +929,45 @@ describe("Markdown.stringify", () => {
     })
 
     describe("`>` escapes only at a line start", () => {
-      it("a mid-line `>` stays raw", () => paragraphCase("a > b", "a > b\n"))
-      it("`<` stays escaped", () => paragraphCase("<T>", "\\<T>\n"))
-      it("a line-start `>` stays escaped", () => paragraphCase("> not a quote", "\\> not a quote\n"))
-      it("a `>` after a soft break stays escaped", () => paragraphCase("a\n> b", "a\n\\> b\n"))
+      it("a mid-line `>` stays raw", () => paragraphCase({ value: "a > b", expected: "a > b\n" }))
+      it("`<` stays escaped", () => paragraphCase({ value: "<T>", expected: "\\<T>\n" }))
+      it("a line-start `>` stays escaped", () =>
+        paragraphCase({ value: "> not a quote", expected: "\\> not a quote\n" }))
+      it("a `>` after a soft break stays escaped", () => paragraphCase({ value: "a\n> b", expected: "a\n\\> b\n" }))
     })
 
     describe("`#` in a heading escapes only a closing sequence", () => {
       it("a VitePress custom anchor `{#id}` serializes raw on a tree with no MDX nodes", () =>
-        headingCase(2, "Setters {#setters}", "## Setters {#setters}\n"))
-      it("an issue-number `#` stays raw", () => headingCase(2, "Issue #12", "## Issue #12\n"))
+        headingCase({ depth: 2, value: "Setters {#setters}", expected: "## Setters {#setters}\n" }))
+      it("an issue-number `#` stays raw", () =>
+        headingCase({ depth: 2, value: "Issue #12", expected: "## Issue #12\n" }))
       it("a trailing `#` run is escaped at its first character", () => {
-        headingCase(2, "Trailing #", "## Trailing \\#\n")
-        headingCase(2, "Trailing ##", "## Trailing \\##\n")
+        headingCase({ depth: 2, value: "Trailing #", expected: "## Trailing \\#\n" })
+        headingCase({ depth: 2, value: "Trailing ##", expected: "## Trailing \\##\n" })
       })
-      it("a `#` that is the whole heading text is escaped", () => headingCase(2, "#", "## \\#\n"))
+      it("a `#` that is the whole heading text is escaped", () =>
+        headingCase({ depth: 2, value: "#", expected: "## \\#\n" }))
       it("a trailing `#` before a non-text sibling is conservatively escaped", () => {
         const emitted = out(
-          rootOf(heading(2, text("a #"), Strong.make({ children: [text("b")], position: throwawaySpan() })))
+          rootOf(
+            heading({
+              depth: 2,
+              children: [text("a #"), Strong.make({ children: [text("b")], position: throwawaySpan() })]
+            })
+          )
         )
         assert.strictEqual(emitted, "## a \\#**b**\n")
       })
       it("a `#` run is judged against the contiguous text siblings", () => {
-        assert.strictEqual(out(rootOf(heading(2, text("a #"), text("b")))), "## a #b\n")
-        assert.ok(Str.startsWith("## a \\#")(out(rootOf(heading(2, text("a #"), text(" "))))))
+        assert.strictEqual(out(rootOf(heading({ depth: 2, children: [text("a #"), text("b")] }))), "## a #b\n")
+        assert.ok(Str.startsWith("## a \\#")(out(rootOf(heading({ depth: 2, children: [text("a #"), text(" ")] })))))
       })
       it("a `#` run followed by blanks to the value end is judged against the next text sibling", () => {
-        assert.strictEqual(out(rootOf(heading(2, text("a # "), text("b")))), "## a # b\n")
-        assert.ok(Str.startsWith("## a \\#")(out(rootOf(heading(2, text("a # "), text(" "))))))
+        assert.strictEqual(out(rootOf(heading({ depth: 2, children: [text("a # "), text("b")] }))), "## a # b\n")
+        assert.ok(Str.startsWith("## a \\#")(out(rootOf(heading({ depth: 2, children: [text("a # "), text(" ")] })))))
       })
-      it("a `#` outside a heading is untouched mid-line", () => paragraphCase("Issue #12 #", "Issue #12 #\n"))
+      it("a `#` outside a heading is untouched mid-line", () =>
+        paragraphCase({ value: "Issue #12 #", expected: "Issue #12 #\n" }))
     })
 
     describe("a soft break at a Text boundary stays a plain newline (#585)", () => {
@@ -1023,26 +1044,26 @@ describe("Markdown.stringify", () => {
         tree = Blockquote.make({ children: [tree], position: throwawaySpan() })
       }
       const result = Markdown.stringifyResult(rootOf(tree))
-      assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
-      if (Result.isFailure(result)) {
-        assert.instanceOf(result.failure, MarkdownStringifyError)
-        assert.strictEqual(result.failure.diagnostic.code, "NestingDepthExceeded")
-      }
+      const failure = result.pipe(Result.flip, Result.getOrThrow)
+      assertFailure(result, failure)
+      assert.instanceOf(failure, MarkdownStringifyError)
+      assert.strictEqual(failure.diagnostic.code, "NestingDepthExceeded")
     })
 
     it.effect(
       "the Effect variant agrees with the Result variant",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, MarkdownStringifyError> {
         const tree = rootOf(paragraph(text("same")))
         const fromEffect = yield* Markdown.stringify(tree)
         assert.strictEqual(fromEffect, Result.getOrThrow(Markdown.stringifyResult(tree)))
       })
     )
 
-    it.effect("encode through MarkdownFromString round-trips", () => {
-      const encode = Markdown.MarkdownFromString.encodeEffect
-      const decode = Markdown.MarkdownFromString.decodeUnknownEffect
-      return Effect.gen(function* () {
+    it.effect(
+      "encode through MarkdownFromString round-trips",
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+        const encode = Markdown.MarkdownFromString.encodeEffect
+        const decode = Markdown.MarkdownFromString.decodeUnknownEffect
         const root = yield* decode("# Title\n\npara *em* text\n\n- a\n- b\n")
         const emitted = yield* encode(root)
         const again = yield* decode(emitted)
@@ -1051,7 +1072,7 @@ describe("Markdown.stringify", () => {
           A.map(root.children, (child) => child.type)
         )
       })
-    })
+    )
   })
 })
 
@@ -1103,7 +1124,7 @@ describe("decoded source spelling regressions", () => {
 
   it("keeps metadata-only code free of a language class", () => {
     for (const fenceChar of [undefined, "`", "~"] as const) {
-      const tree = rootOf(Code.make({ value: "x\n", meta: "tail", ...(fenceChar === undefined ? {} : { fenceChar }) }))
+      const tree = rootOf(Code.make({ value: "x\n", meta: "tail", ...(P.isUndefined(fenceChar) ? {} : { fenceChar }) }))
       const parsed = Result.getOrThrow(Markdown.parseResult(out(tree)))
       const code = parsed.children[0]
       if (code?.type !== "code") assert.fail("expected code block")
@@ -1146,11 +1167,11 @@ describe("decoded source spelling regressions", () => {
       const parsed = Result.getOrThrow(Markdown.parseResult(emitted))
       assert.strictEqual(parsed.children.length, 1)
       const first = parsed.children[0]
-      if (first === undefined || first.type !== "paragraph") assert.fail("expected paragraph")
+      if (!Paragraph.is(first)) assert.fail("expected paragraph")
       assert.strictEqual(first.children.length, 2)
       const [content, image] = first.children
-      if (content === undefined || content.type !== "text") assert.fail("expected text")
-      if (image === undefined || image.type !== "image") assert.fail("expected image")
+      if (!Text.is(content)) assert.fail("expected text")
+      if (!Image.is(image)) assert.fail("expected image")
       assert.strictEqual(content.value, value)
       assert.strictEqual(image.alt, value)
       assert.strictEqual(renderHtml(parsed), renderHtml(tree))
@@ -1205,11 +1226,11 @@ describe("decoded source spelling regressions", () => {
     )
     const parsed = Result.getOrThrow(Markdown.parseResult(out(tree)))
     const [first, definition] = parsed.children
-    if (first === undefined || first.type !== "paragraph") assert.fail("expected link paragraph")
-    if (definition === undefined || definition.type !== "definition") assert.fail("expected definition")
-    assert.strictEqual(first.children.length, 2)
-    for (const child of first.children) {
-      if (child.type !== "link" && child.type !== "image") assert.fail("expected link or image")
+    if (!Paragraph.is(first)) assert.fail("expected link paragraph")
+    if (!Definition.is(definition)) assert.fail("expected definition")
+    const linkOrImages = A.filter(first.children, (child): child is Link | Image => Link.is(child) || Image.is(child))
+    assert.strictEqual(linkOrImages.length, 2)
+    for (const child of linkOrImages) {
       assert.strictEqual(child.url, url)
       assert.strictEqual(child.title, title)
     }

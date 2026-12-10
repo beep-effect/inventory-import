@@ -3,6 +3,7 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Result from "effect/Result"
 
+import type { MarkdownDialect as Dialect } from "@beep/markdown/Markdown"
 import { Markdown } from "@beep/markdown/Markdown"
 
 import { childOfType } from "./support/tree.ts"
@@ -15,10 +16,8 @@ const descriptions = [
   { name: "raw comment", source: "a <!-- note -->c", alt: "a <!-- note -->c" }
 ]
 
-import type { MarkdownDialect as Dialect } from "@beep/markdown/Markdown"
-
-const onlyInline = (markdown: string, dialect: Dialect) => {
-  const result = Markdown.parseResult(markdown, { dialect })
+const onlyInline = (args: { readonly markdown: string; readonly dialect: Dialect }) => {
+  const result = Markdown.parseResult(args.markdown, { dialect: args.dialect })
   assertSuccess(
     Result.map(result, () => undefined),
     undefined
@@ -39,14 +38,18 @@ describe("image alt keeps leaf HTML and hard breaks, a regression for the upstre
   for (const { name, source, alt, dialect, reference } of cases) {
     if (reference) {
       it(`${dialect}: ${name} in a reference image`, () => {
-        const image = childOfType(onlyInline(`![${source}][ref]\n\n[ref]: /u\n`, dialect), 0, "imageReference")
+        const image = childOfType(
+          onlyInline({ markdown: `![${source}][ref]\n\n[ref]: /u\n`, dialect }),
+          0,
+          "imageReference"
+        )
         assert.strictEqual(image.alt, alt)
         assert.strictEqual(image.identifier, "ref")
         assert.strictEqual(image.referenceType, "full")
       })
     } else {
       it(`${dialect}: ${name} in an inline image`, () => {
-        assert.strictEqual(childOfType(onlyInline(`![${source}](/u)`, dialect), 0, "image").alt, alt)
+        assert.strictEqual(childOfType(onlyInline({ markdown: `![${source}](/u)`, dialect }), 0, "image").alt, alt)
       })
     }
   }

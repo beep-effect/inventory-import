@@ -1,18 +1,26 @@
-// Test-only HTML normalizer, a port of the CommonMark spec suite's
-// `normalize` (`commonmark-spec`, tag 0.31.2). The corpus's
-// expected HTML and this package's rendered HTML differ in whitespace that
-// carries no meaning; both sides go through here before being compared.
-//
-// The port is deliberately literal, quirks included. `normalize.py` drives
-// Python's `html.parser.HTMLParser` and its stripping rules depend on the
-// exact sequence of parser callbacks, so this file reproduces that callback
-// sequence rather than reimplementing the intent. Two upstream oddities are
-// preserved on purpose and marked below: the dead `v in ['href','src']`
-// branch, and `</pre>` skipping the rstrip that every other block end tag
-// performs.
-//
-// normalize.py is part of the CommonMark spec suite (CC-BY-SA 4.0),
-// Copyright (c) 2014-2021 John MacFarlane. Adapted, not copied verbatim.
+/**
+ * Test-only HTML normalizer ported from the CommonMark spec suite.
+ *
+ * **Details**
+ *
+ * Port of the CommonMark spec suite's `normalize` (`commonmark-spec`, tag
+ * 0.31.2). The corpus's expected HTML and this package's rendered HTML differ
+ * in whitespace that carries no meaning; both sides go through here before
+ * being compared.
+ *
+ * The port is deliberately literal, quirks included. `normalize.py` drives
+ * Python's `html.parser.HTMLParser` and its stripping rules depend on the
+ * exact sequence of parser callbacks, so this file reproduces that callback
+ * sequence rather than reimplementing the intent. Two upstream oddities are
+ * preserved on purpose and marked below: the dead `v in ['href','src']`
+ * branch, and `</pre>` skipping the rstrip that every other block end tag
+ * performs.
+ *
+ * normalize.py is part of the CommonMark spec suite (CC-BY-SA 4.0),
+ * Copyright (c) 2014-2021 John MacFarlane. Adapted, not copied verbatim.
+ *
+ * @packageDocumentation
+ */
 //
 // What it normalizes:
 //   - runs of whitespace inside text collapse to one space (never in <pre>)
@@ -37,12 +45,17 @@ import * as HashSet from "effect/HashSet"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
-import type * as S from "effect/Schema"
+import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as BStr from "@beep/utils/Str"
+
+const decodeTrim = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.trim())))
+const decodeLower = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
 
 const NAME_TO_CODEPOINT: Readonly<Record<string, number>> = {
   AElig: 198,
@@ -371,10 +384,23 @@ const decodeCharRef = (ref: string): O.Option<string> =>
     ? fromCodepoint(numericCodepoint(ref))
     : O.map(R.get(NAME_TO_CODEPOINT, ref), String.fromCodePoint)
 
+const decodeCharRefOr = (args: { readonly ref: string; readonly fallback: string }): string => {
+  if (Str.startsWith("#")(args.ref)) {
+    const codepoint = numericCodepoint(args.ref)
+    return Number.isFinite(codepoint) && codepoint >= 0 && codepoint <= 0x10ffff
+      ? String.fromCodePoint(codepoint)
+      : args.fallback
+  }
+  return O.match(R.get(NAME_TO_CODEPOINT, args.ref), {
+    onNone: () => args.fallback,
+    onSome: String.fromCodePoint
+  })
+}
+
 const ATTRIBUTE_CHAR_REF = /&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);/g
 
 const unescapeAttributeValue = (value: string): string =>
-  BStr.replaceAllWith(value, ATTRIBUTE_CHAR_REF, (match, ref) => O.getOrElse(decodeCharRef(String(ref)), () => match))
+  BStr.replaceAllWith(value, ATTRIBUTE_CHAR_REF, (match, ref) => decodeCharRefOr({ ref: String(ref), fallback: match }))
 
 const escapeAttributeValue = (value: string): string =>
   pipe(
@@ -390,9 +416,10 @@ type Attribute = readonly [name: string, value: string | null]
 
 const ATTRIBUTE = /([a-zA-Z_:][-a-zA-Z0-9:._]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
 
-const toAttribute = ([, name = "", quoted, singleQuoted, bare]: RegExpMatchArray): Attribute => {
-  const raw = quoted ?? singleQuoted ?? bare
-  return [Str.toLowerCase(name), raw === undefined ? null : unescapeAttributeValue(raw)]
+const toAttribute = ([, name, quoted, singleQuoted, bare]: RegExpMatchArray): Attribute => {
+  const attrName = P.isUndefined(name) ? "" : name
+  const raw = P.isNotUndefined(quoted) ? quoted : P.isNotUndefined(singleQuoted) ? singleQuoted : bare
+  return [decodeLower(attrName), P.isUndefined(raw) ? null : unescapeAttributeValue(raw)]
 }
 
 const parseAttributes = (source: string): ReadonlyArray<Attribute> =>
@@ -405,7 +432,7 @@ const ATTRIBUTE_ORDER: Order.Order<Attribute> = Order.Tuple([
 
 // literal-case: HTML parser event names matching Python html.parser
 const LastEvent = LiteralKit(["starttag", "endtag", "data", "comment", "decl", "pi", "ref"])
-type LastEvent = S.Schema.Type<typeof LastEvent>
+type LastEvent = typeof LastEvent.Type
 
 const LEADING_NEWLINES = /^\n+/
 const WHITESPACE_RUN = /\s+/gu
@@ -471,22 +498,22 @@ class Normalizer {
     this.last = "data"
   }
 
-  handleStartTag(tag: string, attrs: ReadonlyArray<Attribute>): void {
-    if (tag === "pre") {
+  handleStartTag(args: { readonly tag: string; readonly attrs: ReadonlyArray<Attribute> }): void {
+    if (args.tag === "pre") {
       this.inPre = true
     }
-    if (this.isBlockTag(tag)) {
+    if (this.isBlockTag(args.tag)) {
       this.output = rstrip(this.output)
     }
-    this.output += `<${tag}`
-    for (const [name, value] of A.sort(attrs, ATTRIBUTE_ORDER)) {
+    this.output += `<${args.tag}`
+    for (const [name, value] of A.sort(args.attrs, ATTRIBUTE_ORDER)) {
       this.output += ` ${name}`
-      if (value !== null) {
+      if (P.isNotNull(value)) {
         this.output += `="${escapeAttributeValue(value)}"`
       }
     }
     this.output += ">"
-    this.lastTag = tag
+    this.lastTag = args.tag
     this.last = "starttag"
   }
 
@@ -501,15 +528,15 @@ class Normalizer {
     this.last = "endtag"
   }
 
-  handleStartEndTag(tag: string, attrs: ReadonlyArray<Attribute>): void {
-    this.handleStartTag(tag, attrs)
-    this.lastTag = tag
+  handleStartEndTag(args: { readonly tag: string; readonly attrs: ReadonlyArray<Attribute> }): void {
+    this.handleStartTag(args)
+    this.lastTag = args.tag
     this.last = "endtag"
   }
 
-  handleVerbatim(text: string, last: LastEvent): void {
-    this.output += text
-    this.last = last
+  handleVerbatim(args: { readonly text: string; readonly last: LastEvent }): void {
+    this.output += args.text
+    this.last = args.last
   }
 
   handleComment(data: string): void {
@@ -517,8 +544,14 @@ class Normalizer {
     this.last = "comment"
   }
 
-  outputChar(c: O.Option<string>, fallback: string): void {
-    this.output += O.match(c, { onNone: () => fallback, onSome: (char) => REESCAPED[char] ?? char })
+  outputChar(args: { readonly char: O.Option<string>; readonly fallback: string }): void {
+    this.output += O.match(args.char, {
+      onNone: () => args.fallback,
+      onSome: (char) => {
+        const escaped = REESCAPED[char]
+        return P.isUndefined(escaped) ? char : escaped
+      }
+    })
     this.last = "ref"
   }
 
@@ -529,80 +562,93 @@ class Normalizer {
 
 const TEXT_CHAR_REF = /&(#[0-9]+|#[xX][0-9a-fA-F]+|[a-zA-Z][-.a-zA-Z0-9]*);/g
 
-const feedData = (normalizer: Normalizer, text: string): void => {
+const feedData = (args: { readonly normalizer: Normalizer; readonly text: string }): void => {
   let cursor = 0
-  for (const match of Str.matchAll(TEXT_CHAR_REF)(text)) {
-    const index = match.index ?? cursor
+  for (const match of Str.matchAll(TEXT_CHAR_REF)(args.text)) {
+    const index = P.isUndefined(match.index) ? cursor : match.index
     if (index > cursor) {
-      normalizer.handleData(Str.slice(cursor, index)(text))
+      args.normalizer.handleData(Str.slice(cursor, index)(args.text))
     }
-    const ref = match[1] ?? ""
-    normalizer.outputChar(decodeCharRef(ref), `&${ref};`)
+    const captured = match[1]
+    const ref = P.isUndefined(captured) ? "" : captured
+    args.normalizer.outputChar({ char: decodeCharRef(ref), fallback: `&${ref};` })
     cursor = index + match[0].length
   }
-  if (cursor < text.length) {
-    normalizer.handleData(Str.slice(cursor)(text))
+  if (cursor < args.text.length) {
+    args.normalizer.handleData(Str.slice(cursor)(args.text))
   }
 }
 
 const TAG_NAME = /^([a-zA-Z][^\s/>]*)/
 
-const feedTag = (normalizer: Normalizer, text: string): void => {
-  const inner = Str.slice(1, -1)(text)
+const feedTag = (args: { readonly normalizer: Normalizer; readonly text: string }): void => {
+  const inner = Str.slice(1, -1)(args.text)
   const selfClosing = Str.endsWith("/")(inner)
   const body = selfClosing ? Str.slice(0, -1)(inner) : inner
   const nameMatch = TAG_NAME.exec(body)
-  if (nameMatch === null) {
-    normalizer.handleData(text)
+  if (P.isNull(nameMatch)) {
+    args.normalizer.handleData(args.text)
     return
   }
-  const tag = Str.toLowerCase(nameMatch[1] ?? "")
+  const capturedName = nameMatch[1]
+  const tag = decodeLower(P.isUndefined(capturedName) ? "" : capturedName)
   const attrs = parseAttributes(Str.slice(nameMatch[0].length)(body))
   if (selfClosing) {
-    normalizer.handleStartEndTag(tag, attrs)
+    args.normalizer.handleStartEndTag({ tag, attrs })
   } else {
-    normalizer.handleStartTag(tag, attrs)
+    args.normalizer.handleStartTag({ tag, attrs })
   }
 }
 
 const DOCTYPE = /^<!doctype/i
 
-type ChunkHandler = readonly [matches: (text: string) => boolean, feed: (normalizer: Normalizer, text: string) => void]
+type ChunkHandler = readonly [
+  matches: (text: string) => boolean,
+  feed: (args: { readonly normalizer: Normalizer; readonly text: string }) => void
+]
 
 const CHUNK_HANDLERS: ReadonlyArray<ChunkHandler> = [
-  [Str.startsWith("<![CDATA["), (normalizer, text) => normalizer.handleVerbatim(text, "data")],
-  [(text) => DOCTYPE.test(text), (normalizer, text) => normalizer.handleVerbatim(text, "decl")],
-  [Str.startsWith("<!"), (normalizer, text) => normalizer.handleComment(Str.slice(2, -1)(text))],
-  [Str.startsWith("<?"), (normalizer, text) => normalizer.handleVerbatim(`<?${Str.slice(2, -1)(text)}>`, "pi")],
+  [Str.startsWith("<![CDATA["), ({ normalizer, text }) => normalizer.handleVerbatim({ text, last: "data" })],
+  [(text) => DOCTYPE.test(text), ({ normalizer, text }) => normalizer.handleVerbatim({ text, last: "decl" })],
+  [Str.startsWith("<!"), ({ normalizer, text }) => normalizer.handleComment(Str.slice(2, -1)(text))],
+  [
+    Str.startsWith("<?"),
+    ({ normalizer, text }) => normalizer.handleVerbatim({ text: `<?${Str.slice(2, -1)(text)}>`, last: "pi" })
+  ],
   [
     Str.startsWith("</"),
-    (normalizer, text) => normalizer.handleEndTag(pipe(text, Str.slice(2, -1), Str.trim, Str.toLowerCase))
+    ({ normalizer, text }) => normalizer.handleEndTag(pipe(text, Str.slice(2, -1), decodeTrim, decodeLower))
   ],
   [Str.startsWith("<"), feedTag]
 ]
 
-const feedMarkup = (normalizer: Normalizer, text: string): void =>
+const feedMarkup = (args: { readonly normalizer: Normalizer; readonly text: string }): void =>
   O.match(
-    A.findFirst(CHUNK_HANDLERS, ([matches]) => matches(text)),
+    A.findFirst(CHUNK_HANDLERS, ([matches]) => matches(args.text)),
     {
-      onNone: () => feedData(normalizer, text),
-      onSome: ([, feed]) => feed(normalizer, text)
+      onNone: () => feedData(args),
+      onSome: ([, feed]) => feed(args)
     }
   )
 
-const feedComment = (normalizer: Normalizer, html: string, text: string, start: number): O.Option<number> => {
-  if (start + 4 === html.length || text === "<!-->" || text === "<!--->") {
-    normalizer.handleComment("")
+const feedComment = (args: {
+  readonly normalizer: Normalizer
+  readonly html: string
+  readonly text: string
+  readonly start: number
+}): O.Option<number> => {
+  if (args.start + 4 === args.html.length || args.text === "<!-->" || args.text === "<!--->") {
+    args.normalizer.handleComment("")
     return O.none()
   }
-  return O.match(Str.indexOf("-->")(Str.slice(start + 4)(html)), {
+  return O.match(Str.indexOf("-->")(Str.slice(args.start + 4)(args.html)), {
     onNone: () => {
-      normalizer.handleComment(Str.slice(4)(text))
+      args.normalizer.handleComment(Str.slice(4)(args.text))
       return O.none()
     },
     onSome: (offset) => {
-      const close = start + 4 + offset
-      normalizer.handleComment(Str.slice(start + 4, close)(html))
+      const close = args.start + 4 + offset
+      args.normalizer.handleComment(Str.slice(args.start + 4, close)(args.html))
       return O.some(close + 3)
     }
   })
@@ -619,13 +665,17 @@ const feedComment = (normalizer: Normalizer, html: string, text: string, start: 
 export const normalizeHtml = (html: string): string => {
   const normalizer = new Normalizer()
   const chunkPattern = /(<!\[CDATA\[[\s\S]*?\]\]>|<[^>]*>|[^<]+)/g
-  for (let chunk = chunkPattern.exec(html); chunk !== null; chunk = chunkPattern.exec(html)) {
+  for (let chunk = chunkPattern.exec(html); P.isNotNull(chunk); chunk = chunkPattern.exec(html)) {
     const text = chunk[0]
     if (Str.startsWith("<!--")(text)) {
-      const resume = feedComment(normalizer, html, text, chunk.index)
-      if (O.isSome(resume)) chunkPattern.lastIndex = resume.value
+      O.match(feedComment({ normalizer, html, text, start: chunk.index }), {
+        onNone: () => undefined,
+        onSome: (resume) => {
+          chunkPattern.lastIndex = resume
+        }
+      })
     } else {
-      feedMarkup(normalizer, text)
+      feedMarkup({ normalizer, text })
     }
   }
   return normalizer.result()

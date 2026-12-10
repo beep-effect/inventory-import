@@ -2,13 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 
 import { MarkdownDiagnostic } from "@beep/markdown/MarkdownDiagnostic"
 
-import {
-  GuardExceeded,
-  isGuardExceeded,
-  isRawMarkdownError,
-  MARKDOWN_PARSE_ERROR_CODES,
-  RawMarkdownError
-} from "../src/internal/carriers.ts"
+import { GuardExceeded, MARKDOWN_PARSE_ERROR_CODES, RawMarkdownError } from "../src/internal/carriers.ts"
 import { MAX_NESTING_DEPTH } from "../src/internal/limits.ts"
 
 describe("MarkdownDiagnostic", () => {
@@ -102,9 +96,9 @@ describe("MarkdownDiagnostic", () => {
 
   it("RawMarkdownError carries its diagnostic and is recognized by its predicate", () => {
     const e = RawMarkdownError.make({ code: "NestingDepthExceeded", message: "m", offset: 0, length: 1 })
-    assert.strictEqual(e.diagnostic.code, "NestingDepthExceeded")
-    assert.isTrue(isRawMarkdownError(e))
-    assert.isFalse(isRawMarkdownError(new Error("m")))
+    assert.strictEqual(e.code, "NestingDepthExceeded")
+    assert.isTrue(RawMarkdownError.is(e))
+    assert.isFalse(RawMarkdownError.is(new Error("m")))
   })
 
   it("GuardExceeded carries its guard-trip fields and is recognized by its predicate", () => {
@@ -113,14 +107,14 @@ describe("MarkdownDiagnostic", () => {
     assert.strictEqual(e.limit, MAX_NESTING_DEPTH)
     assert.strictEqual(e.actual, 300)
     assert.strictEqual(e.offset, 42)
-    assert.isTrue(isGuardExceeded(e))
-    assert.isFalse(isGuardExceeded(new Error("m")))
+    assert.isTrue(GuardExceeded.is(e))
+    assert.isFalse(GuardExceeded.is(new Error("m")))
   })
 
   it("distinguishes RawMarkdownError from GuardExceeded via predicates", () => {
     const raw = RawMarkdownError.make({ code: "NestingDepthExceeded", message: "m", offset: 0, length: 1 })
     const guard = GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, 300, 42)
-    assert.isFalse(isRawMarkdownError(guard))
-    assert.isFalse(isGuardExceeded(raw))
+    assert.isFalse(RawMarkdownError.is(guard))
+    assert.isFalse(GuardExceeded.is(raw))
   })
 })

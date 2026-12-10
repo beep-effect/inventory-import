@@ -1,10 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertNone, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
@@ -16,19 +17,20 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { parseBlocks } from "../src/internal/blockParser.ts"
 import { lastOffsetOf, offsetOf } from "./support/offsets.ts"
 
-const firstBlock = (source: string, dialect: "commonmark" | "gfm" = "gfm") =>
-  parseBlocks(source, { dialect: dialect }).root.children[0]
+const firstBlockIn = (args: { readonly source: string; readonly dialect: "commonmark" | "gfm" }) =>
+  parseBlocks(args.source, { dialect: args.dialect }).root.children[0]
 
-const tableOf = (source: string, dialect: "commonmark" | "gfm" = "gfm"): Table | undefined => {
-  const block = A.findFirst(parseBlocks(source, { dialect: dialect }).root.children, (child) => child.type === "table")
-  return O.isSome(block) && block.value.type === "table" ? block.value : undefined
-}
+const firstBlock = (source: string) => firstBlockIn({ source, dialect: "gfm" })
 
-const requireTable = (source: string, dialect: "commonmark" | "gfm" = "gfm"): Table => {
-  const table = tableOf(source, dialect)
-  assert.isDefined(table, "expected the source to parse as a table")
-  return table
-}
+const tableOfIn = (args: { readonly source: string; readonly dialect: "commonmark" | "gfm" }): O.Option<Table> =>
+  A.findFirst(
+    parseBlocks(args.source, { dialect: args.dialect }).root.children,
+    (child): child is Table => child.type === "table"
+  )
+
+const tableOf = (source: string): O.Option<Table> => tableOfIn({ source, dialect: "gfm" })
+
+const requireTable = (source: string): Table => O.getOrThrow(tableOf(source))
 
 const sketchInline = (nodes: ReadonlyArray<PhrasingContent>): string =>
   A.join(
@@ -62,34 +64,38 @@ const grid = (table: Table): string =>
     "|"
   )
 
-const alignOf = (table: Table): string =>
-  A.join(
-    A.map(table.align ?? [], (entry: TableAlign | null) => entry ?? "-"),
+const alignOf = (table: Table): string => {
+  assertDefined(table.align)
+  return A.join(
+    A.map(table.align, (entry: TableAlign | null) => (P.isNull(entry) ? "-" : entry)),
     ","
   )
+}
 
 describe("gfm tables: rules the spec examples only sample, per cmark-gfm 0.29.0.gfm.13", () => {
   it.effect(
     "parses a 150,000-escaped-pipe cell in Node with its original source span",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const repetitions = 150_000
       const source = `| ${Str.repeat(repetitions)("a\\|")} b |\n| --- |\n`
       const parsed = Markdown.parseResult(source, { dialect: "gfm" })
       assertSuccess(parsed, parseBlocks(source, { dialect: "gfm" }).root)
       const table = parsed.success.children[0]
-      if (table === undefined || table.type !== "table") assert.fail("expected table")
+      assertDefined(table)
+      if (table.type !== "table") assert.fail("expected table")
       assert.strictEqual(table.children.length, 1)
       const row = table.children[0]
-      if (row === undefined) assert.fail("expected row")
+      assertDefined(row)
       assert.strictEqual(row.children.length, 1)
       const cell = row.children[0]
-      if (cell === undefined) assert.fail("expected cell")
+      assertDefined(cell)
       const end = repetitions * 3 + 4
       assert.deepStrictEqual(cell.position.start, Point.make({ line: 1, column: 3, offset: 2 }))
       assert.deepStrictEqual(cell.position.end, Point.make({ line: 1, column: end + 1, offset: end }))
       assert.strictEqual(cell.children.length, 1)
       const text = cell.children[0]
-      if (text === undefined || text.type !== "text") assert.fail("expected text")
+      assertDefined(text)
+      if (text.type !== "text") assert.fail("expected text")
       assert.strictEqual(text.value, `${Str.repeat(repetitions)("a|")} b`)
       assert.deepStrictEqual(text.position, cell.position)
     })
@@ -106,15 +112,15 @@ describe("gfm tables: rules the spec examples only sample, per cmark-gfm 0.29.0.
     })
 
     it("does not form when the delimiter row's column count differs", () => {
-      assert.isUndefined(tableOf("| a | b | c |\n| --- | --- |\n"))
+      assertNone(tableOf("| a | b | c |\n| --- | --- |\n"))
     })
 
     it("does not form from a delimiter row with no header above it", () => {
-      assert.isUndefined(tableOf("| --- | --- |\n"))
+      assertNone(tableOf("| --- | --- |\n"))
     })
 
     it("does not form when indented four spaces", () => {
-      assert.isUndefined(tableOf("    | a | b |\n    | - | - |\n"))
+      assertNone(tableOf("    | a | b |\n    | - | - |\n"))
     })
 
     it("prefers a setext heading to a single-column table", () => {
@@ -123,8 +129,8 @@ describe("gfm tables: rules the spec examples only sample, per cmark-gfm 0.29.0.
     })
 
     it("never forms under the commonmark dialect", () => {
-      assert.isUndefined(tableOf("| a | b |\n| - | - |\n| c | d |\n", "commonmark"))
-      assert.strictEqual(firstBlock("| a | b |\n| - | - |\n", "commonmark")?.type, "paragraph")
+      assertNone(tableOfIn({ source: "| a | b |\n| - | - |\n| c | d |\n", dialect: "commonmark" }))
+      assert.strictEqual(firstBlockIn({ source: "| a | b |\n| - | - |\n", dialect: "commonmark" })?.type, "paragraph")
     })
   })
 
@@ -146,15 +152,15 @@ describe("gfm tables: rules the spec examples only sample, per cmark-gfm 0.29.0.
     })
 
     it("rejects a marker with no dash", () => {
-      assert.isUndefined(tableOf("| a | b |\n| : | : |\n"))
+      assertNone(tableOf("| a | b |\n| : | : |\n"))
     })
 
     it("rejects a marker with an interior colon", () => {
-      assert.isUndefined(tableOf("| a | b |\n| -:- | --- |\n"))
+      assertNone(tableOf("| a | b |\n| -:- | --- |\n"))
     })
 
     it("rejects a delimiter row carrying other text", () => {
-      assert.isUndefined(tableOf("| a | b |\n| --- | --- | x\n"))
+      assertNone(tableOf("| a | b |\n| --- | --- | x\n"))
     })
   })
 
@@ -213,13 +219,16 @@ describe("gfm tables: rules the spec examples only sample, per cmark-gfm 0.29.0.
     it("reclaims only the last paragraph line as the header", () => {
       const { root } = parseBlocks("123\n456\n| a | b |\n| - | - |\nd | e\n", { dialect: "gfm" })
       const [paragraph, table] = root.children
-      if (paragraph === undefined || paragraph.type !== "paragraph") {
+      assertDefined(paragraph)
+      if (paragraph.type !== "paragraph") {
         assert.fail("the reclaimed lines are a paragraph")
       }
       const text = paragraph.children[0]
-      if (text === undefined || text.type !== "text") assert.fail("expected text")
+      assertDefined(text)
+      if (text.type !== "text") assert.fail("expected text")
       assert.strictEqual(text.value, "123\n456")
-      if (table === undefined || table.type !== "table") assert.fail("the header line became a table")
+      assertDefined(table)
+      if (table.type !== "table") assert.fail("the header line became a table")
       assert.strictEqual(grid(table), '"a"/"b"|"d"/"e"')
     })
 
@@ -279,9 +288,11 @@ describe("gfm tables: rules the spec examples only sample, per cmark-gfm 0.29.0.
     it("spans each cell's trimmed content, excluding the delimiter pipes", () => {
       const source = "| a | b |\n| - | - |\n| xy | z |\n"
       const table = requireTable(source)
-      const [first, second] = table.children[1]?.children ?? []
-      assert.isDefined(first)
-      assert.isDefined(second)
+      const row = table.children[1]
+      assertDefined(row)
+      const [first, second] = row.children
+      assertDefined(first)
+      assertDefined(second)
       assert.strictEqual(first.position.start.offset, offsetOf(source, "xy"))
       assert.strictEqual(first.position.end.offset, offsetOf(source, "xy") + 2)
       assert.strictEqual(second.position.start.offset, lastOffsetOf(source, "z"))
@@ -291,9 +302,11 @@ describe("gfm tables: rules the spec examples only sample, per cmark-gfm 0.29.0.
     it("keeps source offsets correct after an escaped pipe", () => {
       const source = "| a | b |\n| - | - |\n| x\\|y | z |\n"
       const table = requireTable(source)
-      const [first, second] = table.children[1]?.children ?? []
-      assert.isDefined(first)
-      assert.isDefined(second)
+      const row = table.children[1]
+      assertDefined(row)
+      const [first, second] = row.children
+      assertDefined(first)
+      assertDefined(second)
       assert.strictEqual(first.position.start.offset, offsetOf(source, "x\\|y"))
       assert.strictEqual(
         first.position.end.offset,

@@ -2,9 +2,9 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import { Markdown } from "@beep/markdown/Markdown"
@@ -64,7 +64,7 @@ describe("stringify scalability", () => {
 describe("inline emission scales linearly", () => {
   it.effect(
     "inspects exactly linear chunk text and detects growing-output reads",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
       let work = 0
       const tail = inlineOutput.tail
       yield* Effect.acquireRelease(
@@ -117,8 +117,10 @@ describe("inline emission scales linearly", () => {
 })
 
 describe("compiled serializer dispatch", () => {
-  const source = FileSystem.readFileStringSync(
-    NodeUrl.fileURLToPath(new URL("../src/internal/stringify.ts", import.meta.url))
+  const source = new TextDecoder().decode(
+    Effect.runSync(
+      FileSystem.readFileSync(NodeUrl.fileURLToPath(new URL("../src/internal/stringify.ts", import.meta.url)))
+    )
   )
 
   it("builds every Match dispatcher once, at module level", () => {

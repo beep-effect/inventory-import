@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
 import * as R from "effect/Record"
 
 import { parseBlocks } from "../../src/internal/blockParser.ts"
@@ -42,55 +43,75 @@ const TERMINATION_ONLY: HashSet.HashSet<number> = HashSet.make(20)
 const bySection = (examples: ReadonlyArray<SpecExample>): Record<string, ReadonlyArray<SpecExample>> =>
   A.groupBy(examples, (example) => example.section)
 
-const runCorpus = (
-  title: string,
-  examples: ReadonlyArray<SpecExample>,
-  green: ReadonlyArray<string>,
-  expectedCount: number
-): void => {
-  const sections = bySection(examples)
+const runCorpus = (args: {
+  readonly title: string
+  readonly examples: ReadonlyArray<SpecExample>
+  readonly green: ReadonlyArray<string>
+  readonly expectedCount: number
+}): void => {
+  const sections = bySection(args.examples)
 
-  describe(title, () => {
+  describe(args.title, () => {
     describe("gate", () => {
       it("allowlists only sections the corpus actually has", () => {
-        for (const section of green) {
+        for (const section of args.green) {
           assert.isTrue(R.has(sections, section), `the allowlist names a section the corpus does not: ${section}`)
         }
       })
 
       it("runs every example of the allowlisted sections", () => {
-        const running = A.reduce(green, 0, (total, section) => total + (sections[section]?.length ?? 0))
+        const running = A.reduce(args.green, 0, (total, section) =>
+          O.match(R.get(sections, section), {
+            onNone: () => total,
+            onSome: (items) => total + items.length
+          })
+        )
         assert.strictEqual(
           running,
-          expectedCount,
+          args.expectedCount,
           "silently-shrinking-corpus guard: a section dropping examples or leaving the allowlist would still look green"
         )
       })
     })
 
-    for (const section of green) {
+    for (const section of args.green) {
       describe(section, () => {
-        for (const example of sections[section] ?? []) {
-          it(`example ${example.example}`, () => {
-            if (HashSet.has(TERMINATION_ONLY, example.example)) {
-              assert.isString(
-                renderHtml(parseBlocks(example.markdown, { dialect: "gfm" }).root, { gfm: true }),
-                "upstream's crash regression expects the literal <IGNORE>: cmark-gfm asserts only that it terminates"
-              )
-              return
+        O.match(R.get(sections, section), {
+          onNone: () => undefined,
+          onSome: (items) => {
+            for (const example of items) {
+              it(`example ${example.example}`, () => {
+                if (HashSet.has(TERMINATION_ONLY, example.example)) {
+                  assert.isString(
+                    renderHtml(parseBlocks(example.markdown, { dialect: "gfm" }).root, { gfm: true }),
+                    "upstream's crash regression expects the literal <IGNORE>: cmark-gfm asserts only that it terminates"
+                  )
+                  return
+                }
+                const actual = normalizeHtml(
+                  renderHtml(parseBlocks(example.markdown, { dialect: "gfm" }).root, { gfm: true })
+                )
+                assert.strictEqual(actual, normalizeHtml(example.html))
+              })
             }
-            const actual = normalizeHtml(
-              renderHtml(parseBlocks(example.markdown, { dialect: "gfm" }).root, { gfm: true })
-            )
-            assert.strictEqual(actual, normalizeHtml(example.html))
-          })
-        }
+          }
+        })
       })
     }
   })
 }
 
 describe("GFM conformance: gfm parse, rendered in the writer's gfm mode so the tagfilter applies, against normalized HTML", () => {
-  runCorpus("spec.txt extension sections", loadGfmSpecExtensionExamples(), SPEC_SECTIONS_GREEN, 22)
-  runCorpus("extensions.txt", loadGfmExtensionsExamples(), EXTENSIONS_SECTIONS_GREEN, 30)
+  runCorpus({
+    title: "spec.txt extension sections",
+    examples: loadGfmSpecExtensionExamples(),
+    green: SPEC_SECTIONS_GREEN,
+    expectedCount: 22
+  })
+  runCorpus({
+    title: "extensions.txt",
+    examples: loadGfmExtensionsExamples(),
+    green: EXTENSIONS_SECTIONS_GREEN,
+    expectedCount: 30
+  })
 })

@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -31,7 +34,7 @@ const reNonSpace = /[^ ]/
  * ```ts
  * import { codeSpanConstruct } from "./codeSpan.ts"
  *
- * void (codeSpanConstruct.triggers.join(""))
+ * void (codeSpanConstruct.triggers)
  * ```
  *
  * @category converting

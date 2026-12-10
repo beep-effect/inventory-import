@@ -4,8 +4,6 @@
  * @packageDocumentation
  */
 
-import * as Data from "effect/Data"
-
 import { defect } from "@beep/utils/Defect"
 
 import type {
@@ -34,11 +32,7 @@ export type TrustedFields<N extends NodeValue> = N extends unknown
   ? { readonly [K in keyof N as K extends "brand" ? never : K]: N[K] }
   : never
 
-class UnreachableBrandCheck extends Data.TaggedError("UnreachableBrandCheck")<{
-  readonly message: string
-}> {}
-
-const isBrandedNode = <N extends NodeValue>(_fields: TrustedFields<N>): _fields is N => true
+const isBrandedNode = <N extends NodeValue>(_fields: unknown): _fields is N => true
 
 /**
  * Stamp the node brand on a plain value the parser built, without walking or
@@ -75,5 +69,5 @@ export const trustedNode = <N extends NodeValue>(fields: TrustedFields<N>): N =>
   if (isBrandedNode<N>(fields)) {
     return fields
   }
-  return defect(new UnreachableBrandCheck({ message: "trustedNode brand predicate never returns false" }))
+  return defect(new Error("trustedNode brand predicate never returns false"))
 }

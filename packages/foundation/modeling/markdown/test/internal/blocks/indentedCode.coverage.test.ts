@@ -1,10 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 
 import type { BlockNode, BlockScanner, BlockType } from "../../../src/internal/blockTypes.ts"
 import { makeBlockNode } from "../../../src/internal/blockTypes.ts"
+import { indentedCodeStart } from "../../../src/internal/blocks/indentedCode.ts"
 
-const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
+const scanner = (overrides?: Partial<BlockScanner>): BlockScanner => {
   let offset = 0
   return {
     currentLine: "",
@@ -28,7 +31,7 @@ const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
       }
     ),
     advanceNextNonspace: () => {
-      offset = overrides.nextNonspace ?? 0
+      offset = P.isNumber(overrides?.nextNonspace) ? overrides.nextNonspace : 0
     },
     findNextNonspace: () => {},
     closeUnmatchedBlocks: () => {},
@@ -50,11 +53,6 @@ const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
     ...overrides
   }
 }
-
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
-
-import { indentedCodeStart } from "../../../src/internal/blocks/indentedCode.ts"
 
 describe("indented code start boundary coverage", () => {
   it.effect("unindented text, paragraph continuations and blank lines cannot open indented code", () =>

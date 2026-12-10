@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -60,9 +63,6 @@ export class DelimiterRun extends S.Opaque<DelimiterRun, { readonly brand: uniqu
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace DelimiterRun {
   /**
    * The plain encoded fields of {@link DelimiterRun}.
@@ -80,13 +80,13 @@ export declare namespace DelimiterRun {
  * The code point that ends just before `index`, or `"\n"` at the start of the
  * subject — the spec treats the start of a line as whitespace.
  */
-const charBefore = (subject: string, index: number): string => {
-  if (index === 0) {
+const charBefore = (args: { readonly subject: string; readonly index: number }): string => {
+  if (args.index === 0) {
     return "\n"
   }
-  const unit = unitAt(subject, index - 1)
-  return index > 1 && reLowSurrogate.test(unit) && reHighSurrogate.test(unitAt(subject, index - 2))
-    ? Str.slice(index - 2, index)(subject)
+  const unit = unitAt(args.subject, args.index - 1)
+  return args.index > 1 && reLowSurrogate.test(unit) && reHighSurrogate.test(unitAt(args.subject, args.index - 2))
+    ? Str.slice(args.index - 2, args.index)(args.subject)
     : unit
 }
 
@@ -94,31 +94,31 @@ const charBefore = (subject: string, index: number): string => {
  * The code point that starts at `index`, or `"\n"` at the end of the subject
  * — the end of a line is whitespace too.
  */
-const charAfter = (subject: string, index: number): string => {
-  const unit = unitAt(subject, index)
+const charAfter = (args: { readonly subject: string; readonly index: number }): string => {
+  const unit = unitAt(args.subject, args.index)
   if (Str.isEmpty(unit)) {
     return "\n"
   }
-  return reHighSurrogate.test(unit) && reLowSurrogate.test(unitAt(subject, index + 1))
-    ? Str.slice(index, index + 2)(subject)
+  return reHighSurrogate.test(unit) && reLowSurrogate.test(unitAt(args.subject, args.index + 1))
+    ? Str.slice(args.index, args.index + 2)(args.subject)
     : unit
 }
 
 /** How many `cc` units run from `start`. */
-const runLength = (subject: string, start: number, cc: string): number => {
+const runLength = (args: { readonly subject: string; readonly start: number; readonly cc: string }): number => {
   let length = 0
-  while (unitAt(subject, start + length) === cc) {
+  while (unitAt(args.subject, args.start + length) === args.cc) {
     length += 1
   }
   return length
 }
 
 /** The spec's left- and right-flanking tests for a run between `before` and `after`. */
-const flankingOf = (before: string, after: string) => {
-  const afterIsWhitespace = reUnicodeWhitespaceChar.test(after)
-  const afterIsPunctuation = rePunctuation.test(after)
-  const beforeIsWhitespace = reUnicodeWhitespaceChar.test(before)
-  const beforeIsPunctuation = rePunctuation.test(before)
+const flankingOf = (args: { readonly before: string; readonly after: string }) => {
+  const afterIsWhitespace = reUnicodeWhitespaceChar.test(args.after)
+  const afterIsPunctuation = rePunctuation.test(args.after)
+  const beforeIsWhitespace = reUnicodeWhitespaceChar.test(args.before)
+  const beforeIsPunctuation = rePunctuation.test(args.before)
   return {
     left: !afterIsWhitespace && (!afterIsPunctuation || beforeIsWhitespace || beforeIsPunctuation),
     right: !beforeIsWhitespace && (!beforeIsPunctuation || afterIsWhitespace || afterIsPunctuation),
@@ -128,17 +128,17 @@ const flankingOf = (before: string, after: string) => {
 }
 
 /** Whether a run of `cc` with these flanks can open and close. */
-const capabilitiesOf = (
-  cc: string,
-  flanks: ReturnType<typeof flankingOf>
-): { readonly canOpen: boolean; readonly canClose: boolean } => {
-  if (cc !== C_UNDERSCORE) {
-    return { canOpen: flanks.left, canClose: flanks.right }
+const capabilitiesOf = (args: {
+  readonly cc: string
+  readonly flanks: ReturnType<typeof flankingOf>
+}): { readonly canOpen: boolean; readonly canClose: boolean } => {
+  if (args.cc !== C_UNDERSCORE) {
+    return { canOpen: args.flanks.left, canClose: args.flanks.right }
   }
   // `_` is stricter than `*`: intraword emphasis is not allowed.
   return {
-    canOpen: flanks.left && (!flanks.right || flanks.beforeIsPunctuation),
-    canClose: flanks.right && (!flanks.left || flanks.afterIsPunctuation)
+    canOpen: args.flanks.left && (!args.flanks.right || args.flanks.beforeIsPunctuation),
+    canClose: args.flanks.right && (!args.flanks.left || args.flanks.afterIsPunctuation)
   }
 }
 
@@ -152,31 +152,50 @@ const capabilitiesOf = (
  * The `_` arm is the only character-specific rule here, so `~` (which follows
  * `*`'s rules) reuses this as it stands.
  *
- * **Example** (Prepare an asterisk run scanner)
- *
- * ```ts
- * import { scanDelims } from "./emphasis.ts"
- *
- * const scanAsterisks = scanDelims("*")
- * void (typeof scanAsterisks)
- * ```
- *
  * @category converting
  */
 export const scanDelims: {
+  /**
+   * Data-first: measure the delimiter run of `cc` at `scanner`'s cursor.
+   *
+   * **Example** (Scan an asterisk run directly)
+   *
+   * ```ts
+   * import type { InlineScanner } from "../inlineTypes.ts"
+   * import { scanDelims } from "./emphasis.ts"
+   *
+   * const scan = (scanner: InlineScanner) => scanDelims(scanner, "*")
+   * void scan
+   * ```
+   */
   (scanner: InlineScanner, cc: string): O.Option<DelimiterRun>
+  /**
+   * Data-last: bind the delimiter character for a pipe over a scanner.
+   *
+   * **Example** (Pipe a scanner into scanDelims)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import type { InlineScanner } from "../inlineTypes.ts"
+   * import { scanDelims } from "./emphasis.ts"
+   *
+   * const scan = (scanner: InlineScanner) => pipe(scanner, scanDelims("*"))
+   * void scan
+   * ```
+   */
   (cc: string): (scanner: InlineScanner) => O.Option<DelimiterRun>
 } = dual(2, (scanner: InlineScanner, cc: string): O.Option<DelimiterRun> => {
-  const numdelims = runLength(scanner.subject, scanner.pos, cc)
+  const numdelims = runLength({ subject: scanner.subject, start: scanner.pos, cc })
   if (numdelims === 0) {
     return O.none()
   }
   // The scanner counts UTF-16 units; flanking classifies Unicode code points.
-  const flanks = flankingOf(
-    charBefore(scanner.subject, scanner.pos),
-    charAfter(scanner.subject, scanner.pos + numdelims)
-  )
-  return DelimiterRun.makeOption({ numdelims, ...capabilitiesOf(cc, flanks) })
+  const flanks = flankingOf({
+    before: charBefore({ subject: scanner.subject, index: scanner.pos }),
+    after: charAfter({ subject: scanner.subject, index: scanner.pos + numdelims })
+  })
+  return DelimiterRun.makeOption({ numdelims, ...capabilitiesOf({ cc, flanks }) })
 })
 
 /**
@@ -189,18 +208,40 @@ export const scanDelims: {
  * the run becomes a text node either way, because a run that never pairs has
  * to survive as the characters it is.
  *
- * **Example** (Push an asterisk run)
- *
- * ```ts
- * import { pushDelimiterRun } from "./emphasis.ts"
- *
- * void (typeof pushDelimiterRun)
- * ```
- *
  * @category converting
  */
 export const pushDelimiterRun: {
+  /**
+   * Data-first: emit the delimiter run on `scanner` and optionally push it onto the stack.
+   *
+   * **Example** (Push an asterisk run onto the stack)
+   *
+   * ```ts
+   * import type { InlineScanner } from "../inlineTypes.ts"
+   * import { DelimiterRun, pushDelimiterRun } from "./emphasis.ts"
+   *
+   * const run = DelimiterRun.make({ numdelims: 1, canOpen: true, canClose: false })
+   * const push = (scanner: InlineScanner) => pushDelimiterRun(scanner, "*", run, true)
+   * void push
+   * ```
+   */
   (scanner: InlineScanner, cc: string, run: DelimiterRun, admit: boolean): InlineNode
+  /**
+   * Data-last: bind the delimiter run details for a pipe over a scanner.
+   *
+   * **Example** (Pipe a scanner into pushDelimiterRun)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   *
+   * import type { InlineScanner } from "../inlineTypes.ts"
+   * import { DelimiterRun, pushDelimiterRun } from "./emphasis.ts"
+   *
+   * const run = DelimiterRun.make({ numdelims: 1, canOpen: true, canClose: false })
+   * const push = (scanner: InlineScanner) => pipe(scanner, pushDelimiterRun("*", run, true))
+   * void push
+   * ```
+   */
   (cc: string, run: DelimiterRun, admit: boolean): (scanner: InlineScanner) => InlineNode
 } = dual(4, (scanner: InlineScanner, cc: string, run: DelimiterRun, admit: boolean): InlineNode => {
   const startpos = scanner.pos
@@ -241,7 +282,7 @@ const handleDelim: {
  * ```ts
  * import { emphasisConstruct } from "./emphasis.ts"
  *
- * void (emphasisConstruct.triggers.join(""))
+ * void (emphasisConstruct.triggers)
  * ```
  *
  * @category converting

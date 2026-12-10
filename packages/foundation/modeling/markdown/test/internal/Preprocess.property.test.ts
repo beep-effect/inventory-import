@@ -5,7 +5,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { preprocessLines, replaceNul, SourceLine } from "../../src/internal/preprocess.ts"
+import { SourceLine, preprocessLines, replaceNul } from "../../src/internal/preprocess.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }

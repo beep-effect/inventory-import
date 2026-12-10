@@ -53,11 +53,6 @@ export class Point extends S.Opaque<Point, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Point}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Point {
   /**
    * The plain encoded fields of {@link Point}.
@@ -114,11 +109,6 @@ export class Position extends S.Opaque<Position, { readonly brand: unique symbol
   })
 }
 
-/**
- * The encoded (wire) shape of {@link Position}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Position {
   /**
    * The plain encoded fields of {@link Position}.
@@ -158,10 +148,16 @@ export const ReferenceType = LiteralKit(["shortcut", "collapsed", "full"]).pipe(
   })
 )
 
-/**
- * @category models
- */
-export type ReferenceType = S.Schema.Type<typeof ReferenceType>
+export type ReferenceType = typeof ReferenceType.Type
+
+export declare namespace ReferenceType {
+  /**
+   * The encoded form accepted by `ReferenceType`.
+   *
+   * @category models
+   */
+  export type Encoded = "shortcut" | "collapsed" | "full"
+}
 
 /**
  * The two ways CommonMark spells a heading: `atx` (`# Title`) and `setext` (a title underlined with `=` or `-`).
@@ -177,10 +173,16 @@ export const HeadingStyle = LiteralKit(["atx", "setext"]).pipe(
   })
 )
 
-/**
- * @category models
- */
-export type HeadingStyle = S.Schema.Type<typeof HeadingStyle>
+export type HeadingStyle = typeof HeadingStyle.Type
+
+export declare namespace HeadingStyle {
+  /**
+   * The encoded form accepted by `HeadingStyle`.
+   *
+   * @category models
+   */
+  export type Encoded = "atx" | "setext"
+}
 
 /**
  * The two ways CommonMark spells a hard line break: a trailing backslash or two-or-more trailing spaces.
@@ -196,10 +198,16 @@ export const BreakStyle = LiteralKit(["backslash", "spaces"]).pipe(
   })
 )
 
-/**
- * @category models
- */
-export type BreakStyle = S.Schema.Type<typeof BreakStyle>
+export type BreakStyle = typeof BreakStyle.Type
+
+export declare namespace BreakStyle {
+  /**
+   * The encoded form accepted by `BreakStyle`.
+   *
+   * @category models
+   */
+  export type Encoded = "backslash" | "spaces"
+}
 
 /**
  * The two fence characters a fenced code block may use.
@@ -212,10 +220,16 @@ export const FenceChar = LiteralKit(["`", "~"]).pipe(
   $I.annotate("FenceChar", { description: "The two fence characters a fenced code block may use." })
 )
 
-/**
- * @category models
- */
-export type FenceChar = S.Schema.Type<typeof FenceChar>
+export type FenceChar = typeof FenceChar.Type
+
+export declare namespace FenceChar {
+  /**
+   * The encoded form accepted by `FenceChar`.
+   *
+   * @category models
+   */
+  export type Encoded = "`" | "~"
+}
 
 /**
  * The three bullet characters an unordered list may use.
@@ -228,10 +242,16 @@ export const BulletChar = LiteralKit(["-", "*", "+"]).pipe(
   $I.annotate("BulletChar", { description: "The three bullet characters an unordered list may use." })
 )
 
-/**
- * @category models
- */
-export type BulletChar = S.Schema.Type<typeof BulletChar>
+export type BulletChar = typeof BulletChar.Type
+
+export declare namespace BulletChar {
+  /**
+   * The encoded form accepted by `BulletChar`.
+   *
+   * @category models
+   */
+  export type Encoded = "-" | "*" | "+"
+}
 
 /**
  * The two delimiters an ordered list marker may use (`1.` or `1)`).
@@ -244,10 +264,16 @@ export const ListDelimiter = LiteralKit([".", ")"]).pipe(
   $I.annotate("ListDelimiter", { description: "The two delimiters an ordered list marker may use (`1.` or `1)`)." })
 )
 
-/**
- * @category models
- */
-export type ListDelimiter = S.Schema.Type<typeof ListDelimiter>
+export type ListDelimiter = typeof ListDelimiter.Type
+
+export declare namespace ListDelimiter {
+  /**
+   * The encoded form accepted by `ListDelimiter`.
+   *
+   * @category models
+   */
+  export type Encoded = "." | ")"
+}
 
 /**
  * The three characters a thematic break may be drawn with.
@@ -260,10 +286,16 @@ export const ThematicBreakChar = LiteralKit(["-", "_", "*"]).pipe(
   $I.annotate("ThematicBreakChar", { description: "The three characters a thematic break may be drawn with." })
 )
 
-/**
- * @category models
- */
-export type ThematicBreakChar = S.Schema.Type<typeof ThematicBreakChar>
+export type ThematicBreakChar = typeof ThematicBreakChar.Type
+
+export declare namespace ThematicBreakChar {
+  /**
+   * The encoded form accepted by `ThematicBreakChar`.
+   *
+   * @category models
+   */
+  export type Encoded = "-" | "_" | "*"
+}
 
 /**
  * The two characters emphasis and strong emphasis may be marked with.
@@ -278,10 +310,16 @@ export const EmphasisChar = LiteralKit(["*", "_"]).pipe(
   })
 )
 
-/**
- * @category models
- */
-export type EmphasisChar = S.Schema.Type<typeof EmphasisChar>
+export type EmphasisChar = typeof EmphasisChar.Type
+
+export declare namespace EmphasisChar {
+  /**
+   * The encoded form accepted by `EmphasisChar`.
+   *
+   * @category models
+   */
+  export type Encoded = "*" | "_"
+}
 
 /**
  * The six legal ATX/setext heading depths.
@@ -294,10 +332,16 @@ export const HeadingDepth = LiteralKit([1, 2, 3, 4, 5, 6]).pipe(
   $I.annotate("HeadingDepth", { description: "The six legal ATX/setext heading depths." })
 )
 
-/**
- * @category models
- */
-export type HeadingDepth = S.Schema.Type<typeof HeadingDepth>
+export type HeadingDepth = typeof HeadingDepth.Type
+
+export declare namespace HeadingDepth {
+  /**
+   * The encoded form accepted by `HeadingDepth`.
+   *
+   * @category models
+   */
+  export type Encoded = 1 | 2 | 3 | 4 | 5 | 6
+}
 
 /**
  * The three alignments a GFM table column may declare. A `null` entry in a Table's `align` array means the column carries no alignment.
@@ -313,10 +357,16 @@ export const TableAlign = LiteralKit(["left", "right", "center"]).pipe(
   })
 )
 
-/**
- * @category models
- */
-export type TableAlign = S.Schema.Type<typeof TableAlign>
+export type TableAlign = typeof TableAlign.Type
+
+export declare namespace TableAlign {
+  /**
+   * The encoded form accepted by `TableAlign`.
+   *
+   * @category models
+   */
+  export type Encoded = "left" | "right" | "center"
+}
 
 // --- Phrasing content -------------------------------------------------------
 
@@ -357,11 +407,6 @@ export class Text extends S.Opaque<Text, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Text}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Text {
   /**
    * The plain encoded fields of {@link Text}.
@@ -406,11 +451,6 @@ export class InlineCode extends S.Opaque<InlineCode, { readonly brand: unique sy
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link InlineCode}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace InlineCode {
   /**
    * The plain encoded fields of {@link InlineCode}.
@@ -452,9 +492,6 @@ export class Html extends S.Opaque<Html, { readonly brand: unique symbol }>()(
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace Html {
   /**
    * The plain encoded fields of {@link Html}.
@@ -493,11 +530,6 @@ export class Break extends S.Opaque<Break, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Break", { description: "Break — a hard line break." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Break}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Break {
   /**
    * The plain encoded fields of {@link Break}.
@@ -546,11 +578,6 @@ export class Image extends S.Opaque<Image, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Image", { description: 'Image — an inline image (`![alt](url "title")`).' }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Image}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Image {
   /**
    * The plain encoded fields of {@link Image}.
@@ -614,11 +641,6 @@ export class ImageReference extends S.Opaque<ImageReference, { readonly brand: u
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link ImageReference}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace ImageReference {
   /**
    * The plain encoded fields of {@link ImageReference}.
@@ -665,11 +687,6 @@ export class Emphasis extends S.Opaque<Emphasis, { readonly brand: unique symbol
   }).pipe($I.annotate("Emphasis", { description: "Emphasis — `*foo*` or `_foo_`." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Emphasis}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Emphasis {
   /**
    * The plain encoded fields of {@link Emphasis}.
@@ -716,11 +733,6 @@ export class Strong extends S.Opaque<Strong, { readonly brand: unique symbol }>(
   }).pipe($I.annotate("Strong", { description: "Strong — `**foo**` or `__foo__`." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Strong}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Strong {
   /**
    * The plain encoded fields of {@link Strong}.
@@ -764,11 +776,6 @@ export class Delete extends S.Opaque<Delete, { readonly brand: unique symbol }>(
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Delete}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Delete {
   /**
    * The plain encoded fields of {@link Delete}.
@@ -817,11 +824,6 @@ export class Link extends S.Opaque<Link, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Link", { description: 'Link — an inline link (`[text](url "title")`), including autolinks.' }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Link}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Link {
   /**
    * The plain encoded fields of {@link Link}.
@@ -884,11 +886,6 @@ export class LinkReference extends S.Opaque<LinkReference, { readonly brand: uni
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link LinkReference}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace LinkReference {
   /**
    * The plain encoded fields of {@link LinkReference}.
@@ -942,11 +939,6 @@ export class FootnoteReference extends S.Opaque<FootnoteReference, { readonly br
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link FootnoteReference}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace FootnoteReference {
   /**
    * The plain encoded fields of {@link FootnoteReference}.
@@ -990,9 +982,6 @@ export const PhrasingContent: S.Codec<PhrasingContent, PhrasingContentEncoded> =
   })
 )
 
-/**
- * @category models
- */
 export type PhrasingContent =
   | Break
   | Delete
@@ -1038,11 +1027,6 @@ export class ThematicBreak extends S.Opaque<ThematicBreak, { readonly brand: uni
   }).pipe($I.annotate("ThematicBreak", { description: "ThematicBreak — a horizontal rule (`---`, `***`, `___`)." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link ThematicBreak}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace ThematicBreak {
   /**
    * The plain encoded fields of {@link ThematicBreak}.
@@ -1105,11 +1089,6 @@ export class Code extends S.Opaque<Code, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Code", { description: "Code — a code block, fenced or indented." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Code}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Code {
   /**
    * The plain encoded fields of {@link Code}.
@@ -1173,11 +1152,6 @@ export class Definition extends S.Opaque<Definition, { readonly brand: unique sy
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Definition}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Definition {
   /**
    * The plain encoded fields of {@link Definition}.
@@ -1237,11 +1211,6 @@ export class FootnoteDefinition extends S.Opaque<FootnoteDefinition, { readonly 
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link FootnoteDefinition}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace FootnoteDefinition {
   /**
    * The plain encoded fields of {@link FootnoteDefinition}.
@@ -1282,11 +1251,6 @@ export class Paragraph extends S.Opaque<Paragraph, { readonly brand: unique symb
   }).pipe($I.annotate("Paragraph", { description: "Paragraph — a run of phrasing content." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Paragraph}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Paragraph {
   /**
    * The plain encoded fields of {@link Paragraph}.
@@ -1331,11 +1295,6 @@ export class Heading extends S.Opaque<Heading, { readonly brand: unique symbol }
   }).pipe($I.annotate("Heading", { description: "Heading — an ATX or setext heading of depth 1 to 6." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Heading}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Heading {
   /**
    * The plain encoded fields of {@link Heading}.
@@ -1384,11 +1343,6 @@ export class ListItem extends S.Opaque<ListItem, { readonly brand: unique symbol
   }).pipe($I.annotate("ListItem", { description: "ListItem — one item of a List." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link ListItem}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace ListItem {
   /**
    * The plain encoded fields of {@link ListItem}.
@@ -1453,11 +1407,6 @@ export class List extends S.Opaque<List, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("List", { description: "List — an ordered or unordered list." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link List}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace List {
   /**
    * The plain encoded fields of {@link List}.
@@ -1501,11 +1450,6 @@ export class Blockquote extends S.Opaque<Blockquote, { readonly brand: unique sy
   }).pipe($I.annotate("Blockquote", { description: "Blockquote — a section quoted from somewhere else." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Blockquote}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Blockquote {
   /**
    * The plain encoded fields of {@link Blockquote}.
@@ -1550,11 +1494,6 @@ export class TableCell extends S.Opaque<TableCell, { readonly brand: unique symb
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link TableCell}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace TableCell {
   /**
    * The plain encoded fields of {@link TableCell}.
@@ -1578,9 +1517,6 @@ export const RowContent: S.Codec<RowContent, RowContentEncoded> = S.suspend(() =
   $I.annotate("RowContent", { description: "Table-cell nodes admitted as children of a table row." })
 )
 
-/**
- * @category models
- */
 export type RowContent = TableCell
 
 /**
@@ -1613,11 +1549,6 @@ export class TableRow extends S.Opaque<TableRow, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link TableRow}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace TableRow {
   /**
    * The plain encoded fields of {@link TableRow}.
@@ -1641,9 +1572,6 @@ export const TableContent: S.Codec<TableContent, TableContentEncoded> = S.suspen
   $I.annotate("TableContent", { description: "Table-row nodes admitted as children of a table." })
 )
 
-/**
- * @category models
- */
 export type TableContent = TableRow
 
 /**
@@ -1678,11 +1606,6 @@ export class Table extends S.Opaque<Table, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Table", { description: "Table — GFM two-dimensional data." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Table}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Table {
   /**
    * The plain encoded fields of {@link Table}.
@@ -1724,9 +1647,6 @@ export const FlowContent: S.Codec<FlowContent, FlowContentEncoded> = S.suspend((
   })
 )
 
-/**
- * @category models
- */
 export type FlowContent =
   | Blockquote
   | Code
@@ -1751,9 +1671,6 @@ export const ListContent: S.Codec<ListContent, ListContentEncoded> = S.suspend((
   $I.annotate("ListContent", { description: "List-item nodes admitted as children of a list." })
 )
 
-/**
- * @category models
- */
 export type ListContent = ListItem
 
 // --- MDX --------------------------------------------------------------------
@@ -1807,11 +1724,6 @@ export class MdxJsxAttributeValueExpression extends S.Opaque<
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link MdxJsxAttributeValueExpression}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace MdxJsxAttributeValueExpression {
   /**
    * The plain encoded fields of {@link MdxJsxAttributeValueExpression}.
@@ -1870,11 +1782,6 @@ export class MdxJsxAttribute extends S.Opaque<MdxJsxAttribute, { readonly brand:
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link MdxJsxAttribute}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace MdxJsxAttribute {
   /**
    * The plain encoded fields of {@link MdxJsxAttribute}.
@@ -1924,11 +1831,6 @@ export class MdxJsxExpressionAttribute extends S.Opaque<MdxJsxExpressionAttribut
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link MdxJsxExpressionAttribute}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace MdxJsxExpressionAttribute {
   /**
    * The plain encoded fields of {@link MdxJsxExpressionAttribute}.
@@ -1959,9 +1861,15 @@ export const MdxJsxAttributeContent: S.Codec<MdxJsxAttributeContent, MdxJsxAttri
   })
 )
 
-/**
- * @category models
- */
+export declare namespace MdxJsxAttributeContent {
+  /**
+   * The encoded form accepted by `MdxJsxAttributeContent`.
+   *
+   * @category models
+   */
+  export type Encoded = MdxJsxAttributeContentEncoded
+}
+
 export type MdxJsxAttributeContent = MdxJsxAttribute | MdxJsxExpressionAttribute
 
 const mdxFragmentAttributes = S.makeFilter(
@@ -2020,11 +1928,6 @@ export class MdxJsxFlowElement extends S.Opaque<MdxJsxFlowElement, { readonly br
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link MdxJsxFlowElement}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace MdxJsxFlowElement {
   /**
    * The plain encoded fields of {@link MdxJsxFlowElement}.
@@ -2074,9 +1977,6 @@ export class MdxJsxTextElement extends S.Opaque<MdxJsxTextElement, { readonly br
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace MdxJsxTextElement {
   /**
    * The plain encoded fields of {@link MdxJsxTextElement}.
@@ -2124,11 +2024,6 @@ export class MdxFlowExpression extends S.Opaque<MdxFlowExpression, { readonly br
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link MdxFlowExpression}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace MdxFlowExpression {
   /**
    * The plain encoded fields of {@link MdxFlowExpression}.
@@ -2174,11 +2069,6 @@ export class MdxTextExpression extends S.Opaque<MdxTextExpression, { readonly br
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link MdxTextExpression}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace MdxTextExpression {
   /**
    * The plain encoded fields of {@link MdxTextExpression}.
@@ -2220,11 +2110,6 @@ export class MdxjsEsm extends S.Opaque<MdxjsEsm, { readonly brand: unique symbol
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link MdxjsEsm}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace MdxjsEsm {
   /**
    * The plain encoded fields of {@link MdxjsEsm}.
@@ -2254,10 +2139,16 @@ export const FrontmatterFormat = LiteralKit(["yaml", "toml", "json"]).pipe(
   })
 )
 
-/**
- * @category models
- */
-export type FrontmatterFormat = S.Schema.Type<typeof FrontmatterFormat>
+export type FrontmatterFormat = typeof FrontmatterFormat.Type
+
+export declare namespace FrontmatterFormat {
+  /**
+   * The encoded form accepted by `FrontmatterFormat`.
+   *
+   * @category models
+   */
+  export type Encoded = "yaml" | "toml" | "json"
+}
 
 /**
  * Frontmatter — the raw, fidelity-preserving capture of a document's metadata block. `value` is the source text between the fences, exactly as written (never inline-parsed, never decoded); `format` records which fence captured it. The position spans the whole block including both fence lines.
@@ -2297,11 +2188,6 @@ export class Frontmatter extends S.Opaque<Frontmatter, { readonly brand: unique 
   )
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Frontmatter}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Frontmatter {
   /**
    * The plain encoded fields of {@link Frontmatter}.
@@ -2328,9 +2214,15 @@ export const FrontmatterContent: S.Codec<FrontmatterContent, FrontmatterContentE
   $I.annotate("FrontmatterContent", { description: "Captured frontmatter metadata admitted at the document root." })
 )
 
-/**
- * @category models
- */
+export declare namespace FrontmatterContent {
+  /**
+   * The encoded form accepted by `FrontmatterContent`.
+   *
+   * @category models
+   */
+  export type Encoded = FrontmatterContentEncoded
+}
+
 export type FrontmatterContent = Frontmatter
 
 // --- Root -------------------------------------------------------------------
@@ -2381,11 +2273,6 @@ export class Root extends S.Opaque<Root, { readonly brand: unique symbol }>()(
   }).pipe($I.annotate("Root", { description: "Root — a whole document, and the only node that is never a child." }))
 ) {}
 
-/**
- * The encoded (wire) shape of {@link Root}: the same fields as plain data.
- *
- * @category models
- */
 export declare namespace Root {
   /**
    * The plain encoded fields of {@link Root}.
@@ -2399,9 +2286,6 @@ export declare namespace Root {
   }
 }
 
-/**
- * @category models
- */
 export type MarkdownNode =
   | Root
   | FrontmatterContent
@@ -2457,6 +2341,15 @@ export const MarkdownNode: S.Codec<MarkdownNode, MarkdownNodeEncoded> = S.suspen
     description: "Every node admitted in a markdown tree, including the root and all content categories."
   })
 )
+
+export declare namespace MarkdownNode {
+  /**
+   * The encoded form accepted by `MarkdownNode`.
+   *
+   * @category models
+   */
+  export type Encoded = MarkdownNodeEncoded
+}
 
 /**
  * The union of every node `type` tag this package produces — the selector
@@ -2613,7 +2506,44 @@ export const MarkdownNodeKind = LiteralKit([
   })
 )
 
-/**
- * @category models
- */
-export type MarkdownNodeKind = S.Schema.Type<typeof MarkdownNodeKind>
+export type MarkdownNodeKind = typeof MarkdownNodeKind.Type
+
+export declare namespace MarkdownNodeKind {
+  /**
+   * The encoded form accepted by `MarkdownNodeKind`.
+   *
+   * @category models
+   */
+  export type Encoded =
+    | "root"
+    | "paragraph"
+    | "heading"
+    | "thematicBreak"
+    | "blockquote"
+    | "list"
+    | "listItem"
+    | "code"
+    | "html"
+    | "definition"
+    | "table"
+    | "tableRow"
+    | "tableCell"
+    | "footnoteDefinition"
+    | "frontmatter"
+    | "mdxJsxFlowElement"
+    | "mdxFlowExpression"
+    | "mdxjsEsm"
+    | "text"
+    | "inlineCode"
+    | "break"
+    | "emphasis"
+    | "strong"
+    | "delete"
+    | "link"
+    | "image"
+    | "linkReference"
+    | "imageReference"
+    | "footnoteReference"
+    | "mdxJsxTextElement"
+    | "mdxTextExpression"
+}

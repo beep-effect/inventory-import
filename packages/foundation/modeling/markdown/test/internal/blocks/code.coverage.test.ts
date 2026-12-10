@@ -1,6 +1,10 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 
+import type { MarkdownParseError } from "@beep/markdown/Markdown"
+import { Markdown } from "@beep/markdown/Markdown"
 import { Position } from "@beep/markdown/MarkdownNode"
 
 import type {
@@ -12,8 +16,9 @@ import type {
   PreparedInline
 } from "../../../src/internal/blockTypes.ts"
 import { makeBlockNode } from "../../../src/internal/blockTypes.ts"
+import { codeConstruct } from "../../../src/internal/blocks/code.ts"
 
-const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
+const scanner = (overrides?: Partial<BlockScanner>): BlockScanner => {
   let offset = 0
   return {
     currentLine: "",
@@ -37,7 +42,7 @@ const scanner = (overrides: Partial<BlockScanner> = {}): BlockScanner => {
       }
     ),
     advanceNextNonspace: () => {
-      offset = overrides.nextNonspace ?? 0
+      offset = P.isNumber(overrides?.nextNonspace) ? overrides.nextNonspace : 0
     },
     findNextNonspace: () => {},
     closeUnmatchedBlocks: () => {},
@@ -70,13 +75,6 @@ const context: MaterializeContext = {
   }),
   registerInline: dual(2, (_parent: InlineHost, _prepared: PreparedInline): void => {})
 }
-
-import { dual } from "effect/Function"
-import * as P from "effect/Predicate"
-
-import { Markdown } from "@beep/markdown/Markdown"
-
-import { codeConstruct } from "../../../src/internal/blocks/code.ts"
 
 describe("code construct coverage", () => {
   it.effect("empty indented content finalizes without a surviving segment", () =>
@@ -143,7 +141,7 @@ describe("code construct coverage", () => {
   )
   it.effect(
     "empty fences and a single blank code line carry distinct literal values",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, MarkdownParseError> {
       const empty = yield* Markdown.parse("```\n```\n")
       const blank = yield* Markdown.parse("```\n\n```\n")
       const emptyCode = empty.children[0]

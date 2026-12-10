@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -32,8 +35,8 @@ import type { Definition } from "../../MarkdownNode.ts"
 import type { BlockNode } from "../blockTypes.ts"
 import {
   BlockConstruct,
-  containsNothing,
   DefinitionData,
+  containsNothing,
   leafMaterializer,
   makeBlockNode,
   neverContinues
@@ -61,13 +64,13 @@ const newlinesIn = (text: string): number => splitLines(text).length - 1
  * definition-bearing paragraph, while an older child still finds its
  * first-match position.
  */
-const insertionIndexOf = (parent: BlockNode, block: BlockNode): number => {
-  const lastIndex = parent.children.length - 1
-  return parent.children[lastIndex] === block
+const insertionIndexOf = (args: { readonly parent: BlockNode; readonly block: BlockNode }): number => {
+  const lastIndex = args.parent.children.length - 1
+  return args.parent.children[lastIndex] === args.block
     ? lastIndex
     : O.getOrElse(
-        A.findFirstIndex(parent.children, (child) => child === block),
-        () => parent.children.length
+        A.findFirstIndex(args.parent.children, (child) => child === args.block),
+        () => args.parent.children.length
       )
 }
 
@@ -75,9 +78,14 @@ const insertionIndexOf = (parent: BlockNode, block: BlockNode): number => {
  * The closed `definition` block for `reference`, found `consumedLength`
  * characters into `block`'s content.
  */
-const definitionBlock = (block: BlockNode, parent: BlockNode, consumedLength: number, reference: ParsedReference) => {
-  const consumed = Str.slice(consumedLength, consumedLength + reference.length)(block.stringContent)
-  const startOffset = sourceOffsetAt(block.segments, consumedLength, block.startOffset)
+const definitionBlock = (args: {
+  readonly block: BlockNode
+  readonly parent: BlockNode
+  readonly consumedLength: number
+  readonly reference: ParsedReference
+}) => {
+  const consumed = Str.slice(args.consumedLength, args.consumedLength + args.reference.length)(args.block.stringContent)
+  const startOffset = sourceOffsetAt(args.block.segments, args.consumedLength, args.block.startOffset)
   // The node ends at the definition's last content character. The parse
   // consumes trailing whitespace and the line ending to validate the
   // definition, but that consumption is not part of the node's span —
@@ -85,17 +93,17 @@ const definitionBlock = (block: BlockNode, parent: BlockNode, consumedLength: nu
   // corpus.
   const contentLength = Str.replace(reTrailingSpace, "")(consumed).length
 
-  const node = makeBlockNode("definition", startOffset, block.startLine, block.depth)
-  node.parent = parent
+  const node = makeBlockNode("definition", startOffset, args.block.startLine, args.block.depth)
+  node.parent = args.parent
   node.open = false
-  node.endOffset = sourceOffsetAt(block.segments, consumedLength + contentLength, startOffset)
-  node.endLine = block.startLine + newlinesIn(Str.slice(0, contentLength)(consumed))
+  node.endOffset = sourceOffsetAt(args.block.segments, args.consumedLength + contentLength, startOffset)
+  node.endLine = args.block.startLine + newlinesIn(Str.slice(0, contentLength)(consumed))
   node.data.definition = DefinitionData.make({
-    key: reference.key,
-    identifier: reference.identifier,
-    label: reference.label,
-    url: reference.url,
-    ...O.getSomesStruct({ title: O.fromUndefinedOr(reference.title) })
+    key: args.reference.key,
+    identifier: args.reference.identifier,
+    label: args.reference.label,
+    url: args.reference.url,
+    ...O.getSomesStruct({ title: O.fromUndefinedOr(args.reference.title) })
   })
   return { node, linesConsumed: newlinesIn(consumed) }
 }
@@ -104,19 +112,23 @@ const definitionBlock = (block: BlockNode, parent: BlockNode, consumedLength: nu
  * Rebase `block` onto what is left of its content once `consumedLength`
  * characters of definitions have been split off.
  */
-const rebaseRemainder = (block: BlockNode, consumedLength: number, endOffset: number): void => {
+const rebaseRemainder = (args: {
+  readonly block: BlockNode
+  readonly consumedLength: number
+  readonly endOffset: number
+}): void => {
   // Keep original coordinates throughout extraction, then rebase the suffix
   // once. Retain the segment array without expanding it into call arguments.
-  const remaining = sliceWithSegments(block.segments, consumedLength, block.stringContent.length)
-  block.stringContent = Str.slice(consumedLength)(block.stringContent)
-  block.segments.length = 0
-  for (const segment of remaining) block.segments.push(segment)
-  block.startOffset = remaining[0]?.sourceOffset ?? endOffset
+  const remaining = sliceWithSegments(args.block.segments, args.consumedLength, args.block.stringContent.length)
+  args.block.stringContent = Str.slice(args.consumedLength)(args.block.stringContent)
+  args.block.segments.length = 0
+  for (const segment of remaining) args.block.segments.push(segment)
+  args.block.startOffset = remaining[0]?.sourceOffset ?? args.endOffset
 }
 
 /** The next definition at `consumedLength` in `text`, when one starts there. */
-const referenceAt = (text: string, consumedLength: number): O.Option<ParsedReference> =>
-  unitAt(text, consumedLength) === "[" ? parseReference(Str.slice(consumedLength)(text)) : O.none()
+const referenceAt = (args: { readonly text: string; readonly consumedLength: number }): O.Option<ParsedReference> =>
+  unitAt(args.text, args.consumedLength) === "[" ? parseReference(Str.slice(args.consumedLength)(args.text)) : O.none()
 
 /**
  * Splits every leading link reference definition out of `block`, inserting one
@@ -160,11 +172,15 @@ export const extractDefinitions = (block: BlockNode): void => {
   let consumedLength = 0
   let insertionIndex = 0
   let endOffset = block.startOffset
-  for (let reference = referenceAt(text, 0); O.isSome(reference); reference = referenceAt(text, consumedLength)) {
-    const { node, linesConsumed } = definitionBlock(block, parent, consumedLength, reference.value)
+  for (
+    let reference = referenceAt({ text, consumedLength: 0 });
+    O.isSome(reference);
+    reference = referenceAt({ text, consumedLength })
+  ) {
+    const { node, linesConsumed } = definitionBlock({ block, parent, consumedLength, reference: reference.value })
     endOffset = node.endOffset
     if (consumedLength === 0) {
-      insertionIndex = insertionIndexOf(parent, block)
+      insertionIndex = insertionIndexOf({ parent, block })
     }
     parent.children.splice(insertionIndex, 0, node)
     insertionIndex += 1
@@ -173,7 +189,7 @@ export const extractDefinitions = (block: BlockNode): void => {
     block.startLine += linesConsumed
   }
   if (consumedLength > 0) {
-    rebaseRemainder(block, consumedLength, endOffset)
+    rebaseRemainder({ block, consumedLength, endOffset })
   }
 }
 

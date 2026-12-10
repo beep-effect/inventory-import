@@ -34,7 +34,7 @@ import type { BlockPassResult } from "./internal/blockParser.ts"
 import { parseBlocks } from "./internal/blockParser.ts"
 import { MarkdownDialectRaw } from "./internal/blockRegistry.ts"
 import type { GuardExceeded } from "./internal/carriers.ts"
-import { isGuardExceeded, isRawMarkdownError, rethrowForeign } from "./internal/carriers.ts"
+import { GuardExceeded, RawMarkdownError, rethrowForeign } from "./internal/carriers.ts"
 import { $I } from "./internal/identity.ts"
 import { parsePhrasingText } from "./internal/phrasing.ts"
 import { stringifyTree } from "./internal/stringify.ts"
@@ -52,10 +52,16 @@ export const MarkdownDialect = MarkdownDialectRaw.pipe(
   })
 )
 
-/**
- * @category models
- */
-export type MarkdownDialect = S.Schema.Type<typeof MarkdownDialect>
+export type MarkdownDialect = typeof MarkdownDialect.Type
+
+export declare namespace MarkdownDialect {
+  /**
+   * The encoded form accepted by `MarkdownDialect`.
+   *
+   * @category models
+   */
+  export type Encoded = "commonmark" | "gfm"
+}
 
 /**
  * Options controlling parse behavior: `dialect` (omitted, `"gfm"`) and `frontmatter` (omitted, `false` — capture is opt-in).
@@ -84,9 +90,6 @@ export class MarkdownParseOptions extends S.Opaque<MarkdownParseOptions, { reado
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace MarkdownParseOptions {
   /**
    * The plain options object every parse entry point accepts: a constructed
@@ -146,6 +149,18 @@ export class MarkdownParseError extends S.TaggedError<MarkdownParseError, { read
   }
 }
 
+export declare namespace MarkdownParseError {
+  /**
+   * The encoded form accepted by `MarkdownParseError`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "MarkdownParseError"
+    readonly diagnostic: MarkdownDiagnostic.Encoded
+  }
+}
+
 /**
  * Stringify failure: the MarkdownDiagnostic describing why the tree was refused.
  *
@@ -190,6 +205,18 @@ export class MarkdownStringifyError extends S.TaggedError<MarkdownStringifyError
   override get message(): string {
     const { code, message } = this.diagnostic
     return `Markdown stringify failed: ${code} ${message}`
+  }
+}
+
+export declare namespace MarkdownStringifyError {
+  /**
+   * The encoded form accepted by `MarkdownStringifyError`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "MarkdownStringifyError"
+    readonly diagnostic: MarkdownDiagnostic.Encoded
   }
 }
 
@@ -253,20 +280,6 @@ const guardParseError = (args: { readonly text: string; readonly caught: GuardEx
  * `Markdown.parseResult` with `Root.make`, `MarkdownDocument.parseResult`
  * with `MarkdownDocument.make` — so never hand `root` to a caller without
  * one of them.
- *
- * **Example** (Inspect a successful block pass)
- *
- * ```ts
- * import { parsePassResult } from "@beep/markdown/Markdown";
- * import * as Result from "effect/Result";
- *
- * const parsed = parsePassResult("# Title\n");
- * if (Result.isSuccess(parsed)) {
- *   void (parsed.success.root.children[0]?.type)
- * }
- * ```
- *
- * @category converting
  */
 const parsePassResult: {
   (text: string, options?: MarkdownParseOptions.Encoded): Result.Result<BlockPassResult, MarkdownParseError>
@@ -280,10 +293,10 @@ const parsePassResult: {
         return parseBlocks(text, { dialect: resolved.dialect, frontmatter: resolved.frontmatter })
       },
       catch: (caught) => {
-        if (isGuardExceeded(caught)) {
+        if (GuardExceeded.is(caught)) {
           return guardParseError({ text, caught })
         }
-        if (isRawMarkdownError(caught)) {
+        if (RawMarkdownError.is(caught)) {
           return MarkdownParseError.make({
             diagnostic: MarkdownDiagnostic.fromRaw(text, {
               code: caught.code,
@@ -335,24 +348,43 @@ export class Markdown {
    * nesting past the 256-container cap. Programmer errors are not converted
    * — they propagate as thrown defects.
    *
-   * **Example** (Parse a markdown tree synchronously)
-   *
-   * ```ts
-   * import { Markdown } from "@beep/markdown/Markdown";
-   * import * as Result from "effect/Result";
-   *
-   * const ok = Markdown.parseResult("# Title\n\nBody *text*.\n");
-   * if (Result.isSuccess(ok)) {
-   *   void (ok.success.children.length)
-   * }
-   * ```
-   *
-   *   defaults to `"gfm"`.
-   *   failing with {@link MarkdownParseError}.
    * @category converting
    */
   static readonly parseResult: {
+    /**
+     * Data-first: pass the markdown source and options directly.
+     *
+     * **Example** (Parse a markdown tree synchronously)
+     *
+     * ```ts
+     * import * as Result from "effect/Result"
+     *
+     * import { Markdown } from "@beep/markdown/Markdown"
+     *
+     * const ok = Markdown.parseResult("# Title\n\nBody *text*.\n", { dialect: "gfm" })
+     * if (Result.isSuccess(ok)) {
+     *   void ok.success.type
+     * }
+     * ```
+     */
     (text: string, options?: MarkdownParseOptions.Encoded): Result.Result<Root, MarkdownParseError>
+    /**
+     * Data-last: configure parse options first for use in a pipe.
+     *
+     * **Example** (Pipe markdown text into a synchronous parse)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     *
+     * import { Markdown } from "@beep/markdown/Markdown"
+     *
+     * const ok = pipe("# Title\n", Markdown.parseResult({ dialect: "gfm" }))
+     * if (Result.isSuccess(ok)) {
+     *   void ok.success.type
+     * }
+     * ```
+     */
     (options?: MarkdownParseOptions.Encoded): (text: string) => Result.Result<Root, MarkdownParseError>
   } = dual(
     (args) => P.isString(args[0]),
@@ -367,28 +399,44 @@ export class Markdown {
    * {@link Markdown.parseResult} — synchronous callers can use that variant
    * directly.
    *
-   * **Example** (Run a document parse effect)
-   *
-   * ```ts
-   * import { Markdown } from "@beep/markdown/Markdown";
-   * import * as Effect from "effect/Effect";
-   *
-   * const root = Effect.runSync(Markdown.parse("# Title\n"));
-   * void (root.children[0]?.type)
-   * ```
-   *
-   *   defaults to `"gfm"`.
-   *   fails with {@link MarkdownParseError}.
    * @category converting
    */
   static readonly parse: {
-    (text: string, options?: MarkdownParseOptions.Encoded): Effect.Effect<Root, MarkdownParseError, never>
-    (options?: MarkdownParseOptions.Encoded): (text: string) => Effect.Effect<Root, MarkdownParseError, never>
+    /**
+     * Data-first: pass the markdown source and options directly.
+     *
+     * **Example** (Run a document parse effect)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { Markdown } from "@beep/markdown/Markdown"
+     *
+     * const root = Effect.runSync(Markdown.parse("# Title\n", { dialect: "gfm" }))
+     * void root.children[0]?.type
+     * ```
+     */
+    (text: string, options?: MarkdownParseOptions.Encoded): Effect.Effect<Root, MarkdownParseError>
+    /**
+     * Data-last: configure parse options first for use in a pipe.
+     *
+     * **Example** (Pipe markdown text into a parse effect)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * import { Markdown } from "@beep/markdown/Markdown"
+     *
+     * const root = Effect.runSync(pipe("# Title\n", Markdown.parse({ dialect: "gfm" })))
+     * void root.children[0]?.type
+     * ```
+     */
+    (options?: MarkdownParseOptions.Encoded): (text: string) => Effect.Effect<Root, MarkdownParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("Markdown.parse")((text: string, options?: MarkdownParseOptions.Encoded) =>
-      Effect.fromResult(Markdown.parseResult(text, options))
-    )
+    (text: string, options?: MarkdownParseOptions.Encoded): Effect.Effect<Root, MarkdownParseError> =>
+      Effect.fromResult(Markdown.parseResult(text, options)).pipe(Effect.withSpan("Markdown.parse"))
   )
 
   /**
@@ -422,28 +470,50 @@ export class Markdown {
    * by design, on {@link Markdown.parseResult}'s terms: only a
    * hardening-guard trip (delimiter or bracket nesting past the cap) fails.
    *
-   * **Example** (Parse inline text and a link)
-   *
-   * ```ts
-   * import { Markdown } from "@beep/markdown/Markdown";
-   * import * as A from "effect/Array";
-   * import * as Result from "effect/Result";
-   *
-   * const ok = Markdown.parsePhrasingResult("see [the docs](./docs.md)");
-   * if (Result.isSuccess(ok)) {
-   *   void [A.map(ok.success, (node) => node.type).join(", ")]
-   * }
-   * ```
-   *
-   *   defaults to `"gfm"`.
-   *   failing with {@link MarkdownParseError}.
    * @category converting
    */
   static readonly parsePhrasingResult: {
+    /**
+     * Data-first: pass the phrasing text and options directly.
+     *
+     * **Example** (Parse inline text and a link)
+     *
+     * ```ts
+     * import * as A from "effect/Array"
+     * import * as Result from "effect/Result"
+     *
+     * import { Markdown } from "@beep/markdown/Markdown"
+     *
+     * const ok = Markdown.parsePhrasingResult("see [the docs](./docs.md)", { dialect: "gfm" })
+     * if (Result.isSuccess(ok)) {
+     *   void A.join(
+     *     A.map(ok.success, (node) => node.type),
+     *     ", "
+     *   )
+     * }
+     * ```
+     */
     (
       text: string,
       options?: MarkdownParseOptions.Encoded
     ): Result.Result<ReadonlyArray<PhrasingContent>, MarkdownParseError>
+    /**
+     * Data-last: configure phrasing parse options first for use in a pipe.
+     *
+     * **Example** (Pipe phrasing text into a synchronous parse)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Result from "effect/Result"
+     *
+     * import { Markdown } from "@beep/markdown/Markdown"
+     *
+     * const ok = pipe("*hello*", Markdown.parsePhrasingResult({ dialect: "gfm" }))
+     * if (Result.isSuccess(ok)) {
+     *   void ok.success[0]?.type
+     * }
+     * ```
+     */
     (
       options?: MarkdownParseOptions.Encoded
     ): (text: string) => Result.Result<ReadonlyArray<PhrasingContent>, MarkdownParseError>
@@ -457,7 +527,7 @@ export class Markdown {
         // One checked admission for the whole phrasing run (D-39).
         try: () => PhrasingChildren.make(parsePhrasingText(text, resolveOptions(options).dialect)),
         catch: (caught) => {
-          if (isGuardExceeded(caught)) {
+          if (GuardExceeded.is(caught)) {
             return guardParseError({ text, caught })
           }
           return rethrowForeign(caught)
@@ -471,33 +541,52 @@ export class Markdown {
    * can use that variant directly; the single-paragraph contract (blank
    * lines stay inline, references never form) is documented there.
    *
-   * **Example** (Run an inline parse effect)
-   *
-   * ```ts
-   * import { Markdown } from "@beep/markdown/Markdown";
-   * import * as Effect from "effect/Effect";
-   *
-   * const nodes = Effect.runSync(Markdown.parsePhrasing("*hello*"));
-   * void (nodes[0]?.type)
-   * ```
-   *
-   *   defaults to `"gfm"`.
-   *   content, or fails with {@link MarkdownParseError}.
    * @category converting
    */
   static readonly parsePhrasing: {
+    /**
+     * Data-first: pass the phrasing text and options directly.
+     *
+     * **Example** (Run an inline parse effect)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     *
+     * import { Markdown } from "@beep/markdown/Markdown"
+     *
+     * const nodes = Effect.runSync(Markdown.parsePhrasing("*hello*", { dialect: "gfm" }))
+     * void nodes[0]?.type
+     * ```
+     */
     (
       text: string,
       options?: MarkdownParseOptions.Encoded
-    ): Effect.Effect<ReadonlyArray<PhrasingContent>, MarkdownParseError, never>
+    ): Effect.Effect<ReadonlyArray<PhrasingContent>, MarkdownParseError>
+    /**
+     * Data-last: configure phrasing parse options first for use in a pipe.
+     *
+     * **Example** (Pipe phrasing text into an inline parse effect)
+     *
+     * ```ts
+     * import * as Effect from "effect/Effect"
+     * import { pipe } from "effect/Function"
+     *
+     * import { Markdown } from "@beep/markdown/Markdown"
+     *
+     * const nodes = Effect.runSync(pipe("*hello*", Markdown.parsePhrasing({ dialect: "gfm" })))
+     * void nodes[0]?.type
+     * ```
+     */
     (
       options?: MarkdownParseOptions.Encoded
-    ): (text: string) => Effect.Effect<ReadonlyArray<PhrasingContent>, MarkdownParseError, never>
+    ): (text: string) => Effect.Effect<ReadonlyArray<PhrasingContent>, MarkdownParseError>
   } = dual(
     (args) => P.isString(args[0]),
-    Effect.fn("Markdown.parsePhrasing")((text: string, options?: MarkdownParseOptions.Encoded) =>
-      Effect.fromResult(Markdown.parsePhrasingResult(text, options))
-    )
+    (
+      text: string,
+      options?: MarkdownParseOptions.Encoded
+    ): Effect.Effect<ReadonlyArray<PhrasingContent>, MarkdownParseError> =>
+      Effect.fromResult(Markdown.parsePhrasingResult(text, options)).pipe(Effect.withSpan("Markdown.parsePhrasing"))
   )
 
   /**
@@ -551,7 +640,7 @@ export class Markdown {
    * carrying `escapeStyle: "literal"` is emitted verbatim apart from the
    * escapes that protect block structure (a table cell's `|`, a newline in a
    * single-line container, line-start block openers); its exact set is
-   * documented on {@link Text}. The opt-out is additive: a tree that never
+   * documented on `Text`. The opt-out is additive: a tree that never
    * sets it serializes byte-identically to the canonical form.
    *
    * **Representability wins over the table.** The canonical form never emits
@@ -568,7 +657,7 @@ export class Markdown {
    * post-decode walk that reaches nested nodes. The choice then leaves the
    * emitter entirely and no output depends on a node's neighbours.
    *
-   * **MDX nodes (constructed trees only — the parser reads no MDX syntax)**
+   * MDX nodes (constructed trees only — the parser reads no MDX syntax)
    * serialize to valid MDX with the mdast-util-mdx defaults, and these
    * choices are part of the same stability commitment: attribute values
    * quote with `"` (the quote escaped as `&#x22;`), an empty element
@@ -604,14 +693,13 @@ export class Markdown {
    * }
    * ```
    *
-   *   {@link MarkdownStringifyError}.
    * @category formatting
    */
   static stringifyResult(root: Root): Result.Result<string, MarkdownStringifyError> {
     return Result.try({
       try: () => stringifyTree(root),
       catch: (caught) => {
-        if (isGuardExceeded(caught)) {
+        if (GuardExceeded.is(caught)) {
           return MarkdownStringifyError.make({
             diagnostic: MarkdownDiagnostic.make({
               code: caught.reason,
@@ -658,7 +746,6 @@ export class Markdown {
    * void (Effect.runSync(Markdown.stringify(root)) === "# Title\n")
    * ```
    *
-   *   {@link MarkdownStringifyError}.
    * @category formatting
    */
   static readonly stringify = Effect.fn("Markdown.stringify")((root: Root) =>
@@ -681,13 +768,11 @@ export class Markdown {
    *
    * ```ts
    * import { Markdown, MarkdownParseOptions } from "@beep/markdown/Markdown";
-   * import * as S from "effect/Schema";
    *
    * const codec = Markdown.fromString(MarkdownParseOptions.make({ dialect: "commonmark" }));
    * void codec.decodeUnknownEffect("# Title\n")
    * ```
    *
-   *   decode.
    * @category models
    */
   static fromString(options?: MarkdownParseOptions.Encoded) {
@@ -712,11 +797,11 @@ export class Markdown {
       )
     )
     return codec.pipe(
-      withStatics({
-        decodeEffect: S.decodeEffect(codec),
-        decodeUnknownEffect: S.decodeUnknownEffect(codec),
-        encodeEffect: S.encodeEffect(codec)
-      })
+      withStatics((schema) => ({
+        decodeEffect: S.decodeEffect(schema),
+        decodeUnknownEffect: S.decodeUnknownEffect(schema),
+        encodeEffect: S.encodeEffect(schema)
+      }))
     )
   }
 
@@ -728,7 +813,6 @@ export class Markdown {
    *
    * ```ts
    * import { Markdown } from "@beep/markdown/Markdown";
-   * import * as S from "effect/Schema";
    *
    * void Markdown.MarkdownFromString.decodeUnknownEffect("# Title\n")
    * ```

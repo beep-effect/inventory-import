@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { assertNone, assertSome } from "@effect/vitest/utils"
+import { assertDefined, assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as Match from "effect/Match"
@@ -257,8 +257,9 @@ describe("inline pass", () => {
       const source = "a `code` b\n"
       const children = inlinesOf(source)
       const [, code] = children
-      assert.strictEqual(code?.type, "inlineCode")
-      assert.strictEqual(Str.slice(code?.position.start.offset ?? 0, code?.position.end.offset ?? 0)(source), "`code`")
+      assertDefined(code)
+      assert.strictEqual(code.type, "inlineCode")
+      assert.strictEqual(Str.slice(code.position.start.offset, code.position.end.offset)(source), "`code`")
     })
 
     it("positions an inline inside a container against the original source", () => {
@@ -267,11 +268,13 @@ describe("inline pass", () => {
       assert.isAtLeast(children.length, 1)
 
       const quote = parseBlocks(source).root.children[0]
-      if (quote === undefined || quote.type !== "blockquote") assert.fail("expected blockquote")
+      assertDefined(quote)
+      if (quote.type !== "blockquote") assert.fail("expected blockquote")
       const paragraph = quote.children[0]
-      if (paragraph === undefined || paragraph.type !== "paragraph") assert.fail("expected paragraph")
+      assertDefined(paragraph)
+      if (paragraph.type !== "paragraph") assert.fail("expected paragraph")
       const code = paragraph.children[1]
-      if (code === undefined) assert.fail("expected inlineCode")
+      assertDefined(code)
       assert.strictEqual(code.type, "inlineCode")
       assert.strictEqual(
         Str.slice(code.position.start.offset, code.position.end.offset)(source),
@@ -325,8 +328,9 @@ describe("the delimiter stack", () => {
       strong: (node) => `<strong>${treeOf(node.children)}</strong>`,
       link: (node) => `<a ${node.url}>${treeOf(node.children)}</a>`,
       linkReference: (node) => `<ref ${node.identifier} ${node.referenceType}>${treeOf(node.children)}</ref>`,
-      image: (node) => `<img ${node.url} ${node.alt ?? ""}>`,
-      imageReference: (node) => `<imgref ${node.identifier} ${node.referenceType} ${node.alt ?? ""}>`,
+      image: (node) => `<img ${node.url} ${P.isUndefined(node.alt) ? "" : node.alt}>`,
+      imageReference: (node) =>
+        `<imgref ${node.identifier} ${node.referenceType} ${P.isUndefined(node.alt) ? "" : node.alt}>`,
       inlineCode: (node) => `<code>${node.value}</code>`
     }),
     Match.orElse((node) => `<${node.type}>`)
@@ -419,7 +423,8 @@ describe("the delimiter stack", () => {
 
     it("omits an absent title rather than storing undefined", () => {
       const [node] = inlinesOf("[foo](/url)\n")
-      assert.isFalse(P.hasProperty(node ?? {}, "title"))
+      assertDefined(node)
+      assert.isFalse(P.hasProperty(node, "title"))
     })
 
     it("gives an image alt text and no children", () => {
@@ -519,22 +524,26 @@ describe("the delimiter stack", () => {
     it("spans exactly the source each emphasis and link was built from", () => {
       const source = "a *b* [c](/d) e\n"
       const [, emphasis, , link] = inlinesOf(source)
+      assertDefined(emphasis)
+      assertDefined(link)
       assert.strictEqual(
-        Str.slice(emphasis?.position.start.offset ?? 0, emphasis?.position.end.offset ?? 0)(source),
+        Str.slice(emphasis.position.start.offset, emphasis.position.end.offset)(source),
         "*b*",
         "unist positions cover the whole construct, markers included: the delimiters are part of the emphasis"
       )
-      assert.strictEqual(Str.slice(link?.position.start.offset ?? 0, link?.position.end.offset ?? 0)(source), "[c](/d)")
+      assert.strictEqual(Str.slice(link.position.start.offset, link.position.end.offset)(source), "[c](/d)")
     })
 
     it("positions inlines inside a container against the original source", () => {
       const source = "> a\n> *b*\n"
       const quote = parseBlocks(source).root.children[0]
-      if (quote === undefined || quote.type !== "blockquote") assert.fail("expected blockquote")
+      assertDefined(quote)
+      if (quote.type !== "blockquote") assert.fail("expected blockquote")
       const paragraph = quote.children[0]
-      if (paragraph === undefined || paragraph.type !== "paragraph") assert.fail("expected paragraph")
+      assertDefined(paragraph)
+      if (paragraph.type !== "paragraph") assert.fail("expected paragraph")
       const emphasis = paragraph.children[1]
-      if (emphasis === undefined) assert.fail("expected emphasis")
+      assertDefined(emphasis)
       assert.strictEqual(emphasis.type, "emphasis")
       assert.strictEqual(Str.slice(emphasis.position.start.offset, emphasis.position.end.offset)(source), "*b*")
     })

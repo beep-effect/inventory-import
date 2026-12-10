@@ -42,6 +42,18 @@ export class InvalidLineTableError extends S.TaggedError<InvalidLineTableError, 
   static readonly equivalence = S.toEquivalence(this)
 }
 
+export declare namespace InvalidLineTableError {
+  /**
+   * The encoded form accepted by `InvalidLineTableError`.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "InvalidLineTableError"
+    readonly message: string
+  }
+}
+
 /**
  * A source position returned by the line index without an absolute offset field.
  *
@@ -59,9 +71,6 @@ export class LineColumn extends S.Opaque<LineColumn, { readonly brand: unique sy
   )
 ) {}
 
-/**
- * @category models
- */
 export declare namespace LineColumn {
   /**
    * The plain line/column pair the index returns: a constructed {@link LineColumn} or an object literal with the same fields.
@@ -155,19 +164,36 @@ export class LineIndex {
    * The constructor checks that the table is non-empty and begins at zero;
    * the caller is responsible for ensuring ascending order.
    *
-   * **Example** (Reuse the parser's bare carriage-return boundary)
-   *
-   * ```ts
-   * import { LineIndex } from "./lineIndex.ts"
-   *
-   * const point = LineIndex.fromLineStarts("a\rb", [0, 2]).positionAt(2)
-   * void [point.line, point.column]
-   * ```
-   *
    * @category constructors
    */
   static readonly fromLineStarts: {
+    /**
+     * Data-first: pass the source text and precomputed line-start table together.
+     *
+     * **Example** (Reuse the parser's bare carriage-return boundary)
+     *
+     * ```ts
+     * import { LineIndex } from "./lineIndex.ts"
+     *
+     * const point = LineIndex.fromLineStarts("a\rb", [0, 2]).positionAt(2)
+     * void [point.line, point.column]
+     * ```
+     */
     (text: string, starts: ReadonlyArray<number>): LineIndex
+    /**
+     * Data-last: supply the line-start table first for use in a pipe.
+     *
+     * **Example** (Pipe source text into a precomputed line index)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     *
+     * import { LineIndex } from "./lineIndex.ts"
+     *
+     * const point = pipe("a\rb", LineIndex.fromLineStarts([0, 2])).positionAt(2)
+     * void [point.line, point.column]
+     * ```
+     */
     (starts: ReadonlyArray<number>): (text: string) => LineIndex
   } = dual(2, (text: string, starts: ReadonlyArray<number>): LineIndex => {
     if (A.isReadonlyArrayEmpty(starts) || starts[0] !== 0) {

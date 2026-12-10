@@ -16,19 +16,29 @@ import { parseBlocks } from "../src/internal/blockParser.ts"
 import { MAX_NESTING_DEPTH } from "../src/internal/limits.ts"
 import { flowNodes } from "./support/tree.ts"
 
-const flowNodesOf = (source: string, dialect: Dialect = "gfm"): ReadonlyArray<FlowContent> =>
-  flowNodes(parseBlocks(source, { dialect: dialect }).root.children)
+const flowNodesOfIn = (args: { readonly source: string; readonly dialect: Dialect }): ReadonlyArray<FlowContent> =>
+  flowNodes(parseBlocks(args.source, { dialect: args.dialect }).root.children)
 
-const definitionsOf = (source: string, dialect: Dialect = "gfm"): ReadonlyArray<FootnoteDefinition> =>
-  A.filter(flowNodesOf(source, dialect), (node): node is FootnoteDefinition => node.type === "footnoteDefinition")
+const flowNodesOf = (source: string): ReadonlyArray<FlowContent> => flowNodesOfIn({ source, dialect: "gfm" })
 
-const firstDefinition = (source: string, dialect: Dialect = "gfm"): FootnoteDefinition => {
-  const definition = definitionsOf(source, dialect)[0]
+const definitionsOfIn = (args: {
+  readonly source: string
+  readonly dialect: Dialect
+}): ReadonlyArray<FootnoteDefinition> =>
+  A.filter(flowNodesOfIn(args), (node): node is FootnoteDefinition => node.type === "footnoteDefinition")
+
+const definitionsOf = (source: string): ReadonlyArray<FootnoteDefinition> => definitionsOfIn({ source, dialect: "gfm" })
+
+const firstDefinition = (source: string): FootnoteDefinition => {
+  const definition = definitionsOf(source)[0]
   assert.isDefined(definition, "expected the source to parse a footnote definition")
   return definition
 }
 
-const phrasingNodes = (source: string, dialect: Dialect = "gfm"): ReadonlyArray<PhrasingContent> => {
+const phrasingNodesIn = (args: {
+  readonly source: string
+  readonly dialect: Dialect
+}): ReadonlyArray<PhrasingContent> => {
   const found: PhrasingContent[] = []
   const walk = (nodes: ReadonlyArray<PhrasingContent>): void => {
     for (const node of nodes) {
@@ -44,7 +54,7 @@ const phrasingNodes = (source: string, dialect: Dialect = "gfm"): ReadonlyArray<
       }
     }
   }
-  for (const node of flowNodesOf(source, dialect)) {
+  for (const node of flowNodesOfIn(args)) {
     if (node.type === "paragraph" || node.type === "heading") {
       walk(node.children)
     }
@@ -52,30 +62,45 @@ const phrasingNodes = (source: string, dialect: Dialect = "gfm"): ReadonlyArray<
   return found
 }
 
-const referencesOf = (source: string, dialect: Dialect = "gfm"): ReadonlyArray<FootnoteReference> =>
-  A.filter(phrasingNodes(source, dialect), (node): node is FootnoteReference => node.type === "footnoteReference")
+const phrasingNodes = (source: string): ReadonlyArray<PhrasingContent> => phrasingNodesIn({ source, dialect: "gfm" })
 
-const firstReference = (source: string, dialect: Dialect = "gfm"): FootnoteReference => {
-  const reference = referencesOf(source, dialect)[0]
+const referencesOfIn = (args: {
+  readonly source: string
+  readonly dialect: Dialect
+}): ReadonlyArray<FootnoteReference> =>
+  A.filter(phrasingNodesIn(args), (node): node is FootnoteReference => node.type === "footnoteReference")
+
+const referencesOf = (source: string): ReadonlyArray<FootnoteReference> => referencesOfIn({ source, dialect: "gfm" })
+
+const firstReference = (source: string): FootnoteReference => {
+  const reference = referencesOf(source)[0]
   assert.isDefined(reference, "expected the source to parse a footnote reference")
   return reference
 }
 
 const isText = (node: PhrasingContent): node is Text => node.type === "text"
 
-const paragraphText = (source: string, dialect: Dialect = "gfm"): string =>
+const paragraphTextIn = (args: { readonly source: string; readonly dialect: Dialect }): string =>
   A.join(
-    A.map(A.filter(phrasingNodes(source, dialect), isText), (node) => node.value),
+    A.map(A.filter(phrasingNodesIn(args), isText), (node) => node.value),
     ""
   )
 
-const definitionParagraph = (definition: FootnoteDefinition, index = 0): Paragraph => {
-  const child = definition.children[index]
-  assert.isDefined(child, `expected a child at ${String(index)}`)
+const paragraphText = (source: string): string => paragraphTextIn({ source, dialect: "gfm" })
+
+const definitionParagraphAt = (args: {
+  readonly definition: FootnoteDefinition
+  readonly index: number
+}): Paragraph => {
+  const child = args.definition.children[args.index]
+  assert.isDefined(child, `expected a child at ${String(args.index)}`)
   assert.strictEqual(child.type, "paragraph")
   if (child.type !== "paragraph") assert.fail("expected a paragraph")
   return child
 }
+
+const definitionParagraph = (definition: FootnoteDefinition): Paragraph =>
+  definitionParagraphAt({ definition, index: 0 })
 
 const textOf = (paragraph: Paragraph): string =>
   A.join(
@@ -230,7 +255,7 @@ describe("gfm footnotes: the rules the three extensions.txt examples only sample
         2,
         "parse_footnote_definition_block_prefix: four columns of indent continue the definition, anything less ends it"
       )
-      assert.strictEqual(textOf(definitionParagraph(definition, 1)), "bravo")
+      assert.strictEqual(textOf(definitionParagraphAt({ definition, index: 1 })), "bravo")
     })
 
     it("reads eight spaces as an indented code block inside the definition", () => {
@@ -414,20 +439,23 @@ describe("gfm footnotes: the rules the three extensions.txt examples only sample
   describe("the commonmark dialect sees neither construct", () => {
     it("reads a definition line as a paragraph", () => {
       assert.strictEqual(
-        definitionsOf("[^a]: bravo charlie", "commonmark").length,
+        definitionsOfIn({ source: "[^a]: bravo charlie", dialect: "commonmark" }).length,
         0,
         "bravo charlie cannot be a destination plus title, so the line is no link reference definition: commonmark must keep producing paragraph text"
       )
-      assert.strictEqual(paragraphText("[^a]: bravo charlie", "commonmark"), "[^a]: bravo charlie")
+      assert.strictEqual(
+        paragraphTextIn({ source: "[^a]: bravo charlie", dialect: "commonmark" }),
+        "[^a]: bravo charlie"
+      )
     })
 
     it("reads a reference as literal text", () => {
-      assert.strictEqual(referencesOf("alpha[^a]\n\n[^a]: bravo", "commonmark").length, 0)
-      assert.strictEqual(paragraphText("alpha[^a]", "commonmark"), "alpha[^a]")
+      assert.strictEqual(referencesOfIn({ source: "alpha[^a]\n\n[^a]: bravo", dialect: "commonmark" }).length, 0)
+      assert.strictEqual(paragraphTextIn({ source: "alpha[^a]", dialect: "commonmark" }), "alpha[^a]")
     })
 
     it("still reads a link reference definition whose label starts with a caret", () => {
-      const nodes = flowNodesOf("[^a]: /url", "commonmark")
+      const nodes = flowNodesOfIn({ source: "[^a]: /url", dialect: "commonmark" })
       assert.deepStrictEqual(
         A.map(nodes, (node) => node.type),
         ["definition"],

@@ -3,6 +3,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -17,17 +18,18 @@ import { normalizeHtml } from "../../support/normalizeHtml.ts"
 import { renderOracleHtml } from "../../support/oracle.ts"
 import { inlineCorpus } from "./inlineCorpus.ts"
 
-const renderOurs = (markdown: string): string | undefined => {
-  const result = Markdown.parseResult(markdown, { dialect: "commonmark" })
-  return Result.isFailure(result) ? undefined : normalizeHtml(renderHtml(result.success))
-}
+const renderOurs = (markdown: string): string | undefined =>
+  Result.match(Markdown.parseResult(markdown, { dialect: "commonmark" }), {
+    onFailure: () => undefined,
+    onSuccess: (root) => normalizeHtml(renderHtml(root))
+  })
 
 const renderOracle = (markdown: string): string =>
   Str.replaceAll("<p></p>", "")(normalizeHtml(renderOracleHtml(markdown)))
 
 const agreesWithOracle = (markdown: string): boolean => {
   const ours = renderOurs(markdown)
-  if (ours !== undefined) {
+  if (P.isNotUndefined(ours)) {
     assert.strictEqual(
       ours,
       renderOracle(markdown),
@@ -127,19 +129,19 @@ describe("inline refactor differential: commonmark.js 0.31.2", () => {
 
 const corpusDigest = (dialect: MarkdownDialect) =>
   Effect.promise(() => {
-    const outputs = A.map(inlineCorpus({ seed: 20_261_022, count: 20_000 }), (source) => {
-      const result = Markdown.parsePhrasingResult(source, { dialect })
-      return Result.isFailure(result)
-        ? "guard"
-        : Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(result.success), identity)
-    })
+    const outputs = A.map(inlineCorpus({ seed: 20_261_022, count: 20_000 }), (source) =>
+      Result.match(Markdown.parsePhrasingResult(source, { dialect }), {
+        onFailure: () => "guard",
+        onSuccess: (nodes) => Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(nodes), identity)
+      })
+    )
     return crypto.subtle.digest("SHA-256", new TextEncoder().encode(A.join(outputs, "\u0000")))
   }).pipe(Effect.map((digest) => Hex.encode(new Uint8Array(digest))))
 
 describe("inline refactor differential: the pre-refactor engine", () => {
   it.effect(
     "reproduces the audited GFM phrasing trees after the #2137 corrections",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const corpusDigest1 = yield* corpusDigest("gfm")
       assert.strictEqual(corpusDigest1, "6f438e5c32819cc1e10d304588ccc8c6062d1c56c1e355ddca461535f34b174d")
     })
@@ -147,7 +149,7 @@ describe("inline refactor differential: the pre-refactor engine", () => {
 
   it.effect(
     "reproduces every CommonMark phrasing tree of the seeded corpus",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const corpusDigest2 = yield* corpusDigest("commonmark")
       assert.strictEqual(corpusDigest2, "af1831ef2fd95386b38bab705668f23880861e80a8c2f2cf0a155bbdc910714a")
     })

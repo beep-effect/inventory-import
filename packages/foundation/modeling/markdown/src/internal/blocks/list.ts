@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -33,13 +36,15 @@ import type { List, ListItem } from "../../MarkdownNode.ts"
 import { BulletChar, ListDelimiter } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
 import {
-  alwaysContinues,
   BlockConstruct,
   BlockStart,
+  BlockType,
+  ListData,
+  ListType,
+  alwaysContinues,
   containerMaterializer,
   containsFlow,
   flowChildren,
-  ListData,
   listItemChildren
 } from "../blockTypes.ts"
 import { trustedNode } from "../nodes.ts"
@@ -62,37 +67,37 @@ interface ListMarker {
   readonly markerLength: number
 }
 
-const bulletMarker = (marker: string, markerOffset: number): ListMarker => {
-  const data = new ListData("bullet", markerOffset)
-  data.bulletChar = Result.getOrThrow(decodeBulletChar(marker))
-  return { data, markerLength: marker.length }
+const bulletMarker = (args: { readonly marker: string; readonly markerOffset: number }): ListMarker => {
+  const data = new ListData("bullet", args.markerOffset)
+  data.bulletChar = Result.getOrThrow(decodeBulletChar(args.marker))
+  return { data, markerLength: args.marker.length }
 }
 
-const orderedMarker = (marker: string, markerOffset: number): ListMarker => {
-  const data = new ListData("ordered", markerOffset)
-  data.start = Number.parseInt(Str.slice(0, -1)(marker), 10)
-  data.delimiter = Result.getOrThrow(decodeListDelimiter(Str.slice(-1)(marker)))
-  return { data, markerLength: marker.length }
+const orderedMarker = (args: { readonly marker: string; readonly markerOffset: number }): ListMarker => {
+  const data = new ListData("ordered", args.markerOffset)
+  data.start = Number.parseInt(Str.slice(0, -1)(args.marker), 10)
+  data.delimiter = Result.getOrThrow(decodeListDelimiter(Str.slice(-1)(args.marker)))
+  return { data, markerLength: args.marker.length }
 }
 
 /**
  * The list marker at the scan position, when there is one. Only an ordered
  * list starting at 1 may interrupt a paragraph.
  */
-const markerAt = (scanner: BlockScanner, container: BlockNode): ListMarker | undefined => {
-  const line = scanner.currentLine
-  reBulletListMarker.lastIndex = scanner.nextNonspace
+const markerAt = (args: { readonly scanner: BlockScanner; readonly container: BlockNode }): ListMarker | undefined => {
+  const line = args.scanner.currentLine
+  reBulletListMarker.lastIndex = args.scanner.nextNonspace
   const bullet = reBulletListMarker.exec(line)
   if (bullet !== null) {
-    return bulletMarker(bullet[0], scanner.indent)
+    return bulletMarker({ marker: bullet[0], markerOffset: args.scanner.indent })
   }
-  reOrderedListMarker.lastIndex = scanner.nextNonspace
+  reOrderedListMarker.lastIndex = args.scanner.nextNonspace
   const ordered = reOrderedListMarker.exec(line)
   if (ordered === null) {
     return undefined
   }
-  const marker = orderedMarker(ordered[0], scanner.indent)
-  return container.type !== "paragraph" || marker.data.start === 1 ? marker : undefined
+  const marker = orderedMarker({ marker: ordered[0], markerOffset: args.scanner.indent })
+  return !BlockType.is.paragraph(args.container.type) || marker.data.start === 1 ? marker : undefined
 }
 
 /**
@@ -100,13 +105,17 @@ const markerAt = (scanner: BlockScanner, container: BlockNode): ListMarker | und
  * whitespace or the end of the line, and a marker interrupting a paragraph
  * may not open an empty item.
  */
-const mayOpenItem = (scanner: BlockScanner, container: BlockNode, markerLength: number): boolean => {
-  const after = scanner.nextNonspace + markerLength
-  const next = unitAt(scanner.currentLine, after)
+const mayOpenItem = (args: {
+  readonly scanner: BlockScanner
+  readonly container: BlockNode
+  readonly markerLength: number
+}): boolean => {
+  const after = args.scanner.nextNonspace + args.markerLength
+  const next = unitAt(args.scanner.currentLine, after)
   if (Str.isNonEmpty(next) && !isSpaceOrTab(next)) {
     return false
   }
-  return container.type !== "paragraph" || matchesAt(reNonSpaceFrom, scanner.currentLine, after)
+  return !BlockType.is.paragraph(args.container.type) || matchesAt(reNonSpaceFrom, args.scanner.currentLine, after)
 }
 
 /**
@@ -114,27 +123,34 @@ const mayOpenItem = (scanner: BlockScanner, container: BlockNode, markerLength: 
  * padding: one to four spaces count, while five or more (or none, or an
  * empty item) mean the content starts one space after the marker.
  */
-const consumeMarker = (scanner: BlockScanner, data: ListData, markerLength: number): void => {
-  scanner.advanceNextNonspace()
-  scanner.advanceOffset(markerLength, true)
-  const spacesStartColumn = scanner.column
-  const spacesStartOffset = scanner.offset
+const consumeMarker = (args: {
+  readonly scanner: BlockScanner
+  readonly data: ListData
+  readonly markerLength: number
+}): void => {
+  args.scanner.advanceNextNonspace()
+  args.scanner.advanceOffset(args.markerLength, true)
+  const spacesStartColumn = args.scanner.column
+  const spacesStartOffset = args.scanner.offset
 
   do {
-    scanner.advanceOffset(1, true)
-  } while (scanner.column - spacesStartColumn < 5 && isSpaceOrTab(unitAt(scanner.currentLine, scanner.offset)))
+    args.scanner.advanceOffset(1, true)
+  } while (
+    args.scanner.column - spacesStartColumn < 5 &&
+    isSpaceOrTab(unitAt(args.scanner.currentLine, args.scanner.offset))
+  )
 
-  const blankItem = Str.isEmpty(unitAt(scanner.currentLine, scanner.offset))
-  const spacesAfterMarker = scanner.column - spacesStartColumn
+  const blankItem = Str.isEmpty(unitAt(args.scanner.currentLine, args.scanner.offset))
+  const spacesAfterMarker = args.scanner.column - spacesStartColumn
 
   if (spacesAfterMarker >= 5 || spacesAfterMarker < 1 || blankItem) {
-    data.padding = markerLength + 1
-    scanner.setScanPosition(spacesStartOffset, spacesStartColumn)
-    if (isSpaceOrTab(unitAt(scanner.currentLine, scanner.offset))) {
-      scanner.advanceOffset(1, true)
+    args.data.padding = args.markerLength + 1
+    args.scanner.setScanPosition(spacesStartOffset, spacesStartColumn)
+    if (isSpaceOrTab(unitAt(args.scanner.currentLine, args.scanner.offset))) {
+      args.scanner.advanceOffset(1, true)
     }
   } else {
-    data.padding = markerLength + spacesAfterMarker
+    args.data.padding = args.markerLength + spacesAfterMarker
   }
 }
 
@@ -149,11 +165,11 @@ const parseListMarker: {
   if (scanner.indent >= 4) {
     return undefined
   }
-  const marker = markerAt(scanner, container)
-  if (marker === undefined || !mayOpenItem(scanner, container, marker.markerLength)) {
+  const marker = markerAt({ scanner, container })
+  if (marker === undefined || !mayOpenItem({ scanner, container, markerLength: marker.markerLength })) {
     return undefined
   }
-  consumeMarker(scanner, marker.data, marker.markerLength)
+  consumeMarker({ scanner, data: marker.data, markerLength: marker.markerLength })
   return marker.data
 })
 
@@ -230,14 +246,14 @@ export const listConstruct = new BlockConstruct("list", false, {
   }),
   materialize: containerMaterializer((block, children, context) => {
     const listData = block.data.listData
-    const ordered = listData?.type === "ordered"
+    const ordered = listData !== undefined && ListType.is.ordered(listData.type)
     return trustedNode<List>({
       type: "list",
       ordered,
       spread: block.data.spread ?? false,
       children: listItemChildren(children),
       position: context.position(block.startOffset, block.endOffset),
-      ...(ordered && listData.start !== undefined ? { start: listData.start } : {}),
+      ...(ordered && listData !== undefined && listData.start !== undefined ? { start: listData.start } : {}),
       ...O.getSomesStruct({
         bulletChar: O.fromUndefinedOr(listData?.bulletChar),
         delimiter: O.fromUndefinedOr(listData?.delimiter)
@@ -276,7 +292,7 @@ export const listItemConstruct = new BlockConstruct("listItem", false, {
     }
 
     if (scanner.blank) {
-      if (block.children.length === 0) {
+      if (A.isReadonlyArrayEmpty(block.children)) {
         // A blank line straight after an empty item closes it.
         return 1
       }
@@ -335,7 +351,7 @@ export const listItemConstruct = new BlockConstruct("listItem", false, {
 export const listItemStart = new BlockStart(
   "listItem",
   dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
-    if (scanner.indented && container.type !== "list") {
+    if (scanner.indented && !BlockType.is.list(container.type)) {
       return 0
     }
 
@@ -349,7 +365,7 @@ export const listItemStart = new BlockStart(
     // Open a new list unless the marker continues the one already open.
     const openList = scanner.tip
     const openListData = openList.data.listData
-    if (openList.type !== "list" || openListData === undefined || !listsMatch(openListData, data)) {
+    if (!BlockType.is.list(openList.type) || openListData === undefined || !listsMatch(openListData, data)) {
       const list = scanner.addChild("list", scanner.nextNonspace)
       list.data.listData = data
     }

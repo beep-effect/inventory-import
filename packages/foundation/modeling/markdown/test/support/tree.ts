@@ -3,9 +3,7 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 
-import type { FlowContent, Frontmatter } from "@beep/markdown/MarkdownNode"
-
-import type { MdxjsEsm } from "../../src/internal/nodes.ts"
+import type { FlowContent, Frontmatter, MdxjsEsm } from "@beep/markdown/MarkdownNode"
 
 interface Typed {
   readonly type: string

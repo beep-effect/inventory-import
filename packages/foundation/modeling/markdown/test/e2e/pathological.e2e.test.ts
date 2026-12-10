@@ -10,7 +10,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { parseBlocks } from "../../src/internal/blockParser.ts"
-import { isGuardExceeded } from "../../src/internal/carriers.ts"
+import { GuardExceeded } from "../../src/internal/carriers.ts"
 import { ReferenceScanner } from "../../src/internal/references.ts"
 import { renderHtml } from "../support/htmlWriter.ts"
 import { PATHOLOGICAL_CASES } from "../support/pathological/cases.ts"
@@ -112,7 +112,7 @@ describe("pathological inputs: the cmark suite's linear-time guarantee against q
           Result.match(outcome, {
             onFailure: (caught) =>
               assert.isTrue(
-                isGuardExceeded(caught),
+                GuardExceeded.is(caught),
                 `${testCase.name} is listed as guard-refused but did not trip the guard; it nests past the depth cap, so no output exists and the check is a fast trip`
               ),
             onSuccess: () =>
@@ -138,7 +138,7 @@ describe("pathological inputs: the cmark suite's linear-time guarantee against q
   it.layer(DestinationWork.layer, { timeout: "5 seconds" })((it) => {
     it.effect(
       "unclosed links B scales linearly",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, DestinationWork> {
         const { workOf } = yield* DestinationWork
         const workAt = (reps: number) => workOf(() => parseBlocks(Str.repeat(reps)("[a](b")))
         const small = yield* workAt(7500)
@@ -156,7 +156,7 @@ describe("pathological inputs: the cmark suite's linear-time guarantee against q
 
     it.effect(
       "the same counter detects uncapped quadratic destination scans",
-      Effect.fnUntraced(function* () {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, DestinationWork> {
         const { workOf } = yield* DestinationWork
         const small = yield* workOf(() => uncappedDestinations(40))
         const medium = yield* workOf(() => uncappedDestinations(80))

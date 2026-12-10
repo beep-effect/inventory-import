@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -22,7 +25,7 @@ import * as S from "effect/Schema"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { BlockNode, BlockScanner } from "./blockTypes.ts"
-import { BlockDialect } from "./blockTypes.ts"
+import { BlockDialect, BlockType } from "./blockTypes.ts"
 import { atxHeadingStart, headingConstruct } from "./blocks/atxHeading.ts"
 import { blockquoteConstruct, blockquoteStart } from "./blocks/blockquote.ts"
 import { codeConstruct } from "./blocks/code.ts"
@@ -74,7 +77,6 @@ class UnknownBlockDialectError extends S.TaggedError<UnknownBlockDialectError, {
  *
  * ```ts
  * import { MarkdownDialectRaw } from "./blockRegistry.ts"
- * import * as S from "effect/Schema"
  *
  * MarkdownDialectRaw.is("gfm") // => true
  * MarkdownDialectRaw.is("mdx") // => false
@@ -87,10 +89,16 @@ export const MarkdownDialectRaw = LiteralKit(["commonmark", "gfm"]).pipe(
   $I.annotate("MarkdownDialectRaw", { description: "The grammar names shared by the block and inline registries." })
 )
 
-/**
- * @category models
- */
-export type MarkdownDialectRaw = S.Schema.Type<typeof MarkdownDialectRaw>
+export type MarkdownDialectRaw = typeof MarkdownDialectRaw.Type
+
+export declare namespace MarkdownDialectRaw {
+  /**
+   * The encoded form accepted by `MarkdownDialectRaw`.
+   *
+   * @category models
+   */
+  export type Encoded = "commonmark" | "gfm"
+}
 
 /** A line the CommonMark fast path would hide from a GFM start: `[`, `|` or `:` first. */
 const reGfmExtensionStart = /[[|:]/y
@@ -159,7 +167,7 @@ const gfmDialect = new BlockDialect(
   dual(
     2,
     (scanner: BlockScanner, container: BlockNode): boolean =>
-      container.type === "table" || matchesAt(reGfmExtensionStart, scanner.currentLine, scanner.nextNonspace)
+      BlockType.is.table(container.type) || matchesAt(reGfmExtensionStart, scanner.currentLine, scanner.nextNonspace)
   )
 )
 

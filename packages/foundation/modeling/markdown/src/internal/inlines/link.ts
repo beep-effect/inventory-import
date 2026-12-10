@@ -1,5 +1,8 @@
 /**
  * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
  * Copyright (c) 2014-2023 John MacFarlane
  * License: BSD-2-Clause
  *
@@ -31,12 +34,12 @@ import * as HashMap from "effect/HashMap"
 import * as Str from "effect/String"
 
 import type { ReferenceType } from "../../MarkdownNode.ts"
-import type { InlineNode, InlineNodeType } from "../inlineNode.ts"
-import { childrenOf, insertAfter, makeInlineNode, moveSiblings, unlink } from "../inlineNode.ts"
+import type { InlineNode } from "../inlineNode.ts"
+import { InlineNodeType, childrenOf, insertAfter, makeInlineNode, moveSiblings, unlink } from "../inlineNode.ts"
 import type { Bracket, InlineScanner } from "../inlineTypes.ts"
 import { InlineConstruct } from "../inlineTypes.ts"
 import { unitAt } from "../patterns.ts"
-import { normalizeReference, ReferenceScanner } from "../references.ts"
+import { ReferenceScanner, normalizeReference } from "../references.ts"
 
 const C_BANG = "!"
 const C_CARET = "^"
@@ -85,7 +88,7 @@ const plainTextOf = (nodes: ReadonlyArray<InlineNode>): string => {
   // pushed in reverse so the walk stays left to right.
   const pending: InlineNode[] = A.copy(A.reverse(nodes))
 
-  while (pending.length > 0) {
+  while (A.isReadonlyArrayNonEmpty(pending)) {
     // The loop proves the stack is non-empty; every entry is a real node.
     const node = A.getUnsafe(pending, pending.length - 1)
     pending.pop()
@@ -112,7 +115,7 @@ const VALUE_KINDS: ReadonlyArray<InlineNodeType> = ["text", "inlineCode", "html"
 
 /** What a leaf contributes to a flattening, or `undefined` for a container. */
 const leafText = (node: InlineNode): string | undefined => {
-  if (node.type === "break") {
+  if (InlineNodeType.is.break(node.type)) {
     return "\n"
   }
   return A.contains(VALUE_KINDS, node.type) ? node.value : undefined
@@ -284,27 +287,27 @@ const linkLabelLength = (reference: ReferenceScanner): number => reference.parse
  * The raw label a reference closing at the cursor names — `][label]`, `][]`
  * or a bare `]` — with its reference type, or `undefined` when there is none.
  */
-const referenceLabel = (
-  scanner: InlineScanner,
-  opener: Bracket,
-  startpos: number
-): { readonly rawLabel: string; readonly referenceType: ReferenceType } | undefined => {
-  const savepos = scanner.pos
-  const labelLength = withReferenceScanner(scanner, linkLabelLength)
+const referenceLabel = (args: {
+  readonly scanner: InlineScanner
+  readonly opener: Bracket
+  readonly startpos: number
+}): { readonly rawLabel: string; readonly referenceType: ReferenceType } | undefined => {
+  const savepos = args.scanner.pos
+  const labelLength = withReferenceScanner(args.scanner, linkLabelLength)
   if (labelLength === 0) {
     // A shortcut reference: rewind over the spaces that were skipped.
-    scanner.pos = savepos
+    args.scanner.pos = savepos
   }
   if (labelLength > 2) {
-    return { rawLabel: Str.slice(savepos, savepos + labelLength)(scanner.subject), referenceType: "full" }
+    return { rawLabel: Str.slice(savepos, savepos + labelLength)(args.scanner.subject), referenceType: "full" }
   }
   // An empty or missing second label reuses the first, which must itself
   // hold no bracket. `opener.index` is at the `[`, so this slice already
   // carries its brackets.
-  return opener.bracketAfter
+  return args.opener.bracketAfter
     ? undefined
     : {
-        rawLabel: Str.slice(opener.index, startpos)(scanner.subject),
+        rawLabel: Str.slice(args.opener.index, args.startpos)(args.scanner.subject),
         referenceType: labelLength === 2 ? "collapsed" : "shortcut"
       }
 }
@@ -318,13 +321,17 @@ const referenceLabel = (
  * — this is where upstream consults its refmap and where this port consults
  * the one the block pass built.
  */
-const matchReference = (scanner: InlineScanner, opener: Bracket, startpos: number): LinkTarget | undefined => {
-  const found = referenceLabel(scanner, opener, startpos)
+const matchReference = (args: {
+  readonly scanner: InlineScanner
+  readonly opener: Bracket
+  readonly startpos: number
+}): LinkTarget | undefined => {
+  const found = referenceLabel(args)
   if (found === undefined || Str.isEmpty(found.rawLabel)) {
     return undefined
   }
   const key = normalizeReference(found.rawLabel)
-  return HashMap.has(scanner.refmap, key)
+  return HashMap.has(args.scanner.refmap, key)
     ? {
         kind: "reference",
         identifier: Str.toLowerCase(key),
@@ -336,45 +343,53 @@ const matchReference = (scanner: InlineScanner, opener: Bracket, startpos: numbe
 }
 
 /** Record `target` on the node a closing bracket built. */
-const assignTarget = (node: InlineNode, target: LinkTarget): void => {
-  if (target.kind === "inline") {
-    node.data.url = target.url
-    if (target.title !== undefined) {
-      node.data.title = target.title
+const assignTarget = (args: { readonly node: InlineNode; readonly target: LinkTarget }): void => {
+  if (args.target.kind === "inline") {
+    args.node.data.url = args.target.url
+    if (args.target.title !== undefined) {
+      args.node.data.title = args.target.title
     }
     return
   }
-  node.data.identifier = target.identifier
-  node.data.label = target.label
-  node.data.referenceType = target.referenceType
+  args.node.data.identifier = args.target.identifier
+  args.node.data.label = args.target.label
+  args.node.data.referenceType = args.target.referenceType
 }
 
 /** The kind of node a closing bracket builds. */
-const linkNodeType = (target: LinkTarget, isImage: boolean): InlineNodeType => {
-  if (target.kind === "inline") {
-    return isImage ? "image" : "link"
+const linkNodeType = (args: { readonly target: LinkTarget; readonly isImage: boolean }): InlineNodeType => {
+  if (args.target.kind === "inline") {
+    return args.isImage ? "image" : "link"
   }
-  return isImage ? "imageReference" : "linkReference"
+  return args.isImage ? "imageReference" : "linkReference"
 }
 
 /** Build the link or image node out of everything the brackets enclose. */
-const closeLink = (scanner: InlineScanner, opener: Bracket, target: LinkTarget): void => {
-  const node = makeInlineNode(linkNodeType(target, opener.image), opener.node.start, scanner.pos)
-  moveSiblings(node, opener.node.next, undefined)
-  insertAfter(opener.node, node)
-  assignTarget(node, target)
+const closeLink = (args: {
+  readonly scanner: InlineScanner
+  readonly opener: Bracket
+  readonly target: LinkTarget
+}): void => {
+  const node = makeInlineNode(
+    linkNodeType({ target: args.target, isImage: args.opener.image }),
+    args.opener.node.start,
+    args.scanner.pos
+  )
+  moveSiblings(node, args.opener.node.next, undefined)
+  insertAfter(args.opener.node, node)
+  assignTarget({ node, target: args.target })
 
   // Emphasis inside the brackets is resolved before the node closes, so the
   // delimiters cannot pair with anything outside it.
-  scanner.processEmphasis(opener.previousDelimiter)
-  scanner.removeBracket()
-  unlink(opener.node)
+  args.scanner.processEmphasis(args.opener.previousDelimiter)
+  args.scanner.removeBracket()
+  unlink(args.opener.node)
 
-  if (opener.image) {
+  if (args.opener.image) {
     flattenImage(node)
   } else {
     // Links do not nest: every earlier link opener is spent.
-    scanner.deactivateLinkOpeners()
+    args.scanner.deactivateLinkOpeners()
   }
 }
 
@@ -384,6 +399,18 @@ const flattenImage = (node: InlineNode): void => {
   for (const orphan of childrenOf(node)) {
     unlink(orphan)
   }
+}
+
+const appendUnmatchedClose = (args: {
+  readonly scanner: InlineScanner
+  readonly opener: Bracket | undefined
+  readonly bracketPos: number
+}): true => {
+  args.scanner.appendText("]", args.bracketPos, args.scanner.pos)
+  if (args.opener !== undefined) {
+    args.scanner.removeBracket()
+  }
+  return true
 }
 
 /**
@@ -404,18 +431,6 @@ const flattenImage = (node: InlineNode): void => {
  *
  * @category converting
  */
-const appendUnmatchedClose = (args: {
-  readonly scanner: InlineScanner
-  readonly opener: Bracket | undefined
-  readonly bracketPos: number
-}): true => {
-  args.scanner.appendText("]", args.bracketPos, args.scanner.pos)
-  if (args.opener !== undefined) {
-    args.scanner.removeBracket()
-  }
-  return true
-}
-
 export const makeLinkCloseConstruct = (onNoMatch?: LinkCloseFallback): InlineConstruct =>
   new InlineConstruct("linkClose", [C_CLOSE_BRACKET], (scanner) => {
     const bracketPos = scanner.pos
@@ -427,9 +442,9 @@ export const makeLinkCloseConstruct = (onNoMatch?: LinkCloseFallback): InlineCon
       return appendUnmatchedClose({ scanner, opener, bracketPos })
     }
 
-    const target = matchInlineLink(scanner) ?? matchReference(scanner, opener, startpos)
+    const target = matchInlineLink(scanner) ?? matchReference({ scanner, opener, startpos })
     if (target !== undefined) {
-      closeLink(scanner, opener, target)
+      closeLink({ scanner, opener, target })
       return true
     }
 
