@@ -45,6 +45,7 @@ import * as Str from "effect/String"
 
 import { defect } from "@beep/utils/Defect"
 
+import type { Definition, Frontmatter, MarkdownNode, Point, Position, Root } from "../MarkdownNode.ts"
 import { blockDialect, MarkdownDialectRaw } from "./blockRegistry.ts"
 import type {
   BlockConstruct,
@@ -66,7 +67,6 @@ import { GuardExceeded } from "./carriers.ts"
 import { $I } from "./identity.ts"
 import { MAX_NESTING_DEPTH } from "./limits.ts"
 import { LineIndex } from "./lineIndex.ts"
-import type { Definition, Frontmatter, MarkdownNode, Point, Position, Root } from "../MarkdownNode.ts"
 import { trustedNode } from "./nodes.ts"
 import { unitAt } from "./patterns.ts"
 import type { SourceLine } from "./preprocess.ts"
@@ -253,7 +253,9 @@ class BlockParser implements BlockScanner {
   get tip(): BlockNode {
     const tip = this.tipNode
     if (tip === undefined) {
-      return defect(BlockParserError.make({ message: "block parser: the tip was read after the document was finalized" }))
+      return defect(
+        BlockParserError.make({ message: "block parser: the tip was read after the document was finalized" })
+      )
     }
     return tip
   }
@@ -396,7 +398,10 @@ class BlockParser implements BlockScanner {
     replacement.endLine = block.endLine
 
     if (parent !== undefined) {
-      const at = O.getOrElse(A.findFirstIndex(parent.children, (child) => child === block), () => -1)
+      const at = O.getOrElse(
+        A.findFirstIndex(parent.children, (child) => child === block),
+        () => -1
+      )
       if (at === -1) {
         parent.children.push(replacement)
       } else {
@@ -419,7 +424,10 @@ class BlockParser implements BlockScanner {
     sibling.open = false
 
     if (parent !== undefined) {
-      const at = O.getOrElse(A.findFirstIndex(parent.children, (child) => child === block), () => -1)
+      const at = O.getOrElse(
+        A.findFirstIndex(parent.children, (child) => child === block),
+        () => -1
+      )
       if (at === -1) {
         parent.children.push(sibling)
       } else {
@@ -647,7 +655,9 @@ class BlockParser implements BlockScanner {
     // Definition source offsets are unique; containers can share an offset,
     // so only a definition block consults this primitive-keyed index.
     const definition =
-      block.type === "definition" ? definitions.pipe(MutableHashMap.get(block.startOffset), O.getOrUndefined) : undefined
+      block.type === "definition"
+        ? definitions.pipe(MutableHashMap.get(block.startOffset), O.getOrUndefined)
+        : undefined
     if (definition !== undefined) {
       return definition
     }
@@ -752,13 +762,15 @@ class BlockParser implements BlockScanner {
 
     const materialized = this.materializeBlock(this.doc, context, references.definitionNodes)
     if (materialized === undefined || materialized.type !== "root") {
-      return defect(BlockParserError.make({ message: "block parser: the document construct did not materialize a root" }))
+      return defect(
+        BlockParserError.make({ message: "block parser: the document construct did not materialize a root" })
+      )
     }
 
     const root = this.withFrontmatter(materialized)
     this.validateDepth(root, 0)
 
-    return new BlockPassResult(root, rawInlines, references))
+    return new BlockPassResult(root, rawInlines, references)
   }
 }
 
