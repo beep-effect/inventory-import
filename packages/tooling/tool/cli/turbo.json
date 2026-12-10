@@ -714,13 +714,6 @@
       ],
       "outputs": []
     },
-    // Every law task names its inputs or is listed by name as reading the whole tree (`beep laws law-inputs`,
-    // goals/check-selection, step 3). It reads the two turbo.json files that declare law tasks (turbo adds this
-    // package's own) and the list in its own source, nothing else: replayed from the cache.
-    "law-inputs:check": {
-      "inputs": ["$TURBO_ROOT$/turbo.json", "src/**"],
-      "outputs": []
-    },
     // A refusing step of ci.yml is a late check or an edit-stage law (`beep laws late-checks`). ci.yml sits outside
     // src, so the task names it: a change there must not replay a stale answer.
     "late-checks:check": {
@@ -732,6 +725,13 @@
         "src/commands/Hook/EditHook.task.ts",
         "src/commands/Laws/LateChecks.check.ts"
       ],
+      "outputs": []
+    },
+    // Every law task names its inputs or is listed by name as reading the whole tree (`beep laws law-inputs`,
+    // goals/check-selection, step 3). It reads the two turbo.json files that declare law tasks (turbo adds this
+    // package's own) and the list in its own source, nothing else: replayed from the cache.
+    "law-inputs:check": {
+      "inputs": ["$TURBO_ROOT$/turbo.json", "src/**"],
       "outputs": []
     },
     // The laws that compare their ledger with main (`beep check ledger-laws`, goals/check-footprint, step 9), one

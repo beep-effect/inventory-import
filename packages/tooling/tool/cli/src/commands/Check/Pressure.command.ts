@@ -14,8 +14,9 @@ import { RepoError } from "../../Cli.errors.ts"
 import { examples } from "../../Door.data.ts"
 import { censusFlags } from "../Ci/Census.command.ts"
 import type { CensusOptions } from "../Ci/Census.task.ts"
+import { CensusCache } from "../Ci/CensusCache.service.ts"
 import { summaryLine } from "../Ci/CensusQuota.rules.ts"
-import { CiGitHubLive } from "../Ci/CiGitHub.service.ts"
+import { CiGitHub, CiGitHubLive } from "../Ci/CiGitHub.service.ts"
 import { EditRecords } from "../Hook/EditRecords.service.ts"
 import { PressureTake } from "./Pressure.schema.ts"
 import { Pressure } from "./Pressure.service.ts"
@@ -30,7 +31,7 @@ import { pressureLines } from "./Pressure.task.ts"
  */
 export const pressure = Effect.fn("Check.pressure")(function* (
   options: CensusOptions
-): Effect.fn.Return<void, RepoError, Pressure> {
+): Effect.fn.Return<void, RepoError, Pressure | CiGitHub | CensusCache> {
   const service = yield* Pressure
   const read = yield* service.ofWindow(options)
   const summary = summaryLine({ made: read.made, fromCache: read.fromCache, quota: read.quota })

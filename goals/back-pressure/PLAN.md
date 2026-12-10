@@ -55,7 +55,4 @@ One that turns out to be a product or architecture choice is asked of Benjamin b
 
 ## Before and after
 
-The before week starts 2026-12-10, the day `bun run beep check pressure` first exists. No number is written here yet:
-a CI refusal's write and read stay unknown until the two rules in "Open" are settled, so the command leaves those
-refusals out of the median and says `write or read unknown`. Step 6 writes the after week. The command's own reading
-of a window, and what this step leaves open, is [the report](history/2026-12-10-step-0.md).
+Written by steps 0 and 6.

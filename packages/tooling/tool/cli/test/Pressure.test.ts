@@ -18,7 +18,7 @@ import { PressureTake } from "../src/commands/Check/Pressure.schema.ts"
 import { nearestRank, pressureLines, reportOf } from "../src/commands/Check/Pressure.task.ts"
 import { WorkflowJob } from "../src/commands/Ci/Census.schema.ts"
 import { EditRecord, EditTimes, LawCount } from "../src/commands/Hook/EditOnce.schema.ts"
-import { lateCheckFindings } from "../src/commands/Laws/LateChecks.check.ts"
+import { LateChecksFinding, lateCheckFindings } from "../src/commands/Laws/LateChecks.check.ts"
 
 const at = DateTime.makeUnsafe
 
@@ -85,7 +85,7 @@ describe("a window's refusals", () => {
     expect(O.map(report.lateMedian, Duration.toMillis)).toEqual(O.some(900))
     expect(O.map(report.lateP90, Duration.toMillis)).toEqual(O.some(900))
     expect(O.map(A.head(report.refusals), (one) => one.read)).toEqual(
-      O.some(O.some(began.pipe(DateTime.addDuration(Duration.millis(900)))))
+      began.pipe(DateTime.addDuration(Duration.millis(900)), O.some, O.some)
     )
     expect(A.map(report.shares, (share) => [share.check, share.count, share.of])).toEqual([
       ["Fallow audit", 1, 2],
@@ -104,13 +104,14 @@ describe("a window's refusals", () => {
       editStage: ["defaults"],
       hookSource: 'law: "defaults"'
     })
-    expect(A.map(held, (one) => one._tag)).toEqual(["Held"])
+    expect(A.map(held, LateChecksFinding.guards.Held)).toEqual([true])
     const missing = lateCheckFindings({
       workflow,
       listed: ["The one check", "Not a step"],
       editStage: ["defaults"],
       hookSource: 'law: "defaults"'
     })
-    expect(A.map(missing, (one) => one._tag)).toEqual(["Fail", "Unknown"])
+    expect(A.map(missing, LateChecksFinding.guards.Fail)).toEqual([true, false])
+    expect(A.map(missing, LateChecksFinding.guards.Unknown)).toEqual([false, true])
   })
 })
