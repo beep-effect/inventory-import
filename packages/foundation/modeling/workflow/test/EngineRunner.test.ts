@@ -60,7 +60,7 @@ const catalogue = WorkflowCatalog.layerMemory({
           recorded = recorded + 1
         }).pipe(
           Effect.andThen(
-            Effect.suspend(() => (failOnce && recorded === 1 ? Effect.die(new ActionDied()) : Effect.void))
+            Effect.suspend(() => (failOnce && recorded === 1 ? Effect.die(ActionDied.make({})) : Effect.void))
           )
         )
     }
