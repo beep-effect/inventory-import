@@ -943,6 +943,152 @@ const cardOf = <Row,>(input: {
   }
 }
 
+// Reads the atoms and layout measurements shared across `DerivedTable`.
+const useDerivedState = <Row,>(binding: HeldTableBinding<Row>) => {
+  const [query, setQuery] = useAtom(binding.query)
+  const [hold, setHold] = useAtom(binding.hold)
+  const all = AsyncResult.value(useAtomValue(binding.all))
+  const [view, setView] = useAtom(binding.view)
+  const opened = useAtomValue(binding.opened)
+  const narrow = useAtomValue(isNarrow)
+  const slots = useSlots(binding)
+  const frameRoom = roomOf(binding, useAtomValue(contentWidth))
+  const resizeOf = useResizeOf({ id: binding.id, view, setView, opened, slots, frameRoom })
+  const summary: O.Option<TableSummary> = AsyncResult.value(useAtomValue(binding.summary))
+  return { query, setQuery, hold, setHold, all, view, setView, opened, narrow, slots, frameRoom, resizeOf, summary }
+}
+
+// Builds the totals footer cells, coverage subhead line, and phone-view totals summary.
+const footAndSubheadOf = <Row,>(input: {
+  readonly slots: ReadonlyArray<Placed<Row>>
+  readonly view: TableView
+  readonly setView: (next: TableView) => void
+  readonly summary: O.Option<TableSummary>
+  readonly reading: ReaderSettings
+  readonly count: string
+  readonly titleIndex: number
+  readonly chosenOf: (column: ResolvedColumn<Row>) => O.Option<Calculation>
+  readonly resultOf: (column: ResolvedColumn<Row>) => O.Option<TotalValue>
+}) => {
+  const { slots, view, setView, summary, reading, count, titleIndex, chosenOf, resultOf } = input
+  const twoLines = A.some(slots, (slot) =>
+    HeldSlot.$match(slot, { Property: ({ column }) => O.isSome(chosenOf(column)), Display: () => false })
+  )
+  const foot = A.map(slots, (slot, index) => (
+    <DataTableFootCell key={slot.id} column={place(slot)}>
+      {HeldSlot.$match(slot, {
+        Display: () => (isTitleColumn(titleIndex, index) ? count : null),
+        Property: ({ column }) => (
+          <DataTableTotal
+            label={column.label}
+            offered={calculationsOf(column.metrics)}
+            chosen={chosenOf(column)}
+            result={O.match(chosenOf(column), {
+              onNone: () => (isTitleColumn(titleIndex, index) ? O.some<React.ReactNode>(count) : O.none()),
+              onSome: () =>
+                O.map(resultOf(column), (result): React.ReactNode => totalContent({ column, result, reading }))
+            })}
+            end={alignsRight(column.property.definition.dataType)}
+            twoLines={twoLines}
+            onChoose={(calculation) =>
+              setView(chooseTotal(view, PropertyApiName.make(column.property.name), calculation))
+            }
+          />
+        )
+      })}
+    </DataTableFootCell>
+  ))
+  const subhead: O.Option<ReadonlyArray<React.ReactNode>> = view.coverage
+    ? O.some(
+        A.map(slots, (slot) => (
+          <DataTableSubhead key={slot.id} column={place(slot)} end={slotEnd(slot)}>
+            {HeldSlot.$match(slot, {
+              Display: () => null,
+              Property: ({ column }) =>
+                summary.pipe(
+                  O.flatMap((found) =>
+                    O.map(
+                      A.findFirst(found.coverage, (entry) => entry.property === column.property.name),
+                      (entry) => ({ filled: entry.filled, rows: found.rows })
+                    )
+                  ),
+                  O.match({
+                    onNone: () => null,
+                    onSome: ({ filled, rows }) =>
+                      `${formatWhole(filled, reading.formatters)} ${totalsWords.of} ${formatWhole(rows, reading.formatters)}`
+                  })
+                )
+            })}
+          </DataTableSubhead>
+        ))
+      )
+    : O.none()
+  const phoneTotals = A.getSomes(
+    A.map(slots, (slot) =>
+      HeldSlot.$match(slot, {
+        Display: () => O.none(),
+        Property: ({ column }) =>
+          O.map(O.all({ calculation: chosenOf(column), result: resultOf(column) }), ({ calculation, result }) => ({
+            id: slot.id,
+            label: `${column.label} · ${totalsWords.calculations[calculation]}`,
+            content: <div className="text-end tabular-nums">{totalContent({ column, result, reading })}</div>
+          }))
+      })
+    )
+  )
+  return { foot, subhead, phoneTotals }
+}
+
+// Flattens grouped rows (when grouped and summarized) or maps flat rows in query order.
+const queriedEntriesOf = <Row,>(input: {
+  readonly rows: ReadonlyArray<Row>
+  readonly rowKey: (row: Row) => string
+  readonly view: TableView
+  readonly summary: O.Option<TableSummary>
+}): ReadonlyArray<HeldEntry<Row>> => {
+  const { rows, rowKey, view, summary } = input
+  const placed = HashMap.fromIterable(A.map(rows, (row, at) => [rowKey(row), { row, at }] as const))
+  const queryOrder = Order.mapInput(Num.Order, (found: { readonly at: number }) => found.at)
+  const rowsOf = (node: GroupNode): ReadonlyArray<Row> =>
+    A.map(
+      A.sort(
+        A.filterMap(node.rows, (key) =>
+          placed.pipe(
+            HashMap.get(key),
+            Result.fromOption(() => undefined)
+          )
+        ),
+        queryOrder
+      ),
+      (found) => found.row
+    )
+  const entriesOf = (at: {
+    readonly nodes: ReadonlyArray<GroupNode>
+    readonly above: ReadonlyArray<string>
+    readonly depth: number
+  }): ReadonlyArray<HeldEntry<Row>> =>
+    A.flatMap(at.nodes, (node) => {
+      const path = pathOf(at.above, node.key)
+      const open = !isClosed(view, path)
+      const inner: ReadonlyArray<HeldEntry<Row>> = !open
+        ? []
+        : A.isReadonlyArrayNonEmpty(node.groups)
+          ? entriesOf({ nodes: node.groups, above: path, depth: at.depth + 1 })
+          : A.map(rowsOf(node), (row): HeldEntry<Row> => HeldEntry.Row({ row }))
+      return A.prepend(inner, HeldEntry.Group({ node, path, depth: at.depth, open }))
+    })
+  const grouping = A.isReadonlyArrayNonEmpty(view.groupBy)
+    ? summary.pipe(
+        O.map((found) => found.groups),
+        O.filter(A.isReadonlyArrayNonEmpty)
+      )
+    : O.none()
+  return O.match(grouping, {
+    onNone: () => A.map(rows, (row): HeldEntry<Row> => HeldEntry.Row({ row })),
+    onSome: (nodes) => entriesOf({ nodes, above: [], depth: 0 })
+  })
+}
+
 // The table over its rows, or on a phone its cards.
 const DerivedTable = <Row,>(props: {
   readonly binding: HeldTableBinding<Row>
@@ -955,15 +1101,8 @@ const DerivedTable = <Row,>(props: {
 }) => {
   const binding = props.binding
   const reading = props.reading
-  const [query, setQuery] = useAtom(binding.query)
-  const [hold, setHold] = useAtom(binding.hold)
-  const all = AsyncResult.value(useAtomValue(binding.all))
-  const [view, setView] = useAtom(binding.view)
-  const opened = useAtomValue(binding.opened)
-  const narrow = useAtomValue(isNarrow)
-  const slots = useSlots(binding)
-  // The room the view's columns have in the frame: what a held column must leave for the others (`leavesRoom`).
-  const frameRoom = roomOf(binding, useAtomValue(contentWidth))
+  const { query, setQuery, hold, setHold, all, view, setView, opened, narrow, slots, frameRoom, resizeOf, summary } =
+    useDerivedState(binding)
   // The columns in the view's order, so the Sort, Filter and Group menus list them as the table draws them.
   const ordered = inViewOrder(binding.columns, view, (column) => column.property.name)
   // What says a column's values outside its cells (the quick filters, the filter menu) reads them in the format the
@@ -971,15 +1110,12 @@ const DerivedTable = <Row,>(props: {
   const said: HeldTableBinding<Row> = { ...binding, columns: withFormats(ordered, view) }
   // A heading's Move left, Move right, Pin to start and Unpin, each where its column can take it.
   const act = (next: O.Option<TableView>) => O.map(next, (found) => () => setView(found))
-  const resizeOf = useResizeOf({ id: binding.id, view, setView, opened, slots, frameRoom })
   const movesOf = (name: PropertyApiName) => ({
     left: act(moveColumn(view, opened, name, "Left")),
     right: act(moveColumn(view, opened, name, "Right")),
     pin: act(pinColumn(view, opened, name, frameRoom)),
     unpin: act(unpinColumn(view, opened, name))
   })
-  // The last summary worked out, kept while the next is on its way so the totals row does not flicker.
-  const summary: O.Option<TableSummary> = AsyncResult.value(useAtomValue(binding.summary))
   // The order shown: the one chosen, else the table's own, which its heading says.
   const shownOrder = orderShown(query, binding.defaultOrder)
   const first = A.head(shownOrder)
@@ -1076,120 +1212,18 @@ const DerivedTable = <Row,>(props: {
     ),
     binding.metadata.objectType.titleProperty
   )
-  // The totals row: under each column of the row its calculation's menu and result; the row count under the title
-  // column while nothing is chosen there; nothing under a column the screen draws. Two lines high once any column of
-  // the row has a calculation chosen: its name on the line above its result.
-  const twoLines = A.some(slots, (slot) =>
-    HeldSlot.$match(slot, { Property: ({ column }) => O.isSome(chosenOf(column)), Display: () => false })
-  )
-  const foot = A.map(slots, (slot, index) => (
-    <DataTableFootCell key={slot.id} column={place(slot)}>
-      {HeldSlot.$match(slot, {
-        Display: () => (isTitleColumn(titleIndex, index) ? count : null),
-        Property: ({ column }) => (
-          <DataTableTotal
-            label={column.label}
-            offered={calculationsOf(column.metrics)}
-            chosen={chosenOf(column)}
-            result={O.match(chosenOf(column), {
-              onNone: () => (isTitleColumn(titleIndex, index) ? O.some<React.ReactNode>(count) : O.none()),
-              onSome: () =>
-                O.map(resultOf(column), (result): React.ReactNode => totalContent({ column, result, reading }))
-            })}
-            end={alignsRight(column.property.definition.dataType)}
-            twoLines={twoLines}
-            onChoose={(calculation) =>
-              setView(chooseTotal(view, PropertyApiName.make(column.property.name), calculation))
-            }
-          />
-        )
-      })}
-    </DataTableFootCell>
-  ))
-  // The coverage line, when it is on: under each column of the row, how many of the rows hold a value in it.
-  const subhead: O.Option<React.ReactNode> = view.coverage
-    ? O.some(
-        A.map(slots, (slot) => (
-          <DataTableSubhead key={slot.id} column={place(slot)} end={slotEnd(slot)}>
-            {HeldSlot.$match(slot, {
-              Display: () => null,
-              Property: ({ column }) =>
-                summary.pipe(
-                  O.flatMap((found) =>
-                    O.map(
-                      A.findFirst(found.coverage, (entry) => entry.property === column.property.name),
-                      (entry) => ({ filled: entry.filled, rows: found.rows })
-                    )
-                  ),
-                  O.match({
-                    onNone: () => null,
-                    onSome: ({ filled, rows }) =>
-                      `${formatWhole(filled, reading.formatters)} ${totalsWords.of} ${formatWhole(rows, reading.formatters)}`
-                  })
-                )
-            })}
-          </DataTableSubhead>
-        ))
-      )
-    : O.none()
-  // On a phone the totals read as one block after the cards: the row count, then each calculation chosen, in the
-  // column's format, each at the end of its line.
-  const phoneTotals = A.getSomes(
-    A.map(slots, (slot) =>
-      HeldSlot.$match(slot, {
-        Display: () => O.none(),
-        Property: ({ column }) =>
-          O.map(O.all({ calculation: chosenOf(column), result: resultOf(column) }), ({ calculation, result }) => ({
-            id: slot.id,
-            label: `${column.label} · ${totalsWords.calculations[calculation]}`,
-            // A total is a figure, or the words for why there is none: at the line's end, as the cards' numbers are.
-            content: <div className="text-end tabular-nums">{totalContent({ column, result, reading })}</div>
-          }))
-      })
-    )
-  )
-  // The rows grouped, when the view groups them and the summary has its groups: each group's row, then (when open) its
-  // inner groups or its rows, in the query's order; else every row in that order.
-  const placed = HashMap.fromIterable(A.map(props.rows, (row, at) => [binding.rowKey(row), { row, at }] as const))
-  const queryOrder = Order.mapInput(Num.Order, (found: { readonly at: number }) => found.at)
-  const rowsOf = (node: GroupNode): ReadonlyArray<Row> =>
-    A.map(
-      A.sort(
-        A.filterMap(node.rows, (key) =>
-          placed.pipe(
-            HashMap.get(key),
-            Result.fromOption(() => undefined)
-          )
-        ),
-        queryOrder
-      ),
-      (found) => found.row
-    )
-  const entriesOf = (at: {
-    readonly nodes: ReadonlyArray<GroupNode>
-    readonly above: ReadonlyArray<string>
-    readonly depth: number
-  }): ReadonlyArray<HeldEntry<Row>> =>
-    A.flatMap(at.nodes, (node) => {
-      const path = pathOf(at.above, node.key)
-      const open = !isClosed(view, path)
-      const inner: ReadonlyArray<HeldEntry<Row>> = !open
-        ? []
-        : A.isReadonlyArrayNonEmpty(node.groups)
-          ? entriesOf({ nodes: node.groups, above: path, depth: at.depth + 1 })
-          : A.map(rowsOf(node), (row): HeldEntry<Row> => HeldEntry.Row({ row }))
-      return A.prepend(inner, HeldEntry.Group({ node, path, depth: at.depth, open }))
-    })
-  const grouping = A.isReadonlyArrayNonEmpty(view.groupBy)
-    ? summary.pipe(
-        O.map((found) => found.groups),
-        O.filter(A.isReadonlyArrayNonEmpty)
-      )
-    : O.none()
-  const queried: ReadonlyArray<HeldEntry<Row>> = O.match(grouping, {
-    onNone: () => A.map(props.rows, (row): HeldEntry<Row> => HeldEntry.Row({ row })),
-    onSome: (nodes) => entriesOf({ nodes, above: [], depth: 0 })
+  const { foot, subhead, phoneTotals } = footAndSubheadOf({
+    slots,
+    view,
+    setView,
+    summary,
+    reading,
+    count,
+    titleIndex,
+    chosenOf,
+    resultOf
   })
+  const queried = queriedEntriesOf({ rows: props.rows, rowKey: binding.rowKey, view, summary })
   // The edited row held where it was while focus is in it, drawn as the table holds it now: as the query has it, or as
   // the table holds it outside the query, or as it was when it is no longer held at all.
   const entryKey = (entry: HeldEntry<Row>): O.Option<string> =>
