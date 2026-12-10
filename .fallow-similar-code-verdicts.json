@@ -22347,6 +22347,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c168131f5f3746848e1529922855ee1a9218de24090ec0dfca22db6633fcec8f",
+      "review_key": "similar-code:review:v1:deb4fd8dca5cc4d23e93fbb677485dfd0901caf5e97f627c66decc232fd245a8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "isTyping treats a key target in a field, or inside a dialog, an alert dialog or a menu, as taken, so the review's undo chord stays with that surface. typingIn treats only a field as taken, so the table's slash search still opens from a cell; a dialog is a separate check there and does not include a menu or an alert dialog. Sharing one check would change which keys each surface keeps."
     }
   ]
 }
