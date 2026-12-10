@@ -7202,8 +7202,17 @@
       "rationale": "openSectionEntry starts rows, merges and hidden columns inside a section; openSection records the current section and the dimension. Different events."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:22375fa95ac34dc6e4cdf3b95f7992a1c559783d96c1f93f79572d47052033a7",
-      "review_key": "similar-code:review:v1:ff2eead7acb8ae508160d060f7d618df5ad008b64ff7d12bd3414facaa2b9d5a",
+      "candidate_id": "similar-code:candidate:v1:6c7829a7860cbba16bbb5087a27e0cfeeee2562efc6e26e541445a24515dd97d",
+      "review_key": "similar-code:review:v1:9630a433c23df4c166928ed56ca9f32ee10ba466edf74838a1a6d92631dbe653",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tsconfig's roundTrips accepts an optional canonicalize transform and generates from schema, whereas npm-spec's roundTripsWith accepts a separate generation schema with no canonicalization hook."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3d2b99e0f6f1f637a217519c2dcb09780f874518346dac2344a2659931fa1b2a",
+      "review_key": "similar-code:review:v1:55e3e8b21be58cc7cb8212d87a9f033607ea4ef649bb89a94bda67f45cb827f4",
       "candidate_worthy": false,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
@@ -7211,13 +7220,13 @@
       "rationale": "npm-spec's roundTripsWith accepts a separate generation schema alongside the codec to constrain arbitrary inputs independently, whereas markdown's file-local roundTrips generates directly from the codec schema."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:5dde9083a20bd0f030563e6cd36687b711248c3fce19a050959052257b38a129",
-      "review_key": "similar-code:review:v1:07a8cfd56eddbc11183540c1fef7c376a79d6f8859a90684e3d744d1da943e4f",
+      "candidate_id": "similar-code:candidate:v1:d13cdf68c61eeb9763879bb226e2e41f8aad95383517ab1d7f3e2cbc02c8c6b9",
+      "review_key": "similar-code:review:v1:caec1eae51f9abba726d86a677b33a1884bd65090a0993a373259ebdd5b5d44f",
       "candidate_worthy": false,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "tsconfig's roundTrips accepts an optional canonicalize transform and generates from schema, whereas npm-spec's roundTripsWith accepts a separate generation schema with no canonicalization hook."
+      "rationale": "jsonl's roundTrip returns a composable Effect assertion helper yielding the decoded value T for reuse by errorRoundTrip, whereas npm-spec's roundTripsWith registers a full it.effect.prop test with separate schema and generation arguments."
     },
     {
       "candidate_id": "similar-code:candidate:v1:2fa78f7bce03f4eb4cd459853e7d6a4214cba6bc40bd6e1c51a9cd48ba209edf",
@@ -10611,15 +10620,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "registryShortLabel takes a non-null string and emits compact slugs ('github', 'jsr'), whereas registryDisplayName accepts nullish strings and emits human display labels ('GitHub Packages', 'JSR')."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:75210af7574180e976accc2484d038323b700e10ca1783608db679abb43d0f64",
-      "review_key": "similar-code:review:v1:b9e8d49c87e543e011c792445edc047baed9b1de2fa1d6026da831ea8793a2e3",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "jsonl's roundTrip returns a composable Effect assertion helper yielding the decoded value T for reuse by errorRoundTrip, whereas npm-spec's roundTripsWith registers a full it.effect.prop test with separate schema and generation arguments."
     },
     {
       "candidate_id": "similar-code:candidate:v1:460dc628ba9a31b9d46a6aabcee4808fa78d1de35a6cfddacb29526ea6b6b34d",
