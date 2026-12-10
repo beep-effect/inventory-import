@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e0efc03eec05ab98fdc9fa135aad3d6e428e987c9578dfe27813da19d4801fe5",
+  "review_key": "similar-code:review:v1:b3d1139bbe69b7be61d724439352f707b82042afa4430ac5881250fe63086a38",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Format-specific importer builders for bun workspaces versus npm root and workspace packages."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e64c1851a33c664ca0ba91850a4f7b7f1ab55b5a5d2bbff407aa978976401324",
+  "review_key": "similar-code:review:v1:891e66596f3150e227c708286a0d2fe8440120fc1d846b16012a94bc0c968a25",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Separate pnpm dependency-edge builders for snapshot-level versus importer-level dependency maps with distinct source metadata."
+}

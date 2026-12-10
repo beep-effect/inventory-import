@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6398b430ef4a1eb50d4344c21f0300ffb91b0ff9903b35801efee15a8ef406ca",
+  "review_key": "similar-code:review:v1:abd773e7bad377ee8849c2077156b63b35438315d39347217181b77bb5b5a488",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test-only property round-trip helpers in separate modeling packages (lockfiles versus tsconfig) with package-local options."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e623110e4a662898e906e4ce5403f23396abf197b0aee26e2236cf922bea1c8",
+  "review_key": "similar-code:review:v1:6b65eeb266522ec25db236a783e4888bbda4702ba264c65df11fdc86d112170f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Unrelated test helpers: makeTestLockfile constructs an in-memory Lockfile from fields while parseFixture parses a fixture file from disk."
+}
