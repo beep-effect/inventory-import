@@ -13,6 +13,7 @@ Paths here that start `src/`, `test/`, `migrations/`, `public/` or `scripts/` ar
 
 * [Commands](commands.md) - Which runner, where commands run, every root and app command and what it does, adding a dependency, a second dev server, and running with AI turned off.
 * [Local development in a worktree](local-development.md) - Install Portless, open the checkout's HTTPS URL and turn on telemetry when needed.
+* [The account pool](account-pool.md) - The twelve T3 Code instances every machine has, one for each Claude plan, Console credit pool, ChatGPT plan and OpenAI credit pool, which to pick, and what the server does when one is spent.
 * [The machine's turbo cache](turbo-cache.md) - Enroll a machine once in the shared turbo cache, read what a run will do with it with `cache status` and `cache probe`, and what being off the pins changes.
 * [Building a feature](building.md) - How a feature is built here: the Items example step by step, Effect 4, the review model's blocks that Verify reads, tests, Cloudflare Workers and D1, identity and permissions, AI features, and comments.
 * [What the type-check and the laws enforce](laws.md) - The one compiler profile, its two recorded exceptions, and what fails `bun run check`.

@@ -10,10 +10,10 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { readerTags } from "@beep/locale/LocaleTag"
+import { IntegerType } from "@beep/table-schema/DataType"
+import { TotalValue } from "@beep/table-schema/Totals"
 
-import { IntegerType } from "../../core/DataType/index.ts"
 import { calculate } from "../../table/Calculate.rules.ts"
-import { TotalValue } from "../../table/Totals.ts"
 
 const small = S.Int.check(S.isGreaterThanOrEqualTo(-1000), S.isLessThanOrEqualTo(1000))
 const someValues = small.pipe(S.UndefinedOr, S.Array)

@@ -13,11 +13,21 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import {
+  CellEdit,
+  EditLog,
+  EditValue,
+  LogNote,
+  RecordKey,
+  SavedEdit,
+  SentEdit,
+  UndoRefused
+} from "@beep/table-schema/Edit"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+
 import { SaveAnswer } from "../../primitives/CellEdit.state.ts"
 import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
 import type { SampleItems } from "../../source/SampleItems.service.ts"
-import { CellEdit, EditLog, EditValue, LogNote, RecordKey, SavedEdit, SentEdit, UndoRefused } from "../../table/Edit.ts"
 import {
   afterSent,
   cannotUndoSentence,

@@ -24,21 +24,21 @@ import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import { readerTags } from "@beep/locale/LocaleTag"
+import * as Filter from "@beep/table-schema/FilterBehavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { QueryRefused } from "@beep/table-schema/QueryRefused"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+import { ColumnView, TableView } from "@beep/table-schema/TableView"
+import type { Calculation, TableSummary } from "@beep/table-schema/Totals"
+import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Totals"
 
 import { itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
-import * as Filter from "../core/Filter/index.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
 import { Drawn } from "../table/Kit.ts"
-import type { QueryRefused } from "../table/QueryRefused.ts"
-import { TableQuery } from "../table/TableQuery.ts"
 import { TableSource } from "../table/TableSource.ts"
-import { ColumnView, TableView } from "../table/TableView.ts"
 import { summaryRequestOf } from "../table/TotalChoice.rules.ts"
-import type { Calculation, TableSummary } from "../table/Totals.ts"
-import { SummaryRequest, TotalRequest, TotalValue } from "../table/Totals.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
 const textOf = (element: React.ReactElement): string =>

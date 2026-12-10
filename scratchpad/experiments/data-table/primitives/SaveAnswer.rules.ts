@@ -6,7 +6,8 @@
 
 import * as Result from "effect/Result"
 
-import type { EditProblem, EditValue, Revision } from "../table/Edit.ts"
+import type { EditProblem, EditValue, Revision } from "@beep/table-schema/Edit"
+
 import { SaveRefused } from "../table/TableWrite.ts"
 import { SaveAnswer } from "./CellEdit.state.ts"
 

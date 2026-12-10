@@ -14,21 +14,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
 
-import type { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
-import type { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import type { FormatViolation } from "../core/ValueFormat/index.ts"
-import { ValueFormat } from "../core/ValueFormat/index.ts"
-import type { Checked } from "./Definition.rules.ts"
-import { checkDefinition } from "./Definition.rules.ts"
-import { ColumnAccess } from "./Edit.ts"
-import { formatChoicesFor, keptInItsUnit } from "./FormatChoice.rules.ts"
-import { FormatParameters } from "./FormatChoice.ts"
-import type { CellFor, CellsShape, Kit } from "./Kit.ts"
-import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
-import { Metadata } from "./Metadata.ts"
-import type { Override, ResolvedColumn } from "./Resolve.ts"
-import { resolveReader } from "./Resolve.ts"
-import { TableKeep, isAddressKey } from "./TableAddress.ts"
+import { ColumnAccess } from "@beep/table-schema/Edit"
+import { FormatParameters } from "@beep/table-schema/FormatChoice"
+import type { ObjectType } from "@beep/table-schema/ObjectType"
+import type { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { TableKeep, isAddressKey } from "@beep/table-schema/TableAddress"
 import {
   ColumnDrawing,
   ColumnOpening,
@@ -36,8 +26,19 @@ import {
   OfferRemovals,
   TableDefinition,
   TableOpening
-} from "./TableDefinition.ts"
-import type { UntypedField } from "./UntypedField.schema.ts"
+} from "@beep/table-schema/TableDefinition"
+import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
+import { ValueFormat } from "@beep/table-schema/ValueFormat"
+import type { FormatViolation } from "@beep/table-schema/ValueFormatPolicy"
+
+import type { Checked } from "./Definition.rules.ts"
+import { checkDefinition } from "./Definition.rules.ts"
+import { formatChoicesFor, keptInItsUnit } from "./FormatChoice.rules.ts"
+import type { CellFor, CellsShape, Kit } from "./Kit.ts"
+import type { ColumnName, DynamicRow, Present } from "./Metadata.ts"
+import { Metadata } from "./Metadata.ts"
+import type { Override, ResolvedColumn } from "./Resolve.ts"
+import { resolveReader } from "./Resolve.ts"
 
 type Repeated<Names extends ReadonlyArray<string>, Seen extends string = never> = Names extends readonly [
   infer Head extends string,

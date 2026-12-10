@@ -14,10 +14,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SubscriptionRef from "effect/SubscriptionRef"
 
+import { EditValue, UndoRefused } from "@beep/table-schema/Edit"
+
 import { SaveAnswer, State, initial, update } from "../../primitives/CellEdit.state.ts"
 import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
 import type { SampleItems } from "../../source/SampleItems.service.ts"
-import { EditValue, UndoRefused } from "../../table/Edit.ts"
 import type { StoreWrite, UndoSent } from "./EditLog.fixture.ts"
 import { quantityCell, visitOf, whole } from "./EditLog.fixture.ts"
 

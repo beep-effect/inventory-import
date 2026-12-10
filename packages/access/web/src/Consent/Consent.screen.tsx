@@ -18,23 +18,27 @@ import { Skeleton } from "@inventory/ui/components/skeleton"
 import { FailureLine } from "../Access/FailureLine.component.tsx"
 import { consentClientName, decideConsent } from "./Consent.atoms.ts"
 
-const clientLine = (name: AsyncResult.AsyncResult<O.Option<string>, string>): React.ReactNode => {
-  if (AsyncResult.isFailure(name))
-    return <FailureLine error={AsyncResult.error(name)} fallback="This client could not be read." />
-  if (!AsyncResult.isSuccess(name) || name.waiting)
-    return <Skeleton className="h-6 w-40" aria-label="Loading the client" />
-  return (
-    <p>
-      <span className="font-semibold">
-        {O.match(name.value, {
-          onNone: () => "This application",
-          onSome: (registered) => <>{registered}</>
-        })}
-      </span>{" "}
-      is asking to read the items of this organization.
-    </p>
-  )
-}
+const clientLine = (name: AsyncResult.AsyncResult<O.Option<string>, string>): React.ReactNode =>
+  AsyncResult.match(name, {
+    onInitial: () => <Skeleton className="h-6 w-40" aria-label="Loading the client" />,
+    onFailure: (failure) => (
+      <FailureLine error={AsyncResult.error(failure)} fallback="This client could not be read." />
+    ),
+    onSuccess: (success) =>
+      success.waiting ? (
+        <Skeleton className="h-6 w-40" aria-label="Loading the client" />
+      ) : (
+        <p>
+          <span className="font-semibold">
+            {O.match(success.value, {
+              onNone: () => "This application",
+              onSome: (registered) => <>{registered}</>
+            })}
+          </span>{" "}
+          is asking to read the items of this organization.
+        </p>
+      )
+  })
 
 /**
  * Allow or deny the read-only items grant for the client on this address.

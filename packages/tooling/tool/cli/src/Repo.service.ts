@@ -557,7 +557,13 @@ export class Repo extends Context.Service<Repo, RepoShape>()($I.id("Repo")) {
                   : { stdin: Stream.make(runOptions.stdin.value).pipe(Stream.encodeText) }),
                 // Every tool is run to read what it says, so it says it without colour, in a terminal or on CI
                 // (where a tool colours its output because `CI` is set): a caller's own variables come after.
-                env: { NO_COLOR: "1", FORCE_COLOR: "0", ...O.getOrElse(runOptions.env, R.empty<string, string>) },
+                // gh obeys CLICOLOR_FORCE over NO_COLOR, so a session that exports it would colour `gh --json`.
+                env: {
+                  NO_COLOR: "1",
+                  FORCE_COLOR: "0",
+                  CLICOLOR_FORCE: "0",
+                  ...O.getOrElse(runOptions.env, R.empty<string, string>)
+                },
                 extendEnv: true
               })
             )

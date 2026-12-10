@@ -11,7 +11,6 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
 import { readerTags } from "@beep/locale/LocaleTag"
-
 import {
   DateType,
   DecimalType,
@@ -20,14 +19,15 @@ import {
   IntegerType,
   LongType,
   StringType
-} from "../../core/DataType/index.ts"
-import { StructFieldApiName } from "../../core/Identifier/Identifier.model.ts"
-import type { PropertyType } from "../../core/Property/Property.model.ts"
-import { ArrayType, StructFieldType, StructType } from "../../core/Property/Property.model.ts"
-import { Day } from "../../core/Value/Value.model.ts"
+} from "@beep/table-schema/DataType"
+import { StructFieldApiName } from "@beep/table-schema/Identifier"
+import type { PropertyType } from "@beep/table-schema/Property"
+import { ArrayType, StructFieldType, StructType } from "@beep/table-schema/Property"
+import { TotalValue } from "@beep/table-schema/Totals"
+import { Day } from "@beep/table-schema/Value"
+
 import type { TotalCell, TotalColumn } from "../../table/Calculate.rules.ts"
 import { calculate, coverageOf, likeWithLike } from "../../table/Calculate.rules.ts"
-import { TotalValue } from "../../table/Totals.ts"
 
 const column: {
   (readsUnit: boolean): (type: PropertyType) => TotalColumn

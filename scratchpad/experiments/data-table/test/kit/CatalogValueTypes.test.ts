@@ -14,19 +14,19 @@ import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
 import { readerTags } from "@beep/locale/LocaleTag"
+import * as Filter from "@beep/table-schema/FilterBehavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 
 import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 
-import * as Filter from "../../core/Filter/index.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../../core/Ordering/Ordering.model.ts"
 import { $I } from "../../internal/identity.ts"
 import { catalogDayOf, catalogValueTypes } from "../../kit/CatalogValueTypes.data.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
 import { interpret } from "../../table/Interpret.rules.ts"
 import { Drawn } from "../../table/Kit.ts"
 import { Metadata } from "../../table/Metadata.ts"
-import { TableQuery } from "../../table/TableQuery.ts"
 import { TablePreview } from "../table/TablePreview.fixture.ts"
 
 // A row of the catalog's days under names no catalog field has: the day is found by IsoDate's identity, never by a name.

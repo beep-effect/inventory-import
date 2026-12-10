@@ -9,7 +9,7 @@
 import * as Data from "effect/Data"
 import type * as Effect from "effect/Effect"
 
-import type { CellEdit, EditProblem, RecordKey, Revision } from "./Edit.ts"
+import type { CellEdit, EditProblem, RecordKey, Revision } from "@beep/table-schema/Edit"
 
 /**
  * Why a source did not save an edit. Nothing was written. Made and read only in memory, and generic in the row a
