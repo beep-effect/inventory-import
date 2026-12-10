@@ -14,10 +14,15 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 import type { Internals } from "@alchemy.run/domain/Model"
 import * as ReactDOMServer from "react-dom/server"
 
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { TableKeep } from "@beep/table-schema/TableAddress"
+import { AnnotationProblem, ColumnAnnotation, tableAnnotationFor } from "@beep/table-schema/TableAnnotations"
+import type { TableDefinition } from "@beep/table-schema/TableDefinition"
+import { ColumnOpening, TableOpening } from "@beep/table-schema/TableDefinition"
+
 import { itemsTable } from "../../DataTable.data.tsx"
 import { EveryTypeRow, everyTypeKit, everyTypeMetadata, everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { $I } from "../../internal/identity.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
 import { AnnotatedItemRow } from "../../source/AnnotatedItemRow.data.ts"
@@ -30,15 +35,7 @@ import { Drawn } from "../../table/Kit.ts"
 import { Metadata } from "../../table/Metadata.ts"
 import type { DefinedTable } from "../../table/Table.ts"
 import { Table } from "../../table/Table.ts"
-import { TableKeep } from "../../table/TableAddress.ts"
-import {
-  AnnotationProblem,
-  ColumnAnnotation,
-  definitionFromAnnotations,
-  tableAnnotationFor
-} from "../../table/TableAnnotations.ts"
-import type { TableDefinition } from "../../table/TableDefinition.ts"
-import { ColumnOpening, TableOpening } from "../../table/TableDefinition.ts"
+import { definitionFromAnnotations } from "../../table/TableAnnotations.ts"
 import { layoutOf } from "../../table/TableOpening.rules.ts"
 
 const keep = TableKeep.cases.Local.make({})
@@ -171,7 +168,9 @@ describe("a row's default table annotations", () => {
     const problems = refusal(invalidOpening)
     expect(problems).toHaveLength(1)
     const problem = A.headNonEmpty(problems)
-    expect(AnnotationProblem.guards.DefinitionNotRead(problem) && problem.issue).toContain("does not show")
+    expect(AnnotationProblem.guards.DefinitionNotRead(problem) && problem.issue).toContain(
+      "only columns the definition shows"
+    )
   })
 
   it("keeps field annotations off value nodes and row annotations off keys at compile time", () => {

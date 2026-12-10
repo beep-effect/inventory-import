@@ -70,6 +70,7 @@
     { "path": "./packages/foundation/modeling/sbom/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/rdf/tsconfig.test.json" },
     { "path": "./packages/foundation/modeling/github-reporting/tsconfig.test.json" },
-    { "path": "./packages/foundation/modeling/iri/tsconfig.test.json" }
+    { "path": "./packages/foundation/modeling/iri/tsconfig.test.json" },
+    { "path": "./packages/foundation/modeling/table-schema/tsconfig.test.json" }
   ]
 }

@@ -7,10 +7,11 @@
 
 import * as S from "effect/Schema"
 
-import { ObjectFilter } from "../core/Filter/Filter.model.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
+import { ConditionOperator, Join } from "@beep/table-schema/Condition"
+import { ObjectFilter } from "@beep/table-schema/Filter"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+
 import { $I } from "../internal/identity.ts"
-import { ConditionOperator, Join } from "./Condition.ts"
 
 /**
  * The key one row of the filter menu is told apart by while it is dragged or edited, made as today's `generateId`

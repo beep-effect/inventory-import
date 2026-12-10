@@ -32,6 +32,8 @@ import {
 } from "lucide-react"
 import type * as React from "react"
 
+import type { SortDirection } from "@beep/table-schema/Ordering"
+
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -43,7 +45,6 @@ import {
   DropdownMenuTrigger
 } from "@inventory/ui/components/dropdown-menu"
 
-import type { SortDirection } from "../core/Ordering/Ordering.model.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { returnFocusInPlace } from "./FocusAfterDraw.runtime.ts"
 import { formatWords } from "./FormatWords.data.ts"

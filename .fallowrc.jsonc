@@ -177,6 +177,8 @@
       "packages/foundation/modeling/toml/tsconfig.test.json",
       "packages/foundation/modeling/tsconfig/tsconfig.json",
       "packages/foundation/modeling/tsconfig/tsconfig.test.json",
+      "packages/foundation/modeling/table-schema/tsconfig.json",
+      "packages/foundation/modeling/table-schema/tsconfig.test.json",
       "packages/foundation/modeling/utils/tsconfig.json",
       "packages/foundation/modeling/utils/tsconfig.test.json",
       "packages/foundation/modeling/vocabulary/tsconfig.json",

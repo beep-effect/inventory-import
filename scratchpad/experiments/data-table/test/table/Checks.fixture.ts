@@ -12,8 +12,9 @@ import * as Result from "effect/Result"
 
 import * as ReactDOMServer from "react-dom/server"
 
+import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
+
 import { Drawn } from "../../table/Kit.ts"
-import type { UntypedField } from "../../table/UntypedField.schema.ts"
 
 /**
  * A drawn cell as one line a test compares: the case's name, with what it expected or why it refused, or the markup

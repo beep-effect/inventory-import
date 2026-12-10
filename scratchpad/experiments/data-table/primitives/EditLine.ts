@@ -11,8 +11,9 @@
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import { CellAt } from "@beep/table-schema/Edit"
+
 import { $I } from "../internal/identity.ts"
-import { CellAt } from "../table/Edit.ts"
 
 /**
  * What the line under the toolbar says: its sentence, whether Undo follows it, and the notes after.

@@ -12,14 +12,14 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { readerTags } from "@beep/locale/LocaleTag"
+import type { ConditionOperator } from "@beep/table-schema/Condition"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 
 import { everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import type { ConditionOperator } from "../../table/Condition.ts"
 import { draftOf, rowFrom } from "../../table/FilterMenu.rules.ts"
 import { FilterMenuRow } from "../../table/FilterMenu.ts"
 import { interpret } from "../../table/Interpret.rules.ts"
-import { TableQuery } from "../../table/TableQuery.ts"
 
 const table = Result.getOrThrow(everyTypeTable)
 const rows = Result.getOrThrow(everyTypeRows)

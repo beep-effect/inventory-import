@@ -8,6 +8,9 @@ import * as Str from "effect/String"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+import { GroupedValue } from "@beep/table-schema/Group"
+
 import { Table, TableBody } from "@inventory/ui/components/table"
 import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
@@ -16,8 +19,6 @@ import { DataTableGroupRow, DataTableGroupToggle } from "../../primitives/DataTa
 import { DataTableCards } from "../../primitives/DataTableCards.component.tsx"
 import { DataTableGroupMenu } from "../../primitives/DataTableGroupMenu.component.tsx"
 import { withFormat } from "../../table/FormatChoice.rules.ts"
-import { FormatChoiceId } from "../../table/FormatChoice.ts"
-import { GroupedValue } from "../../table/Group.ts"
 import { drawKey } from "../../table/GroupHeading.rules.ts"
 import { Drawn } from "../../table/Kit.ts"
 

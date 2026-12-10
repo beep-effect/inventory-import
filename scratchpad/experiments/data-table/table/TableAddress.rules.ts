@@ -22,15 +22,7 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
 
-import { getSomesStruct } from "@beep/utils/Option"
-
-import type { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import * as Filter from "../core/Filter/index.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
-import { PropertySelector, PropertyType } from "../core/Property/Property.model.ts"
-import type { ScalarValue } from "../core/Value/Value.model.ts"
-import type { ConditionOperator } from "./Condition.ts"
+import type { ConditionOperator } from "@beep/table-schema/Condition"
 import {
   Condition,
   Join,
@@ -38,19 +30,28 @@ import {
   OneValueOperator,
   SeveralValueOperator,
   TwoValueOperator
-} from "./Condition.ts"
-import type { FormatChoiceId } from "./FormatChoice.ts"
+} from "@beep/table-schema/Condition"
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import * as FilterModel from "@beep/table-schema/Filter"
+import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+import type { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { PropertySelector, PropertyType } from "@beep/table-schema/Property"
+import { RelativeRange, WithinRange } from "@beep/table-schema/RelativeRange"
+import type { AddressEntry } from "@beep/table-schema/TableAddress"
+import { QueryKey, ViewKey } from "@beep/table-schema/TableAddress"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+import { ColumnPin, ColumnView, ColumnWidth, TableView } from "@beep/table-schema/TableView"
+import type { Calculation } from "@beep/table-schema/Totals"
+import type { ScalarValue } from "@beep/table-schema/Value"
+import { getSomesStruct } from "@beep/utils/Option"
+
 import type { PropertyDescription } from "./Metadata.ts"
 import { conditionOfDraft, fromFilter, operandOf, toFilter } from "./QueryEdit.rules.ts"
-import { RelativeRange, WithinRange } from "./RelativeRange.ts"
-import type { AddressEntry } from "./TableAddress.ts"
-import { QueryKey, ViewKey } from "./TableAddress.ts"
-import { TableQuery } from "./TableQuery.ts"
 import { groupByPin } from "./TableView.rules.ts"
-import { ColumnPin, ColumnView, ColumnWidth, TableView } from "./TableView.ts"
-import type { Calculation } from "./Totals.ts"
 
-type ObjectFilter = Filter.ObjectFilter
+type ObjectFilter = FilterModel.ObjectFilter
 
 /**
  * What the query's keys need of a table: its prefix (empty for none) and its columns, by which a key's text is read as
@@ -480,7 +481,7 @@ const conditionOfText: {
 // The tree whole, as base64url JSON
 // -----------------------------------------------------------------------------
 
-const FilterJson = S.fromJsonString(Filter.ObjectFilter)
+const FilterJson = S.fromJsonString(FilterModel.ObjectFilter)
 const encodeFilterJson = S.encodeResult(FilterJson)
 const decodeFilterJson = S.decodeUnknownResult(FilterJson)
 
@@ -585,8 +586,8 @@ const sameOrdering: {
 // The query
 // -----------------------------------------------------------------------------
 
-const isAnd = Filter.ObjectFilter.guards.And
-const isOr = Filter.ObjectFilter.guards.Or
+const isAnd = FilterModel.ObjectFilter.guards.And
+const isOr = FilterModel.ObjectFilter.guards.Or
 
 // The query's keys as compact text, or none when a part of the tree is not a condition of one column.
 const compactWhere: {
@@ -757,7 +758,7 @@ export const readQuery: {
   const whole = O.map(at("where"), (text) =>
     Result.flatMap(filterOfText(text), (tree) =>
       O.match(
-        A.findFirst(Filter.selectorsOf(tree), (selector) =>
+        A.findFirst(FilterBehavior.selectorsOf(tree), (selector) =>
           PropertySelector.matchOrElse(
             selector,
             {
@@ -790,7 +791,7 @@ export const readQuery: {
     onNone: () =>
       A.isReadonlyArrayEmpty(read)
         ? O.none()
-        : O.some(O.contains(joined, Join.Enum.Or) ? Filter.some(read) : Filter.every(read))
+        : O.some(O.contains(joined, Join.Enum.Or) ? FilterBehavior.some(read) : FilterBehavior.every(read))
   })
   // The whole tree and a column's key both said: the tree is read, each column key refused by name.
   const besideWhole = O.isSome(fromWhole)

@@ -13,10 +13,12 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { ObjectFilter } from "../core/Filter/Filter.model.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import type { ConditionKind, ConditionOperator, Join } from "./Condition.ts"
-import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "./Condition.ts"
+import type { ConditionKind, ConditionOperator, Join } from "@beep/table-schema/Condition"
+import { NoValueOperator, SeveralValueOperator, TwoValueOperator, valuesOf } from "@beep/table-schema/Condition"
+import type { ObjectFilter } from "@beep/table-schema/Filter"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { TableQuery } from "@beep/table-schema/TableQuery"
+
 import { daysOfInstantFilter, holdsInstants, instantFilterOfDays } from "./DayOnInstant.rules.ts"
 import type { RowDraft, RowKey } from "./FilterMenu.ts"
 import { FilterMenuRow } from "./FilterMenu.ts"
@@ -32,7 +34,6 @@ import {
   withConditions
 } from "./QueryEdit.rules.ts"
 import type { ResolvedColumn } from "./Resolve.ts"
-import type { TableQuery } from "./TableQuery.ts"
 
 const isNoValue = S.is(NoValueOperator)
 const isSeveral = S.is(SeveralValueOperator)

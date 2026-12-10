@@ -11,11 +11,12 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import { EditValue } from "@beep/table-schema/Edit"
+
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 
 import { formatWhole } from "../primitives/CellFormat.rules.ts"
 import { noticeWords } from "../primitives/EditWords.data.ts"
-import { EditValue } from "../table/Edit.ts"
 import type { ItemRow } from "./ItemsSource.service.ts"
 
 /**

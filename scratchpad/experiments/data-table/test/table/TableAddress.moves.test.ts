@@ -6,11 +6,13 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { QueryKey, ViewKey } from "@beep/table-schema/TableAddress"
+import { ColumnView, TableView } from "@beep/table-schema/TableView"
+
 import { itemsLayout, itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeAround, everyTypeLayout, everyTypeTable } from "../../EveryType.data.tsx"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { readQuery, readView, writeView } from "../../table/TableAddress.rules.ts"
-import { QueryKey, ViewKey } from "../../table/TableAddress.ts"
 import {
   initialView,
   moveColumn,
@@ -19,7 +21,6 @@ import {
   resizeColumn,
   unpinColumn
 } from "../../table/TableView.rules.ts"
-import { ColumnView, TableView } from "../../table/TableView.ts"
 
 const name = PropertyApiName.make
 const base = itemsLayout.pipe(Result.getOrThrow, initialView(1440 - 255, 74))

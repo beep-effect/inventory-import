@@ -7,9 +7,14 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { itemsTable } from "../../DataTable.data.tsx"
-import { everyTypeTable } from "../../EveryType.data.tsx"
-import type { PropertyTypeKind } from "../../core/DataType/index.ts"
+import type { ConditionOperator } from "@beep/table-schema/Condition"
+import {
+  Condition,
+  NoValueOperator,
+  OneValueOperator,
+  SeveralValueOperator,
+  TwoValueOperator
+} from "@beep/table-schema/Condition"
 import {
   BooleanType,
   ByteType,
@@ -22,21 +27,19 @@ import {
   ShortType,
   StringType,
   TimestampType
-} from "../../core/DataType/index.ts"
-import * as Filter from "../../core/Filter/index.ts"
-import { PropertyApiName, StructFieldApiName } from "../../core/Identifier/Identifier.model.ts"
-import { orderable } from "../../core/Ordering/Ordering.policy.ts"
-import type { PropertyType } from "../../core/Property/Property.model.ts"
-import { ArrayType, PropertyDefinition, StructFieldType, StructType } from "../../core/Property/Property.model.ts"
+} from "@beep/table-schema/DataType"
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import * as FilterModel from "@beep/table-schema/Filter"
+import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+import * as FilterPolicy from "@beep/table-schema/FilterPolicy"
+import { PropertyApiName, StructFieldApiName } from "@beep/table-schema/Identifier"
+import { orderable } from "@beep/table-schema/OrderingPolicy"
+import type { PropertyType } from "@beep/table-schema/Property"
+import { ArrayType, PropertyDefinition, StructFieldType, StructType } from "@beep/table-schema/Property"
+
+import { itemsTable } from "../../DataTable.data.tsx"
+import { everyTypeTable } from "../../EveryType.data.tsx"
 import { floorKit } from "../../kit/ExperimentKit.data.ts"
-import type { ConditionOperator } from "../../table/Condition.ts"
-import {
-  Condition,
-  NoValueOperator,
-  OneValueOperator,
-  SeveralValueOperator,
-  TwoValueOperator
-} from "../../table/Condition.ts"
 import { operatorsFor, toFilter } from "../../table/QueryEdit.rules.ts"
 
 const property = PropertyApiName.make("field")
@@ -54,8 +57,8 @@ const conditionOf = (operator: ConditionOperator): O.Option<Condition> =>
           : O.none()
 
 // The port's leaves a filter holds, under its `and`, `or` and `not`.
-const leavesOf = (filter: Filter.ObjectFilter): ReadonlyArray<string> =>
-  Filter.foldFilter<ReadonlyArray<string>>(filter, {
+const leavesOf = (filter: FilterModel.ObjectFilter): ReadonlyArray<string> =>
+  FilterBehavior.foldFilter<ReadonlyArray<string>>(filter, {
     property: (leaf) => A.of(leaf.type),
     and: A.flatten,
     or: A.flatten,
@@ -175,7 +178,7 @@ const columnOf = (dataType: PropertyType) => ({
 
 describe("the filter menu's comparisons against the port's policy, one row a data type", () => {
   it("covers all thirteen data types once", () => {
-    expect(A.map(matrix, (row) => row.type)).toEqual(R.keys(Filter.allowedOperators))
+    expect(A.map(matrix, (row) => row.type)).toEqual(R.keys(FilterPolicy.allowedOperators))
   })
 
   describe.each(matrix)("$type", (row) => {
@@ -189,7 +192,7 @@ describe("the filter menu's comparisons against the port's policy, one row a dat
         })
       )
     )
-    const allowed: ReadonlyArray<string> = Filter.allowedOperators[row.type]
+    const allowed: ReadonlyArray<string> = FilterPolicy.allowedOperators[row.type]
 
     it("offers today's comparisons for its kind, the additions after them", () => {
       expect(offered).toEqual(row.offered)

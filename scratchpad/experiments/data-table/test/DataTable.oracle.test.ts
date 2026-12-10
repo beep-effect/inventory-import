@@ -20,16 +20,17 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 import type { Internals } from "@alchemy.run/domain/Model"
 
 import { readerTags } from "@beep/locale/LocaleTag"
+import * as FilterModel from "@beep/table-schema/Filter"
+import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import { TableQuery } from "@beep/table-schema/TableQuery"
 
 import { itemsMetadata, itemsSearch, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
-import * as Filter from "../core/Filter/index.ts"
-import { PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../core/Ordering/Ordering.model.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
 import { interpret } from "../table/Interpret.rules.ts"
-import { TableQuery } from "../table/TableQuery.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 
@@ -44,7 +45,7 @@ const key: {
   PropertyOrdering.make({ property: PropertyApiName.make(property), direction: O.some(direction) })
 )
 
-const where = (filter: Filter.ObjectFilter) => TableQuery.make({ where: O.some(filter) })
+const where = (filter: FilterModel.ObjectFilter) => TableQuery.make({ where: O.some(filter) })
 
 interface Expected {
   readonly count: number
@@ -77,8 +78,8 @@ const blanks = [
   "CVZ-8180"
 ]
 
-const supplies = Filter.eq("category", "Supplies")
-const underFiveHundred = Filter.lt("quantityOnHand", 500)
+const supplies = FilterBehavior.eq("category", "Supplies")
+const underFiveHundred = FilterBehavior.lt("quantityOnHand", 500)
 
 const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
   [
@@ -108,29 +109,33 @@ const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
   ],
   [
     "Q5b names starting with steel, sorted",
-    TableQuery.make(Struct.assign(where(Filter.startsWith("name", "steel")), { orderBy: [key("name", "Asc")] })),
+    TableQuery.make(
+      Struct.assign(where(FilterBehavior.startsWith("name", "steel")), { orderBy: [key("name", "Asc")] })
+    ),
     { count: 11, first: ["MAS-4587", "NNW-7155", "CHM-1251"], last: "GCV-0767" }
   ],
   [
     "Q6 category is any of Supplies",
-    where(Filter.oneOf("category", ["Supplies"])),
+    where(FilterBehavior.oneOf("category", ["Supplies"])),
     { count: 37, first: ["RTN-7687", "YTY-5462", "ZWF-1191"], last: "HUC-4272" }
   ],
   [
     "Q7 Supplies and under 500",
-    where(Filter.every([supplies, underFiveHundred])),
+    where(FilterBehavior.every([supplies, underFiveHundred])),
     { count: 13, first: ["RTN-7687", "YTY-5462", "KVV-6957"], last: "TZX-2522" }
   ],
   [
     "Q7s Supplies and under 500, by quantity",
     TableQuery.make(
-      Struct.assign(where(Filter.every([supplies, underFiveHundred])), { orderBy: [key("quantityOnHand", "Asc")] })
+      Struct.assign(where(FilterBehavior.every([supplies, underFiveHundred])), {
+        orderBy: [key("quantityOnHand", "Asc")]
+      })
     ),
     { count: 13, first: ["RTN-7687", "KVV-6957", "APR-9544"], last: "TFT-7337" }
   ],
   [
     "Q8 Supplies or under 500",
-    where(Filter.some([supplies, underFiveHundred])),
+    where(FilterBehavior.some([supplies, underFiveHundred])),
     { count: 66, first: ["RTN-7687", "YTY-5462", "YYE-9806"], last: "HUC-4272" }
   ],
   [
@@ -145,38 +150,38 @@ const oracle: ReadonlyArray<readonly [string, TableQuery, Expected]> = [
   ],
   [
     "Q10 name contains TAPE",
-    where(Filter.containsText("name", "TAPE")),
+    where(FilterBehavior.containsText("name", "TAPE")),
     { count: 4, first: ["YTY-5462", "APR-9544", "SKK-1976"], last: "EZN-7803" }
   ],
-  ["Q10c name ends with GRÖSSE", where(Filter.endsWith("name", "GRÖSSE")), { count: 0, first: [], last: "" }],
+  ["Q10c name ends with GRÖSSE", where(FilterBehavior.endsWith("name", "GRÖSSE")), { count: 0, first: [], last: "" }],
   [
     "Q10d name ends with größe",
-    where(Filter.endsWith("name", "größe")),
+    where(FilterBehavior.endsWith("name", "größe")),
     { count: 1, first: ["VBM-0657"], last: "VBM-0657" }
   ],
   [
     "Q11 unit cost from 100 to 200",
-    where(Filter.every([Filter.gte("unitCost", "100"), Filter.lte("unitCost", "200")])),
+    where(FilterBehavior.every([FilterBehavior.gte("unitCost", "100"), FilterBehavior.lte("unitCost", "200")])),
     { count: 8, first: ["TJF-4602", "BLM-7910", "BGK-0668"], last: "DZG-9684" }
   ],
   [
     "Q12 first received is not set",
-    where(Filter.isNull("firstReceivedOn")),
+    where(FilterBehavior.isNull("firstReceivedOn")),
     { count: 22, first: ["AME-7813", "ZWF-1191", "AAT-7076"], last: "CVZ-8180" }
   ],
   [
     "Q13 category is not Supplies",
-    where(Filter.ne("category", "Supplies")),
+    where(FilterBehavior.ne("category", "Supplies")),
     { count: 118, first: ["XRR-0266", "TJF-4602", "YYE-9806"], last: "PHG-5450" }
   ],
   [
     "Q14 tags has hazmat",
-    where(Filter.contains("tags", "hazmat")),
+    where(FilterBehavior.contains("tags", "hazmat")),
     { count: 13, first: ["APR-9544", "SKK-1976", "DUY-5037"], last: "DZG-9684" }
   ],
   [
     "Q15 lot tracked",
-    where(Filter.eq("lotTracked", true)),
+    where(FilterBehavior.eq("lotTracked", true)),
     { count: 34, first: ["AME-7813", "PVU-3982", "AMU-5143"], last: "EZE-6734" }
   ],
   [
@@ -243,8 +248,8 @@ layer(scratchItemsLayer)("the interpreter against the messy sample's oracle", (i
       const rows = yield* messyRows
       const skusOf = (query: TableQuery) =>
         A.map(Result.getOrThrow(interpret(query, rows, metadata, options)).rows, (row) => row.sku)
-      const atMost = skusOf(where(Filter.every([supplies, Filter.lte("quantityOnHand", 499)])))
-      expect(atMost).toEqual(skusOf(where(Filter.every([supplies, underFiveHundred]))))
+      const atMost = skusOf(where(FilterBehavior.every([supplies, FilterBehavior.lte("quantityOnHand", 499)])))
+      expect(atMost).toEqual(skusOf(where(FilterBehavior.every([supplies, underFiveHundred]))))
       const zeros = A.filter(rows, (row) => row.quantityOnHand === 0)
       const descending = skusOf(TableQuery.make({ orderBy: [key("quantityOnHand", "Desc")] }))
       expect(A.takeRight(descending, zeros.length)).toEqual(A.map(zeros, (row) => row.sku))
@@ -255,7 +260,7 @@ layer(scratchItemsLayer)("the interpreter against the messy sample's oracle", (i
     "refuses a quantity of 21.5, which is a number and still not a whole one",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RpcClientError.RpcClientError, Internals | Scope.Scope> {
       const rows = yield* messyRows
-      const result = interpret(where(Filter.eq("quantityOnHand", 21.5)), rows, metadata, options)
+      const result = interpret(where(FilterBehavior.eq("quantityOnHand", 21.5)), rows, metadata, options)
       expect(A.map(result.pipe(Result.flip, Result.getOrThrow).reasons, (reason) => reason.type)).toEqual([
         "OperandUnreadable"
       ])
