@@ -151,11 +151,10 @@ A decision reaching outside its own packet may name a goal, a numbered step or a
   nightly full run backs every skip, the laws run before the heavy jobs start, and a law runs when the change
   touches what it reads. Graduated to the goal `check-selection` (2026-12-05), not yet begun.
 
-- [verification-ladder](verification-ladder/README.md): which of the techniques that turn agent judgment into
-  deterministic checks this repository holds and which it lacks, rung by rung (shape, static analysis, tests,
-  formal methods, runtime, the feedback loop, agent judgment). Opened on 2026-12-08. One report, checked by
-  sceptics, and ten decisions; three trials named: a Quint model of what Verify leaves out, Bombadil on the
-  import's screens, and a generated verify skill.
+- [verification-ladder](verification-ladder/README.md) (graduated): which of the techniques that turn agent
+  judgment into deterministic checks this repository holds and which it lacks, rung by rung (shape, static
+  analysis, tests, formal methods, runtime, the feedback loop, agent judgment). Five reports, four trials and a
+  brief. Graduated to the goal `take-back-agreement` (2026-12-10), not yet begun.
 
 - [builder-runtime](builder-runtime/README.md) (graduated): what an app builder runs on (actors on `effect/cluster`
   or Durable Objects, durable workflows, sandboxes, git, state machines, one screen kit drawn by two renderers),

@@ -1,10 +1,10 @@
 ---
 type: Exploration
 title: Verification ladder
-description: Which of the techniques that turn agent judgment into deterministic checks this repository holds, which it lacks, and which gap is worth a goal, from a census of seven rungs and three scratch trials.
-status: active
-stage: research
-next: Trial 4, a take-back stopped midway. The three trials are run and their round is decided; no goal is seeded until trial 4 reports.
+description: Which of the techniques that turn agent judgment into deterministic checks this repository holds, which it lacks, and which gap is worth a goal, from a census of seven rungs and four scratch trials.
+status: graduated
+stage: graduated
+next: "the goal take-back-agreement is seeded, not yet started; it starts when an active goal has closed."
 ---
 
 # Verification ladder
@@ -90,6 +90,9 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 - [Agents reach the verify skill by its description and by "Look at it"](decisions/2026-12-10-agents-reach-the-verify-skill-by-description-and-look-at-it.md)
 - [Trial 1's replay ends; the Bombadil spec stays, run on demand](decisions/2026-12-10-the-replay-ends-and-bombadil-stays-on-demand.md)
 - [The take-back journey is written in the fourth trial](decisions/2026-12-10-the-take-back-journey-is-written-in-the-fourth-trial.md)
+- [A take-back cut off between its two writes gets a goal](decisions/2026-12-10-a-hung-up-take-back-gets-a-goal.md)
+- [The take-back's D1 batch gets a slow test now](decisions/2026-12-10-the-take-backs-batch-gets-a-slow-test-now.md)
+- [The brief matches, and the goal take-back-agreement is seeded](decisions/2026-12-10-the-brief-matches-and-the-goal-take-back-agreement-is-seeded.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -122,3 +125,6 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
   finished it; a planted split of that batch was caught leaving half, and the code as it is passed. A request hung up
   mid-walk leaves the model taken back and D1 imported with nothing said
   ([report 05](research/05-trial-4-a-take-back-stopped-midway.md)). The `take-back` journey was added.
+- 2026-12-10 — Benjamin chose a goal for the hang-up and a slow test of D1's batch now (two decisions). The
+  [brief](BRIEF.md) written, and confirmed by Benjamin to match: the packet graduates to the goal
+  [take-back-agreement](../../goals/take-back-agreement/SPEC.md), seeded, not begun.
