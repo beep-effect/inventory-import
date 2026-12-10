@@ -1,7 +1,7 @@
+import { Button as ButtonPart } from "@ui-sdk/react/button"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { Slot } from "radix-ui"
 
 // Local change: `aria-disabled` looks like `disabled` but keeps the button in the tab order and under the pointer, so
 // a toolbar's Undo with nothing to undo can still say so in its tooltip.
@@ -62,22 +62,32 @@ const buttonVariants = cva(
   }
 )
 
+// `type` and `disabled` take an explicit `undefined` (callers forward optional props under
+// `exactOptionalPropertyTypes`), and `onClick` takes the event alone, so a wrapper may call it with the event it was
+// given. The event's element is `HTMLElement`, since `render` may make the button a link.
+type ButtonProps = Omit<React.ComponentProps<typeof ButtonPart>, "className" | "disabled" | "type" | "onClick"> &
+  VariantProps<typeof buttonVariants> & {
+    readonly className?: string
+    readonly disabled?: boolean | undefined
+    readonly type?: "button" | "reset" | "submit" | undefined
+    readonly onClick?: (event: React.MouseEvent<HTMLElement>) => unknown
+  }
+
+// ui-sdk's Button: a native `button`, or the element `render` gives (a link), that stays pending while a returned
+// Promise runs. `data-slot="button"` is the part's own; `data-variant` and `data-size` are ours.
 function Button({
   className,
   variant = "default",
   size = "default",
   look = "default",
-  asChild = false,
+  disabled = false,
+  type,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
-  }) {
-  const Comp = asChild ? Slot.Root : "button"
-
+}: ButtonProps) {
   return (
-    <Comp
-      data-slot="button"
+    <ButtonPart
+      disabled={disabled}
+      type={type ?? "button"}
       data-variant={variant}
       data-size={size}
       className={cn(buttonVariants({ variant, size, look, className }))}
@@ -88,7 +98,7 @@ function Button({
 
 export {
   /**
-   * Invoke an action with a styled button or apply its appearance to a child control.
+   * Invoke an action with a styled button, or give a link or another element its look and behaviour through `render`.
    *
    * @category constructors
    */

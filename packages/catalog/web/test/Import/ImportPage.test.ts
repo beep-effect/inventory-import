@@ -58,9 +58,13 @@ vi.hoisted(() => {
 })
 vi.mock("@effect/atom-react", { spy: true })
 const mounted = vi.mocked(useAtomMount)
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => 0, { dismiss: () => undefined, success: () => 0, error: () => 0 })
+const toastModule = vi.hoisted(() => ({
+  toast: Object.assign(() => "1", { dismiss: () => undefined, success: () => "1", error: () => "1" }),
+  Toaster: () => null
 }))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 vi.mock("../../src/Review/ReviewStep.screen.tsx", () => ({ ReviewStep: () => "THE REVIEW" }))
 vi.mock("../../src/Result/ResultStep.screen.tsx", () => ({ ResultStep: () => "THE RESULT" }))
 vi.mock("../../src/Upload/UploadStep.screen.tsx", () => ({ UploadStep: () => "THE UPLOAD" }))

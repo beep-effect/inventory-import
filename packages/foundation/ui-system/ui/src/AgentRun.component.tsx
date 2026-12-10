@@ -12,7 +12,7 @@ import { CheckIcon, ChevronRightIcon, CircleAlertIcon, LoaderIcon } from "lucide
 import type * as React from "react"
 
 import { statusWords } from "./AgentRun.data.ts"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./components/collapsible.tsx"
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "./components/collapsible.tsx"
 import { RunStatus } from "./values/RunStatus.value.ts"
 
 /**
@@ -101,11 +101,11 @@ export function AgentRun(props: AgentRunProps) {
                       {line}
                       <ChevronRightIcon
                         aria-hidden
-                        className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+                        className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-open:rotate-90"
                       />
                     </span>
                   </CollapsibleTrigger>
-                  <CollapsibleContent>
+                  <CollapsiblePanel>
                     <dl className="mt-1.5 grid grid-cols-label-value gap-x-3 gap-y-1 pl-5.5 text-xs">
                       {O.match(step.input, {
                         onNone: () => null,
@@ -126,7 +126,7 @@ export function AgentRun(props: AgentRunProps) {
                         )
                       })}
                     </dl>
-                  </CollapsibleContent>
+                  </CollapsiblePanel>
                 </Collapsible>
               ) : (
                 line

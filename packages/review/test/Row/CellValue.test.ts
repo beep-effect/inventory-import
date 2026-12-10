@@ -26,7 +26,6 @@ import { ReaderScope } from "@inventory/review/Region/RegionReader.atoms"
 import { Fix } from "@inventory/review/Region/values/Fix.value"
 import { Why } from "@inventory/review/Region/values/Why.value"
 import { CellValue } from "@inventory/review/Row/CellValue.component"
-import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 import { RegionControl, regionControls } from "../../src/Region/RegionControls.catalog.ts"
 
@@ -55,9 +54,7 @@ const draw =
   (children: React.ReactNode): string => {
     const registry = AtomRegistry.make()
     const body = h(ReaderScope.Context.Provider, { value: Atom.make(given) }, children)
-    const markup = ReactDOMServer.renderToStaticMarkup(
-      h(RegistryContext.Provider, { value: registry }, h(TooltipProvider, null, body))
-    )
+    const markup = ReactDOMServer.renderToStaticMarkup(h(RegistryContext.Provider, { value: registry }, body))
     registry.dispose()
     return markup
   }

@@ -37,7 +37,6 @@ import type {
 import { functionalUpdate, makeStateUpdater, useTable } from "@tanstack/react-table"
 import type { Virtualizer, VirtualizerOptions } from "@tanstack/react-virtual"
 import * as React from "react"
-import { toast } from "sonner"
 
 // Local change: grid commands compose as Effects and run at the keyboard and pointer boundaries.
 import { pageRuntime } from "@beep/browser/PageRuntime"
@@ -77,7 +76,9 @@ import {
   // Local change: adapt the row callback to an Effect.
   settle
 } from "@inventory/ui/components/data-grid/data-grid-utils"
+import type { Direction } from "@inventory/ui/components/direction"
 import { useDirection } from "@inventory/ui/components/direction"
+import { toast } from "@inventory/ui/components/toast"
 
 const OVERSCAN = 6
 const VIEWPORT_OFFSET = 1
@@ -97,8 +98,6 @@ interface UseDataGridProps<TData extends RowData> extends Omit<TableOptions<Data
   autoFocus?: boolean | Partial<CellPosition>
   onEscapeKeyDown?: (event: KeyboardEvent) => void
 }
-
-type Direction = ReturnType<typeof useDirection>
 
 /** The props the hook hands on to the table as they are (everything but what it reads itself). */
 type GridRestProps<TData extends RowData> = Omit<
@@ -632,7 +631,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const container = dataGridRef.current
     const target = event.target
     if (container == null || !(target instanceof Element)) return null
-    if (!container.contains(target)) return null
+    if (!getIsInGrid({ grid: container, target })) return null
 
     // Utility cells manage their own pointer and focus events.
     const cellElement = target.closest<HTMLElement>('[data-slot="data-grid-cell"]:not([data-utility])')
@@ -840,6 +839,8 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
   function onDataGridKeyDown(event: KeyboardEvent) {
     const currentTable = tableRef.current
     if (currentTable == null) return
+    // Menus, editors and dialogs render inside the grid now; their keys are theirs.
+    if (getIsInPopover(event.target)) return
     const gridProps = props()
 
     const cellSelection = currentTable.atoms.cellSelection.get()
@@ -1093,7 +1094,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
     const currentTable = tableRef.current
     if (currentTable?.options.enableSearch === true && isCommandPressed && !shiftKey && key === SEARCH_SHORTCUT_KEY) {
       const isInInput = target.tagName === "INPUT" || target.tagName === "TEXTAREA"
-      const isInDataGrid = dataGridElement.contains(target)
+      const isInDataGrid = getIsInGrid({ grid: dataGridElement, target })
       const isInSearchInput = target.closest('[role="search"]') !== null
 
       if (isInDataGrid || isInSearchInput || !isInInput) {
@@ -1113,7 +1114,7 @@ function gridHandlers<TData extends RowData>(grid: Omit<Grid<TData>, "handlers" 
       }
     }
 
-    const isInDataGrid = dataGridElement.contains(target)
+    const isInDataGrid = getIsInGrid({ grid: dataGridElement, target })
 
     // Works from anywhere except text fields, editors, other grids, and areas of popovers outside toolbars, like an app's undo.
     const undoRedoKey = Str.toLowerCase(key)
@@ -1334,7 +1335,7 @@ const listenOnScreen: {
     function onFocusIn(event: FocusEvent) {
       const target = event.target
       if (!(target instanceof Element)) return
-      if (dataGridRef.current?.contains(target) !== true) return
+      if (!getIsInGrid({ grid: dataGridRef.current, target })) return
 
       const columnId = target.closest<HTMLElement>('[data-slot="data-grid-header-cell"]')?.dataset.columnId ?? null
       if (tableRef.current?.getFocusedHeaderColumnId() === columnId) return
@@ -1387,7 +1388,7 @@ const listenOnScreen: {
             revealCell(focusedCell, { shouldFocus: false, shouldScroll: true })
           } else if (
             table.getFocusedHeaderColumnId() === null &&
-            dataGridRef.current?.contains(document.activeElement) === true
+            getIsInGrid({ grid: dataGridRef.current, target: document.activeElement })
           ) {
             focusCellElement(focusedCell, true)
           }
@@ -1470,7 +1471,7 @@ const listenOnScreen: {
           focusedCell.rowId !== pending.cell.rowId ||
           focusedCell.columnId !== pending.cell.columnId ||
           tableRef.current?.getEditingCell() != null ||
-          dataGridRef.current?.contains(document.activeElement) !== true
+          !getIsInGrid({ grid: dataGridRef.current, target: document.activeElement })
 
         if (
           isStale ||
@@ -1980,6 +1981,14 @@ function selectTableState(state: TableState<DataGridFeatures>) {
     columnResizing: state.columnResizing,
     undoRedo: state.undoRedo
   }
+}
+
+/**
+ * Whether a target is the grid's own: inside its element and not in a menu, editor or dialog, which render in place
+ * inside the grid since popups stopped using portals.
+ */
+function getIsInGrid({ grid, target }: { readonly grid: HTMLElement | null; readonly target: unknown }): boolean {
+  return grid !== null && target instanceof Node && grid.contains(target) && !getIsInPopover(target)
 }
 
 function toastClipboardNotice({ variant, message }: ClipboardNotice) {

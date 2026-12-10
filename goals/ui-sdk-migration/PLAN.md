@@ -15,25 +15,25 @@ integration branch after step 2, follows [LANE.md](LANE.md), commits and hands b
 
 | # | Step | Proof | Waits on | Status |
 | --- | --- | --- | --- | --- |
-| 0 | Spike on the integration branch: `@ui-sdk/react` and `@ui-sdk/core` installed at one exact version; `button`, `dialog` and a toast rewritten and used on one consumer screen. Writes down, in a history file: whether a wrapper's `data-slot` survives the part's; `layer.css` above Tailwind 4 in `theme.css`; `className` as a function; an open dialog against our `createPortal` pieces (tour, action bar, drag overlay); the jsdom stubs ui-sdk's testing page lists; where `goals/data-table` stands | the history file answers all six; the screen seen at 1440 by 900 with the dialog open, Escape pressed, focus back on its trigger | — | todo |
-| 1 | `CONTRACT.md` (type Reference): one row per kit file (67 components, `data-table/`, `data-grid/`, `src/hooks/`, the toast helper), each with its new file name, its ui-sdk entry or "plain markup", its exported parts, its props (ui-sdk's, plus our variants), its `data-slot` values; the selector map from report 02, 1.3; the consumer rewrite table (`asChild` to `render`, `onOpenChange(open)` to `onOpenChange(open, details)`, `DropdownMenu*` to `Menu*`, `toast()` to the helper); the QA gates' new selectors. File names follow ui-sdk's (`dropdown-menu` to `menu`, `context-menu` into `menu`, `sheet` and `drawer` to `drawer`, `sonner` to `toast`, `radio-group` to `radio`, `input-otp` to `otp-input`; [decision](../../explorations/ui-sdk-migration/decisions/2026-12-09-kit-file-names-follow-ui-sdk.md)) | `bun run beep docs check` passes; every file in `ui/src/components/` has a row (`ls` against the table) | 0 | todo |
-| 2 | L0 foundation on the integration branch: the pinned packages in the root catalog and `ui/package.json`, `bun.lock`; `@import "@ui-sdk/core/layer.css"` above Tailwind in `theme.css`; `tw-animate-css` kept until LZ; the test setup file with ui-sdk's jsdom stubs in `ui/vitest.config.ts`; `AGENTS.md` lines pointing lanes at `node_modules/@ui-sdk/react/docs/llms.txt` and `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` | `bun install --frozen-lockfile` and the kit's type-check pass on a worker or CI | 1 | todo |
-| 3 | L1 overlays | as [LANE.md](LANE.md), "Done" | 2 | todo |
-| 4 | L2 menus and pickers | as LANE.md | 2 | todo |
-| 5 | L3 choice controls | as LANE.md | 2 | todo |
-| 6 | L4 leaves and display | as LANE.md | 2 | todo |
-| 7 | L5a Dice UI compounds | as LANE.md | 2 | todo |
-| 8 | L5b frame and third-party | as LANE.md | 2 | todo |
-| 9 | L6 plain files and tablecn | as LANE.md | 2 | todo |
-| 10 | C1 consumers: `packages/catalog/web` | as LANE.md | 2 | todo |
-| 11 | C2 consumers: `packages/access/web` | as LANE.md | 2 | todo |
-| 12 | C3 consumers: `packages/review` | as LANE.md | 2 | todo |
-| 13 | C4 consumers: `apps/inventory`, `packages/client`, `packages/foundation/ui-system/form`, `packages/tooling` | as LANE.md | 2 | todo |
-| 14 | C5 the kit's own pieces outside `components/` (`ui/src/*.component.tsx` and the rest that import a component) | as LANE.md | 2 | todo |
-| 15 | L8 laws, tooling and config | as LANE.md | 2 | todo |
-| 16 | L9 docs and agent kit | as LANE.md | 2 | todo |
-| 17 | Integrate: merge steps 3 to 16 into the integration branch in table order with `git merge --no-ff`; a merge that leaves the check red says so in its message; fix to green in commits of the orchestrator's own | `bun run check` passes on a worker; the lane branches' heads named in a history file | 3–16 | todo |
-| 18 | LZ close: the libraries of SPEC objective 4 out of the catalog, the six `package.json` and `bun.lock`; the exports map's keys renamed and removed as the contract says; the kit's ledgers lowered; `docs/commands.md` regenerated with `bun run beep docs commands --write` | the two `rg` lines of the acceptance print nothing; `bun install --frozen-lockfile` passes | 17 | todo |
+| 0 | Spike on the integration branch: `@ui-sdk/react` and `@ui-sdk/core` installed at one exact version; `button`, `dialog` and a toast rewritten and used on one consumer screen. Writes down, in a history file: whether a wrapper's `data-slot` survives the part's; `layer.css` above Tailwind 4 in `theme.css`; `className` as a function; an open dialog against our `createPortal` pieces (tour, action bar, drag overlay); the jsdom stubs ui-sdk's testing page lists; where `goals/data-table` stands | the history file answers all six; the screen seen at 1440 by 900 with the dialog open, Escape pressed, focus back on its trigger | — | done |
+| 1 | `CONTRACT.md` (type Reference): one row per kit file (67 components, `data-table/`, `data-grid/`, `src/hooks/`, the toast helper), each with its new file name, its ui-sdk entry or "plain markup", its exported parts, its props (ui-sdk's, plus our variants), its `data-slot` values; the selector map from report 02, 1.3; the consumer rewrite table (`asChild` to `render`, `onOpenChange(open)` to `onOpenChange(open, details)`, `DropdownMenu*` to `Menu*`, `toast()` to the helper); the QA gates' new selectors. File names follow ui-sdk's (`dropdown-menu` to `menu`, `context-menu` into `menu`, `sheet` and `drawer` to `drawer`, `sonner` to `toast`, `radio-group` to `radio`, `input-otp` to `otp-input`; [decision](../../explorations/ui-sdk-migration/decisions/2026-12-09-kit-file-names-follow-ui-sdk.md)) | `bun run beep docs check` passes; every file in `ui/src/components/` has a row (`ls` against the table) | 0 | done |
+| 2 | L0 foundation on the integration branch: the pinned packages in the root catalog and `ui/package.json`, `bun.lock`; `@import "@ui-sdk/core/layer.css"` above Tailwind in `theme.css`; `tw-animate-css` kept until LZ; the test setup file with ui-sdk's jsdom stubs in `ui/vitest.config.ts`; `AGENTS.md` lines pointing lanes at `node_modules/@ui-sdk/react/docs/llms.txt` and `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` | `bun install --frozen-lockfile` and the kit's type-check pass on a worker or CI | 1 | done |
+| 3 | L1 overlays | as [LANE.md](LANE.md), "Done" | 2 | done |
+| 4 | L2 menus and pickers | as LANE.md | 2 | done |
+| 5 | L3 choice controls | as LANE.md | 2 | done |
+| 6 | L4 leaves and display | as LANE.md | 2 | done |
+| 7 | L5a Dice UI compounds | as LANE.md | 2 | done |
+| 8 | L5b frame and third-party | as LANE.md | 2 | done |
+| 9 | L6 plain files and tablecn | as LANE.md | 2 | done |
+| 10 | C1 consumers: `packages/catalog/web` | as LANE.md | 2 | done |
+| 11 | C2 consumers: `packages/access/web` | as LANE.md | 2 | done |
+| 12 | C3 consumers: `packages/review` | as LANE.md | 2 | done |
+| 13 | C4 consumers: `apps/inventory`, `packages/client`, `packages/foundation/ui-system/form`, `packages/tooling` | as LANE.md | 2 | doing |
+| 14 | C5 the kit's own pieces outside `components/` (`ui/src/*.component.tsx` and the rest that import a component) | as LANE.md | 2 | done |
+| 15 | L8 laws, tooling and config | as LANE.md | 2 | done |
+| 16 | L9 docs and agent kit | as LANE.md | 2 | done |
+| 17 | Integrate: merge steps 3 to 16 into the integration branch in table order with `git merge --no-ff`; a merge that leaves the check red says so in its message; fix to green in commits of the orchestrator's own | `bun run check` passes on a worker; the lane branches' heads named in a history file | 3–16 | doing |
+| 18 | LZ close: the libraries of SPEC objective 4 out of the catalog, the six `package.json` and `bun.lock`; the exports map's keys renamed and removed as the contract says; the kit's ledgers lowered; `docs/commands.md` regenerated with `bun run beep docs commands --write` | the two `rg` lines of the acceptance print nothing; `bun install --frozen-lockfile` passes | 17 | doing |
 | 19 | Prove: push the integration branch with `bun run beep push`, open the pull request with `bun run beep pr open`; CI green; ui-sdk's agent test on each screen; the QA pass by the `qa` agent on the preview into `docs/qa/QA.md`; the messy sample's five outcomes against `main`; ui-sdk's open issues re-read against the contract, each that touches us named in the body | every Acceptance box but the last two checked | 18 | todo |
 | 20 | Review and merge: review comments answered or fixed until none is unresolved; merged through `bun run beep pr merge <n> --wait --head <sha>` | the merge commit on `main` | 19 | todo |
 | 21 | Close: SPEC `status: done`, Acceptance checked, the closing note below, in a Markdown-only pull request; worktrees removed | `bun run beep goals done ui-sdk-migration` prints complete | 20 | todo |

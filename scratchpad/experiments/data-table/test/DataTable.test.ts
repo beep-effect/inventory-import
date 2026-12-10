@@ -33,6 +33,7 @@ import { formatWhole } from "@inventory/data-table/CellFormat.rules"
 import { decodeDefinition } from "@inventory/data-table/Definition.rules"
 import { withFormat } from "@inventory/data-table/FormatChoice.rules"
 import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { openingOf } from "@inventory/data-table/HeldTable.rules"
 import { Drawn } from "@inventory/data-table/Kit.rules"
 import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 import { Table } from "@inventory/data-table/Table.rules"
@@ -48,7 +49,6 @@ import {
   leftOut,
   refusedFields
 } from "../DataTable.data.tsx"
-import { openingOf } from "../DerivedTable.binding.ts"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { experimentKit } from "../kit/ExperimentKit.data.ts"
 import type { ItemRow } from "../source/ItemsSource.service.ts"

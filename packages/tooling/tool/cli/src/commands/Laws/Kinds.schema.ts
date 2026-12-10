@@ -389,7 +389,7 @@ const opensFromTheClient: ReadonlyArray<Layer> = ["client"]
 const opensFromTheReview: ReadonlyArray<Layer> = ["review"]
 /**
  * A library opens the kinds other packages read of the kit and the form package (goals/ui-grammar, step 8): the kit
- * opens component, atoms, rules, browser, data and hook (the vendored sonner reads `useTheme` through its key), the form
+ * opens component, atoms, rules, browser, data and hook (its `./*.hook` key, which no longer holds a file), the form
  * package rules, value, runtime, atoms and browser. The union is the layer's, the most a library may open; each of the
  * two packages opens only its own row (`libraryOpens`, `internal/uiPackages.ts`), which `laws pattern-keys` reads
  * before this one, so the form package's `./*.component` is refused. `@beep/browser`, a library too, opens browser and

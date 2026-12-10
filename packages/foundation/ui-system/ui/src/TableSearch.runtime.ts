@@ -56,6 +56,18 @@ const CommandKey = S.String.pipe(S.decode(SchemaTransformation.toLowerCase()))
   )
 const commandK = CommandKey.decodeOption("k")
 
+/** A plain "/" outside a field the person is typing in, where "/" is a character, not the shortcut. */
+const isSlashShortcut = (event: KeyboardEvent): boolean =>
+  event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !getIsEditableTarget(event.target)
+
+/** Ctrl+K or ⌘K, without Alt. */
+const isCommandShortcut = (event: KeyboardEvent): boolean =>
+  Eq.equals(CommandKey.decodeOption(event.key), commandK) && (event.ctrlKey || event.metaKey) && !event.altKey
+
+/** Whether the key was pressed inside a dialog open over the table. */
+const isInDialog = (event: KeyboardEvent): boolean =>
+  event.target instanceof Element && O.isSome(closest<Element>("[role=dialog]")(event.target))
+
 /** How long a typed search waits for the next keystroke before it is asked for, as the column filters wait. */
 const typingPause = Duration.millis(300)
 
@@ -261,22 +273,11 @@ export const makeBox: {
       keys: Atom.setIdleTTL(
         Atom.readable((get) => {
           const onKey = (event: KeyboardEvent) => {
-            // In a field the person is typing in, "/" is a character, not the shortcut.
-            const slash =
-              event.key === "/" &&
-              !event.ctrlKey &&
-              !event.metaKey &&
-              !event.altKey &&
-              !getIsEditableTarget(event.target)
-            const command =
-              Eq.equals(CommandKey.decodeOption(event.key), commandK) &&
-              (event.ctrlKey || event.metaKey) &&
-              !event.altKey
+            const shortcut = isSlashShortcut(event) || isCommandShortcut(event)
             // A dialog open over the table keeps its keys.
-            const inDialog =
-              event.target instanceof Element && O.isSome(closest<Element>("[role=dialog]")(event.target))
+            const inDialog = isInDialog(event)
             const node = field()
-            if ((!slash && !command) || inDialog || !(node instanceof HTMLInputElement)) return
+            if (!shortcut || inDialog || !(node instanceof HTMLInputElement)) return
             event.preventDefault()
             node.focus()
             node.select()

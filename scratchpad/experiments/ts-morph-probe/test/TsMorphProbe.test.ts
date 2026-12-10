@@ -43,13 +43,13 @@ layer(NodeServices.layer, { excludeTestServices: true })("ts-morph-probe", (it) 
         A.filter(result.readings, (reading) => A.isReadonlyArrayNonEmpty(reading.dualsWithFewerSignatures))
       ).toEqual([])
       expect(A.reduce(result.readings, 0, (sum, reading) => sum + reading.dualExports)).toBeGreaterThan(0)
-      // The only name with no symbol is the URL of a @see in tour.tsx; no import resolves nowhere.
+      // Every linked name has a symbol: no import resolves nowhere.
       expect(
         A.map(
           A.filter(result.readings, (reading) => A.isReadonlyArrayNonEmpty(reading.unresolvedLinks)),
           (reading) => [reading.file, reading.unresolvedLinks]
         )
-      ).toEqual([["packages/foundation/ui-system/ui/src/components/tour.tsx", ["https"]]])
+      ).toEqual([])
       expect(A.flatMap(result.readings, (reading) => reading.linksWithoutDeclaration)).toEqual([])
       // An imported link target is read to its declaration, not to the import line.
       const model = A.findFirst(result.readings, (reading) => reading.file === modelSchema)

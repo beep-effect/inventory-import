@@ -172,7 +172,7 @@ const page = vi.hoisted(() => {
     requestAnimationFrame: (next: () => void) => frames.push(next)
   })
   const toasts: Array<{
-    readonly id: number
+    readonly id: string
     readonly label: string
     readonly actionLabel: string | undefined
     readonly undo: () => void
@@ -190,15 +190,16 @@ const page = vi.hoisted(() => {
     dismissed
   }
 })
-vi.mock("sonner", () => ({
+vi.mock("@inventory/ui/components/toast", () => ({
   toast: Object.assign(
-    (label: string, options?: { readonly action?: { readonly label: string; readonly onClick: () => void } }) => {
-      const id = page.toasts.length + 1
-      page.toasts.push({ id, label, actionLabel: options?.action?.label, undo: () => options?.action?.onClick() })
+    (label: string, options?: { readonly action?: { readonly label: string; readonly onAction: () => void } }) => {
+      const id = `${page.toasts.length + 1}`
+      page.toasts.push({ id, label, actionLabel: options?.action?.label, undo: () => options?.action?.onAction() })
       return id
     },
-    { dismiss: (id: unknown) => page.dismissed.push(id), error: vi.fn(() => 1) }
-  )
+    { dismiss: (id: unknown) => page.dismissed.push(id), error: vi.fn(() => "1") }
+  ),
+  Toaster: () => null
 }))
 
 beforeEach(page.resetFrames)

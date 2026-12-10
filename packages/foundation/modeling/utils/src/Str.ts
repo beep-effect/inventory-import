@@ -1,4 +1,4 @@
-// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/utils/src/Str.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/utils/src/Str.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * String helpers for type-preserving prefixes, suffixes, case conversion, and
  * predicates.

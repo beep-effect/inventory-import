@@ -97,9 +97,7 @@ function Crumbs(props: { readonly page: AppPage; readonly importId: O.Option<Imp
         )}
         <BreadcrumbItem>
           {inImport ? (
-            <BreadcrumbLink asChild>
-              <a {...linkTo("/", O.none())}>{props.page.label}</a>
-            </BreadcrumbLink>
+            <BreadcrumbLink {...linkTo("/", O.none())}>{props.page.label}</BreadcrumbLink>
           ) : (
             <BreadcrumbPage>{props.page.label}</BreadcrumbPage>
           )}
@@ -165,7 +163,7 @@ function SessionNotice() {
           </p>
           {/* A piece of the page's code that did not load comes back only with a reload: asking again cannot. */}
           {ChunkNotLoaded.is(error.value) ? (
-            <Button variant="outline" size="xs" onClick={reloadAction.onClick}>
+            <Button variant="outline" size="xs" onClick={reloadAction.onAction}>
               {reloadAction.label}
             </Button>
           ) : (

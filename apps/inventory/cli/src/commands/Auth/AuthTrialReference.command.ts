@@ -47,9 +47,11 @@ export declare namespace Document {
 const unknownAccount = { email: "nobody@inventory-trial.invalid", password: "not-the-password-of-anyone" }
 
 /** Both documents, each served, and one harmless request to each one's own base. */
-const documents = Effect.fn("TrialReference.documents")(function* (
-  origin: string
-): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+const documents = Effect.fn("TrialReference.documents")(function* (input: {
+  readonly origin: string
+  readonly cookies: Cookies.Cookies
+}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+  const { origin } = input
   const auth = yield* send({
     origin,
     method: "GET",
@@ -73,7 +75,14 @@ const documents = Effect.fn("TrialReference.documents")(function* (
     message: "The Inventory API document does not describe the system status."
   })
   yield* send({ origin, method: "GET", path: "/api/auth/get-session", status: 200, what: "Authentication's session" })
-  yield* send({ origin, method: "GET", path: "/api/v1/system/status", status: 200, what: "Inventory's system status" })
+  yield* send({
+    origin,
+    method: "GET",
+    path: "/api/v1/system/status",
+    status: 200,
+    cookies: input.cookies,
+    what: "Inventory's system status"
+  })
   yield* Console.log(
     "Served both documents (Inventory API, Authentication) and answered one request on each base (HTTP 200)."
   )
@@ -109,7 +118,7 @@ const refusalLanguage = Effect.fn("TrialReference.refusalLanguage")(function* (
 const lastLoginMethod = Effect.fn("TrialReference.lastLoginMethod")(function* (input: {
   readonly origin: string
   readonly password: Redacted.Redacted<string>
-}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
   const { origin } = input
   const cookies = yield* signIn({ origin, email: reviewer, password: input.password, what: "The reviewer's sign-in" })
   const marked = Cookies.getValue(cookies, lastLoginMethodCookie)
@@ -131,14 +140,15 @@ const lastLoginMethod = Effect.fn("TrialReference.lastLoginMethod")(function* (i
     message: "A failed sign-in changed the method marked last."
   })
   yield* Console.log(`${lastLoginMethodCookie} reads email after the sign-in and still after a failed one.`)
+  return cookies
 })
 
 const verify = Effect.gen(function* () {
   const origin = yield* trialOrigin
   const password = yield* Config.Redacted("AUTH_INTEGRATION_REVIEWER_PASSWORD")
-  yield* documents(origin)
+  const cookies = yield* lastLoginMethod({ origin, password })
+  yield* documents({ origin, cookies })
   yield* refusalLanguage(origin)
-  yield* lastLoginMethod({ origin, password })
 }).pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }))
 
 /**

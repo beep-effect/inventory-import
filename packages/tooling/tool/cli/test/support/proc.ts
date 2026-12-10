@@ -54,6 +54,10 @@ export interface FixtureProcess {
   readonly cmdline?: ReadonlyArray<string>
 }
 
+/** CPU time fields, absent values represented as zero. */
+const cpuTimes = (process: FixtureProcess): string =>
+  `${process.utime ?? 0} ${process.stime ?? 0} ${process.cutime ?? 0} ${process.cstime ?? 0}`
+
 /** A process's `/proc/<pid>/stat` line, fields 1 to 24, as the kernel writes it. */
 export const statLine = (process: FixtureProcess): string =>
   A.join(
@@ -61,7 +65,7 @@ export const statLine = (process: FixtureProcess): string =>
       `${process.pid} (${process.name}) ${process.state ?? "S"}`,
       `${process.ppid} ${process.group ?? process.pid}`,
       "0 0 -1 4194304 10 0 0 0",
-      `${process.utime ?? 0} ${process.stime ?? 0} ${process.cutime ?? 0} ${process.cstime ?? 0}`,
+      cpuTimes(process),
       `20 0 ${process.threads ?? 1} 0 ${process.start ?? 1000}`,
       "1048576 256"
     ],

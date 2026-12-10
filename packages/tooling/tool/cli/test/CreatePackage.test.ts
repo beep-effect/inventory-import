@@ -84,6 +84,12 @@ describe("create-package derives", () => {
         folder: "packages/foundation/browser/clipboard"
       })
     )
+    expect(derived({ name: "walker", family: "foundation", kind: "capability" })).toStrictEqual(
+      Result.succeed({
+        name: "@beep/walker",
+        folder: "packages/foundation/capability/walker"
+      })
+    )
     expect(derived({ name: "release-notes", family: "tooling" })).toStrictEqual(
       Result.succeed({
         name: "@beep/release-notes",
@@ -128,6 +134,7 @@ describe("create-package's first module", () => {
     { name: "stripe", family: "drivers" },
     { name: "money", family: "foundation", kind: "primitive" },
     { name: "clipboard", family: "foundation", kind: "browser" },
+    { name: "walker", family: "foundation", kind: "capability" },
     { name: "release-notes", family: "tooling" },
     { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
     { name: "gauges", family: "ui-system", layer: "library" }
@@ -141,6 +148,7 @@ describe("create-package's first module", () => {
       ["context", "host", false],
       ["context", "web", true],
       ["drivers", undefined, false],
+      ["foundation", undefined, false],
       ["foundation", undefined, false],
       ["foundation", undefined, false],
       ["tooling", undefined, false],
@@ -393,7 +401,6 @@ describe("create-package's browser shell", () => {
         Str.includes('"../../../../.oxlintrc.web.jsonc", "../../../../.oxlintrc.atoms.jsonc"')
       )
     ).toBe(true)
-    expect(file("components.json")).toStrictEqual(O.none())
     expect(A.map(filesOf(browser), (each) => each.path)).toStrictEqual([
       "LICENSE",
       "tsconfig.json",
@@ -419,6 +426,19 @@ describe("create-package's browser shell", () => {
     expect(manifest.description).toBe(
       "the clipboard library (browser): what it holds is said here once it holds something"
     )
+  })
+
+  it("a package with screens gets the screen lint and no components.json", () => {
+    const web = made({ name: "pricing", family: "context", layer: "web", module: "Prices" })
+    const paths = A.map(filesOf(web), (each) => each.path)
+    expect(paths).toContain(".oxlintrc.json")
+    expect(paths).not.toContain("components.json")
+    expect(
+      O.exists(
+        A.findFirst(filesOf(web), (each) => each.path === ".oxlintrc.json"),
+        (each) => Str.includes('"../../../.oxlintrc.web.jsonc", "../../../.oxlintrc.atoms.jsonc"')(each.text)
+      )
+    ).toBe(true)
   })
 
   it("a node foundation package keeps its Node project and gets no lint file", () => {
@@ -472,7 +492,7 @@ describe("create-package refuses", () => {
       "--family ui-system needs --layer: one of review or library"
     )
     expect(refusal({ name: "money", family: "foundation" })).toBe(
-      "--family foundation needs --kind: one of browser, modeling, primitive, testing or typing"
+      "--family foundation needs --kind: one of browser, capability, modeling, primitive, testing or typing"
     )
   })
 
@@ -869,7 +889,6 @@ describe("create-package writes", () => {
           "packages/pricing/web/tsconfig.json",
           "packages/pricing/web/tsconfig.test.json",
           "packages/pricing/web/vitest.config.ts",
-          "packages/pricing/web/components.json",
           "packages/pricing/web/.oxlintrc.json",
           "packages/pricing/web/src/internal/identity.ts",
           "packages/pricing/web/src/Prices/Prices.data.ts",

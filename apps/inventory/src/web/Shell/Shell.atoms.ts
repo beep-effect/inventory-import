@@ -13,8 +13,6 @@ import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 
-import { toast } from "sonner"
-
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
 import type { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { switchOrganization } from "@inventory/access-web/Session/Session.atoms"
@@ -26,6 +24,7 @@ import { loadChunk } from "@inventory/client/Chunk.browser"
 import { sayError } from "@inventory/client/SayError.rules"
 import { toastCause, toastError } from "@inventory/client/Toast.browser"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
+import { toast } from "@inventory/ui/components/toast"
 
 import type { UnsentProgress } from "./SignOutProgress.browser.ts"
 import { DevelopmentSignIn } from "./values/DevelopmentSignIn.value.ts"

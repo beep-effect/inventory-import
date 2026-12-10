@@ -629,6 +629,23 @@ const fullChecked = Effect.fn("AlchemyRepin.fullChecked")(function* ({
   )
 })
 
+/** Reports which proof was run, performing the full check when requested. */
+const reportProof = Effect.fn("AlchemyRepin.reportProof")(function* ({
+  localProof,
+  fullCheck,
+  commit,
+  before
+}: {
+  readonly localProof: boolean
+  readonly fullCheck: boolean
+  readonly commit: string
+  readonly before: Snapshot
+}): Effect.fn.Return<void, RepoError | CheckFailed, Needs> {
+  if (!localProof) yield* Console.error("10. Left out (--no-local-proof): CI runs the full check on the pull request")
+  else if (fullCheck) yield* fullChecked({ commit, before })
+  else yield* Console.error("10. Left out (--no-full-check): run `bun run check:full -- --force` before committing")
+})
+
 /**
  * A move of the pin to `commit` (seven to forty hex characters, "main", or a pull request as `pr:<number>` or
  * `pr:<number>:<commit>`), with the full check at the end unless `fullCheck` is false, and the patches' proof and the
@@ -674,9 +691,7 @@ export const alchemyRepin = Effect.fn("AlchemyRepin.alchemyRepin")(function* ({
     yield* wentBack({ before, installed, cause: exit.cause })
     return yield* CheckFailed.make({})
   }
-  if (!localProof) yield* Console.error("10. Left out (--no-local-proof): CI runs the full check on the pull request")
-  else if (fullCheck) yield* fullChecked({ commit, before })
-  else yield* Console.error("10. Left out (--no-full-check): run `bun run check:full -- --force` before committing")
+  yield* reportProof({ localProof, fullCheck, commit, before })
   // A move that passed can still be one to leave: a rehearsal, or a build whose changes are not wanted yet.
   const back = yield* wayBack(before)
   yield* Console.error(

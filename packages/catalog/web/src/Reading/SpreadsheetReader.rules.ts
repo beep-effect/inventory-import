@@ -286,6 +286,54 @@ class FileMetadata extends S.Opaque<FileMetadata, { readonly brand: unique symbo
   static readonly decodeEffect = S.decodeEffect(this)
 }
 
+/** A note when the file's extension is not one of the format its bytes hold, saying what it was read as. */
+const extensionNotes = ({
+  extension,
+  format
+}: {
+  readonly extension: O.Option<string>
+  readonly format: FileKind
+}): Array<Note> => {
+  const fits = O.exists(extension, (extension) =>
+    FileKind.match(format, {
+      Csv: () => extension === "csv" || extension === "txt",
+      Xlsx: () => extension === "xlsx" || extension === "xlsm"
+    })
+  )
+  if (fits) return []
+  const holds = FileKind.match(format, { Csv: () => "CSV text", Xlsx: () => "an Excel workbook" })
+  const readAs = FileKind.match(format, { Csv: () => "CSV", Xlsx: () => ".xlsx" })
+  return [
+    Note.make({
+      kind: "WrongExtension",
+      level: "Warning",
+      message: O.match(extension, {
+        onNone: () => `The file is named "." but holds ${holds}; it was read as ${readAs}.`,
+        onSome: (extension) => `The file is named ".${extension}" but holds ${holds}; it was read as ${readAs}.`
+      }),
+      rows: []
+    })
+  ]
+}
+
+/**
+ * A .txt is read as CSV only when it holds a table: short column names over rows of as many cells. Notes or a letter
+ * saved as text (its commas make ragged "rows") are said to be what they are, instead of a Match screen with nothing
+ * matched.
+ */
+const textAsTable = ({
+  extension,
+  table,
+  fileName
+}: {
+  readonly extension: O.Option<string>
+  readonly table: SpreadsheetTable
+  readonly fileName: string
+}): Effect.Effect<SpreadsheetTable, FileProblem> =>
+  O.contains(extension, "txt") && !looksLikeTable(table)
+    ? Effect.fail(fileProblem.notASpreadsheet({ fileName, is: "plain text, not a table of rows under column names" }))
+    : Effect.succeed(table)
+
 /**
  * Reads a chosen .csv or .xlsx into one table the rest of the app imports from. Fails with a `FileProblem` that
  * says what is wrong with the file and what to do, `FileMoved` when the file changed on disk after it was chosen, or
@@ -333,39 +381,12 @@ export const readSpreadsheet = Effect.fn("Spreadsheet.read")(function* (
     )
   }
   const extension = extensionOf(fileName)
-  const holds = FileKind.match(format, { Csv: () => "CSV text", Xlsx: () => "an Excel workbook" })
-  const readAs = FileKind.match(format, { Csv: () => "CSV", Xlsx: () => ".xlsx" })
-  const notes: Array<Note> = O.exists(extension, (extension) =>
-    FileKind.match(format, {
-      Csv: () => extension === "csv" || extension === "txt",
-      Xlsx: () => extension === "xlsx" || extension === "xlsm"
-    })
-  )
-    ? []
-    : [
-        Note.make({
-          kind: "WrongExtension",
-          level: "Warning",
-          message: O.match(extension, {
-            onNone: () => `The file is named "." but holds ${holds}; it was read as ${readAs}.`,
-            onSome: (extension) => `The file is named ".${extension}" but holds ${holds}; it was read as ${readAs}.`
-          }),
-          rows: []
-        })
-      ]
+  const notes = extensionNotes({ extension, format })
   const { onProgress } = input
   if (FileKind.is.Csv(format)) {
     const { readCsv } = yield* loadChunk(() => import("./Csv.rules.ts"))
     const table = yield* readCsv({ fileName, bytes, notes, onProgress, pieceChars })
-    // A .txt is read as CSV only when it holds a table: short column names over rows of as many cells. Notes or a
-    // letter saved as text (its commas make ragged "rows") are said to be what they are, instead of a Match screen
-    // with nothing matched.
-    if (O.contains(extension, "txt") && !looksLikeTable(table)) {
-      return yield* Effect.fail(
-        fileProblem.notASpreadsheet({ fileName, is: "plain text, not a table of rows under column names" })
-      )
-    }
-    return table
+    return yield* textAsTable({ extension, table, fileName })
   }
   // Opening a workbook is one step with nothing to count until it is done.
   onProgress({ rowsRead: 0, rowsAbout: null, exact: false })

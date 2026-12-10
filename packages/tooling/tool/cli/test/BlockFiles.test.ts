@@ -910,7 +910,7 @@ describe("laws block-files", () => {
     "packages/widgets/package.json": json({ name: "@x/widgets", beep: { family: "ui-system", layer: "library" } }),
     "packages/widgets/src/values/Theme.value.ts": "export const Theme = 1\n",
     "packages/widgets/src/SaveFile.browser.ts": "export const save = () => 1\n",
-    "packages/widgets/src/Theme.hook.ts": "export const useTheme = () => 1\n",
+    "packages/widgets/src/Media.hook.ts": "export const useMedia = () => 1\n",
     "packages/widgets/src/Page.runtime.ts": "export const runtime = () => 1\n",
     "packages/widgets/src/Fonts.data.ts": "export const fonts = 1\n"
   }

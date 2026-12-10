@@ -48,12 +48,11 @@ export function ProposedValueSource(props: ProposedValueSourceProps) {
   })
   const hidden = <span className="sr-only"> ({copy.hidden})</span>
   const shown = (icon: React.ReactNode) => (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className="inline-flex shrink-0 items-center">
-          {icon}
-          {hidden}
-        </span>
+    // The hidden words name the mark; the tip adds to them, from the first server-rendered HTML on.
+    <Tooltip type="description">
+      <TooltipTrigger render={<span className="inline-flex shrink-0 items-center" />}>
+        {icon}
+        {hidden}
       </TooltipTrigger>
       <TooltipContent>{copy.tip}</TooltipContent>
     </Tooltip>

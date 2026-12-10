@@ -18,9 +18,7 @@ import { examples } from "../../Door.data.ts"
 import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries } from "../../Text.schema.ts"
-
-const outputs = ["dist", "dist-ssr", ".turbo", "node_modules", ".data/docs"]
-const workspaceOutputs = [...outputs, "test/doc-examples", "test/Encoded.types.test.ts"]
+import { outputs, workspaceOutputs } from "./PurgeOutputs.data.ts"
 
 const git = Effect.fn("Purge.git")(function* (args: ReadonlyArray<string>): Effect.fn.Return<string, RepoError, Repo> {
   const repo = yield* Repo

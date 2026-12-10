@@ -138,6 +138,19 @@ const untestedWhy = Effect.fnUntraced(function* (input: {
   return O.none()
 })
 
+// One package's fences counted as a clean finding, or nothing when the package has none.
+const countedOf = (all: Wanted): ReadonlyArray<ExamplesFinding> =>
+  all.run + all.checked + all.broken === 0
+    ? []
+    : [
+        ExamplesFinding.cases.Clean.make({
+          packages: 1,
+          run: all.run,
+          checked: all.checked,
+          broken: all.broken
+        })
+      ]
+
 /**
  * Writes, or checks, the generated examples of every package git would commit, or of the one `run.only` names: each
  * file missing or stale is written, and one no longer needed removed.
@@ -267,18 +280,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
       )
       // Remove an obsolete output folder when the workspace no longer runs the task.
       if (run.write && R.isEmptyRecord(files) && (yield* repo.exists(target))) yield* repo.remove(target)
-      const counted =
-        all.run + all.checked + all.broken === 0
-          ? []
-          : [
-              ExamplesFinding.cases.Clean.make({
-                packages: 1,
-                run: all.run,
-                checked: all.checked,
-                broken: all.broken
-              })
-            ]
-      return [...all.refused, ...A.flatten(changes), ...A.flatten(extra), ...counted]
+      return [...all.refused, ...A.flatten(changes), ...A.flatten(extra), ...countedOf(all)]
     }),
     { concurrency: 1 }
   )

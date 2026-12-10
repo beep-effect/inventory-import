@@ -15,13 +15,7 @@ import { Columns3Icon, Rows2Icon, Rows3Icon } from "lucide-react"
 import { Button } from "@inventory/ui/components/button"
 import { DataTableFacetedFilter } from "@inventory/ui/components/data-table/data-table-faceted-filter"
 import { DataTableViewOptions } from "@inventory/ui/components/data-table/data-table-view-options"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger
-} from "@inventory/ui/components/dropdown-menu"
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@inventory/ui/components/menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 import type { useDataTable } from "@inventory/ui/hooks/use-data-table"
 
@@ -158,32 +152,41 @@ export function ReviewTableOptionsDensity() {
   const density = useAtomValue(keptDensity)
   const chooseDensity = useAtomSet(keptDensity)
   return (
-    <DropdownMenu>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={say(density === "Compact" ? c.HeightCompact.make({}) : c.HeightComfortable.make({}))}
-            >
-              {density === "Compact" ? <Rows3Icon aria-hidden /> : <Rows2Icon aria-hidden />}
-            </Button>
-          </DropdownMenuTrigger>
+    <Menu>
+      <Tooltip type="description">
+        <TooltipTrigger
+          render={
+            <MenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={say(density === "Compact" ? c.HeightCompact.make({}) : c.HeightComfortable.make({}))}
+                />
+              }
+            />
+          }
+        >
+          {density === "Compact" ? <Rows3Icon aria-hidden /> : <Rows2Icon aria-hidden />}
         </TooltipTrigger>
         <TooltipContent>{say(c.Height.make({}))}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
+      <MenuContent align="end">
+        <MenuRadioGroup
           value={density}
           onValueChange={(next) => {
             if (S.is(Density)(next)) chooseDensity(next)
           }}
         >
-          <DropdownMenuRadioItem value="Compact">{say(c.Compact.make({}))}</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="Comfortable">{say(c.Comfortable.make({}))}</DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {/* Choosing a height closes the menu, as it always has. */}
+          <MenuRadioItem value="Compact" closeOnSelect>
+            {say(c.Compact.make({}))}
+          </MenuRadioItem>
+          <MenuRadioItem value="Comfortable" closeOnSelect>
+            {say(c.Comfortable.make({}))}
+          </MenuRadioItem>
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   )
 }

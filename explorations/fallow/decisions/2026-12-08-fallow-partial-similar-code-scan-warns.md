@@ -2,7 +2,7 @@
 type: Decision
 title: "A partial similar-code scan warns; a candidate without a verdict fails"
 date: 2026-12-08
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 options:
@@ -12,6 +12,8 @@ options:
 recommended: "Warn on partial"
 answer: "Warn on partial"
 decides: "goals/fallow-burndown#10"
+superseded_by:
+  - "explorations/fallow/decisions/2026-12-09-a-similar-code-scan-that-leaves-functions-without-a-vector-fails"
 ---
 
 # A partial similar-code scan warns; a candidate without a verdict fails

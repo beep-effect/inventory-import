@@ -9,11 +9,11 @@ import * as Result from "effect/Result"
 
 import type * as React from "react"
 
+import type { HeldTableBinding } from "@inventory/data-table/HeldTable.rules"
 import { BuildFailure } from "@inventory/data-table/Table.rules"
 import { UntypedNote } from "@inventory/data-table/UntypedNote.component"
 
 import { DataTableResult } from "./DataTableResult.component.tsx"
-import type { TableBinding } from "./DerivedTable.binding.ts"
 
 /**
  * What a bound table is given: what the drawn table takes, but its binding as it was built or refused.
@@ -21,7 +21,7 @@ import type { TableBinding } from "./DerivedTable.binding.ts"
  * @category models
  */
 export type BoundTableProps<Row> = Omit<React.ComponentProps<typeof DataTableResult<Row>>, "binding"> & {
-  readonly binding: Result.Result<TableBinding<Row>, BuildFailure>
+  readonly binding: Result.Result<HeldTableBinding<Row>, BuildFailure>
 }
 
 /**

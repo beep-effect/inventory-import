@@ -26,6 +26,7 @@ import { OperandUnreadable } from "@beep/table-schema/QueryRefused"
 import type { ScalarValue } from "@beep/table-schema/Value"
 
 import type { Metadata } from "./Metadata.rules.ts"
+import { presentValue } from "./Metadata.rules.ts"
 import type { Scalar } from "./Order.rules.ts"
 import { isBlankFor, sortable } from "./Order.rules.ts"
 import { readerOf } from "./Readers.rules.ts"
@@ -48,7 +49,7 @@ const presentField: {
     return O.none()
   }
   const raw: unknown = value[field]
-  return O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw)
+  return presentValue(raw)
 })
 
 // A field read from a struct, or from each struct of a list (the port addresses both with the same selector).

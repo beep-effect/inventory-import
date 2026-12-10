@@ -20,7 +20,8 @@ import { makeList } from "../src/ListTable.runtime.ts"
 import { HistoryWindow } from "./support/History.twin.ts"
 
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  // An event target: ui-sdk listens on the document for how the person is interacting (keyboard or pointer).
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 afterAll(() => vi.unstubAllGlobals())

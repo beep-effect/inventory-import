@@ -76,7 +76,7 @@ export function CreateOrganization(props: CreateOrganizationProps) {
             })}
             <Field>
               {reloadOffered(result) ? (
-                <Button type="button" onClick={reloadAction.onClick}>
+                <Button type="button" onClick={reloadAction.onAction}>
                   {reloadAction.label}
                 </Button>
               ) : (

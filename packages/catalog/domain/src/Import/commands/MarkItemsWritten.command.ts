@@ -60,6 +60,19 @@ export declare namespace Command {
 type Decision = Effect.Effect<ReadonlyArray<ItemsWritten.Event>, ImportNotFound | NotPermitted, CurrentActor>
 
 /**
+ * Whether the items a completion says were written fit the confirmed plan: no more created or updated than it planned,
+ * and what it planned but did not write no more than is in force or replaced.
+ */
+const fitsThePlan = (act: { readonly s: ImportState.Imported | ImportState.Open; readonly cmd: Command }): boolean => {
+  const { s, cmd } = act
+  const plannedCreates = ImportState.guards.Imported(s) ? s.created : s.pendingCreates
+  const plannedUpdates = ImportState.guards.Imported(s) ? s.updated : s.pendingUpdates
+  if (cmd.created > plannedCreates || cmd.updated > plannedUpdates) return false
+  if (plannedCreates - cmd.created > s.inForce || plannedUpdates - cmd.updated > s.replaced) return false
+  return true
+}
+
+/**
  * A repeated or superseded completion records nothing.
  *
  * @category combinators
@@ -128,10 +141,7 @@ export const decide: {
     if (!ImportState.guards.Imported(s) && !ImportState.guards.Open(s)) return []
     if (O.isNone(s.confirmedPlan) || s.confirmedPlan.value !== cmd.plan) return []
     if (s.writtenAt === s.confirmedAt) return []
-    const plannedCreates = ImportState.guards.Imported(s) ? s.created : s.pendingCreates
-    const plannedUpdates = ImportState.guards.Imported(s) ? s.updated : s.pendingUpdates
-    if (cmd.created > plannedCreates || cmd.updated > plannedUpdates) return []
-    if (plannedCreates - cmd.created > s.inForce || plannedUpdates - cmd.updated > s.replaced) return []
+    if (!fitsThePlan({ s, cmd })) return []
     return [
       ItemsWritten.Event.make({
         plan: cmd.plan,

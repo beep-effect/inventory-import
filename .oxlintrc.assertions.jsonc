@@ -52,8 +52,8 @@
       "rules": { "typescript/consistent-type-assertions": "off", "typescript/no-non-null-assertion": "off" }
     },
     {
-      // Components and hooks copied from a registry (shadcn, tablecn, Dice UI; packages/foundation/ui-system/ui/components.json names them)
-      // and changed here since: held to the ban like everyone else's, in a list of their own.
+      // Components and hooks first copied from a registry (shadcn, tablecn, Dice UI) and changed here since, the
+      // ui-sdk wrappers among them: held to the ban like everyone else's, in a list of their own.
       "files": [
         "packages/foundation/ui-system/ui/src/components/chart.tsx",
         "packages/foundation/ui-system/ui/src/components/data-grid/data-grid-cell.tsx",
@@ -75,14 +75,8 @@
         "packages/foundation/ui-system/ui/src/components/data-table/data-table-toolbar.tsx",
         "packages/foundation/ui-system/ui/src/components/data-table/data-table.tsx",
         "packages/foundation/ui-system/ui/src/components/data-table/data-table-utils.ts",
-        "packages/foundation/ui-system/ui/src/components/faceted.tsx",
-        "packages/foundation/ui-system/ui/src/components/input-group.tsx",
         "packages/foundation/ui-system/ui/src/components/sidebar.tsx",
-        "packages/foundation/ui-system/ui/src/components/sonner.tsx",
-        "packages/foundation/ui-system/ui/src/components/sortable.tsx",
-        "packages/foundation/ui-system/ui/src/components/stepper.tsx",
         "packages/foundation/ui-system/ui/src/components/sticky-table.tsx",
-        "packages/foundation/ui-system/ui/src/components/toggle-group.tsx",
         "packages/foundation/ui-system/ui/src/hooks/use-data-table.ts"
       ],
       "rules": { "typescript/consistent-type-assertions": "off" }

@@ -37,7 +37,15 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { HostedModels, modelsOn } from "@inventory/model-app/Models"
 
-import { makeConfirmPlanSweep } from "../src/ConfirmPlanSweep.host.ts"
+import type { ConfirmPlanSweepLauncherShape } from "../src/ConfirmPlanSweep.host.ts"
+import {
+  ConfirmPlanSweepLauncher,
+  ScheduledSweepFire,
+  confirmPlanSweepCron,
+  confirmPlanSweepLauncher,
+  makeConfirmPlanSweep,
+  startScheduledConfirmPlanSweep
+} from "../src/ConfirmPlanSweep.host.ts"
 import { CatalogTwins, PeopleStillIn } from "./support/binding.ts"
 import { first, importId, missing, organizationId, second } from "./support/sweepPlans.ts"
 
@@ -423,6 +431,51 @@ layer(Layer.merge(Hosted, ConfirmPlanStoreMemory))("confirm plan sweep", (it) =>
       expect(stopped).toHaveLength(1)
       const remaining = yield* Ref.get(sweep.remaining)
       expect(remaining).toEqual([first])
+    })
+  )
+
+  it.effect(
+    "starts a confirm-plan sweep workflow instance with a deterministic id for each scheduled fire",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const created = yield* Ref.make<ReadonlyArray<string>>([])
+      const launcher: ConfirmPlanSweepLauncherShape = confirmPlanSweepLauncher({
+        create: ({ id }) => Ref.update(created, A.append(id))
+      })
+      const scheduledTime = DateTime.toEpochMillis(afterFirstDay)
+      const controller: unknown = Object.create({
+        get cron() {
+          return confirmPlanSweepCron
+        },
+        get scheduledTime() {
+          return scheduledTime
+        }
+      })
+      yield* startScheduledConfirmPlanSweep(controller).pipe(Effect.provideService(ConfirmPlanSweepLauncher, launcher))
+      yield* startScheduledConfirmPlanSweep(controller).pipe(Effect.provideService(ConfirmPlanSweepLauncher, launcher))
+      const expected = ScheduledSweepFire.instanceId(
+        ScheduledSweepFire.make({ cron: confirmPlanSweepCron, scheduledTime: afterFirstDay })
+      )
+      expect(expected).toBe(`confirm-plan-sweep-${scheduledTime}`)
+      const ids = yield* Ref.get(created)
+      expect(ids).toEqual([expected, expected])
+    })
+  )
+
+  it.effect(
+    "logs a warning and starts nothing when the scheduled controller payload fails to decode",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const created = yield* Ref.make<ReadonlyArray<string>>([])
+      const launcher: ConfirmPlanSweepLauncherShape = confirmPlanSweepLauncher({
+        create: ({ id }) => Ref.update(created, A.append(id))
+      })
+      const mark = (yield* TestConsole.logLines).length
+      yield* startScheduledConfirmPlanSweep({ cron: "", scheduledTime: -1 }).pipe(
+        Effect.provideService(ConfirmPlanSweepLauncher, launcher)
+      )
+      const ids = yield* Ref.get(created)
+      expect(ids).toEqual([])
+      const warnings = yield* linesSaying({ since: mark, words: "could not decode the scheduled fire" })
+      expect(warnings).toHaveLength(1)
     })
   )
 })

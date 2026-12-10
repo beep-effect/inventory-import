@@ -34,6 +34,28 @@ import { PreviewAccount, toolCall } from "./InfraSetup.schema.ts"
 import { ReferenceState, Role, Step, TakenLine, Target } from "./InfraSetup.schema.ts"
 import type { Given } from "./Workstation.service.ts"
 
+/** The account roles needed by the requested setup sizes. */
+const setupRoles = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Role> => [
+  ...(has(sizes, "test-stage") || has(sizes, "staging") ? ["Preview" as const] : []),
+  ...(has(sizes, "staging") || has(sizes, "production") ? ["Production" as const] : [])
+]
+
+/** Steps that prepare the preview account, when it is needed. */
+const previewSteps = ({
+  roles,
+  staging
+}: {
+  readonly roles: ReadonlyArray<Role>
+  readonly staging: boolean
+}): ReadonlyArray<Step> =>
+  A.contains(roles, "Preview")
+    ? [
+        // A preview run by hand from this profile asks 1Password for the previews' password.
+        Step.cases.Profile.make({ role: "Preview", github: false, onePassword: staging }),
+        Step.cases.StateStore.make({ role: "Preview" })
+      ]
+    : []
+
 /**
  * The steps of a run, in order. 1Password comes first where it is needed at all, then Cloudflare, then each size
  * from the smallest: a test stage is deployed before anything is asked about production.
@@ -54,24 +76,13 @@ export const stepsFor = (sizes: ReadonlyArray<SetupSize>): ReadonlyArray<Step> =
   const test = has(sizes, "test-stage")
   const staging = has(sizes, "staging")
   const production = has(sizes, "production")
-  const preview = test || staging
-  const prod = staging || production
-  const roles: ReadonlyArray<Role> = [
-    ...(preview ? ["Preview" as const] : []),
-    ...(prod ? ["Production" as const] : [])
-  ]
+  const roles = setupRoles(sizes)
   return [
     ...(staging ? [Step.cases.PreviewPassword.make({})] : []),
     ...(A.isReadonlyArrayNonEmpty(roles) ? [Step.cases.Cloudflare.make({ roles })] : []),
-    ...(preview
-      ? [
-          // A preview run by hand from this profile asks 1Password for the previews' password.
-          Step.cases.Profile.make({ role: "Preview", github: false, onePassword: staging }),
-          Step.cases.StateStore.make({ role: "Preview" })
-        ]
-      : []),
+    ...previewSteps({ roles, staging }),
     ...(test ? [Step.cases.Deploy.make({ target: "TestStage" })] : []),
-    ...(prod
+    ...(A.contains(roles, "Production")
       ? [
           Step.cases.Profile.make({ role: "Production", github: staging, onePassword: true }),
           Step.cases.StateStore.make({ role: "Production" })
@@ -547,6 +558,31 @@ const missingListsStop = ({
   )
 }
 
+/** Refuses missing staging credentials and previews without a token. */
+const stagingReferencesStop = ({
+  staging,
+  previewByToken,
+  stagingCredentials
+}: {
+  readonly staging: boolean
+  readonly previewByToken: boolean
+  readonly stagingCredentials: ReadonlyArray<readonly [string, TakenLine]>
+}): O.Option<string> => {
+  if (staging && !previewByToken) {
+    return O.some(
+      `The repository's stack gives previews your own token for the previews' account, and makes none there. Write ${previewTokenName}="op://<vault>/<item>/<field>" and ${previewAccountIdName}="op://<vault>/<item>/<field>" into ${localEnvFile} (git ignores it), then run this again. Nothing was started.`
+    )
+  }
+  const missing = A.filter(stagingCredentials, ([, line]) => !TakenLine.guards.Reference(line))
+  if (A.isReadonlyArrayNonEmpty(missing)) {
+    const lines = A.map(missing, ([name]) => `${name}="op://<vault>/<item>/<field>"`)
+    return O.some(
+      `The repository's stack needs separate staging credentials. Write ${A.join(lines, " and ")} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
+    )
+  }
+  return O.none()
+}
+
 /**
  * Checks the committed and local references before setup begins: a line of op.env that is
  * not a reference, his token's names taken from op.env, one of the two names without the other or not a reference,
@@ -595,18 +631,8 @@ export const filesStop = (input: {
       `${localEnvFile} must name both ${previewTokenName} and ${previewAccountIdName} as op:// references (a name with a space in quotes), or neither; the last line of each name is the one taken. Nothing was started; no line was printed.`
     )
   }
-  if (staging && !input.previewByToken) {
-    return O.some(
-      `The repository's stack gives previews your own token for the previews' account, and makes none there. Write ${previewTokenName}="op://<vault>/<item>/<field>" and ${previewAccountIdName}="op://<vault>/<item>/<field>" into ${localEnvFile} (git ignores it), then run this again. Nothing was started.`
-    )
-  }
-  const missing = A.filter(stagingCredentials, ([, line]) => !TakenLine.guards.Reference(line))
-  if (A.isReadonlyArrayNonEmpty(missing)) {
-    const lines = A.map(missing, ([name]) => `${name}="op://<vault>/<item>/<field>"`)
-    return O.some(
-      `The repository's stack needs separate staging credentials. Write ${A.join(lines, " and ")} into ${localEnvFile} (git ignores it), then run this again. Nothing was started; no line was printed.`
-    )
-  }
+  const missing = stagingReferencesStop({ staging, previewByToken: input.previewByToken, stagingCredentials })
+  if (O.isSome(missing)) return missing
   return missingListsStop(input)
 }
 

@@ -24,7 +24,6 @@ import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { createColumnHelper } from "@tanstack/react-table"
-import { toast } from "sonner"
 
 import { refCallback } from "@beep/browser/Dom"
 import { pageRuntime } from "@beep/browser/PageRuntime"
@@ -32,6 +31,7 @@ import type { WordsShape } from "@beep/locale/Words"
 
 import { contentWidth } from "@inventory/ui/ContentWidth.atoms"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { toast } from "@inventory/ui/components/toast"
 
 import { appliedGroups, count } from "../Draft/Counts.rules.ts"
 import { kindCount, visible, waitingGroups } from "../Draft/Groups.rules.ts"
@@ -256,7 +256,7 @@ export interface Region {
    */
   readonly present: Atom.Atom<boolean>
   /** The toasts the region has put up for a bulk step, each with an Undo: they go when the region goes. */
-  readonly toasts: Atom.Writable<ReadonlyArray<string | number>>
+  readonly toasts: Atom.Writable<ReadonlyArray<string>>
   /** True from the first download press until the file is saved or the failure is said. */
   readonly downloading: Atom.Atom<boolean>
   /** For the region's section: marks the region present while its node is on the page. */
@@ -628,7 +628,7 @@ export const makeRegion: {
   })
   const listMode = Atom.readable((get): O.Option<ListMode> => {
     const layout: Layout = get(regionLayout)
-    // The phone's drawers (vaul) are their own chunk, fetched here, where the review turns out to be narrow, so the
+    // The phone's drawers are their own chunk, fetched here, where the review turns out to be narrow, so the
     // first press opens them at once; never on a desk. Asked for again, the browser hands back the one it has.
     // One that does not load is logged at Debug: nothing is lost, the drawer's own React.lazy meets it when opened.
     if (Layout.is.Narrow(layout)) {
@@ -650,7 +650,7 @@ export const makeRegion: {
   const nav = Atom.make<Nav>({ wanted: O.none(), stepped: O.none() })
   const reveal = Atom.make<O.Option<{ readonly rowId: string; readonly n: number }>>(O.none())
   const present = Atom.make(false)
-  const toasts = Atom.make<ReadonlyArray<string | number>>([])
+  const toasts = Atom.make<ReadonlyArray<string>>([])
   const downloading = Atom.make(false)
   const attach = refCallback((node: O.Option<HTMLElement>) => {
     if (O.isNone(node)) return undefined

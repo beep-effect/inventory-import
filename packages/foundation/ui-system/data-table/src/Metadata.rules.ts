@@ -11,6 +11,7 @@ import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Redacted from "effect/Redacted"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaAST from "effect/SchemaAST"
@@ -224,7 +225,15 @@ const keyAnnotations = (signature: SchemaAST.PropertySignature) => {
   return { displayName: text("title"), description: text("description") }
 }
 
-const present = (raw: unknown): O.Option<unknown> => (O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw))
+/**
+ * Reads a raw field value as an `Option`, unwrapping `Option` and opening `Redacted` in the browser.
+ *
+ * @category getters
+ */
+export const presentValue = (raw: unknown): O.Option<unknown> =>
+  O.map(O.isOption(raw) ? raw : P.isNullish(raw) ? O.none() : O.some(raw), (value) =>
+    Redacted.isRedacted(value) ? Redacted.value(value) : value
+  )
 
 /**
  * How the table reads each value a property holds: through the reading of the value type its definition names, found
@@ -315,7 +324,7 @@ export class Metadata<Row> {
     ): Metadata<Row> => {
       const read = readingOf(valueTypes)
       const ordered = A.map(R.toEntries(objectType.properties), ([name, definition]): PropertyReader<Row, unknown> => {
-        const get = (row: Row) => present(P.hasProperty(row, name) ? row[name] : undefined)
+        const get = (row: Row) => presentValue(P.hasProperty(row, name) ? row[name] : undefined)
         const reading = read(definition)
         // A property its value type does not read keeps its values as held.
         const value = (row: Row) =>

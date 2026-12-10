@@ -1,0 +1,221 @@
+/**
+ * The raw diagnostics of each pipeline stage and the codes they carry. Each code belongs to one stage; the public diagnostic is built from these and never invents a code.
+ *
+ * @packageDocumentation
+ */
+
+import { identity } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as Result from "effect/Result"
+
+import type { YamlErrorCode } from "../YamlDiagnostic.schema.ts"
+
+/**
+ * Error codes emitted by the lexer stage.
+ *
+ * **Example** (Inspect the first lexer error code)
+ *
+ * ```ts
+ * import { YAML_LEX_ERROR_CODES } from "./diagnostics.ts"
+ *
+ * YAML_LEX_ERROR_CODES[0] // => "UnexpectedCharacter"
+ * ```
+ *
+ * @category constants
+ */
+export const YAML_LEX_ERROR_CODES = [
+  "UnexpectedCharacter",
+  "UnterminatedString",
+  "InvalidEscapeSequence",
+  "InvalidUnicode",
+  "UnterminatedBlockScalar",
+  "UnterminatedFlowCollection",
+  "InvalidDirective",
+  "InvalidTagHandle",
+  "InvalidAnchorName",
+  "UnexpectedByteOrderMark"
+] as const
+
+/**
+ * Error codes emitted by the CST-parser stage.
+ *
+ * **Example** (Inspect the first CST-parser error code)
+ *
+ * ```ts
+ * import { YAML_PARSE_ERROR_CODES } from "./diagnostics.ts"
+ *
+ * YAML_PARSE_ERROR_CODES[0] // => "InvalidIndentation"
+ * ```
+ *
+ * @category constants
+ */
+export const YAML_PARSE_ERROR_CODES = [
+  "InvalidIndentation",
+  "DuplicateKey",
+  "UnexpectedToken",
+  "MissingValue",
+  "MissingKey",
+  "TabIndentation",
+  "InvalidBlockStructure",
+  "MalformedFlowCollection",
+  "NestingDepthExceeded"
+] as const
+
+/**
+ * Error codes emitted by the composer stage.
+ *
+ * **Example** (Inspect the first composer error code)
+ *
+ * ```ts
+ * import { YAML_COMPOSE_ERROR_CODES } from "./diagnostics.ts"
+ *
+ * YAML_COMPOSE_ERROR_CODES[0] // => "UndefinedAlias"
+ * ```
+ *
+ * @category constants
+ */
+export const YAML_COMPOSE_ERROR_CODES = [
+  "UndefinedAlias",
+  "DuplicateAnchor",
+  "CircularAlias",
+  "UnresolvedTag",
+  "InvalidTagValue",
+  "AliasCountExceeded",
+  "InvalidDirective"
+] as const
+
+/**
+ * Error codes for the stringifier stage.
+ *
+ * **Details**
+ *
+ * The engine's only deliberate stringify failure is the circular-reference guard
+ * (thrown as `StringifyFailure`); the facade materializes it under this code so
+ * `YamlStringifyError` carries structured diagnostics rather than a `reason` string.
+ *
+ * **Example** (Inspect the circular-reference code)
+ *
+ * ```ts
+ * import { YAML_STRINGIFY_ERROR_CODES } from "./diagnostics.ts"
+ *
+ * YAML_STRINGIFY_ERROR_CODES[0] // => "CircularReference"
+ * ```
+ *
+ * @category constants
+ */
+export const YAML_STRINGIFY_ERROR_CODES = ["CircularReference"] as const
+
+/**
+ * Error codes for the modify stage (`YamlFormat.modify`'s guards and path
+ * navigation against an already-composed AST).
+ *
+ * **Gotchas**
+ *
+ * Not raised by the
+ * parser/composer. `MultiDocumentStream` is the single-document-contract
+ * refusal: `modify` re-emits exactly one document, so a multi-document
+ * stream fails typed rather than silently truncating documents 2..n.
+ * `DirectiveCarryingDocument` is the directive refusal: the stringifier does
+ * not re-emit `%YAML`/`%TAG` directive lines, so modify keeps the source's
+ * directive prologue verbatim and renders only the body after it; when the
+ * `---` line ending the directives carries content the two cannot be split,
+ * and re-emitting without the `%TAG` would orphan every shorthand tag that
+ * depends on it, so modify fails typed rather than corrupting.
+ * `UnsupportedYamlVersion` is the version refusal: modify writes YAML 1.2,
+ * and under `%YAML 1.1` it also quotes every fresh string a 1.1 reader would
+ * coerce; any other declared version has no known resolution rules, so
+ * modify refuses rather than guessing.
+ *
+ * `CircularReference` and `NestingDepthExceeded` are the two limits on the
+ * replacement value itself: `modify` lowers a plain JavaScript value into
+ * AST nodes, and an object graph that points back at itself or nests deeper
+ * than `MAX_NESTING_DEPTH` has no finite YAML rendering. Both names are
+ * deliberately the ones the stringify and compose stages already use for the
+ * same conditions, so `YamlErrorCode` gains no member.
+ *
+ * **Example** (Inspect the empty-document guard)
+ *
+ * ```ts
+ * import { YAML_MODIFY_ERROR_CODES } from "./diagnostics.ts"
+ *
+ * YAML_MODIFY_ERROR_CODES[0] // => "EmptyDocument"
+ * ```
+ *
+ * @category constants
+ */
+export const YAML_MODIFY_ERROR_CODES = [
+  "EmptyDocument",
+  "PathNotFound",
+  "InvalidIndex",
+  "NotNavigable",
+  "MultiDocumentStream",
+  "DirectiveCarryingDocument",
+  "UnsupportedYamlVersion",
+  "CircularReference",
+  "NestingDepthExceeded"
+] as const
+
+/**
+ * The single source of truth for which diagnostic codes are fatal to a parse
+ * (vs. recoverable warnings-as-data): fatality is a property of the code, declared once.
+ *
+ * **Example** (Inspect fatal and recoverable codes)
+ *
+ * ```ts
+ * import { FATAL_CODES } from "./diagnostics.ts"
+ * import * as HashSet from "effect/HashSet"
+ *
+ * HashSet.has(FATAL_CODES, "UndefinedAlias") // => true
+ * HashSet.has(FATAL_CODES, "DuplicateKey") // => false
+ * ```
+ *
+ * @category constants
+ */
+export const FATAL_CODES: HashSet.HashSet<YamlErrorCode> = HashSet.fromIterable([
+  "UndefinedAlias",
+  "DuplicateAnchor",
+  "AliasCountExceeded",
+  "UnexpectedToken",
+  "InvalidDirective",
+  "MalformedFlowCollection",
+  "InvalidIndentation",
+  "TabIndentation",
+  "UnresolvedTag",
+  "UnexpectedCharacter",
+  "NestingDepthExceeded"
+])
+
+/**
+ * Tests whether a diagnostic code is fatal to a parse.
+ *
+ * **Example** (Distinguish fatal errors from warnings)
+ *
+ * ```ts
+ * import { isFatalCode } from "./diagnostics.ts"
+ *
+ * isFatalCode("UndefinedAlias") // => true
+ * ```
+ *
+ * @category predicates
+ */
+export function isFatalCode(code: YamlErrorCode): boolean {
+  return HashSet.has(FATAL_CODES, code)
+}
+
+/**
+ * Throws a value the engine does not own back out unchanged: a defect that is not one of the engine's own failures is
+ * a genuine bug, so a public entry point lets it escape as it was thrown instead of typing it.
+ *
+ * **Example** (Let a foreign defect escape unchanged)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import { rethrowForeign } from "./diagnostics.ts"
+ *
+ * const result = Result.try({ try: () => rethrowForeign("boom"), catch: (thrown) => thrown })
+ * Result.isFailure(result) && result.failure // => "boom"
+ * ```
+ *
+ * @category constructors
+ */
+export const rethrowForeign = (thrown: unknown): never => Result.getOrThrowWith(Result.fail(thrown), identity)

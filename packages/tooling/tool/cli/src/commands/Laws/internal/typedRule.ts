@@ -24,7 +24,7 @@ import { err } from "../../../Report.schema.ts"
 import { CodeFile, collapsedLine } from "../../../Text.schema.ts"
 import { $I } from "../../../internal/identity.ts"
 import { silencingsIn } from "./directives.ts"
-import { committedFiles, silencedCase, unlistedCase } from "./listed.ts"
+import { committedFiles, isBombadilSpec, silencedCase, unlistedCase } from "./listed.ts"
 import { oxlintReport } from "./oxlintReport.ts"
 
 /**
@@ -108,7 +108,8 @@ export const typedRuleFiles = Effect.fn("TypedRule.files")(function* <Finding>(i
   // Every file, each ended by a zero byte: with no `-z` git quotes a name that has a letter outside ASCII, and a
   // quoted name is no file. No pathspec either: a code file in a folder nobody thought of is still listed.
   const listed = yield* committedFiles(
-    (file) => CodeFile.is(file) && !A.some(input.leftOut, (folder) => Str.startsWith(folder)(file))
+    (file) =>
+      CodeFile.is(file) && !isBombadilSpec(file) && !A.some(input.leftOut, (folder) => Str.startsWith(folder)(file))
   )
   return Result.mapError(listed, input.unlisted)
 })

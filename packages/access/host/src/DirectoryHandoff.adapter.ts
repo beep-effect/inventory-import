@@ -104,6 +104,13 @@ type Link = typeof directoryLink.$inferSelect
 const notBound = () => new APIError("FORBIDDEN", { message: "Directory identity has no approved organization binding" })
 
 /**
+ * The role a directory user's state requests. A missing or inactive assignment is held closed. Only the specifically
+ * mapped group requests a role.
+ */
+const requestedRole = (input: SCIMProjectedUserState) =>
+  input.active && A.some(input.grants, (grant) => grant.role === "viewer") ? "viewer" : null
+
+/**
  * Only an operator-bound directory subject may link an existing account. Its email is never a lookup key.
  *
  * @category constants
@@ -156,8 +163,7 @@ export const linkedDirectory: Pick<SCIMOptions, "identity" | "projection"> = {
         if (P.isNull(link)) return yield* Effect.fail(notBound())
         const ours = A.every(input.sources, (source) => source.connectionId === link.connectionId)
         if (!ours) return yield* Effect.fail(notBound())
-        // A missing or inactive assignment is held closed. Only the specifically mapped group requests a role.
-        const role = input.active && A.some(input.grants, (grant) => grant.role === "viewer") ? "viewer" : null
+        const role = requestedRole(input)
         if (role === link.desiredRole && input.active === link.active) return
         const next = yield* Effect.promise(() =>
           database.incrementOne({
