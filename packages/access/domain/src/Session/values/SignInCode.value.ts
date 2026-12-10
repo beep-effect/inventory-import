@@ -20,17 +20,7 @@ export const SignInCodeDigits = S.String.check(
   S.isPattern(/^\d{6}$/, { title: "Six digits", description: "A sign-in code of exactly six digits" })
 ).pipe($I.annotate("SignInCodeDigits", { description: "A sign-in code of exactly six digits" }))
 
-/**
- * A sign-in code of exactly six digits
- *
- * @category models
- */
 export type SignInCodeDigits = typeof SignInCodeDigits.Type
-/**
- * A sign-in code of exactly six digits
- *
- * @category models
- */
 export declare namespace SignInCodeDigits {
   /**
    * The sign-in code or message as carried on the wire.
@@ -49,17 +39,7 @@ export const SignInCode = S.RedactedFromValue(SignInCodeDigits, { label: "SignIn
   $I.annotate("SignInCode", { description: "A sign-in code, redacted once decoded" })
 )
 
-/**
- * A sign-in code, redacted once decoded
- *
- * @category models
- */
 export type SignInCode = typeof SignInCode.Type
-/**
- * A sign-in code, redacted once decoded
- *
- * @category models
- */
 export declare namespace SignInCode {
   /**
    * The sign-in code or message as carried on the wire.
@@ -84,11 +64,6 @@ export class SignInCodeMessage extends S.Opaque<SignInCodeMessage, { readonly br
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-/**
- * One sign-in code on its way to an account's mailbox
- *
- * @category models
- */
 export declare namespace SignInCodeMessage {
   /**
    * The sign-in code or message as carried on the wire.
