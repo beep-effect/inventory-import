@@ -37,7 +37,8 @@ const env = {
 const entityId = `${origin}/api/auth/sso/saml2/sp/metadata?providerId=entra-saml`
 const idpMetadata = `<EntityDescriptor entityID="https://sts.windows.net/${tenant}/"></EntityDescriptor>`
 const spMetadata = `<EntityDescriptor entityID="${entityId}"><AssertionConsumerService Location="${origin}/api/auth/sso/saml2/sp/acs/entra-saml"/></EntityDescriptor>`
-const started = () => Response.json({ url: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize`, redirect: true })
+const started = () =>
+  Response.json({ url: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize`, redirect: true })
 
 const signInChecks = [() => new Response(spMetadata, { status: 200 }), started, started]
 
@@ -126,7 +127,11 @@ it.effect(
       oidcConfig: {
         clientId: env.AUTH_INTEGRATION_ENTRA_OIDC_CLIENT_ID,
         clientSecret: secret,
-        discoveryEndpoint: `${issuer}/.well-known/openid-configuration`,
+        skipDiscovery: true,
+        authorizationEndpoint: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/authorize`,
+        tokenEndpoint: `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`,
+        jwksEndpoint: `https://login.microsoftonline.com/${tenant}/discovery/v2.0/keys`,
+        userInfoEndpoint: "https://graph.microsoft.com/oidc/userinfo",
         pkce: true
       }
     })
@@ -197,7 +202,10 @@ it.effect(
       markVerified: store({ marked: 0, verified: 0 }).markVerified,
       env: { ...env, AUTH_INTEGRATION_ENTRA_TENANT_ID: "not-a-tenant" }
     })
-    assertFailure(ran.result, CommandFailed.make({ message: "AUTH_INTEGRATION_ENTRA_TENANT_ID is not a valid setting." }))
+    assertFailure(
+      ran.result,
+      CommandFailed.make({ message: "AUTH_INTEGRATION_ENTRA_TENANT_ID is not a valid setting." })
+    )
     expect(fetch).not.toHaveBeenCalled()
   })
 )

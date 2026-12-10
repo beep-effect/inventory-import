@@ -26,9 +26,10 @@ stage yet.
 4. It registers each provider that is not listed yet through `POST /api/auth/sso/register`, with
    `organizationId: org_prairie`. A provider that is already listed is reported as "already registered" and is not
    sent again.
-   - `entra-oidc`: issuer `https://login.microsoftonline.com/<tenant>/v2.0`, discovery at its
-     `/.well-known/openid-configuration`, the client id and secret, and PKCE. The plugin derives the callback
-     `/api/auth/sso/callback/entra-oidc`.
+   - `entra-oidc`: issuer `https://login.microsoftonline.com/<tenant>/v2.0`, Entra's published v2.0 endpoints (`authorize`,
+     `token`, `discovery/v2.0/keys`, and `https://graph.microsoft.com/oidc/userinfo`) with `skipDiscovery: true` (since
+     the SSO plugin fetches discovery documents only from trusted origins, and the site trusts its own origin alone),
+     the client id and secret, and PKCE. The plugin derives the callback `/api/auth/sso/callback/entra-oidc`.
    - `entra-saml`: the IdP metadata XML read from the metadata address. That read is refused above the plugin's
      100 KiB limit. The body also sets the IdP issuer `https://sts.windows.net/<tenant>/`, the entry point
      `https://login.microsoftonline.com/<tenant>/saml2`, and the SP entity id
