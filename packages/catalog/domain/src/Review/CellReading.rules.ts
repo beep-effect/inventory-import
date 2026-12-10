@@ -549,6 +549,14 @@ export const named = (value: string): string => {
   return `${parts.text}${parts.length}`
 }
 
+/** What is wrong with a dimensions cell that lacks a measurement: the measurements it lacks, by name. */
+const missingMeasurements = (cell: typeof DimensionsCell.Type): Read<O.Option<Dimensions>> => {
+  const missing = A.filter(MeasurementKey.literals, (key) => O.isNone(cell[key]))
+  return A.isReadonlyArrayNonEmpty(missing)
+    ? bad(RowReason.cases.MissingMeasurements.make({ missing }))
+    : bad(RowReason.cases.UnreadableDimensions.make({}))
+}
+
 /**
  * The dimensions a cell holds: none for an empty cell, the three measurements and their unit, or what is wrong, in a
  * sentence that names the missing measurement.
@@ -574,12 +582,7 @@ export const readDimensions = (text: string): Read<O.Option<Dimensions>> => {
   }
   const { length, width, height, unit } = cell.value
   const measured = O.all({ length, width, height })
-  if (O.isNone(measured)) {
-    const missing = A.filter(MeasurementKey.literals, (key) => O.isNone(cell.value[key]))
-    return A.isReadonlyArrayNonEmpty(missing)
-      ? bad(RowReason.cases.MissingMeasurements.make({ missing }))
-      : bad(RowReason.cases.UnreadableDimensions.make({}))
-  }
+  if (O.isNone(measured)) return missingMeasurements(cell.value)
   const sizes = measured.value
   if (sizes.length <= 0 || sizes.width <= 0 || sizes.height <= 0) {
     return bad(RowReason.cases.NonpositiveMeasurement.make({}))

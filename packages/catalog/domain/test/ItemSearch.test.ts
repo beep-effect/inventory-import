@@ -113,6 +113,24 @@ describe("the words of a search", () => {
 const letters = ["a", "b", "e", "k", "s", "w", "1", "8", "-", "%", "_", '"'] as const
 const Letter = S.Literals(letters)
 
+/** A word typed with one slip at position `i`. */
+type Slip = (slip: {
+  readonly stored: ReadonlyArray<typeof Letter.Type>
+  readonly i: number
+  readonly letter: typeof Letter.Type
+}) => ReadonlyArray<typeof Letter.Type>
+
+/** The stored word as typed, by its slip: a letter left out, one too many, one wrong, or two side by side swapped. */
+const slips: Readonly<Record<"Missing" | "Extra" | "Wrong" | "Swapped", Slip>> = {
+  Missing: ({ stored, i }) => [...A.take(stored, i), ...A.drop(stored, i + 1)],
+  Extra: ({ stored, i, letter }) => [...A.take(stored, i), letter, ...A.drop(stored, i)],
+  Wrong: ({ stored, i, letter }) => [...A.take(stored, i), letter, ...A.drop(stored, i + 1)],
+  Swapped: ({ stored, i }) =>
+    i + 1 < stored.length
+      ? [...A.take(stored, i), ...A.reverse(A.take(A.drop(stored, i), 2)), ...A.drop(stored, i + 2)]
+      : stored
+}
+
 describe("a word with one letter different", () => {
   it.prop(
     "is always found in the item's text by one of the typed word's near spellings",
@@ -125,16 +143,7 @@ describe("a word with one letter different", () => {
     ({ stored, edit, at, letter }) => {
       const n = stored.length
       const i = Math.min(at, n - 1)
-      const typed =
-        edit === "Missing"
-          ? [...A.take(stored, i), ...A.drop(stored, i + 1)]
-          : edit === "Extra"
-            ? [...A.take(stored, i), letter, ...A.drop(stored, i)]
-            : edit === "Wrong"
-              ? [...A.take(stored, i), letter, ...A.drop(stored, i + 1)]
-              : i + 1 < n
-                ? [...A.take(stored, i), ...A.reverse(A.take(A.drop(stored, i), 2)), ...A.drop(stored, i + 2)]
-                : stored
+      const typed = slips[edit]({ stored, i, letter })
       const word = A.join(typed, "")
       const text = `Item ${A.join(stored, "")} M8`
       // Typed as stored (a wrong letter that is the same letter, a swap of two equal ones), it is simply contained.
