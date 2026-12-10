@@ -130,65 +130,31 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
     initialState: { columnPinning: { start: pinnedStart, end: ends } }
   })
 
-  const searched = P.isString(table.state.globalFilter) ? table.state.globalFilter : ""
-  const showAll = () => {
-    table.resetColumnFilters(true)
-    table.resetGlobalFilter(true)
-  }
+  const hasRows = !A.isReadonlyArrayEmpty(rows)
   // A list with rows that a search or a filter emptied keeps its table; one row says so and offers the way back.
-  const empty = A.isReadonlyArrayEmpty(rows) ? (
-    props.empty
-  ) : (
-    <span>
-      Nothing matches {Str.isEmpty(searched) ? "these filters" : `“${searched}”`}.{" "}
-      <Button variant="link" size="sm" onClick={showAll}>
-        Show all
-      </Button>
-    </span>
-  )
+  const empty = hasRows ? <NothingMatches table={table} /> : props.empty
   const paged = rows.length > pageSizes[0]
-  const toolbar = A.isReadonlyArrayEmpty(rows) ? null : (
-    <DataTableToolbar
+  const toolbar = hasRows ? (
+    <ListToolbar
       table={table}
-      quick={A.map(
-        A.filter(columns, (column) => column.facet === true),
-        (column) => column.id
-      )}
-      search={
-        <TableSearch
-          table={table}
-          placeholder={props.searchLabel}
-          working={props.updating === true}
-          maxLength={maxSearch}
-          shortcutHint={!narrow}
-          className={narrow ? "w-auto min-w-0 flex-1" : "w-80"}
-        />
-      }
-    >
-      {/* Cards have no headings to sort by: on a phone the Sort menu orders them, as on Items. */}
-      {narrow ? <DataTableSortMenu table={table} align="end" /> : null}
-    </DataTableToolbar>
-  )
+      columns={columns}
+      narrow={narrow}
+      searchLabel={props.searchLabel}
+      updating={props.updating === true}
+    />
+  ) : null
 
   if (narrow) {
-    const blanks = R.fromEntries(A.map(columns, (column) => [column.id, column.blank]))
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        {A.isReadonlyArrayEmpty(rows) ? null : <div className="px-3 pb-2">{toolbar}</div>}
-        <DataTableCards
-          table={table}
-          label={props.caption}
-          empty={empty}
-          blank={dual(2, (columnId: string, row: Row): boolean =>
-            R.has(blanks, columnId) ? blanks[columnId]?.(row) === true : false
-          )}
-        />
-        {paged ? (
-          <div className="px-4 py-2">
-            <DataTablePagination table={table} />
-          </div>
-        ) : null}
-      </div>
+      <ListCards
+        table={table}
+        columns={columns}
+        caption={props.caption}
+        empty={empty}
+        paged={paged}
+        hasRows={hasRows}
+        toolbar={toolbar}
+      />
     )
   }
   // The gutters are the page's; the table fills what is left and scrolls inside its own frame.
@@ -204,6 +170,92 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
       >
         {toolbar}
       </DataTable>
+    </div>
+  )
+}
+
+/** The list's table, as the body's parts receive it. */
+type ListTableOf<Row extends RowData> = ReturnType<typeof useDataTable<Row>>["table"]
+
+/** The one row of a list whose rows a search or a filter emptied: what matched nothing, and Show all. */
+function NothingMatches<Row extends RowData>(props: { readonly table: ListTableOf<Row> }) {
+  const { table } = props
+  const searched = P.isString(table.state.globalFilter) ? table.state.globalFilter : ""
+  const showAll = () => {
+    table.resetColumnFilters(true)
+    table.resetGlobalFilter(true)
+  }
+  return (
+    <span>
+      Nothing matches {Str.isEmpty(searched) ? "these filters" : `“${searched}”`}.{" "}
+      <Button variant="link" size="sm" onClick={showAll}>
+        Show all
+      </Button>
+    </span>
+  )
+}
+
+/** The toolbar over a list with rows: its quick filters, the search box and, on a phone, the Sort menu. */
+function ListToolbar<Row extends RowData>(props: {
+  readonly table: ListTableOf<Row>
+  readonly columns: ReadonlyArray<ListColumn<Row>>
+  readonly narrow: boolean
+  readonly searchLabel: string
+  readonly updating: boolean
+}) {
+  const { table, narrow } = props
+  return (
+    <DataTableToolbar
+      table={table}
+      quick={A.map(
+        A.filter(props.columns, (column) => column.facet === true),
+        (column) => column.id
+      )}
+      search={
+        <TableSearch
+          table={table}
+          placeholder={props.searchLabel}
+          working={props.updating}
+          maxLength={maxSearch}
+          shortcutHint={!narrow}
+          className={narrow ? "w-auto min-w-0 flex-1" : "w-80"}
+        />
+      }
+    >
+      {/* Cards have no headings to sort by: on a phone the Sort menu orders them, as on Items. */}
+      {narrow ? <DataTableSortMenu table={table} align="end" /> : null}
+    </DataTableToolbar>
+  )
+}
+
+/** The list on a phone: the toolbar over the rows as cards, and the pages under them when there is more than one. */
+function ListCards<Row extends RowData>(props: {
+  readonly table: ListTableOf<Row>
+  readonly columns: ReadonlyArray<ListColumn<Row>>
+  readonly caption: string
+  readonly empty: React.ReactNode
+  readonly paged: boolean
+  readonly hasRows: boolean
+  readonly toolbar: React.ReactNode
+}) {
+  const { table } = props
+  const blanks = R.fromEntries(A.map(props.columns, (column) => [column.id, column.blank]))
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {props.hasRows ? <div className="px-3 pb-2">{props.toolbar}</div> : null}
+      <DataTableCards
+        table={table}
+        label={props.caption}
+        empty={props.empty}
+        blank={dual(2, (columnId: string, row: Row): boolean =>
+          R.has(blanks, columnId) ? blanks[columnId]?.(row) === true : false
+        )}
+      />
+      {props.paged ? (
+        <div className="px-4 py-2">
+          <DataTablePagination table={table} />
+        </div>
+      ) : null}
     </div>
   )
 }
