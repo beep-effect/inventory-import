@@ -7,7 +7,8 @@ description: The close lane checked steps 13, 17, 18, 19 and 20 against main, na
 - 2026-12-10. Benjamin chose to close the goal now, with issue #1606
   (`explorations/ui-sdk-migration/decisions/2026-12-10-the-migration-closes-now-with-the-unnamed-selects`, on its way
   to main in #1615). This lane did not copy that file. #1518 is on main as part of batch #1594, merge commit
-  `243c19a9dc`.
+  `243c19a9dc`. The plan's log stays as main left it. A branch that changes code may change a plan on main only
+  in its status cells, so this file holds the note.
 - Step 13 is done on the code main holds. Over `apps/inventory`, `packages/client`,
   `packages/foundation/ui-system/form` and `packages/tooling`, the lane search for
   `asChild`, `data-[state=`, `--radix-` and `data-[side=` prints nothing, and none of objective 4's libraries is

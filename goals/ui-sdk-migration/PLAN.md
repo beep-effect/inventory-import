@@ -64,5 +64,3 @@ Each lane owns the files in its row and no other; two lanes never touch one file
 ## Log
 
 - 2026-12-09. Seeded from the brief, which Benjamin confirmed matches, with twelve decisions answered by dialog.
-- 2026-12-10. Close lane. Step 13 done on the code main holds. Steps 17, 18, 19 and 20 stay doing; step 21 stays todo.
-  [History](history/2026-12-10-close-lane.md).
