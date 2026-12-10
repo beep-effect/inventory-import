@@ -58,8 +58,10 @@ flowchart LR
   surface. About six.
 - **Done when.** Every goal 1 pull request's hosted CI is green (including `bun run check` and all fifty-four tests
   of section 3), and `bun run beep goals done knowledge-domain` prints it complete.
-- **Before it starts.** All six open questions marked "before goal 1" below are answered: reason codes, Cleared
-  reason, the other proposals of a row, Unknown, return reasons, and a start in the future.
+- **Before it starts.** All six "before goal 1" questions are answered under Benjamin's overnight delegation
+  ([D21] to [D26], awaiting confirmation): six reason codes, Cleared reuses its dependency reason code, matching
+  pending proposals (same state and full reason including target) close as `AlreadyPublished`, no `Unknown` state,
+  closed return reasons, and `StartsInTheFuture` refused at submit.
 
 ### Goal 2: `goals/knowledge-surfaces`
 
@@ -295,8 +297,8 @@ code.
 ## 5. Checks before each goal
 
 - Before goal 1: `bun run beep create-package knowledge --family context --layer contract` and `--layer domain`
-  exist as described ([`new-packages.md:28`][new-packages], [opus-24+opus-25]); all six "before goal 1" open
-  questions below are answered.
+  exist as described ([`new-packages.md:28`][new-packages], [opus-24+opus-25]); all six "before goal 1" questions
+  are answered ([D21] to [D26], awaiting confirmation).
 - Before goal 2: goal 2's open questions (routes mount, passkey storage, recheck interval, who rules) are answered.
   Inside goal 2, the passkey proof is test 1 and the npm beta.88 block check is test 2; a failing test 1 stops the
   goal and goes to Benjamin as a new decision.
@@ -304,34 +306,13 @@ code.
 
 ## Open, for Benjamin
 
-1. **Before goal 1: the first reason codes** (spine, question 1;
-   [the taxonomy](05-taxonomy-and-words.md#4-the-reason-codes)).
-   - Recommended: the six proposed.
-   - Five, without `WaitsOnStep`.
-   - The six plus a `StepDone` probe, amending [D12].
-2. **Before goal 1: what reason a Cleared proposal carries** (spine, question 2).
-   - Recommended: the same dependency `Reason` code as the `Blocked` version it clears, rendered with cleared-tense
-     catalog wording.
-   - Separate `ClearedReason` codes.
-   - `reason` on `Blocked` only; `Cleared` renders from its probe or "Cleared by Benjamin".
-3. **Before goal 1: the other proposals of a row when one is accepted** (spine, question 3).
-   - Recommended: same state and reason close as "Already published"; the rest stay, marked Behind.
-   - All stay, marked Behind, each ruled on its own.
-   - All close in the same commit.
-4. **Before goal 1: Unknown as a claimed state** (spine, question 5).
-   - Recommended: no; only Blocked and Cleared, and "Not known" where no version applies.
-   - Yes, a third state.
-5. **Before goal 1: return reasons on a rejection** (spine, question 6).
-   - Recommended: the closed list only, so a return carries no instruction.
-   - The closed list plus one line of his own words.
-   - Free text only.
-6. **Before goal 1: a start later than the submit time** (spine, question 7).
-   - Recommended: refused at submit (`StartsInTheFuture`).
-   - Allowed, and shown with its start.
-7. **Goal 1's pull requests.**
+All six "before goal 1" questions were answered on 2026-12-09 under Benjamin's overnight delegation ([D21] to
+[D26], awaiting confirmation). Two plan questions remain:
+
+1. **Goal 1's pull requests.**
    - Recommended: about six, one per group of section 3, each green on its own.
    - One pull request for the whole goal.
-8. **Before goal 2: where passkeys are stored** (spine, question 11).
+2. **Before goal 2: where passkeys are stored** (spine, question 3).
    - Recommended: on the existing PostgreSQL auth store where [`Passkey.config.ts:28`][passkey] already runs
      (`PluginStores.Enum.Postgres`), avoiding a second passkey table.
    - Add a D1 `Passkey.table.ts` and switch `Passkey.config.ts` to `PluginStores.Enum.Both`.
@@ -343,6 +324,12 @@ code.
 [D09]: ../decisions/2026-12-09-a-correction-is-changed-or-refuted-on-open-ended-versions.md
 [D10]: ../decisions/2026-12-09-a-publication-holds-fields-and-a-closed-reason.md
 [D11]: ../decisions/2026-12-09-a-proposal-carries-one-support-set-with-labelled-sources.md
+[D21]: ../decisions/2026-12-09-the-pilot-starts-with-six-reason-codes.md
+[D22]: ../decisions/2026-12-09-a-cleared-proposal-reuses-its-dependency-reason-code.md
+[D23]: ../decisions/2026-12-09-accepting-a-proposal-closes-matching-pending-proposals.md
+[D24]: ../decisions/2026-12-09-unknown-is-not-a-claimable-state.md
+[D25]: ../decisions/2026-12-09-reject-proposal-accepts-a-closed-list-of-return-reasons.md
+[D26]: ../decisions/2026-12-09-a-proposal-starting-later-than-submit-time-is-refused.md
 [D12]: ../decisions/2026-12-09-every-cleared-carries-a-witness.md
 [D13]: ../decisions/2026-12-09-a-refuted-correction-needs-a-witness-or-is-benjamins-own.md
 [D14]: ../decisions/2026-12-09-agents-propose-through-a-cli-with-a-propose-scope.md

@@ -273,6 +273,7 @@ Every rejection is in `WorkItem/WorkItem.rejection.ts`:
 | `CorrectionMissing` | submit | the item has a version and the proposal names no correction |
 | `NothingToCorrect` | submit | the item has no version and the proposal names a correction |
 | `StartsTooEarly` | submit | a Changed starts at or before the start of the current unrefuted version |
+| `StartsInTheFuture` | submit | `validFrom` is later than `ctx.now` ([D26]) |
 | `RefutesUnknownVersion` | submit | `refutes` names no version, or one already refuted |
 | `NeedsProbe` | submit | a Cleared or Refuted with no probe, from anyone but Benjamin ([D12], [D13]) |
 | `ProbeNotForThisBlocker` | submit | when the current version is Blocked, a Cleared's probe misses its named dependency |
@@ -303,7 +304,7 @@ The five names are Capture 05's.
 | Event | Fields | What `evolve` does |
 | --- | --- | --- |
 | `ProposalSubmitted` | `organizationId`, `item`, `proposal` (with `digest`) | sets `organizationId`/`item` if unset; adds to `pending`; `submittedAt` is `envelope.at` |
-| `ProposalAccepted` | `organizationId`, `item`, `proposalId`, `ruledBy`, `signedWith`, `openedAt`, `probes` | moves the id from `pending` to `ruled` |
+| `ProposalAccepted` | `organizationId`, `item`, `proposalId`, `ruledBy`, `signedWith`, `openedAt`, `probes` | moves the id from `pending` to `ruled`; other pending proposals with the same `state` and full `reason` (including target) also emit `ProposalRejected` with `AlreadyPublished` in the same commit ([D23]) |
 | `PublicationVersionPublished` | `organizationId`, `item`, `revision`, `proposalId`, `state`, `reason`, `validFrom`, `recordedAt`, `correction`, `support`, `probes`, `proposer`, `ruledBy`, `signedWith` | appends the version (`recordedAt` guarded by `max(lastRecordedAt, envelope.at)`); increments `head`; state becomes `Published` |
 | `ProposalRejected` | `organizationId`, `item`, `proposalId`, `ruledBy`, `signedWith`, `openedAt`, `returnReason` | moves the id from `pending` to `ruled` |
 | `PublicationWithdrawn` | `organizationId`, `item`, `revision`, `ruledBy`, `signedWith`, `openedAt` | clears `pending`; sets `withdrawal` (`at` is `envelope.at`); increments `head`; terminal |
@@ -666,58 +667,26 @@ use it, so it stays.
 
 ## Open, for Benjamin
 
-Most consequential first. Each has two to four options; the first is the recommendation.
+Eight earlier open questions (all six before goal 1, plus plan-challenge scope and pulse scope) were answered on
+2026-12-09 under Benjamin's overnight delegation ([D21] to [D28], awaiting confirmation). Four remain open for
+goals 2 and 3. Each has two to four options; the first is the recommendation.
 
-1. **The first reason codes** ([D10] leaves the list to him; before goal 1).
-   - Recommended: the six above. Each names its dependency, and two need his own proposal to clear.
-   - Run 08's five, without `WaitsOnStep`: a step-on-step wait is then `WaitsOnBenjamin`.
-   - The six plus a `StepDone` probe: amends [D12]'s closed set of five.
-2. **What reason a Cleared proposal carries** (before goal 1).
-   - Recommended: the same dependency `Reason` code as the `Blocked` version it clears, rendered with a
-     cleared-tense catalog entry (such as "Pull request {number} merged", "Goal {goal} is done", "Cleared by
-     Benjamin"). Keeps one closed list of six codes and pairs directly with `ProbeNotForThisBlocker`.
-   - Separate `ClearedReason` codes (such as `PullRequestMerged`, `GoalCompleted`, `ClearedByBenjamin`).
-   - `reason` on `Blocked` only; `Cleared` renders from its probe or "Cleared by Benjamin".
-3. **The other proposals of a queue row when one is accepted** (before goal 1).
-   - Recommended: those with the same state and reason close as "Already published" in the same commit; the rest
-     stay, marked Behind. Fewer touches, and nothing is accepted in bulk.
-   - All stay, marked Behind, and each needs its own ruling.
-   - All close in the same commit.
-4. **What raises a plan's challenge** ([D08]).
-   - Recommended: only probes on cited evidence (`FileDigestAtHead` on the plan rows a version cites); on a Blocked
-     version, a changed digest flags the row for Benjamin's review without bypassing [D12]'s witness rule for
-     Cleared.
-   - A recheck that also reads every plan's blocker headings (44 of 96 plans, three spellings) and Waits-on columns.
-5. **Unknown as a claimed state** (before goal 1).
-   - Recommended: no; only Blocked and Cleared, and "Not known" where no version applies.
-   - Yes: a third state, "Unknown", that Benjamin accepts when nobody knows.
-6. **Return reasons on a rejection** (before goal 1).
-   - Recommended: the closed list above, so a return carries no instruction.
-   - The closed list plus one line of his own words.
-   - Free text only.
-7. **A start later than the submit time** (before goal 1).
-   - Recommended: refused, so nothing is published about the future (`StartsInTheFuture`).
-   - Allowed, and shown with its start.
-8. **Which steps the pulse counts.**
-   - Recommended: the steps of goals not yet complete, whose plan status is not `done` or `dropped`.
-   - Every step of every plan.
-   - Only steps with a publication.
-9. **The screen words.**
+1. **The screen words.**
    - Recommended: the tables above (with `ProbeAnswer.NotChecked` shown as "Could not check").
    - "Cleared" on screen in place of "Not blocked".
    - "Taken back" for a withdrawal, which the import already uses for another act.
-10. **Who rules, in code.**
-    - Recommended: any admin of the organization with a registered passkey; a second person is then a role, not a
-      change of code.
-    - Benjamin's member id only.
-11. **Where passkeys are stored in goal 2.**
-    - Recommended: on the existing PostgreSQL auth store where [`Passkey.config.ts:28`][passkey] already runs
-      (`PluginStores.Enum.Postgres`), avoiding a second passkey table.
-    - Add a D1 `Passkey.table.ts` and switch `Passkey.config.ts` to `PluginStores.Enum.Both`.
-12. **A lost passkey.**
-    - Recommended: two passkeys registered from the start.
-    - One passkey and a recovery path.
-    - One passkey, the risk accepted.
+2. **Who rules, in code.**
+   - Recommended: any admin of the organization with a registered passkey; a second person is then a role, not a
+     change of code.
+   - Benjamin's member id only.
+3. **Where passkeys are stored in goal 2.**
+   - Recommended: on the existing PostgreSQL auth store where [`Passkey.config.ts:28`][passkey] already runs
+     (`PluginStores.Enum.Postgres`), avoiding a second passkey table.
+   - Add a D1 `Passkey.table.ts` and switch `Passkey.config.ts` to `PluginStores.Enum.Both`.
+4. **A lost passkey.**
+   - Recommended: two passkeys registered from the start.
+   - One passkey and a recovery path.
+   - One passkey, the risk accepted.
 
 [D01]: ../decisions/2026-12-09-the-packet-covers-the-whole-design-pilot-first.md
 [D02]: ../decisions/2026-12-09-the-pilots-people-are-benjamin-and-his-agents.md
@@ -739,6 +708,14 @@ Most consequential first. Each has two to four options; the first is the recomme
 [D18]: ../decisions/2026-12-09-the-review-load-is-measured-before-it-is-capped.md
 [D19]: ../decisions/2026-12-09-per-agent-numbers-are-on-a-private-page-not-the-pulse.md
 [D20]: ../decisions/2026-12-09-the-pilot-has-no-offline-queue.md
+[D21]: ../decisions/2026-12-09-the-pilot-starts-with-six-reason-codes.md
+[D22]: ../decisions/2026-12-09-a-cleared-proposal-reuses-its-dependency-reason-code.md
+[D23]: ../decisions/2026-12-09-accepting-a-proposal-closes-matching-pending-proposals.md
+[D24]: ../decisions/2026-12-09-unknown-is-not-a-claimable-state.md
+[D25]: ../decisions/2026-12-09-reject-proposal-accepts-a-closed-list-of-return-reasons.md
+[D26]: ../decisions/2026-12-09-a-proposal-starting-later-than-submit-time-is-refused.md
+[D27]: ../decisions/2026-12-09-only-probes-on-cited-evidence-raise-a-plan-challenge.md
+[D28]: ../decisions/2026-12-09-the-pulse-counts-open-steps-of-active-goals.md
 [R07]: ../research/07-the-lanes-merged-and-checked.md
 [R08]: ../research/08-a-divergent-run-on-six-frames.md
 [C03]: ../capture/03-Module-Design.md

@@ -4,7 +4,7 @@ title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
 status: active
 stage: shape
-next: "the seven design documents in design/ passed the five-lens review by Gemini 4 Neon; owed: Benjamin's answers to the open questions (six before goal 1, twelve total), then the brief."
+next: "the seven design documents in design/ passed Gemini 4 Neon's five-lens review and all six before-goal-1 open questions (plus plan challenges and pulse scope) are settled by delegated orchestrator decision; owed: Benjamin's confirmation of those eight delegated decisions, the four remaining goal-2/3 open questions, then the brief."
 ---
 
 # Federated knowledge
@@ -53,8 +53,9 @@ every statement about a library comes from reading its installed source.
 
 ## Decisions
 
-Twenty, all answered by Benjamin by dialog on 2026-12-09 (`bun run beep decisions list explorations/federated-knowledge`
-prints them):
+Twenty-eight, printed by `bun run beep decisions list explorations/federated-knowledge`: twenty answered by Benjamin
+by dialog on 2026-12-09 and eight answered by the orchestrator under Benjamin's overnight delegation on 2026-12-09
+(awaiting confirmation):
 
 - [A correction is Changed or Refuted, on versions with a start and no end](decisions/2026-12-09-a-correction-is-changed-or-refuted-on-open-ended-versions.md).
 - [A passkey touch signs each decision](decisions/2026-12-09-a-passkey-touch-signs-each-decision.md).
@@ -76,6 +77,14 @@ prints them):
 - [The pilot's people are Benjamin and his agents](decisions/2026-12-09-the-pilots-people-are-benjamin-and-his-agents.md).
 - [The primitives are built in the first goal, after the brief](decisions/2026-12-09-the-primitives-are-built-in-the-first-goal.md).
 - [The review load is measured before it is capped](decisions/2026-12-09-the-review-load-is-measured-before-it-is-capped.md).
+- [The pilot starts with six reason codes](decisions/2026-12-09-the-pilot-starts-with-six-reason-codes.md) (delegated).
+- [A Cleared proposal reuses its dependency reason code](decisions/2026-12-09-a-cleared-proposal-reuses-its-dependency-reason-code.md) (delegated).
+- [Accepting a proposal closes matching pending proposals](decisions/2026-12-09-accepting-a-proposal-closes-matching-pending-proposals.md) (delegated).
+- [Unknown is not a claimable state](decisions/2026-12-09-unknown-is-not-a-claimable-state.md) (delegated).
+- [RejectProposal accepts a closed list of return reasons](decisions/2026-12-09-reject-proposal-accepts-a-closed-list-of-return-reasons.md) (delegated).
+- [A proposal starting later than submit time is refused](decisions/2026-12-09-a-proposal-starting-later-than-submit-time-is-refused.md) (delegated).
+- [Only probes on cited evidence raise a plan challenge](decisions/2026-12-09-only-probes-on-cited-evidence-raise-a-plan-challenge.md) (delegated).
+- [The pulse counts open steps of active goals](decisions/2026-12-09-the-pulse-counts-open-steps-of-active-goals.md) (delegated).
 
 ## Design
 
@@ -90,11 +99,10 @@ evidence, repository fit, tests, and person and prose).
 
 ## Open questions
 
-Each design document ends with "Open, for Benjamin". Those marked "before goal 1" in
-[the plan](design/06-build-vendor-and-phased-plan.md#open-for-benjamin) come first: the first reason codes, what
-reason a Cleared proposal carries, what happens to a row's other proposals when one is accepted, Unknown as a
-claimed state, return reasons on a rejection, and a start later than the submit time. The spine's list of twelve is
-the full set.
+All six "before goal 1" questions (plus plan-challenge scope and pulse scope) were answered under Benjamin's
+overnight delegation and recorded in `decisions/` (awaiting confirmation). Four questions remain open in
+[the spine](design/00-spine.md#open-for-benjamin) for goals 2 and 3: screen words, who rules in code, where
+passkeys are stored in goal 2, and a lost passkey.
 
 ## Trail
 
@@ -116,3 +124,6 @@ the full set.
   fixed every required finding across decisions, evidence, repository fit, tests (expanded goal 1 to 54 ordered
   tests and goal 2 to 11), and screens/prose, and added two open questions (Cleared reason before goal 1; passkey
   storage before goal 2).
+- 2026-12-09: eight open questions (all six before goal 1, plus plan-challenge scope and pulse scope) answered by
+  the orchestrator under Benjamin's overnight delegation and recorded with `chose: orchestrator` and
+  `asked: delegated`.

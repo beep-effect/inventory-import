@@ -407,14 +407,13 @@ in [the plan](06-build-vendor-and-phased-plan.md).
 
 ## Open, for Benjamin
 
-1. **The other proposals of a queue row when one is accepted** (spine, question 3).
-   - Recommended: those with the same state and reason close as "Already published" in the same commit; the rest
-     stay, marked Behind. This adds an event case to the accept and is decided before goal 1 starts.
-   - All stay, marked Behind, each ruled on its own.
-   - All close in the same commit.
-2. **A start later than the submit time** (spine, question 7).
-   - Recommended: refused at submit, a new rejection `StartsInTheFuture`.
-   - Allowed, and shown with its start.
+None remain for the domain model: both earlier questions were answered on 2026-12-09 under Benjamin's overnight
+delegation (awaiting confirmation):
+
+- Accepting a proposal closes other pending proposals on the same item with the same `state` and full dependency
+  `reason` (including target) as `ProposalRejected` with `AlreadyPublished` in the same commit; proposals with a
+  different state, reason code or target stay pending and are marked Behind ([D23]).
+- A proposal with `validFrom > ctx.now` is refused at submit with `StartsInTheFuture` ([D26]).
 
 [D02]: ../decisions/2026-12-09-the-pilots-people-are-benjamin-and-his-agents.md
 [D03]: ../decisions/2026-12-09-the-primitives-are-built-in-the-first-goal.md
@@ -423,6 +422,8 @@ in [the plan](06-build-vendor-and-phased-plan.md).
 [D11]: ../decisions/2026-12-09-a-proposal-carries-one-support-set-with-labelled-sources.md
 [D12]: ../decisions/2026-12-09-every-cleared-carries-a-witness.md
 [D13]: ../decisions/2026-12-09-a-refuted-correction-needs-a-witness-or-is-benjamins-own.md
+[D23]: ../decisions/2026-12-09-accepting-a-proposal-closes-matching-pending-proposals.md
+[D26]: ../decisions/2026-12-09-a-proposal-starting-later-than-submit-time-is-refused.md
 [D17]: ../decisions/2026-12-09-benjamins-own-claims-take-two-steps-and-say-self-accepted.md
 [R07]: ../research/07-the-lanes-merged-and-checked.md
 [map]: ../../../docs/map.md
