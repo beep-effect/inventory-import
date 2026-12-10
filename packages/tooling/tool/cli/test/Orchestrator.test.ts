@@ -287,6 +287,13 @@ describe("the merge fence", () => {
     expect(Str.includes("generation 1 of the orchestrator role is held by")(said)).toBe(true)
   })
 
+  it("a refusal names the stamp that makes a session the owner", () => {
+    const leave = mergeLeave({ number: 12, footer: O.none(), me: second.session, current: O.none(), now: start })
+    const said = leave.pipe(Result.flip, Result.getOrThrow)
+    expect(Str.includes("it has no provenance footer")(said)).toBe(true)
+    expect(Str.includes("`bun run beep pr open` on its branch")(said)).toBe(true)
+  })
+
   it("an empty record and a lapsed holder give no leave", () => {
     const empty = mergeLeave({ number: 12, footer: O.none(), me: second.session, current: O.none(), now: start })
     expect(Str.includes("no session holds the orchestrator role")(empty.pipe(Result.flip, Result.getOrThrow))).toBe(

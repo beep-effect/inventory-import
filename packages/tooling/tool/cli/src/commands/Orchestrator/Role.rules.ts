@@ -300,6 +300,18 @@ export const ownsPull = (ask: { readonly footer: O.Option<Footer>; readonly me: 
   })
 
 /**
+ * How a session that opened or pushed a pull request without stamping it becomes its owner: a pull request opened with
+ * `gh` carries no footer, and a footer names only the sessions that stamped it.
+ */
+const stampWords = (me: SessionNamed): string =>
+  O.match(idOf(me), {
+    onNone: () =>
+      "This session has neither a T3 thread nor a harness session id, so no footer can name it; the holder merges it.",
+    onSome: () =>
+      "A session that opened or pushed it without a stamp runs `bun run beep pr open` on its branch, which adds that session to the footer, then merges again."
+  })
+
+/**
  * Whether the session asking may merge a pull request it does not own: only while it holds the current generation of
  * the orchestrator role. The leave is that generation; a refusal names the pull request's owners and the role's holder.
  *
@@ -335,7 +347,7 @@ export const mergeLeave = (ask: {
           : `generation ${record.generation} of the orchestrator role is held by ${holderWords(record.holder)}`
   })
   return Result.fail(
-    `Refused: this session, ${sessionWords(ask.me)}, neither owns #${ask.number} nor holds the orchestrator role: ${owners}, and ${holder}. The owner or the holder merges it; a session that should hold the role runs \`bun run beep orchestrator claim\` first.`
+    `Refused: this session, ${sessionWords(ask.me)}, neither owns #${ask.number} nor holds the orchestrator role: ${owners}, and ${holder}. The owner or the holder merges it; a session that should hold the role runs \`bun run beep orchestrator claim\` first. ${stampWords(ask.me)}`
   )
 }
 
