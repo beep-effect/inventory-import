@@ -8,9 +8,11 @@ import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Checkbox } from "@inventory/ui/components/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
@@ -28,6 +30,14 @@ import {
   secondFactor
 } from "./Authenticator.atoms.ts"
 import { RecoveryHistory } from "./RecoveryHistory.component.tsx"
+
+const readConfirmation = readScalarForm(
+  S.Struct({
+    confirmation: S.RedactedFromValue(S.String).annotateKey({
+      description: "Secret confirming the selected authenticator action"
+    })
+  })
+)
 
 type Enrollment = typeof enrollment
 type Secret = Redacted.Redacted<string>
@@ -48,10 +58,10 @@ function ConfirmSecret(props: {
       onSubmit={(event) => {
         event.preventDefault()
         const form = event.currentTarget
-        const value = new FormData(form).get("confirmation")
-        if (typeof value === "string") {
+        const value = readConfirmation(form)
+        if (O.isSome(value)) {
           form.reset()
-          props.submit(Redacted.make(value))
+          props.submit(value.value.confirmation)
         }
       }}
     >
