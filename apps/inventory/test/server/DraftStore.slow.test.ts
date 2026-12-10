@@ -382,8 +382,7 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
           yield* twin.write([write])
           yield* d1.write(A.contains(writtenTwice, label) ? [write, write] : [write])
           const actual = yield* same
-          const check = R.get(afterWrite, label)
-          if (O.isSome(check)) check.value(actual)
+          O.map(R.get(afterWrite, label), (expectation) => expectation(actual))
           if (label === "match that names one part") {
             yield* d1.write([writes.act])
             yield* same

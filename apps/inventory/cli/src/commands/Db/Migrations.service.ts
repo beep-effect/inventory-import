@@ -118,9 +118,9 @@ const uncheckedColumn = (config: TableConfig): O.Option<string> => {
  * written by hand with a property test as its twin).
  */
 const tableProblem = (config: TableConfig): O.Option<string> =>
-  O.orElse(
-    O.orElse(repeatedColumn(config), () => misnamedCheck(config)),
-    () => uncheckedColumn(config)
+  repeatedColumn(config).pipe(
+    O.orElse(() => misnamedCheck(config)),
+    O.orElse(() => uncheckedColumn(config))
   )
 
 /** A row of the migrated database's catalog, as the checks read it: one table or trigger with its SQL. */
