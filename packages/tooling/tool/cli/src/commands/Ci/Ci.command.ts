@@ -80,7 +80,9 @@ import {
   scanAttempts,
   similarCodeFullStep,
   similarCodeScanStep,
+  similarCodeSplitStep,
   similarCodeStep,
+  formerVerdictsFile,
   sliceFiles,
   verdictsFolder
 } from "./SimilarCode.task.ts"
@@ -307,6 +309,21 @@ export const ciSimilarCodeFullCommand = Command.make(
 )
 
 /**
+ * `ci similar-code-split`.
+ *
+ * @category programs
+ */
+export const ciSimilarCodeSplitCommand = Command.make("similar-code-split", {}, () => similarCodeSplitStep()).pipe(
+  Command.withShortDescription(
+    `Moves the verdicts left in ${formerVerdictsFile} into ${verdictsFolder}, one file for each, and deletes the file`
+  ),
+  Command.withDescription(
+    `Run on a branch after merging \`main\`, when the branch added verdicts to ${formerVerdictsFile}: writes each verdict to ${verdictsFolder}/<its review key's last part>.json, skips a review key whose file is there, and deletes ${formerVerdictsFile}. Says how many it moved and how many it left. With no ${formerVerdictsFile}, it says so and changes nothing.`
+  ),
+  example({ does: "Moves this branch's verdicts from the former file into the folder" })
+)
+
+/**
  * `ci similar-code <candidates>...`.
  *
  * @category programs
@@ -474,6 +491,7 @@ export const ciSteps = A.make(
   ciFallowTestsCommand,
   ciSimilarCodeScanCommand,
   ciSimilarCodeFullCommand,
+  ciSimilarCodeSplitCommand,
   ciSimilarCodeCommand,
   ciNightlyFailedCommand,
   ciNightRedCommand,

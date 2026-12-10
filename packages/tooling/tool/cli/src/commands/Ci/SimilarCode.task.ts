@@ -635,6 +635,57 @@ const committedVerdicts = Effect.fn("Ci.similarCodeVerdicts")(function* (): Effe
 
 const encodeVerdicts = S.encodeUnknownEffect(S.fromJsonString(SimilarCodeVerdicts))
 
+/**
+ * The verdicts file the folder replaced, from the root: one array of every verdict, which `ci similar-code-split` moves
+ * into the folder.
+ *
+ * @category constants
+ */
+export const formerVerdictsFile = ".fallow-similar-code-verdicts.json"
+
+const encodeVerdictText = S.encodeEffect(S.fromJsonString(SimilarCodeVerdict, { space: 2 }))
+
+/** Writes a verdict to its file of the folder, unless that file is there; whether it wrote it. */
+const placeVerdict = Effect.fn("Ci.similarCodePlace")(function* (
+  verdict: SimilarCodeVerdict
+): Effect.fn.Return<boolean, RepoError, Repo> {
+  const repo = yield* Repo
+  const target = repo.join(repo.root, verdictsFolder, verdictFileName(verdict.review_key))
+  if (yield* repo.exists(target)) return false
+  const text = yield* encodeVerdictText(verdict).pipe(
+    Effect.mapError((issue) => RepoError.make({ path: target, message: issue.message }))
+  )
+  yield* repo.write(target, `${text}\n`)
+  return true
+})
+
+/**
+ * `ci similar-code-split`: moves every verdict left in the former verdicts file into the folder, one file for each,
+ * skipping a review key whose file is there, then deletes the former file. A branch runs it after merging `main`, so
+ * the verdicts it added to the former file are kept.
+ *
+ * @category programs
+ */
+export const similarCodeSplitStep = Effect.fn("Ci.similarCodeSplit")(function* (): Effect.fn.Return<
+  void,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const former = repo.join(repo.root, formerVerdictsFile)
+  if (!(yield* repo.exists(former))) {
+    yield* Console.log(`similar-code split: there is no ${formerVerdictsFile}; every verdict is in ${verdictsFolder}`)
+    return
+  }
+  const document = yield* repo.json(SimilarCodeVerdicts)(former)
+  const placed = yield* Effect.forEach(document.verdicts, placeVerdict, { concurrency: 1 })
+  yield* repo.remove(former)
+  const moved = A.length(A.filter(placed, (wrote) => wrote))
+  yield* Console.log(
+    `similar-code split: moved ${moved} verdicts into ${verdictsFolder}, left ${placed.length - moved} whose review key had its file there, and deleted ${formerVerdictsFile}`
+  )
+})
+
 const review = (input: { readonly file: string; readonly verdicts: string; readonly required: boolean }) => {
   const required = input.required ? ["--require-verdict-for-each-candidate"] : []
   return [

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import type { RepoError } from "../src/Cli.errors.ts"
+import { Repo } from "../src/Repo.service.ts"
 import { render } from "../src/Report.schema.ts"
 import {
   SimilarCodeDiscovery,
@@ -12,18 +15,21 @@ import {
   SimilarCodeVerdicts,
   answerFindings,
   comparisonCapped,
+  formerVerdictsFile,
   gatheredVerdicts,
   halves,
   joinedFindings,
   partialFindings,
   similarCodeSentence,
+  similarCodeSplitStep,
   sliceCandidates,
   sliceDiscovery,
   unembedded,
   verdictFileName,
+  verdictsFolder,
   verdictsOf
 } from "../src/commands/Ci/SimilarCode.task.ts"
-import { json, printed } from "./support/tree.ts"
+import { inTree, json, printed } from "./support/tree.ts"
 
 const decodeDiscovery = (text: string) =>
   S.decodeResult(S.fromJsonString(SimilarCodeDiscovery))(text).pipe(Result.getOrThrow)
@@ -285,4 +291,45 @@ describe("ci similar-code", () => {
       ])
     ).toEqual(Result.fail("aa11.json and cc33.json both give a verdict on similar-code:candidate:v1:c1"))
   })
+
+  it.effect(
+    "moves the verdicts left in the former file into the folder, keeps a file already there, and deletes the former file",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const verdict = (ids: { readonly key: string; readonly rationale: string }) => ({
+        candidate_id: `similar-code:candidate:v1:${ids.key}`,
+        review_key: `similar-code:review:v1:${ids.key}`,
+        candidate_worthy: true,
+        behaviorally_equivalent: false,
+        refactor_safe: false,
+        outcome: "related-but-distinct",
+        rationale: ids.rationale
+      })
+      const files = yield* inTree(
+        {
+          [formerVerdictsFile]: json({
+            schema_version: "1",
+            verdicts: [
+              verdict({ key: "aa11", rationale: "From the branch." }),
+              verdict({ key: "bb22", rationale: "New." })
+            ]
+          }),
+          [`${verdictsFolder}/aa11.json`]: json(verdict({ key: "aa11", rationale: "From main." }))
+        },
+        Effect.gen(function* () {
+          yield* similarCodeSplitStep()
+          const repo = yield* Repo
+          const read = (file: string) =>
+            Effect.map(
+              repo.json(SimilarCodeVerdict)(repo.join(repo.root, verdictsFolder, file)),
+              (one) => one.rationale
+            )
+          const former = yield* repo.exists(repo.join(repo.root, formerVerdictsFile))
+          const kept = yield* read("aa11.json")
+          const moved = yield* read("bb22.json")
+          return { former, kept, moved }
+        })
+      )
+      expect(files).toEqual({ former: false, kept: "From main.", moved: "New." })
+    })
+  )
 })
