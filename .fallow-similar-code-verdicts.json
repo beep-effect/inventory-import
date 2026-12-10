@@ -14921,7 +14921,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -16758,6 +16758,60 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "basicGitAnswer dispatches several git discovery commands; revParseAnswer implements only the rev-parse branch and distinguishes shallow status, the broken tip reference and the main tip. They are a caller and its case handler."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c91e6c33aea08945cc4d33241e3e1d6526a59843043e9ee070af4f6b4ebee825",
+      "review_key": "similar-code:review:v1:35f0c3b065a8a0d358d194c853e626195264612dbc2ad7b96349f671d9dac3fe",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Forbidden matches HTTP 403, AuthorizationFault and permission codes 5020 or 120. Authentication matches HTTP 401, AuthenticationFault and credential codes 100, 110 or 3200. The caller dispatches them to distinct typed errors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f808b2269f2492b90d023de7cd9627622839962919bdcbc643cd062bcf573d60",
+      "review_key": "similar-code:review:v1:0a4d0da49e5a24c7cb779d068ea18fcd7c5a1889bdc4623f1c6e989359e59818",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Conflict matches HTTP 409 or duplicate and conflict codes 6140, 6240 and 630. Authentication also inspects the Intuit fault type and accepts a different status and code set. A caller handles these failures differently."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d4d2c333e0e5cc06e261a479314c3f606305754f4c501f2888a26a93868ff354",
+      "review_key": "similar-code:review:v1:059ef7997f9026bd5d65c55b770804747878ec17be8c6d70d1b53957bd496a09",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Forbidden recognizes an authorization fault by status, Intuit fault type or permission code. Conflict recognizes a conflict by status or duplicate and conflict codes. Their separate predicates select different error constructors."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4c50952bdd5b2da67ff28d94435f288d19e7c7e44b01809706989d4e2ac5e768",
+      "review_key": "similar-code:review:v1:81bc9c0443fb11e33358f51332f34728cccd41106c3bbff8fe5ed20bc6020ff4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The text decoder calls extractJsonFault after JSON parsing and supplies an HTTP fallback for malformed or fault-free responses. The extractor accepts a decoded payload and returns None when neither the root nor QueryResponse contains a fault. That absence also lets successful envelopes proceed."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1117b2d249481cccb5e97db99f6988f79ff59a34aec383af8a72e96a6e8d9ae4",
+      "review_key": "similar-code:review:v1:0018acbe8d2d0c49729b6f92cfc147614f9512da0565d39cecda1f21f0dd3b01",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "parseJsonBody accepts JSON text and returns any decoded value, including primitives. requireRootRecord accepts a decoded value and requires an object before envelope fields can be read. Both use decodeFailed for operation context."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7a2e56bcd1f12e07413c1c84c589b727eb448f27af7830c240f184a0eab6211e",
+      "review_key": "similar-code:review:v1:fef2f6b1ef332bf5b3a70fd98c75f447d111deef6799279f82250f173509f5be",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both decoders already share extractJsonFault. Batch outcomes carry bId and preserve the whole successful entry. Upload success requires an Attachable object and returns that object. An upload entry missing both Fault and Attachable yields no outcome."
     }
   ]
 }

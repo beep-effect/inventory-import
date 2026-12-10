@@ -20,6 +20,7 @@ import { i18nCommand } from "./commands/I18n/I18n.command.ts"
 import { journeyCommand } from "./commands/Journey/Journey.command.ts"
 import { lighthouseCommand } from "./commands/Lighthouse/Lighthouse.command.ts"
 import { parityCommand } from "./commands/Parity/Record.command.ts"
+import { quickBooksSandboxCommand } from "./commands/QuickBooks/QuickBooksSandbox.command.ts"
 import { telemetryCommand } from "./commands/Telemetry/Telemetry.command.ts"
 
 /**
@@ -40,6 +41,7 @@ export const rootCommand = Command.make("inventory").pipe(
     telemetryCommand,
     buildCommand,
     parityCommand,
+    quickBooksSandboxCommand,
     lighthouseCommand,
     i18nCommand,
     journeyCommand,

@@ -131,6 +131,8 @@
       "packages/drivers/duckdb/tsconfig.test.json",
       "packages/drivers/openrouter/tsconfig.json",
       "packages/drivers/openrouter/tsconfig.test.json",
+      "packages/drivers/quickbooks-online/tsconfig.json",
+      "packages/drivers/quickbooks-online/tsconfig.test.json",
       "packages/foundation/browser/browser/tsconfig.json",
       "packages/foundation/browser/browser/tsconfig.test.json",
       "packages/foundation/modeling/agent-record-model/tsconfig.json",
