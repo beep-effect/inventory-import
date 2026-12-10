@@ -106,16 +106,17 @@ function CellValueAlone(props: CellValueAloneProps) {
   const { mark } = props
   const alone = isAlone(mark)
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <ins className="inline-flex max-w-full min-w-0 no-underline">
+    <Tooltip type="description">
+      {/* The insertion mark wraps the trigger, which owns no type style: the underline comes off here. */}
+      <ins className="inline-flex max-w-full min-w-0 no-underline">
+        <TooltipTrigger render={<span className="inline-flex max-w-full min-w-0" />}>
           <span className="sr-only">{`${say(alone ? c.SpacesProposed.make({}) : c.EmptyProposed.make({}))} `}</span>
           <ProposedValueChip>
             {mark.to}
             <FixMark by={mark.by} />
           </ProposedValueChip>
-        </ins>
-      </TooltipTrigger>
+        </TooltipTrigger>
+      </ins>
       <TooltipContent>
         {alone ? say(c.SpacesTrimmed.make({ value: spellingOf(mark.from) })) : say(c.WasEmpty.make({}))}
       </TooltipContent>

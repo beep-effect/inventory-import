@@ -170,24 +170,28 @@ type EditTriggerInput = { readonly item: StoredItem; readonly saving: boolean }
 
 /** The phone card's Edit button, which reads Saving while the item's save is on its way. */
 const editButton = ({ item, saving }: EditTriggerInput) => (
-  <Button variant="outline" size="touch" disabled={saving} data-edit-item={item.id}>
+  <DialogTrigger render={<Button variant="outline" size="touch" disabled={saving} data-edit-item={item.id} />}>
     {saving ? "Saving" : "Edit"}
     <span className="sr-only"> {item.name}</span>
-  </Button>
+  </DialogTrigger>
 )
 
 /** The row's pencil, which reads Saving while the item's save is on its way. */
 const pencilButton = ({ item, saving }: EditTriggerInput) => (
-  <Button
-    variant="ghost"
-    size="icon-xs"
-    title={`${saving ? "Saving" : "Edit"} ${item.name}`}
-    disabled={saving}
-    data-edit-item={item.id}
+  <DialogTrigger
+    render={
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        title={`${saving ? "Saving" : "Edit"} ${item.name}`}
+        disabled={saving}
+        data-edit-item={item.id}
+      />
+    }
   >
     {saving ? <span className="text-xs">Saving</span> : <PencilIcon aria-hidden />}
     <span className="sr-only">{saving ? ` ${item.name}` : `Edit ${item.name}`}</span>
-  </Button>
+  </DialogTrigger>
 )
 
 /** The button that opens the editor, by the trigger a place asks for. */
@@ -220,7 +224,7 @@ export function ItemEditor(props: ItemEditorProps) {
         else setEditor(ItemEditorState.Message.cases.Closed.make({}))
       }}
     >
-      <DialogTrigger asChild>{editTrigger[props.trigger]({ item: props.item, saving })}</DialogTrigger>
+      {editTrigger[props.trigger]({ item: props.item, saving })}
       {ItemEditorState.State.match(editor, {
         Closed: () => null,
         Open: (open) => (

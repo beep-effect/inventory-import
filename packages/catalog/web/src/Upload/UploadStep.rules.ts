@@ -55,14 +55,20 @@ export const continueOffered = (input: {
 }
 
 /**
- * The kit's own words ("File type not accepted") are not the person's: say what the file is not.
+ * The picker's reasons are codes (`file-type`, `too-many-files`), not the person's words: say what the file is not, or
+ * that one file is taken at a time.
  *
  * @category formatting
  */
-export const rejectedSentence = (input: { readonly fileName: string; readonly why: string }): string =>
-  input.why === "File type not accepted"
+export const rejectedSentence = (input: {
+  readonly fileName: string
+  readonly reasons: ReadonlyArray<string>
+}): string =>
+  A.contains(input.reasons, "file-type")
     ? `"${input.fileName}" is not a spreadsheet. Choose a .csv or .xlsx file.`
-    : input.why
+    : A.contains(input.reasons, "too-many-files")
+      ? `Choose one file at a time: "${input.fileName}" was not taken.`
+      : `"${input.fileName}" could not be taken. Choose a .csv or .xlsx file.`
 
 /**
  * How many older files the list leaves out, and what makes them show.

@@ -17,12 +17,12 @@ import * as Atom from "effect/reactivity/Atom"
 
 import type { Table } from "@tanstack/react-table"
 import { table_setOptions } from "@tanstack/react-table/static-functions"
-import { toast } from "sonner"
 
 import { closest, data, query } from "@beep/browser/Dom"
 
 import { stringify } from "@inventory/ui/Json.rules"
 import type { DataTableFeatures } from "@inventory/ui/components/data-table/data-table-features"
+import { toast } from "@inventory/ui/components/toast"
 
 import { Outcome, act, actsOf, focusOf, writtenOf } from "../Draft/Act.rules.ts"
 import { entries as entriesOf, nextKind, sections as sectionsOf } from "../Draft/Lines.rules.ts"
@@ -133,7 +133,7 @@ export interface RegionTable {
      * import type { RegionTable } from "./RegionTable.runtime.ts"
      * import { tableWithUndo } from "../../test/support/ReviewTable.ts"
      *
-     * vi.mock("sonner", () => ({ toast: vi.fn() }))
+     * vi.mock("@inventory/ui/components/toast", () => ({ toast: vi.fn(() => "1"), Toaster: () => null }))
      * vi.hoisted(() => {
      *   vi.stubGlobal("document", { cookie: "" })
      *   vi.stubGlobal("window", { innerWidth: 320, addEventListener() {}, removeEventListener() {} })
@@ -162,7 +162,7 @@ export interface RegionTable {
      * import type { RegionTable } from "./RegionTable.runtime.ts"
      * import { tableWithUndo } from "../../test/support/ReviewTable.ts"
      *
-     * vi.mock("sonner", () => ({ toast: vi.fn() }))
+     * vi.mock("@inventory/ui/components/toast", () => ({ toast: vi.fn(() => "1"), Toaster: () => null }))
      * vi.hoisted(() => {
      *   vi.stubGlobal("document", { cookie: "" })
      *   vi.stubGlobal("window", { innerWidth: 320, addEventListener() {}, removeEventListener() {} })
@@ -532,7 +532,7 @@ export const makeRegionTable: {
     const shown = toast(announcement, {
       action: {
         label: say(RegionControl.cases.Undo.make({})),
-        onClick: () => {
+        onAction: () => {
           const isLast = O.isNone(recorded)
             ? O.exists(A.last(registry.get(region.input.decisions).undo), (step) =>
                 O.exists(lastStep, (last) => last === step)

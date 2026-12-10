@@ -727,10 +727,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
 
   const importButton = React.useRef<HTMLButtonElement>(null)
   // The confirm step is opened by the import button without being its trigger, so it hands focus back itself.
-  const backToImport = (event: Event) => {
-    event.preventDefault()
-    importButton.current?.focus()
-  }
+  const backToImport = () => importButton.current
   const { pressMain, lookAt, confirm } = importConfirmation({
     mode: props.mode,
     main,

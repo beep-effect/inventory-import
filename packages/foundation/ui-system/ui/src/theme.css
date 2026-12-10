@@ -1,7 +1,8 @@
 /* The design system's stylesheet: the Tailwind entry, the theme's tokens (colour, type, radius, table sizes), the
    faces and the base layer. The app imports it and names the files Tailwind reads classes from (`@source`). */
+/* ui-sdk's layer comes first, so every Tailwind layer and every unlayered rule wins over its behaviour CSS. */
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss" source(none);
-@import "tw-animate-css";
 @import "./utilities.css";
 
 /*
@@ -36,6 +37,11 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+/* A popup's side, as ui-sdk writes it on its content (`data-side`): `side-bottom:origin-top`. */
+@custom-variant side-top (&[data-side="top"]);
+@custom-variant side-right (&[data-side="right"]);
+@custom-variant side-bottom (&[data-side="bottom"]);
+@custom-variant side-left (&[data-side="left"]);
 
 /*
  * Design tokens: Benjamin's brand (`@beep/brand`, MIT; notice in public/LICENSE-brand.txt). Surfaces and text are
@@ -266,6 +272,19 @@
     }
     to {
       transform: translateX(300%);
+    }
+  }
+  /* The caret of a one-time-code slot that has focus: it blinks, as a text box's caret does. */
+  --animate-caret-blink: caret-blink 1.25s ease-out infinite;
+  @keyframes caret-blink {
+    0%,
+    70%,
+    100% {
+      opacity: 1;
+    }
+    20%,
+    50% {
+      opacity: 0;
     }
   }
 }

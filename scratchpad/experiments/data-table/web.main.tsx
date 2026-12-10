@@ -11,7 +11,6 @@ import * as React from "react"
 import * as ReactDOMClient from "react-dom/client"
 
 import { ThemeProvider } from "@inventory/ui/Theme.component"
-import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 import { DataTableScreen } from "./DataTableScreen.screen.tsx"
 
@@ -23,9 +22,7 @@ if (O.isSome(root)) {
     <React.StrictMode>
       <RegistryProvider>
         <ThemeProvider>
-          <TooltipProvider>
-            <DataTableScreen />
-          </TooltipProvider>
+          <DataTableScreen />
         </ThemeProvider>
       </RegistryProvider>
     </React.StrictMode>

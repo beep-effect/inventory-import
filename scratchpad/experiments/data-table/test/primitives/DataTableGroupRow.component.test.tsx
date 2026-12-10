@@ -22,7 +22,6 @@ import { drawKey } from "@inventory/data-table/GroupHeading.rules"
 import { Drawn } from "@inventory/data-table/Kit.rules"
 import { TitlePlace } from "@inventory/data-table/values/TitlePlace.value"
 import { Table, TableBody } from "@inventory/ui/components/table"
-import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 
@@ -185,22 +184,24 @@ describe("a group's row, its button and its heading", () => {
 
   it("lists no grouping as the sort menu lists no sorting", () => {
     const html = ReactDOMServer.renderToStaticMarkup(
-      <TooltipProvider>
-        <DataTableGroupMenu columns={[{ id: "category", label: "Category" }]} keys={[]} onChange={() => undefined} />
-      </TooltipProvider>
+      <DataTableGroupMenu
+        columns={[{ id: "category", label: "Category" }]}
+        keys={[]}
+        align="end"
+        onChange={() => undefined}
+      />
     )
     // The Group control shows only its icon while the rows are ungrouped.
     expect(html).toContain('aria-label="Group"')
     expect(html).toContain("size-9")
     expect(html).not.toContain("</svg>Group")
     const grouped = ReactDOMServer.renderToStaticMarkup(
-      <TooltipProvider>
-        <DataTableGroupMenu
-          columns={[{ id: "category", label: "Category" }]}
-          keys={["category"]}
-          onChange={() => undefined}
-        />
-      </TooltipProvider>
+      <DataTableGroupMenu
+        columns={[{ id: "category", label: "Category" }]}
+        keys={["category"]}
+        align="end"
+        onChange={() => undefined}
+      />
     )
     // Grouped, it widens to its name, and the badge counts the columns grouping the rows.
     expect(grouped).toContain("</svg>Group")

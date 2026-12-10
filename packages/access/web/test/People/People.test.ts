@@ -45,12 +45,30 @@ import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { DisplayName, Sentence } from "@inventory/kernel/Text"
 import * as Dialogs from "@inventory/ui/components/dialog"
-import { NativeSelect } from "@inventory/ui/components/native-select"
+import { Select } from "@inventory/ui/components/select"
 
 import { accessRegistry, mount } from "../Fixtures.ts"
 
-const toast = vi.hoisted(() => vi.fn())
-vi.mock("sonner", () => ({ toast: { error: toast } }))
+// A refusal is toasted by the client's `Toast.browser.ts`, which reaches ui-sdk's toast itself; the Add dialog's own
+// toast comes through the kit. Both get the same stub, whose `error` this test reads.
+const toast = vi.hoisted(() => vi.fn(() => "1"))
+const toastStub = vi.hoisted(() =>
+  Object.assign(
+    vi.fn(() => "1"),
+    {
+      success: vi.fn(() => "1"),
+      info: vi.fn(() => "1"),
+      warning: vi.fn(() => "1"),
+      error: toast,
+      loading: vi.fn(() => "1"),
+      promise: vi.fn(() => "1"),
+      update: vi.fn(() => true),
+      dismiss: vi.fn()
+    }
+  )
+)
+vi.mock("@inventory/ui/components/toast", () => ({ toast: toastStub, Toaster: () => null }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastStub }))
 const table = vi.hoisted(() => vi.fn<(props: HeldTableProps<PeopleRow>) => null>(() => null))
 vi.mock("@inventory/data-table/HeldTable.component", () => ({ HeldTable: table }))
 vi.mock("@inventory/ui/TableSkeleton.component", () => ({ TableSkeleton: () => null }))
@@ -58,7 +76,7 @@ vi.mock("@inventory/access-web/Session/Session.atoms", () => ({ actor: Atom.make
 // The page header's grey line reads how much room the page has (`isNarrow`), from the window and the sidebar's cookie:
 // a desk's 1440 pixels here.
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { cookie: "" }))
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 
@@ -318,17 +336,22 @@ it.effect.each([
         const props = registry.get(roleCellOf(person.memberId))
         assert(O.isSome(props), "The member is still listed")
         const selector = PeopleTableRoleCell(props.value)
-        assert(React.isValidElement<React.ComponentProps<typeof NativeSelect>>(selector), "The role is editable")
-        expect(selector.type).toBe(NativeSelect)
+        assert(React.isValidElement<React.ComponentProps<typeof Select<Role>>>(selector), "The role is editable")
+        expect(selector.type).toBe(Select)
         return selector
       }
       const samRole = roleOf(sam)
-      expect(samRole.props).toMatchObject({ "aria-label": "Role of Sam Okafor", disabled: false, value: "viewer" })
+      expect(samRole.props).toMatchObject({ disabled: false, value: "viewer" })
+      // The trigger is named for the person; a closed list draws no choice, so they are read from the select's items.
+      expect(ReactDOMServer.renderToStaticMarkup(samRole)).toContain('aria-label="Role of Sam Okafor"')
       // Each choice says the role's label and what the role may do.
-      const choices = ReactDOMServer.renderToStaticMarkup(samRole)
-      expect(choices).toContain("Viewer: can look")
-      expect(choices).toContain("Editor: can import")
-      expect(choices).toContain("Admin: can manage people")
+      expect(samRole.props.items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ value: "viewer", label: expect.stringContaining("Viewer: can look") }),
+          expect.objectContaining({ value: "editor", label: expect.stringContaining("Editor: can import") }),
+          expect.objectContaining({ value: "admin", label: expect.stringContaining("Admin: can manage people") })
+        ])
+      )
       assert(O.isSome(removeColumn), "Remove column is present")
       expect(drawn(removeColumn.value.cell(rowOf(sam)))).toContain("Remove")
       // The question it asks, read from what it draws once opened: it names the organization the person leaves.
@@ -338,9 +361,9 @@ it.effect.each([
         "They lose access to Prairie Tools at once. Their account and what they imported stay."
       )
 
-      const change = samRole.props.onChange
+      const change = samRole.props.onValueChange
       assertDefined(change)
-      Reflect.apply(change, undefined, [{ target: { value: "editor" } }])
+      Reflect.apply(change, undefined, ["editor"])
       expect(registry.get(setRole).waiting).toBe(true)
       const route = yield* Deferred.await(arrived)
       expect(route).toBe("/api/v1/people/mem_sam/role")
@@ -403,7 +426,7 @@ it.effect(
     drawPeople(registry)
     const onOpenChange = dialog.mock.lastCall?.[0].onOpenChange
     assertDefined(onOpenChange)
-    onOpenChange(true)
+    Reflect.apply(onOpenChange, undefined, [true])
     drawPeople(registry)
     const first = form.mock.results[0]?.value
     assertDefined(first)
@@ -421,7 +444,7 @@ it.effect(
 
     const close = dialog.mock.lastCall?.[0].onOpenChange
     assertDefined(close)
-    close(false)
+    Reflect.apply(close, undefined, [false])
     expect(registry.get(addOpen)).toBe(false)
     expect(registry.get(addPersonForm.submitOf(first)).waiting).toBe(false)
     form.mockClear()
@@ -430,7 +453,7 @@ it.effect(
 
     const reopen = dialog.mock.lastCall?.[0].onOpenChange
     assertDefined(reopen)
-    reopen(true)
+    Reflect.apply(reopen, undefined, [true])
     drawPeople(registry)
     const reopened = form.mock.results[0]?.value
     assertDefined(reopened)

@@ -1,12 +1,13 @@
+import type { RenderProp } from "@ui-sdk/react/primitive"
+import { renderElement } from "@ui-sdk/react/primitive"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { Slot } from "radix-ui"
 
 import { Button } from "@inventory/ui/components/button"
 
 const attachmentVariants = cva(
-  "group/attachment relative flex w-fit max-w-full min-w-0 shrink-0 flex-wrap rounded-xl border bg-card text-card-foreground transition-colors focus-within:ring-1 focus-within:ring-ring/50 has-[>a,>button]:hover:bg-muted/50 data-[state=error]:border-destructive/30 data-[state=idle]:border-dashed",
+  "group/attachment relative flex w-fit max-w-full min-w-0 shrink-0 flex-wrap rounded-xl border bg-card text-card-foreground transition-colors focus-within:ring-1 focus-within:ring-ring/50 has-[>a,>button]:hover:bg-muted/50 data-[status=error]:border-destructive/30 data-[status=idle]:border-dashed",
   {
     variants: {
       size: {
@@ -23,6 +24,7 @@ const attachmentVariants = cva(
   }
 )
 
+// `state` is written as `data-status`: `data-state` was Radix's word and leaves the tree with it.
 function Attachment({
   className,
   state = "done",
@@ -36,7 +38,7 @@ function Attachment({
   return (
     <div
       data-slot="attachment"
-      data-state={state}
+      data-status={state}
       data-size={size}
       data-orientation={orientation}
       className={cn(attachmentVariants({ size, orientation }), className)}
@@ -46,13 +48,13 @@ function Attachment({
 }
 
 const attachmentMediaVariants = cva(
-  "relative flex aspect-square w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-foreground group-data-[orientation=vertical]/attachment:w-full group-data-[size=sm]/attachment:w-8 group-data-[size=xs]/attachment:w-7 group-data-[size=xs]/attachment:rounded-md group-data-[state=error]/attachment:bg-destructive/10 group-data-[state=error]/attachment:text-destructive group-data-[orientation=vertical]/attachment:*:data-[slot=spinner]:size-6! [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 group-data-[orientation=vertical]/attachment:[&_svg:not([class*='size-'])]:size-6 group-data-[size=xs]/attachment:[&_svg:not([class*='size-'])]:size-3.5",
+  "relative flex aspect-square w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-foreground group-data-[orientation=vertical]/attachment:w-full group-data-[size=sm]/attachment:w-8 group-data-[size=xs]/attachment:w-7 group-data-[size=xs]/attachment:rounded-md group-data-[status=error]/attachment:bg-destructive/10 group-data-[status=error]/attachment:text-destructive group-data-[orientation=vertical]/attachment:*:data-[slot=spinner]:size-6! [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 group-data-[orientation=vertical]/attachment:[&_svg:not([class*='size-'])]:size-6 group-data-[size=xs]/attachment:[&_svg:not([class*='size-'])]:size-3.5",
   {
     variants: {
       variant: {
         icon: "",
         image:
-          "opacity-60 group-data-[state=done]/attachment:opacity-100 group-data-[state=idle]/attachment:opacity-100 *:[img]:aspect-square *:[img]:w-full *:[img]:object-cover"
+          "opacity-60 group-data-[status=done]/attachment:opacity-100 group-data-[status=idle]/attachment:opacity-100 *:[img]:aspect-square *:[img]:w-full *:[img]:object-cover"
       }
     },
     defaultVariants: {
@@ -94,7 +96,7 @@ function AttachmentTitle({ className, ...props }: React.ComponentProps<"span">) 
     <span
       data-slot="attachment-title"
       className={cn(
-        "block max-w-full min-w-0 truncate font-medium group-data-[state=processing]/attachment:shimmer group-data-[state=uploading]/attachment:shimmer",
+        "block max-w-full min-w-0 truncate font-medium group-data-[status=processing]/attachment:shimmer group-data-[status=uploading]/attachment:shimmer",
         className
       )}
       {...props}
@@ -107,7 +109,7 @@ function AttachmentDescription({ className, ...props }: React.ComponentProps<"sp
     <span
       data-slot="attachment-description"
       className={cn(
-        "mt-0.5 block min-w-0 truncate text-xs text-muted-foreground group-data-[state=error]/attachment:text-destructive/80",
+        "mt-0.5 block min-w-0 truncate text-xs text-muted-foreground group-data-[status=error]/attachment:text-destructive/80",
         "max-w-full",
         className
       )}
@@ -129,10 +131,11 @@ function AttachmentActions({ className, ...props }: React.ComponentProps<"div">)
   )
 }
 
+// Drawn through our Button, whose `data-slot="button"` wins; the old slot is kept as `data-name`.
 function AttachmentAction({ className, variant, size = "icon-xs", ...props }: React.ComponentProps<typeof Button>) {
   return (
     <Button
-      data-slot="attachment-action"
+      data-name="attachment-action"
       variant={variant ?? "ghost"}
       size={size}
       className={cn(className)}
@@ -141,23 +144,24 @@ function AttachmentAction({ className, variant, size = "icon-xs", ...props }: Re
   )
 }
 
+// A `button`, or the element `render` gives (a link to the file), laid over the whole attachment.
 function AttachmentTrigger({
   className,
-  asChild = false,
+  render,
   type,
   ...props
 }: React.ComponentProps<"button"> & {
-  asChild?: boolean
+  readonly render?: RenderProp
 }) {
-  const Comp = asChild ? Slot.Root : "button"
-
-  return (
-    <Comp
-      data-slot="attachment-trigger"
-      type={asChild ? undefined : (type ?? "button")}
-      className={cn("absolute inset-0 z-10 outline-none", className)}
-      {...props}
-    />
+  return renderElement(
+    "button",
+    {
+      "data-slot": "attachment-trigger",
+      type: render === undefined ? (type ?? "button") : type,
+      className: cn("absolute inset-0 z-10 outline-none", className),
+      ...props
+    },
+    render
   )
 }
 

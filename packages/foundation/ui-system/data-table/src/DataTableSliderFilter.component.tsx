@@ -202,7 +202,8 @@ export const DataTableSliderFilter = ({
     onDraftCommit()
   }
 
-  function onSliderValueChange(next: ReadonlyArray<number>) {
+  function onSliderValueChange(next: number | ReadonlyArray<number>) {
+    if (!A.isArray(next)) return
     O.match(readSliderEnds(next), {
       onNone: () => undefined,
       onSome: ([start, end]) => {
@@ -220,34 +221,34 @@ export const DataTableSliderFilter = ({
 
   return (
     <Popover onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" className="max-w-full shrink" disabled={hasNoValues && O.isNone(value)}>
-          {O.match(value, {
-            onNone: () => <PlusCircle />,
-            onSome: () => (
-              <span
-                aria-hidden="true"
-                className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-                onClick={onReset}
-              >
-                <XCircle />
-              </span>
-            )
-          })}
-          <bdi className="truncate">{title}</bdi>
-          {O.match(value, {
-            onNone: () => null,
-            onSome: ([start, end]) => (
-              <>
-                <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
-                <bdi className="truncate">
-                  {formatValue(start)} - {formatValue(end)}
-                  {O.match(unit, { onNone: () => "", onSome: (said) => ` ${said}` })}
-                </bdi>
-              </>
-            )
-          })}
-        </Button>
+      <PopoverTrigger
+        render={<Button variant="outline" className="max-w-full shrink" disabled={hasNoValues && O.isNone(value)} />}
+      >
+        {O.match(value, {
+          onNone: () => <PlusCircle />,
+          onSome: () => (
+            <span
+              aria-hidden="true"
+              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+              onClick={onReset}
+            >
+              <XCircle />
+            </span>
+          )
+        })}
+        <bdi className="truncate">{title}</bdi>
+        {O.match(value, {
+          onNone: () => null,
+          onSome: ([start, end]) => (
+            <>
+              <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
+              <bdi className="truncate">
+                {formatValue(start)} - {formatValue(end)}
+                {O.match(unit, { onNone: () => "", onSome: (said) => ` ${said}` })}
+              </bdi>
+            </>
+          )
+        })}
       </PopoverTrigger>
       <PopoverContent
         aria-label={`${title} filter`}

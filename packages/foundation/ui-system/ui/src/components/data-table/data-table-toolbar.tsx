@@ -215,7 +215,7 @@ function DataTableToolbarFilter<TData extends RowData>({ column }: DataTableTool
   })
 }
 
-interface DataTableFilterInputProps<TData extends RowData> extends React.ComponentProps<"input"> {
+interface DataTableFilterInputProps<TData extends RowData> extends React.ComponentProps<typeof Input> {
   column: Column<DataTableFeatures, TData>
   unit?: string | undefined
 }

@@ -10,8 +10,8 @@ import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
 
+import { renderElement } from "@ui-sdk/react/primitive"
 import { XIcon } from "lucide-react"
-import { Slot } from "radix-ui"
 import * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
@@ -43,9 +43,9 @@ export type OverlayProps = {
   readonly about: string
   /** Width only (`w-80`): the popover's look is the design system's. */
   readonly children: React.ReactNode | ((close: () => void) => React.ReactNode)
-  // literal-case: the Radix popover's own align words
+  // literal-case: the popover's own align words
   readonly align?: "start" | "center" | "end"
-  // literal-case: the Radix popover's own side words
+  // literal-case: the popover's own side words
   readonly side?: "top" | "bottom" | "left" | "right"
   readonly className?: string
   readonly open?: boolean
@@ -92,28 +92,28 @@ type OverlaySheetProps = {
 function OverlaySheet(props: OverlaySheetProps) {
   const { open, setOpen } = props
   const trigger = React.useRef<HTMLElement>(null)
+  // The trigger is drawn as the element it is (a button, a cell's value) with these props merged onto it; the
+  // drawer's own trigger would sit inside the lazy chunk, which is fetched only once the trigger is pressed.
+  const opener = {
+    ref: trigger,
+    "aria-haspopup": "dialog",
+    "aria-expanded": open,
+    onClick: () => {
+      props.setOpened(true)
+      setOpen(true)
+    }
+  }
   return (
     <>
-      <Slot.Root
-        ref={trigger}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => {
-          props.setOpened(true)
-          setOpen(true)
-        }}
-      >
-        {props.trigger}
-      </Slot.Root>
+      {React.isValidElement(props.trigger)
+        ? renderElement("button", opener, props.trigger)
+        : renderElement("button", { ...opener, type: "button", children: props.trigger })}
       {props.opened || open ? (
         <React.Suspense fallback={null}>
           <PhoneDrawerLazy
             open={open}
             onOpenChange={setOpen}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault()
-              trigger.current?.focus()
-            }}
+            finalFocus={() => trigger.current}
             title={props.title}
             description={props.about}
             quietDescription
@@ -136,15 +136,17 @@ function OverlayTitle(props: OverlayTitleProps) {
   return (
     <div className="flex items-start justify-between gap-3">
       <PopoverTitle>{props.title}</PopoverTitle>
-      <PopoverClose asChild>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="-mt-1 -mr-1.5"
-          aria-label={say(RegionControl.cases.Close.make({}))}
-        >
-          <XIcon aria-hidden />
-        </Button>
+      <PopoverClose
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="-mt-1 -mr-1.5"
+            aria-label={say(RegionControl.cases.Close.make({}))}
+          />
+        }
+      >
+        <XIcon aria-hidden />
       </PopoverClose>
     </div>
   )
@@ -203,7 +205,7 @@ function OverlayBody(props: OverlayProps) {
       }}
     >
       <PopoverTrigger
-        asChild
+        {...(React.isValidElement(props.trigger) ? { render: props.trigger } : { children: props.trigger })}
         ref={hoverTrigger}
         onPointerEnter={(event) => {
           if (mouse(event) && !open) later(true, Duration.millis(450))
@@ -221,16 +223,12 @@ function OverlayBody(props: OverlayProps) {
             setByHover(false)
           }
         }}
-      >
-        {props.trigger}
-      </PopoverTrigger>
+      />
       <PopoverContent
         align={align}
         side={side}
         sideOffset={props.card === true ? 4 : 6}
-        onOpenAutoFocus={(event) => {
-          if (byHover) event.preventDefault()
-        }}
+        initialFocus={byHover ? "none" : "auto"}
         onPointerEnter={(event) => {
           if (mouse(event) && byHover) stopTimer()
         }}

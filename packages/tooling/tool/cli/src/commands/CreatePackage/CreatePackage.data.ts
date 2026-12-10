@@ -4,7 +4,7 @@
  *
  * **Details**
  *
- * Screen packages get component and lint configuration. Browser libraries get DOM types in production and Node
+ * Screen packages get lint configuration. Browser libraries get DOM types in production and Node
  * types in tests. Domain packages get separate fast, proof and verification test projects and their Turbo inputs.
  * Packages organized by module start with a data file and an identity test in the first module.
  *
@@ -20,7 +20,7 @@ import * as Str from "effect/String"
 import { docPackageScripts } from "../../Turbo.schema.ts"
 import { examplesWriteScript } from "../Docs/Examples.task.ts"
 import { encodedWriteTask } from "../Laws/Encoded.check.ts"
-import { beepOf, depthOf, hasScreens, moduleDataPathOf, moduleOf, pathFrom, runsOf } from "./CreatePackage.rules.ts"
+import { beepOf, depthOf, hasScreens, moduleDataPathOf, moduleOf, runsOf } from "./CreatePackage.rules.ts"
 import { PackageJson, PackageRuns, PackageTarget } from "./CreatePackage.schema.ts"
 
 /**
@@ -322,49 +322,18 @@ const browserLint = (up: string): PackageFile => ({
   ])
 })
 
-const screenFiles = (input: { readonly folder: string; readonly up: string }): ReadonlyArray<PackageFile> => [
-  {
-    path: "components.json",
-    text: lines([
-      "{",
-      '  "$schema": "https://ui.shadcn.com/schema.json",',
-      '  "style": "new-york",',
-      '  "rsc": false,',
-      '  "tsx": true,',
-      '  "tailwind": {',
-      '    "config": "",',
-      `    "css": "${pathFrom(input.folder)("packages/foundation/ui-system/ui/src/theme.css")}",`,
-      '    "baseColor": "neutral",',
-      '    "cssVariables": true,',
-      '    "prefix": ""',
-      "  },",
-      '  "iconLibrary": "lucide",',
-      '  "aliases": {',
-      '    "components": "@inventory/ui/components",',
-      '    "utils": "cn",',
-      '    "ui": "@inventory/ui/components",',
-      '    "lib": "@inventory/ui/lib",',
-      '    "hooks": "@inventory/ui/hooks"',
-      "  },",
-      '  "registries": {',
-      '    "@diceui": "https://diceui.com/r/{style}/{name}.json",',
-      '    "@tablecn": "https://www.tablecn.com/r/radix-vega/{name}.json"',
-      "  }",
-      "}"
-    ])
-  },
-  {
-    path: ".oxlintrc.json",
-    text: lines([
-      "{",
-      "  // The lint of a package with screens: the shared rules for code with screens, and the atoms rule (goals/atoms).",
-      `  "$schema": "${input.up}/node_modules/@effect/tsgo/oxlint-schema.json",`,
-      `  "extends": ["${input.up}/.oxlintrc.web.jsonc", "${input.up}/.oxlintrc.atoms.jsonc"],`,
-      '  "ignorePatterns": ["dist/**"]',
-      "}"
-    ])
-  }
-]
+/** The lint of a package with screens: its own `.oxlintrc.json`. */
+const screenLint = (up: string): PackageFile => ({
+  path: ".oxlintrc.json",
+  text: lines([
+    "{",
+    "  // The lint of a package with screens: the shared rules for code with screens, and the atoms rule (goals/atoms).",
+    `  "$schema": "${up}/node_modules/@effect/tsgo/oxlint-schema.json",`,
+    `  "extends": ["${up}/.oxlintrc.web.jsonc", "${up}/.oxlintrc.atoms.jsonc"],`,
+    '  "ignorePatterns": ["dist/**"]',
+    "}"
+  ])
+})
 
 const identity = (target: PackageTarget): PackageFile => ({
   path: "src/internal/identity.ts",
@@ -494,7 +463,7 @@ export const filesOf = (target: PackageTarget): ReadonlyArray<PackageFile> => {
     tsconfigs({ up, runs }),
     [vitestConfig({ up, domain })],
     domain ? [turboJson(up)] : [],
-    runs === "Screens" ? screenFiles({ folder, up }) : [],
+    runs === "Screens" ? [screenLint(up)] : [],
     runs === "Browser" ? [browserLint(up)] : [],
     [identity(target)],
     moduleData(target),

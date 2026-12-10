@@ -13,11 +13,10 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { toast } from "sonner"
-
 import type { WordsShape } from "@beep/locale/Words"
 
 import { saveCsv } from "@inventory/ui/SaveFile.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import type * as HeldCsv from "../Draft/HeldCsv.rules.ts"
 import { RowView } from "../Draft/values/RowView.value.ts"
@@ -114,7 +113,7 @@ export const saveHeldRows = Effect.fn("review.saveHeldRows")(function* (input: {
 }): Effect.fn.Return<void> {
   const c = RegionControl.cases
   const say = input.reader.say(regionControls)
-  const reload = { label: say(c.ReloadButton.make({})), onClick: () => window.location.reload() }
+  const reload = { label: say(c.ReloadButton.make({})), onAction: () => window.location.reload() }
   yield* input.writer.pipe(
     Effect.flatMap((writer) => Effect.sync(() => writer.heldCsv({ ...input.held, reader: input.reader }))),
     Effect.flatMap((csv) =>

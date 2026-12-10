@@ -53,7 +53,7 @@ name is written as given. A refused run writes nothing.
   module's name under a name that is an identifier whatever the module is called) and puts the test at
   `test/<Module>/Identity.test.ts`, which also reads `moduleName` from the data file, so fallow's audit reaches the
   file from a test and does not count it as dead code. A package with screens (a context's web layer, every ui-system
-  package) adds `components.json` and `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser
+  package) adds `.oxlintrc.json`. A foundation package of the kind `browser` runs in the browser
   and has no screens: its `tsconfig.json` has the DOM's types and no Node's (`"types": []`), so its source cannot reach
   a Node global, its `tsconfig.test.json` adds Node's for the tests, its `.oxlintrc.json` is the client's (the browser
   lint and the atoms rule), and it is in neither of the app's screen lists. A foundation package of the kind

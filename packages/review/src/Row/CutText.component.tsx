@@ -52,19 +52,18 @@ function CutBody(props: CutTextProps) {
   const setOpen = (next: boolean | ((before: boolean) => boolean)) =>
     setHeld((before) => ({ ...before, open: P.isFunction(next) ? next(before.open) : next }))
   return (
-    <HoverCard openDelay={350} closeDelay={100} open={open && cut} onOpenChange={setOpen}>
-      <HoverCardTrigger asChild>
-        <span
-          ref={scope.measured}
-          className={cn(
-            "block truncate",
-            cut && "cursor-default rounded-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-            props.className
-          )}
-          {...(cut ? { tabIndex: 0, onClick: () => setOpen((before) => !before) } : {})}
-        >
-          {O.match(O.fromNullishOr(props.children), { onNone: () => props.text, onSome: identity })}
-        </span>
+    <HoverCard delay={350} closeDelay={100} open={open && cut} onOpenChange={setOpen}>
+      <HoverCardTrigger
+        variant="text"
+        render={
+          <span
+            ref={scope.measured}
+            className={cn("block", cut && "cursor-default", props.className)}
+            {...(cut ? { tabIndex: 0, onClick: () => setOpen((before) => !before) } : {})}
+          />
+        }
+      >
+        {O.match(O.fromNullishOr(props.children), { onNone: () => props.text, onSome: identity })}
       </HoverCardTrigger>
       <HoverCardContent align="start" className="w-auto max-w-sm">
         <div className="text-sm break-words whitespace-normal">

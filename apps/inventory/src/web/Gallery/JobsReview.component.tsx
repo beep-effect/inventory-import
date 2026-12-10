@@ -9,8 +9,6 @@ import { useAtom, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
-import { toast } from "sonner"
-
 import * as English from "@beep/locale/English"
 
 import { ReviewRegion } from "@inventory/review/Region/ReviewRegion.component"
@@ -21,7 +19,8 @@ import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Button } from "@inventory/ui/components/button"
 import { RecordsTable } from "@inventory/ui/components/data-table/data-table-records"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@inventory/ui/components/item"
-import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
+import { toast } from "@inventory/ui/components/toast"
+import { Toggle, ToggleGroup } from "@inventory/ui/components/toggle"
 
 import {
   jobLineColumns,
@@ -160,38 +159,40 @@ export function JobsReview() {
         }
       >
         <ToggleGroup
-          type="single"
           variant="outline"
           size="sm"
           aria-label="View"
-          value={view}
+          value={[view]}
+          deselectable={false}
           onValueChange={(next) => {
-            if (JobView.is(next)) setView(next)
+            const chosen = A.head(next)
+            if (O.isSome(chosen) && JobView.is(chosen.value)) setView(chosen.value)
           }}
         >
-          <ToggleGroupItem value="Jobs">
+          <Toggle value="Jobs">
             Jobs <span className="text-muted-foreground tabular-nums">{English.formatters.count(reviews.length)}</span>
-          </ToggleGroupItem>
-          <ToggleGroupItem value="Questions">
+          </Toggle>
+          <Toggle value="Questions">
             Questions <span className="text-muted-foreground tabular-nums">{English.formatters.count(questions)}</span>
-          </ToggleGroupItem>
+          </Toggle>
         </ToggleGroup>
         {JobView.is.Jobs(view) ? (
           <ToggleGroup
-            type="single"
             variant="outline"
             size="sm"
             aria-label="Show jobs"
-            value={filter}
+            value={[filter]}
+            deselectable={false}
             onValueChange={(next) => {
-              if (JobFilter.is(next)) setFilter(next)
+              const chosen = A.head(next)
+              if (O.isSome(chosen) && JobFilter.is(chosen.value)) setFilter(chosen.value)
             }}
           >
             {A.map(filters, (entry) => (
-              <ToggleGroupItem key={entry.id} value={entry.id}>
+              <Toggle key={entry.id} value={entry.id}>
                 {entry.label}{" "}
                 <span className="text-muted-foreground tabular-nums">{English.formatters.count(entry.n)}</span>
-              </ToggleGroupItem>
+              </Toggle>
             ))}
           </ToggleGroup>
         ) : null}

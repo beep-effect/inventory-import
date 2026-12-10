@@ -1,14 +1,26 @@
+import {
+  PopoverArrow as PopoverArrowPart,
+  PopoverClose as PopoverClosePart,
+  PopoverContent as PopoverContentPart,
+  PopoverDescription as PopoverDescriptionPart,
+  Popover as PopoverPart,
+  PopoverTitle as PopoverTitlePart,
+  PopoverTrigger as PopoverTriggerPart
+} from "@ui-sdk/react/popover"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { Popover as PopoverPrimitive } from "radix-ui"
 
-function Popover({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
+// ui-sdk's Popover: the content opens in the browser's top layer, in place in the tree (no portal), placed against
+// its trigger or against `anchor` (an element, a selector, a point). The layer strips the browser's popover box, so
+// the border, padding and background come from these classes. The content grows from `--transform-origin`.
+
+function Popover({ ...props }: React.ComponentProps<typeof PopoverPart>) {
+  return <PopoverPart {...props} />
 }
 
-function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
+function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverTriggerPart>) {
+  return <PopoverTriggerPart {...props} />
 }
 
 // Local additions. `variant`: `cell` is square, laid over a table cell it edits; `note` is a few words of text;
@@ -16,7 +28,7 @@ function PopoverTrigger({ ...props }: React.ComponentProps<typeof PopoverPrimiti
 // `tight-stack` a small note of several parts; `stack` a filter's parts; `menu` the table's Filter, Sort and Group
 // panels, a little closer than `stack`.
 const popoverContentVariants = cva(
-  "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+  "w-72 origin-(--transform-origin) rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
   {
     variants: {
       variant: {
@@ -45,49 +57,56 @@ function PopoverContent({
   variant = "default",
   size = "default",
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content> & VariantProps<typeof popoverContentVariants>) {
+}: Omit<React.ComponentProps<typeof PopoverContentPart>, "className"> &
+  VariantProps<typeof popoverContentVariants> & { readonly className?: string }) {
   return (
-    <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(popoverContentVariants({ variant, size }), className)}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
+    <PopoverContentPart
+      align={align}
+      sideOffset={sideOffset}
+      className={cn(popoverContentVariants({ variant, size }), className)}
+      {...props}
+    />
   )
-}
-
-function PopoverAnchor({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Anchor>) {
-  return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />
 }
 
 function PopoverHeader({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="popover-header" className={cn("flex flex-col gap-1 text-sm", className)} {...props} />
 }
 
-function PopoverTitle({ className, ...props }: React.ComponentProps<"h2">) {
-  return <div data-slot="popover-title" className={cn("font-medium", className)} {...props} />
+function PopoverTitle({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof PopoverTitlePart>, "className"> & { readonly className?: string }) {
+  return <PopoverTitlePart className={cn("font-medium", className)} {...props} />
 }
 
-function PopoverDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return <p data-slot="popover-description" className={cn("text-muted-foreground", className)} {...props} />
+function PopoverDescription({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof PopoverDescriptionPart>, "className"> & { readonly className?: string }) {
+  return <PopoverDescriptionPart className={cn("text-muted-foreground", className)} {...props} />
 }
 
-// Local additions: a pointer to the trigger, and a close control for a popover that holds a decision.
-function PopoverArrow({ className, ...props }: React.ComponentProps<typeof PopoverPrimitive.Arrow>) {
+// Local additions: a pointer to the trigger, and a close control for a popover that holds a decision. The popover
+// places the arrow on the edge that faces the trigger and writes that side on it; the square is turned so its two
+// bordered edges face outward.
+function PopoverArrow({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof PopoverArrowPart>, "className"> & { readonly className?: string }) {
   return (
-    <PopoverPrimitive.Arrow
-      data-slot="popover-arrow"
-      className={cn("fill-popover stroke-border", className)}
+    <PopoverArrowPart
+      className={cn(
+        "size-2.5 rotate-45 border-border bg-popover side-bottom:border-t side-bottom:border-l side-left:border-t side-left:border-r side-right:border-b side-right:border-l side-top:border-r side-top:border-b",
+        className
+      )}
       {...props}
     />
   )
 }
 
-function PopoverClose({ ...props }: React.ComponentProps<typeof PopoverPrimitive.Close>) {
-  return <PopoverPrimitive.Close data-slot="popover-close" {...props} />
+function PopoverClose({ ...props }: React.ComponentProps<typeof PopoverClosePart>) {
+  return <PopoverClosePart {...props} />
 }
 
 export {
@@ -116,17 +135,11 @@ export {
    */
   PopoverTrigger,
   /**
-   * Interact with the floating panel positioned next to its anchor.
+   * Interact with the floating panel positioned next to its trigger, or next to the element `anchor` names.
    *
    * @category constructors
    */
   PopoverContent,
-  /**
-   * Position the panel against an element separate from its trigger.
-   *
-   * @category constructors
-   */
-  PopoverAnchor,
   /**
    * Find the panel’s title and introductory text together.
    *

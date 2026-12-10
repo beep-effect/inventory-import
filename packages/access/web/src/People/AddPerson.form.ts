@@ -15,8 +15,6 @@ import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
-
 import * as English from "@beep/locale/English"
 import type { WordsShape } from "@beep/locale/Words"
 
@@ -27,6 +25,7 @@ import type { Person } from "@inventory/access-contract/People/values/Person.val
 import { outlivesThePage } from "@inventory/client/Api.runtime"
 import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { Role } from "@inventory/kernel/Role"
+import { toast } from "@inventory/ui/components/toast"
 
 import { accessKeys } from "../Access.data.ts"
 import type { AccessApiClient } from "../Access.runtime.ts"

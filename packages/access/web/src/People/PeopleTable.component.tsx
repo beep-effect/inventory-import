@@ -25,8 +25,7 @@ import type { DisplayName } from "@inventory/kernel/Text"
 import { NotSet } from "@inventory/ui/NotSet.component"
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
+  AlertDialogClose,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -35,17 +34,15 @@ import {
   AlertDialogTrigger
 } from "@inventory/ui/components/alert-dialog"
 import { Button } from "@inventory/ui/components/button"
-import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
 
 import { roleWords } from "../Access.data.ts"
 import { roleChoice } from "./People.rules.ts"
 import { removeCellOf, roleCellOf, youOf } from "./PeopleCells.atoms.ts"
 import type { PersonRow } from "./values/PersonRow.value.ts"
 
-const roles: ReadonlyArray<{ readonly value: Role; readonly label: string }> = A.map(Role.literals, (value) => ({
-  value,
-  label: roleChoice(value)
-}))
+// The choices as the select's `items`, so its trigger says the chosen role before the list has ever opened.
+const roles = A.map(Role.literals, (value) => ({ value, label: roleChoice(value) }))
 
 /**
  * What the name cell takes: the name, and whether they are the one signed in.
@@ -147,23 +144,26 @@ export type PeopleTableRoleCellProps = {
  */
 export function PeopleTableRoleCell({ person, saving, admin, onRole }: PeopleTableRoleCellProps) {
   return admin && O.isSome(person.email) ? (
-    <NativeSelect
-      size="sm"
-      aria-label={`Role of ${person.name}`}
+    <Select
+      items={roles}
       value={person.role}
       // This person's role is on its way to the server: the new one shows, and a second change waits for it.
       disabled={saving}
-      onChange={(event) => {
-        const role = event.target.value
+      onValueChange={(role) => {
         if (Role.is(role)) onRole(role)
       }}
     >
-      {A.map(roles, (entry) => (
-        <NativeSelectOption key={entry.value} value={entry.value}>
-          {entry.label}
-        </NativeSelectOption>
-      ))}
-    </NativeSelect>
+      <SelectTrigger size="sm" aria-label={`Role of ${person.name}`}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {A.map(roles, (entry) => (
+          <SelectItem key={entry.value} value={entry.value}>
+            {entry.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   ) : (
     roleWords[person.role]
   )
@@ -205,10 +205,8 @@ export type PeopleTableRemoveCellProps = {
 export function PeopleTableRemoveCell({ person, actor, onRemove }: PeopleTableRemoveCellProps) {
   return (
     <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" size="xs">
-          Remove<span className="sr-only"> {person.name}</span>
-        </Button>
+      <AlertDialogTrigger render={<Button variant="ghost" size="xs" />}>
+        Remove<span className="sr-only"> {person.name}</span>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -219,8 +217,14 @@ export function PeopleTableRemoveCell({ person, actor, onRemove }: PeopleTableRe
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep</AlertDialogCancel>
-          <AlertDialogAction onClick={() => onRemove(person)}>Remove</AlertDialogAction>
+          <AlertDialogClose value="cancel">Keep</AlertDialogClose>
+          <AlertDialogClose
+            value="confirm"
+            data-agent-confirm={`Removes ${person.name} from the organization`}
+            action={() => onRemove(person)}
+          >
+            Remove
+          </AlertDialogClose>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
