@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0fee87d292e5558c0890c1c710c986f268cd944445d2fb2cfc43957973b28f8f",
+  "review_key": "similar-code:review:v1:83206e5d312267bdd21657860027dc827096a2746eb6018b2180e0fa20338529",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inlinePointerOffsets returns offsets of prose lines that point inline without a slug, while pointersIn returns the slug pointers with their offsets; complementary filters of the same lines."
+}

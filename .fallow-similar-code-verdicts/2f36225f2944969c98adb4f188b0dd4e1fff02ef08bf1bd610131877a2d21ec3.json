@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f36225f2944969c98adb4f188b0dd4e1fff02ef08bf1bd610131877a2d21ec3",
+  "review_key": "similar-code:review:v1:763210185372887a70e4e6bfa767ba4a7d6da508b865b523811a73d4b711391d",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TomlLocalTime.toString writes only the time of day, while TomlLocalDateTime.toString writes the date, a T and the time; each is the TOML spelling of its own value kind and both already share formatDate and formatTime."
+}

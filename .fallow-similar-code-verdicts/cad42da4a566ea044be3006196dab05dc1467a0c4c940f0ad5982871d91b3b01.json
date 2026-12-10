@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cad42da4a566ea044be3006196dab05dc1467a0c4c940f0ad5982871d91b3b01",
+  "review_key": "similar-code:review:v1:b125ddf8bab1e4ce9f0e91d97a8948337459435aa3f1f31987ec42b78b645b3d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "commentsCode parsedComment reads a comment as a block flag, value and start. idiomsCode asComment reads it as type, value, start and end. Different fields for different readers."
+}

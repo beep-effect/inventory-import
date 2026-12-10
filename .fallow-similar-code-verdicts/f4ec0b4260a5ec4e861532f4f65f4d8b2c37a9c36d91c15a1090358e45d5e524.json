@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f4ec0b4260a5ec4e861532f4f65f4d8b2c37a9c36d91c15a1090358e45d5e524",
+  "review_key": "similar-code:review:v1:ab5ee9e9ff4e0714291f3272c50458e8a033f533cef5ffeae1688fdc4c00d5ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reportingFix alone drafts the getter rewrite for one place when no imports change; together drafts every place with the imports they read. One place against the group."
+}

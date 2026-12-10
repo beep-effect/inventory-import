@@ -53,16 +53,25 @@
       ["side_effect_style", "side_effect"]
     ]
   },
-  "sortPackageJson": { "sortScripts": true },
+  "sortPackageJson": {
+    "sortScripts": true
+  },
   "sortTailwindcss": {
     "stylesheet": "packages/foundation/ui-system/ui/src/theme.css",
     "functions": ["cn", "cva"]
   },
   "overrides": [
-    { "files": ["packages/foundation/ui-system/ui/src/components/**"], "options": { "sortTailwindcss": false } },
+    {
+      "files": ["packages/foundation/ui-system/ui/src/components/**"],
+      "options": {
+        "sortTailwindcss": false
+      }
+    },
     {
       "files": ["packages/**/domain/src/**/*.rules.ts", "packages/**/domain/src/**/*.transition.ts"],
-      "options": { "experimentalOperatorPosition": "start" }
+      "options": {
+        "experimentalOperatorPosition": "start"
+      }
     }
   ],
   "ignorePatterns": [
@@ -72,6 +81,7 @@
     "packages/foundation/modeling/glob/test/fixtures/**",
     "packages/foundation/modeling/rdf/test/fixtures/**",
     "packages/foundation/modeling/toml/test/fixtures/**",
+    "packages/foundation/modeling/markdown/test/fixtures/**",
     "packages/foundation/modeling/yaml/test/fixtures/**",
     "packages/foundation/primitive/types/**",
     "packages/foundation/modeling/schema/**",

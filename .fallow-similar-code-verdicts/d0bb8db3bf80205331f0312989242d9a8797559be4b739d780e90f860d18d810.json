@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0bb8db3bf80205331f0312989242d9a8797559be4b739d780e90f860d18d810",
+  "review_key": "similar-code:review:v1:80c484391d38d1e4e7b77fd8f1c8babf9bf7e20b81f94dc8f22c65e497ec2bf4",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "orderedMarker parses a numeric start index and ordered delimiter ('.' or ')'), while bulletMarker decodes a bullet character ('-', '+', or '*')."
+}

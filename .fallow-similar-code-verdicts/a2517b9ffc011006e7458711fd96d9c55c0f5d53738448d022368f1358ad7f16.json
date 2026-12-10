@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2517b9ffc011006e7458711fd96d9c55c0f5d53738448d022368f1358ad7f16",
+  "review_key": "similar-code:review:v1:0382b687ca131286533ec7da52441fbdfded959744c15f67e957db923d019c06",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "repeatedColumn in the app CLI's migrations check finds the first column whose SQL name an earlier column already has; misnamedCheck finds the first check not named <table>_<column>_<rule> after a column. Two separate rules of the same table check, each with its own message."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2ec2746f483eabc1f719572748cea059c62a4356579a62a4a85651f79959876",
+  "review_key": "similar-code:review:v1:ae7e8ad287f7dd34a3879b9e350908b37e116c4ade936dd19d111f13319c9659",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "manifestOf builds the package manifest; nextSteps describes the wiring and work a scaffold does not perform."
+}

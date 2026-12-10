@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3ea6dfba058583456a5ad0f14067e420862a65f4419b87e596af5088097b6bb2",
+  "review_key": "similar-code:review:v1:88f743c9621aa8552afe963345bd5e26ca891564b20a9a19052c557759a5ba52",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both read the localized preset of a Date or Timestamp rule. The package's copy is private to ValueFormatPolicy and serves its own policy; the experiment's test reads the same field to list what a Format menu reaches. Exporting the package helper only for a test would widen its public surface for a two-line read."
+}

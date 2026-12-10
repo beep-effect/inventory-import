@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc65967d6ede9f45830291b5ca23357ce20b049ba94370594260d8d780691c79",
+  "review_key": "similar-code:review:v1:2c47788af55ee3e7d0b66f5aa6d7e4a69f95a96b8e79fa6e74a000c883dc38a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkHashes checks local and upstream hashes and delegates patch-specific checks to patchHashProblems, which checks patch reasons and markers."
+}

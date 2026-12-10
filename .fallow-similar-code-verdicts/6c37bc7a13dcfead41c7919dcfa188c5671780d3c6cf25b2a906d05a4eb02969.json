@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6c37bc7a13dcfead41c7919dcfa188c5671780d3c6cf25b2a906d05a4eb02969",
+  "review_key": "similar-code:review:v1:0ebd6ee4b17dceb8938f4f9fb28c4352c635ce7f80e73d91a3e6db0d0d48b919",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectScrollUpArrow and SelectScrollDownArrow are two parts of select.tsx: SelectScrollUpArrow renders <SelectScrollUpArrowPart> with \"flex cursor-default items-center justify-center py-1\"; SelectScrollDownArrow renders <SelectScrollDownArrowPart> with \"flex cursor-default items-center justify-center py-1\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

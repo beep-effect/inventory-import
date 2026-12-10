@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c34da78e2f7665c8b7dde20d7588d4c4599ed832b8ab856ef1d9a5be7fe2e789",
+  "review_key": "similar-code:review:v1:85b009a237d94db528e5adc0ea48649f5f87ecaff6a25f9ee06de0cd00a7be83",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item (item.tsx) renders `item` as <Comp>; ItemMedia (item.tsx) renders `item-media` as <div>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

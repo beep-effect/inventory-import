@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:10bbe76b2062d99c86f9b18fbef36b8af32b52c1d13934cea24dccad8519e8b6",
+  "review_key": "similar-code:review:v1:0edc4b830e86fb572daa0591def818c247e72451c3f3f1e03fe428fcf7b3a5c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode exportedBy returns exported names (declarations and local specifiers), while shapesCode ownDeclaration returns the statement's declaration node whether exported or not."
+}

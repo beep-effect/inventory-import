@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:875bdcf4da243b778b0baca88e6c3c6e3af7a5d8298e5fa8a10f4bcd3ea03f6f",
+  "review_key": "similar-code:review:v1:4450bb2778d76aea4cc4634c26d2bfa2fb55e5772a1f484742e347dddc563184",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's BooleanFilterValue (data-table) writes a TanStack filter's value; the scratchpad's BooleanFilterValue writes a query row's draft by filterKey. The scratchpad experiment stays apart from the kit until it graduates."
+}

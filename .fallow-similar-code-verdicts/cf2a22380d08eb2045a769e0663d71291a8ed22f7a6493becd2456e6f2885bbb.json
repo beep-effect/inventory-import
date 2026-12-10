@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf2a22380d08eb2045a769e0663d71291a8ed22f7a6493becd2456e6f2885bbb",
+  "review_key": "similar-code:review:v1:36590cd8848fb115d5b9549fed8f23d2a48d73f13f0242d8cff755292d216492",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tokensOf is a test helper that calls YamlTokens.tokenize and asserts success to return the tokens, while YamlTokens.tokenize is the public API that returns a Result; the helper wraps rather than repeats it."
+}

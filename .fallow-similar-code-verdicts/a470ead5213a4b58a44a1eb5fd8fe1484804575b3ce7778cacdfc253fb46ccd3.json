@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a470ead5213a4b58a44a1eb5fd8fe1484804575b3ce7778cacdfc253fb46ccd3",
+  "review_key": "similar-code:review:v1:ad0dcce80c342bd5dca3534084e08362ed77bd45d68c20d474fcc23527aeb90d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "schemaOperationsCode unwrapped strips parentheses, satisfies and as on the TypeScript compiler AST (ts.Expression); shapesCode unwrapped does the same on the untyped oxc ESTree Node, so they serve two parsers with different node types."
+}

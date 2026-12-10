@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84fe94a8cec9460ca0735e0bba8c6ad0617a2affe27a6b47a6f8edfd51729e1a",
+  "review_key": "similar-code:review:v1:b4479220c76eb753ebfc85600482516925b505f1b629328cf02478bba443363b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entitySparseUpdateOp writes a body with sparse set, through invokeEntity. entityReadOp reads one entity by id through the same method and sends no body. A write and a read."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f7f3132189d29c531195f0433e5b170b3db004f6233a60a0d485a54d9ccfd985",
+  "review_key": "similar-code:review:v1:4cc23d0b8c6d87c42e2de3c51ed4fbbd37c34a866bf19cddabcf8e8866e04f80",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getHasCustomDisplay and getHasCustomCell in vendored data-grid-utils.ts are complementary: one is true for a column with a variant and its own cell, the other for a column without a variant but its own cell."
+}

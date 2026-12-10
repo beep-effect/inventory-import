@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d99a4aea756b06d6185b5acce57c2557aa5a4b24a04aafd1690fab3971a17ab",
+  "review_key": "similar-code:review:v1:923c917a0cd9a9dbfa9837918f9fe7e980a44145249c5ce54e5d133e690aa8ac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "targetForms normalizes a link target's spelling (# to ., drop :kind and trailing _); namesOf splits those forms into every name and dotted path. Callee and caller."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f73f256b8c998512b8e2811c7998dfdf75ddd422c7d70e377498844102787a6a",
+  "review_key": "similar-code:review:v1:d8cdb819af007c6c8f7e313514c81b7842ebacaa2da27d36628dc1249bde5a0e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "OtherRowAnswers puts a grid row's other answers in a popover; RowCardAnswers lays out a queue card's answers as touch-sized buttons. Different surfaces of the review."
+}

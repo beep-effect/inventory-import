@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9fb20c602f9186308a6745215bd826543de795bcc28bb18d6b7f98034af72567",
+  "review_key": "similar-code:review:v1:78efda014d755cd622f58ddaf817ea5e0ebd223f6b518e82104efceee5fd0291",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SelectFilterValue in the kit's filter menu writes one filter row's option value through onFilterUpdate. DataTableFacetedFilterContent is the toolbar chip that writes the whole column filter and shows counts and Clear. Different controls."
+}

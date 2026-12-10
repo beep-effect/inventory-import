@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d641a8ffc8014138d7c3b8a528c0171bc4d3c6825bd0c04b714de54e93aa6fa",
+  "review_key": "similar-code:review:v1:8f10dc964bae8e99a9c9b0fd3bd878abf02e4c156d4e54991e4db26bfc5865b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "compileEntityEntry classifies a raw upstream entity operation and fills an InventoryOperation, including the send path, an empty delete envelope and the stream export. fromExtraOperation copies a curated extra operation into the same record, and sets a stream export only for executeQuery. Built from the upstream bundle versus copied from a curation."
+}

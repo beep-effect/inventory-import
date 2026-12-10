@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:59277b9d2ab4d978c12b0778a918814aca26a88a65df3a9ad67d7974aa06ba52",
+  "review_key": "similar-code:review:v1:4418a149871e57bddc68b07953ff8c93a074b9797dd096bace20786e258b9e36",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two form controls: a one-line Input with a type, placeholder and autocomplete, and a multi-line Textarea with rows; they already share the box and its ref (useBox, useBoxRef)."
+}

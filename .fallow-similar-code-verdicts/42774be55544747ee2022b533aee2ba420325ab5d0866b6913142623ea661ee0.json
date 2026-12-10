@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42774be55544747ee2022b533aee2ba420325ab5d0866b6913142623ea661ee0",
+  "review_key": "similar-code:review:v1:857c255f8ee8bffef39bdd45e8216975132f6b471097f6776b3e94d7dfd94e60",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c3 checks class parents; c6 checks gist disjoint pairs. Different rules."
+}

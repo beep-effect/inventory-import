@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2333e2103309f8961facbb92e9b46d3fdf43cf535405ed14018ad0f3fc7d556",
+  "review_key": "similar-code:review:v1:eaf1129bda4637b302694ae1ded1de314e9407ba75e9f20abe123505643ec6bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Unions againstLedger keeps all findings with a Standing line prepended when the file grew, while ModuleFolders againstLedger counts one optional finding and always replaces it with the Standing line."
+}

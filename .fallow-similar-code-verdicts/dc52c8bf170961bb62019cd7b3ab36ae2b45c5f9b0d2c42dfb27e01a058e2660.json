@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dc52c8bf170961bb62019cd7b3ab36ae2b45c5f9b0d2c42dfb27e01a058e2660",
+  "review_key": "similar-code:review:v1:b6b1b629ddaab35950d1e097a44f769799da2ad9547952db6eda187fb98ba07a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selectTableState (hooks/use-data-table.ts) picks filters, global filter, join operator, paging and sorting for the data table hook's URL sync; selectSelectAllState (vendored data-grid-select-column.tsx) picks only rowSelection and columnFilters for the select-all checkbox."
+}

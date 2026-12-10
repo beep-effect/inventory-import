@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:529a33cd8fcb92900276656fcd5cb31763a452d7c67d4936a31f1d1bbcc4cc61",
+  "review_key": "similar-code:review:v1:bf431225381ff9b8aa9a93ba9212be17f45a186024ec769b94d2a30f94fcee2b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fileBreaks gathers one file's breaks; judgePackage gathers a package's key, folder and file breaks. Caller and callee."
+}

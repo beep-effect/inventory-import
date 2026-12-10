@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01b6efc0e40244ac5fc5d7e950bab83d4be5a14299452564d0d817833d2ea613",
+  "review_key": "similar-code:review:v1:5c4a5400ba31f83e10864596f29aacc764b17ae9a88554bc6d7e4b3c6519616e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assertTaggedEmptyValue checks that a flattened Node item reads as the empty string, while assertEmptyExplicitKey requires a Key item whose node reads as null."
+}

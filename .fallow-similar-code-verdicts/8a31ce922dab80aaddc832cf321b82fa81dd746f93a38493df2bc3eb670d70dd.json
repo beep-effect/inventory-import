@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8a31ce922dab80aaddc832cf321b82fa81dd746f93a38493df2bc3eb670d70dd",
+  "review_key": "similar-code:review:v1:52ea3fec1ac6dabae2c39d4f8624e693c64adf9ec83a1b684dc6234fb56cf73e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "dottedProperty reads only a dotted member's property; calledName also reads a bare identifier's name. Different inputs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dad93e09414e3c6aa7734be35c558c98095a7d690e10b5b0ab59783e46e681cd",
+  "review_key": "similar-code:review:v1:17bdf210dcd7251b5f15e9015c66bba0f9ffe4bff3cce7289104046150e2333b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ContextMenuRadioItem (context-menu.tsx) renders `context-menu-radio-item` as <ContextMenuPrimitive.RadioItem> with \"relative flex cursor-default items-center\"; DropdownMenuRadioItem (dropdown-menu.tsx) renders `dropdown-menu-radio-item` as <DropdownMenuPrimitive.RadioItem> with \"relative flex cursor-default items-center\". The same RadioItem part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

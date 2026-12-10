@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:499d19f465476ace4f368db33be55cab6e2578bece3ac5796e88f0cc722b14b2",
+  "review_key": "similar-code:review:v1:2c8a4031fee51767f953d2403a7c908f1684875c308922865ca86d0595783a08",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode boundNames returns the top-level names a program binds (non-Effect imports and declarations), while shapesCode declaredAtTop returns top-level nodes with an exported flag; names versus nodes."
+}

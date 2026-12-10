@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7e96ba576bd2c6e1906eee80b427d97b52789778bc60eef685577314a674f90",
+  "review_key": "similar-code:review:v1:4b3c0b41bca6d39e70b8207ccb701ef09ef4f1041e06a629e39cc4f780d3ae68",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode calleeName returns a callee's identifier or property name; SchemaIdiomHints computedReceiver returns the call a computed member callee is read from. Different questions about a callee."
+}

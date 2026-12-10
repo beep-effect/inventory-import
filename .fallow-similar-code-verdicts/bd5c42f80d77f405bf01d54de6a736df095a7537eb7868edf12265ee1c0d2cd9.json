@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bd5c42f80d77f405bf01d54de6a736df095a7537eb7868edf12265ee1c0d2cd9",
+  "review_key": "similar-code:review:v1:817dad089759a820b9e8ed2a7b9b9ca0cb144101c061ba2f50cc0bb6ed05e0c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testAssertsRewrites drafts guard-assertion rewrites to the test helpers; loopLawsCode testBodyRewrites drafts rewrites of thunked test bodies. Each is its own fix's entry point."
+}

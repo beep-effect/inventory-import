@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f9ed67fa2e48bd459ef5a6d833a172f38f410186159c0b76d070ff89a80ab5ee",
+  "review_key": "similar-code:review:v1:e3169da72f4bd3f9c9b91ea097ed47cfc23e36812918293ff65e68712f95507d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unwrapped in schemaOperationsCode strips parentheses/satisfies/as over the TypeScript compiler API (ts.Expression); unwrapped in I18n Catalog.task does the same over ts-morph Node and accepts undefined. Different AST libraries, no common node type to share."
+}

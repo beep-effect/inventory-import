@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4eafe05fb0a804efc3154220e66ac2eeafb9304c6749bf863e62248112636e35",
+  "review_key": "similar-code:review:v1:5e89825ffd0228c24aedec8b84b7ae183f41b0108e7c62437958cedad739cdda",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "written (groups test) prints a value with its unit; written (totals test) prints the value without a unit. Different renderings."
+}

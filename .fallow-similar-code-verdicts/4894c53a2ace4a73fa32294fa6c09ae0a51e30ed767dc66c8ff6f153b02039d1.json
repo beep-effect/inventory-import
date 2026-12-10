@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4894c53a2ace4a73fa32294fa6c09ae0a51e30ed767dc66c8ff6f153b02039d1",
+  "review_key": "similar-code:review:v1:9bfa44088a187fa79e15386cc7ee2f29df349b1ea8bae8c82fd49c203e860525",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "typeOf in Corpus.rules reads the type field of a frontmatter mapping; mappingOf in Freeze.check parses a file's frontmatter and answers the whole Mapping case."
+}

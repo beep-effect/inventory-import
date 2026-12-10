@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:07f936ff5b86a0c6d9da16ee42adf3843d5982a00b790b3f003b1d876d1bafed",
+  "review_key": "similar-code:review:v1:e7ffdf0ae8bf61af6eab3c739aeb674549f921a958b8bffdfe97e412a82cf929",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "drawnMarkup in packages/catalog/web/test/Result/ResultTable.test.ts is a local test helper returning empty string for non-Shown Drawn cases, whereas said in scratchpad/experiments/data-table/test/kit/CatalogValueTypes.test.ts belongs to the ungraduated scratchpad experiment and cannot be imported across the package boundary."
+}

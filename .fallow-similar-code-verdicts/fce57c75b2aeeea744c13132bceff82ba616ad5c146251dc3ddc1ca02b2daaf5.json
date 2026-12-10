@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fce57c75b2aeeea744c13132bceff82ba616ad5c146251dc3ddc1ca02b2daaf5",
+  "review_key": "similar-code:review:v1:d0dba16c288dde0e8d0004e0f8783a05022eabe6b4e2e02488ab4b88ec22e6ab",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DropdownMenuSeparator (dropdown-menu.tsx) renders `dropdown-menu-separator` as <DropdownMenuPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\"; ContextMenuSeparator (context-menu.tsx) renders `context-menu-separator` as <ContextMenuPrimitive.Separator> with \"-mx-1 my-1 h-px bg-border\". The same Separator wrapper over two different primitives (DropdownMenuPrimitive.Separator, ContextMenuPrimitive.Separator), kept as shadcn ships them."
+}

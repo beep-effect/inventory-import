@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:16c5a14501c0a73b78a8c59864765eeb06f3e534fc02da97c73bdaeaa3acd9a3",
+  "review_key": "similar-code:review:v1:391a657c49a2bc8fa563dfd4607ad868a0a4793352038aa00ab88e5b09928dc6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "barrelLink and unexportedLink are two rules of the public-surface law with different conditions."
+}

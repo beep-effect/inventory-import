@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51449b0e79093b250d97423740c6517111075349f86ad93411db87e06e5c40c4",
+  "review_key": "similar-code:review:v1:818a4355d570903be6a6b6e972ee9389ef2e2d4371bb69d7ff229dc221a0968b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "copyOverlap computes and appends one clipped segment intersection, while keep iterates across source.segments advancing this.index and delegating each overlapping run to copyOverlap."
+}

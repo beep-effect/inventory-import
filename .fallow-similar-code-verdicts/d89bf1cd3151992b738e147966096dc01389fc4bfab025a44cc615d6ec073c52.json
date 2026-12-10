@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d89bf1cd3151992b738e147966096dc01389fc4bfab025a44cc615d6ec073c52",
+  "review_key": "similar-code:review:v1:afb049e5702ad5a287f9b912e35c71936a5d8a7577d68c42995a964ff8158774",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AnActThatChangesNothingLeavesTheImport requires the import's change number unchanged when a row act changes nothing; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

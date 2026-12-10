@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9913c28a0968b9cae4600deecda89a1fcd6861d473a44c5ebbd4cd4335014d63",
+  "review_key": "similar-code:review:v1:eff923deddcb5a99ef9fedd325b9e2cfa88128c359e8c16e8699f2ee01b00c23",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test undone makes an undo's ActCounted holding an earlier change; Group.story.test counted makes a decision's ActCounted. Different events of the story."
+}

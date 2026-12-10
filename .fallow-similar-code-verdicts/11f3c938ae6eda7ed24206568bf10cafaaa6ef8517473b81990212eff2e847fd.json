@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:11f3c938ae6eda7ed24206568bf10cafaaa6ef8517473b81990212eff2e847fd",
+  "review_key": "similar-code:review:v1:ee659c40c244f249fe7468b323f3e331ba8b2f1a1ae5ba146194c9ed5dc8e50a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ContextMenuRadioGroup (context-menu.tsx) renders `context-menu-radio-group` as <ContextMenuPrimitive.RadioGroup>; DropdownMenuRadioGroup (dropdown-menu.tsx) renders `dropdown-menu-radio-group` as <DropdownMenuPrimitive.RadioGroup>. The same RadioGroup wrapper over two different primitives (ContextMenuPrimitive.RadioGroup, DropdownMenuPrimitive.RadioGroup), kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:31d1a44ab8d7abfdf7d8550b443e0f31aada9bb4c07a5999e706ef5d171e2999",
+  "review_key": "similar-code:review:v1:dfff3624b5f6cbfbbd7f44b804163f0b768de95d17d7d92714b0faf838f590c6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverDescription (popover.tsx) renders <PopoverDescriptionPart> with \"text-muted-foreground\"; DrawerDescription (drawer.tsx) renders <DrawerDescriptionPart> with \"text-sm text-muted-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

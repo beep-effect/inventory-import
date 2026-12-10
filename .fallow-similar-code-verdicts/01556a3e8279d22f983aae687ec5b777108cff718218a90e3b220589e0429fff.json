@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01556a3e8279d22f983aae687ec5b777108cff718218a90e3b220589e0429fff",
+  "review_key": "similar-code:review:v1:3638ac7497be27f4c8f7db1f53ef0bb5a544c497159364280d499b80c656eb0e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Mutants.test holdingRaw writes a raw, possibly invalid mutant as JSON; holding encodes valid Mutant values through MutantsFile. holdingRaw exists to bypass the schema."
+}

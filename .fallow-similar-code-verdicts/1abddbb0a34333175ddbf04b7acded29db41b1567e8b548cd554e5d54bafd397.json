@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1abddbb0a34333175ddbf04b7acded29db41b1567e8b548cd554e5d54bafd397",
+  "review_key": "similar-code:review:v1:ec285c8ca9295e541a57dddb02782a68057cbad4265bd09f6669ef0386cfdd4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nullishOperand recognizes literal null by value and undefined by identifier; isMissing recognizes null by raw spelling and undefined by name on law nodes."
+}

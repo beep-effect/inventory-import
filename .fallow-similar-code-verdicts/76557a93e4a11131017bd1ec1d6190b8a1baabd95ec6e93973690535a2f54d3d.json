@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:76557a93e4a11131017bd1ec1d6190b8a1baabd95ec6e93973690535a2f54d3d",
+  "review_key": "similar-code:review:v1:29bc063c887001de523f4e8831c3ee229d5229589f0bc49b8453e5fde725e08c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AWalkIsRecordedOnceForTheLastTakeBack requires each ItemsTakenBack event to name the last unwalked take-back; Import.AWalkSaysWhatItDid requires the ItemsTakenBack event's four counts to equal MarkItemsTakenBack's. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

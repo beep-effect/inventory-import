@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:881982ed5ecfc11ea0d26ced31ef18d6e739eacd82185673680d87fdb4cab216",
+  "review_key": "similar-code:review:v1:5fe96e8af562ab1c76b1ff0eb2cbd5bee51f0aa0ec6e7f7194f9dfc644121212",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "enterArrayTable appends a new element to an array of tables and reports onArrayTableStart with its index, while enterTable opens or promotes a plain table and reports onTableStart with an optional header; only the scope and prefix lines are shared."
+}

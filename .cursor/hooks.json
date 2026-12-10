@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "hooks": {
+    "afterFileEdit": [
+      {
+        "command": "if [ -n \"$GROK_HOOK_EVENT\" ]; then exit 0; fi; PATH=\"$HOME/.local/share/mise/shims:$PATH\" BEEP_EDIT_HARNESS=cursor bun \"$(git rev-parse --show-toplevel)/packages/tooling/tool/cli/src/bin.main.ts\" hook edit",
+        "timeout": 20,
+        "matcher": "Write"
+      }
+    ]
+  }
+}

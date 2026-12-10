@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:22abd771245711f70a267ee1a8e5de8b21338ae5c05f29cafec48ecbd93dbe10",
+  "review_key": "similar-code:review:v1:03d853b65b67e0e4cb247bb7f284af181b63d0a0267bae4b326249a54b2853a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReviewLines ReviewLinesGroup draws one asked group's lines with a reveal-more control; ReviewLines draws the whole outstanding list, grouped, and picks the narrow layout. Container vs item."
+}

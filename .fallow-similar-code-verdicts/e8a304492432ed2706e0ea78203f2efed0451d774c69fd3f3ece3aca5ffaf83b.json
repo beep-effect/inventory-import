@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8a304492432ed2706e0ea78203f2efed0451d774c69fd3f3ece3aca5ffaf83b",
+  "review_key": "similar-code:review:v1:60e1059e3dcfea312c907741e09061ba0a35a7f7a273431804348e3b74f98b19",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnItsMatching requires the decided row to hold the command's madeOn; Deciding.AnActThatChangesNothingLeavesTheRow requires the decided row's change unchanged when the act changes nothing. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

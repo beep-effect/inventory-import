@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de7507f9c57784611c0daf21b7edb353d44bd40722f81fd34fe66e55afac8bb2",
+  "review_key": "similar-code:review:v1:b3422523393103e82f45baafc255355b62080ab9b52f8e6b7b35336348a344b3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyDescription (empty.tsx) renders `empty-description` as <div> with \"text-sm/relaxed text-muted-foreground\" and link styles; AlertDescription (alert.tsx) renders `alert-description` as <div> with \"col-start-2 grid justify-items-start gap-1\". The same Description part in two vendored components with different classes, kept as shadcn ships them."
+}

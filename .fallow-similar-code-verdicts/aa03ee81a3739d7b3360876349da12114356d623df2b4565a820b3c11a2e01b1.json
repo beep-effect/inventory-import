@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aa03ee81a3739d7b3360876349da12114356d623df2b4565a820b3c11a2e01b1",
+  "review_key": "similar-code:review:v1:8118f35c6b87275de1f080b35c7994b5dd28da8a70586045223a10ba3547ca85",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "cliSections in CommandsPage.rules renders a HelpTree as the commands page's tables (top level and one section per group); gapsOf in cli-help Walk.rules lists the commands, flags and arguments that lack a description or example. Same tree, different output."
+}

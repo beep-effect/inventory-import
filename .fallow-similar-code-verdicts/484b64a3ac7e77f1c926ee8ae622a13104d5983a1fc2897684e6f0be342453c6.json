@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:484b64a3ac7e77f1c926ee8ae622a13104d5983a1fc2897684e6f0be342453c6",
+  "review_key": "similar-code:review:v1:ae4aa1576a3b5f807d0c7b5513d183d9c563adb23e0407a777f1808eb12d3b38",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax memberNames unwraps the member, needs an identifier object and reads bracketed strings and plain templates through memberProperty, while loopLawsCode memberNames refuses computed members and returns nameOf of any unwrapped object and property, \"\" when either has no name."
+}

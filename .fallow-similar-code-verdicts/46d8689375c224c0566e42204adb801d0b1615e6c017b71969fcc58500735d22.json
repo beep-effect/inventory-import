@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:46d8689375c224c0566e42204adb801d0b1615e6c017b71969fcc58500735d22",
+  "review_key": "similar-code:review:v1:5b57b24f5dccd8dffc677a0d065e8cbf1f91935ff82bd0654b25322b96abdf04",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "statementLaw isLeftOutBy checks a file against plain left-out paths, while Scripts.check isExcepted checks against ScriptsException records (reading their path); both are one A.some over isCoveredBy with different element types, too small to share."
+}

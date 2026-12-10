@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:30d34e9b1758bd3823638ffcc3462f2c14059df5b94638c80b0ddfb70924afd2",
+  "review_key": "similar-code:review:v1:cdafb6ee39b4a1b0bd1029c19dd1982406020b9ec88914b7cf8a8b7bc0310665",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "nestedFlow extracts one level of child flow nodes from blockquote, footnoteDefinition, or list items, while flowNodes recursively flattens the document tree using nestedFlow."
+}

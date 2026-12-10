@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed585d3f17fcd1de4b65f4b6100536322a7799b7ec9f1cccd6067a4fd90811aa",
+  "review_key": "similar-code:review:v1:ee0576a686c6e4fdd09db888806d83e3c4bc7fa5082c2f7c16a9ec6b2b365fa5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectStatus and SelectLabel are two parts of select.tsx: SelectStatus renders <SelectStatusPart> with \"px-2 py-1.5 text-xs text-muted-foreground empty:hidden\"; SelectLabel renders <SelectLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01b91a1ba5c34440de07fa9b7bc717ada8a3526d8f69e853cfe638d336d9be90",
+  "review_key": "similar-code:review:v1:b0710ed41c4b584c285c2668eb0e645394d4f658fc834865b631710e2f28f69d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.story.test undoneToNothing always holds none; Review.story.test undone holds the given earlier change or none, with by, flags and madeOn from its input."
+}

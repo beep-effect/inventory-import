@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4191d6b32fd13785aeb45e72c6e05c6b3e940fdd1f88149ba1a8bec8438dcb5b",
+  "review_key": "similar-code:review:v1:db30745127842d444b5eb0e94dbc5e90e4760e532dc459b466f176b5b3dec198",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "makeMatch dispatches with no fallback; makeMatchOrElse dispatches with an orElse handler and one more argument. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

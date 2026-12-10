@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:52ec1703923ce2f883a7b6d29c3af8f926c234e84faf911738b6b0f9fdfa6570",
+  "review_key": "similar-code:review:v1:5291b4f2fcc6e860268fe81fc874cf65e6c58bcec725564078203ee74052a8f9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tagsCode isTagRead matches a member read of a tag key after unwrapping, while defaultsCode propRead matches any dotted or string-keyed member read."
+}

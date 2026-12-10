@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e388c8996bdf9ae2ae3531c41e6dbee00e7c14846347eb442f32ff904476204",
+  "review_key": "similar-code:review:v1:24882b2f5e911aba289ab39251c74430eafb47d295a3207f933d3e2eb9aabb1c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTitle (popover.tsx) renders `popover-title` as <div>; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

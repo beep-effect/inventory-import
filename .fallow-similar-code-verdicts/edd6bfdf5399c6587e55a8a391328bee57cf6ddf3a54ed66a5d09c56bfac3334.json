@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:edd6bfdf5399c6587e55a8a391328bee57cf6ddf3a54ed66a5d09c56bfac3334",
+  "review_key": "similar-code:review:v1:b0826813054ec1df0c15b688d122454b25e4b3e0334bfe17bb758b3a828d77bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Import.ofAConfirmThatCloses is a guard family for a ConfirmImport closing an open import. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

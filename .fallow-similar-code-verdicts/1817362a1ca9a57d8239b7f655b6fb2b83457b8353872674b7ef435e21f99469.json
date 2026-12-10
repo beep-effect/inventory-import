@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1817362a1ca9a57d8239b7f655b6fb2b83457b8353872674b7ef435e21f99469",
+  "review_key": "similar-code:review:v1:b76e71237b2be2b485aa4960eaab8836a0b226b941e1ed0ff5566363150058c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "within scopes a layer with Effect.scoped; provideLayerThroughScope uses an explicitly passed scope to build the test layer."
+}

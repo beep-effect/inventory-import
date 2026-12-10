@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:81b3b6e930a9d16517dd5f07b4b5d925c3a07acfe280e4ceead5f834730835b0",
+  "review_key": "similar-code:review:v1:aa246cb8694f7c42a8db56c2df7ad813ba798af46f27bf5381bdd931b931c53a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classifyRegistry maps a registry URL to a RegistryKind discriminant, whereas registryShortLabel calls classifyRegistry to produce compact lowercase slug strings or the host."
+}

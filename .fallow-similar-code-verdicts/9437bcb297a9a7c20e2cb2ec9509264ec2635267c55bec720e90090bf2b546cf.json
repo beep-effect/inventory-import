@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9437bcb297a9a7c20e2cb2ec9509264ec2635267c55bec720e90090bf2b546cf",
+  "review_key": "similar-code:review:v1:8bde5e5fcab13bc8464366522b31bb95ea73beae3a0aac0ae89af8805fb9b1da",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerBackdrop (drawer.tsx) renders <DrawerBackdropPart> with \"fixed inset-0 bg-black/50\"; DialogBackdrop (dialog.tsx) renders <DialogBackdropPart> with \"fixed inset-0 bg-black/50 transition-opacity duration-200 data-ending-style:opacity-0 ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

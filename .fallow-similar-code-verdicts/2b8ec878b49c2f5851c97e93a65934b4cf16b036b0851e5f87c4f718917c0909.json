@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2b8ec878b49c2f5851c97e93a65934b4cf16b036b0851e5f87c4f718917c0909",
+  "review_key": "similar-code:review:v1:ef3e12dab8ba25964bd82f5aa7ca74c9cde97cd1b94b43920d41b47be1267ddc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "found keeps every component read from a .component.tsx file whole. names keeps only the names read from a .tsx file. Different reads for different assertions."
+}
