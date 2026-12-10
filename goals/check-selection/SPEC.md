@@ -70,10 +70,10 @@ table are ci-plan's steps 1 to 3, and nothing here builds them again.
 - [x] The nightly run forces every task on `main`. A night made red on purpose shows the gate refusing
       `bun run beep pr merge` and the issue naming the check and the merges since the last green night.
 - [x] A merge group stacked on another plans against `main`: held by a test of the plan command.
-- [ ] A pull request's run starts one job; the heavy jobs start only after its laws pass, and a push superseded
+- [x] A pull request's run starts one job; the heavy jobs start only after its laws pass, and a push superseded
       during it shows one runner used, read from the run.
-- [ ] A pull request whose planned job never reports is red on its gate; one whose unplanned job is absent is green.
-- [ ] A pull request carries its marks from the plan.
+- [x] A pull request whose planned job never reports is red on its gate; one whose unplanned job is absent is green.
+- [x] A pull request carries its marks from the plan.
 - [x] Every law task names its inputs or is listed by name as reading everything; `bun run check` refuses a law
       task with neither.
 - [x] Each law run by file is listed with its both-ways comparison over history, and the count of differing
