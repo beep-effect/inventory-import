@@ -4,7 +4,7 @@ title: Verification ladder
 description: Which of the techniques that turn agent judgment into deterministic checks this repository holds, which it lacks, and which gap is worth a goal, from a census of seven rungs and three scratch trials.
 status: active
 stage: research
-next: The three trials, after main is green. The census is in and its six questions are decided.
+next: Trial 4, a take-back stopped midway. The three trials are run and their round is decided; no goal is seeded until trial 4 reports.
 ---
 
 # Verification ladder
@@ -50,6 +50,13 @@ Three scratch trials, chosen by Benjamin with the packet
    evidence. It follows the contract of pstack's `create-verification-skill` and is written into `.agents/skills`
    ([decision](decisions/2026-12-09-the-verify-skill-follows-pstacks-contract-in-the-agent-kit.md)).
 
+A fourth, chosen after the three reported
+([decision](decisions/2026-12-10-a-fourth-trial-stops-a-take-back-midway.md)):
+
+4. A take-back stopped partway through its walk in the Workers runtime, then what is stored read back: every record
+   still there or gone, and the take-back recorded only when the walk finished. It also writes the take-back journey
+   the verify skill lacks ([decision](decisions/2026-12-10-the-take-back-journey-is-written-in-the-fourth-trial.md)).
+
 A trial is done when it has been seen to fail on a broken variant of the code it guards.
 
 ## Research
@@ -78,6 +85,10 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 - [Trial 1's two breaks are tried on the existing tests first](decisions/2026-12-09-trial-1s-two-breaks-are-tried-on-the-existing-tests-first.md)
 - [The two waits get plain tests in the domain package](decisions/2026-12-09-the-two-waits-get-plain-tests-in-the-domain-package.md)
 - [Bombadil specs are exempt from Effect source laws by file pattern](decisions/2026-12-09-bombadil-specs-are-exempt-by-file-pattern.md)
+- [A fourth trial stops a take-back midway](decisions/2026-12-10-a-fourth-trial-stops-a-take-back-midway.md)
+- [Agents reach the verify skill by its description and by "Look at it"](decisions/2026-12-10-agents-reach-the-verify-skill-by-description-and-look-at-it.md)
+- [Trial 1's replay ends; the Bombadil spec stays, run on demand](decisions/2026-12-10-the-replay-ends-and-bombadil-stays-on-demand.md)
+- [The take-back journey is written in the fourth trial](decisions/2026-12-10-the-take-back-journey-is-written-in-the-fourth-trial.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -103,3 +114,6 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 - 2026-12-09 — Trial 3 run: `.agents/skills/verify-import` and the new `import-sample` journey caught a planted
   Result-count break in 48 s and passed the restored app in 38 s
   ([report 04](research/04-trial-3-a-generated-verify-skill.md)). Worth keeping now; no separate goal needed.
+- 2026-12-10 — The round after the three trials, answered by Benjamin by dialog as recommended: a fourth trial
+  stops a take-back midway and writes the take-back journey, the verify skill is named in `CLAUDE.md`'s "Look at
+  it", trial 1's replay experiment is dropped and the Bombadil spec stays, run on demand. Four decisions recorded.

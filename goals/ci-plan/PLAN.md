@@ -16,7 +16,7 @@ One pull request a step; steps 1 and 2 are the first slice and may land in eithe
 | 2 | The forced run moves to the merge group: `ci.yml`'s token, mode, force and environment expressions; the `turbo-cache-write` environment admits `gh-readonly-queue/main/*` (through the API while the stack's deploy is held, [#1157](https://github.com/beep-effect/inventory-import/issues/1157), and in `packages/infra` so the two agree); the hook's fingerprint of `ci.yml`. One merged pull request is read for a forced group and a replayed push | nothing | done |
 | 3a | The plan, without the workflow: `Partition` and `CiPlan` schemas, the table (each partition naming the rule of `CheckProfile.schema.ts` that says what reaches it, its weight and, where it runs alone, the reason), `bun run beep ci plan` printing the matrix for an event and a change, the derive-again check a job runs, and the law that holds the table to the workspace. `ci.yml` is not touched | 1, for the weights | done |
 | 3b | The planned matrix in `ci.yml`: a plan job, the jobs allocated from its output, each deriving the plan again, short work packed by weight, the two aggregates passing a stated skip; the hook reading the table; the fingerprint | 2 and 3a, which change the same file and the table | done |
-| 4 | The cuts: the root laws and the CLI with the catalog's domain, cut in the table by what turbo's kept times show, until no job's work passes 8 minutes at p95 | 3b | done [third cut](history/2026-12-10-cuts-3.md) |
+| 4 | The cuts: the root laws and the CLI with the catalog's domain, cut in the table by what turbo's kept times show, until no job's work passes 8 minutes at p95 | 3b | doing [third cut](history/2026-12-10-cuts-3.md) |
 | 5 | The verdict: the census of a week after step 3 in which `main` was green. Over 15 minutes at p95, the overflow question goes to Benjamin | 3, and a week | todo |
 
 ## Baseline
@@ -186,3 +186,17 @@ One afternoon read job by job is in [report 01](../../explorations/ci-sharding/r
   the model (42 s) and the proofs (42 s) were replayed from the shared cache in that run, so it does not measure
   them. Step 4 is done on this run; the census of step 5 is what says so at p95, and a job it shows over 8 minutes
   reopens the step.
+- 2026-12-10. Third cut (#1581, `37ce5af990`, landed in batch #1594 as `243c19a9dc`): rebalanced `laws-scratch` into
+  `laws-root` and swapped the slow-test selections between `slow-grid` and `slow-others`, and removed the remaining
+  `check profile` subprocess calls from `PrePushPlan.task.ts` ([history](history/2026-12-10-cuts-3.md)). On #1594's
+  forced merge group, run 48489086749, `laws-scratch` ran 425 s and `slow-grid` ran 349 s, and 18 of 20 matrix
+  partitions ran at or under 452 s, while adding 21 new workspaces in #1594 pushed "The documentation laws"
+  (`laws-documentation`) to 517 s (213 tasks, 1,647 s CPU; 442–446 s across 70 `doc-inputs` and 70 `docs:model` compiler
+  starts against 38 s in `doc-findings`).
+- 2026-12-10. Post-step-4 census (`2026-12-09T16:35:02Z` to `2026-12-10T06:55:57Z`, 587 first attempts) and four
+  dialog decisions by Benjamin:
+  [Step 5 waits for the seven-day green window until 2026-12-17](../../explorations/ci-sharding/decisions/2026-12-10-step-5-waits-for-the-seven-day-green-window.md),
+  [the documentation laws build their models in one shared TypeScript pass](../../explorations/ci-sharding/decisions/2026-12-10-the-documentation-laws-build-their-models-in-one-pass.md)
+  (reopening step 4 for a fourth cut),
+  [Fallow similar code review is named as a second indivisible pass in the SPEC](../../explorations/ci-sharding/decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md),
+  and [the pre-push acceptance box is ticked from the hosted receipt test and recorded Hook runs](../../explorations/ci-sharding/decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md).
