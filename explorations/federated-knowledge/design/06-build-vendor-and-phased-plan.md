@@ -58,8 +58,8 @@ flowchart LR
   surface. About six.
 - **Done when.** Every goal 1 pull request's hosted CI is green (including `bun run check` and all fifty-four tests
   of section 3), and `bun run beep goals done knowledge-domain` prints it complete.
-- **Before it starts.** All six "before goal 1" questions are answered under Benjamin's overnight delegation
-  ([D21] to [D26], awaiting confirmation): six reason codes, Cleared reuses its dependency reason code, matching
+- **Before it starts.** All six "before goal 1" questions are settled under Benjamin's overnight delegation
+  ([D21] to [D26]): six reason codes, Cleared reuses its dependency reason code, matching
   pending proposals (same state and full reason including target) close as `AlreadyPublished`, no `Unknown` state,
   closed return reasons, and `StartsInTheFuture` refused at submit.
 
@@ -298,7 +298,7 @@ code.
 
 - Before goal 1: `bun run beep create-package knowledge --family context --layer contract` and `--layer domain`
   exist as described ([`new-packages.md:28`][new-packages], [opus-24+opus-25]); all six "before goal 1" questions
-  are answered ([D21] to [D26], awaiting confirmation).
+  are settled ([D21] to [D26]).
 - Before goal 2: goal 2's open questions (routes mount, passkey storage, recheck interval, who rules) are answered.
   Inside goal 2, the passkey proof is test 1 and the npm beta.88 block check is test 2; a failing test 1 stops the
   goal and goes to Benjamin as a new decision.
@@ -306,16 +306,12 @@ code.
 
 ## Open, for Benjamin
 
-All six "before goal 1" questions were answered on 2026-12-09 under Benjamin's overnight delegation ([D21] to
-[D26], awaiting confirmation). Two plan questions remain:
+All six "before goal 1" questions and goal 2's passkey store question were settled on 2026-12-09 under Benjamin's
+overnight delegation ([D21] to [D26], [D31]). One plan-packaging question remains:
 
 1. **Goal 1's pull requests.**
    - Recommended: about six, one per group of section 3, each green on its own.
    - One pull request for the whole goal.
-2. **Before goal 2: where passkeys are stored** (spine, question 3).
-   - Recommended: on the existing PostgreSQL auth store where [`Passkey.config.ts:28`][passkey] already runs
-     (`PluginStores.Enum.Postgres`), avoiding a second passkey table.
-   - Add a D1 `Passkey.table.ts` and switch `Passkey.config.ts` to `PluginStores.Enum.Both`.
 
 [D02]: ../decisions/2026-12-09-the-pilots-people-are-benjamin-and-his-agents.md
 [D03]: ../decisions/2026-12-09-the-primitives-are-built-in-the-first-goal.md
@@ -330,6 +326,7 @@ All six "before goal 1" questions were answered on 2026-12-09 under Benjamin's o
 [D24]: ../decisions/2026-12-09-unknown-is-not-a-claimable-state.md
 [D25]: ../decisions/2026-12-09-reject-proposal-accepts-a-closed-list-of-return-reasons.md
 [D26]: ../decisions/2026-12-09-a-proposal-starting-later-than-submit-time-is-refused.md
+[D31]: ../decisions/2026-12-09-passkeys-stay-in-the-existing-postgresql-auth-store.md
 [D12]: ../decisions/2026-12-09-every-cleared-carries-a-witness.md
 [D13]: ../decisions/2026-12-09-a-refuted-correction-needs-a-witness-or-is-benjamins-own.md
 [D14]: ../decisions/2026-12-09-agents-propose-through-a-cli-with-a-propose-scope.md

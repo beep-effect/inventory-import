@@ -667,26 +667,13 @@ use it, so it stays.
 
 ## Open, for Benjamin
 
-Eight earlier open questions (all six before goal 1, plus plan-challenge scope and pulse scope) were answered on
-2026-12-09 under Benjamin's overnight delegation ([D21] to [D28], awaiting confirmation). Four remain open for
-goals 2 and 3. Each has two to four options; the first is the recommendation.
-
-1. **The screen words.**
-   - Recommended: the tables above (with `ProbeAnswer.NotChecked` shown as "Could not check").
-   - "Cleared" on screen in place of "Not blocked".
-   - "Taken back" for a withdrawal, which the import already uses for another act.
-2. **Who rules, in code.**
-   - Recommended: any admin of the organization with a registered passkey; a second person is then a role, not a
-     change of code.
-   - Benjamin's member id only.
-3. **Where passkeys are stored in goal 2.**
-   - Recommended: on the existing PostgreSQL auth store where [`Passkey.config.ts:28`][passkey] already runs
-     (`PluginStores.Enum.Postgres`), avoiding a second passkey table.
-   - Add a D1 `Passkey.table.ts` and switch `Passkey.config.ts` to `PluginStores.Enum.Both`.
-4. **A lost passkey.**
-   - Recommended: two passkeys registered from the start.
-   - One passkey and a recovery path.
-   - One passkey, the risk accepted.
+None. All twelve earlier open questions were settled on 2026-12-09 under Benjamin's overnight delegation ([D21] to
+[D32]): six reason codes ([D21]), Cleared reuses its dependency reason code ([D22]), accepting a proposal closes
+matching pending proposals by full dependency reason including target ([D23]), no `Unknown` claimable state
+([D24]), closed return reasons ([D25]), `StartsInTheFuture` refused at submit ([D26]), only cited-evidence probes
+raise plan challenges ([D27]), pulse counts open steps of active goals ([D28]), recommended screen vocabulary
+including "Could not check" ([D29]), organization admins with a registered passkey can rule ([D30]), passkeys stay
+in the existing PostgreSQL auth store ([D31]), and two passkeys planned from the start ([D32]).
 
 [D01]: ../decisions/2026-12-09-the-packet-covers-the-whole-design-pilot-first.md
 [D02]: ../decisions/2026-12-09-the-pilots-people-are-benjamin-and-his-agents.md
@@ -716,6 +703,10 @@ goals 2 and 3. Each has two to four options; the first is the recommendation.
 [D26]: ../decisions/2026-12-09-a-proposal-starting-later-than-submit-time-is-refused.md
 [D27]: ../decisions/2026-12-09-only-probes-on-cited-evidence-raise-a-plan-challenge.md
 [D28]: ../decisions/2026-12-09-the-pulse-counts-open-steps-of-active-goals.md
+[D29]: ../decisions/2026-12-09-adopt-the-recommended-screen-vocabulary.md
+[D30]: ../decisions/2026-12-09-any-organization-admin-with-a-passkey-can-rule.md
+[D31]: ../decisions/2026-12-09-passkeys-stay-in-the-existing-postgresql-auth-store.md
+[D32]: ../decisions/2026-12-09-plan-for-two-passkeys-from-the-start.md
 [R07]: ../research/07-the-lanes-merged-and-checked.md
 [R08]: ../research/08-a-divergent-run-on-six-frames.md
 [C03]: ../capture/03-Module-Design.md

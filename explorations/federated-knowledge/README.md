@@ -4,7 +4,7 @@ title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
 status: active
 stage: shape
-next: "the seven design documents in design/ passed Gemini 4 Neon's five-lens review and all six before-goal-1 open questions (plus plan challenges and pulse scope) are settled by delegated orchestrator decision; owed: Benjamin's confirmation of those eight delegated decisions, the four remaining goal-2/3 open questions, then the brief."
+next: "BRIEF.md is written, all seven design documents passed Gemini 4 Neon's five-lens review, and all thirty-two decisions (twenty by Benjamin, twelve by the orchestrator under delegation) are recorded with zero open design questions; ready for hosted CI and draft-release gate."
 ---
 
 # Federated knowledge
@@ -53,9 +53,8 @@ every statement about a library comes from reading its installed source.
 
 ## Decisions
 
-Twenty-eight, printed by `bun run beep decisions list explorations/federated-knowledge`: twenty answered by Benjamin
-by dialog on 2026-12-09 and eight answered by the orchestrator under Benjamin's overnight delegation on 2026-12-09
-(awaiting confirmation):
+Thirty-two, printed by `bun run beep decisions list explorations/federated-knowledge`: twenty answered by Benjamin
+by dialog on 2026-12-09 and twelve settled by the orchestrator under Benjamin's overnight delegation on 2026-12-09:
 
 - [A correction is Changed or Refuted, on versions with a start and no end](decisions/2026-12-09-a-correction-is-changed-or-refuted-on-open-ended-versions.md).
 - [A passkey touch signs each decision](decisions/2026-12-09-a-passkey-touch-signs-each-decision.md).
@@ -85,9 +84,14 @@ by dialog on 2026-12-09 and eight answered by the orchestrator under Benjamin's 
 - [A proposal starting later than submit time is refused](decisions/2026-12-09-a-proposal-starting-later-than-submit-time-is-refused.md) (delegated).
 - [Only probes on cited evidence raise a plan challenge](decisions/2026-12-09-only-probes-on-cited-evidence-raise-a-plan-challenge.md) (delegated).
 - [The pulse counts open steps of active goals](decisions/2026-12-09-the-pulse-counts-open-steps-of-active-goals.md) (delegated).
+- [Adopt the recommended screen vocabulary](decisions/2026-12-09-adopt-the-recommended-screen-vocabulary.md) (delegated).
+- [Any organization admin with a registered passkey can rule](decisions/2026-12-09-any-organization-admin-with-a-passkey-can-rule.md) (delegated).
+- [Passkeys stay in the existing PostgreSQL auth store](decisions/2026-12-09-passkeys-stay-in-the-existing-postgresql-auth-store.md) (delegated).
+- [Plan for two passkeys registered from the start](decisions/2026-12-09-plan-for-two-passkeys-from-the-start.md) (delegated).
 
-## Design
+## Design and brief
 
+[The brief](BRIEF.md) summarizes the problem, appetite, sketch, rabbit holes, no-gos and three-goal map.
 [The spine](design/00-spine.md) holds the one set of names every design document uses. The six documents built on
 it: [architecture](design/01-architecture.md), [domain design](design/02-domain-design.md),
 [product requirements](design/03-product-requirements.md),
@@ -99,10 +103,9 @@ evidence, repository fit, tests, and person and prose).
 
 ## Open questions
 
-All six "before goal 1" questions (plus plan-challenge scope and pulse scope) were answered under Benjamin's
-overnight delegation and recorded in `decisions/` (awaiting confirmation). Four questions remain open in
-[the spine](design/00-spine.md#open-for-benjamin) for goals 2 and 3: screen words, who rules in code, where
-passkeys are stored in goal 2, and a lost passkey.
+None. All twelve spine design questions (six before goal 1, plus plan-challenge scope, pulse scope, screen words,
+who rules in code, passkey storage in goal 2, and two passkeys from the start) are settled and recorded in
+`decisions/`.
 
 ## Trail
 
@@ -127,3 +130,6 @@ passkeys are stored in goal 2, and a lost passkey.
 - 2026-12-09: eight open questions (all six before goal 1, plus plan-challenge scope and pulse scope) answered by
   the orchestrator under Benjamin's overnight delegation and recorded with `chose: orchestrator` and
   `asked: delegated`.
+- 2026-12-09: `BRIEF.md` written and all four remaining goal-2/3 questions (screen words, admin ruling authority,
+  PostgreSQL passkey store, two passkeys from the start) settled by the orchestrator under overnight delegation
+  and recorded with `chose: orchestrator` and `asked: delegated`.

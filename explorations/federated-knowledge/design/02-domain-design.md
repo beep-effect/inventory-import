@@ -407,8 +407,8 @@ in [the plan](06-build-vendor-and-phased-plan.md).
 
 ## Open, for Benjamin
 
-None remain for the domain model: both earlier questions were answered on 2026-12-09 under Benjamin's overnight
-delegation (awaiting confirmation):
+None remain for the domain model: both earlier questions were settled on 2026-12-09 under Benjamin's overnight
+delegation:
 
 - Accepting a proposal closes other pending proposals on the same item with the same `state` and full dependency
   `reason` (including target) as `ProposalRejected` with `AlreadyPublished` in the same commit; proposals with a
