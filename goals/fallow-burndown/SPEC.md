@@ -2,7 +2,7 @@
 type: Goal
 title: Fallow findings burndown
 description: Reduce confirmed dead code, duplicate implementations and complex functions across Inventory Import, with test evidence for change risk.
-status: done
+status: active
 from: explorations/fallow
 carriedFrom: goals/fallow
 ---
@@ -32,9 +32,8 @@ Product changes, production telemetry, and changes to package ownership fall out
 
 - [x] The decisions returned by `bun run beep docs packet goals/fallow-burndown` name the accepted per-function maxima,
       the cleanup scope, how exceptions are reviewed and what a pull request must pass.
-- [x] Comparable `fallow dead-code` reports account for the selected findings. Each removed symbol has a trace and
+- [ ] Comparable `fallow dead-code` reports account for the selected findings. Each removed symbol has a trace and
       passing consumer checks. Each retained public or required symbol has its contract recorded.
-      [215 to 206, the rest kept with contracts](history/2026-12-10-dead-code-trace.md)
 - [x] `fallow dupes` prints zero clone groups on merged main. Each traced exception is a reasoned entry under
       `duplicates.ignore`, and traces and behavior tests cover each shared implementation.
       [0 groups on `39ca0fe91`](history/2026-12-09-clone-and-similar-code-gate.md#zero-clone-groups-on-merged-main)
@@ -49,12 +48,10 @@ Product changes, production telemetry, and changes to package ownership fall out
 - [x] `fallow health --complexity` at the agreed limits accounts for every in-scope exceedance of either maximum.
       Focused behavior tests pass for refactored functions.
       [Six exceptions, none other, on `243c19a9dc`](history/2026-12-10-batch-complexity-and-similar-code.md#measured-on-merged-main)
-- [x] `fallow health --coverage <path>` records which high-CRAP functions received measured scores, which scores fell
+- [ ] `fallow health --coverage <path>` records which high-CRAP functions received measured scores, which scores fell
       after changes, and which remain estimates. The closing scan satisfies the agreed risk target.
-      [Ten fell, ten runtime gaps proven, six scratchpad estimates](history/2026-12-10-measured-crap.md)
-- [x] The closing history compares the five measurements on merged code, names residual findings and records the
+- [ ] The closing history compares the five measurements on merged code, names residual findings and records the
       publication checks and PRs. After the closing packet merges, verify with `bun run beep goals done fallow-burndown`.
-      [The closing comparison](history/2026-12-10-closing-comparison.md)
 
 ## Decisions
 

@@ -71,6 +71,7 @@ Each merged through the gate (`bun run beep pr merge --wait --head`) after its C
 | [#1681](https://github.com/beep-effect/inventory-import/pull/1681) | `321a1c811` | agent-record's tests for its ten high-CRAP functions |
 
 The earlier rounds' pull requests are in their own histories, the complexity batch's in
-[#1594 and its lanes](2026-12-10-batch-complexity-and-similar-code.md). The closing packet itself (this file, measured
-CRAP, the coverage input of the nightly workflow) is the pull request of `fallow-burndown/close`; `bun run beep goals
-done fallow-burndown` runs after it merges.
+[#1594 and its lanes](2026-12-10-batch-complexity-and-similar-code.md). The closing packet is two pull requests. [#1688](https://github.com/beep-effect/inventory-import/pull/1688) carries
+this file, measured CRAP and the coverage input of the nightly workflow. A Markdown-only pull request after it ticks the
+SPEC's boxes, sets it to done and adds the plan's closing note. `bun run beep goals done fallow-burndown` runs after
+both merge.
