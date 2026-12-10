@@ -1,47 +1,32 @@
 /**
- * Cells of the Match step's table: the field name with its Required pill, the file-column select wired through
- * `MatchTableContext`, and how the match was settled.
+ * Cells and table wrapper of the Match step: the field name with its Required pill, the file-column select wired
+ * through `matchControls`, how the match was settled, and the `MatchTable` wrapper around `HeldTable`.
  *
  * @packageDocumentation
  */
 
+import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-
-import * as React from "react"
+import * as Result from "effect/Result"
 
 import type { MatchHow } from "@inventory/catalog-contract/Import/values/MatchHow.value"
-import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { MatchRow } from "@inventory/catalog-contract/Import/values/MatchRow.value"
 import type { Field } from "@inventory/catalog-contract/values/Field.value"
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
+import { HeldTable } from "@inventory/data-table/HeldTable.component"
+import type { HeldTableBinding } from "@inventory/data-table/HeldTable.rules"
 import type { CellProps } from "@inventory/data-table/Kit.rules"
 import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
 import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
 import { toast } from "@inventory/ui/components/toast"
 
+import { matchControls } from "./MatchControls.atoms.ts"
 import { howWords } from "./MatchStep.data.ts"
 
 /** The choice that leaves a field without a column: a select cannot be picked back to no value from its list. */
 const noColumn = "none"
-
-/**
- * The live file-column choices and match callback provided by `MatchStep` to the table's File column cells.
- *
- * @category models
- */
-export interface MatchTableControls {
-  readonly table: StagedTable
-  readonly disabled: boolean
-  readonly onMatch: (input: { readonly field: Field; readonly column: O.Option<number> }) => void
-}
-
-/**
- * Context carrying the staged table's columns and match handler into `MatchTableFileColumn` cells.
- *
- * @category constants
- */
-export const MatchTableContext = React.createContext<O.Option<MatchTableControls>>(O.none())
 
 /**
  * What the table gives the Field cell: the item field.
@@ -75,12 +60,12 @@ export type MatchTableFileColumnProps = CellReadingProps<
 >
 
 /**
- * The file column picker for one item field; falls back to the column label when rendered outside `MatchTableContext`.
+ * The file column picker for one item field; falls back to the column label when no controls are mounted.
  *
  * @category constructors
  */
 export function MatchTableFileColumn({ value, fields }: MatchTableFileColumnProps) {
-  const controls = React.useContext(MatchTableContext)
+  const controls = useAtomValue(matchControls)
   return O.match(controls, {
     onNone: () => <span>{value}</span>,
     onSome: ({ table, disabled, onMatch }) => (
@@ -142,4 +127,27 @@ export type MatchTableHowProps = CellProps<MatchHow>
  */
 export function MatchTableHow({ value }: MatchTableHowProps) {
   return <span>{howWords[value]}</span>
+}
+
+/**
+ * What `MatchTable` takes: the checked binding for one import's match rows.
+ *
+ * @category models
+ */
+export interface MatchTableProps {
+  readonly binding: Result.Result<HeldTableBinding<MatchRow>, unknown>
+}
+
+/**
+ * The Match step's held table inside the page's horizontal gutters, with its refusal alerts.
+ *
+ * @category constructors
+ */
+export function MatchTable({ binding }: MatchTableProps) {
+  const alert = <p role="alert">The column matches could not be shown. Reload the page.</p>
+  const content = Result.match(binding, {
+    onFailure: () => alert,
+    onSuccess: (bound) => <HeldTable key={bound.id} binding={bound} failed={alert} />
+  })
+  return <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">{content}</div>
 }

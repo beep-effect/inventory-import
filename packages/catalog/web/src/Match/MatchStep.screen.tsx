@@ -9,7 +9,6 @@ import { useAtomMount, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
@@ -19,7 +18,6 @@ import { MatchRow } from "@inventory/catalog-contract/Import/values/MatchRow.val
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
 import { fieldLabels, requiredFields } from "@inventory/catalog-contract/values/Field.value"
 import { registryOf } from "@inventory/client/Api.atoms"
-import { HeldTable } from "@inventory/data-table/HeldTable.component"
 import {
   PageHeader,
   PageHeaderActions,
@@ -35,8 +33,9 @@ import { notImportedColumn } from "../Import/ImportWords.rules.ts"
 import { followMatchReviewOf, importReviewOf } from "../Import/Imports.atoms.ts"
 import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import { modelColumnMapping } from "./ColumnMatch.rules.ts"
+import { matchControls } from "./MatchControls.atoms.ts"
 import { matchBindingOf, matchRowOf, matchRowsOf } from "./MatchTable.atoms.ts"
-import { MatchTableContext } from "./MatchTable.component.tsx"
+import { MatchTable } from "./MatchTable.component.tsx"
 
 const sameMatchRows = S.toEquivalence(S.Array(MatchRow))
 
@@ -81,6 +80,10 @@ export function MatchStep(props: MatchStepProps) {
   const rows = A.map(mapping, (entry) => matchRowOf({ entry, table }))
   const rowsAtom = matchRowsOf(view.id)
   if (!sameMatchRows(registry.get(rowsAtom), rows)) registry.set(rowsAtom, rows)
+  registry.set(
+    matchControls,
+    O.some({ table, disabled: !props.canImport || O.isNone(open) || matching, onMatch: match })
+  )
   const binding = matchBindingOf(view.id)
 
   const matched = A.filter(mapping, (entry) => O.isSome(matchedColumn(entry))).length
@@ -133,22 +136,7 @@ export function MatchStep(props: MatchStepProps) {
           {A.join(A.map(unused, notImportedColumn), " · ")}
         </p>
       )}
-      <MatchTableContext.Provider
-        value={O.some({ table, disabled: !props.canImport || O.isNone(open) || matching, onMatch: match })}
-      >
-        <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
-          {Result.match(binding, {
-            onFailure: () => <p role="alert">The match table could not be drawn. Reload the page.</p>,
-            onSuccess: (bound) => (
-              <HeldTable
-                key={bound.id}
-                binding={bound}
-                failed={<p role="alert">The column matches could not be shown. Reload the page.</p>}
-              />
-            )
-          })}
-        </div>
-      </MatchTableContext.Provider>
+      <MatchTable binding={binding} />
     </div>
   )
 }

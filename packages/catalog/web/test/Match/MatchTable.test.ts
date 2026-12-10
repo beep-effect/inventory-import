@@ -94,7 +94,7 @@ describe("Match's table, read from the annotation on its row", () => {
     })
     expect(matched.field).toBe("sku")
     expect(matched.columnIndex).toEqual(O.some(0))
-    expect(matched.fileColumn).toBe("SKU")
+    expect(matched.fileColumn).toBe("A: SKU")
     expect(matched.how).toBe("Heading")
     expect(matched.examples).toEqual(O.some("A-1 · B-2"))
 
