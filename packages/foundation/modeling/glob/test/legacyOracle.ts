@@ -148,13 +148,17 @@ const fragmentsByPattern = A.reduce(
   legacyOracle.fragments,
   HashMap.empty<string, ReadonlyArray<FragmentRow>>(),
   (acc, row) =>
-    HashMap.set(
-      acc,
-      row[0],
-      O.match(HashMap.get(acc, row[0]), {
-        onNone: () => [row],
-        onSome: (rows) => A.append(rows, row)
-      })
+    acc.pipe(
+      HashMap.set(
+        row[0],
+        acc.pipe(
+          HashMap.get(row[0]),
+          O.match({
+            onNone: () => [row],
+            onSome: (rows) => A.append(rows, row)
+          })
+        )
+      )
     )
 )
 
