@@ -98,7 +98,22 @@ export class SourceTextEntityRefused extends S.TaggedError<SourceTextEntityRefus
   {
     description: "A dataset is not the prov:Entity projection of a source-text identity under the reader's scope."
   }
-) {}
+) {
+  /**
+   * Type guard for `SourceTextEntityRefused`.
+   *
+   * **Example** (Narrow a refusal value)
+   *
+   * ```ts
+   * import { SourceTextEntityRefused } from "@beep/rdf/SourceTextEntity"
+   *
+   * SourceTextEntityRefused.is(SourceTextEntityRefused.make({ reason: "MissingField" })) // => true
+   * ```
+   *
+   * @category predicates
+   */
+  static readonly is = S.is(SourceTextEntityRefused)
+}
 
 export declare namespace SourceTextEntityRefused {
   /**
@@ -304,10 +319,10 @@ export const fromDataset = (scopeRef: string) =>
       return yield* refused("IntegrityMismatch")
     }
     const expected = yield* toDataset(identity)
-    if (HashSet.size(HashSet.difference(dataset.quads, expected.quads)) > 0) {
+    if (dataset.quads.pipe(HashSet.difference(expected.quads), HashSet.size) > 0) {
       return yield* refused("UnknownQuad")
     }
-    if (HashSet.size(HashSet.difference(expected.quads, dataset.quads)) > 0) {
+    if (expected.quads.pipe(HashSet.difference(dataset.quads), HashSet.size) > 0) {
       return yield* refused("MissingField")
     }
     return identity

@@ -7,6 +7,7 @@ import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 import type * as Digest from "effect/crypto/Digest"
 
+import type { CanonicalizationLimitExceeded } from "@beep/rdf/Canonical"
 import { canonicalDigest } from "@beep/rdf/Canonical"
 import type { Dataset } from "@beep/rdf/Rdf"
 import { Quad, makeDataset, makeLiteral, makeNamedNode, serializeQuad } from "@beep/rdf/Rdf"
@@ -42,7 +43,11 @@ export const checkPartialLens = Effect.fnUntraced(function* <S, Omitted, E, R>(o
   }
   readonly source: S
   readonly other: S
-}): Effect.fn.Return<{ readonly candidates: number; readonly accepted: number }, E, R | Digest.Digest> {
+}): Effect.fn.Return<
+  { readonly candidates: number; readonly accepted: number },
+  E | CanonicalizationLimitExceeded,
+  R | Digest.Digest
+> {
   const { lens, source, other } = options
   const view = yield* lens.get(source)
   const again = yield* lens.get(source)

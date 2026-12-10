@@ -46,8 +46,8 @@ import {
   PROV_AGENT,
   PROV_AGENT_PROPERTY,
   PROV_ASSOCIATION,
-  PROV_AT_TIME,
   PROV_ATTRIBUTION,
+  PROV_AT_TIME,
   PROV_DERIVATION,
   PROV_ENDED_AT_TIME,
   PROV_ENTITY,
@@ -109,7 +109,25 @@ export class ProvRdfCodecError extends S.TaggedError<ProvRdfCodecError, { readon
   {
     description: "Typed failure returned when a PROV bundle cannot be projected without loss."
   }
-) {}
+) {
+  /**
+   * Structural equivalence for `ProvRdfCodecError` values.
+   *
+   * **Example** (Compare two codec errors)
+   *
+   * ```ts
+   * import { ProvRdfCodecError } from "@beep/rdf/ProvRdf"
+   *
+   * ProvRdfCodecError.equivalence(
+   *   ProvRdfCodecError.make({ message: "a" }),
+   *   ProvRdfCodecError.make({ message: "a" })
+   * ) // => true
+   * ```
+   *
+   * @category instances
+   */
+  static readonly equivalence = S.toEquivalence(ProvRdfCodecError)
+}
 
 export declare namespace ProvRdfCodecError {
   /**
@@ -455,7 +473,7 @@ const encodeQualified = (options: {
     Result.flatMap(({ node, parent, target }) =>
       pipe(
         O.match(options.extras, {
-          onNone: () => Result.succeed(A.empty<Quad>()),
+          onNone: (): Result.Result<ReadonlyArray<Quad>, ProvRdfCodecError> => Result.succeed(A.empty<Quad>()),
           onSome: (buildExtras) => buildExtras(node)
         }),
         Result.map((extraQuads) => [

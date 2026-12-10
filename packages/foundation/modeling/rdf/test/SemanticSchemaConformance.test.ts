@@ -6,6 +6,7 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { semanticSpecificationsFromConformance } from "@beep/rdf/SemanticSchemaConformance"
 import type { SemanticSchemaMetadata } from "@beep/rdf/SemanticSchemaMetadata"
@@ -279,7 +280,7 @@ describe("semantic schema conformance", () => {
       "retrievedSnapshot",
       "packageRevision"
     ])
-    expect(A.map(specifications, ({ revision }) => ({ ...O.getOrThrow(revision) }))).toEqual(
+    expect(A.map(specifications, ({ revision }) => Struct.assign(O.getOrThrow(revision), {}))).toEqual(
       A.map(revisionAnnotation.sources, ({ revision }) => revision)
     )
     const firstSpecification = specifications[0]

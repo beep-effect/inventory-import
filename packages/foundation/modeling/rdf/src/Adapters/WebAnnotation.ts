@@ -353,7 +353,7 @@ export declare namespace WebAnnotation {
 }
 
 /**
- * Reason a `TextAnchor` and a Web Annotation target could not be mapped.
+ * Reason a TextAnchor and a Web Annotation target could not be mapped.
  *
  * **Details**
  *

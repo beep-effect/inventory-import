@@ -152,7 +152,7 @@ export declare namespace ProvDateTimeEncoded {
 }
 
 /**
- * PROV timestamp decoded to `DateTime.Utc`.
+ * PROV timestamp decoded to DateTime.Utc.
  *
  * **Details**
  *
@@ -432,6 +432,26 @@ const namedProvStruct = <const Tag extends string>(provType: Tag) =>
     name: S.OptionFromOptionalKey(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
   })
 
+/**
+ * PROV agent.
+ *
+ * **Example** (Decode PROV agent)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { Agent } from "@beep/rdf/Prov"
+ *
+ * const agent = S.decodeResult(Agent)({
+ *   provType: "Agent",
+ *   id: "agent:operator",
+ *   name: "operator"
+ * })
+ * Result.isSuccess(agent) // => true
+ * ```
+ *
+ * @category models
+ */
 export class Agent extends S.Opaque<Agent, { readonly brand: unique symbol }>()(
   namedProvStruct("Agent").pipe(
     $I.annotate("Agent", {

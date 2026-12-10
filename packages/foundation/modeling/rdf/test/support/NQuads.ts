@@ -38,16 +38,23 @@ const matchGroup =
   (index: number): O.Option<string> =>
     O.flatMap(match, (parts) => O.fromUndefinedOr(parts[index]))
 
-const optionText = (value: O.Option<string>): string => A.join(A.fromOption(value), "")
+const optionText = (value: O.Option<string>): string => value.pipe(A.fromOption, A.join(""))
 
 const unescape: (text: string) => string = replaceAllWith(
   /\\(?:u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8})|(.))/gu,
   (_match, ...groups) => {
     const [short, long, single] = A.map(A.take(groups, 3), (group) => (P.isString(group) ? O.some(group) : O.none()))
-    return O.orElse(O.flatten(A.get([short, long], 0)), () => O.flatten(A.get([short, long], 1))).pipe(
+    return A.get([short, long], 0).pipe(
+      O.flatten,
+      O.orElse(() => A.get([short, long], 1).pipe(O.flatten)),
       O.match({
         onSome: (hex) => String.fromCodePoint(Number.parseInt(hex, 16)),
-        onNone: () => optionText(O.flatMap(O.flatten(A.get([short, long, single], 2)), (key) => R.get(echar, key)))
+        onNone: () =>
+          A.get([short, long, single], 2).pipe(
+            O.flatten,
+            O.flatMap((key) => R.get(echar, key)),
+            optionText
+          )
       })
     )
   }
@@ -64,9 +71,9 @@ const objectOf = (token: string): ObjectTerm => {
   }
   const match = O.fromNullishOr(literalParts.exec(token))
   const group = matchGroup(match)
-  const lexical = unescape(optionText(group(1)))
-  return Result.getOrThrow(
-    O.match(group(3), {
+  const lexical = group(1).pipe(optionText, unescape)
+  return group(3).pipe(
+    O.match({
       onSome: (language) =>
         Literal.fromParts({
           value: lexical,
@@ -78,20 +85,24 @@ const objectOf = (token: string): ObjectTerm => {
           onSome: (datatype) => Literal.fromParts({ value: lexical, datatype }),
           onNone: () => Literal.fromParts({ value: lexical, datatype: "http://www.w3.org/2001/XMLSchema#string" })
         })
-    })
+    }),
+    Result.getOrThrow
   )
 }
 
 const quadOf = (line: string): Quad => {
   const match = O.fromNullishOr(linePattern.exec(line))
   const group = matchGroup(match)
-  const subject = subjectOf(optionText(group(1)))
-  const predicate = iriOf(optionText(group(2)))
-  const object = objectOf(optionText(group(3)))
-  return O.match(O.map(group(4), subjectOf), {
-    onNone: () => makeQuad(subject, predicate, MakeQuadOptionsInput.make({ object })),
-    onSome: (graph) => makeQuad(subject, predicate, MakeQuadOptionsInput.make({ object, graph }))
-  })
+  const subject = group(1).pipe(optionText, subjectOf)
+  const predicate = group(2).pipe(optionText, iriOf)
+  const object = group(3).pipe(optionText, objectOf)
+  return group(4).pipe(
+    O.map(subjectOf),
+    O.match({
+      onNone: () => makeQuad(subject, predicate, MakeQuadOptionsInput.make({ object })),
+      onSome: (graph) => makeQuad(subject, predicate, MakeQuadOptionsInput.make({ object, graph }))
+    })
+  )
 }
 
 export const parseNQuads = (text: string): ReadonlyArray<Quad> =>

@@ -20,6 +20,7 @@ import {
   textAnchorToWebAnnotationTarget,
   webAnnotationTargetToTextAnchor
 } from "@beep/rdf/Adapters/WebAnnotation"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { TextAnchor } from "@beep/text/TextAnchor"
 
 import { fcRuns } from "./support/fcRuns.ts"
@@ -37,7 +38,10 @@ const encodeOver = (options: { readonly anchor: TextAnchor; readonly sourceText:
   textAnchorToWebAnnotationTarget(options.anchor, { source: SOURCE, sourceText: options.sourceText })
 
 const refusalOf = <A>(result: Result.Result<A, WebAnnotationAnchorRefused>): O.Option<WebAnnotationAnchorRefusal> =>
-  O.map(Result.getFailure(result), (refused) => refused.reason)
+  result.pipe(
+    Result.getFailure,
+    O.map((refused) => refused.reason)
+  )
 
 const assertRefused = <A>(options: {
   readonly result: Result.Result<A, WebAnnotationAnchorRefused>
@@ -234,10 +238,15 @@ describe("@beep/rdf TextAnchor and Web Annotation codec", () => {
   it("P2-OA a single-selector annotation keeps its wire bytes", () => {
     const json =
       '{"id":"https://example.com/annotations/1","type":"Annotation","target":{"source":"https://example.com/documents/1","selector":{"type":"TextQuoteSelector","exact":"Alice"}}}'
-    const codec = S.fromJsonString(WebAnnotation)
-    const annotation = Result.getOrThrow(S.decodeResult(codec)(json))
+    const codec = S.fromJsonString(WebAnnotation).pipe(
+      withStatics((schema) => ({
+        decodeResult: S.decodeResult(schema),
+        encodeResult: S.encodeResult(schema)
+      }))
+    )
+    const annotation = Result.getOrThrow(codec.decodeResult(json))
     expect(A.map(annotation.target.selector, (selector) => selector.type)).toEqual(["TextQuoteSelector"])
-    expect(Result.getOrThrow(S.encodeResult(codec)(annotation))).toBe(json)
+    expect(Result.getOrThrow(codec.encodeResult(annotation))).toBe(json)
   })
 
   it("P2-OA ill-formed text, a misquoted anchor and a target without a text selector are refused", () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -21,7 +22,7 @@ const termsDigest = Effect.fn("termsDigest")(function* (
   terms: ReadonlyArray<string>
 ): Effect.fn.Return<string, never, Digest.Digest> {
   const crypto = yield* Digest.Digest
-  const bytes = new TextEncoder().encode(terms.pipe(A.sort(Str.Order), A.join("\n")))
+  const bytes = new TextEncoder().encode(pipe(terms, A.sort(Str.Order), A.join("\n")))
   const digest = yield* crypto.digest(Digest.sha256, bytes)
   return `sha256:${Hex.encode(digest)}`
 })

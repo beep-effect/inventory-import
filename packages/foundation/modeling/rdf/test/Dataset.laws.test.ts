@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest"
 import { assertEquals, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -74,7 +75,8 @@ const blankDegrees = (target: Dataset): ReadonlyArray<string> => {
       ])
     )
   )
-  return labels.pipe(
+  return pipe(
+    labels,
     A.map((label) => {
       const out = A.filter(quads, (quad) => BlankNode.is(quad.subject) && quad.subject.value === label)
       const into = A.filter(quads, (quad) => BlankNode.is(quad.object) && quad.object.value === label)
@@ -201,7 +203,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "120 seconds" })(L61, (it) => {
         concurrency: 1
       })
       const lines = A.map(decodedQuads, serializeQuad)
-      expect(lines).toStrictEqual(lines.pipe(A.sort(Order.String), A.dedupe))
+      expect(lines).toStrictEqual(pipe(lines, A.sort(Order.String), A.dedupe))
       expect(lines.length).toBe(HashSet.size(target.quads))
     }),
     runs

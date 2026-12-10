@@ -228,7 +228,7 @@ export class Term extends S.Opaque<Term, { readonly brand: unique symbol }>()(
     iri: TermIri.annotateKey({ description: "The term IRI: the namespace IRI followed by the local." }),
     namespace: SafePnPrefix.annotateKey({ description: "Prefix of the namespace that declares the term." }),
     local: TermLocal.annotateKey({ description: "Local name inside the namespace." })
-  }).pipe($I.annotate("Term", { description: "A registry term: IRI, namespace and local name." }))
+  }).pipe($I.annotate("RegistryTerm", { description: "A registry term: IRI, namespace and local name." }))
 ) {
   /**
    * Declare the term `local` of `namespace`, whose IRI is the namespace IRI followed by the local.

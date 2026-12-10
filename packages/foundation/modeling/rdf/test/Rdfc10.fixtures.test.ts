@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
@@ -21,7 +22,8 @@ const fixtures: Readonly<Record<string, string>> = import.meta.glob<string>("./f
 
 const fixture = (name: string): O.Option<string> => R.get(fixtures, `./fixtures/rdfc10/${name}`)
 
-const testIds = R.keys(fixtures).pipe(
+const testIds = pipe(
+  R.keys(fixtures),
   A.filterMap((path) =>
     O.fromNullishOr(/test(\d{3})-in\.nq$/u.exec(path)).pipe(
       O.flatMap((match) => O.fromUndefinedOr(match[1])),

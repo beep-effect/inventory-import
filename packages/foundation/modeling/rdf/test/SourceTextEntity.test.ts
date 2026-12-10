@@ -50,15 +50,13 @@ const replacing = (options: {
     )
   )
 
-const isSourceTextEntityRefused = S.is(SourceTextEntityRefused)
-
 const refusal = (options: { readonly dataset: Dataset; readonly scope?: string }) =>
   O.match(O.fromUndefinedOr(options.scope), {
     onNone: () => fromDataset(scopeRef)(options.dataset),
     onSome: (scope) => fromDataset(scope)(options.dataset)
   }).pipe(
     Effect.flip,
-    Effect.map((error) => (isSourceTextEntityRefused(error) ? error.reason : "OtherError"))
+    Effect.map((error) => (SourceTextEntityRefused.is(error) ? error.reason : "OtherError"))
   )
 
 it.layer(Digest.layerWebCrypto)("@beep/rdf/SourceTextEntity", (it) => {

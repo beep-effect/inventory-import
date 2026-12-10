@@ -108,6 +108,7 @@ import {
   SKOS_TOP_CONCEPT_OF
 } from "@beep/rdf/Vocab/Skos"
 import { XSD_ANY_URI, XSD_BOOLEAN, XSD_DOUBLE, XSD_INTEGER, XSD_NAMESPACE, XSD_STRING } from "@beep/rdf/Vocab/Xsd"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { mapFailureTags } from "./helpers/FailureTags.ts"
 import { fcRuns } from "./support/fcRuns.ts"
@@ -159,12 +160,16 @@ const decodeRelativeUriReference = flow(S.decodeUnknownResult(RelativeURIReferen
 const decodePrefixLabel = flow(S.decodeUnknownResult(PrefixLabel), Result.getOrThrow)
 const decodePrefixMap = flow(S.decodeUnknownResult(PrefixMap), Result.getOrThrow)
 const encodePrefixMap = S.encodeEffect(PrefixMap)
-const LiteralFromJson = S.fromJsonString(Literal)
+const LiteralFromJson = S.fromJsonString(Literal).pipe(
+  withStatics((schema) => ({
+    encodeResult: S.encodeResult(schema)
+  }))
+)
 
 describe("@beep/rdf URI schemas and helpers", () => {
   it.effect(
     "publishes a canonical arbitrary for URI values",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* () {
       const sampleEffect2 = yield* Arbitrary.sampleEffect(Arbitrary.schema(URI), { count: 20, seed: 0x5eed })
       pipe(A.every(sampleEffect2, S.is(URI)), assertTrue)
     })
@@ -523,7 +528,7 @@ describe("@beep/rdf crispening parity", () => {
 
       assertNone(Literal.languageOf(literal))
 
-      expect(Result.getOrThrow(S.encodeResult(LiteralFromJson)(literal))).toBe(
+      expect(Result.getOrThrow(LiteralFromJson.encodeResult(literal))).toBe(
         '{"termType":"Literal","value":"Alice","form":{"_tag":"Simple"}}'
       )
       const encodedSemanticSchemaSpecification = yield* encodeSemanticSchemaSpecification(specification)

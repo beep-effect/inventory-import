@@ -74,7 +74,7 @@ const issue = (options: { readonly issuer: Issuer; readonly old: string }): read
             prefix: options.issuer.prefix,
             counter: options.issuer.counter + 1,
             issued: options.issuer.issued.pipe(HashMap.set(options.old, id)),
-            order: options.issuer.order.pipe(A.append(options.old))
+            order: A.append(options.issuer.order, options.old)
           })
         ]
       }
@@ -208,10 +208,33 @@ const relabelGraph =
 export const relabelQuad: {
   /**
    * Data-last: label function first, returning a relabeller over a quad.
+   *
+   * **Example** (Relabel blank nodes in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { makeBlankNode, makeNamedNode, makeQuad } from "../../Rdf.ts"
+   * import { relabelQuad } from "./rdfc10.ts"
+   *
+   * const quad = makeQuad(makeBlankNode("b0"), makeNamedNode("https://example.org/p"), makeBlankNode("b1"))
+   * const relabelled = pipe(quad, relabelQuad((label) => `c14n_${label}`))
+   * void relabelled
+   * ```
    */
   (label: (value: string) => string): (quad: Quad) => Quad
   /**
    * Data-first: quad and label function in one call.
+   *
+   * **Example** (Relabel blank nodes directly)
+   *
+   * ```ts
+   * import { makeBlankNode, makeNamedNode, makeQuad } from "../../Rdf.ts"
+   * import { relabelQuad } from "./rdfc10.ts"
+   *
+   * const quad = makeQuad(makeBlankNode("b0"), makeNamedNode("https://example.org/p"), makeBlankNode("b1"))
+   * const relabelled = relabelQuad(quad, (label) => `c14n_${label}`)
+   * void relabelled
+   * ```
    */
   (quad: Quad, label: (value: string) => string): Quad
 } = dual(2, (quad: Quad, label: (value: string) => string): Quad =>

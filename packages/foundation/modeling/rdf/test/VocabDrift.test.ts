@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { pipe } from "effect/Function"
 import * as Str from "effect/String"
 
 import { RegistryVocab } from "@beep/rdf/Registry"
@@ -41,7 +42,8 @@ const vocabCases = [
 ] as const
 
 const difference = (options: { readonly left: ReadonlyArray<string>; readonly right: ReadonlyArray<string> }) =>
-  options.left.pipe(
+  pipe(
+    options.left,
     A.filter((value) => !A.contains(options.right, value)),
     A.sort(Str.Order)
   )

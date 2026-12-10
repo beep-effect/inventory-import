@@ -9,6 +9,7 @@ import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import type { CanonicalizationLimitExceeded } from "@beep/rdf/Canonical"
@@ -108,21 +109,23 @@ const linkSet = (refs: O.Option<ReadonlyArray<ObjectRef>>): O.Option<ReadonlyArr
 
 const normalRecord = (record: ProvRecord): ProvRecord =>
   record.provType === "Entity"
-    ? Entity.make({
-        ...record,
-        wasGeneratedBy: linkSet(record.wasGeneratedBy),
-        wasAttributedTo: linkSet(record.wasAttributedTo),
-        hadPrimarySource: linkSet(record.hadPrimarySource),
-        wasQuotedFrom: linkSet(record.wasQuotedFrom),
-        wasRevisionOf: linkSet(record.wasRevisionOf),
-        wasDerivedFrom: linkSet(record.wasDerivedFrom)
-      })
-    : record.provType === "Activity"
-      ? Activity.make({
-          ...record,
-          used: linkSet(record.used),
-          wasAssociatedWith: linkSet(record.wasAssociatedWith)
+    ? Entity.make(
+        Struct.assign(record, {
+          wasGeneratedBy: linkSet(record.wasGeneratedBy),
+          wasAttributedTo: linkSet(record.wasAttributedTo),
+          hadPrimarySource: linkSet(record.hadPrimarySource),
+          wasQuotedFrom: linkSet(record.wasQuotedFrom),
+          wasRevisionOf: linkSet(record.wasRevisionOf),
+          wasDerivedFrom: linkSet(record.wasDerivedFrom)
         })
+      )
+    : record.provType === "Activity"
+      ? Activity.make(
+          Struct.assign(record, {
+            used: linkSet(record.used),
+            wasAssociatedWith: linkSet(record.wasAssociatedWith)
+          })
+        )
       : record
 
 const recordSet = (target: ProvBundle) => HashSet.fromIterable(A.map(target.records, normalRecord))
