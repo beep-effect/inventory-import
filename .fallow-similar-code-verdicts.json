@@ -11180,6 +11180,24 @@
       "rationale": "Ci.test standIn records comment, edit and issue writes in a Ref and lets the label and comment reads be given; Census.test standIn refuses every write and lets only repository, runsIn and jobsOf be given."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:fa3b19e87c67f43e1b659e49da675e47c511d846e38efb1d0d5d19c3345f4087",
+      "review_key": "similar-code:review:v1:2bcd8691108f8f84503299f2797200121fb9a8de3cdb781354587fddb0d8b291",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planLines formats plain-text terminal log lines with partition weights and reasons. planSummaryMarkdown renders a GitHub Actions Markdown summary with computed marks and pipe-escaped tables showing the stage or job of each partition."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e37081fe3c35ea1d2b3c24607c8f9d4147cbedc6b1d4729396b053278bed2f08",
+      "review_key": "similar-code:review:v1:1f4d524ea18ff7414fcc3e5816c16ee68cac169917472cdba1c1df140a540efc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planMarks computes the lane:* and skipped:* GitHub label strings from a CiPlan. planLines formats human-readable terminal log lines for each allocated and left-out partition. Different return semantics and consumers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:acfbfcfb548246666e835518474f1d7963c77e870acfda6bc7d379fe88e2a340",
       "review_key": "similar-code:review:v1:3461b940f014a55dc22aef0ee9f11e1a001f004257c5b427210f7d251cbc15a0",
       "candidate_worthy": true,
@@ -14921,7 +14939,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -22358,22 +22376,13 @@
       "rationale": "worktreeLeftovers filters snapshot.worktrees for non-primary, non-bare, non-prunable merged linked worktrees and maps them via worktreeLeftover; orphanFolderLeftovers filters snapshot.folders for manifest-free folders not nested inside another orphan in the same worktree and maps them via orphanFolderLeftover. Two distinct leftover kinds sharing only the filter-and-map shape."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:fa3b19e87c67f43e1b659e49da675e47c511d846e38efb1d0d5d19c3345f4087",
-      "review_key": "similar-code:review:v1:2bcd8691108f8f84503299f2797200121fb9a8de3cdb781354587fddb0d8b291",
+      "candidate_id": "similar-code:candidate:v1:818ee8b691cfe815aa26787521d4cd5f9b48e754cd47277259a05b20d5249a2c",
+      "review_key": "similar-code:review:v1:a1ade8cc6dbcb7e7bf6286d96fa1aff0d7360bcc85fe7db80e42f404590dc737",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "planLines formats plain-text terminal log lines with partition weights and reasons. planSummaryMarkdown renders a GitHub Actions Markdown summary with computed marks and pipe-escaped tables showing the stage or job of each partition."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:e37081fe3c35ea1d2b3c24607c8f9d4147cbedc6b1d4729396b053278bed2f08",
-      "review_key": "similar-code:review:v1:1f4d524ea18ff7414fcc3e5816c16ee68cac169917472cdba1c1df140a540efc",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "planMarks computes the lane:* and skipped:* GitHub label strings from a CiPlan. planLines formats human-readable terminal log lines for each allocated and left-out partition. Different return semantics and consumers."
+      "rationale": "markDispatchedLaunch wraps Playwright's server dispatcher launch method to toggle dispatchingLaunch around client-dispatched launches; refuseUndispatchedLaunch wraps the server browser-type launch method via gatedMethod to reject launches called while dispatchingLaunch is false. They are complementary halves of the launch gate, not duplicates."
     }
   ]
 }
