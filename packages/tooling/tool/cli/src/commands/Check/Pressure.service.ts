@@ -28,7 +28,7 @@ import type { CoreQuota } from "../Ci/CensusQuota.schema.ts"
 import { CiGitHub } from "../Ci/CiGitHub.service.ts"
 import { EditRecords } from "../Hook/EditRecords.service.ts"
 import { partitions } from "./CiPartitions.data.ts"
-import { lateCheckNames } from "./LateChecks.data.ts"
+import { lateChecks } from "./LateChecks.data.ts"
 import { PressureTake } from "./Pressure.schema.ts"
 import { lateNamesOf, reportOf } from "./Pressure.task.ts"
 
@@ -84,7 +84,7 @@ const makePressure = Effect.fn("Pressure.make")(function* (): Effect.fn.Return<
     const workflow = yield* repo.text(repo.join(repo.root, workflowFile))
     const late = lateNamesOf({
       workflow,
-      listed: lateCheckNames,
+      listed: A.map(lateChecks, (one) => one.check),
       partitions: A.map(partitions, (partition) => partition.name)
     })
     const report = reportOf({

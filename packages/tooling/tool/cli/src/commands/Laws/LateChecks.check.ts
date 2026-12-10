@@ -87,44 +87,48 @@ export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> =
   const close = (): void => {
     if (!open) return
     const text = A.join(body, "\n")
-    if (isRefusing(text)) {
-      const named = O.orElse(stepName, () => writtenName(job))
-      if (O.isSome(named)) remember({ check: named.value, jobName: job })
-    }
+    const named = isRefusing(text) ? O.orElse(stepName, () => writtenName(job)) : O.none()
+    if (O.isSome(named)) remember({ check: named.value, jobName: job })
     open = false
     stepName = O.none()
     body = []
   }
-  const take = (line: string): void => {
-    if (!inJobs) {
-      if (Str.startsWith("jobs:")(line)) inJobs = true
-      return
-    }
-    if (open && O.isNone(Str.match(stepHead)(line)) && endsStep(line)) {
-      close()
-      take(line)
-      return
-    }
+  const enterJobs = (line: string): boolean => {
+    if (inJobs) return false
+    if (Str.startsWith("jobs:")(line)) inJobs = true
+    return true
+  }
+  const finishStep = (line: string): boolean => {
+    if (!(open && O.isNone(Str.match(stepHead)(line)) && endsStep(line))) return false
+    close()
+    return false
+  }
+  const readJobKey = (line: string): boolean => {
     const key = Str.match(jobKeyLine)(line)
-    if (O.isSome(key)) {
-      close()
-      job = O.getOrElse(groupAt({ matched: key, at: 1 }), () => "")
-      return
-    }
-    const namedJob = open ? O.none<RegExpMatchArray>() : Str.match(jobNameLine)(line)
-    if (O.isSome(namedJob)) {
-      job = O.getOrElse(groupAt({ matched: namedJob, at: 1 }), () => job)
-      return
-    }
+    if (O.isNone(key)) return false
+    close()
+    job = O.getOrElse(groupAt({ matched: key, at: 1 }), () => "")
+    return true
+  }
+  const readJobName = (line: string): boolean => {
+    if (open) return false
+    const namedJob = Str.match(jobNameLine)(line)
+    if (O.isNone(namedJob)) return false
+    job = O.getOrElse(groupAt({ matched: namedJob, at: 1 }), () => job)
+    return true
+  }
+  const readStep = (line: string): boolean => {
     const head = Str.match(stepHead)(line)
-    if (O.isSome(head)) {
-      close()
-      open = true
-      stepName = groupAt({ matched: head, at: 1 })
-      body = [line]
-      return
-    }
-    if (open) body.push(line)
+    if (O.isNone(head)) return false
+    close()
+    open = true
+    stepName = groupAt({ matched: head, at: 1 })
+    body = [line]
+    return true
+  }
+  const take = (line: string): void => {
+    const handled = A.some([enterJobs, finishStep, readJobKey, readJobName, readStep], (read) => read(line))
+    if (!handled && open) body.push(line)
   }
   A.forEach(lines, take)
   close()
@@ -410,7 +414,7 @@ const hookFile = "packages/tooling/tool/cli/src/commands/Hook/EditHook.task.ts"
  *
  * @category programs
  */
-export const lateChecks = Effect.fn("LateChecks.lateChecks")(function* (): Effect.fn.Return<
+export const judgeLateChecks = Effect.fn("LateChecks.judgeLateChecks")(function* (): Effect.fn.Return<
   ReadonlyArray<LateChecksFinding>,
   RepoError,
   Repo
