@@ -102,10 +102,7 @@ export declare namespace PnpmCatalogPin {
  *
  * @category models
  */
-export const PnpmCatalogs = S.Record(
-  S.String,
-  S.mutableKey(S.Record(S.String, S.mutableKey(S.Union([S.String, PnpmCatalogPin]))))
-).pipe(
+export const PnpmCatalogs = S.Record(S.String, S.Record(S.String, S.Union([S.String, PnpmCatalogPin]))).pipe(
   $I.annotate("PnpmCatalogs", {
     description: "Catalog names mapped to package versions or specifier/version pairs preserved from the pnpm lockfile."
   }),
@@ -256,7 +253,8 @@ export const LockfileExtension = S.Union([PnpmExtension, BunExtension]).pipe(
   S.toTaggedUnion("_tag"),
   $I.annotate("LockfileExtension", {
     description: "Format-specific lockfile extension metadata for pnpm or bun."
-  })
+  }),
+  withStatics(lockfileStatics)
 )
 
 export type LockfileExtension = typeof LockfileExtension.Type

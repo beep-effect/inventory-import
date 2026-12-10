@@ -217,7 +217,7 @@ const rootDeclarations = (input: {
  * import * as O from "effect/Option"
  * import { readPnpmPackageManager } from "./pnpmEnv.ts"
  *
- * O.isNone(Effect.runSync(readPnpmPackageManager("lockfileVersion: 9\nimporters:\n  .: {}"))) // => true
+ * readPnpmPackageManager("lockfileVersion: 9\nimporters:\n  .: {}").pipe(Effect.runSync, O.isNone) // => true
  * ```
  *
  * @category converting
@@ -283,7 +283,7 @@ const packageManagerLock = Effect.fnUntraced(function* (input: {
  * import * as HashMap from "effect/HashMap"
  * import { readPnpmConfigDependencies } from "./pnpmEnv.ts"
  *
- * HashMap.size(Effect.runSync(readPnpmConfigDependencies("lockfileVersion: 9\nimporters:\n  .: {}"))) // => 0
+ * readPnpmConfigDependencies("lockfileVersion: 9\nimporters:\n  .: {}").pipe(Effect.runSync, HashMap.size) // => 0
  * ```
  *
  * @category converting

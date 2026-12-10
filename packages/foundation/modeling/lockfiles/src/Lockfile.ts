@@ -551,7 +551,7 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
    * @category getters
    */
   packagesNamed(name: string): ReadonlyArray<ResolvedPackage> {
-    if (O.isNone(MutableRef.get(this.#nameIndex))) {
+    if (this.#nameIndex.pipe(MutableRef.get, O.isNone)) {
       const index = MutableHashMap.empty<string, ReadonlyArray<ResolvedPackage>>()
       for (const pkg of this.packages) {
         const bucket = MutableHashMap.get(index, pkg.name)
@@ -559,7 +559,10 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
       }
       MutableRef.set(this.#nameIndex, O.some(index))
     }
-    const found = O.flatMap(MutableRef.get(this.#nameIndex), (index) => MutableHashMap.get(index, name))
+    const found = this.#nameIndex.pipe(
+      MutableRef.get,
+      O.flatMap((index) => MutableHashMap.get(index, name))
+    )
     if (O.isSome(found)) return found.value
     return EMPTY_PACKAGES
   }
@@ -581,12 +584,15 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
    * @category getters
    */
   importer(path: string): O.Option<LockfileImporter> {
-    if (O.isNone(MutableRef.get(this.#importerIndex))) {
+    if (this.#importerIndex.pipe(MutableRef.get, O.isNone)) {
       const index = MutableHashMap.empty<string, LockfileImporter>()
       for (const imp of this.importers) MutableHashMap.set(index, imp.path, imp)
       MutableRef.set(this.#importerIndex, O.some(index))
     }
-    return O.flatMap(MutableRef.get(this.#importerIndex), (index) => MutableHashMap.get(index, path))
+    return this.#importerIndex.pipe(
+      MutableRef.get,
+      O.flatMap((index) => MutableHashMap.get(index, path))
+    )
   }
 
   /**
@@ -605,7 +611,7 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
    * @category getters
    */
   packageByInstanceId(instanceId: string): O.Option<ResolvedPackage> {
-    if (O.isNone(MutableRef.get(this.#instanceIndex))) {
+    if (this.#instanceIndex.pipe(MutableRef.get, O.isNone)) {
       const firstByInstanceId = MutableHashMap.empty<string, ResolvedPackage>()
       for (const pkg of this.packages) {
         if (!MutableHashMap.has(firstByInstanceId, pkg.instanceId)) {
@@ -614,7 +620,10 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
       }
       MutableRef.set(this.#instanceIndex, O.some(firstByInstanceId))
     }
-    return O.flatMap(MutableRef.get(this.#instanceIndex), (index) => MutableHashMap.get(index, instanceId))
+    return this.#instanceIndex.pipe(
+      MutableRef.get,
+      O.flatMap((index) => MutableHashMap.get(index, instanceId))
+    )
   }
 
   /**

@@ -122,7 +122,10 @@ export interface PnpmEnvLockfileReaders {
  *   const configDependencies = yield* PnpmEnvLockfile.configDependencies(content)
  *   return {
  *     pnpm: O.map(lock, (pm) => pm.integrity),
- *     plugin: O.map(HashMap.get(configDependencies, "@effected/pnpm-plugin-effect"), (dep) => dep.integrity)
+ *     plugin: configDependencies.pipe(
+ *       HashMap.get("@effected/pnpm-plugin-effect"),
+ *       O.map((dep) => dep.integrity)
+ *     )
  *   }
  * })
  *

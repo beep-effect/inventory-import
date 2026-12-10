@@ -100,7 +100,7 @@ export const unsupportedLockfileVersion = (input: {
   readonly lockfileVersion: string | number
   readonly minimumSupported: number
   readonly message: string
-}): UnsupportedLockfileVersion => UnsupportedLockfileVersionSchema.make(input)
+}): UnsupportedLockfileVersion => UnsupportedLockfileVersionSchema.make(input, { disableChecks: true })
 
 /**
  * Whether a `LockfileParseError.cause` is an {@link UnsupportedLockfileVersion}.
@@ -130,7 +130,7 @@ export const unsupportedLockfileVersion = (input: {
  *   )
  * )
  *
- * Effect.runSync(Effect.flip(parsed)) // => "upgrade: npm needs lockfileVersion 3+"
+ * parsed.pipe(Effect.flip, Effect.runSync) // => "upgrade: npm needs lockfileVersion 3+"
  * ```
  *
  * @category predicates

@@ -103,12 +103,11 @@ const gatedVersion = Effect.fnUntraced(function* (input: {
     format: input.format,
     configOnly: input.configOnly
   }).pipe(
-    Effect.mapError(
-      (cause) =>
-        new GatedFixtureError({
-          message: `${input.relative} no longer parses: it may have aged below the gate`,
-          cause
-        })
+    Effect.mapError((cause) =>
+      GatedFixtureError.make({
+        message: `${input.relative} no longer parses: it may have aged below the gate`,
+        cause
+      })
     )
   )
   return parsed.lockfileVersion

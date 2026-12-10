@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:09383dbdae0cbfaeeac43d9e96f9a1538c41a762ed255b0c6ef7b2b39eba8c9a",
+  "review_key": "similar-code:review:v1:1d69a0850cd504fe7a306a2108f27c265aaaa235c28f350b387d419f772a7fe5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Complementary npm lockfile row decoders where packageRow dispatches to npmRow after handling workspace link entries."
+}

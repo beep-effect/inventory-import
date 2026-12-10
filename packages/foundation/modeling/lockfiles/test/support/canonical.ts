@@ -49,22 +49,29 @@ export const canonicalImporter = (importer: LockfileImporter): LockfileImporter 
     dependencies: A.map(importer.dependencies, withSpecifierReclassified)
   })
 
+const toCanonicalFields = (value: {
+  readonly lockfileVersion: Lockfile["lockfileVersion"]
+  readonly packages: Lockfile["packages"]
+  readonly workspaceDependencies: Lockfile["workspaceDependencies"]
+  readonly importers: Lockfile["importers"]
+  readonly extension?: Lockfile["extension"]
+}) => ({
+  lockfileVersion: value.lockfileVersion,
+  packages: value.packages,
+  workspaceDependencies: value.workspaceDependencies,
+  importers: A.map(value.importers, canonicalImporter),
+  ...O.getSomesStruct({
+    extension: O.fromUndefinedOr(value.extension)
+  })
+})
+
 /**
  * Reclassify every importer dependency specifier carried by a {@link Lockfile}.
  *
  * @category converting
  */
 export const canonicalLockfile = (value: Lockfile): Lockfile =>
-  Lockfile.make({
-    format: value.format,
-    lockfileVersion: value.lockfileVersion,
-    packages: value.packages,
-    workspaceDependencies: value.workspaceDependencies,
-    importers: A.map(value.importers, canonicalImporter),
-    ...O.getSomesStruct({
-      extension: O.fromUndefinedOr(value.extension)
-    })
-  })
+  Lockfile.make({ format: value.format, ...toCanonicalFields(value) })
 
 /**
  * Reclassify every importer dependency specifier carried by a {@link LockfileFields} bundle.
@@ -72,15 +79,7 @@ export const canonicalLockfile = (value: Lockfile): Lockfile =>
  * @category converting
  */
 export const canonicalLockfileFields = (value: LockfileFields): LockfileFields =>
-  LockfileFields.make({
-    lockfileVersion: value.lockfileVersion,
-    packages: value.packages,
-    workspaceDependencies: value.workspaceDependencies,
-    importers: A.map(value.importers, canonicalImporter),
-    ...O.getSomesStruct({
-      extension: O.fromUndefinedOr(value.extension)
-    })
-  })
+  LockfileFields.make(toCanonicalFields(value))
 
 /**
  * Build a {@link Lockfile} for a given format from a normalized {@link LockfileFields} bundle.

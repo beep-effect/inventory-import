@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:612ab4ce74c67577965dd690a673c4f0d98032afecf7c899dfbb2b40004a9914",
+  "review_key": "similar-code:review:v1:2c5aab4bcdc0c41ceb1ba7b0cd4c3948136653740eb19c28b7173e029f155bb1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test-only property round-trip helpers in separate modeling packages (lockfiles versus github-reporting) kept local to each package."
+}

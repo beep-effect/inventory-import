@@ -44,7 +44,7 @@ it.effect(
     )
     const invalidNpm = yield* Effect.flip(Lockfile.parse('{"lockfileVersion":3}', { format: "npm" }))
     assert.isTrue(LockfileParseError.is(invalidNpm))
-    const emptyPnpm = yield* Effect.flip(Lockfile.parse("lockfileVersion: '9.0'\n", { format: "pnpm" }))
+    const emptyPnpm = yield* Effect.flip(Lockfile.parse("lockfileVersion: '9.0'\nimporters: {}\n", { format: "pnpm" }))
     assert.isTrue(LockfileFramingError.is(emptyPnpm))
   })
 )

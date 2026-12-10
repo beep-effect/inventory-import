@@ -72,7 +72,7 @@ export const DEP_TYPES = ["dependencies", "devDependencies", "peerDependencies",
  * import * as O from "effect/Option"
  * import { toIntegrityHash } from "./shared.ts"
  *
- * O.isNone(Effect.runSync(toIntegrityHash(undefined))) // => true
+ * toIntegrityHash(undefined).pipe(Effect.runSync, O.isNone) // => true
  * ```
  *
  * @category converting
