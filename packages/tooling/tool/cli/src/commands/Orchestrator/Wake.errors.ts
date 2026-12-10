@@ -1,0 +1,36 @@
+/**
+ * Tagged errors of the orchestrator's wake: a sweep the T3 CLI could not deliver.
+ *
+ * @packageDocumentation
+ */
+
+import * as S from "effect/Schema"
+
+import { $I } from "../../internal/identity.ts"
+
+/**
+ * The T3 CLI could not deliver a message to a thread
+ *
+ * @category errors
+ */
+export class ThreadSendFailed extends S.TaggedError<ThreadSendFailed, { readonly brand: unique symbol }>(
+  $I.id("ThreadSendFailed")
+)(
+  "ThreadSendFailed",
+  {
+    said: S.String.annotateKey({ description: "What the T3 CLI said, or why it could not be started, on one line" })
+  },
+  { description: "The T3 CLI could not deliver a message to a thread" }
+) {}
+
+export declare namespace ThreadSendFailed {
+  /**
+   * The encoded failure.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "ThreadSendFailed"
+    readonly said: string
+  }
+}

@@ -43,6 +43,7 @@ import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import type { SweepGitHub } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
 import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
+import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import type { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
@@ -87,9 +88,10 @@ const services = Layer.mergeAll(
   // What a turbo run's cache plan reads, and the cache Worker `cache` asks: none is asked for help.
   TurboCache.layer,
   CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
-  // The orchestrator role's record, read and written with git, and what its sweep asks GitHub.
+  // The orchestrator role's record, read and written with git, what its sweep asks GitHub, and the T3 CLI it sends with.
   RoleStore.layer,
-  SweepGitHubLive
+  SweepGitHubLive,
+  ThreadSend.layer
 ).pipe(
   Layer.provideMerge(Repo.layer()),
   Layer.provideMerge(NodeServices.layer),
@@ -197,6 +199,7 @@ layer(services)("beep, the root command", (it) => {
       | Stdio.Stdio
       | SweepGitHub
       | Terminal.Terminal
+      | ThreadSend
       | Vitest
       | TurboCache
       | Workstation
@@ -241,6 +244,7 @@ layer(services)("beep, the root command", (it) => {
       | Stdio.Stdio
       | SweepGitHub
       | Terminal.Terminal
+      | ThreadSend
       | Vitest
       | TurboCache
       | Workstation

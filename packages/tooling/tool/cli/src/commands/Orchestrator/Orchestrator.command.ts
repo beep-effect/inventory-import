@@ -1,7 +1,7 @@
 /**
- * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register`, `route` and `sweep`: the one record of who
- * holds the orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`, the owner of a pull
- * request, and the picture of every open pull request.
+ * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register`, `route`, `sweep` and `timer`: the one record
+ * of who holds the orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`, the owner of a pull
+ * request, the picture of every open pull request, and the timer that sends it to the holder.
  *
  * @packageDocumentation
  */
@@ -13,7 +13,7 @@ import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
-import { example } from "../../Door.data.ts"
+import { example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { PrNumber, SessionKey } from "../Pr/Provenance.schema.ts"
@@ -41,6 +41,8 @@ import { routeSentence } from "./Route.rules.ts"
 import { orchestratorRoute } from "./Route.task.ts"
 import { sweepLines } from "./Sweep.rules.ts"
 import { orchestratorSweep } from "./Sweep.task.ts"
+import { deliveryLines } from "./Wake.rules.ts"
+import { orchestratorDeliver, orchestratorTimerInstall, orchestratorTimerStatus } from "./Wake.task.ts"
 
 const say = emit(roleSentence)
 
@@ -323,16 +325,86 @@ export const orchestratorRouteCommand = Command.make(
  *
  * @category programs
  */
-export const orchestratorSweepCommand = Command.make("sweep", {}, () =>
-  Effect.flatMap(orchestratorSweep(), (report) => emit<Line>(identity)(sweepLines(report)))
+export const orchestratorSweepCommand = Command.make(
+  "sweep",
+  {
+    deliver: Flag.Boolean("deliver").pipe(
+      Flag.withDescription(
+        "Also send the report to the T3 thread of the role's holder with `t3 thread send`, read from the record now; renews nothing"
+      ),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) =>
+    flags.deliver
+      ? orchestratorDeliver().pipe(Effect.flatMap((done) => emit<Line>(identity)(deliveryLines(done))))
+      : Effect.flatMap(orchestratorSweep(), (report) => emit<Line>(identity)(sweepLines(report)))
 ).pipe(
   Command.withShortDescription(
     "Every open pull request as green, red introduced, red inherited, cancelled, conflicting, waiting on threads or running"
   ),
   Command.withDescription(
-    "Read every open pull request once (one REST list: head, body, labels), their mergeability and unresolved review threads (one GraphQL query), the workflow runs on each head (one call a head, the newest run of each workflow speaking for it), main's last push run and last night run, and the role's record, and print one line per pull request: where it stands (conflicting, red introduced, red inherited when every red job is also red on main's last push run, still running, cancelled and superseded, no run on its head, waiting on threads, or green), its owner as `orchestrator route` finds it, and the facts under that. Then the register's units not heard from for longer than the role's lease, the open pull requests per goal (a title or body naming goals/<slug>), and main's two runs. A red run's jobs are read only while main is red, at most ten a sweep; the others count as red introduced. Writes nothing and renews nothing"
+    "Read every open pull request once (one REST list: head, body, labels), their mergeability and unresolved review threads (one GraphQL query), the workflow runs on each head (one call a head, the newest run of each workflow speaking for it), main's last push run and last night run, and the role's record, and print one line per pull request: where it stands (conflicting, red introduced, red inherited when every red job is also red on main's last push run, still running, cancelled and superseded, no run on its head, waiting on threads, or green), its owner as `orchestrator route` finds it, and the facts under that. Then the register's units not heard from for longer than the role's lease, the open pull requests per goal (a title or body naming goals/<slug>), and main's two runs. A red run's jobs are read only while main is red, at most ten a sweep; the others count as red introduced. With --deliver it then reads the role's record again and sends the report, its first line `Orchestrator sweep <instant>`, to the holder's T3 thread through the T3 CLI that T3CODE_CLI_PATH names (`t3 thread send <thread> -`, the text on standard input); an empty or released record or a lapsed lease is said and nothing is sent; a record that cannot be read, a holder with no thread, or a send the CLI refuses is said on standard error and the command fails. Writes nothing and renews nothing"
   ),
-  example({ does: "Prints the picture of every open pull request" })
+  examples([
+    { does: "Prints the picture of every open pull request" },
+    { words: "--deliver", does: "Prints the picture and sends it to the role's holder" }
+  ])
+)
+
+/**
+ * `orchestrator timer install`.
+ *
+ * @category programs
+ */
+export const orchestratorTimerInstallCommand = Command.make(
+  "install",
+  {
+    dryRun: Flag.Boolean("dry-run").pipe(
+      Flag.withDescription("Print both unit files and the systemctl commands, and write and run nothing"),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) => orchestratorTimerInstall({ dryRun: flags.dryRun }).pipe(Effect.flatMap(emit<Line>(identity)))
+).pipe(
+  Command.withShortDescription(
+    "Install the systemd user timer that sends the sweep to the role's holder every half hour"
+  ),
+  Command.withDescription(
+    "Write beep-orchestrator-sweep.service and beep-orchestrator-sweep.timer into ~/.config/systemd/user: the service runs `bun run beep orchestrator sweep --deliver` once in the root of the clone install is run from, with mise's shims first on PATH and T3CODE_CLI_PATH carried over when set; the timer starts it every half hour and catches up a firing missed while the machine was off. A file whose text is already what install writes is left unchanged. Then `systemctl --user daemon-reload` and `systemctl --user enable --now beep-orchestrator-sweep.timer`. Run it from the clone the timer should use, never from a worktree that will be removed"
+  ),
+  example({ words: "--dry-run", does: "Prints both unit files and the commands, and writes nothing" })
+)
+
+/**
+ * `orchestrator timer status`.
+ *
+ * @category programs
+ */
+export const orchestratorTimerStatusCommand = Command.make("status", {}, () =>
+  orchestratorTimerStatus().pipe(Effect.flatMap(emit<Line>(identity)))
+).pipe(
+  Command.withShortDescription(
+    "Whether the sweep's timer is installed as install writes it, and when it last and next fires"
+  ),
+  Command.withDescription(
+    "Say whether each of the timer's unit files in ~/.config/systemd/user is missing, as install would write it from this clone, or different, then `systemctl --user show` of the timer (ActiveState, LastTriggerUSec, NextElapseUSecRealtime) and of its service (ActiveState, Result, ExecMainStatus, ExecMainExitTimestamp). Writes nothing"
+  ),
+  example({ does: "Prints the timer's files and state" })
+)
+
+/**
+ * The `orchestrator timer` group.
+ *
+ * @category programs
+ */
+export const orchestratorTimerCommand = Command.make("timer").pipe(
+  Command.withShortDescription("The systemd user timer that sends the sweep to the role's holder"),
+  Command.withDescription(
+    "The systemd user timer that runs `orchestrator sweep --deliver` every half hour on the machine it is installed on, so the sweep reaches whoever holds the role with nothing rebound at a handover"
+  ),
+  example({ words: "status", does: "Prints the timer's files and state" }),
+  Command.withSubcommands(A.make(orchestratorTimerInstallCommand, orchestratorTimerStatusCommand))
 )
 
 /**
@@ -342,7 +414,7 @@ export const orchestratorSweepCommand = Command.make("sweep", {}, () =>
  */
 export const orchestratorCommand = Command.make("orchestrator").pipe(
   Command.withDescription(
-    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, the owner of a pull request, and the sweep of every open pull request"
+    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, the owner of a pull request, the sweep of every open pull request, and the timer that sends it to the holder"
   ),
   example({ words: "--help", does: "Lists the orchestrator commands" }),
   Command.withSubcommands(
@@ -354,7 +426,8 @@ export const orchestratorCommand = Command.make("orchestrator").pipe(
       orchestratorHandoverCommand,
       orchestratorRegisterCommand,
       orchestratorRouteCommand,
-      orchestratorSweepCommand
+      orchestratorSweepCommand,
+      orchestratorTimerCommand
     )
   )
 )
