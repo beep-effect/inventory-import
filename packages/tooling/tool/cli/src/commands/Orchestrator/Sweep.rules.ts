@@ -224,7 +224,7 @@ export const sweepRowOf = (ask: {
     onSome: (found) => found.mergeable
   })
   const unresolved = O.match(ask.threads, { onNone: () => 0, onSome: (found) => found.unresolved })
-  const text = A.join(A.prepend(A.fromOption(pull.body), pull.title), "\n")
+  const text = pull.body.pipe(A.fromOption, A.prepend(pull.title), A.join("\n"))
   return SweepRow.make({
     number: pull.number,
     title: pull.title,
