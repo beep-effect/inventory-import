@@ -35,7 +35,7 @@ interface RefusedVerifyAnswer {
   readonly key: null
 }
 
-const apiWith = (verifyApiKey: BetterAuthDriverApi["verifyApiKey"]): Pick<BetterAuthDriverApi, "verifyApiKey"> => ({
+const apiWith = (verifyApiKey: VerifyApiKey): Pick<BetterAuthDriverApi, "verifyApiKey"> => ({
   verifyApiKey
 })
 
