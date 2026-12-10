@@ -145,18 +145,14 @@ export interface DataTableFilterMenuProps {
  * @category constructors
  */
 export const DataTableFilterMenu = ({
-  columns,
   rows: filters,
-  join: joinOperator,
-  locale,
   disabled,
   align,
   onAdd,
-  onChange,
   onRemove,
   onReorder,
-  onJoin,
-  onReset
+  onReset,
+  ...rowProps
 }: DataTableFilterMenuProps) => {
   const dir = useDirection()
   const id = React.useId()
@@ -212,16 +208,7 @@ export const DataTableFilterMenu = ({
             filled={headingWords.filled}
             empty={headingWords.empty}
           />
-          <FilterMenuRows
-            filters={filters}
-            menuId={id}
-            joinOperator={joinOperator}
-            columns={columns}
-            locale={locale}
-            onJoin={onJoin}
-            onChange={onChange}
-            onFilterRemove={onFilterRemove}
-          />
+          <FilterMenuRows {...rowProps} filters={filters} menuId={id} onFilterRemove={onFilterRemove} />
           <div className="flex w-full items-center gap-2">
             <Button ref={addButtonRef} onClick={onAdd}>
               Add filter
@@ -244,14 +231,11 @@ export const DataTableFilterMenu = ({
   )
 }
 
-interface FilterMenuRowsProps {
+// What the rows read of the menu's props: the columns, the join, the reader's language and the edits a row makes.
+interface FilterMenuRowsProps
+  extends Pick<DataTableFilterMenuProps, "columns" | "join" | "locale" | "onJoin" | "onChange"> {
   readonly filters: ReadonlyArray<FilterMenuRow>
   readonly menuId: string
-  readonly joinOperator: Join
-  readonly columns: ReadonlyArray<FilterMenuColumn>
-  readonly locale: LocaleTag
-  readonly onJoin: (join: Join) => void
-  readonly onChange: DataTableFilterMenuProps["onChange"]
   readonly onFilterRemove: (key: string) => void
 }
 
@@ -259,7 +243,7 @@ interface FilterMenuRowsProps {
 function FilterMenuRows({
   filters,
   menuId,
-  joinOperator,
+  join: joinOperator,
   columns,
   locale,
   onJoin,
