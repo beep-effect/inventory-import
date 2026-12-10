@@ -415,9 +415,12 @@ export const signInSocial = (provider: SocialProviderName) =>
 export const signInSso = (email: Redacted.Redacted<string>) =>
   browserModule.pipe(
     Effect.flatMap(({ ssoSignIn }) =>
-      asked(() => ssoSignIn.start({ email: Redacted.value(email), callbackURL: "/", errorCallbackURL: "/" })).pipe(
-        Effect.withSpan("BetterAuthClient.signInSso")
-      )
+      asked(() =>
+        ssoSignIn.start("/sign-in/sso", {
+          method: "POST",
+          body: { email: Redacted.value(email), callbackURL: "/", errorCallbackURL: "/" }
+        })
+      ).pipe(Effect.withSpan("BetterAuthClient.signInSso"))
     )
   )
 

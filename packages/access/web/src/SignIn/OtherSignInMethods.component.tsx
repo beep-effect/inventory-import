@@ -10,7 +10,7 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 
 import { Button } from "@inventory/ui/components/button"
-import { FieldSeparator } from "@inventory/ui/components/field"
+import { Separator } from "@inventory/ui/components/separator"
 
 import { signInViewWords } from "../Access/AuthWords.data.ts"
 import { PasskeySignIn } from "../Session/Passkey.component.tsx"
@@ -44,9 +44,12 @@ export function OtherSignInMethods({ features }: OtherSignInMethodsProps) {
     <div className="mt-6 grid gap-4">
       {grouped ? (
         <>
-          <FieldSeparator className="*:data-[slot=field-separator-content]:bg-card">
-            {signInViewWords.others}
-          </FieldSeparator>
+          <div className="relative -my-2 h-5 text-sm">
+            <Separator className="absolute inset-0 top-1/2" />
+            <span className="relative mx-auto block w-fit bg-card px-2 text-muted-foreground">
+              {signInViewWords.others}
+            </span>
+          </div>
           <div className="grid gap-2">
             <PasskeySignIn features={features} />
             <SocialSignIn features={features} />

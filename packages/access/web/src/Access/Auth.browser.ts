@@ -41,7 +41,7 @@ export const signInSocial = (provider: SocialProviderName) => protectedRequest(s
  *
  * @category programs
  */
-export const signInSso = (email: Redacted.Redacted<string>) => protectedRequest(startSso(email))
+export const signInSso = (email: Redacted.Redacted<string>) => startSso(email).pipe(protectedRequest)
 
 /**
  * The page's Better Auth client, for the access screens.

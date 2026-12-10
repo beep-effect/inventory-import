@@ -91,8 +91,7 @@ export const socialSignIn = {
  * @category constants
  */
 export const ssoSignIn = {
-  start: (body: { readonly email: string; readonly callbackURL: string; readonly errorCallbackURL: string }) =>
-    native.$fetch("/sign-in/sso", { method: "POST", body })
+  start: native.$fetch
 }
 
 /**

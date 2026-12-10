@@ -16,4 +16,6 @@ import { withPageContext } from "../Access/PageContext.runtime.ts"
  *
  * @category programs
  */
-export const signInWithWorkAccount = Atom.fn((email: Redacted.Redacted<string>) => withPageContext(signInSso(email)))
+export const signInWithWorkAccount = Atom.fn((email: Redacted.Redacted<string>) =>
+  signInSso(email).pipe(withPageContext)
+)

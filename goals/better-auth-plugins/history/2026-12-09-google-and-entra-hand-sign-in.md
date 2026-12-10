@@ -31,3 +31,10 @@ After recording the sign-in evidence, the integration stage was destroyed (`alch
 - D1 database: `63fb4f62-f458-4f19-b3f0-be35aa0b43f8`
 - Hyperdrive: `f2e366c9da684cd7be1dd76ed57d0277`
 - Neon project: `restless-block-93236281` (parent branch `br-raspy-sky-aqls5r98`, child branch `br-winter-tree-aqrvfxg1`)
+
+## Related notes
+
+- [Google and Microsoft sign-in status](2026-12-08-social-sign-in-status.md)
+- [Prairie's Entra SSO providers on the integration stage](2026-12-09-entra-sso-registration.md)
+- [The sign-in screen, one way at a time](2026-12-09-sign-in-screen.md)
+- [SSO DOM library follow-up](2026-12-09-sso-dom-library.md)

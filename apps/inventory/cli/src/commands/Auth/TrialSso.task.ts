@@ -23,6 +23,8 @@ import * as HttpClient from "effect/http/HttpClient"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
 import * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+
 import { IntegrationHost } from "@inventory/access-host/IntegrationStage"
 
 import { $I } from "../../../../src/internal/identity.ts"
@@ -51,10 +53,14 @@ const metadataLimit = 102_400
 
 const microsoftLogin = "login.microsoftonline.com"
 
-const TenantId = S.String.check(S.isUUID())
-const ClientId = S.String.check(S.isUUID())
-const MetadataUrl = S.String.check(S.isPattern(/^https:\/\/login\.microsoftonline\.com\/\S+$/))
-const EntraDomain = S.String.check(S.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/))
+const TenantId = S.String.check(S.isUUID()).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+const ClientId = S.String.check(S.isUUID()).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+const MetadataUrl = S.String.check(S.isPattern(/^https:\/\/login\.microsoftonline\.com\/\S+$/)).pipe(
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
+const EntraDomain = S.String.check(S.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/)).pipe(
+  withStatics((schema) => ({ is: S.is(schema) }))
+)
 
 /**
  * The Entra settings the registration reads, each held redacted
@@ -107,11 +113,11 @@ const variables = {
 } as const
 
 const settingChecks = {
-  tenantId: S.is(TenantId),
-  clientId: S.is(ClientId),
+  tenantId: TenantId.is,
+  clientId: ClientId.is,
   clientSecret: S.is(S.NonEmptyString),
-  metadataUrl: S.is(MetadataUrl),
-  domain: S.is(EntraDomain)
+  metadataUrl: MetadataUrl.is,
+  domain: EntraDomain.is
 } as const
 
 const setting = Effect.fn("TrialSso.setting")(function* (
@@ -135,12 +141,15 @@ export const entraSettings = Effect.gen(function* () {
     metadataUrl: yield* setting("metadataUrl"),
     domain: yield* setting("domain")
   }
-  return yield* S.decodeUnknownEffect(EntraSso)(encoded).pipe(
+  return yield* S.decodeEffect(EntraSso)(encoded).pipe(
     Effect.mapError(() => failed("The Entra settings could not be read."))
   )
 })
 
-const issuerOf = (settings: EntraSso) => `https://${microsoftLogin}/${Redacted.value(settings.tenantId)}/v2.0`
+const issuerOf = (settings: EntraSso) => {
+  const tenantId = Redacted.value(settings.tenantId)
+  return `https://${microsoftLogin}/${tenantId}/v2.0`
+}
 
 /**
  * The SAML service provider's entity id on the stage: its own metadata address.
@@ -170,7 +179,8 @@ export const samlAcs = (origin: string) => `${origin}/api/auth/sso/saml2/sp/acs/
  */
 export const oidcRegistration = (settings: EntraSso) => {
   const issuer = issuerOf(settings)
-  const tenant = `https://${microsoftLogin}/${Redacted.value(settings.tenantId)}`
+  const tenantId = Redacted.value(settings.tenantId)
+  const tenant = `https://${microsoftLogin}/${tenantId}`
   return {
     providerId: entraProviders.oidc,
     issuer,
@@ -266,7 +276,10 @@ const samlMetadata = Effect.fn("TrialSso.samlMetadata")(function* (
   settings: EntraSso
 ): Effect.fn.Return<string, CommandFailed, HttpClient.HttpClient> {
   const unreadable = () => failed("The Entra SAML metadata could not be read.")
-  const response = yield* HttpClient.execute(HttpClientRequest.get(Redacted.value(settings.metadataUrl))).pipe(
+  const response = yield* settings.metadataUrl.pipe(
+    Redacted.value,
+    HttpClientRequest.get,
+    HttpClient.execute,
     Effect.timeout("30 seconds"),
     Effect.flatMap(HttpClientResponse.filterStatusOk),
     Effect.mapError(unreadable)
@@ -325,27 +338,28 @@ export const registerEntraSso = Effect.fn("TrialSso.register")(function* (input:
     what: "Listing the SSO providers"
   }).pipe(Effect.flatMap((response) => decoded({ response, schema: Registered, what: "Listing the SSO providers" })))
   const present = A.map(listed.providers, (provider) => provider.providerId)
-  const register = Effect.fn("TrialSso.registerOne")(function* (
-    providerId: string,
-    body: Effect.Effect<unknown, CommandFailed, HttpClient.HttpClient>
-  ) {
-    if (A.contains(present, providerId)) return yield* Console.log(`${providerId} is already registered for Prairie.`)
+  const register = Effect.fn("TrialSso.registerOne")(function* (entry: {
+    readonly providerId: string
+    readonly body: Effect.Effect<unknown, CommandFailed, HttpClient.HttpClient>
+  }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+    if (A.contains(present, entry.providerId))
+      return yield* Console.log(`${entry.providerId} is already registered for Prairie.`)
     yield* send({
       origin,
       method: "POST",
       path: "/api/auth/sso/register",
       status: 200,
       cookies,
-      body: yield* body,
-      what: `Registering ${providerId}`
+      body: yield* entry.body,
+      what: `Registering ${entry.providerId}`
     })
-    yield* Console.log(`Registered ${providerId} for Prairie (HTTP 200).`)
+    yield* Console.log(`Registered ${entry.providerId} for Prairie (HTTP 200).`)
   })
-  yield* register(entraProviders.oidc, Effect.succeed(oidcRegistration(settings)))
-  yield* register(
-    entraProviders.saml,
-    samlMetadata(settings).pipe(Effect.map((metadata) => samlRegistration({ settings, origin, metadata })))
-  )
+  yield* register({ providerId: entraProviders.oidc, body: Effect.succeed(oidcRegistration(settings)) })
+  yield* register({
+    providerId: entraProviders.saml,
+    body: samlMetadata(settings).pipe(Effect.map((metadata) => samlRegistration({ settings, origin, metadata })))
+  })
   const providerIds = [entraProviders.oidc, entraProviders.saml]
   const mark = yield* input.markVerified({ providerIds, organizationId: ssoOrganization, domain: settings.domain })
   yield* holds({ ok: mark.verified === providerIds.length, message: "Both providers' domain is not marked verified." })
@@ -377,7 +391,7 @@ const checkSignIn = Effect.fn("TrialSso.checkSignIn")(function* (
   yield* Console.log("The stage serves entra-saml's service-provider metadata with its entity id and ACS (HTTP 200).")
   yield* Effect.forEach(
     [entraProviders.oidc, entraProviders.saml],
-    Effect.fnUntraced(function* (providerId) {
+    Effect.fnUntraced(function* (providerId): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
       const started = yield* send({
         origin,
         method: "POST",
@@ -395,6 +409,6 @@ const checkSignIn = Effect.fn("TrialSso.checkSignIn")(function* (
       })
       yield* Console.log(`The ${providerId} sign-in sends the browser to ${microsoftLogin}.`)
     }),
-    { discard: true }
+    { concurrency: 1, discard: true }
   )
 })

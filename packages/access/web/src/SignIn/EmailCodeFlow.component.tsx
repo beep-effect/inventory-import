@@ -49,6 +49,71 @@ type EmailCodeFlowProps = {
 
 /**
  * Ask for an address, then a six-digit code. `secondField` is shown with the code, for a new password.
+ */
+function EmailCodeStepFields({
+  copy,
+  awaitingCode,
+  secondField
+}: Pick<EmailCodeFlowProps, "copy" | "awaitingCode" | "secondField">) {
+  if (!awaitingCode) {
+    return (
+      <Field key="email">
+        <FieldLabel htmlFor={copy.emailId}>{copy.emailLabel}</FieldLabel>
+        <Input id={copy.emailId} name="email" type="email" autoComplete="email" required />
+      </Field>
+    )
+  }
+  return (
+    <Field key="code">
+      <FieldLabel htmlFor={copy.codeId}>{copy.codeLabel}</FieldLabel>
+      <Input
+        id={copy.codeId}
+        name="code"
+        autoComplete="one-time-code"
+        inputMode="numeric"
+        pattern="[0-9]{6}"
+        maxLength={6}
+        required
+      />
+      {secondField}
+    </Field>
+  )
+}
+
+function EmailCodeAlert({ alert }: { readonly alert: EmailCodeFlowProps["alert"] }) {
+  return O.match(alert, {
+    onNone: () => null,
+    onSome: (sentence) => (
+      <p role="alert" className="text-sm">
+        {sentence}
+      </p>
+    )
+  })
+}
+
+function EmailCodeActions({
+  copy,
+  awaitingCode,
+  waiting,
+  primary,
+  onAgain
+}: Pick<EmailCodeFlowProps, "copy" | "awaitingCode" | "waiting" | "onAgain"> & { readonly primary: boolean }) {
+  return (
+    <>
+      <Button type="submit" variant={primary ? "default" : "outline"} disabled={waiting}>
+        {awaitingCode ? copy.submitLabel : copy.sendLabel}
+      </Button>
+      {awaitingCode ? (
+        <Button type="button" variant="ghost" disabled={waiting} onClick={onAgain}>
+          {copy.againLabel}
+        </Button>
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * Ask for an address, then a six-digit code. `secondField` is shown with the code, for a new password.
  *
  * @category constructors
  */
@@ -59,62 +124,23 @@ export function EmailCodeFlow({
   waiting,
   alert,
   secondField,
-  plain,
-  primary,
+  plain = false,
+  primary = false,
   onSend,
   onCode,
   onAgain
 }: EmailCodeFlowProps) {
   return (
     <form
-      className={plain === true ? "grid gap-3" : "mt-5 grid gap-3 border-t pt-5"}
+      className={plain ? "grid gap-3" : "mt-5 grid gap-3 border-t pt-5"}
       onSubmit={submitEmailCode({ awaitingCode, onSend, onCode })}
     >
-      {done ? (
-        <p role="status" className="text-sm">
-          {copy.done}
-        </p>
-      ) : (
-        <p role="status" className="text-sm">
-          {copy.status}
-        </p>
-      )}
-      {awaitingCode ? (
-        <Field key="code">
-          <FieldLabel htmlFor={copy.codeId}>{copy.codeLabel}</FieldLabel>
-          <Input
-            id={copy.codeId}
-            name="code"
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            required
-          />
-          {secondField}
-        </Field>
-      ) : (
-        <Field key="email">
-          <FieldLabel htmlFor={copy.emailId}>{copy.emailLabel}</FieldLabel>
-          <Input id={copy.emailId} name="email" type="email" autoComplete="email" required />
-        </Field>
-      )}
-      {O.match(alert, {
-        onNone: () => null,
-        onSome: (sentence) => (
-          <p role="alert" className="text-sm">
-            {sentence}
-          </p>
-        )
-      })}
-      <Button type="submit" variant={primary === true ? "default" : "outline"} disabled={waiting}>
-        {awaitingCode ? copy.submitLabel : copy.sendLabel}
-      </Button>
-      {awaitingCode ? (
-        <Button type="button" variant="ghost" disabled={waiting} onClick={onAgain}>
-          {copy.againLabel}
-        </Button>
-      ) : null}
+      <p role="status" className="text-sm">
+        {done ? copy.done : copy.status}
+      </p>
+      <EmailCodeStepFields copy={copy} awaitingCode={awaitingCode} secondField={secondField} />
+      <EmailCodeAlert alert={alert} />
+      <EmailCodeActions copy={copy} awaitingCode={awaitingCode} waiting={waiting} primary={primary} onAgain={onAgain} />
     </form>
   )
 }

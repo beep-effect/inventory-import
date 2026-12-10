@@ -9,14 +9,20 @@
 import { expect, it } from "@effect/vitest"
 import { assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
+import * as Str from "effect/String"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import type { MarkVerified } from "../src/commands/Auth/TrialSso.task.ts"
 import { entraSettings, registerEntraSso } from "../src/commands/Auth/TrialSso.task.ts"
+import type { RanIn } from "./support/folder.ts"
 import { ranIn } from "./support/folder.ts"
-import { answering, session } from "./support/trialSite.ts"
+import { answering, sentRequests, session } from "./support/trialSite.ts"
 
 const host = "inventory-website-auth-integration.account.workers.dev"
 const origin = `https://${host}`
@@ -68,33 +74,34 @@ const store = (answer: { readonly marked: number; readonly verified: number }) =
   return { asked, markVerified }
 }
 
-const run = (input: {
+const run = Effect.fnUntraced(function* (input: {
   readonly fetch: typeof globalThis.fetch
   readonly markVerified: MarkVerified
   readonly env?: Readonly<Record<string, string>>
-}) =>
-  ranIn({
+}): Effect.fn.Return<RanIn<CommandFailed | Config.ConfigError>, never, Scope.Scope> {
+  const http = yield* Layer.build(
+    FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, input.fetch)))
+  )
+  return yield* ranIn({
     tree: {},
     env: input.env ?? env,
     run: entraSettings.pipe(
       Effect.flatMap((settings) => registerEntraSso({ settings, markVerified: input.markVerified })),
-      Effect.provide(FetchHttpClient.layer),
-      Effect.provideService(FetchHttpClient.Fetch, input.fetch)
+      Effect.provideContext(http)
     )
   })
+}, Effect.scoped)
 
 /** Each request as method and address, the stage's own shortened to its path. */
 const sent = (fetch: ReturnType<typeof answering>) =>
-  A.map(fetch.mock.calls, ([url, init]) => {
-    const request = new Request(url, init)
-    return `${request.method} ${request.url.replace(origin, "")}`
-  })
+  A.map(sentRequests(fetch), (request) => `${request.method} ${Str.replace(origin, "")(request.url)}`)
 
-/** The JSON body of the `index`th request. */
-const bodyOf = (fetch: ReturnType<typeof answering>, index: number) => {
-  const [url, init] = fetch.mock.calls[index] ?? []
-  return Effect.promise(() => new Request(url ?? "", init).json())
-}
+/** Parse the recorded JSON body at one request index. */
+const bodyAt = (input: { readonly fetch: ReturnType<typeof answering>; readonly index: number }) =>
+  O.match(A.get(sentRequests(input.fetch), input.index), {
+    onNone: () => Effect.undefined,
+    onSome: (request) => Effect.promise(() => request.json())
+  })
 
 const noSettingPrinted = (lines: ReadonlyArray<string>) => {
   const text = A.join(lines, "\n")
@@ -119,7 +126,8 @@ it.effect(
       "POST /api/auth/sign-in/sso"
     ])
     const issuer = `https://login.microsoftonline.com/${tenant}/v2.0`
-    expect(yield* bodyOf(fetch, 2)).toEqual({
+    const oidcBody = yield* bodyAt({ fetch, index: 2 })
+    expect(oidcBody).toEqual({
       providerId: "entra-oidc",
       issuer,
       domain,
@@ -135,7 +143,8 @@ it.effect(
         pkce: true
       }
     })
-    expect(yield* bodyOf(fetch, 4)).toEqual({
+    const samlBody = yield* bodyAt({ fetch, index: 4 })
+    expect(samlBody).toEqual({
       providerId: "entra-saml",
       issuer: `https://sts.windows.net/${tenant}/`,
       domain,
@@ -148,7 +157,8 @@ it.effect(
         mapping: { email: "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress" }
       }
     })
-    expect(yield* bodyOf(fetch, 6)).toEqual({ providerId: "entra-oidc", callbackURL: "/" })
+    const ssoBody = yield* bodyAt({ fetch, index: 6 })
+    expect(ssoBody).toEqual({ providerId: "entra-oidc", callbackURL: "/" })
     expect(asked).toEqual([{ providerIds: ["entra-oidc", "entra-saml"], organizationId: "org_prairie" }])
     expect(ran.out).toContain("Registered entra-oidc for Prairie (HTTP 200).")
     expect(ran.out).toContain("The entra-oidc sign-in sends the browser to login.microsoftonline.com.")
@@ -162,7 +172,9 @@ it.effect(
     const fetch = answering({ answers: secondRun })
     const ran = yield* run({ fetch, markVerified: store({ marked: 0, verified: 2 }).markVerified })
     assertSuccess(ran.result, undefined)
-    expect(A.filter(sent(fetch), (line) => line.includes("register") || line.includes("federation"))).toEqual([])
+    expect(A.filter(sent(fetch), (line) => Str.includes("register")(line) || Str.includes("federation")(line))).toEqual(
+      []
+    )
     expect(ran.out).toContain("entra-oidc is already registered for Prairie.")
     expect(ran.out).toContain("entra-saml is already registered for Prairie.")
     expect(ran.out).toContain("Both providers' domain was already marked verified on the integration stage.")
