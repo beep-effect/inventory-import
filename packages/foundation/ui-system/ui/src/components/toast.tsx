@@ -13,6 +13,23 @@ type ToastOptions = ToastOptionsOf<React.ReactNode>
 // tokens per `data-type`; each type's icon is in every toast and the others are hidden. A `\n` in a description breaks
 // the line (ui-sdk's toast takes no `style` option), and a toast's `cancel` is a quiet button beside its action that
 // dismisses it.
+//
+// The front toast enters in place. ui-sdk sets `data-starting-style` for one frame (`animateIn`), and a `--y` of
+// `-100%` in that frame then transitions `translate` for 400ms, so the toast slides into place. Undo runs on `click`.
+// A press while the button is moving misses it, and the toast's `select-none` makes that same press a swipe (ui-sdk
+// listens for `pointerdown` on the toast, bubble phase), which swallows the click. Opacity does not move the hit
+// target. A press on Undo or Close stops in the capture phase, before that swipe listener sees it.
+
+function keepPress(element: HTMLElement | null) {
+  if (element === null) return
+  const stop = (event: PointerEvent) => {
+    event.stopPropagation()
+  }
+  element.addEventListener("pointerdown", stop, true)
+  return () => {
+    element.removeEventListener("pointerdown", stop, true)
+  }
+}
 
 function Toaster() {
   return (
@@ -22,7 +39,7 @@ function Toaster() {
       className="top-16 h-(--toast-front-height) w-[min(356px,calc(100vw-2rem))] transition-[height] data-expanded:h-[calc(var(--toast-stack-height)+(var(--toast-count)-1)*12px)]"
     >
       {(shown) => (
-        <Toast className="group/toast absolute inset-x-0 top-0 z-[calc(100-var(--toast-index))] flex h-(--toast-height) items-start gap-2 overflow-hidden rounded-(--radius) border border-border bg-popover p-4 text-sm text-popover-foreground shadow-lg transition-[translate,scale,opacity,height] duration-400 select-none [--y:calc(var(--toast-index)*12px)] [translate:var(--toast-swipe-x,0px)_calc(var(--y)+var(--toast-swipe-y,0px))] [scale:calc(1-var(--toast-index)*0.05)] not-data-front:not-data-expanded:h-(--toast-front-height) data-ending-style:opacity-0 data-expanded:[--y:calc(var(--toast-offset)+var(--toast-index)*12px)] data-expanded:[scale:1] data-starting-style:transition-none data-starting-style:data-front:[--y:-100%] data-starting-style:not-data-front:opacity-0 data-swiping:transition-none data-[type=error]:border-destructive/50 data-[type=success]:border-success data-[type=warning]:border-warning motion-reduce:transition-opacity">
+        <Toast className="group/toast absolute inset-x-0 top-0 z-[calc(100-var(--toast-index))] flex h-(--toast-height) items-start gap-2 overflow-hidden rounded-(--radius) border border-border bg-popover p-4 text-sm text-popover-foreground shadow-lg transition-[translate,scale,opacity,height] duration-400 select-none [--y:calc(var(--toast-index)*12px)] [translate:var(--toast-swipe-x,0px)_calc(var(--y)+var(--toast-swipe-y,0px))] [scale:calc(1-var(--toast-index)*0.05)] not-data-front:not-data-expanded:h-(--toast-front-height) data-ending-style:opacity-0 data-expanded:[--y:calc(var(--toast-offset)+var(--toast-index)*12px)] data-expanded:[scale:1] data-starting-style:opacity-0 data-starting-style:transition-none data-swiping:transition-none data-[type=error]:border-destructive/50 data-[type=success]:border-success data-[type=warning]:border-warning motion-reduce:transition-opacity">
           <CircleCheckIcon
             className="mt-0.5 size-4 shrink-0 not-group-data-[type=success]/toast:hidden"
             aria-hidden="true"
@@ -46,14 +63,19 @@ function Toaster() {
           </div>
           {shown.cancel !== undefined && (
             <ToastClose
+              ref={keepPress}
               action={(event, details) => shown.cancel?.onCancel?.(event, details)}
               className="inline-flex h-7 shrink-0 items-center rounded-md border border-border px-2.5 text-xs font-medium hover:bg-accent hover:text-accent-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               {shown.cancel.label}
             </ToastClose>
           )}
-          <ToastAction className="inline-flex h-7 shrink-0 items-center rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground empty:hidden hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none" />
+          <ToastAction
+            ref={keepPress}
+            className="inline-flex h-7 shrink-0 items-center rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground empty:hidden hover:bg-primary/90 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+          />
           <ToastClose
+            ref={keepPress}
             aria-label="Close"
             className="-mt-1 -mr-1 inline-flex size-6 shrink-0 items-center justify-center rounded-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
