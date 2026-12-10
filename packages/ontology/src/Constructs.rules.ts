@@ -491,32 +491,13 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
     A.contains(terms, Str.slice(vocabulary.namespace.length)(subject))
       ? []
       : [found(subject, "Namespace", "the subject is under the vocabulary's namespace and is no term it holds")]
-  // A gist property is declared as the kind the list gives it, and states nothing else (decision 16). None when the
-  // statement types the subject neither a relation nor an attribute.
-  const gistPropertyFindings = (
-    statement: ParsedTriple,
-    subject: Iri,
-    name: string
-  ): O.Option<ReadonlyArray<ConstructFinding>> => {
-    const asProperty = R.get(vocabulary.gist.properties, name)
-    if (isType(statement, term("owl", "ObjectProperty"))) {
-      return O.some(
-        O.exists(asProperty, GistProperty.guards.Object)
-          ? []
-          : [found(subject, "Namespace", "the gist subject typed a relation is no relation on the gist list")]
-      )
-    }
-    if (isType(statement, term("owl", "DatatypeProperty"))) {
-      return O.some(
-        O.exists(asProperty, GistProperty.guards.Datatype)
-          ? []
-          : [found(subject, "Namespace", "the gist subject typed an attribute is no attribute on the gist list")]
-      )
-    }
-    return O.none()
-  }
   // Any other gist subject is a class on the projection list, carrying a type of class, a parent or a pair only.
-  const gistClassFindings = (statement: ParsedTriple, subject: Iri, name: string): ReadonlyArray<ConstructFinding> => {
+  const gistClassFindings = (input: {
+    readonly statement: ParsedTriple
+    readonly subject: Iri
+    readonly name: string
+  }): ReadonlyArray<ConstructFinding> => {
+    const { statement, subject, name } = input
     const carries =
       isType(statement, term("owl", "Class")) ||
       statement.predicate === term("rdfs", "subClassOf") ||
@@ -525,21 +506,46 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
       ...(R.has(vocabulary.gist.classes, name)
         ? []
         : [found(subject, "Namespace", "the gist subject is not on the vocabulary's projection list")]),
-      ...(carries ? [] : [found(subject, "Namespace", "a gist subject carries a type of class, a parent or a pair only")])
+      ...(carries
+        ? []
+        : [found(subject, "Namespace", "a gist subject carries a type of class, a parent or a pair only")])
     ]
   }
-  // A subject under gist's namespace: a relation or an attribute as the list gives it, else a class on the list.
-  const gistFindings = (statement: ParsedTriple, subject: Iri): ReadonlyArray<ConstructFinding> => {
+  // A subject under gist's namespace. A gist property is declared as the kind the list gives it, and states nothing
+  // else (decision 16); a subject the statement types neither a relation nor an attribute is a class on the list.
+  const gistFindings = (input: {
+    readonly statement: ParsedTriple
+    readonly subject: Iri
+  }): ReadonlyArray<ConstructFinding> => {
+    const { statement, subject } = input
     const name = Str.slice(vocabulary.gist.namespace.length)(subject)
-    return O.getOrElse(gistPropertyFindings(statement, subject, name), () =>
-      gistClassFindings(statement, subject, name)
-    )
+    const asProperty = R.get(vocabulary.gist.properties, name)
+    if (isType(statement, term("owl", "ObjectProperty"))) {
+      return O.exists(asProperty, GistProperty.guards.Object)
+        ? []
+        : [found(subject, "Namespace", "the gist subject typed a relation is no relation on the gist list")]
+    }
+    if (isType(statement, term("owl", "DatatypeProperty"))) {
+      return O.exists(asProperty, GistProperty.guards.Datatype)
+        ? []
+        : [found(subject, "Namespace", "the gist subject typed an attribute is no attribute on the gist list")]
+    }
+    return gistClassFindings({ statement, subject, name })
   }
   // A SKOS or Dublin Core subject is an annotation property and no more.
-  const annotationFindings = (statement: ParsedTriple, subject: Iri): ReadonlyArray<ConstructFinding> =>
-    isType(statement, term("owl", "AnnotationProperty"))
+  const annotationFindings = (input: {
+    readonly statement: ParsedTriple
+    readonly subject: Iri
+  }): ReadonlyArray<ConstructFinding> =>
+    isType(input.statement, term("owl", "AnnotationProperty"))
       ? []
-      : [found(subject, "Namespace", "a SKOS or Dublin Core subject is declared an annotation property and no more")]
+      : [
+          found(
+            input.subject,
+            "Namespace",
+            "a SKOS or Dublin Core subject is declared an annotation property and no more"
+          )
+        ]
   // Any other subject is the file's document or a node under one of the graph's homes.
   const placedFindings = (subject: Iri): ReadonlyArray<ConstructFinding> => {
     const placed = O.contains(document, subject) || A.some(nodeHomes, (home) => under(home)(subject))
@@ -550,8 +556,9 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
     (statement: ParsedTriple, subject: Iri): ReadonlyArray<ConstructFinding>
   } = dual(2, (statement: ParsedTriple, subject: Iri): ReadonlyArray<ConstructFinding> => {
     if (under(vocabulary.namespace)(subject)) return termFindings(subject)
-    if (under(vocabulary.gist.namespace)(subject)) return gistFindings(statement, subject)
-    if (A.some(annotationHomes, (namespace) => under(namespace)(subject))) return annotationFindings(statement, subject)
+    if (under(vocabulary.gist.namespace)(subject)) return gistFindings({ statement, subject })
+    if (A.some(annotationHomes, (namespace) => under(namespace)(subject)))
+      return annotationFindings({ statement, subject })
     return placedFindings(subject)
   })
   // Each blank node the statement holds, as its subject or its object.
@@ -600,7 +607,13 @@ export const constructFindings = (input: ConstructInput): ReadonlyArray<Construc
       statement.predicate !== type &&
       A.some(registry, (namespace) => under(namespace)(object.iri)) &&
       !(statement.predicate === term("rdfs", "range") && under(w3.xsd)(object.iri))
-      ? [found(object.iri, "Namespace", "a W3C term is an object only as a type, or as a datatype a property ranges over")]
+      ? [
+          found(
+            object.iri,
+            "Namespace",
+            "a W3C term is an object only as a type, or as a datatype a property ranges over"
+          )
+        ]
       : []
   }
   return A.flatMap(statements, (statement) => {
