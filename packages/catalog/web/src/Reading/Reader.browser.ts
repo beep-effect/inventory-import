@@ -23,15 +23,30 @@ import { ReadRequest } from "./values/ReadRequest.value.ts"
 import { ReaderCause } from "./values/ReaderCause.value.ts"
 import { ReaderReply } from "./values/ReaderReply.value.ts"
 
+/** A property of a worker's error event, when the event has it. */
+const propertyOf =
+  (key: string) =>
+  (event: Event): O.Option<unknown> =>
+    P.hasProperty(event, key) ? O.some(event[key]) : O.none()
+
 /**
  * What the page says when the worker itself stopped (`worker.onerror`). An error with a message is the reader crashing
  * outside its own catch, and crosses as its cause, with the line it names. An error with none is the browser failing to
  * load the worker's code: after a deploy, its file is no longer served, so it is a chunk that did not load.
  */
 const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName: string }): ReadMessage => {
-  const where = P.hasProperty(event, "filename") && P.isString(event.filename) ? event.filename : ""
-  const message = P.hasProperty(event, "message") && P.isString(event.message) ? event.message : ""
-  const line = P.hasProperty(event, "lineno") && P.isNumber(event.lineno) ? event.lineno : 0
+  const where = propertyOf("filename")(event).pipe(
+    O.filter(P.isString),
+    O.getOrElse(() => "")
+  )
+  const message = propertyOf("message")(event).pipe(
+    O.filter(P.isString),
+    O.getOrElse(() => "")
+  )
+  const line = propertyOf("lineno")(event).pipe(
+    O.filter(P.isNumber),
+    O.getOrElse(() => 0)
+  )
   if (Str.isEmpty(message)) {
     const unloaded = ChunkNotLoaded.make({ cause: { message: "The reader's code did not load", where } })
     return unloaded.pipe(
@@ -42,7 +57,7 @@ const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName
       })
     )
   }
-  const error = P.hasProperty(event, "error") && P.isError(event.error) ? O.some(event.error) : O.none()
+  const error = O.filter(propertyOf("error")(event), P.isError)
   const defect = O.match(error, { onNone: () => ({ message: `${message} (${where}:${line})` }), onSome: identity })
   return ReadMessage.Crashed({
     message: stoppedSentence(fileName),
