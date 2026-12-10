@@ -70,7 +70,13 @@ jobs:
   plan:
     name: The plan of this run
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Fifteen minutes: on a pull request this job runs the first-stage laws before any heavy job takes a runner
+    # (Benjamin, 2026-12-10: explorations/check-selection/decisions/2026-12-10-the-plan-job-takes-fifteen-minutes.md).
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
       started: ${{ steps.plan.outputs.started }}
@@ -80,6 +86,8 @@ jobs:
       reason: ${{ steps.plan.outputs.reason }}
       check_skipped: ${{ steps.plan.outputs.check_skipped }}
       proofs_skipped: ${{ steps.plan.outputs.proofs_skipped }}
+      root_law_parts: ${{ steps.plan.outputs.root_law_parts }}
+      docs_law_parts: ${{ steps.plan.outputs.docs_law_parts }}
       plan: ${{ steps.plan.outputs.plan }}
     steps:
       # The whole history, so the change can be compared with the commit it started from.
@@ -114,13 +122,47 @@ jobs:
         id: plan
         env:
           BASE: HEAD^1
-        run: bun run beep ci plan --github "$BASE"
+          GH_TOKEN: ${{ github.token }}
+        run: bun run beep ci plan --github ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && format('--pr {0}', github.event.pull_request.number) || '' }} "$BASE"
       # The commits a pull request adds (the merge's second parent's, beyond main), each checked for its type, its scope
       # and its trailers and written to the run's summary. It reports and never fails the run until a week of reports
       # reads clean.
       - name: The commits this pull request adds, reported
         if: github.event_name == 'pull_request'
         run: bun run beep commits check --report HEAD^1..HEAD^2
+      # On a pull request, the first-stage laws run here before any heavy job takes a runner (goals/check-selection,
+      # step 2): a superseded push or a law failure costs one runner. Merge groups, pushes and nights run forced laws
+      # across the `laws` matrix job below.
+      - name: Install scratchpad dependencies
+        if: ${{ github.event_name == 'pull_request' && steps.plan.outputs.root_law_parts != '' && hashFiles('scratchpad/bun.lock') != '' }}
+        working-directory: scratchpad
+        run: bun install --frozen-lockfile
+      - name: The shared cache
+        if: ${{ github.event_name == 'pull_request' && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
+        env:
+          API: ${{ vars.TURBO_CACHE_API }}
+          TEAM: ${{ vars.TURBO_CACHE_TEAM }}
+          TOKEN: ${{ secrets.TURBO_CACHE_READ_TOKEN }}
+          MODE: local:rw,remote:r
+        run: bun run beep ci shared-cache
+      - name: The root laws
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.root_law_parts != '' }}
+        run: bun run beep check laws --shard root ${{ steps.plan.outputs.root_law_parts }} -- --concurrency=10
+        env:
+          VITEST_MAX_WORKERS: 1
+      - name: The documentation laws
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.plan.outputs.docs_law_parts != '' }}
+        run: bun run beep check laws --shard documentation -- --concurrency=2
+        env:
+          VITEST_MAX_WORKERS: 1
+      - name: Keep turbo's times
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && (steps.plan.outputs.root_law_parts != '' || steps.plan.outputs.docs_law_parts != '') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: turbo-runs-plan-laws
+          path: .turbo/runs/*.json
+          include-hidden-files: true
+          if-no-files-found: warn
 
   # Every root law of `bun run check` (`check laws`), on every change, documents included:
   # nothing a document can fail is left out (the format check, the documents' own check, the key scan, the private
@@ -599,7 +641,7 @@ jobs:
   night:
     name: A red night opens its issue
     if: ${{ always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' && contains(needs.*.result, 'failure') }}
-    needs: [plan, laws, parts, check, model, proofs, reason, rehearsal]
+    needs: [plan, laws, parts, check, model, proofs, reason, similar-code-review, rehearsal]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -764,7 +806,7 @@ jobs:
   audit:
     name: Fallow audit
     needs: plan
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'audit')) }}
+    if: ${{ github.event_name == 'pull_request' && contains(fromJSON(needs.plan.outputs.started || '[]'), 'audit') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -845,75 +887,88 @@ jobs:
   similar-code-review:
     name: Fallow similar code review
     needs: plan
-    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && (needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review')) }}
+    if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
       FALLOW_TELEMETRY_DISABLED: "1"
       FALLOW_UPDATE_CHECK: "off"
-      REVIEW: ${{ needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
     steps:
       - uses: actions/checkout@v7
-        if: ${{ env.REVIEW == 'true' }}
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v7
-        if: ${{ env.REVIEW == 'true' }}
         with:
           node-version-file: .tool-versions
       - uses: oven-sh/setup-bun@v2
-        if: ${{ env.REVIEW == 'true' }}
         with:
           bun-version-file: .bun-version
-      - if: ${{ env.REVIEW == 'true' }}
-        run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
       # The plan derived again, when the plan job gave one.
       - name: The plan holds this job's work
-        if: ${{ env.REVIEW == 'true' && needs.plan.result == 'success' }}
         env:
           BASE: HEAD^1
           PLAN: ${{ needs.plan.outputs.plan }}
         run: bun run beep ci plan --verify similar-code-review "$BASE"
       # The pinned local model, from the cache the nightly job keeps, under the same key (decision 6).
       - uses: actions/cache/restore@v6
-        if: ${{ env.REVIEW == 'true' }}
         id: model
         with:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
           restore-keys: fallow-similar-code-model-
-      - if: ${{ env.REVIEW == 'true' }}
-        run: bunx fallow similar-code setup --local --yes
+      - run: bunx fallow similar-code setup --local --yes
+      # Saved from main only. Each pull request and each queue group saved its own copy of the 282 MB model whenever
+      # its lockfile differed from main's, 34 copies of one model on 2026-12-10, and the repository's 10 GB of caches
+      # then dropped main's vectors. A change restores main's model by the prefix.
       - uses: actions/cache/save@v6
-        if: ${{ env.REVIEW == 'true' && steps.model.outputs.cache-hit != 'true' }}
+        if: ${{ steps.model.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
         with:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
       # fallow's vectors of each function, keyed by its source, kept between runs: a function the base already had
-      # reuses its vector, so only the changed ones go through the model.
+      # reuses its vector, so only the changed ones go through the model. Main's push saves them under its own commit
+      # (fallow.yml, `similar-code-vectors`), the key a group or pull request built on that commit asks for first. A
+      # vectors cache from before a lockfile change is still restored: fallow files each vector under the model's
+      # revision and its source, so a stale one is never read, and without it every group embedded all 7,900
+      # functions again, fifty minutes each.
       - uses: actions/cache/restore@v6
-        if: ${{ env.REVIEW == 'true' }}
         id: vectors
         with:
           path: ~/.cache/fallow/similar-code/vectors
-          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
+          restore-keys: |
+            fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+            fallow-similar-code-vectors-
       - name: Similar functions
-        if: ${{ env.REVIEW == 'true' }}
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
         run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code.json"
+      - name: Similar functions across the repository
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: bun run beep ci similar-code-full "$RUNNER_TEMP/similar-code"
+      # Not from a queue group: its ref is deleted once the group is done, and no other run can read its caches.
       - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && env.REVIEW == 'true' && steps.vectors.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' && github.event_name != 'merge_group' }}
         with:
           path: ~/.cache/fallow/similar-code/vectors
-          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
       # Fails on each candidate with no verdict, naming its two functions and how to record one; warns of a partial
       # discovery, naming what stopped it.
       - name: Every candidate has a verdict
-        if: ${{ env.REVIEW == 'true' }}
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
         run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code.json"
+      - name: Every candidate across the repository has a verdict
+        if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: bun run beep ci similar-code "$RUNNER_TEMP"/similar-code/slice-*.json
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && env.REVIEW == 'true' }}
+        if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') }}
         with:
           name: fallow-similar-code-review
           path: ${{ runner.temp }}/similar-code.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        with:
+          name: fallow-similar-code-review
+          path: ${{ runner.temp }}/similar-code/*.json
           if-no-files-found: warn

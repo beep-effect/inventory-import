@@ -32,12 +32,14 @@ const readerTextLeftOut = [
   "packages/foundation/modeling/github-references/",
   "packages/foundation/modeling/iri/",
   "packages/foundation/modeling/jsonc/",
+  "packages/foundation/modeling/npm-spec/",
   "packages/foundation/modeling/jsonl/",
   "packages/foundation/modeling/toml/",
   "packages/foundation/modeling/glob/",
+  "packages/foundation/modeling/rdf/",
   "packages/foundation/modeling/spdx/",
-  "packages/foundation/modeling/yaml/",
-  "packages/foundation/modeling/npm-spec/"
+  "packages/foundation/modeling/text/",
+  "packages/foundation/modeling/yaml/"
 ]
 
 /** Reader formatting goes through the shared locale package and catalogs are checked against their cases.

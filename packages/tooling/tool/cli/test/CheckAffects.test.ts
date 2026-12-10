@@ -34,6 +34,7 @@ import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
 import { Workstation } from "../src/commands/Infra/Workstation.service.ts"
 import { LeftoverHost } from "../src/commands/Leftovers/LeftoverHost.service.ts"
 import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
+import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
 import { MergeCheckLive } from "../src/commands/Pr/MergeCheck.service.ts"
@@ -244,7 +245,8 @@ const runRoot = Effect.gen(function* () {
     ProcessSignals.layer,
     secretCaptureLive,
     LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),
-    CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer))
+    CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
+    RoleStore.layer
   ).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),
     Layer.provideMerge(NodeServices.layer),
