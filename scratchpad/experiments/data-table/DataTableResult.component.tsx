@@ -1284,7 +1284,7 @@ const DerivedTable = <Row,>(props: {
   const tableFrame = () => (
     <DataTable
       label={binding.label}
-      toolbar={O.match(bars, { onNone: () => null, onSome: (shown) => shown })}
+      toolbar={O.match(bars, { onNone: () => null, onSome: (shown) => <>{shown}</> })}
       {...O.match(edit, { onNone: () => ({}), onSome: (found) => ({ edit: found }) })}
       grid={marksAnEdit(binding.columns)}
       columns={A.map(slots, place)}
