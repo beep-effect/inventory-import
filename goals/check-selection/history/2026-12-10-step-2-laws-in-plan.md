@@ -68,5 +68,8 @@ Asked by dialog on 2026-12-10, recorded in `explorations/check-selection/decisio
   red.
 - On `#1609` run `48528435287` (`a58e1970e0`): all 28 checks passed (including `Fallow similar code review`) and merged
   cleanly through the queue.
-- The `< 3 minutes` single-file `goals/` pull-request timing check is measured on this pull request with `#1663` and
-  `#1655` in `main`.
+- On `#1671` run `48610119927` (`e40579895e`, single-file `goals/` change with `#1663` and `#1655` in `main`):
+  `The plan of this run` ran `laws-root` alone in **1m 50s** (`17:56:53Z`–`17:58:43Z`), zero heavy jobs started (all 7
+  skipped), `Proofs and search of the model` passed in 4s (`17:58:54Z`), and `Check, test and build` passed in 3s
+  (`17:59:09Z`) — **2m 16s** from `plan` start to both required gates green (3m 08s wall-clock from `17:56:01Z`
+  including 75s of GitHub Actions runner-queue wait).
