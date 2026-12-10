@@ -85,3 +85,18 @@ request is the check of all of it.
 - Whether GitHub creates the `main-nightly` label when the first issue is opened with it was not checked.
 - The brief's "the rule that skipped it is off until repaired" is not built: no rule skips a check yet whose switch
   could be turned off; it belongs with the rules of step 4.
+
+## Rehearsal proof (2026-12-10)
+
+- **First forced green night:** `#1458` merged as `7ee08320c4` (2026-12-09 21:07 UTC); dispatched run `48405645461`
+  passed every forced job on `main`.
+- **Rehearsal input:** `#1535` added `rehearse_red` to `ci.yml`'s `workflow_dispatch` (Benjamin's decision
+  `2026-12-09-the-red-night-is-rehearsed-by-a-dispatch-input.md`) and merged as `31966c0021` (2026-12-10 03:09 UTC).
+- **Red night:** dispatched once at 2026-12-10 03:47:03 UTC in an empty-queue window (`a7003601`, run `48466984479`).
+  Settled `failure` at 04:02:26 UTC on `A night made red on purpose` (24 other jobs passed, 3 skipped).
+- **Issue opened:** `#1559` (`main-nightly`, opened at 04:02:22 UTC), naming run `48466984479`, the failed job
+  `"A night made red on purpose"`, and the 41 pull requests merged since the last green night (`7ee08320`).
+- **Gate refused:** `bun run beep pr merge 1565 --head 3db5935552095f5a77607f76f1ee37819faf552c` exited `1` with
+  `main's nightly run of everything is red on "A night made red on purpose" (run 48466984479, on a7003601)`.
+- **Cleared:** dispatched a green night at 04:07:13 UTC (`61e8983749`, run `48469535267`), which completed `success` at
+  04:30:45 UTC; closed `#1559` with the clearing run link.

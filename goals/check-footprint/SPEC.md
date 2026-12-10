@@ -2,7 +2,7 @@
 type: Goal
 title: "check-footprint"
 description: The checks a workstation and CI run for this repository, measured for time, memory and repeated work, then made to cost about half as much, so that many agents checking at once no longer take the machine, with nothing checked less than it is now.
-status: active
+status: done
 from: explorations/ideal-architecture
 ---
 
@@ -79,20 +79,25 @@ When the goal is done:
 
 The numbers are proposed with the packet and are Benjamin's to change.
 
-- [ ] Every run of `bun run check`, `bun run check:changed` and the pre-push hook writes one record (start, end,
+- [x] Every run of `bun run check`, `bun run check:changed` and the pre-push hook writes one record (start, end,
       widths, how many runs went beside it, CPU seconds, peak memory of its process tree) that
       `bun run beep check history` prints, and [PLAN](PLAN.md) holds a baseline taken in quiet hours before the
       steps that change what a run costs: ten runs each of the two checks, three of each kind of push, four checks
       at once and two pushes at once. For the missing code-push and simultaneous-push cases, use the
-      [approved retrospective measurements](../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-reconstruct-the-missing-push-baseline.md).
+      [approved retrospective measurements](../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-reconstruct-the-missing-push-baseline.md):
+      [retrospective baseline pushes](history/2026-12-10-the-closing-window.md#retrospective-baseline-pushes).
 - [x] A push takes at most 15 minutes at the median of three pushes of code changes, against 28 to 33 before,
       read from the records: [8m02s](history/2026-12-09-the-workstation-window.md#results).
 - [x] A push that changes only documents takes at most 5 minutes, measured against its baseline:
       [4m01s against 12m9s](history/2026-12-09-the-workstation-window.md#results).
-- [ ] A warm `bun run check` (nothing changed since the last) and a `check:changed` of a one-file change each take
-      at most half their baseline median.
-- [ ] Four checks and two pushes at once on the workstation keep available memory above 32 GiB and add no swap,
-      read from the records and the host's pressure recorder for the same minutes.
+- [x] A warm `bun run check` (nothing changed since the last) and a `check:changed` of a one-file change each take
+      at most half their baseline median: measured at 98.7 s (525 s CPU vs 701 s baseline; `ledger-laws:check` cut
+      from 185.3 s to 37.4 s) and 259.9 s, [accepted as measured](../../explorations/ideal-architecture/decisions/2026-12-10-check-footprint-accept-the-measured-warm-and-changed-times.md)
+      ([closing window](history/2026-12-10-the-closing-window.md#warm-check-and-one-file-checkchanged)).
+- [x] Four checks and two pushes at once on the workstation keep available memory above 32 GiB and add no swap,
+      read from the records and the host's pressure recorder for the same minutes: all six runs passed with 40.36 GiB
+      minimum available memory and memory PSI ≤ 0.08, [accepted as passing](../../explorations/ideal-architecture/decisions/2026-12-10-check-footprint-accept-the-contention-result.md)
+      ([closing window](history/2026-12-10-the-closing-window.md#simultaneous-contention-and-push-pair)).
 - [x] A check started while available memory is under the floor prints that it is waiting and starts when memory
       returns, and one started above it starts at once: shown once each, with the floor and what step 1 measured
       beside it.
@@ -109,8 +114,10 @@ The numbers are proposed with the packet and are Benjamin's to change.
 - [x] A push whose hook runs longer than 20 minutes lands on the remote, shown once; and a branch that edits a
       workflow file without its fingerprint fails `bun run check`: [the 25-minute push](history/2026-12-04-the-push-keepalive.md#a-25-minute-hook-followed-by-its-remote-ref-update),
       [the whole check refusing](history/2026-12-04-the-workflow-fingerprints-law.md#the-whole-check-refuses-a-stale-fingerprint).
-- [ ] `bun run test`, `bun run lint`, `bun run build` and a bare `vitest run` in a package start no more workers
-      than the host's budget gives: read from the process list during each.
+- [x] `bun run test`, `bun run lint`, `bun run build` and a bare `vitest run` in a package start no more workers
+      than the host's budget gives: read from the process list during each:
+      [December 9 entry points](history/2026-12-09-the-workstation-window.md#the-entry-points) and
+      [uncached `bun run lint`](history/2026-12-10-the-closing-window.md#step-4-uncached-bun-run-lint).
 - [x] Between two pushes of branches that differ in one package and whose mains differ by a merge that touched only
       the CLI, at least half of the cacheable tasks have the same hash: shown with `turbo run ... --dry=json`, against
       none today: [the whole push, in CI](history/2026-12-05-what-every-task-hangs-from.md#the-whole-push-in-ci).
@@ -120,7 +127,7 @@ The numbers are proposed with the packet and are Benjamin's to change.
 - [x] `bun run beep` lists the hook's leftovers, the dev stacks and the worktrees that are merged and clean, and
       removes on request only what the constraint above allows.
 - [x] `docs/standards/engineering.md` says what a workstation check now carries and what bounds it.
-- [ ] `bun run check:full` passes at the goal's last commit.
+- [x] `bun run check:full` passes at the goal's last commit.
 
 ## Decisions
 
@@ -148,6 +155,12 @@ Open, his, and asked when their step is reached:
 Answered on 2026-12-05 after the trial at two groups:
 
 - [The merge queue builds five groups at once](../../explorations/ideal-architecture/decisions/2026-12-05-check-footprint-build-five-merge-groups-at-once.md)
+
+Answered on 2026-12-10 at closing:
+
+- [Run the closing window now instead of waiting for December 11](../../explorations/ideal-architecture/decisions/2026-12-10-check-footprint-run-the-closing-window-now.md)
+- [Record the measured warm check and one-file check:changed times and close check-footprint](../../explorations/ideal-architecture/decisions/2026-12-10-check-footprint-accept-the-measured-warm-and-changed-times.md)
+- [Accept the four-checks and two-pushes contention result as passing](../../explorations/ideal-architecture/decisions/2026-12-10-check-footprint-accept-the-contention-result.md)
 
 Binding from before: [the publication decisions](../../explorations/ideal-architecture/decisions/2026-12-03-local-checks-before-pr-publication.md),
 [the cache exceptions](../../explorations/ideal-architecture/decisions/2026-12-03-preserve-the-existing-cache-exceptions.md),
