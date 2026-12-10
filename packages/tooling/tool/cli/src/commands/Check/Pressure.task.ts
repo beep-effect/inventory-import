@@ -114,7 +114,7 @@ const refusalsOfRecord = (record: EditRecord): ReadonlyArray<Refusal> => {
 
 /** A failed or timed-out job that has ended. The write and the read are unknown. */
 const refusalOfJob = (job: WorkflowJob): O.Option<Refusal> => {
-  const ended = O.exists(job.conclusion, Conclusion.isAnyOf(["failure", "timed_out"]))
+  const ended = O.exists(job.conclusion, Conclusion.anyOf(["failure", "timed_out"]))
   if (!ended || O.isNone(job.completed_at) || Str.isEmpty(job.name)) return O.none()
   return O.some(
     Refusal.make({
@@ -206,7 +206,7 @@ export const pressureLines = (take: PressureTake): ReadonlyArray<string> => {
   const shareLines = A.map(report.shares, (share) => `share  ${share.check}  ${share.count} of ${share.of}`)
   const peak = O.match(report.editPeak, { onNone: () => "not measured", onSome: ByteSize.format })
   return A.flatten([
-    A.match(take.note, { onNone: A.empty<string>, onSome: (note) => [note] }),
+    O.match(take.note, { onNone: () => A.empty<string>(), onSome: (note) => [note] }),
     refusalLines,
     medianLines,
     shareLines,

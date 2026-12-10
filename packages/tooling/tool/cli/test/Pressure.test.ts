@@ -85,7 +85,7 @@ describe("a window's refusals", () => {
     expect(O.map(report.lateMedian, Duration.toMillis)).toEqual(O.some(900))
     expect(O.map(report.lateP90, Duration.toMillis)).toEqual(O.some(900))
     expect(O.map(A.head(report.refusals), (one) => one.read)).toEqual(
-      O.some(O.some(DateTime.addDuration(began, Duration.millis(900))))
+      O.some(O.some(began.pipe(DateTime.addDuration(Duration.millis(900)))))
     )
     expect(A.map(report.shares, (share) => [share.check, share.count, share.of])).toEqual([
       ["Fallow audit", 1, 2],

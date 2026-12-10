@@ -140,10 +140,12 @@ export const refusingChecks = (workflow: string): ReadonlyArray<WorkflowCheck> =
  *
  * @category converting
  */
-export const staticLateJobs = (workflow: string): ReadonlyArray<string> => {
-  const jobs = A.filterMap(refusingChecks(workflow), (one) => writtenName(one.job))
-  return A.dedupe(jobs)
-}
+export const staticLateJobs = (workflow: string): ReadonlyArray<string> =>
+  A.dedupe(
+    A.flatMap(refusingChecks(workflow), (one) =>
+      O.match(writtenName(one.job), { onNone: () => [], onSome: (job) => [job] })
+    )
+  )
 
 /**
  * The `law:` names a hook source runs, in the order it names them, each once.
@@ -165,7 +167,7 @@ export const hookLaws = (source: string): ReadonlyArray<string> => {
 const checkName = S.NonEmptyString.pipe(S.annotateKey({ description: "The check or law" }))
 
 /**
- * The late list and the edit stage agree with `ci.yml` and with `hook edit`, or each name that does not
+ * The late list and the edit stage agree with ci.yml and with hook edit, or each name that does not
  *
  * @category models
  */

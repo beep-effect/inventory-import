@@ -438,10 +438,9 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
  * and Claude Code when it is unset. A failure of the read is Claude Code, so the record never fails the hook.
  */
 const harnessOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PressureHarness>> {
-  const raw = yield* Config.option(Config.String("BEEP_EDIT_HARNESS")).pipe(
-    Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))),
-    Effect.orElseSucceed(() => O.none<string>())
-  )
+  const raw = yield* Config.option(Config.String("BEEP_EDIT_HARNESS"))
+    .parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))
+    .pipe(Effect.orElseSucceed(() => O.none<string>()))
   return O.match(raw, {
     onNone: () => O.some(PressureHarness.Enum["claude-code"]),
     onSome: (word) => (PressureHarness.is(word) ? O.some(word) : O.none())
@@ -454,7 +453,7 @@ const peakOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PeakByt
   const text = yield* fs.readFileString("/proc/self/status").pipe(Effect.orElseSucceed(() => ""))
   const kib = procMemoryOf(text).peakKib
   if (kib <= 0) return O.none()
-  return O.flatMap(ByteSize.toNumber(ByteSize.kibibytes(kib)), (bytes) => S.decodeUnknownOption(PeakBytes)(bytes))
+  return O.flatMap(ByteSize.toNumber(ByteSize.kibibytes(kib)), (bytes) => S.decodeOption(PeakBytes)(bytes))
 })
 
 /** The record line of one call: its counts, its ending, its times, its harness and its peak, and no path, name or code. */

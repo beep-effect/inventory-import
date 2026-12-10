@@ -11189,6 +11189,15 @@
       "rationale": "ownReading adapts a column's own reading; floorReading reads by property type. Different readings."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:74d09f55413b667fee2c41a18cc4a19c7765d06613b45e270e6f55c1b750782a",
+      "review_key": "similar-code:review:v1:b263ec5850939edb89da629ddbcea1c1c33930824bbf037bde8c351fabd449ce",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "recordOf builds the edit-hook record line: the harness, the call time, the peak and the outcome. doneOf builds an EditDone: what the fix stage did to the file. Related builders of one call, each a different record."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ace0852266da70cbe5159c2674b7dc8e947486d8336594771b6dec10ed750be8",
       "review_key": "similar-code:review:v1:a582537f22b42b1c9541b09b5b52d824dbe6c9b5994c0da61a3c33a0860e5753",
       "candidate_worthy": true,

@@ -27,7 +27,7 @@ export class LateCheck extends S.Opaque<LateCheck, { readonly brand: unique symb
   S.Struct({
     check: S.NonEmptyString.pipe(S.annotateKey({ description: "The check, as the step is named in ci.yml" })),
     stage: PressureStage.pipe(S.annotateKey({ description: "The stage that first refuses it" })),
-    share: S.Number.pipe(
+    share: S.Finite.pipe(
       S.annotateKey({
         description: "Its share of the before week's late refusals; none until that week is read"
       }),
