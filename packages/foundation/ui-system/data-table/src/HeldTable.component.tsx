@@ -16,7 +16,6 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
@@ -591,6 +590,114 @@ const EmptyContent = (props: {
     />
   )
 
+// One property column's heading cell: its sort/hide/format/group/move menu and resize handle.
+const PropertyHead = <Row,>(props: {
+  readonly binding: HeldTableBinding<Row>
+  readonly rows: ReadonlyArray<Row>
+  readonly reading: ReaderSettings
+  readonly query: TableQuery
+  readonly setQuery: (next: TableQuery) => void
+  readonly view: TableView
+  readonly setView: (next: TableView) => void
+  readonly shownOrder: TableQuery["orderBy"]
+  readonly first: O.Option<TableQuery["orderBy"][number]>
+  readonly movesOf: (name: PropertyApiName) => DataTableColumnHeaderProps["moves"]
+  readonly resizeOf: (slot: Placed<Row>) => ColumnResize
+  readonly slot: Placed<Row>
+  readonly column: ResolvedColumn<Row>
+  readonly own: ResolvedColumn<Row>
+}) => {
+  const {
+    binding,
+    rows,
+    reading,
+    query,
+    setQuery,
+    view,
+    setView,
+    shownOrder,
+    first,
+    movesOf,
+    resizeOf,
+    slot,
+    column,
+    own
+  } = props
+  const name = column.property.name
+  const kind = R.get(binding.headings, name)
+  const firstShown = A.findFirst(rows, (row) => Drawn.$is("Shown")(own.draw(row, reading)))
+  const formats: HeadingFormats = {
+    options: A.map(own.formats, (choice) => ({
+      id: choice.id,
+      words: choice.words,
+      preview: O.flatMap(firstShown, (row) => own.previewAs(row, choice.rule, reading))
+    })),
+    chosen: O.flatMap(
+      A.findFirst(view.columns, (entry) => entry.property === name),
+      (entry) => entry.format
+    ),
+    defaultPreview: O.flatMap(firstShown, (row) =>
+      O.some(own.draw(row, reading)).pipe(
+        O.filter(Drawn.$is("Shown")),
+        O.map((shown) => shown.element)
+      )
+    ),
+    onChoose: (id) => setView(chooseFormat(view, PropertyApiName.make(name), O.map(id, FormatChoiceId.make)))
+  }
+  const ariaSort = first.pipe(
+    O.filter((key) => key.property === name),
+    O.match({
+      onNone: () => undefined,
+      onSome: (key) => (O.contains(key.direction, "Desc") ? ("descending" as const) : ("ascending" as const))
+    })
+  )
+  const sorted = O.match(
+    A.findFirst(shownOrder, (key) => key.property === name),
+    {
+      onNone: () => "None" as const,
+      onSome: (key) => (O.contains(key.direction, "Desc") ? ("Desc" as const) : ("Asc" as const))
+    }
+  )
+  const header: DataTableColumnHeaderProps = {
+    label: column.label,
+    plain: O.match(kind, { onNone: () => true, onSome: (mode) => mode === "Label" }),
+    sorted,
+    canSort: column.sortable,
+    canHide: !A.contains(binding.alwaysShown, name),
+    onSort: (direction) =>
+      setQuery(
+        chooseOrder(
+          query,
+          sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
+          binding.defaultOrder
+        )
+      ),
+    onHide: () => setView(hideColumn(view, PropertyApiName.make(name))),
+    formats,
+    ...(groups(column)
+      ? {
+          grouping: {
+            grouped: A.contains(view.groupBy, name),
+            onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
+          }
+        }
+      : {}),
+    moves: movesOf(PropertyApiName.make(name)),
+    ...(view.typeIcons ? { typeIcon: typeIcon(column.property.definition.dataType.type) } : {}),
+    ...(O.exists(kind, (mode) => mode === "MenuEnd") ? { className: "justify-end" } : {})
+  }
+  return (
+    <DataTableHead
+      key={name}
+      column={place(slot)}
+      sort={ariaSort}
+      {...(resizable({ ofTheView: true, facts: O.some(headingFactsOf(header)) }) ? { resize: resizeOf(slot) } : {})}
+    >
+      <DataTableColumnHeader {...header} />
+    </DataTableHead>
+  )
+}
+
 // The table over its rows, or on a phone its cards.
 const DerivedTable = <Row,>(props: {
   readonly binding: HeldTableBinding<Row>
@@ -631,90 +738,7 @@ const DerivedTable = <Row,>(props: {
   // The order shown: the one chosen, else the table's own, which its heading says.
   const shownOrder = orderShown(query, binding.defaultOrder)
   const first = A.head(shownOrder)
-  const sortedBy = (name: string) =>
-    O.match(
-      A.findFirst(shownOrder, (key) => key.property === name),
-      {
-        onNone: () => "None" as const,
-        onSome: (key) => (O.contains(key.direction, "Desc") ? ("Desc" as const) : ("Asc" as const))
-      }
-    )
   const filtered = isQueryFiltered(query)
-  const propertyHead = (at: {
-    readonly slot: Placed<Row>
-    readonly column: ResolvedColumn<Row>
-    readonly own: ResolvedColumn<Row>
-  }) => {
-    const { slot, column, own } = at
-    const name = column.property.name
-    const kind = R.get(binding.headings, name)
-    // The Format submenu: each choice beside the column's first value of the shown rows drawn in it, worked out here
-    // so that no row reaches the heading.
-    const firstShown = A.findFirst(props.rows, (row) => Drawn.$is("Shown")(own.draw(row, reading)))
-    const formats = (): HeadingFormats => ({
-      options: A.map(own.formats, (choice) => ({
-        id: choice.id,
-        words: choice.words,
-        preview: O.flatMap(firstShown, (row) => own.previewAs(row, choice.rule, reading))
-      })),
-      chosen: O.flatMap(
-        A.findFirst(view.columns, (entry) => entry.property === name),
-        (entry) => entry.format
-      ),
-      defaultPreview: O.flatMap(firstShown, (row) =>
-        O.some(own.draw(row, reading)).pipe(
-          O.filter(Drawn.$is("Shown")),
-          O.map((shown) => shown.element)
-        )
-      ),
-      onChoose: (id) => setView(chooseFormat(view, PropertyApiName.make(name), O.map(id, FormatChoiceId.make)))
-    })
-    const ariaSort = first.pipe(
-      O.filter((key) => key.property === name),
-      O.match({
-        onNone: () => undefined,
-        onSome: (key) => (O.contains(key.direction, "Desc") ? ("descending" as const) : ("ascending" as const))
-      })
-    )
-    const header: DataTableColumnHeaderProps = {
-      label: column.label,
-      plain: O.match(kind, { onNone: () => true, onSome: (mode) => mode === "Label" }),
-      sorted: sortedBy(name),
-      canSort: column.sortable,
-      canHide: !A.contains(binding.alwaysShown, name),
-      onSort: (direction) =>
-        setQuery(
-          chooseOrder(
-            query,
-            sortFirst(withOrderShown(query, binding.defaultOrder), PropertyApiName.make(name), direction).orderBy,
-            binding.defaultOrder
-          )
-        ),
-      onHide: () => setView(hideColumn(view, PropertyApiName.make(name))),
-      formats: formats(),
-      ...(groups(column)
-        ? {
-            grouping: {
-              grouped: A.contains(view.groupBy, name),
-              onToggle: () => setView(toggleGroupBy(view, PropertyApiName.make(name)))
-            }
-          }
-        : {}),
-      moves: movesOf(PropertyApiName.make(name)),
-      ...(view.typeIcons ? { typeIcon: typeIcon(column.property.definition.dataType.type) } : {}),
-      ...(O.exists(kind, (mode) => mode === "MenuEnd") ? { className: "justify-end" } : {})
-    }
-    return (
-      <DataTableHead
-        key={name}
-        column={place(slot)}
-        sort={ariaSort}
-        {...(resizable({ ofTheView: true, facts: O.some(headingFactsOf(header)) }) ? { resize: resizeOf(slot) } : {})}
-      >
-        <DataTableColumnHeader {...header} />
-      </DataTableHead>
-    )
-  }
   const head = A.map(slots, (slot) =>
     HeldSlot.$match(slot, {
       Display: ({ display }) => (
@@ -727,7 +751,25 @@ const DerivedTable = <Row,>(props: {
           {display.label}
         </DataTableHead>
       ),
-      Property: ({ column, own }) => propertyHead({ slot, column, own })
+      Property: ({ column, own }) => (
+        <PropertyHead
+          key={column.property.name}
+          binding={binding}
+          rows={props.rows}
+          reading={reading}
+          query={query}
+          setQuery={setQuery}
+          view={view}
+          setView={setView}
+          shownOrder={shownOrder}
+          first={first}
+          movesOf={movesOf}
+          resizeOf={resizeOf}
+          slot={slot}
+          column={column}
+          own={own}
+        />
+      )
     })
   )
   // A list that holds no rows has nothing to search, filter or sort: no toolbar.

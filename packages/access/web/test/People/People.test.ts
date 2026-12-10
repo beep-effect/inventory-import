@@ -342,8 +342,8 @@ it.effect.each([
     } else {
       expect(page).not.toContain("Add a person")
       assertNone(removeColumn)
-      expect(shownOf("role", rowOf(sam))).toBe("Viewer")
-      expect(shownOf("role", rowOf(sam))).not.toContain("<select")
+      expect(shownOf({ id: "role", row: rowOf(sam) })).toBe("Viewer")
+      expect(shownOf({ id: "role", row: rowOf(sam) })).not.toContain("<select")
     }
   })
 )

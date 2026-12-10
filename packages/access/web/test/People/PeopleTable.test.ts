@@ -16,7 +16,7 @@ import { address } from "@inventory/ui/Route.atoms"
 
 // The table opens at the page's width, read from the window and the sidebar's cookie: a desk's 1440 pixels here.
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "" })
+  vi.stubGlobal("document", { cookie: "", getElementsByTagName: () => [] })
   vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
 })
 
