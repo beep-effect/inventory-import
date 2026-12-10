@@ -241,9 +241,11 @@ layer(here)("the deploy workflow", (it) => {
           A.dedupe(
             A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
               A.flatMap(R.values(settings), (value) =>
-                A.map(
-                  A.fromIterable(Str.matchAll(/\$\{\{ (secrets|vars)\.([A-Z_]+) \}\}/g)(value)),
-                  (found) => `${found[1]}.${found[2]}`
+                A.flatMap(A.fromIterable(Str.matchAll(/\$\{\{([\s\S]*?)\}\}/g)(value)), (expr) =>
+                  A.map(
+                    A.fromIterable(Str.matchAll(/\b(secrets|vars)\.([A-Z_]+)\b/g)(expr[1] ?? "")),
+                    (found) => `${found[1]}.${found[2]}`
+                  )
                 )
               )
             )
@@ -258,6 +260,7 @@ layer(here)("the deploy workflow", (it) => {
         ],
         cleanup: ["secrets.CLOUDFLARE_API_TOKEN", "vars.CLOUDFLARE_ACCOUNT_ID"],
         staging: [
+          "secrets.NEON_API_KEY",
           "secrets.SIGN_UP",
           "secrets.STAGING_CLOUDFLARE_API_TOKEN",
           "secrets.STAGING_TEST_ACCOUNT_PASSWORD",
@@ -265,6 +268,8 @@ layer(here)("the deploy workflow", (it) => {
           "vars.DOCS_PUBLIC_HOSTNAME",
           "vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID",
           "vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID",
+          "vars.STAGING_AUTH_NEON_ORG",
+          "vars.STAGING_AUTH_STORE",
           "vars.STAGING_CLOUDFLARE_ACCOUNT_ID",
           "vars.STAGING_DEPLOY_ENABLED",
           "vars.TELEMETRY_COLLECTOR_URL",
@@ -619,6 +624,9 @@ layer(here)("the deploy workflow", (it) => {
           PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "${{ vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}",
           STAGING_DEPLOY_ENABLED: "${{ vars.STAGING_DEPLOY_ENABLED }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",
+          STAGING_AUTH_STORE: "${{ vars.STAGING_AUTH_STORE || 'D1' }}",
+          STAGING_AUTH_NEON_ORG: "${{ vars.STAGING_AUTH_NEON_ORG }}",
+          NEON_API_KEY: "${{ secrets.NEON_API_KEY }}",
           ...telemetry,
           DOCS_PUBLIC_HOSTNAME: "${{ vars.DOCS_PUBLIC_HOSTNAME }}"
         },
