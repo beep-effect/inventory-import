@@ -218,10 +218,13 @@ const refuseUnknown = Effect.fnUntraced(function* (input: {
 })
 
 /** Runs each folder's unchanged copy once, and stops the run at the first whose baseline does not pass. */
-const baselinesPass = Effect.fnUntraced(function* (
-  chosen: ReadonlyArray<PatchMutant>,
-  say: SayPatchMutants
-): Effect.fn.Return<void, RepoError | CheckStopped, Repo | Vitest> {
+const baselinesPass = Effect.fnUntraced(function* ({
+  chosen,
+  say
+}: {
+  readonly chosen: ReadonlyArray<PatchMutant>
+  readonly say: SayPatchMutants
+}): Effect.fn.Return<void, RepoError | CheckStopped, Repo | Vitest> {
   const byFolder = Order.mapInput(
     Order.Tuple([Order.String, Order.String]),
     (m: PatchMutant) => [m.package, m.folder] as const
@@ -324,7 +327,7 @@ export const patchMutants: {
       yield* say(cases.NoMutants.make({}))
       return
     }
-    yield* baselinesPass(chosen, say)
+    yield* baselinesPass({ chosen, say })
     const verdicts = yield* Effect.forEach(chosen, (m) => judged(m, say), { concurrency: 1 })
     yield* repo.remove(repo.join(repo.root, patchesPackage, patchCopiesFolder, "baseline"))
     const held = A.length(A.filter(verdicts, (v) => v))

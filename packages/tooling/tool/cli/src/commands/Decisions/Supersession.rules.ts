@@ -417,8 +417,11 @@ const markable = (text: string): Result.Result<Markable, string> => {
 }
 
 /** Whether marking sets `state:` to `superseded`: an entry names the whole decision and its state does not say so. */
-const restates = (whole: boolean, fields: { readonly [key: string]: unknown }): boolean =>
-  whole && !O.exists(stateOf(fields), DecisionState.is.superseded)
+const restates = (marking: {
+  readonly whole: boolean
+  readonly fields: { readonly [key: string]: unknown }
+}): boolean =>
+  marking.whole && !O.exists(stateOf(marking.fields), DecisionState.is.superseded)
 
 /** The lines with the one of `state:` set to `superseded`, or unchanged when there is no such line. */
 const supersededState = (input: {
@@ -482,7 +485,7 @@ export const markedText = (input: {
   const { frontmatter, lines, ending, closing, held } = place.success
   const all = A.dedupe(A.appendAll(held, input.entries))
   const stateLine = R.get(frontmatter.keys, "state")
-  const restate = restates(input.whole, frontmatter.fields)
+  const restate = restates({ whole: input.whole, fields: frontmatter.fields })
   if (restate && O.isNone(stateLine)) return refuse("it has no state:")
   if (A.length(all) === A.length(held) && !restate) return Result.succeed(O.none())
   const stated = restate ? supersededState({ lines, stateLine, ending }) : lines

@@ -1058,11 +1058,17 @@ const trialOf: {
   const noted = A.isReadonlyArrayNonEmpty(read.timeouts)
     ? [...notes, `ran out of time, and counted as nothing: ${A.join(read.timeouts, " | ")}`]
     : notes
-  return noticedTrial(name, took, read, noted)
+  return noticedTrial({ name, took, read, noted })
 })
 
 /** A run that gave a result: a rule over a proof over a story over a timeout, which notices nothing, over neither. */
-const noticedTrial = (name: string, took: Duration.Duration, read: Read, noted: ReadonlyArray<string>): Trial => {
+const noticedTrial = (run: {
+  readonly name: string
+  readonly took: Duration.Duration
+  readonly read: Read
+  readonly noted: ReadonlyArray<string>
+}): Trial => {
+  const { name, took, read, noted } = run
   const t = Trial.cases
   const why = [...read.rules, ...read.other]
   if (A.isReadonlyArrayNonEmpty(read.rules)) {
@@ -1475,7 +1481,13 @@ const mutateCopy = Effect.fnUntraced(function* (input: {
  * ended with 0. A file of skipped tests fails nothing and proves nothing, and an error thrown outside every test is
  * in the code vitest ends with, not in its report.
  */
-const unprovenOf = (read: Read, answer: VitestAnswer): ReadonlyArray<string> => [
+const unprovenOf = ({
+  read,
+  answer
+}: {
+  readonly read: Read
+  readonly answer: VitestAnswer
+}): ReadonlyArray<string> => [
   ...(A.isReadonlyArrayNonEmpty(read.nonePassed) ? [`no test passed in ${A.join(read.nonePassed, ", ")}`] : []),
   ...(Vitest.Answer.guards.Completed(answer) && answer.exit === 0
     ? []
@@ -1727,7 +1739,7 @@ export const mutants: {
             const trial = trialOf(name, ran, read, notes)
             if (O.isSome(mutant) || !Trial.guards.Neither(trial)) return trial
             // The unchanged copy passes only when each file it was given passed a test and vitest ended with 0.
-            const unproven = unprovenOf(read, answer)
+            const unproven = unprovenOf({ read, answer })
             return A.isReadonlyArrayEmpty(unproven)
               ? trial
               : Trial.cases.NoResult.make({ key: name, took: ran, notes: [...notes, ...unproven] })

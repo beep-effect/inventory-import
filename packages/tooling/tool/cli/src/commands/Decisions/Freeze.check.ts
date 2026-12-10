@@ -213,14 +213,20 @@ const markedWhole = (fields: { readonly [key: string]: unknown }): boolean =>
     onSuccess: A.some((reference) => O.isNone(reference.part))
   })
 
+/** A decision's frontmatter as main holds it and as the branch has it. */
+interface MainAndBranch {
+  readonly before: Frontmatter.Mapping
+  readonly after: Frontmatter.Mapping
+}
+
 /** Whether the branch's `superseded_by:` keeps every entry of main's. */
-const marksKept = (before: Frontmatter.Mapping, after: Frontmatter.Mapping): boolean => {
+const marksKept = ({ before, after }: MainAndBranch): boolean => {
   const kept = HashSet.fromIterable(marksOf(after.fields))
   return A.every(marksOf(before.fields), (entry) => HashSet.has(kept, entry))
 }
 
 /** Whether main holds the decision as answered and the branch marks it superseded. */
-const answeredThenSuperseded = (before: Frontmatter.Mapping, after: Frontmatter.Mapping): boolean =>
+const answeredThenSuperseded = ({ before, after }: MainAndBranch): boolean =>
   O.exists(stateOf(before.fields), DecisionState.is.answered) &&
   O.exists(stateOf(after.fields), DecisionState.is.superseded)
 
@@ -237,8 +243,8 @@ const stands = (input: {
   const was = R.get(before.fields, key)
   const now = R.get(after.fields, key)
   if (UnfrozenKey.is.governs(key)) return true
-  if (LinkKey.is.superseded_by(key)) return O.isSome(now) && marksKept(before, after)
-  if (key === "state" && answeredThenSuperseded(before, after)) return markedWhole(after.fields)
+  if (LinkKey.is.superseded_by(key)) return O.isSome(now) && marksKept({ before, after })
+  if (key === "state" && answeredThenSuperseded({ before, after })) return markedWhole(after.fields)
   return O.isSome(was) && O.isSome(now) && O.contains(now, was.value)
 }
 
@@ -345,10 +351,12 @@ export interface DecisionComparison {
 }
 
 /** The decision files to compare: none when only the freeze runs and main was not found, else the inventory's. */
-const decisionFiles = Effect.fnUntraced(function* (
-  found: MainBase,
-  options?: { readonly members?: ReadonlyArray<string>; readonly freezeOnly?: boolean }
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
+const decisionFiles = Effect.fnUntraced(function* (input: {
+  readonly found: MainBase
+  readonly options: O.Option<{ readonly members?: ReadonlyArray<string>; readonly freezeOnly?: boolean }>
+}): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo | FileSystem.FileSystem> {
+  const { found } = input
+  const options = O.getOrUndefined(input.options)
   if (options?.freezeOnly === true && !MainBase.guards.Found(found)) return []
   return A.filter((yield* inventory({ members: options?.members })).files, isDecisionFile)
 })
@@ -364,7 +372,7 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
 }): Effect.fn.Return<DecisionComparison, RepoError, Repo | FileSystem.FileSystem> {
   const repo = yield* Repo
   const found = yield* againstMain()
-  const files = yield* decisionFiles(found, options)
+  const files = yield* decisionFiles({ found, options: O.fromUndefinedOr(options) })
   const uncompared = (main: MainBase.Uncompared | MainBase.NotCompared): DecisionComparison => ({
     main,
     files,
@@ -436,11 +444,17 @@ export const compareDecisions = Effect.fn("Decisions.compareDecisions")(function
     A.flatMap(checked, (one) => (isCompared(one) ? one.findings : [])),
     A.map(removed, ([file, paths]) => FreezeFinding.cases.Removed.make({ file, base, matches: paths }))
   )
-  return { main: found, files, fresh, frozen: findingsOrHeld(findings, compared) }
+  return { main: found, files, fresh, frozen: findingsOrHeld({ findings, compared }) }
 })
 
 /** The findings of the comparison, or that every decision compared is held when there is none. */
-const findingsOrHeld = (findings: ReadonlyArray<FreezeFinding>, compared: number): ReadonlyArray<FreezeFinding> =>
+const findingsOrHeld = ({
+  findings,
+  compared
+}: {
+  readonly findings: ReadonlyArray<FreezeFinding>
+  readonly compared: number
+}): ReadonlyArray<FreezeFinding> =>
   A.isReadonlyArrayNonEmpty(findings)
     ? findings
     : A.of<FreezeFinding>(FreezeFinding.cases.Held.make({ decisions: compared }))
