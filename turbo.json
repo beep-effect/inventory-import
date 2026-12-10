@@ -87,6 +87,7 @@
         "@beep/unsafe-assert#doc-findings",
         "@beep/utils#doc-findings",
         "@beep/vocabulary#doc-findings",
+        "@beep/workflow#doc-findings",
         "@beep/xlsx#doc-findings",
         "@beep/yaml#doc-findings",
         "@inventory/access-contract#doc-findings",
@@ -275,6 +276,7 @@
         "@beep/unsafe-assert#docs:model",
         "@beep/utils#docs:model",
         "@beep/vocabulary#docs:model",
+        "@beep/workflow#docs:model",
         "@beep/xlsx#docs:model",
         "@beep/yaml#docs:model",
         "@inventory/access-contract#docs:model",
@@ -319,7 +321,7 @@
     },
 
     "docs:model": {
-      "dependsOn": ["doc-inputs", "@inventory/patches#patches:installed"],
+      "dependsOn": ["@beep/repo-cli#doc-workspace-inputs", "@inventory/patches#patches:installed"],
       "inputs": ["package.json", { "mode": "jit", "globs": [".data/docs/model.sha256"] }],
       "outputs": [".data/docs/model.json", ".data/docs/targets.json"]
     },
