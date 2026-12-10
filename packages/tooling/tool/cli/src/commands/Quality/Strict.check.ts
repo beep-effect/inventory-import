@@ -490,8 +490,8 @@ const strictSummary = ({
   readonly total: number
   readonly seconds: Duration.Duration
   readonly ceilingFile: string
-}): ReadonlyArray<StrictFinding> => {
-  return A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
+}): ReadonlyArray<StrictFinding> =>
+  A.flatten<ReadonlyArray<ReadonlyArray<StrictFinding>>>([
     drift,
     [StrictFinding.cases.Ledger.make({ rules: ledger.rules, own: ledger.own })],
     perRule,
@@ -499,7 +499,6 @@ const strictSummary = ({
     total > ledger.ceiling ? [StrictFinding.cases.Above.make({ by: total - ledger.ceiling })] : [],
     total < ledger.ceiling ? [StrictFinding.cases.Below.make({ total, ceilingFile })] : []
   ])
-}
 
 /**
  * Checks the package in the folder the command was started in. `ceilingFile` is its ceiling file; `all` lists every
