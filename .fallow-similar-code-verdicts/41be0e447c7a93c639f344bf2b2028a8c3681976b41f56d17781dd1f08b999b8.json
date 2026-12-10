@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41be0e447c7a93c639f344bf2b2028a8c3681976b41f56d17781dd1f08b999b8",
+  "review_key": "similar-code:review:v1:b0203f1b5f77e9f13a6b20595a4d075ae335c607efc93319945d88ecd8eae7ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipTrigger and Tooltip are two parts of tooltip.tsx: TooltipTrigger renders <TooltipTriggerPart>; Tooltip renders <TooltipPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26ae659eb1e2e4bc3287f78bdb5c7fa14b6b3e137ec3b4073421771b5578e321",
+  "review_key": "similar-code:review:v1:d3345fd655d0cb54dff43c3774db440ca4a214a50bb357f573f2f52b55ab0a86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "packetPaths lists a goal packet's own files, the frozen logs it cites and the decisions that name it, while packetProblems reports unread files, malformed decision metadata and missing cited logs for the same packet: one gathers paths, the other reports defects."
+}

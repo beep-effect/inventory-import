@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a75f27ae95d7a2a322f86574eb899dd0ca69912961013f358f69b3fc7f137808",
+  "review_key": "similar-code:review:v1:2acf8b2463092e4fefbe170ed436fb10582fd3d40d3751d13fcd4fe20a7c9557",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeEntity decodes prov:Entity predicates (wasGeneratedBy, wasAttributedTo, hadPrimarySource, wasQuotedFrom, wasRevisionOf, wasDerivedFrom, generatedAtTime); decodeActivity decodes prov:Activity predicates (used, wasAssociatedWith, startedAtTime, endedAtTime)."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6074ecb13a9c0f2f27870e888d13a7798e4b284c8b38cc02129d361fc5054469",
+  "review_key": "similar-code:review:v1:228e5baedf6b5eb2ea8ac978087e0aa0b6991a64ea62329832ba67bf3c7a3227",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "SheetHeader (sheet.tsx) renders `sheet-header` as <div> with \"flex flex-col gap-1.5 p-4\"; CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

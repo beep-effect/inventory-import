@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7359685a7e74fa87554951ca1d676a8e36c2ea7e900f5328dcbfae34a660da25",
+  "review_key": "similar-code:review:v1:4f2572fef3eaf1070321d5638c96e3ec140dee56191218488036d768264f8756",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DropdownMenuTrigger (dropdown-menu.tsx) renders `dropdown-menu-trigger` as <DropdownMenuPrimitive.Trigger>; DialogTrigger (dialog.tsx) renders `dialog-trigger` as <DialogPrimitive.Trigger>. The same Trigger wrapper over two different primitives (DropdownMenuPrimitive.Trigger, DialogPrimitive.Trigger), kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7903c85ec7e25363ec8a7176bb8fa01b209b2c14e3c69e30cccb607a1b1798ad",
+  "review_key": "similar-code:review:v1:3d6dc2103e84551d67f8d6e8d1a80228deaf76d6b6b608b6bc275ec702133422",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "constructedDateOrigin classifies `new Date(...)` as WallClock or Instant, while callOrigin classifies method calls (Date.now, getTime, projections) and delegates getTime receivers to constructedDateOrigin."
+}

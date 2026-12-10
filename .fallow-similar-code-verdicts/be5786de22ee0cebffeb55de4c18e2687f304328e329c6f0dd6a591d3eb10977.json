@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be5786de22ee0cebffeb55de4c18e2687f304328e329c6f0dd6a591d3eb10977",
+  "review_key": "similar-code:review:v1:25a70647a6f50b2c7888a15d17661578eacd58d4fd43298f9801129b312f26cd",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SemVer.gte and SemVer.lte are public comparison methods over compare testing opposite directions (>= 0 versus <= 0)."
+}

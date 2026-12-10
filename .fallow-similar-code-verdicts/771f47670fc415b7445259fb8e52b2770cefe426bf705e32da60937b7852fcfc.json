@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:771f47670fc415b7445259fb8e52b2770cefe426bf705e32da60937b7852fcfc",
+  "review_key": "similar-code:review:v1:b0db96b1538d5c30fddd0eee7e35e6417679f46138d7bdab5a228ee11609de0a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "preparedMessage adds missing trailers to a commit message while preserving comments; withRolledUpTrailers adds aggregate trailers to a pull request body."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c6f403cff01bfe564fe791b970d5e4b1798929f3bcf17f6bba5b18c0ebfd61d",
+  "review_key": "similar-code:review:v1:ce00d1ba759b636966354120a97a90b2c3e67e92de7b8cc609babf2be9a9427f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "ImportResult rowOutcomeOf maps a BatchOutcome to a RowOutcome; ImportBatches.test outcome is a fixture that finds a planned row and makes a BatchOutcome. Production read vs test data."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:673c6a78d137510d8c0652d41a8845b82b5da08fef7eef25dc56457e4380525e",
+  "review_key": "similar-code:review:v1:703c276b97a9c857c4403c94822a8ff8e0ba1e77969fba19d6584e2d8de7a26e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Jsonc.fromString decodes with its own error-collecting parser and parse options, while Toml.fromString decodes through Toml.parse; each is its package's public codec."
+}

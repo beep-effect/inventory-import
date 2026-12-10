@@ -1,7 +1,8 @@
 /**
  * The edit hook's record: one line a call, appended to `<git common dir>/beep/edit-hook.ndjson`, the one file every
  * worktree of the clone shares. The one thing not to break: appending never fails the hook, and a line holds law names
- * and counts, never a path or code.
+ * and counts, never a path or code. `read` returns the archive and then the current file, skips a line it cannot
+ * decode, and returns nothing when the file is missing or cannot be read.
  *
  * **Details**
  *
@@ -12,6 +13,7 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -39,6 +41,8 @@ export interface EditRecordsShape {
    * agent's hook appends at the same moment never cuts into it. A line that cannot be written is dropped.
    */
   readonly append: (record: EditRecord) => Effect.Effect<void>
+  /** The archive's lines, then the current file's. An empty file, a missing file and a line that does not decode are nothing. */
+  readonly read: Effect.Effect<ReadonlyArray<EditRecord>>
 }
 
 /** The size past which the record is moved aside and a new one started. */
@@ -98,7 +102,28 @@ const editRecordsAt = Effect.fn("EditRecords.editRecordsAt")(function* (
           Effect.catchCause((cause) => Effect.logDebug("The edit hook's record line was not written", cause))
         )
     })
-  return { append }
+  const decoded = (text: string): ReadonlyArray<EditRecord> =>
+    A.getSomes(
+      A.map(Str.split("\n")(text), (line) => {
+        const trimmed = Str.trim(line)
+        return Str.isEmpty(trimmed) ? O.none() : EditRecord.FromJson.decodeOption(trimmed)
+      })
+    )
+  const readOne = (to: string): Effect.Effect<ReadonlyArray<EditRecord>> =>
+    fs.readFileString(to).pipe(
+      Effect.map(decoded),
+      Effect.catchCause((cause) =>
+        Effect.logDebug("The edit hook's record was not read", cause).pipe(Effect.as(A.empty<EditRecord>()))
+      )
+    )
+  const read: EditRecordsShape["read"] = O.match(file, {
+    onNone: () => Effect.succeed(A.empty<EditRecord>()),
+    onSome: (to) =>
+      Effect.all([readOne(archiveOf(to)), readOne(to)], { concurrency: 1 }).pipe(
+        Effect.map(([older, newer]) => A.appendAll(older, newer))
+      )
+  })
+  return { append, read }
 })
 
 /** The members of `EditRecords` over the clone's record file, found once when the layer is built. */
@@ -144,6 +169,7 @@ export class EditRecords extends Context.Service<EditRecords, EditRecordsShape>(
    */
   static readonly layerNone: Layer.Layer<EditRecords> = Layer.sync(EditRecords, () => {
     const append: EditRecordsShape["append"] = () => Effect.void
-    return EditRecords.of({ append })
+    const read: EditRecordsShape["read"] = Effect.succeed(A.empty<EditRecord>())
+    return EditRecords.of({ append, read })
   })
 }

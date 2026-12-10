@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e741f0b71583cc23107d18236e9814207642b65c7ef86e6de0f23755219b6a7d",
+  "review_key": "similar-code:review:v1:df87df776ccb2841d1b9793516927695d49e9ecebbc742c58bd457eb4875d70a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCardTrigger (hover-card.tsx) renders <HoverCardTriggerPart>; MenuTrigger (menu.tsx) renders <MenuTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

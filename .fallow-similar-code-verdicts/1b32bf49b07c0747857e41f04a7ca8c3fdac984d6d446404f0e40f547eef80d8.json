@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b32bf49b07c0747857e41f04a7ca8c3fdac984d6d446404f0e40f547eef80d8",
+  "review_key": "similar-code:review:v1:c968cc30b5f0df0df0d2eb4a06c6b77ac49221a8b8906894f02e1f3985be1bb5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxItemText (combobox.tsx) renders <ComboboxItemTextPart> with \"truncate [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-current\"; CommandItemText (command.tsx) renders <CommandItemTextPart> with \"truncate [&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-current\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

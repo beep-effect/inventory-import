@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9fd8bff599610e17ccd122dcf64b4f6dfa31abb7a86f9831baa178dcc0489933",
+  "review_key": "similar-code:review:v1:ee6b85ae2c1e53b999d5c030af2efca30cc24cf9a81cdc6eda14cb95bae71634",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Yaml.allFromString is a codec for a multi-document stream that joins encoded documents with document starts, while Yaml.fromString is a codec for one document's value; both are public members."
+}

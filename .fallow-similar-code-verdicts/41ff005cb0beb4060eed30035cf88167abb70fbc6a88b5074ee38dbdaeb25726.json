@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41ff005cb0beb4060eed30035cf88167abb70fbc6a88b5074ee38dbdaeb25726",
+  "review_key": "similar-code:review:v1:8242a68906071610697e6e7a27e325c27aa53576507cb633162e2899a2a61c9c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Rematch matchedUnkept returns the change of a field's unmoved person choice; matchedAfter answers whether any choice or move of a field came after a given change. Different questions over the same history."
+}

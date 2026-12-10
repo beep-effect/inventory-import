@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ca775498a4545c9d1128bfa3cac512873a229d7df0c142ef3aef9b67a2c1e231",
+  "review_key": "similar-code:review:v1:d2a9b44b4921a7f39738160710ce77bdcd08c46457dbb0c655beb6c99231cdd1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "lighthouseWords in Lighthouse.test.ts is the test's hand-written expected command line that checks lighthouseArgs in Lighthouse.rules.ts; sharing the rule would make the test check itself (the test also spells the report folder literally where the rule uses reportFolder)."
+}

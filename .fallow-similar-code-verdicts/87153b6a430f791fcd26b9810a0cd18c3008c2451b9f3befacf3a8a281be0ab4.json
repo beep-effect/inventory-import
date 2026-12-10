@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:87153b6a430f791fcd26b9810a0cd18c3008c2451b9f3befacf3a8a281be0ab4",
+  "review_key": "similar-code:review:v1:3835e82ebb0d0318356938cd314928013e3bb030b8b873caf33f43ac6760c27b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "built in the app CLI's test support and provideLayerThroughScope in the jsonl journal test both build a layer in a scope and provide it. The foundation package's tests may not import the app's test support, and Effect.provide with a layer, the library's own form, is refused by the strictEffectProvide diagnostic, so no shared owner both may reach exists."
+}

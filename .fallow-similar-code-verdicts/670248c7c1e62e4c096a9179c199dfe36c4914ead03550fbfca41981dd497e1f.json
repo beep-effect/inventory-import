@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:670248c7c1e62e4c096a9179c199dfe36c4914ead03550fbfca41981dd497e1f",
+  "review_key": "similar-code:review:v1:c1e2408b450d9accf53bf2d3a21a80ff1a3c8479c4d0d73adba9c9bd5bf3e2ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode plainHelpersNotDual flags plain two-value helpers that are not dual; generatorsWrapped flags non-generator functions returning Effect.gen."
+}

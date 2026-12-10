@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2303fb7a949a482be51f5c13b5c062eb3602ddbe51a1078f91ec680bfeb3ca4",
+  "review_key": "similar-code:review:v1:60c0bb94b7cc847927550aaea39d4a9f43625cc19c9b59cb37ffed93e6b863c3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "toPathLookup turns an Option into a PathLookup; pathLookupToOption turns a PathLookup back into an Option. Opposite directions. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

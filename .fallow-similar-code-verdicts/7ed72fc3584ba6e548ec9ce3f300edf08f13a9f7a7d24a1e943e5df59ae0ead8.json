@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ed72fc3584ba6e548ec9ce3f300edf08f13a9f7a7d24a1e943e5df59ae0ead8",
+  "review_key": "similar-code:review:v1:5cd248eeacb17bc097cb95c76ea8673e6629b9cb39f7026ea31469e42151e2bf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemActions (item.tsx) renders `item-actions` as <div> with \"flex items-center gap-2\"; CardAction (card.tsx) renders `card-action` as <div> with \"col-start-2 row-span-2 row-start-1 self-start\". Both hold a part's actions: ItemActions is a flex row of buttons in an item, CardAction sits in the card header's grid corner; vendored, never edited."
+}

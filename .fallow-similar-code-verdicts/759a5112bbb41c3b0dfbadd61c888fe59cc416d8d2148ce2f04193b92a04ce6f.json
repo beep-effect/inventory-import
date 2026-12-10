@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:759a5112bbb41c3b0dfbadd61c888fe59cc416d8d2148ce2f04193b92a04ce6f",
+  "review_key": "similar-code:review:v1:c4b40dfde9fbc76f923cdc738b21905574dc65318a753526c08768b05d511309",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode memberOf refuses a bracketed member and returns the unread object node with the name, while identitySyntax memberNames needs the object to be an identifier, returns its name, and reads bracketed strings and plain templates through memberProperty."
+}

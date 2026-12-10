@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ffb8bb3f9285c6e224a505f6907ff6f00367ef02099ab44c503a47b8db950a6c",
+  "review_key": "similar-code:review:v1:a4b9c6ce05a097b5eb34c3790bf8d3510cf5cbad090c6c67832cf7b8444bdff1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "InputGroupInput (input-group.tsx) renders `input-group-control` as <Input> with \"flex-1 rounded-none border-0 bg-transparent\"; InputOTPGroup (input-otp.tsx) renders `input-otp-group` as <div> with \"flex items-center\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

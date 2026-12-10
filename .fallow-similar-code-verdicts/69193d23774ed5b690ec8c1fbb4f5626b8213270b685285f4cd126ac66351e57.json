@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69193d23774ed5b690ec8c1fbb4f5626b8213270b685285f4cd126ac66351e57",
+  "review_key": "similar-code:review:v1:1838b6c1cc40501ff4ec7c4779ebd1dd152c39a2b482290ae4737eff24a5a29b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "moduleHeadersFix startsLine asks whether a comment starts at column 0, right after a line break or the file start. propsTypesFix startsLine allows indentation before the comment. A module header sits at column 0; a props type comment may be indented, so the two answer differently for an indented comment."
+}

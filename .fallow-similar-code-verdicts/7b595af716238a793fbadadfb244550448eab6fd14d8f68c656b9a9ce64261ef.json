@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b595af716238a793fbadadfb244550448eab6fd14d8f68c656b9a9ce64261ef",
+  "review_key": "similar-code:review:v1:488d12211e6c1e4b42b6f57fba441dc7e9f2fde9e9e8f2d6a7220b053ba02ab4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RadioGroup (radio-group.tsx) renders `radio-group` as <RadioGroupPrimitive.Root> with \"grid gap-3\"; DropdownMenuRadioGroup (dropdown-menu.tsx) renders `dropdown-menu-radio-group` as <DropdownMenuPrimitive.RadioGroup>. RadioGroup is a standalone Radix radio group in a grid; DropdownMenuRadioGroup groups radio items inside a dropdown menu. Same idea, different primitives, vendored."
+}

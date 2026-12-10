@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c91b44d3521442e613caa4f24f02214d3c441695165a547991bbe0ddffc4e5eb",
+  "review_key": "similar-code:review:v1:0a2373cceacaa469efb458ea8664f55784fbda947e32db1cbfdc3b7f92462ce0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CalendarHeading and CalendarWeekday are two parts of calendar.tsx: CalendarHeading renders <CalendarHeadingPart> with \"text-sm font-medium select-none\"; CalendarWeekday renders <CalendarWeekdayPart> with \"flex-1 rounded-md text-[0.8rem] font-normal text-muted-foreground select-none\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

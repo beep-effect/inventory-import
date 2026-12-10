@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c969ce06e87ca4d09adc422ef3592a515f8324e951b76bc11b0a5e50da6a18d0",
+  "review_key": "similar-code:review:v1:03b2ae61c25f60f50da73e77c1911c61e4c878929ea1313f34f9e36fa4495767",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parentSubjects filters quads by predicate and object to project subjects, whereas objects filters by subject and predicate to project object terms. Opposite graph traversal directions and return types."
+}

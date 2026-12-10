@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40eb6877102bdeaa13f09c752e1c2b198511d62df92f7848bdb7bcf2da04ade9",
+  "review_key": "similar-code:review:v1:b7f3302d5a2250ff48603883eaaaaf9045b3313419650e5775c07cd331d8add6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "failuresCode stringDies finds Effect.die called with a string. shapesCode helpersNotDual finds helpers not written dual. Only the scan-all-nodes shape is shared."
+}

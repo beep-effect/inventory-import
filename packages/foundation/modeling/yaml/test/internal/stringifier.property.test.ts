@@ -85,6 +85,19 @@ describe("stringifier property floor", () => {
       }),
     runs
   )
+  it("preserves a newline key sibling after a compact block sequence inside a sequence mapping", () => {
+    const value = [{ "": { "": [false] }, "\n": null }]
+    const input = stringifyValue(value, StringifyOptionsInput.make({}))
+    const doc = composeFirstDocument(input, ParseOptionsInput.make({}))
+    assert.deepStrictEqual(doc.errors, [])
+    const text = stringifyDocument(doc, StringifyOptionsInput.make({}))
+    assert.deepStrictEqual(read(input), value)
+    assert.deepStrictEqual(read(text), value)
+    assert.strictEqual(
+      stringifyDocument(composeFirstDocument(text, ParseOptionsInput.make({})), StringifyOptionsInput.make({})),
+      text
+    )
+  })
   it.effect.prop(
     "double quoted rendering preserves strings and is stable after decoding in either mode",
     [Arbitrary.schema(S.String), Arbitrary.schema(S.Boolean)],

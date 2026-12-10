@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1906aeaa6cc26239484b3c6329a048e9f1674a6db0492fe9a36681fcb05a6a89",
+  "review_key": "similar-code:review:v1:cb156b6d8d086ac03058eee15842381ed82e80766e26689c3c409b44863e3123",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readableOf works out the class of individuals one may read for an expression's kinds. mayRead calls it and fails with NotReadable when the individual is not in that class. One calls the other."
+}

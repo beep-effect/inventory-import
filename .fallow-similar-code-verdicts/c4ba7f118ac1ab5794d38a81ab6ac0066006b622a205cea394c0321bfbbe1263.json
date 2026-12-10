@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4ba7f118ac1ab5794d38a81ab6ac0066006b622a205cea394c0321bfbbe1263",
+  "review_key": "similar-code:review:v1:6d8449141090ad3e0af09a32d918963226f77b5188c70b1f6d00c1c6b85ec10b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memberNames reads an identifier object and its property; memberRoot names a module and member and climbs a chain through chainRoot. Different results and walks."
+}

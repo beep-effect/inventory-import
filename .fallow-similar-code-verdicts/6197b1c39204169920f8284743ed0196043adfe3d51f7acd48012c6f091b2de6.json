@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6197b1c39204169920f8284743ed0196043adfe3d51f7acd48012c6f091b2de6",
+  "review_key": "similar-code:review:v1:53c586893441a8f5f00a2912c45e2da4bf69b06be783ce212c37aeda7929abde",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkOperationPresence reports one inventory operation missing its public export, its stream export or its contract test. reconcileCoverage reports that for every operation, then duplicate ids and keys, and exports the inventory does not list. One calls the other."
+}

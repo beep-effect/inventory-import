@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb1a782a1872b4581be4c5d96b9ff1ba3476450451cdbb5120d6c42e74d9fb79",
+  "review_key": "similar-code:review:v1:2db5211220b2b1d47bfb9d009e04ece2441fa64a2440a963001d2b10c1683f98",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipTrigger (tooltip.tsx) renders <TooltipTriggerPart>; DialogTrigger (dialog.tsx) renders <DialogTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:18901c76db25b41833bd9845b04e7e3d0f50e95e03028d49e6434e6e50be5fa4",
+  "review_key": "similar-code:review:v1:dfe1a017e461ea9f06249b8e31daee1f9137a9229d54a7eba4842ba7f37c961e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unaliased follows an export symbol through its alias; symbolOf finds the symbol at a name (or the right side of a qualified name) and then follows an alias. Different starting points."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:aefd6ba1db4b086b11585adecf77d4d6bb30a2f1182d9c8336982d7539af25af",
+  "review_key": "similar-code:review:v1:0d6317bce8dfaf70f8aa26ecdcf41b351044ed9f58468d0b0f7b201088a70f2e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "d1Failed logs a D1 failure and fails the sweep step with SweepStepFailed; deferred only logs that the sweep will retry later. One fails, the other does not."
+}

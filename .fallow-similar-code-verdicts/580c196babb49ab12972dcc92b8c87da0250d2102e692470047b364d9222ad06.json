@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:580c196babb49ab12972dcc92b8c87da0250d2102e692470047b364d9222ad06",
+  "review_key": "similar-code:review:v1:47d1d27c051f1ab5e3638e7ff30779a621dc097f10af6813ecf83f872ce229cc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "YAML's lineCol and Markdown's LineIndex.positionAt both binary-search line starts for a clamped offset. They live in two standalone modeling packages that do not depend on each other (YAML recomputes the starts per call, Markdown caches them in its index); sharing them would tie one parser package to the other."
+}

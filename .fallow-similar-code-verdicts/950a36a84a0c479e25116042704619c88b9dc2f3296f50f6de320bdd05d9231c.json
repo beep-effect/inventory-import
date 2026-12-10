@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:950a36a84a0c479e25116042704619c88b9dc2f3296f50f6de320bdd05d9231c",
+  "review_key": "similar-code:review:v1:0a2cb5ebb689e62606e9a37f465d54dc69ee1c5e959af0bef9500fa0870eabf3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GrantRow shows a held role with Revoke; TeamMemberRow shows a team member with Remove. Different actions and atoms."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eaa162138da483e966b7386068bc87ad6b50bb1b4c87d3438318463376fa5ee5",
+  "review_key": "similar-code:review:v1:01a588e3c3387cf2322d5dd6208cbb8be5bff5daac51d3803a8a5647397a6ccb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionalDefectMessage is an optional NonEmptyString as Option; pinValue in Ci.schema is an optional union of text or finite number with a description naming the pin's key."
+}

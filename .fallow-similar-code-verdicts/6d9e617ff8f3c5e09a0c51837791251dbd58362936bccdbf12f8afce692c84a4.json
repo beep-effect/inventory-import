@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d9e617ff8f3c5e09a0c51837791251dbd58362936bccdbf12f8afce692c84a4",
+  "review_key": "similar-code:review:v1:371f8ea112d56376b4fbfbfe21625c3fe667eed7505fee9dfe0aa3306e0ec13e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "WithinADayTheCountRisesByOne checks the count step; ADayChangesOnlyForward checks the day order. Different invariants."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03cbb5efac938c3be38035a76cff9771330c61818895fa45ad06a179f7d5e9f4",
+  "review_key": "similar-code:review:v1:6d315836e75522f791cb7d4775da9bde342331b8c8852a30681d3d7352714d5b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inlineHostMaterializer prepares and registers an inline slice on a leaf host node, while containerMaterializer passes materialized child blocks directly to a container builder."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:695e46ba77fc8e8a2ba0669a6e476d99414a9f9e957d122ed2367b99daf2ab3b",
+  "review_key": "similar-code:review:v1:b1eed24ed9507b1b5ec99cc2694030ee40efcbc3ac2f3682cd506e882145cbb9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "processExitsCode keyName reads computed literal keys and plain template keys. uncheckedCode keyOf reads only non-computed keys, a string literal or an identifier. Different coverage of keys."
+}

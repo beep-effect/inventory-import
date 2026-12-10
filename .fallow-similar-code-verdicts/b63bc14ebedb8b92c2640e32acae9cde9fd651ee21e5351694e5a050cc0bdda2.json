@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b63bc14ebedb8b92c2640e32acae9cde9fd651ee21e5351694e5a050cc0bdda2",
+  "review_key": "similar-code:review:v1:0809dba2f4ea7e68e2257e8d167b331ad1ba9c4a847fd1997f836551512d0025",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "In the scratchpad, DataTableDateFilter is the toolbar's date chip with quick ranges and onChange; DateFilterValue is the filter menu's date field of one query row."
+}

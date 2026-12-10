@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c4fc5fa6f40a85cd2d3aa39fc756216f96de36c2e338d19654a78c1014d7e8e",
+  "review_key": "similar-code:review:v1:fdade20b648bb8679fb8027df2cbae3b475246f2bd031402902b03c311ffb8d0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectEmpty (select.tsx) renders <SelectEmptyPart> with \"py-6 text-center text-sm text-muted-foreground\"; FacetedEmpty (faceted.tsx) renders <SelectEmptyPart> with \"py-6 text-center text-sm\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5bd00b5ed1efd88287787e3798a93b94272a82940f751a09f25569e5f01347f6",
+  "review_key": "similar-code:review:v1:b60da647739db9a6b27aa753701220b7aaab180b958327d004e37266eb2c5fec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode calleeName returns any callee identifier or member property name; uiComponentsCode wrapperOf strips casts and returns which of the known component wrappers (memo, forwardRef...) a call names."
+}

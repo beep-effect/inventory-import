@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed150d381084b8fed3a75ee1937a3d06f2de73a437b1b9edbe333ded10b748cf",
+  "review_key": "similar-code:review:v1:3f62034a4694b1b4b057ade73ce45357eb857e90b22f61f02da475c059f90fb0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "partsOf turns an Excel serial into date and time parts, with the 1900 leap-day quirk. roundedParts rounds those parts up to the next second, and calls partsOf for the next day when the hour reaches 24. One calls the other."
+}

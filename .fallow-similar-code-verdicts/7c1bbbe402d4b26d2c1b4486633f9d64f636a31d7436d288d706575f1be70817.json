@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7c1bbbe402d4b26d2c1b4486633f9d64f636a31d7436d288d706575f1be70817",
+  "review_key": "similar-code:review:v1:e444adf1349c03295d8818c694e4cc1f99d9c81c5046d9c2d6b9cc32f85ef729",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "UsageRehearsalTarget.restoreRehearsal and CatalogRehearsalTarget.restoreRehearsal each restore their own Durable Object model (Usage vs Catalog) through the shared restoreObject; the class methods are the per-class entrypoints Cloudflare calls."
+}

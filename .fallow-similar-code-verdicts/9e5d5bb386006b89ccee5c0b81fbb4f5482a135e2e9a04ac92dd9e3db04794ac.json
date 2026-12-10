@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9e5d5bb386006b89ccee5c0b81fbb4f5482a135e2e9a04ac92dd9e3db04794ac",
+  "review_key": "similar-code:review:v1:240fcac323790432dedceb79a8e7882791634a721f7d50bcaf26405c49cbab34",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode specifiersOf builds a BoundName for every specifier, while idiomsCode namespaceName returns only a namespace specifier's local name."
+}

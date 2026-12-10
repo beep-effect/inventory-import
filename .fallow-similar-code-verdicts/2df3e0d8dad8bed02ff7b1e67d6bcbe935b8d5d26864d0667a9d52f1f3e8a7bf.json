@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2df3e0d8dad8bed02ff7b1e67d6bcbe935b8d5d26864d0667a9d52f1f3e8a7bf",
+  "review_key": "similar-code:review:v1:745395ad069efa868952a06e93d845b61df555263c7d353fe10630419a5bb627",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryPostOp posts one query and returns one page. entityQueryStreamOp streams every page of an entity query over GET. Different verb, and a page against every page."
+}

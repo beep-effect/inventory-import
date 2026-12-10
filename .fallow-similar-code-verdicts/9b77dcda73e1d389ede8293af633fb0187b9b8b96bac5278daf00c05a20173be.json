@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9b77dcda73e1d389ede8293af633fb0187b9b8b96bac5278daf00c05a20173be",
+  "review_key": "similar-code:review:v1:cd64f101ca4383562ab6abc823cf9d70314b0430808a0176bb666ec2ca9942d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityQueryOp returns one page of an entity query. entityQueryStreamOp walks every page of that kind of query, building each page with buildPagedQuery. A page and the stream of pages."
+}

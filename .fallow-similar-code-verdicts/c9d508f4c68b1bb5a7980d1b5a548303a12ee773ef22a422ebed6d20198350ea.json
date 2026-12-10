@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c9d508f4c68b1bb5a7980d1b5a548303a12ee773ef22a422ebed6d20198350ea",
+  "review_key": "similar-code:review:v1:76e63490fef3f3ba4fd8097f30bec1c0368906c01df3c92c930ed0257b4aa318",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "eventPropsCode readEventProps and propsTypesCode readPropsTypes are two laws' readers over the shared lawReadOf; each reads its own findings (event props on Props types, Props types of UI components)."
+}
