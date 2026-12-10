@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -25,10 +26,12 @@ vi.hoisted(() => {
   )
 })
 
+type TableFailure = Result.Result.Failure<typeof peopleTable>
+
 describe("People's table, read from the annotation on its row", () => {
   it.effect(
     "is a definition the check finds no problem with",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TableFailure> {
       const { definition, metadata } = yield* Effect.fromResult(
         Result.all({ definition: peopleDefinition, metadata: peopleMetadata })
       )
@@ -38,7 +41,7 @@ describe("People's table, read from the annotation on its row", () => {
 
   it.effect(
     "opens with today's columns, words and order",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TableFailure> {
       const table = yield* Effect.fromResult(peopleTable)
       expect(A.map(table.columns, ({ property, label }) => [property.name, label])).toEqual([
         ["name", "Name"],
@@ -64,20 +67,20 @@ describe("People's table, read from the annotation on its row", () => {
 
   it.effect(
     "reads only: no column edits, and neither table offers editing in its cells",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TableFailure> {
       const table = yield* Effect.fromResult(peopleTable)
       expect(marksAnEdit(table.definition.columns)).toBe(false)
       expect(A.dedupe(A.map(table.definition.columns, ({ access }) => access))).toEqual(["Reads"])
       for (const binding of [peopleBinding, adminPeopleBinding]) {
         const resolved = yield* Effect.fromResult(binding)
-        expect(O.isNone(resolved.edit)).toBe(true)
+        assertNone(resolved.edit)
       }
     })
   )
 
   it.effect(
     "sets aside a link's page with a note and reads the rest of the link",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TableFailure> {
       const binding = yield* Effect.fromResult(peopleBinding)
       const registry = AtomRegistry.make({ initialValues: [[address, "/people?page=2&perPage=50&search=sam"]] })
       expect(registry.get(binding.query).search).toBe("sam")
@@ -93,7 +96,7 @@ describe("People's table, read from the annotation on its row", () => {
 
   it.effect(
     "holds one row for each person, keyed by the member",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, TableFailure> {
       const binding = yield* Effect.fromResult(peopleBinding)
       expect(
         binding.rowKey(
