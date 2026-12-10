@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:33924999ca9d138ed5adaafa71c3ef5a1a25eea69935dc2665c52f00a1ffd748",
+  "review_key": "similar-code:review:v1:702996bc58b511299446e77996a390c32e16700a187e9698dcdb79dd834c88b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both wrap fields in a GraphQL answer, but answered wraps a repository's fields for the census queries while pullRequestAnswer nests data, repository and one pull request with the merge gate's own descriptions."
+}

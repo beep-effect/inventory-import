@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c32305eddf89c9ca643d9bf356e789b54f5d55d6acd6fb1d43fc655150999362",
+  "review_key": "similar-code:review:v1:5f3a488910dc25e9daecb893c8f25d2297707d1b16045f046891a0118ee64ca3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authColumns invitationFields and oauthResourceFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+}

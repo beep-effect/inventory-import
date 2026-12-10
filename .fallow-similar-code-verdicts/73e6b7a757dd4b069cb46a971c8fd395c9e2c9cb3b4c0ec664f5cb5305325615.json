@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:73e6b7a757dd4b069cb46a971c8fd395c9e2c9cb3b4c0ec664f5cb5305325615",
+  "review_key": "similar-code:review:v1:0021c839474897af2a9d8cc2fdb5a57546792a641dd2f9032c72d4a26ad6dfb1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isWordsRead selects non-test UI package sources for the words law from the UI package list, while defaultsReads selects .ts/.tsx under apps, packages and scratchpad by path pattern, excluding tooling and vendored UI."
+}

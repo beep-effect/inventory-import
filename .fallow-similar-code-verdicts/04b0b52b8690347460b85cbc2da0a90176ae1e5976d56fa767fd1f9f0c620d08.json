@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04b0b52b8690347460b85cbc2da0a90176ae1e5976d56fa767fd1f9f0c620d08",
+  "review_key": "similar-code:review:v1:f5667782b5ee91a76d3ede6a6f38a521fa3ee916fcf9dfa7854e4ccefa2e11ec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both classes expose a 1-line cursor peek delegating to shared unitAt(this.subject, this.pos); merging ReferenceScanner and InlineParser would couple link-reference scanning to inline delimiter and bracket stacks."
+}

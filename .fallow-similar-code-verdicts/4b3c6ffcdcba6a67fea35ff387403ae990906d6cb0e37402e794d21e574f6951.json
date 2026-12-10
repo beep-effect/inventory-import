@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b3c6ffcdcba6a67fea35ff387403ae990906d6cb0e37402e794d21e574f6951",
+  "review_key": "similar-code:review:v1:b793dbc1a3063be5d6ea129c299bb32c8773a312c6e55bd91b423400a08aa0be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixIdentity rewrites a file's declarations; fixComposerFile rewrites the composer file itself. Different fixes."
+}

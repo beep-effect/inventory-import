@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5093a993a413ec271b4d1c1c40642bf05272e0a6b6ee8713a6540b4ba3c0c06",
+  "review_key": "similar-code:review:v1:5cfe5d31770dd1d64ff8154500610373cf32852508809179569aa941ef06146a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two reports over different censuses: one prints runs, billed minutes and gate times by class of change, the other runs, answer times and job waits by event; they share only the span line, which is already one helper (secondText)."
+}

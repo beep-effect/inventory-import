@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1fb6af4274cec729c53fcc45d3a3b14103d62647a551ac8672d21225650d9a69",
+  "review_key": "similar-code:review:v1:0b359cc48cc00fcea5bd51110fee1fe225f9a9ebad944a3057a042dc61f0380c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "c14 checks category parents; c7 checks identity criteria. Different rules."
+}

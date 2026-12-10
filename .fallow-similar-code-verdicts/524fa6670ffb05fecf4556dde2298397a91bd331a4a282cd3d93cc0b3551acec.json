@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:524fa6670ffb05fecf4556dde2298397a91bd331a4a282cd3d93cc0b3551acec",
+  "review_key": "similar-code:review:v1:86c8ef45a193842e3c438b922631e9ff3be7314cf72b406affc9e773edc39352",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "llmsTxt (scratchpad documentation-site experiment) lists one package's modules and APIs as links; rootLlms (apps/docs) lists the packages of the whole reference with absolute llms.txt links under an origin. Different documents from different reference shapes."
+}

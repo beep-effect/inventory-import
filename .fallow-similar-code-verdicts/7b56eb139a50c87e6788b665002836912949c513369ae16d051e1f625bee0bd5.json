@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7b56eb139a50c87e6788b665002836912949c513369ae16d051e1f625bee0bd5",
+  "review_key": "similar-code:review:v1:5898862169eaf72058e1cd2eaf91c961d1f62214d5897cb937f59d2201a11f53",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryPostOp posts a query and returns a page. readNoIdOp reads a singleton entity and returns its envelope. Different protocol methods and different results."
+}

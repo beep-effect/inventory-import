@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4bd022f942da4725cbc5d2ca39388ce1ea8924cb28322cb235967ff2c7f1e880",
+  "review_key": "similar-code:review:v1:b9982408b19030d29dbbcc1160367891c978d4f167667edb9e67cf10df4daf10",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
+}

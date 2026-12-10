@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f6a3cc4512332ea699562a93251e3fe7bde1f8bfeea1166023460b564535adf9",
+  "review_key": "similar-code:review:v1:5855f7ddf0c1bb91b8444ec76f31dfe207c7ef0180f72a51ad18e50f386a5624",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Corpus.test ourWords masks the parser's reason in the frontmatter-is-no-YAML-mapping line; CorpusCheck.test said masks it in docs:check FAIL frontmatter-refused lines with different exclusions."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8466a70fd295297031292d915250ee0a5896d27a8c8c21beaea7c3af03c11018",
+  "review_key": "similar-code:review:v1:d5041d58a23ab4ed49a924802e587764068864ae5e0b3f566133a89ed58d62e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DebugMode.test withDebug and the cli test support withEnv both provide a ConfigProvider from a record of settings. One serves app-map's tests and the other the cli's, two packages whose tests share no support module."
+}

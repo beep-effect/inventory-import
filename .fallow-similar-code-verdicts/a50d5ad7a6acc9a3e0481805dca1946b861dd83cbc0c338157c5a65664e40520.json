@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a50d5ad7a6acc9a3e0481805dca1946b861dd83cbc0c338157c5a65664e40520",
+  "review_key": "similar-code:review:v1:f648e1e420227239c90401642bddc72aa45fc5fb21f2b52e3be31331a454e8c1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openTab stubs session storage and navigator.locks; openPage stubs both storages on an EventTarget window. Different stubs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a788048f089cc74089a3cad71ed4b0ff33b3ced6ffc9c92b6d11acf1ddd28e7c",
+  "review_key": "similar-code:review:v1:81f744a96dee57eff8003e4f60b6145ce4d865cbcf7724c6a197182f266a3bfc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Undoing.putBack is a guard family over an undone decision and the one put back from under it; Deciding.AnActThatChangesNothingLeavesTheRow requires the decided row's change unchanged when the act changes nothing. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

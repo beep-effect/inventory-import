@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7eca041746ac168de6f28c9e5b1bb0bce5f6932bf53a068b5babe3d01c390c8e",
+  "review_key": "similar-code:review:v1:5b577395bb3edeef415d7fe81f24dbb7deb9a3db6ccb8286c1d1275cf81c8a3f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectItemIndicator (select.tsx) renders <SelectItemIndicatorPart> with \"absolute right-2 flex size-3.5 items-center justify-center\"; ComboboxItemIndicator (combobox.tsx) renders <ComboboxItemIndicatorPart> with \"flex items-center justify-center\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

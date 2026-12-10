@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a6167746971796baf99044a71865367eb161cd67c0f55bd805d0d3de79ef4ff",
+  "review_key": "similar-code:review:v1:7f5fa41c96eff95c50814da535bb8545ed23fcbbe2d8e58040d46bbce27192a7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftStart fromDraft turns a ReviewDraft into a ReviewState; toDraft does the reverse. Inverse conversions."
+}

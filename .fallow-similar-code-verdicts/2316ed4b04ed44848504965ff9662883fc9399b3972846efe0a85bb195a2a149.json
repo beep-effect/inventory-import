@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2316ed4b04ed44848504965ff9662883fc9399b3972846efe0a85bb195a2a149",
+  "review_key": "similar-code:review:v1:1986aeeda8c857650995f0696c25ae67d3d12a9a7f540278abc2035af09d842e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ContextMenuTrigger (context-menu.tsx) renders `context-menu-trigger` as <ContextMenuPrimitive.Trigger>; DialogTrigger (dialog.tsx) renders `dialog-trigger` as <DialogPrimitive.Trigger>. The same Trigger wrapper over two different primitives (ContextMenuPrimitive.Trigger, DialogPrimitive.Trigger), kept as shadcn ships them."
+}

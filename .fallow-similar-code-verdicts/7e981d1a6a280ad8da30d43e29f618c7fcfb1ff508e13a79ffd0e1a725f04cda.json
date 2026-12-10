@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7e981d1a6a280ad8da30d43e29f618c7fcfb1ff508e13a79ffd0e1a725f04cda",
+  "review_key": "similar-code:review:v1:296d33993d28c412c27cbc1bc2a3504e2c7086d436d8504492678e8203d1b870",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupNeverChangesImportOrOrganization compares a Group's importId and organizationId across two touched GroupStates; Allowance.AnAllowanceNeverChangesOrganization compares an allowance's organizationId across two Counting states (usage domain). Two aggregates in two packages (catalog and usage), each guarding its own state's tags, so there is no common owner of the rule."
+}

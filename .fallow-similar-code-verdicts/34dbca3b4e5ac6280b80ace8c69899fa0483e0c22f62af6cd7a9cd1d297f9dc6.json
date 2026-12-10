@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:34dbca3b4e5ac6280b80ace8c69899fa0483e0c22f62af6cd7a9cd1d297f9dc6",
+  "review_key": "similar-code:review:v1:b168d4733f381c49aea451f84ff7c4628e02c5c086a79d6fac7a93b26af5b5be",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ComboboxLabel (combobox.tsx) renders `combobox-label` as <ComboboxPrimitive.GroupLabel> with \"px-2 py-1.5 text-xs text-muted-foreground\"; ComboboxGroup (combobox.tsx) renders `combobox-group` as <ComboboxPrimitive.Group>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

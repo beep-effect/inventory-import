@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:043f0b495a87ad4197f06af7b194d597cf16fa9f839c741d55c6c4f4dc39d8f4",
+  "review_key": "similar-code:review:v1:7ed723439b9d0b75d4ce86a78efa0da1ab95ea594328bf3c1968a43dd200bc40",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Tabs (tabs.tsx) renders `tabs` as <TabsPrimitive.Root> with \"group/tabs flex gap-2 data-[orientation=horizontal]:flex-col\"; TabsContent (tabs.tsx) renders `tabs-content` as <TabsPrimitive.Content> with \"flex-1 outline-none\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

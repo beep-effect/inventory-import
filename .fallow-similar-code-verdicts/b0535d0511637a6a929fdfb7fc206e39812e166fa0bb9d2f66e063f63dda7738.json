@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b0535d0511637a6a929fdfb7fc206e39812e166fa0bb9d2f66e063f63dda7738",
+  "review_key": "similar-code:review:v1:20c94550a197ebf91dc3eeaccbf8a315278ce71a387e6921a8fa7a8437523263",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "loopLawsCode unwrapped peels only parentheses, while localeCode unwrapped also peels as, satisfies and type assertions; each law looks through a different set of wrappers."
+}

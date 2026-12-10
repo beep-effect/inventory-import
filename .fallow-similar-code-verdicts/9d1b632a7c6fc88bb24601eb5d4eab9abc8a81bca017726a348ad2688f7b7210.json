@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9d1b632a7c6fc88bb24601eb5d4eab9abc8a81bca017726a348ad2688f7b7210",
+  "review_key": "similar-code:review:v1:3c4709d12cb31f4170711312e0ed0d522ca5ac59ea3e363d53d57e417513dbd0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "visitStructure dispatches over every AST tag; pipeAstObjects visits an Objects node's properties and index signatures. Caller and callee. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

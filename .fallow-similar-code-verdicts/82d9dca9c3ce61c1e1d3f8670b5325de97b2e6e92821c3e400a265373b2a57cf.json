@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82d9dca9c3ce61c1e1d3f8670b5325de97b2e6e92821c3e400a265373b2a57cf",
+  "review_key": "similar-code:review:v1:bf1f2cbad5a6a090c2c5ed06f9253ef7618fa319f671d82174c83ffaaf138926",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "errorRoundTrip checks a round-tripped error's message only; schemaErrorCarrierRoundTrip also checks that the carried SchemaError passes through by identity."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f41a3a8af41e7035ebca9f317107e5d9add2ad837061247ed0254a95956fa2dc",
+  "review_key": "similar-code:review:v1:d98fd3ab133cab751340ab503b28fef14dd2a15216bc23a0458e27d52ec00663",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCardTrigger (hover-card.tsx) renders <HoverCardTriggerPart>; AlertDialogTrigger (alert-dialog.tsx) renders <AlertDialogTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

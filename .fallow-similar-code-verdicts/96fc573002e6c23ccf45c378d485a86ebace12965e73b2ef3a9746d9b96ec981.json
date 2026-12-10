@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:96fc573002e6c23ccf45c378d485a86ebace12965e73b2ef3a9746d9b96ec981",
+  "review_key": "similar-code:review:v1:ad19f4131e61c9e64aceb8f70e6c6af0abd4d16c8da45845023d1dadaee7f107",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "saveAnswerOf turns a source's save result into a SaveAnswer, given how to say a gone record and read a stored row. answerOf supplies those two for one cell's column and calls saveAnswerOf. One calls the other."
+}

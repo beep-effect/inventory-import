@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b8deabe36ecb5737abccaa46476c8aadcfbd6d42dbddde83d5dc8584752930c8",
+  "review_key": "similar-code:review:v1:9e153053905aa9baa3c149732a8334db3991e459208dc791211969a87403617a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithNothingInForceIsRemoved requires a removal only from an open import with inForce and standing at 0; UndoingGroup.AndTheGroupSaysWhen requires an undone group's standing.at to be the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

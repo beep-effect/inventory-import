@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d95378e9783139efc885f5c2d235de7f73887406625b37afbc7e45cfcb67f09d",
+  "review_key": "similar-code:review:v1:2de8cb6e8b668f67022e93128623d7445e74c55798b2b6b608d035441c3f2b5f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DataTableColumnHeaderMenu (vendored data-table-column-header.tsx) offers sort toggle-to-clear and hide; DataGridColumnMenuItems (vendored data-grid-column-header.tsx) adds pin and move left/right with RTL steps. Each registry's own column menu, vendored."
+}

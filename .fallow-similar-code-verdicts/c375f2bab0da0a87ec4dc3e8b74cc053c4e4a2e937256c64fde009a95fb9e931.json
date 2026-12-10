@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c375f2bab0da0a87ec4dc3e8b74cc053c4e4a2e937256c64fde009a95fb9e931",
+  "review_key": "similar-code:review:v1:f281af69caf1490746beb873b19468f80f9b879ce5b282b6897eb387ee97417a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.ofAMatch is a guard family for a MatchColumn on an import open before and after. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

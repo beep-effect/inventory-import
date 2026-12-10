@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:28d2d13cb32926103d17fce14f9422d15d7eade7af83c653d01d6b66a116a804",
+  "review_key": "similar-code:review:v1:63b68a475453f71719900564d48b5aeaefad69c24611c0fd50b2e07e793285c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelPart builds the model's CI runner: an hour, two tasks, not forced, the caller's property runs, and it does not read the ledgers. laws builds the root-laws runner: fifteen minutes, the caller's width, one test worker, forced, full property runs, and it does read the ledgers. Same RunnerSettings constructor, different jobs."
+}

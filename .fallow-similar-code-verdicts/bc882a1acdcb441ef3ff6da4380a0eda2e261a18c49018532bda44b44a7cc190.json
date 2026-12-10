@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bc882a1acdcb441ef3ff6da4380a0eda2e261a18c49018532bda44b44a7cc190",
+  "review_key": "similar-code:review:v1:12da9ee064c88cfa37ad9bff13740ab830f5796caf8c75c43f47560b06d9fb28",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CellReading named writes a value's text and length note bare (for a name); said writes it in straight double quotes. Different wording the review shows."
+}

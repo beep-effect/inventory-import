@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df4fa87d67aaaa145937707141c7611f46228db87502d9f1f49512e33bfd4cf2",
+  "review_key": "similar-code:review:v1:6fe33aa5aece681d4c329fbb2189d085809c768b7ae3ff64476e23ccb58b7e4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lines linesOf builds a lookup from an offset to its line number. fixReads withLineBreak moves an end past the line break right after it. A line number against an offset step."
+}

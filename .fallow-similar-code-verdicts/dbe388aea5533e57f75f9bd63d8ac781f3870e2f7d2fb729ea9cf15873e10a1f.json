@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dbe388aea5533e57f75f9bd63d8ac781f3870e2f7d2fb729ea9cf15873e10a1f",
+  "review_key": "similar-code:review:v1:8c83500ef431a46336c52d5f28dbc08f26f80187fda1dd9401c605ba35a3a8c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "currentSession in the browser accounts reads the session without refreshing it and fails as unavailable; signedInSession in the key rules reads it with a refresh and refuses with sign in first. Different reads and failures."
+}

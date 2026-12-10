@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e624e3f3a3b3729c239abc6a1dc7918cb8e34f9af783f90f96a19625c5b666ad",
+  "review_key": "similar-code:review:v1:d7560085b5661c9c9bf554bb2ec5fd936f3976a06a828a6c328610003b1053ee",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "referencesOfIn filters phrasingNodesIn for inline FootnoteReference nodes, while definitionsOfIn filters flowNodesOfIn for block-level FootnoteDefinition nodes."
+}

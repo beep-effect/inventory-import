@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:838e3394c4400e1fde52c520bc9622c1f8c2e3a0892ec4c3ee908ce12c0afd4b",
+  "review_key": "similar-code:review:v1:3a42f58853faade1eaf039a6a3e659a92a910a8f16a6f35bc8c7556348f7401f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "cls in Manchester.ts writes a class expression in Manchester syntax (and, or, not, some, only). functionalClass in Owl.ts writes it in functional syntax (ObjectIntersectionOf, ObjectSomeValuesFrom), choosing Object or Data by the property. One expression, two syntaxes."
+}

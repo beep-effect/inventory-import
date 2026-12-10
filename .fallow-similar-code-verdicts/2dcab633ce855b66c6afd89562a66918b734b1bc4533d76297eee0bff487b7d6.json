@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2dcab633ce855b66c6afd89562a66918b734b1bc4533d76297eee0bff487b7d6",
+  "review_key": "similar-code:review:v1:357eb6b90852b8b61386e97afe335499110e41ae636da0a9af38282b071a239f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataGridUtilityCellImpl (vendored data-grid-row.tsx) draws a utility column cell (row select) and moves focus into it; DataGridDataCellImpl (vendored data-grid-data-cell.tsx) chooses written, preview or variant cell for a data column."
+}

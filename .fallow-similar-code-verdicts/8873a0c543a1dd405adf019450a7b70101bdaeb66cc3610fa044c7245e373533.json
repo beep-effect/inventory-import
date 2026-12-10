@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8873a0c543a1dd405adf019450a7b70101bdaeb66cc3610fa044c7245e373533",
+  "review_key": "similar-code:review:v1:f20f47cd1559a74dcada155dfcdfe962f908a3fb8f55783db16b8a65bc63c328",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalCaseCode lineComment selects `//` line comments, while tryCode docComment selects `/** */` block comments; opposite comment kinds."
+}

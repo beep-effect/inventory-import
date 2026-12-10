@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a4ae1d354ea74deafed69c5c7a288ca01c7f9ebbfc59ce8a4b753fab7acaaf65",
+  "review_key": "similar-code:review:v1:c659c6add0ebd9e2e2223d41ae48f674d6e62e901df8312719f296aabed30ba9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "emailSignInDelivery sends through the Cloudflare Email binding; resendDelivery sends through Resend's HTTP API and refuses any recipient other than the configured one. Two providers with different checks."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:762601cee96fe0a2402518d53affd3d913c32dbc53bdf2edbb7ceeedc71effd9",
+  "review_key": "similar-code:review:v1:5134463ab344ed62431bce080d9f49cbd41f5c26ebae10a696150d4db49adf34",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readComponentNames reads only named component and screen files and reports naming faults at top or every depth, while readPropsTypes reports props-type faults of every component; different laws and inputs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b5ceb81fd9742f918b4db0c22e8f15cc459f12db18e336fff8c756dac1a2c9d",
+  "review_key": "similar-code:review:v1:d6b3ec0d4b0a51860bf6c9956edba5d44f989dfaba90a933e90f7aa65774d464",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "named in app-map Stack.schema is a record of pattern lists defaulting to {} only when decoding; blockKinds in Kinds.schema is an array of strings defaulting to [] on construction and decoding."
+}

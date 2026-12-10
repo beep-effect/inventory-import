@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5bcd48dbb4d659a303c5ac1f01cc57b504e41ef7c41da08d709e4c58c269f477",
+  "review_key": "similar-code:review:v1:a3a7cd7a8f7fe426b90ca1af49b9f303c45aca518376ce484f0fbc58b9f6e77a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders `popover-trigger` as <PopoverPrimitive.Trigger>; DropdownMenuTrigger (dropdown-menu.tsx) renders `dropdown-menu-trigger` as <DropdownMenuPrimitive.Trigger>. The same Trigger wrapper over two different primitives (PopoverPrimitive.Trigger, DropdownMenuPrimitive.Trigger), kept as shadcn ships them."
+}

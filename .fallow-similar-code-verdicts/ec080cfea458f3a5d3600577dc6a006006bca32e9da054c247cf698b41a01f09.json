@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ec080cfea458f3a5d3600577dc6a006006bca32e9da054c247cf698b41a01f09",
+  "review_key": "similar-code:review:v1:b715c9528822eec0a4ccbc4fd29d817acc21d98b000161791eb3fce6f484163e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "leftWhy prioritizes fixes that stopped, then calls endLeft, which interprets the terminal fix state."
+}

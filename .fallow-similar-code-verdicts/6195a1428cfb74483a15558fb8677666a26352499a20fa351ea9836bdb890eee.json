@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6195a1428cfb74483a15558fb8677666a26352499a20fa351ea9836bdb890eee",
+  "review_key": "similar-code:review:v1:95088b46c4db9ac9b4b792a09b0372c303216875c34d650f9ea68f8336afccdd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "acceptsEscapedUnits validates already-tokenized LocalUnit values including escape sequences; isSafeLocalInternal validates raw unescaped string characters against safe local-name predicates."
+}

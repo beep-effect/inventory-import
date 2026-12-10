@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9f2ad7b4ac74b816033318bc51043095b7a72c48dc191fd30f0f74491c8e51d8",
+  "review_key": "similar-code:review:v1:a44f7c605fe4bef9dfdaf4c007069254a1ef7df207e59344d2d948aacb28662e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "constructMetadata builds PROV-O entity/activity/agent metadata taking an explicit section and equivalenceBasis; relationMetadata builds PROV-O relation metadata omitting section and fixing equivalenceBasis to bounded bundle field equality."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:409b96f29541094e9a3e404c0fb64c800f1d925d3cddc028cd2b0c0965b6f3af",
+  "review_key": "similar-code:review:v1:386ee2caac64caa41b764ab804e870abb4901187ffec129988a1534d1bd9ef79",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "apps refusedStorage.test inWindow only stubs window's two storages; catalog-web RefusedStorage.test inWindow also stubs location, beforeunload listeners, the global localStorage and navigator, restores them after the test and returns an unload trigger."
+}

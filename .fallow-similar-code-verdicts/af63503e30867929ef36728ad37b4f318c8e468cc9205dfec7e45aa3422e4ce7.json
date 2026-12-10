@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af63503e30867929ef36728ad37b4f318c8e468cc9205dfec7e45aa3422e4ce7",
+  "review_key": "similar-code:review:v1:d70c7da94a5cf4fc83e80ad2e7456ecfb18840064c64fc91e3ae95121609c4b6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "startedLine builds a check record's `Started` line (pid, host, subject, worktree, commit) and endedLine its `Ended` line (outcome, cpu, memory, turbo notes, covered paths) in CheckHistory.test.ts. Two cases of one union with no field in common but v, id and at; they share only the shape of a fixture builder."
+}

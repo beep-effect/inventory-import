@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ab62cc77a61391eb35564ef84ed7536d0d6bfdeb5bbdfc7def2b5ca513d7221c",
+  "review_key": "similar-code:review:v1:ef2e4bf55248fff43892316def3caaf0d8892a34ee2ca6104fdaaa67f3ef3ec7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerOverlay (drawer.tsx) renders `drawer-overlay` as <DrawerPrimitive.Overlay> with \"fixed inset-0 z-50 bg-black/50\"; DialogOverlay (dialog.tsx) renders `dialog-overlay` as <DialogPrimitive.Overlay> with \"fixed inset-0 z-50 bg-black/50\". The same Overlay wrapper over two different primitives (DrawerPrimitive.Overlay, DialogPrimitive.Overlay), kept as shadcn ships them."
+}

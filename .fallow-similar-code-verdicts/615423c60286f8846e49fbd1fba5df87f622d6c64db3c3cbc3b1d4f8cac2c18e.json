@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:615423c60286f8846e49fbd1fba5df87f622d6c64db3c3cbc3b1d4f8cac2c18e",
+  "review_key": "similar-code:review:v1:c476a1284cbce38a0c4440dc788bf40f3554b136aaf3466376089f9b787a5967",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's FilterValueInput chooses a value box from the query column's kind and writes drafts; vendored FilterValueInput chooses from the TanStack column meta variant and writes the filter by filterId."
+}

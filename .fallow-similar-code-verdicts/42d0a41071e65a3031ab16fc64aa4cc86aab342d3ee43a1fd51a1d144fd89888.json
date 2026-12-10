@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42d0a41071e65a3031ab16fc64aa4cc86aab342d3ee43a1fd51a1d144fd89888",
+  "review_key": "similar-code:review:v1:d26ad4866e97e09d3668debf82a4635b0d0f04930d50c4327521c56b4b706e79",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "License and LicenseException expose their id through a prototype override on two distinct schema classes. Sharing the single field read through another function would retain both overrides and add a call."
+}

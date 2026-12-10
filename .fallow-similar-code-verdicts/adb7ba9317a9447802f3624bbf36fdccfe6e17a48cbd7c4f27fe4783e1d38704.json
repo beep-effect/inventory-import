@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:adb7ba9317a9447802f3624bbf36fdccfe6e17a48cbd7c4f27fe4783e1d38704",
+  "review_key": "similar-code:review:v1:0658564f15a9385972755b4445bd2b49b98737b98dce9ea83708f40e150374bc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "subjectOf maps named and blank nodes; nodeOf also maps literals and calls subjectOf. Caller and callee."
+}

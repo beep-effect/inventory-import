@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69f5bb5ee23fe1f6c9f344657fc4ea262faf9567dec2a5452f843a469be78091",
+  "review_key": "similar-code:review:v1:ee81d148836eac128bbee96998ca9d230004a15df5a1d97cece90ecb6c699d5e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "otherMethodAnnotations handles fallback and domain-kit calls; methodAnnotations dispatches to it after handling pipe and annotate."
+}

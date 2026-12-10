@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4325cb7d2c4e2173104c65f1af20831305df5bd7bdb2b619351109cf12e4ff6d",
+  "review_key": "similar-code:review:v1:db094d39b1673b81ec76994716393bd4a2edda001aa765a76a62f9acd6532438",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lineGroups groups the waiting lines and calls lineSentence for each line's words and actions. Caller and callee."
+}

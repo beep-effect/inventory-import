@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3fcb267a77055100c4efcb6a2367a91ebe4f9134cd6d283a5a18062f16bb3648",
+  "review_key": "similar-code:review:v1:bbcf04a14eaecb6f4aeecabfcd4390a8ec2c1c7b08455778dad54d670e270ebd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "literalsOf reads one schema node, a literal or a union of them, and keeps any primitive (text, number or boolean) to pick an XSD datatype. stringLiterals reads a list of union members and refuses the list unless every member is a text literal. Different inputs and a different answer for a number, in two separate experiments."
+}

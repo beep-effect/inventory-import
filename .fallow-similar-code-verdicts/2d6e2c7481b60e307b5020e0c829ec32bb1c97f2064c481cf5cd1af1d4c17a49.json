@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d6e2c7481b60e307b5020e0c829ec32bb1c97f2064c481cf5cd1af1d4c17a49",
+  "review_key": "similar-code:review:v1:1901902877afb93b02161dbc1840405f97b2a40d9d03dc3779ef5fc0d7532a9b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "opensFence recognizes an opening fence and sets fence state; inIndentedCode recognizes indented blocks using indentation after a blank."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:457dcc2dbf973d1378fdbcc05cba6853d15039b01da53ee8ba036bcd3f8dbf82",
+  "review_key": "similar-code:review:v1:67883008e3da2172a60f49be156ac814a691a1c51b2b2d7e253b675a894cf28e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenubarGroup (menubar.tsx) renders `menubar-group` as <MenubarPrimitive.Group>; ContextMenuGroup (context-menu.tsx) renders `context-menu-group` as <ContextMenuPrimitive.Group>. The same Group wrapper over two different primitives (MenubarPrimitive.Group, ContextMenuPrimitive.Group), kept as shadcn ships them."
+}
