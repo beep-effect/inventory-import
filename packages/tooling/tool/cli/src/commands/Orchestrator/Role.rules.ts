@@ -6,7 +6,9 @@
  *
  * Must not break: the role is never held twice. A claim wins only on an empty record, a released one or a lapsed
  * lease, and is refused with the holder's name otherwise. A renewal or a release by a session that does not hold the
- * current generation is refused, naming who does. A session with neither a thread id nor a session id cannot claim.
+ * current generation is refused, naming who does. A session with neither a thread id nor a session id cannot claim. A
+ * handover is the holder's own write of its successor as the next generation, so the successor has a whole lease to
+ * claim it in.
  *
  * @packageDocumentation
  */
@@ -19,7 +21,7 @@ import * as Struct from "effect/Struct"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
-import { Harness } from "../Pr/Provenance.schema.ts"
+import { Harness, SessionFacts } from "../Pr/Provenance.schema.ts"
 import { RoleFinding, RoleHolder, RoleRecord, defaultSweepMinutes } from "./Role.schema.ts"
 
 /**
@@ -152,7 +154,8 @@ const renewed: {
 )
 
 /**
- * What a claim writes, or why it is refused. The holder's own claim renews its generation.
+ * What a claim writes, or why it is refused. The holder's own claim renews its generation and refreshes what the
+ * record says of it, which is how a successor named by a handover fills in its title, harness, model and machine.
  *
  * @category combinators
  */
@@ -164,7 +167,9 @@ export const claim = (ask: Ask): Result.Result<RoleRecord, RoleFinding> => {
       record.released
         ? Result.succeed(nextGeneration(ask, "Claimed"))
         : sameSession({ one: record.holder, other: ask.me })
-          ? Result.succeed(renewed(record, { now: ask.now, released: false }))
+          ? Result.succeed(
+              RoleRecord.make(Struct.assign(record, { holder: ask.me, renewedAt: ask.now, released: false }))
+            )
           : isLapsed({ record, now: ask.now })
             ? Result.succeed(nextGeneration(ask, "LeaseLapsed"))
             : Result.fail(
@@ -202,6 +207,51 @@ export const renew = (ask: Ask): Result.Result<RoleRecord, RoleFinding> =>
  */
 export const release = (ask: Ask): Result.Result<RoleRecord, RoleFinding> =>
   Result.map(heldByMe(ask), (record) => renewed(record, { now: ask.now, released: true }))
+
+/**
+ * The successor a handover names: its T3 thread and its machine, and nothing else known of it until it claims.
+ *
+ * @category constructors
+ */
+export const successor = (named: { readonly thread: string; readonly machine: string }): RoleHolder =>
+  RoleHolder.make({
+    session: SessionFacts.make({
+      threadId: O.some(named.thread),
+      sessionId: O.none(),
+      threadTitle: O.none(),
+      sessionName: O.none(),
+      harness: "Unknown",
+      entrypoint: O.none(),
+      model: O.none()
+    }),
+    machine: named.machine
+  })
+
+/**
+ * What a handover writes, or why it is refused: only the current generation's holder hands the role over, and the
+ * successor holds the next generation from now, with the sweep's interval unchanged.
+ *
+ * @category combinators
+ */
+export const handover = (ask: {
+  readonly current: O.Option<RoleRecord>
+  readonly me: RoleHolder
+  readonly now: DateTime.Utc
+  readonly to: RoleHolder
+}): Result.Result<RoleRecord, RoleFinding> =>
+  Result.map(heldByMe(ask), (record) =>
+    RoleRecord.make({
+      version: 1,
+      generation: record.generation + 1,
+      holder: ask.to,
+      taken: "HandedOver",
+      takenAt: ask.now,
+      renewedAt: ask.now,
+      released: false,
+      sweepMinutes: record.sweepMinutes,
+      predecessor: O.some(record.holder)
+    })
+  )
 
 /** A holder in one line: its title, its ids, its harness and model, and its machine. */
 const holderWords = (holder: RoleHolder): string => {
@@ -247,6 +297,10 @@ export const roleSentence = (finding: RoleFinding): Line =>
     Renewed: (done) =>
       out(`Generation ${done.generation} renewed; its lease lapses at ${DateTime.formatIso(done.lapsesAt)}.`),
     LetGo: (done) => out(`Generation ${done.generation} released; any session may claim the next.`),
+    HandedOver: (done) =>
+      out(
+        `Generation ${done.generation} is handed over to ${holderWords(done.holder)}; it claims to take it, before ${DateTime.formatIso(done.lapsesAt)}.`
+      ),
     HeldByAnother: (held) =>
       err(
         `Refused: generation ${held.generation} is held by ${holderWords(held.holder)} until ${DateTime.formatIso(held.lapsesAt)}. Report to that thread, or ask it to hand over.`

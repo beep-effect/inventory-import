@@ -554,6 +554,7 @@ The one record of who holds the orchestrator role, on a ref of origin
 | `bun run beep orchestrator claim` | Claim the orchestrator role for this session, found as the provenance footer finds it. A claim wins on an empty record, a released one, or a lease that lapsed (no renewal for twice the sweep's interval, 60 minutes), and writes the next generation as one commit on the tip it read, pushed without force; it is refused with the holder's name otherwise, and refused when another session wrote first. The holder's own claim renews its lease |
 | `bun run beep orchestrator renew` | Renew this session's lease on the orchestrator role, at each sweep. Refused, naming the holder, when this session does not hold the current generation: a holder whose lease lapsed and was claimed by another is fenced |
 | `bun run beep orchestrator release` | Release the orchestrator role held by this session, so any session may claim the next generation at once. Refused, naming the holder, when this session does not hold the current generation |
+| `bun run beep orchestrator handover` | Write the thread named by --to as the holder of the next generation, in one commit on the tip read, with the sweep's interval unchanged and this session as its predecessor. The successor then runs `orchestrator claim`, which fills in its title, harness, model and machine and renews its lease; it has one whole lease to do so. Refused, naming the holder, when this session does not hold the current generation |
 
 ### `bun run beep patches`
 

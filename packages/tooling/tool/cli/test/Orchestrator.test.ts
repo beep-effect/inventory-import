@@ -16,11 +16,21 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as TestClock from "effect/testing/TestClock"
 
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { StaleTip } from "../src/commands/Orchestrator/Role.errors.ts"
-import { claim, isLapsed, lapsesAt, release, renew, whoHolds } from "../src/commands/Orchestrator/Role.rules.ts"
+import {
+  claim,
+  handover,
+  isLapsed,
+  lapsesAt,
+  release,
+  renew,
+  successor,
+  whoHolds
+} from "../src/commands/Orchestrator/Role.rules.ts"
 import { RoleFinding, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
@@ -117,6 +127,49 @@ describe("orchestrator role", () => {
 
   it("renewing an empty record is refused", () => {
     expect(RoleFinding.guards.Empty(refusal(renew({ current: O.none(), me: first, now: start })))).toBe(true)
+  })
+
+  it.effect(
+    "on the clock, the lease holds for 59 minutes without a renewal and lapses at 60",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      yield* TestClock.setTime(DateTime.toEpochMillis(start))
+      const claimedAt = yield* DateTime.now
+      const record = won(claim({ current: O.none(), me: first, now: claimedAt }))
+      yield* TestClock.adjust("59 minutes")
+      const before = yield* DateTime.now
+      expect(
+        RoleFinding.guards.HeldByAnother(refusal(claim({ current: O.some(record), me: second, now: before })))
+      ).toBe(true)
+      yield* TestClock.adjust("1 minute")
+      const after = yield* DateTime.now
+      expect(RoleFinding.guards.Lapsed(whoHolds(O.some(record), after))).toBe(true)
+      expect(won(claim({ current: O.some(record), me: second, now: after })).generation).toBe(2)
+    })
+  )
+
+  it("a handover writes the successor as the next generation, and fences the one who handed over", () => {
+    const record = won(claim({ current: O.none(), me: first, now: start }))
+    const named = successor({ thread: "thread-b", machine: "tbk-worker" })
+    const later = at("2026-12-10T06:20:00Z")
+    const handed = won(handover({ current: O.some(record), me: first, now: later, to: named }))
+    expect(handed.generation).toBe(2)
+    expect(handed.taken).toBe("HandedOver")
+    expect(handed.sweepMinutes).toBe(record.sweepMinutes)
+    expect(O.map(handed.predecessor, (was) => was.machine)).toStrictEqual(O.some("DankStation"))
+    expect(DateTime.formatIso(lapsesAt(handed))).toBe("2026-12-10T07:20:00.000Z")
+    expect(RoleFinding.guards.NotHolder(refusal(renew({ current: O.some(handed), me: first, now: later })))).toBe(true)
+    const taken = won(claim({ current: O.some(handed), me: second, now: at("2026-12-10T06:25:00Z") }))
+    expect(taken.generation).toBe(2)
+    expect(taken.holder.session.threadTitle).toStrictEqual(O.some("Thread thread-b"))
+    expect(DateTime.formatIso(lapsesAt(taken))).toBe("2026-12-10T07:25:00.000Z")
+  })
+
+  it("a session that does not hold the role cannot hand it over", () => {
+    const record = won(claim({ current: O.none(), me: first, now: start }))
+    const named = successor({ thread: "thread-c", machine: "dankserver" })
+    expect(
+      RoleFinding.guards.NotHolder(refusal(handover({ current: O.some(record), me: second, now: start, to: named })))
+    ).toBe(true)
   })
 
   it.effect(
