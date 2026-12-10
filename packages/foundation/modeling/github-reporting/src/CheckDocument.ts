@@ -815,13 +815,14 @@ export class CheckDocument extends Context.Service<CheckDocument, CheckDocumentS
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<CheckDocumentShape>): CheckDocumentShape => ({
-    report: P.isUndefined(overrides?.report)
+  static readonly makeTest = (overrides?: Partial<CheckDocumentShape>): CheckDocumentShape => {
+    const report: CheckDocumentShape["report"] = P.isUndefined(overrides?.report)
       ? dual(2, (_self: string, _report: CheckReport): Effect.Effect<void> => dies("report"))
-      : overrides.report,
-    checks: P.isUndefined(overrides?.checks) ? dies("checks") : overrides.checks,
-    flush: P.isUndefined(overrides?.flush) ? dies("flush") : overrides.flush
-  })
+      : overrides.report
+    const checks: CheckDocumentShape["checks"] = P.isUndefined(overrides?.checks) ? dies("checks") : overrides.checks
+    const flush: CheckDocumentShape["flush"] = P.isUndefined(overrides?.flush) ? dies("flush") : overrides.flush
+    return { report, checks, flush }
+  }
 
   /**
    * {@link CheckDocument.makeTest} behind a `Layer`.
@@ -840,14 +841,14 @@ export class CheckDocument extends Context.Service<CheckDocument, CheckDocumentS
    *
    * @category layers
    */
-  static readonly layerTest = (overrides?: Partial<CheckDocumentShape>): Layer.Layer<CheckDocument> => {
-    const service = CheckDocument.makeTest(overrides)
-    return Layer.succeed(CheckDocument, {
-      report: service.report,
-      checks: service.checks,
-      flush: service.flush
+  static readonly layerTest = (overrides?: Partial<CheckDocumentShape>): Layer.Layer<CheckDocument> =>
+    Layer.sync(CheckDocument, () => {
+      const service = CheckDocument.makeTest(overrides)
+      const report: CheckDocumentShape["report"] = service.report
+      const checks: CheckDocumentShape["checks"] = service.checks
+      const flush: CheckDocumentShape["flush"] = service.flush
+      return CheckDocument.of({ report, checks, flush })
     })
-  }
 }
 
 type NormalizedSink<E> = Exclude<CheckDocumentSink<E>, (rendered: string) => Effect.Effect<unknown, E>>

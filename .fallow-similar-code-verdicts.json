@@ -1802,6 +1802,87 @@
       "rationale": "entityWriteOp writes an entity's body. readNoIdOp reads a singleton and sends no body. Both go through invokeEntity; only the write changes a record."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:91c85f09bed9cf20fcbcb1892631f623238cf2706d231357328c5469f7b28281",
+      "review_key": "similar-code:review:v1:d87c92373529ea3de68d3298e6a77d963f4cec40d5bad75e6aee02d1c72737c6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Separate package-local test helpers across @beep/github-reporting and @beep/jsonl for scoping a test layer."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fa89ce0a304ac65cb7aa6dbb79343e3e1e694032a00d278d1facbff0368ebe78",
+      "review_key": "similar-code:review:v1:72423172aac85baec3b9b440ce94c045093ba3648496da76a95f50db7750b323",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Separate package-local schema round-trip property helpers in @beep/github-reporting and @beep/markdown with no cross-package test dependency."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:fcc62c404e528fe8afcdf3ef8203067a1e7ff33a1d7a4761a0a802389ea005fa",
+      "review_key": "similar-code:review:v1:533a980248e1e2bd2599265687dc023f69640e8a442df7bb9269487b9ce9c885",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Hook.task.ts within belongs to @beep/repo-cli hook execution, whereas withLayer is a test-only helper in @beep/github-reporting."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0c4b656ecd02e3e94e94c38d67938fb6206689665c363ebe36e16bb09a40f6a2",
+      "review_key": "similar-code:review:v1:34982bb906e3fe0457fd29a5572c142d640d4c56ec7d936f921cc3eb23b4ee39",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "jsonl roundTrip returns a composable decoded value T for reuse by errorRoundTrip, whereas assertCodecRoundTrip asserts round-trip and re-encode idempotence for Void property checks."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:63e277ab3c75931e03b55fc6841a4746b25418327eedfa6e641b4ced71f6ee63",
+      "review_key": "similar-code:review:v1:dbb16f2ee7a0e0c57f0d1a685989d5aecc8e76ec4263a75e52617e0ceadbd0d3",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tsconfig roundTrips supports an optional canonicalize hook, whereas github-reporting roundTrips checks exact codec round-trips with a separate package-local harness."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:dd7458cbd5d9c293614f73f0493595794be820d119ab0d636a43f2f206add573",
+      "review_key": "similar-code:review:v1:bdf57a08e1e5c21e9ddea6ae23e36a8160191158a5804df73926c95b39521020",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Groups.command.ts given belongs to @beep/repo-cli command wiring, whereas withLayer is a test-only helper in @beep/github-reporting."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:827553f30cc48bf4bd75080182f560a731da707bd7013e6e55165eed5ecdfa2a",
+      "review_key": "similar-code:review:v1:c27af0d863bae548590e5329d9f0a4a01817df47fdfbd18fb2a372826e1e34db",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "apps/inventory/cli built is a CLI test folder harness, whereas withLayer is a package-local test helper in @beep/github-reporting."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d6756f649c1fff3cdb0ba9b03510fb787aad6c66a4831ff69333a912abc45680",
+      "review_key": "similar-code:review:v1:a57c5e0f2b9a4c236b1b040ea2edb11a93d2a5e4cf17aa65ab35a18924156ba8",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tsconfig roundTrips registers an it.effect.prop suite with optional canonicalization, whereas assertCodecRoundTrip is an internal single-sample Effect assertion helper."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c4fd52ebd045c0c56e3ad0f0d9bb6140df1d61338240ae2312de19a54a9ec82d",
+      "review_key": "similar-code:review:v1:31a0380d3e3dd310f74b590347eedcfb4beaa4592103a8ef3d289985cf53ced5",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "withRegionsResult is the synchronous Result-returning reconciliation method, while withRegions is the Effect-returning adapter wrapping withRegionsResult."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:e28c44f6438491827351f51d2fd6c8299dda1f97b2b63bd8e1dd5693ed985994",
       "review_key": "similar-code:review:v1:9f26a3a2adb3e8972aefa48e4250f202639e40326182db1909f574575b214bf6",
       "candidate_worthy": false,
@@ -1838,15 +1919,6 @@
       "rationale": "wireKey and regionKeyOf are inverse operations on ManagedDocument: wireKey prepends this.wirePrefix to a region key, while regionKeyOf strips this.wirePrefix from a declared wire key."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:c5cc20cd5a047e55a35a19797353e1d94e3bcaabb1ba28999bffd2059ea28e57",
-      "review_key": "similar-code:review:v1:ba7a727dff757ff3a9b3d9579688df281035375e47f652b368e152d974d0a1e7",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "Separate package-local test helpers across @beep/github-reporting and @beep/jsonl for scoping a test layer."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:8b5df1906453a802554d754bf3aa5d59a6f0cee29922023b255b8a047cae4e7c",
       "review_key": "similar-code:review:v1:c6f814cc7aa09f3509e8265ac9f1e81d58660c2588b518a4c4d9a6a730e7c59e",
       "candidate_worthy": false,
@@ -1872,15 +1944,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Corpus.rules.ts normalized belongs to @beep/repo-cli documentation checks, whereas normalizeSegments is a test-only relative path helper in @beep/github-reporting with no dependency on the CLI."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:1bc8916856225c8603b099016463ae8e6c490d4d68d7a2dee90c9de2dc6869bc",
-      "review_key": "similar-code:review:v1:2393379d973443ba4299493c1cb797f1238bd65d485c7fa53e9a6e01bfd968b4",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "withRegionsResult is the synchronous Result-returning reconciliation method, while withRegions is the Effect-returning adapter wrapping withRegionsResult."
     },
     {
       "candidate_id": "similar-code:candidate:v1:57ce0d525c4d10e3b5ca977bce962a41656e68b66edb5ce0d7a19d6d525dbf5b",

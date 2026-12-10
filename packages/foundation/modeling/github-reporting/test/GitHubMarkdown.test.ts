@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -154,12 +155,12 @@ describe("GitHubMarkdown", () => {
         A.map(link.children, (child) => child.type),
         ["strong", "text", "emphasis", "text", "inlineCode", "text"]
       )
-      const code = link.children[4]
-      if (code?.type !== "inlineCode") return assert.fail("expected inline code")
-      assert.strictEqual(code.value, "left[right")
-      const tail = link.children[5]
-      if (tail?.type !== "text") return assert.fail("expected trailing text")
-      assert.strictEqual(tail.value, " [balanced] [escaped] left]right")
+      assert.deepStrictEqual(
+        A.map(A.drop(link.children, 4), (child) =>
+          P.hasProperty(child, "value") && P.isString(child.value) ? child.value : ""
+        ),
+        ["left[right", " [balanced] [escaped] left]right"]
+      )
     })
 
     it("a url the destination cannot carry raw is angle-bracketed", () => {
