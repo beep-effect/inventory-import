@@ -80,7 +80,10 @@ describe("SPDX parser rejection paths", () => {
     })
   )
   it("reads an operator word inside a maximal idstring run as part of the id, not as an operator", () => {
-    assert.deepStrictEqual(parse("GPL-2.0-or-later"), O.some({ kind: "License", id: "GPL-2.0-or-later", plus: false }))
+    assert.deepStrictEqual<unknown>(
+      parse("GPL-2.0-or-later"),
+      O.some({ kind: "License", id: "GPL-2.0-or-later", plus: false })
+    )
   })
   it.effect(
     "bounds recursion at each grammar entry and recovers on a fresh parse",
@@ -90,7 +93,7 @@ describe("SPDX parser rejection paths", () => {
       const paddingThatTripsTheOrAndOrAtomGuard = ["MIT OR ", "MIT AND ", ""]
       for (const padding of paddingThatTripsTheOrAndOrAtomGuard)
         assertNone(parse(`${padding + Str.repeat(85)("(")}MIT${Str.repeat(85)(")")}`))
-      assert.deepStrictEqual(parse("MIT"), O.some({ kind: "License", id: "MIT", plus: false }))
+      assert.deepStrictEqual<unknown>(parse("MIT"), O.some({ kind: "License", id: "MIT", plus: false }))
     })
   )
 })
