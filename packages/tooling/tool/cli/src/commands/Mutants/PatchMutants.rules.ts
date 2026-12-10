@@ -23,7 +23,7 @@ import { PatchMutantsFinding, PatchRunResult } from "./PatchMutants.schema.ts"
 export const patchMutantsName = "mutants.json"
 
 /**
- * Where the copies go, from `packages/patches` (git ignores it).
+ * Where the copies go, beside the patches (git ignores it).
  *
  * @category constants
  */

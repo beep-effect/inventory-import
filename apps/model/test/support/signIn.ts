@@ -12,7 +12,6 @@
 
 import * as A from "effect/Array"
 import * as ConfigProvider from "effect/ConfigProvider"
-import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -66,8 +65,7 @@ export const siteAuth = ({ store, secureCookies }: { readonly store: MemoryDB; r
       rateLimit: false,
       mayCreateAccount: O.none(),
       passwordToVerify: O.none(),
-      backgroundTasks: O.none(),
-      logContext: Context.empty()
+      backgroundTasks: O.none()
     })
   )
 

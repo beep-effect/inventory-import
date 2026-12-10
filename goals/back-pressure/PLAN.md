@@ -24,9 +24,7 @@ refusals by check, and is what every later step is compared with.
 
 ## Blocker
 
-None for step 0, which reads GitHub and a file and runs no check. Step 1's last proof, one refused Junie edit, waits on
-Junie's JetBrains balance, spent on 2026-12-10; its other routes are paid APIs. Codex in a linked worktree runs the
-hooks of the main clone's working tree, so a machine's main clone is kept at a `main` that holds `.codex/hooks.json`. Step 2 waits on
+None for steps 0 and 1. Step 0 reads GitHub and a file and runs no check. Step 2 waits on
 [check-selection](../check-selection/PLAN.md)'s step 3, which proves a law by file.
 
 ## Benjamin's
@@ -47,8 +45,8 @@ One that turns out to be a product or architecture choice is asked of Benjamin b
   write; the edit record knows the write and holds no path to join on.
 - Step 0: what "read" is for a refusal in CI: the job's end, or the session's first call that returns the log.
 - Step 0: whether a refusal repeated on the next push of the same mistake counts once or twice.
-- Step 1: what each of Codex, Cursor, Junie and Grok offers after an edit. Settled in
-  [the edit stage](history/2026-12-10-step-1.md): each has a hook after the tool, and none can undo the edit.
+- Step 1: what each of Codex, Cursor, Junie and Grok offers after an edit. A harness with no such hook gets the
+  nearest thing it has, and the step says which and what it costs.
 - Step 3: whether the server is the type-checker the packages' `check` task runs, kept open, and how it tells one
   worktree's files from another's.
 - Step 4: whether the similar-code review can name its candidates for one file under the ceiling.

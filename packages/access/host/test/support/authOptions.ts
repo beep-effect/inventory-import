@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
@@ -46,7 +45,6 @@ export const choices = {
   rateLimit: true,
   mayCreateAccount: O.none(),
   passwordToVerify: O.none(),
-  backgroundTasks: O.none(),
-  logContext: Context.empty()
+  backgroundTasks: O.none()
 }
 export const secret = Redacted.make("a-test-secret-long-enough-for-better-auth")

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8a47ec1a2e100a527c41e7ac51583f7069b46c50d4449994feed233c733de5bf",
+  "review_key": "similar-code:review:v1:b33c52553b156ae0910134080765f720a8d8d64770a500357c94478cfcd82159",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recordingTracer supports an onStart callback hook used to trigger client disconnects at named spans and returns {tracer, layer, spans: () => ended} in apps/inventory server tests; makeSpanRecorder is a minimal {spans, tracerLayer} helper in packages/drivers/better-auth tests with no lifecycle hook."
+}

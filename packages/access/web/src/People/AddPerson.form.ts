@@ -31,6 +31,7 @@ import { accessKeys } from "../Access.data.ts"
 import type { AccessApiClient } from "../Access.runtime.ts"
 import { accessApi } from "../Access.runtime.ts"
 import { accessFormsFor } from "../Access/AccessForms.runtime.ts"
+import { emailRefused } from "../Access/AuthWords.data.ts"
 import { $I } from "../internal/identity.ts"
 import { addOpen } from "./People.atoms.ts"
 
@@ -40,14 +41,6 @@ import { addOpen } from "./People.atoms.ts"
  * @category constants
  */
 export const emailMissing = "Give the email the person signed up with."
-
-/**
- * What it says of an email the contract does not read as one: the sentence `sayError` says when the server refuses
- * the email of a request.
- *
- * @category constants
- */
-export const emailRefused = "Email was not accepted. Check it and try again."
 
 /**
  * What the role box says of a value that is no role: the contract's own sentence for a role left out of `AddPerson`.

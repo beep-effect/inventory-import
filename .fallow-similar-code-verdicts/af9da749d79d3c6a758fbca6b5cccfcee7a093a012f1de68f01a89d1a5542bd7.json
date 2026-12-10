@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af9da749d79d3c6a758fbca6b5cccfcee7a093a012f1de68f01a89d1a5542bd7",
+  "review_key": "similar-code:review:v1:371861ad7a57d03b7402cc9a78908404c91e75d520bc3dae21f046f5ab441041",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "successorRow decides the register row written before a successor thread starts (only while the lease is lapsed, replacing a stale row); successorStarted points that row at the started thread's id and marks it running. Two writes of one start, in order."
+}
