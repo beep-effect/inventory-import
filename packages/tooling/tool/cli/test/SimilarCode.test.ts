@@ -8,9 +8,11 @@ import { render } from "../src/Report.schema.ts"
 import {
   SimilarCodeDiscovery,
   SimilarCodeFinding,
+  SimilarCodeVerdict,
   SimilarCodeVerdicts,
   answerFindings,
   comparisonCapped,
+  gatheredVerdicts,
   halves,
   joinedFindings,
   partialFindings,
@@ -18,6 +20,7 @@ import {
   sliceCandidates,
   sliceDiscovery,
   unembedded,
+  verdictFileName,
   verdictsOf
 } from "../src/commands/Ci/SimilarCode.task.ts"
 import { json, printed } from "./support/tree.ts"
@@ -133,13 +136,13 @@ describe("ci similar-code", () => {
     expect(printed(report)).toEqual([
       "out: similar-code WARN  a.json is a partial discovery: fallow stopped at limits it fixes, so other candidates may exist beyond them; what stopped it:",
       "out:   phase comparison partial (500): limit",
-      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow-similar-code-verdicts.json"
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow-similar-code-verdicts"
     ])
   })
 
   it("passes when a verdict matched every candidate", () => {
     expect(findings({ code: 0, stdout: reviewed("review-key"), stderr: "" })).toEqual([
-      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow-similar-code-verdicts.json"
+      "out: similar-code OK  each of the 1 candidates of 1 discoveries has a verdict in .fallow-similar-code-verdicts"
     ])
   })
 
@@ -147,7 +150,7 @@ describe("ci similar-code", () => {
     const lines = findings({ code: 1, stdout: reviewed("unverified"), stderr: "1 candidate has no verdict" })
     expect(lines).toHaveLength(2)
     expect(lines[0]).toMatch(
-      /^err: similar-code FAIL {2}1 candidates have no verdict in \.fallow-similar-code-verdicts\.json\. /
+      /^err: similar-code FAIL {2}1 candidates have no verdict in \.fallow-similar-code-verdicts\. /
     )
     expect(lines[0]).toContain("--candidates similar.json")
     expect(lines[1]).toBe("err:   sc_0001  review_key scr_0001  0.912  src/a.ts:12 readRows  src/b.ts:40 loadRows")
@@ -171,7 +174,7 @@ describe("ci similar-code", () => {
       )
     )
     expect(together).toEqual([
-      "out: similar-code OK  each of the 2 candidates of 2 discoveries has a verdict in .fallow-similar-code-verdicts.json"
+      "out: similar-code OK  each of the 2 candidates of 2 discoveries has a verdict in .fallow-similar-code-verdicts"
     ])
     const open = joinedFindings([
       shard({ match: "candidate-id", file: "a.json" }),
@@ -249,5 +252,37 @@ describe("ci similar-code", () => {
       "--output-file",
       "out/slice-000.json"
     ])
+  })
+
+  it("names a verdict's file by its review key, and refuses a misnamed file or a candidate given twice", () => {
+    const verdict = (ids: { readonly id: string; readonly key: string }) =>
+      S.decodeResult(SimilarCodeVerdict)({
+        candidate_id: ids.id,
+        review_key: ids.key,
+        candidate_worthy: true,
+        behaviorally_equivalent: false,
+        refactor_safe: false,
+        outcome: "related-but-distinct",
+        rationale: "Both read rows; only one keeps empty cells."
+      }).pipe(Result.getOrThrow)
+    const first = verdict({ id: "similar-code:candidate:v1:c1", key: "similar-code:review:v1:aa11" })
+    const second = verdict({ id: "similar-code:candidate:v1:c2", key: "similar-code:review:v1:bb22" })
+    expect(verdictFileName(first.review_key)).toBe("aa11.json")
+    const gathered = gatheredVerdicts([
+      { file: "aa11.json", verdict: first },
+      { file: "bb22.json", verdict: second }
+    ]).pipe(Result.getOrThrow)
+    expect(A.map(gathered.verdicts, (one) => one.candidate_id)).toEqual([first.candidate_id, second.candidate_id])
+    expect(gathered.schema_version).toBe("1")
+    expect(gatheredVerdicts([{ file: "bb22.json", verdict: first }])).toEqual(
+      Result.fail("bb22.json holds the verdict on similar-code:review:v1:aa11, whose file is aa11.json")
+    )
+    const again = verdict({ id: first.candidate_id, key: "similar-code:review:v1:cc33" })
+    expect(
+      gatheredVerdicts([
+        { file: "aa11.json", verdict: first },
+        { file: "cc33.json", verdict: again }
+      ])
+    ).toEqual(Result.fail("aa11.json and cc33.json both give a verdict on similar-code:candidate:v1:c1"))
   })
 })

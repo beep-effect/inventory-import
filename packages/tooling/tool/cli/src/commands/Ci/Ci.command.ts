@@ -82,7 +82,7 @@ import {
   similarCodeScanStep,
   similarCodeStep,
   sliceFiles,
-  verdictsFile
+  verdictsFolder
 } from "./SimilarCode.task.ts"
 
 const commit = Argument.String("commit").pipe(Argument.withDescription("The commit CI checked, its full hash"))
@@ -324,10 +324,10 @@ export const ciSimilarCodeCommand = Command.make(
   ({ candidates }) => similarCodeStep(candidates)
 ).pipe(
   Command.withShortDescription(
-    `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFile}; exit 1 with what is open`
+    `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFolder}; exit 1 with what is open`
   ),
   Command.withDescription(
-    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against ${verdictsFile}, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against the verdicts of ${verdictsFolder}, one file for each verdict named by its review key's last part (a file named otherwise, or two files on one candidate, fail), failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
   ),
   example({
     words: '"$RUNNER_TEMP/similar-code.json"',
