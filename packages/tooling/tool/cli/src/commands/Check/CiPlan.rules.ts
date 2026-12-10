@@ -568,7 +568,7 @@ const skippedMarksOf = (input: {
     [input.hasPreview, "skipped:preview"],
     [input.hasFallow, "skipped:fallow"]
   ]
-  return A.filterMap(entries, ([present, label]) => (present ? O.none() : O.some(label)))
+  return A.flatMap(entries, ([present, label]) => (present ? A.empty<string>() : A.of(label)))
 }
 
 const laneOf = (input: { readonly plan: CiPlan; readonly anyHeavy: boolean }): string => {
