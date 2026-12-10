@@ -499,6 +499,7 @@ layer(fixture)("the D1 Items endpoints", (it) => {
       const line = yield* audit("Took back an import")
       const taken = yield* imports.takeBack(
         TakeBackWrite.make({
+          line: "WithTheWrite",
           draft,
           fileName: head.fileName,
           takeBack: line.id,

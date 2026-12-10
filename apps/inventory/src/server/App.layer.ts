@@ -26,6 +26,8 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
+import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/ImportLineSource.port"
+import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
 import type { AccessLive } from "@inventory/access-host/Host"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
@@ -33,8 +35,10 @@ import { McpItemSource, McpRoute } from "@inventory/access-host/McpItems"
 import { readerMiddleware } from "@inventory/access-host/ReaderMiddleware"
 import { SignInRoute } from "@inventory/access-host/SignIn"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
 import { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { CatalogLive } from "@inventory/catalog-host/Host"
+import { ModelLineStoreD1 } from "@inventory/catalog-host/ModelLineStoreD1"
 import type { Identity } from "@inventory/kernel/Identity"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -178,6 +182,23 @@ export const McpItemsFromImports = Layer.effect(
 )
 
 /**
+ * The confirm and take-back lines the catalog's model keeps, as Activity reads them, over whatever provides
+ * `ModelLineStore`: both speak the kernel's `ImportLines`, so the lines pass as they are stored, with the trail's lines
+ * they stand in for.
+ *
+ * @category layers
+ */
+export const ImportLinesFromCatalog = Layer.effect(
+  ImportLineSource,
+  Effect.gen(function* () {
+    const store = yield* ModelLineStore
+    const recent: ImportLineSourceShape["recent"] = ({ organization, most }) =>
+      store.recent({ organizationId: organization, most })
+    return ImportLineSource.of({ recent })
+  })
+)
+
+/**
  * Every service the handlers use, on a given model service, the app's models and the one session lookup: the Worker
  * passes `ModelLive` (its key), the models where they run (over the binding, or in memory under plain Vite) and
  * `SessionLookupLive`; the tests none or a scripted model, the models in memory and the header lookup. Built once and
@@ -195,8 +216,11 @@ export const servicesWith = <E, R, ME, MR, SE, SR>(options: {
   /** The session lookup shared by the app and the in-memory model host. */
   readonly sessions: Layer.Layer<SessionLookup, SE, SR>
 }) => {
-  // The access context (its ports on D1 and the session answer) and the model.
-  const base = Layer.mergeAll(options.access(options), options.ai)
+  // The access context (its ports on D1 and the session answer) and the model. Its audit trail reads the confirm and
+  // take-back lines the catalog's model keeps (`ImportLineSource`), which Confirm and Take back no longer write to
+  // the trail where the model took them.
+  const importLines = ImportLinesFromCatalog.pipe(Layer.provide(ModelLineStoreD1))
+  const base = Layer.mergeAll(options.access(options).pipe(Layer.provide(importLines)), options.ai)
   // The app's models, the session lookup beside them, and the gateway to the day's model allowance through them.
   const reach = options.models.pipe(Layer.provideMerge(options.sessions), Layer.provide(base))
   const gateway = ModelAllowanceOverUsage.pipe(Layer.provide(reach))

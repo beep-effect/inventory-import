@@ -3,6 +3,8 @@ type: Decision
 title: "Activity reads both tables, each import line once"
 date: 2026-12-10
 state: answered
+governs:
+  - packages/catalog/host/src/ModelLineStore.adapter.ts
 chose: benjamin
 asked: dialog
 options:

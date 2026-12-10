@@ -12,6 +12,7 @@ import { Uuid } from "@inventory/catalog-contract/values/Uuid.value"
 import { Activity } from "@inventory/kernel/Activity"
 
 import { $I } from "../../internal/identity.ts"
+import { LineKept } from "./LineKept.value.ts"
 
 /**
  * One take-back of an import, as it is written
@@ -32,6 +33,12 @@ export class TakeBackWrite extends S.Opaque<TakeBackWrite, { readonly brand: uni
     ),
     audit: Activity.pipe(
       S.annotateKey({ description: '"TookBackAnImport": its detail is filled in by the batch from what it counted' })
+    ),
+    line: LineKept.pipe(
+      S.annotateKey({
+        description:
+          "Where the take-back's Activity line is kept: written with the take-back, or by the catalog's model, which recorded it"
+      })
     )
   }).pipe($I.annotate("TakeBackWrite", { description: "One take-back of an import, as it is written" }))
 ) {}
@@ -47,5 +54,6 @@ export declare namespace TakeBackWrite {
     readonly takeBack: string
     readonly confirms: ReadonlyArray<string>
     readonly audit: Activity.Encoded
+    readonly line: LineKept.Encoded
   }
 }

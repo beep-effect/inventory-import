@@ -385,6 +385,7 @@ class StoredLine extends S.Opaque<StoredLine, { readonly brand: unique symbol }>
     organizationId: S.String,
     by: S.String,
     byName: S.String,
+    press: S.String,
     fact: S.Union([ActivityFact.cases.Imported, ActivityFact.cases.TookBack]).pipe(
       S.fromJsonString,
       S.OptionFromNullOr
@@ -472,8 +473,8 @@ const heldOnD1 = Effect.fn("ImportBatchStoreTest.heldOnD1")(function* (of: {
   const stored = yield* SqlSchema.findAll({
     Request: S.Void,
     Result: StoredLine,
-    execute: () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, action, detail, fact,
-        createdAt AS at
+    execute: () => sql`SELECT id, organizationId, actorId AS "by", actorName AS byName, pressId AS press, action,
+        detail, fact, createdAt AS at
       FROM importLineRow WHERE organizationId = ${organizationId} AND id IN ${sql.in(lines)}`
   })(undefined)
   const marks = yield* SqlSchema.findAll({

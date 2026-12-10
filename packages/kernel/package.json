@@ -15,6 +15,7 @@
     "./AgentRun": "./src/AgentRun.schema.ts",
     "./ActivityCatalog": "./src/Activity.catalog.ts",
     "./Activity": "./src/Activity.schema.ts",
+    "./ImportLine": "./src/ImportLine.schema.ts",
     "./AccessError": "./src/AccessError.errors.ts",
     "./Invariant": "./src/Invariant.errors.ts",
     "./Storage": "./src/Storage.errors.ts",
