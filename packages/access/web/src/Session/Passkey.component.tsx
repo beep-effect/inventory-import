@@ -7,16 +7,21 @@
 import { useAtom, useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
+import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 import { Button } from "@inventory/ui/components/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@inventory/ui/components/dialog"
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
 import { passkeySettingsOf, passkeysOpen, signInWithPasskey } from "./Passkey.atoms.ts"
+
+const readPasskey = readScalarForm(
+  S.Struct({ name: S.String.annotateKey({ description: "Display name for the passkey" }) })
+)
 
 type MemberSettings = ReturnType<typeof passkeySettingsOf>
 
@@ -94,8 +99,8 @@ function AddPasskey({ settings }: { readonly settings: MemberSettings }) {
       className="grid gap-3"
       onSubmit={(event) => {
         event.preventDefault()
-        const name = new FormData(event.currentTarget).get("name")
-        if (P.isString(name)) add(name)
+        const value = readPasskey(event.currentTarget)
+        if (O.isSome(value)) add(value.value.name)
       }}
     >
       <Field>

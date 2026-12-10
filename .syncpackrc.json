@@ -138,6 +138,7 @@
         "fallow",
         "fallow-similar-code",
         "fallow-type-aware",
+        "jsdom",
         "lucide-react",
         "oxfmt",
         "oxlint",

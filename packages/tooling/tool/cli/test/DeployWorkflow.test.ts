@@ -696,7 +696,7 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "CI, which staging waits for, is the workflow named CI and checks main, the release branches, pull requests and the merge queue's groups, and runs the night at 03:17 UTC and on request",
+    "CI, which staging waits for, is the workflow named CI and checks main, the release branches, pull requests and the merge queue's groups, and runs the night at 03:17 UTC and on request, red on purpose when asked",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const source = yield* text("ci.yml")
       const parsed: unknown = parse(source)
@@ -708,7 +708,15 @@ layer(here)("the deploy workflow", (it) => {
           pull_request: null,
           merge_group: null,
           schedule: [{ cron: "17 3 * * *" }],
-          workflow_dispatch: null
+          workflow_dispatch: {
+            inputs: {
+              rehearse_red: {
+                description: "Fail one job on purpose, to rehearse a red night. It stops merges until a green night.",
+                type: "boolean",
+                default: false
+              }
+            }
+          }
         }
       })
     })

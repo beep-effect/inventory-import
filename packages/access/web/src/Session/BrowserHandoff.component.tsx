@@ -5,7 +5,7 @@
  */
 
 import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react"
-import * as P from "effect/Predicate"
+import * as O from "effect/Option"
 import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
 
-import { handoffOpen, redeemHandoff, startHandoff } from "./BrowserHandoff.atoms.ts"
+import { handoffOpen, readHandoff, redeemHandoff, startHandoff } from "./BrowserHandoff.atoms.ts"
 
 /**
  * The account menu's handoff dialog, which clears the displayed code on close.
@@ -87,10 +87,10 @@ export function BrowserHandoffSignIn() {
           onSubmit={(event) => {
             event.preventDefault()
             const form = event.currentTarget
-            const code = new FormData(form).get("handoff")
-            if (P.isString(code)) {
+            const code = readHandoff(form)
+            if (O.isSome(code)) {
               form.reset()
-              submit(Redacted.make(code))
+              submit(code.value.token)
             }
           }}
         >
@@ -98,7 +98,7 @@ export function BrowserHandoffSignIn() {
             <FieldLabel htmlFor="received-handoff">Code from your signed-in browser</FieldLabel>
             <Input
               id="received-handoff"
-              name="handoff"
+              name="token"
               type="password"
               autoComplete="off"
               autoCapitalize="none"
