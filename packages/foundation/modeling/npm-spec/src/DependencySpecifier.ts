@@ -4,7 +4,6 @@
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import type * as Brand from "effect/Brand"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -322,12 +321,12 @@ const projectRangeModifier: {
 )
 
 const splitWorkspaceRest = (rest: string): { readonly target: O.Option<string>; readonly range: string } =>
-  O.match(
-    O.filter(Str.lastIndexOf("@")(rest), (index) => index > 0),
-    {
+  Str.lastIndexOf("@")(rest).pipe(
+    O.filter((index) => index > 0),
+    O.match({
       onNone: () => ({ target: O.none(), range: rest }),
       onSome: (lastAt) => ({ target: O.some(Str.slice(0, lastAt)(rest)), range: Str.slice(lastAt + 1)(rest) })
-    }
+    })
   )
 
 const projectWorkspaceRange: {
@@ -469,8 +468,7 @@ export declare namespace CatalogSpecifier {
 export class WorkspaceSpecifier extends S.Class<WorkspaceSpecifier, { readonly brand: unique symbol }>(
   $I.id("WorkspaceSpecifier")
 )(
-  {
-    _tag: S.tag("Workspace"),
+  S.TaggedStruct("Workspace", {
     /** The original specifier string. */
     raw: S.String.pipe(S.annotateKey({ description: "The original specifier string." })),
     /** The part after `workspace:` (e.g. `*`, `^1.2.3`, or an alias form). */
@@ -479,7 +477,7 @@ export class WorkspaceSpecifier extends S.Class<WorkspaceSpecifier, { readonly b
         description: "The part after `workspace:` (e.g. `*`, `^1.2.3`, or an alias form)."
       })
     )
-  },
+  }).fields,
   {
     description: "A `workspace:` reference."
   }

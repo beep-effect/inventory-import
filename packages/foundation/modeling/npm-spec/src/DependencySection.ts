@@ -19,7 +19,7 @@ import { $I } from "./internal/identity.ts"
  * ```ts
  * import { DependencyKind } from "@beep/npm-spec/DependencySection"
  *
- * DependencyKind.decodeUnknownEffect("Dev")
+ * void DependencyKind.decodeUnknownEffect("Dev")
  * ```
  *
  * @category models
@@ -52,7 +52,7 @@ export declare namespace DependencyKind {
  * ```ts
  * import { DependencyField } from "@beep/npm-spec/DependencySection"
  *
- * DependencyField.decodeUnknownEffect("peerDependencies")
+ * void DependencyField.decodeUnknownEffect("peerDependencies")
  * ```
  *
  * @category models

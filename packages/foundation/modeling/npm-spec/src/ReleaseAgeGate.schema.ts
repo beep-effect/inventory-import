@@ -6,7 +6,7 @@
 
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
-import { constVoid, dual } from "effect/Function"
+import { constVoid, dual, pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -243,9 +243,12 @@ export class ReleaseAgeGate extends S.Class<ReleaseAgeGate, { readonly brand: un
       return Result.fromOption(P.isNumber(age) && Number.isFinite(age) ? O.some(age) : O.none(), constVoid)
     })
     const ageMinutes = A.isReadonlyArrayNonEmpty(ages) ? Math.max(0, ...ages) : 0
-    const exclude = A.flatMap(contributions, (contribution) =>
-      P.isUndefined(contribution.exclude) ? [] : contribution.exclude
-    ).pipe(HashSet.fromIterable, A.fromIterable, A.sort(Str.Order))
+    const exclude = pipe(
+      A.flatMap(contributions, (contribution) => (P.isUndefined(contribution.exclude) ? [] : contribution.exclude)),
+      HashSet.fromIterable,
+      A.fromIterable,
+      A.sort(Str.Order)
+    )
     return ReleaseAgeGate.make({ ageMinutes, exclude })
   }
 

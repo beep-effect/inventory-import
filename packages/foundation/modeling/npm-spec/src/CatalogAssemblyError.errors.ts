@@ -166,9 +166,9 @@ export class CatalogAssemblyError extends S.TaggedError<CatalogAssemblyError, { 
    */
   get failure(): CatalogAssemblyFailureValue {
     return CatalogAssemblySource.match(this.source, {
-      Manifest: () => ({ source: "Manifest", path: this.path, cause: this.cause }),
-      Catalog: () => ({ source: "Catalog", path: this.path, cause: this.cause }),
-      Hooks: () =>
+      Manifest: (): CatalogAssemblyFailureValue => ({ source: "Manifest", path: this.path, cause: this.cause }),
+      Catalog: (): CatalogAssemblyFailureValue => ({ source: "Catalog", path: this.path, cause: this.cause }),
+      Hooks: (): CatalogAssemblyFailureValue =>
         P.isUndefined(this.reason)
           ? { source: "Hooks", path: this.path, cause: this.cause }
           : { source: "Hooks", path: this.path, cause: this.cause, reason: this.reason }

@@ -12,7 +12,7 @@ import {
   SriIntegrityHash
 } from "@beep/npm-spec/IntegrityHash"
 
-import { defaultRuns, roundTrips } from "./support/fcRuns.ts"
+import { defaultRuns, roundTrips, roundTripsWith } from "./support/fcRuns.ts"
 
 const GeneratableIntegrity = IntegrityHash.check(
   S.isPattern(
@@ -24,11 +24,15 @@ const CompleteSha512DigestsTheSriBridgeCanInvert = CorepackIntegrityHash.check(S
 describe("IntegrityHash property floor", () => {
   roundTrips("IntegrityAlgorithm", IntegrityAlgorithm)
   roundTrips("InvalidIntegrityHashError", InvalidIntegrityHashError)
-  roundTrips("IntegrityHash", IntegrityHash, GeneratableIntegrity)
+  roundTripsWith("IntegrityHash", IntegrityHash, GeneratableIntegrity)
   roundTrips("SriIntegrityHash", SriIntegrityHash)
   roundTrips("InvalidSriIntegrityHashError", InvalidSriIntegrityHashError)
   roundTrips("CorepackIntegrityHash", CorepackIntegrityHash)
-  roundTrips("CorepackIntegrityHash.FromSri", CorepackIntegrityHash.FromSri, CompleteSha512DigestsTheSriBridgeCanInvert)
+  roundTripsWith(
+    "CorepackIntegrityHash.FromSri",
+    CorepackIntegrityHash.FromSri,
+    CompleteSha512DigestsTheSriBridgeCanInvert
+  )
 })
 
 it.effect.prop(

@@ -33,10 +33,10 @@ export interface CatalogResolverShape {
      * import * as Effect from "effect/Effect"
      * import { pipe } from "effect/Function"
      * import * as O from "effect/Option"
-     * import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
+     * import { CatalogResolver, type CatalogResolverShape } from "@beep/npm-spec/CatalogResolver"
      *
      * const program = Effect.gen(function* () {
-     *   const resolver = yield* CatalogResolver
+     *   const resolver: CatalogResolverShape = yield* CatalogResolver
      *   return yield* pipe("effect", resolver.rangeOf(O.some("build")))
      * })
      * void program
@@ -53,10 +53,10 @@ export interface CatalogResolverShape {
      * ```ts
      * import * as Effect from "effect/Effect"
      * import * as O from "effect/Option"
-     * import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
+     * import { CatalogResolver, type CatalogResolverShape } from "@beep/npm-spec/CatalogResolver"
      *
      * const program = Effect.gen(function* () {
-     *   const resolver = yield* CatalogResolver
+     *   const resolver: CatalogResolverShape = yield* CatalogResolver
      *   return yield* resolver.rangeOf("effect", O.none())
      * })
      * void program

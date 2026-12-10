@@ -2,16 +2,18 @@ import { describe, it } from "@effect/vitest"
 import { assertNone } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { Default } from "@beep/npm-spec"
 import type { CatalogAssemblyError } from "@beep/npm-spec/CatalogAssemblyError"
 import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
 import type { DependencyResolutionError } from "@beep/npm-spec/WorkspaceResolver"
 import { WorkspaceResolver } from "@beep/npm-spec/WorkspaceResolver"
 
 import { defaultRuns } from "./support/fcRuns.ts"
+
+const Default = Layer.mergeAll(CatalogResolver.noop, WorkspaceResolver.noop)
 
 describe("npm entrypoint default layer properties", () => {
   it.layer(Default, { timeout: "30 seconds" })("composite default", (it) => {
