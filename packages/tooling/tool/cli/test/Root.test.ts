@@ -126,6 +126,7 @@ const mounted = [
   "purge",
   "push",
   "quality",
+  "quickbooks-online",
   "release",
   "schema-idioms",
   "scratch",

@@ -203,71 +203,79 @@ export const formIssueFormatterWith = ({
       OneOf: () => simple("OneOf")
     })
   }
+  /** A filter's own expected text and its representation, for an invalid value whose schema did not word it. */
+  const filterExpected = (issue: Parameters<SchemaIssue.CheckHook>[0]) => {
+    if (!(issue.issue instanceof SchemaIssue.InvalidValue) || P.isString(issue.issue.annotations?.expected))
+      return O.none()
+    const annotations = issue.filter.annotations
+    const representation = O.fromUndefinedOr(annotations?.representation)
+    if (!P.isString(annotations?.expected)) return O.none()
+    return O.some({ expected: FormIssue.cases.Expected.make({ expected: annotations.expected }), representation })
+  }
   const checkHook: SchemaIssue.CheckHook = (issue) => {
     const field = fieldCheck(issue)
     if (P.isString(field)) return field
     const annotated = SchemaIssue.defaultCheckHook(issue)
     if (P.isString(annotated)) return annotated
-    if (!(issue.issue instanceof SchemaIssue.InvalidValue) || P.isString(issue.issue.annotations?.expected))
-      return undefined
-    const annotations = issue.filter.annotations
-    const representation = O.fromUndefinedOr(annotations?.representation)
-    if (!P.isString(annotations?.expected)) return undefined
-    const expected = FormIssue.cases.Expected.make({ expected: annotations.expected })
-    const represented = () => {
-      if (O.isNone(representation)) return expected
-      const { id, payload } = representation.value
-      return Match.value(id).pipe(
-        Match.when("effect/schema/isInt", () => FormIssue.cases.Integer.make({})),
-        Match.when("effect/schema/isMinLength", () =>
-          P.hasProperty(payload, "minLength") && S.is(S.Natural)(payload.minLength)
-            ? FormIssue.cases.MinimumLength.make({ bound: payload.minLength })
-            : expected
-        ),
-        Match.when("effect/schema/isMaxLength", () =>
-          P.hasProperty(payload, "maxLength") && S.is(S.Natural)(payload.maxLength)
-            ? FormIssue.cases.MaximumLength.make({ bound: payload.maxLength })
-            : expected
-        ),
-        Match.when("effect/schema/isGreaterThanOrEqualTo", () =>
-          P.hasProperty(payload, "minimum") && S.is(S.Finite)(payload.minimum)
-            ? FormIssue.cases.Minimum.make({ bound: payload.minimum })
-            : expected
-        ),
-        Match.when("effect/schema/isLessThanOrEqualTo", () =>
-          P.hasProperty(payload, "maximum") && S.is(S.Finite)(payload.maximum)
-            ? FormIssue.cases.Maximum.make({ bound: payload.maximum })
-            : expected
-        ),
-        Match.when("effect/schema/isGreaterThan", () =>
-          P.hasProperty(payload, "exclusiveMinimum") && S.is(S.Finite)(payload.exclusiveMinimum)
-            ? FormIssue.cases.Greater.make({ bound: payload.exclusiveMinimum })
-            : expected
-        ),
-        Match.when("effect/schema/isLessThan", () =>
-          P.hasProperty(payload, "exclusiveMaximum") && S.is(S.Finite)(payload.exclusiveMaximum)
-            ? FormIssue.cases.Less.make({ bound: payload.exclusiveMaximum })
-            : expected
-        ),
-        Match.when("effect/schema/isBetween", () =>
-          P.hasProperty(payload, "minimum") &&
-          S.is(S.Finite)(payload.minimum) &&
-          P.hasProperty(payload, "maximum") &&
-          S.is(S.Finite)(payload.maximum)
-            ? FormIssue.cases.Between.make({ minimum: payload.minimum, maximum: payload.maximum })
-            : expected
-        ),
-        Match.orElse(() => expected)
-      )
-    }
-    const standard = represented()
-    // A field may override the expected value while retaining the built-in representation.
-    const message = say(
-      English.words.say(standard, formIssues) === English.words.say(expected, formIssues) ? standard : expected
-    )
-    return SchemaIssue.hasInput(issue)
-      ? say(FormIssue.cases.Got.make({ expected: message, input: Formatter.format(issue.input) }))
-      : message
+    return O.match(filterExpected(issue), {
+      onNone: () => undefined,
+      onSome: ({ expected, representation }) => {
+        const represented = () => {
+          if (O.isNone(representation)) return expected
+          const { id, payload } = representation.value
+          return Match.value(id).pipe(
+            Match.when("effect/schema/isInt", () => FormIssue.cases.Integer.make({})),
+            Match.when("effect/schema/isMinLength", () =>
+              P.hasProperty(payload, "minLength") && S.is(S.Natural)(payload.minLength)
+                ? FormIssue.cases.MinimumLength.make({ bound: payload.minLength })
+                : expected
+            ),
+            Match.when("effect/schema/isMaxLength", () =>
+              P.hasProperty(payload, "maxLength") && S.is(S.Natural)(payload.maxLength)
+                ? FormIssue.cases.MaximumLength.make({ bound: payload.maxLength })
+                : expected
+            ),
+            Match.when("effect/schema/isGreaterThanOrEqualTo", () =>
+              P.hasProperty(payload, "minimum") && S.is(S.Finite)(payload.minimum)
+                ? FormIssue.cases.Minimum.make({ bound: payload.minimum })
+                : expected
+            ),
+            Match.when("effect/schema/isLessThanOrEqualTo", () =>
+              P.hasProperty(payload, "maximum") && S.is(S.Finite)(payload.maximum)
+                ? FormIssue.cases.Maximum.make({ bound: payload.maximum })
+                : expected
+            ),
+            Match.when("effect/schema/isGreaterThan", () =>
+              P.hasProperty(payload, "exclusiveMinimum") && S.is(S.Finite)(payload.exclusiveMinimum)
+                ? FormIssue.cases.Greater.make({ bound: payload.exclusiveMinimum })
+                : expected
+            ),
+            Match.when("effect/schema/isLessThan", () =>
+              P.hasProperty(payload, "exclusiveMaximum") && S.is(S.Finite)(payload.exclusiveMaximum)
+                ? FormIssue.cases.Less.make({ bound: payload.exclusiveMaximum })
+                : expected
+            ),
+            Match.when("effect/schema/isBetween", () =>
+              P.hasProperty(payload, "minimum") &&
+              S.is(S.Finite)(payload.minimum) &&
+              P.hasProperty(payload, "maximum") &&
+              S.is(S.Finite)(payload.maximum)
+                ? FormIssue.cases.Between.make({ minimum: payload.minimum, maximum: payload.maximum })
+                : expected
+            ),
+            Match.orElse(() => expected)
+          )
+        }
+        const standard = represented()
+        // A field may override the expected value while retaining the built-in representation.
+        const message = say(
+          English.words.say(standard, formIssues) === English.words.say(expected, formIssues) ? standard : expected
+        )
+        return SchemaIssue.hasInput(issue)
+          ? say(FormIssue.cases.Got.make({ expected: message, input: Formatter.format(issue.input) }))
+          : message
+      }
+    })
   }
   return SchemaIssue.makeFormatterStandardSchemaV1({ leafHook, checkHook })
 }

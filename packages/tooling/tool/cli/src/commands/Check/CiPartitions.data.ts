@@ -225,18 +225,10 @@ export const partitions: ReadonlyArray<Partition> = [
     id: "laws-scratch",
     name: "The root laws, the scratchpad's tests",
     required: "Check",
-    work: namedRootLaws([
-      law("scratch-tests"),
-      law("scratch"),
-      law("scratch-lint"),
-      law("tags"),
-      "@beep/repo-cli#patches:prove",
-      law("identity"),
-      law("ontology-terms")
-    ]),
+    work: namedRootLaws([law("scratch-tests"), law("scratch"), law("scratch-lint")]),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws-scratch" }),
     reach: PartitionReach.cases.Every.make({}),
-    weight: 425,
+    weight: 380,
     alone: O.none()
   }),
   Partition.make({
@@ -267,7 +259,7 @@ export const partitions: ReadonlyArray<Partition> = [
     work: PartitionWork.cases.Laws.make({ shard: "Root", laws: LawSelection.cases.Rest.make({}) }),
     runner: laws({ concurrency: 10, times: "turbo-runs-laws" }),
     reach: PartitionReach.cases.Every.make({}),
-    weight: 290,
+    weight: 350,
     alone: O.none()
   }),
   Partition.make({
@@ -301,28 +293,28 @@ export const partitions: ReadonlyArray<Partition> = [
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow", "test:live"],
-      selection: PackageSelection.cases.Named.make({ packages: ["@inventory/app"] }),
-      slowShard: O.some(SlowShard.make({ index: 2, count: 2, package: "@inventory/app", task: "test:slow" })),
+      selection: PackageSelection.cases.AllBut.make({ packages: ["@inventory/app"] }),
+      slowShard: O.none(),
       extras: ["DataGrid"]
     }),
     runner: slowTests("turbo-runs-slow"),
     reach: profiled("slow"),
-    weight: 365,
+    weight: 363,
     alone: O.none()
   }),
   Partition.make({
     id: "slow-others",
-    name: "Slow tests of the other workspaces",
+    name: "The app's slow tests, the second half",
     required: "Check",
     work: PartitionWork.cases.Turbo.make({
       tasks: ["test:slow", "test:live"],
-      selection: PackageSelection.cases.AllBut.make({ packages: ["@inventory/app"] }),
-      slowShard: O.none(),
+      selection: PackageSelection.cases.Named.make({ packages: ["@inventory/app"] }),
+      slowShard: O.some(SlowShard.make({ index: 2, count: 2, package: "@inventory/app", task: "test:slow" })),
       extras: []
     }),
     runner: slowTests("turbo-runs-slow-others"),
     reach: profiled("slow"),
-    weight: 290,
+    weight: 419,
     alone: O.none()
   }),
   Partition.make({

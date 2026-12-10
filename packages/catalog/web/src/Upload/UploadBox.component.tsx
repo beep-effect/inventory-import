@@ -7,7 +7,6 @@
 
 import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
 import * as React from "react"
@@ -94,9 +93,11 @@ function Picker(props: PickerProps) {
           props.onFile(file)
         })
       }
-      onFileReject={dual(2, (file: File, why: string): void =>
-        props.onProblem(O.some(rejectedSentence({ fileName: file.name, why })))
-      )}
+      onReject={(rejected) =>
+        O.map(A.head(rejected), ({ file, reasons }) =>
+          props.onProblem(O.some(rejectedSentence({ fileName: file.name, reasons })))
+        )
+      }
     >
       <FileUploadDropzone className="min-h-40">
         {/* Nobody drags a file on a phone. */}

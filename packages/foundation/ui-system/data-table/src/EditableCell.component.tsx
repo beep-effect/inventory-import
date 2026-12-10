@@ -21,6 +21,7 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { CalendarIcon } from "lucide-react"
@@ -32,9 +33,8 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
 import { Command, CommandGroup, CommandItem, CommandList } from "@inventory/ui/components/command"
-import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@inventory/ui/components/input-group"
-import { Popover, PopoverAnchor, PopoverContent } from "@inventory/ui/components/popover"
+import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import type { CellEditKit } from "./CellEdit.atoms.ts"
@@ -63,12 +63,11 @@ const inEditor = (element: EventTarget | null): boolean =>
   element instanceof Element && isWithin(element, "[data-cell-editor]")
 
 // The drawn cell of `cell`: its row's line, its column.
+const cellSelector = (cell: CellAt): string =>
+  `tr[${gridMarks.line}="${CSS.escape(itemLine(cell.row))}"] > [${gridMarks.column}="${CSS.escape(cell.property)}"]`
+
 const cellElement = (cell: CellAt): O.Option<HTMLElement> =>
-  O.fromNullishOr(
-    document.querySelector<HTMLElement>(
-      `tr[${gridMarks.line}="${CSS.escape(itemLine(cell.row))}"] > [${gridMarks.column}="${CSS.escape(cell.property)}"]`
-    )
-  )
+  O.fromNullishOr(document.querySelector<HTMLElement>(cellSelector(cell)))
 
 const focusCell = (cell: CellAt): void => {
   O.map(cellElement(cell), (element) => element.focus({ preventScroll: true }))
@@ -134,19 +133,20 @@ const takeFocus = (element: HTMLInputElement | null): void => {
 }
 
 // The words a refusal's or a box's popover says, tied to what it is about.
-const ProblemPopover = (props: { readonly id: string; readonly problem: O.Option<string> }) => (
+const ProblemPopover = (props: { readonly id: string; readonly cell: CellAt; readonly problem: O.Option<string> }) => (
   <PopoverContent
     {...editorMark}
     id={props.id}
     role="status"
+    anchor={cellSelector(props.cell)}
     side="bottom"
     align="start"
     sideOffset={2}
     variant="alert"
     size="tight"
     className="w-auto max-w-80"
-    onOpenAutoFocus={(event) => event.preventDefault()}
-    onCloseAutoFocus={(event) => event.preventDefault()}
+    initialFocus="none"
+    finalFocus="none"
   >
     {O.match(props.problem, { onNone: () => null, onSome: (words) => <>{words}</> })}
   </PopoverContent>
@@ -180,43 +180,35 @@ const DayPicker = <Row,>(
   const setCalendar = useAtomSet(calendarOpenOf(key))
   return (
     <InputGroupAddon align="inline-end">
-      <Popover open={calendar} onOpenChange={setCalendar}>
-        <PopoverAnchor asChild>
-          <InputGroupButton
-            size="icon-xs"
-            aria-label={editorWords.pickDay}
-            aria-expanded={calendar}
-            onClick={() => setCalendar(!calendar)}
-          >
-            <CalendarIcon />
-          </InputGroupButton>
-        </PopoverAnchor>
+      <Popover
+        open={calendar}
+        onOpenChange={(open, details) => {
+          setCalendar(open)
+          // Escape closes the calendar alone and gives focus back to the day's box.
+          if (!open && details.reason === "escape-key")
+            O.map(cellElement(cell), (element) => element.querySelector("input")?.focus())
+        }}
+      >
+        <PopoverTrigger render={<InputGroupButton size="icon-xs" aria-label={editorWords.pickDay} />}>
+          <CalendarIcon />
+        </PopoverTrigger>
         <PopoverContent
           {...editorMark}
           aria-label={column.label}
           align="end"
           size="flush"
           className="w-auto"
-          onEscapeKeyDown={(event) => {
-            event.preventDefault()
-            setCalendar(false)
-            O.map(cellElement(cell), (element) => element.querySelector("input")?.focus())
-          }}
-          onCloseAutoFocus={(event) => event.preventDefault()}
+          initialFocus="[data-slot=calendar-day][tabindex='0']"
+          finalFocus="none"
         >
           <Calendar
-            autoFocus
             captionLayout="dropdown"
             mode="single"
-            {...O.match(dateOfDay(props.draft), {
-              onNone: () => ({}),
-              onSome: (date) => ({ selected: date, defaultMonth: date })
-            })}
-            onSelect={(picked: Date | undefined) => {
-              O.map(O.fromUndefinedOr(picked), (date) => {
-                setCalendar(false)
-                after(kit.confirm(cell, formatFilterDate(date), "Stay"))
-              })
+            value={O.match(dateOfDay(props.draft), { onNone: () => null, onSome: () => props.draft })}
+            onValueChange={(next: unknown) => {
+              if (!P.isString(next)) return
+              setCalendar(false)
+              after(kit.confirm(cell, next, "Stay"))
             }}
           />
         </PopoverContent>
@@ -242,52 +234,50 @@ const BoxEditor = <Row,>(
   const day = EditorKind.is.Day(props.kind)
   return (
     <Popover open={O.isSome(props.problem) && focusedHere && !calendar}>
-      <PopoverAnchor asChild>
-        <div {...editorMark} className="absolute inset-0 z-10">
-          <InputGroup variant="cell" className="h-full">
-            {O.match(addons.start, {
-              onNone: () => null,
-              onSome: (start) => <InputGroupAddon>{start}</InputGroupAddon>
-            })}
-            <InputGroupInput
-              ref={takeFocus}
-              aria-label={column.label}
-              aria-invalid={O.isSome(props.problem)}
-              {...(O.isSome(props.problem) ? { "aria-describedby": wordsId } : {})}
-              {...O.match(inputModeOf[props.kind], { onNone: () => ({}), onSome: (inputMode) => ({ inputMode }) })}
-              autoComplete="off"
-              spellCheck={false}
-              value={props.draft}
-              variant={inFigures(props.kind) ? "figures" : "default"}
-              onChange={(event) => kit.step(cell, Message.cases.Typed.make({ text: event.currentTarget.value }))}
-              onKeyDown={(event) =>
-                O.map(editorKeyOf(props.kind, event), (pressed) => {
-                  event.preventDefault()
-                  event.stopPropagation()
-                  const draft = event.currentTarget.value
-                  EditorKey.match(pressed, {
-                    Confirm: ({ leave }) => after(kit.confirm(cell, draft, leave)),
-                    Keep: ({ leave }) => after(kit.pick(cell, O.none(), leave)),
-                    Abandon: () => {
-                      kit.step(cell, Message.cases.Abandoned.make({}))
-                      focusCell(cell)
-                    }
-                  })
+      <div {...editorMark} className="absolute inset-0 z-10">
+        <InputGroup variant="cell" className="h-full">
+          {O.match(addons.start, {
+            onNone: () => null,
+            onSome: (start) => <InputGroupAddon>{start}</InputGroupAddon>
+          })}
+          <InputGroupInput
+            ref={takeFocus}
+            aria-label={column.label}
+            aria-invalid={O.isSome(props.problem)}
+            {...(O.isSome(props.problem) ? { "aria-describedby": wordsId } : {})}
+            {...O.match(inputModeOf[props.kind], { onNone: () => ({}), onSome: (inputMode) => ({ inputMode }) })}
+            autoComplete="off"
+            spellCheck={false}
+            value={props.draft}
+            variant={inFigures(props.kind) ? "figures" : "default"}
+            onChange={(event) => kit.step(cell, Message.cases.Typed.make({ text: event.currentTarget.value }))}
+            onKeyDown={(event) =>
+              O.map(editorKeyOf(props.kind, event), (pressed) => {
+                event.preventDefault()
+                event.stopPropagation()
+                const draft = event.currentTarget.value
+                EditorKey.match(pressed, {
+                  Confirm: ({ leave }) => after(kit.confirm(cell, draft, leave)),
+                  Keep: ({ leave }) => after(kit.pick(cell, O.none(), leave)),
+                  Abandon: () => {
+                    kit.step(cell, Message.cases.Abandoned.make({}))
+                    focusCell(cell)
+                  }
                 })
-              }
-              onBlur={(event) => {
-                if (!inEditor(event.relatedTarget)) kit.confirm(cell, event.currentTarget.value, "Away")
-              }}
-            />
-            {O.match(addons.end, {
-              onNone: () => null,
-              onSome: (end) => <InputGroupAddon align="inline-end">{end}</InputGroupAddon>
-            })}
-            {day ? <DayPicker {...props} after={after} /> : null}
-          </InputGroup>
-        </div>
-      </PopoverAnchor>
-      <ProblemPopover id={wordsId} problem={props.problem} />
+              })
+            }
+            onBlur={(event) => {
+              if (!inEditor(event.relatedTarget)) kit.confirm(cell, event.currentTarget.value, "Away")
+            }}
+          />
+          {O.match(addons.end, {
+            onNone: () => null,
+            onSome: (end) => <InputGroupAddon align="inline-end">{end}</InputGroupAddon>
+          })}
+          {day ? <DayPicker {...props} after={after} /> : null}
+        </InputGroup>
+      </div>
+      <ProblemPopover id={wordsId} cell={cell} problem={props.problem} />
     </Popover>
   )
 }
@@ -318,45 +308,44 @@ const ChoiceEditor = <Row,>(
       {props.children}
       <Popover
         open
-        onOpenChange={(open) => {
-          if (!open) after(kit.pick(cell, O.none(), "Away"))
+        onOpenChange={(open, details) => {
+          if (open) return
+          if (details.reason === "escape-key") {
+            setHighlight(O.none())
+            kit.step(cell, Message.cases.Abandoned.make({}))
+            focusCell(cell)
+            return
+          }
+          const target = details.event?.target
+          if (
+            details.reason === "outside-press" &&
+            target instanceof Node &&
+            O.exists(cellElement(cell), (element) => element.contains(target))
+          ) {
+            details.cancel()
+            return
+          }
+          after(kit.pick(cell, O.none(), "Away"))
         }}
       >
-        <PopoverAnchor asChild>
-          <div className="absolute inset-0" />
-        </PopoverAnchor>
         <PopoverContent
           {...editorMark}
           aria-label={column.label}
+          anchor={cellSelector(cell)}
           align="start"
           sideOffset={0}
           variant="cell"
           size="flush"
-          className="w-auto max-w-80 min-w-(--radix-popover-trigger-width)"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            if (event.currentTarget instanceof HTMLElement)
-              event.currentTarget.querySelector<HTMLElement>("[data-slot=command]")?.focus()
-          }}
-          onCloseAutoFocus={(event) => event.preventDefault()}
-          onEscapeKeyDown={(event) => {
-            event.preventDefault()
-            setHighlight(O.none())
-            kit.step(cell, Message.cases.Abandoned.make({}))
-            focusCell(cell)
-          }}
-          onPointerDownOutside={(event) => {
-            const target = event.target
-            if (target instanceof Node && O.exists(cellElement(cell), (element) => element.contains(target)))
-              event.preventDefault()
-          }}
+          className="w-auto max-w-80 min-w-(--anchor-width)"
+          initialFocus="[data-slot=command]"
+          finalFocus="none"
         >
           <Command
             tabIndex={-1}
             variant="bare"
             loop
             {...O.match(shown, { onNone: () => ({}), onSome: (key) => ({ value: key }) })}
-            onValueChange={(value: string) => setHighlight(O.some(value))}
+            onValueChange={(value) => setHighlight(O.fromNullOr(value))}
             onKeyDown={(event: React.KeyboardEvent<HTMLDivElement>) =>
               editorKeyOf("Choice", event).pipe(
                 O.filter(EditorKey.guards.Keep),
@@ -409,38 +398,34 @@ const AnsweredCell = <Row,>(
     focusCell(cell)
   }
   return (
-    <Popover open={focusedHere}>
-      <PopoverAnchor asChild>
-        <div className="min-w-0">
-          {StateOf.guards.Conflicted(props.state) ? (
-            <span className="text-muted-foreground">
-              {kit.spoken(column, props.state.edit.after, props.state.edit.row)}
-            </span>
-          ) : (
-            props.children
-          )}
-        </div>
-      </PopoverAnchor>
+    <Popover
+      open={focusedHere}
+      onOpenChange={(open, details) => {
+        if (!open && details.reason === "escape-key") close(Message.cases.Abandoned.make({}))
+      }}
+    >
+      <div className="min-w-0">
+        {StateOf.guards.Conflicted(props.state) ? (
+          <span className="text-muted-foreground">
+            {kit.spoken(column, props.state.edit.after, props.state.edit.row)}
+          </span>
+        ) : (
+          props.children
+        )}
+      </div>
       <PopoverContent
         {...editorMark}
         role="status"
         tabIndex={-1}
+        anchor={cellSelector(cell)}
         side="bottom"
         align="start"
         sideOffset={2}
         variant="note"
         size="tight-stack"
         className="flex w-auto max-w-80 flex-col"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          if (StateOf.guards.Conflicted(props.state) && event.currentTarget instanceof HTMLElement)
-            event.currentTarget.focus()
-        }}
-        onCloseAutoFocus={(event) => event.preventDefault()}
-        onEscapeKeyDown={(event) => {
-          event.preventDefault()
-          close(Message.cases.Abandoned.make({}))
-        }}
+        initialFocus={StateOf.guards.Conflicted(props.state) ? "content" : "none"}
+        finalFocus="none"
       >
         {StateOf.guards.Conflicted(props.state) ? (
           <ConflictPopover kit={kit} column={column} state={props.state} close={close} />

@@ -1,4 +1,4 @@
-// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/utils/src/HostProcess.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/utils/src/HostProcess.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * Host process runtime references.
  *

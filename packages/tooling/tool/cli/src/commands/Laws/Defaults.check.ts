@@ -78,7 +78,7 @@ import type { DefaultsPlace } from "./internal/defaultsCode.ts"
 import { DefaultsRead, defaultsFindingFields, readDefaults, whatIsCounted } from "./internal/defaultsCode.ts"
 import type { AtBase } from "./internal/ledger.ts"
 import { atBase, atBaseIs, noBase } from "./internal/ledger.ts"
-import { listedWithVendor, ownListedFiles } from "./internal/listed.ts"
+import { listedWithVendor, namedIn, ownListedFiles } from "./internal/listed.ts"
 import { isVendoredUi, vendoredPathspecs } from "./internal/uiPackages.ts"
 
 /**
@@ -215,6 +215,66 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
   {
     file: "packages/foundation/modeling/xlsx/src/internal/writer.ts",
     kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/semver/src/internal/grammar.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/github-references/src/ClosingList.ts",
+    kinds: ["Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/github-references/src/IssueReferences.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/iri/src/Iri.schema.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/jsonc/src/internal/scanner.ts",
+    kinds: ["Fallback"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/toml/src/internal/scanner.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/yaml/src/internal/lexer.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/ast.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/braceExpressions.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/balancedMatch.ts",
+    kinds: ["Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/glob/src/internal/minimatch.ts",
+    kinds: ["Fallback", "Absence", "Unwrap", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/jsonl/src/internal/utf8.ts",
+    kinds: ["Fallback"],
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
@@ -1182,16 +1242,6 @@ const againstMain = Effect.fn("Defaults.againstMain")(function* (input: {
   return A.flatten([missing, A.flatten(compared), unnamed, overCredit])
 })
 
-/** The files a run reads: the ones named, when the caller named any, else every file the law reads. */
-const askedOf = ({
-  asked,
-  present
-}: {
-  readonly asked: ReadonlyArray<string>
-  readonly present: ReadonlyArray<string>
-}): ReadonlyArray<string> =>
-  A.isReadonlyArrayNonEmpty(asked) ? A.filter(present, (file) => A.contains(asked, file)) : present
-
 /** Where this branch left main, read only when a baseline is kept. */
 const baseOf = ({
   kept,
@@ -1391,7 +1441,7 @@ export const defaults: {
     // A named file is read as the caller wrote it: from the root, from the folder the command runs in, or in full.
     const asked = A.map(only, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root))
     const present = yield* Effect.filter(inScope, (file) => repo.exists(repo.join(repo.root, file)), { concurrency: 1 })
-    const files = askedOf({ asked, present })
+    const files = namedIn({ asked, listed: present })
     const baselinePath = repo.join(repo.root, baselineFile)
     const kept = yield* repo.exists(baselinePath)
     const stored = kept ? yield* Effect.asSome(repo.json(DefaultsBaseline)(baselinePath)) : O.none()

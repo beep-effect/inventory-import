@@ -271,18 +271,18 @@ const blockOf: {
       while (i < blanked.length) {
         const c = blanked[i]
         if (c === '"') {
-          i += 1
-          while (i < blanked.length && blanked[i] !== '"') i += blanked[i] === "\\" ? 2 : 1
-        } else if (c === open) {
+          i = quotedEnd(blanked, i, blanked.length)
+          continue
+        }
+        if (c === open) {
           depth += 1
         } else if (c === close) {
           depth -= 1
-          if (depth === 0) break
+          if (depth === 0) return O.some(placed({ start, end: i + 1 })(text))
         }
         i += 1
       }
-      if (i >= blanked.length) return O.none()
-      return O.some(placed({ start, end: i + 1 })(text))
+      return O.none()
     }
 )
 

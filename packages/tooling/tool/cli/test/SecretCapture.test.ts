@@ -124,6 +124,19 @@ const fixtureAgentService = ({
   return answer({ stdout: leased ? lease : "path=/opt/google/chrome/google-chrome", code: 0 })
 }
 
+/** Replies to the agent service and named-pipe setup commands. */
+const agentCommandReply = ({
+  command,
+  leased
+}: {
+  readonly command: ChildProcess.StandardCommand
+  readonly leased: boolean
+}): ReturnType<typeof fixtureAgentService> | undefined => {
+  if (command.command === "/usr/bin/systemctl") return fixtureAgentService({ command, leased })
+  if (command.command === "/usr/bin/mkfifo") return answer({ stdout: "", code: 0 })
+  return undefined
+}
+
 const fixtureClipboard = ({
   command,
   planted,
@@ -266,9 +279,10 @@ const exercise = Effect.fnUntraced(function* ({
       if (command.command === "op" || command.command === "sh") {
         return yield* fakeVaultCommand({ command, output, planted, createCode, readBack, verifyCode, local })
       }
-      if (agentService !== undefined && command.command === "/usr/bin/systemctl")
-        return fixtureAgentService({ command, leased: agentService.leased })
-      if (agentService !== undefined && command.command === "/usr/bin/mkfifo") return answer({ stdout: "", code: 0 })
+      if (agentService !== undefined) {
+        const agentReply = agentCommandReply({ command, leased: agentService.leased })
+        if (agentReply !== undefined) return agentReply
+      }
       assertDefined(local)
       return fixtureClipboard({ command, planted, local })
     })

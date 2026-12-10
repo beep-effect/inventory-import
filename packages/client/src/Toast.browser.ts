@@ -11,7 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { toast } from "sonner"
+import { toast } from "@ui-sdk/react/toast"
 
 import { ChunkNotLoaded } from "./Chunk.browser.ts"
 import { FailureText, failures } from "./Failure.catalog.ts"
@@ -24,14 +24,14 @@ import { failureOf, readerReferenceLine, renderForReader, sayError } from "./Say
  *
  * @category constants
  */
-export const reloadAction: { readonly label: string; readonly onClick: () => void } = {
+export const reloadAction: { readonly label: string; readonly onAction: () => void } = {
   label: "Reload",
-  onClick: () => window.location.reload()
+  onAction: () => window.location.reload()
 }
 
 type ToastOptions = Pick<FailureOptions, "reader" | "refusal"> & {
   readonly lead: O.Option<string>
-  readonly action?: { readonly label: string; readonly onClick: () => void }
+  readonly action?: { readonly label: string; readonly onAction: () => void }
 }
 
 /**
@@ -49,16 +49,15 @@ export const toastError: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { toast } from "sonner"
+   * import { toast } from "@ui-sdk/react/toast"
    * import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
    * import { toastError } from "@inventory/client/Toast.browser"
    *
    * const failure = ChunkNotLoaded.make({ cause: new Error("chunk unavailable") })
    *
    * toastError({ lead: O.some("Open the report again.") })(failure)
-   * const latest = toast.getHistory().at(-1)
-   * const message = latest !== undefined && "description" in latest ? latest.description : undefined
-   * message // => "Open the report again. Reload to carry on."
+   * const latest = toast.toasts()[0]
+   * latest?.description // => "Open the report again. Reload to carry on."
    * ```
    */
   (options: ToastOptions): (error: unknown) => void
@@ -69,16 +68,15 @@ export const toastError: {
    *
    * ```ts
    * import * as O from "effect/Option"
-   * import { toast } from "sonner"
+   * import { toast } from "@ui-sdk/react/toast"
    * import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
    * import { toastError } from "@inventory/client/Toast.browser"
    *
    * const failure = ChunkNotLoaded.make({ cause: new Error("chunk unavailable") })
    *
    * toastError(failure, { lead: O.none() })
-   * const latest = toast.getHistory().at(-1)
-   * const message = latest !== undefined && "title" in latest ? latest.title : undefined
-   * message // => "A newer version is out"
+   * const latest = toast.toasts()[0]
+   * latest?.title // => "A newer version is out"
    * ```
    */
   (error: unknown, options: ToastOptions): void
@@ -97,10 +95,10 @@ export const toastError: {
     })
     toast.error(said.title, {
       // The reference is a line of its own under the sentence (decision "the reference on its own line"): the
-      // description keeps the line break.
-      ...O.match(readerReferenceLine(reader)(said), {
-        onNone: () => ({ description: sentence }),
-        onSome: (line) => ({ description: `${sentence}\n${line}`, style: { whiteSpace: "pre-line" } })
+      // kit's toast keeps the description's line break.
+      description: O.match(readerReferenceLine(reader)(said), {
+        onNone: () => sentence,
+        onSome: (line) => `${sentence}\n${line}`
       }),
       ...R.getSomes({ action })
     })
@@ -121,13 +119,13 @@ export const toastCause: {
    * ```ts
    * import * as Cause from "effect/Cause"
    * import * as O from "effect/Option"
-   * import { toast } from "sonner"
+   * import { toast } from "@ui-sdk/react/toast"
    * import { toastCause } from "@inventory/client/Toast.browser"
    *
-   * const count = toast.getHistory().length
+   * const count = toast.toasts().length
    *
    * toastCause({ lead: O.some("Saving the row.") })(Cause.interrupt())
-   * toast.getHistory().length - count // => 0
+   * toast.toasts().length - count // => 0
    * ```
    */
   (options: ToastOptions): <E>(cause: Cause.Cause<E>) => void
@@ -139,13 +137,13 @@ export const toastCause: {
    * ```ts
    * import * as Cause from "effect/Cause"
    * import * as O from "effect/Option"
-   * import { toast } from "sonner"
+   * import { toast } from "@ui-sdk/react/toast"
    * import { toastCause } from "@inventory/client/Toast.browser"
    *
-   * const count = toast.getHistory().length
+   * const count = toast.toasts().length
    *
    * toastCause(Cause.interrupt(), { lead: O.none() })
-   * toast.getHistory().length - count // => 0
+   * toast.toasts().length - count // => 0
    * ```
    */
   <E>(cause: Cause.Cause<E>, options: ToastOptions): void

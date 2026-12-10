@@ -119,15 +119,26 @@ const recorded = Logger.layer([
     browser.lines.push(A.join([logLevel, ...words, Cause.pretty(cause), Formatter.formatJson(annotations)], " "))
   })
 ])
-vi.mock("sonner", () => ({
-  toast: Object.assign((title: string) => browser.said.push(title), {
-    error: (title: string, options?: { readonly description?: string }) => {
+const toastModule = vi.hoisted(() => ({
+  toast: Object.assign(
+    (title: string) => {
       browser.said.push(title)
-      browser.described.push(O.fromUndefinedOr(options?.description))
+      return "1"
     },
-    dismiss: () => undefined
-  })
+    {
+      error: (title: string, options?: { readonly description?: string }) => {
+        browser.said.push(title)
+        browser.described.push(O.fromUndefinedOr(options?.description))
+        return "1"
+      },
+      dismiss: () => undefined
+    }
+  ),
+  Toaster: () => null
 }))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 const loadedReview = vi.hoisted(() => vi.fn(() => ({ ReviewStep: () => null })))
 vi.mock("../../src/Review/ReviewStep.screen.tsx", loadedReview)
 // What is asked of the server as the page goes, at the app's own edge to the browser's fetch: each method, answered.

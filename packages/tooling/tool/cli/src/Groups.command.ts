@@ -491,6 +491,11 @@ const groups = {
       Effect.flatMap(({ qualityCommand }) => alone(qualityCommand)(call)),
       withRepo
     ),
+  "quickbooks-online": (call: Call) =>
+    Effect.promise(() => import("./commands/QuickBooksOnline/QuickBooksOnline.command.ts")).pipe(
+      Effect.flatMap(({ quickBooksOnlineCommand }) => alone(quickBooksOnlineCommand)(call)),
+      withRepo
+    ),
   release: (call: Call) =>
     Effect.promise(() => import("./commands/Release/Release.command.ts")).pipe(
       Effect.flatMap(({ releaseCommand }) => alone(releaseCommand)(call)),

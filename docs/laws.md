@@ -518,8 +518,9 @@ copied tests included, with no override.
   `bun run beep laws silenced`). `@ts-expect-error` passes: it is a test of the types. A rule's exception is written
   where the rule is set, an `overrides` entry of the package's `.oxlintrc.json` (`@inventory/form` and
   `@inventory/review`), and `LintOverrides.test.ts` holds each restated list equal to the atoms rule's but for its one
-  exception. The one folder left out is the components copied into `packages/foundation/ui-system/ui/src/components/`,
-  kept as their registry wrote them. A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
+  exception. The one folder left out is the kit's components in `packages/foundation/ui-system/ui/src/components/`,
+  which keep their exemption while they move onto ui-sdk
+  ([decision](../explorations/ui-sdk-migration/decisions/2026-12-09-kit-keeps-its-vendored-exemption.md)). A cast (`as unknown as`) is the assertion ban's; the kit's eight are listed for
   beep-effect (`goals/package-quality-loop/beep-effect.md`). One rule is off in every config rather than in a line:
   `typescript/unbound-method`, which the editor's type-aware lint raises on Effect's schema makers passed on their own
   (`PatchFile.make`), safe because they are bound when read. The root `.oxlintrc.json` says why (Benjamin,
@@ -992,7 +993,7 @@ ledger part, so a base from before the marker is still a base.
   Its tests are `packages/tooling/tool/cli/test/Boundaries.test.ts`.
 - **`laws exports`** (run by the kit's own `check`, from its folder) holds the kit's keys into its vendored folders
   exact: every file under `src/components` and `src/hooks` has one key, every key names a file that exists, and no
-  wildcard reaches into either folder, so a component the shadcn CLI adds cannot be forgotten. The kit's house files
+  wildcard reaches into either folder, so a component added to the kit cannot be forgotten. The kit's house files
   are `laws pattern-keys`'. Its tests are `packages/tooling/tool/cli/test/Exports.test.ts`.
 - **`laws identity`** (`identity:check`) checks the [eight identity rules](standards/identity.md) in the source of
   every owned workspace. A maker outside `src/internal/identity.ts` gets R1, including when it is aliased. `--write` repairs mechanical cases and formats the changed

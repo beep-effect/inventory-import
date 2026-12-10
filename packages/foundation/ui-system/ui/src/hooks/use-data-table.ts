@@ -238,6 +238,42 @@ const noConfig = {}
 
 type BuiltConfig = { readonly columns: DataTableConfig["columns"] }
 
+/** Whether these columns meet this config for the first time, remembering that they have now. */
+const firstCheckOf = (input: { readonly columns: object; readonly against: object }): boolean => {
+  const seen = checked.get(input.columns) ?? new WeakSet<object>()
+  checked.set(input.columns, seen)
+  if (seen.has(input.against)) return false
+  seen.add(input.against)
+  return true
+}
+
+/** Warns that an inline config's `columns` are ignored, which only a config built by createDataTableConfig applies. */
+const warnOfInlineColumns = (configProp: DataTableConfigInput | undefined): void => {
+  if (configProp === undefined || !("columns" in configProp)) return
+  pageRuntime().runSync(
+    Effect.logWarning(
+      "useDataTable: an inline config ignores `columns`. Pass the config through createDataTableConfig, or set the filter and sorting on the column defs."
+    )
+  )
+}
+
+/** Warns of the built config's column ids that no column of the table has. */
+const warnOfUnmatched = <TData extends RowData>(input: {
+  readonly columns: readonly ColumnDef<DataTableFeatures, TData>[]
+  readonly builtConfig: BuiltConfig
+}): void => {
+  const unmatchedIds = getUnmatchedConfigIds(input.builtConfig.columns, input.columns)
+  if (A.isReadonlyArrayEmpty(unmatchedIds)) return
+  pageRuntime().runSync(
+    Effect.logWarning(
+      `useDataTable: the config has no matching column for ${A.join(
+        A.map(unmatchedIds, (columnId) => `"${columnId}"`),
+        ", "
+      )}. Rename the config key or add the column.`
+    )
+  )
+}
+
 const warnOfConfig: {
   (
     configProp: DataTableConfigInput | undefined,
@@ -256,29 +292,12 @@ const warnOfConfig: {
     builtConfig: BuiltConfig | undefined
   ): void => {
     if (!import.meta.env.DEV) return
-    const against = builtConfig ?? configProp ?? noConfig
-    const seen = checked.get(columns) ?? new WeakSet<object>()
-    checked.set(columns, seen)
-    if (seen.has(against)) return
-    seen.add(against)
-    if (configProp !== undefined && builtConfig === undefined && "columns" in configProp) {
-      pageRuntime().runSync(
-        Effect.logWarning(
-          "useDataTable: an inline config ignores `columns`. Pass the config through createDataTableConfig, or set the filter and sorting on the column defs."
-        )
-      )
+    if (!firstCheckOf({ columns, against: builtConfig ?? configProp ?? noConfig })) return
+    if (builtConfig === undefined) {
+      warnOfInlineColumns(configProp)
+      return
     }
-    if (builtConfig === undefined) return
-    const unmatchedIds = getUnmatchedConfigIds(builtConfig.columns, columns)
-    if (A.isReadonlyArrayEmpty(unmatchedIds)) return
-    pageRuntime().runSync(
-      Effect.logWarning(
-        `useDataTable: the config has no matching column for ${A.join(
-          A.map(unmatchedIds, (columnId) => `"${columnId}"`),
-          ", "
-        )}. Rename the config key or add the column.`
-      )
-    )
+    warnOfUnmatched({ columns, builtConfig })
   }
 )
 
@@ -556,6 +575,21 @@ export function dataTableStore(input: {
   }
 }
 
+/**
+ * The config the table reads (the one the caller built, or one made from an inline config and the columns), the built
+ * one when there is one, and the columns with a built config applied.
+ */
+function tableConfigOf<TData extends RowData>(input: {
+  readonly configProp: DataTableConfigInput | undefined
+  readonly columns: UseDataTableProps<TData>["columns"]
+}) {
+  const { configProp, columns } = input
+  const builtConfig = getIsDataTableConfig(configProp) ? configProp : undefined
+  const config = builtConfig ?? configFor(getConfigInputKey(columns, configProp ?? {}))
+  const tableColumns = builtConfig === undefined ? columns : configuredColumns(columns, builtConfig)
+  return { builtConfig, config, tableColumns }
+}
+
 function useDataTable<TData extends RowData>({
   config: configProp,
   columns,
@@ -566,10 +600,8 @@ function useDataTable<TData extends RowData>({
   ...props
 }: UseDataTableProps<TData>) {
   const isServer = mode === "server"
-  const builtConfig = getIsDataTableConfig(configProp) ? configProp : undefined
-  const config = builtConfig ?? configFor(getConfigInputKey(columns, configProp ?? {}))
+  const { builtConfig, config, tableColumns } = tableConfigOf({ configProp, columns })
   const { enableGlobalFilter, pageSizeOptions } = config
-  const tableColumns = builtConfig === undefined ? columns : configuredColumns(columns, builtConfig)
   warnOfConfig(columns, configProp, builtConfig)
 
   // Upstream keeps this state in the URL with nuqs. Here it is the table's own atoms unless `urlState` asks for the

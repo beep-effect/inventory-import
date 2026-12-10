@@ -9,20 +9,21 @@ tags: [ui, components, import]
 
 What is ready for an import screen and a list of records, and when to use each piece. Each was checked in the
 production build under the content security policy, in both themes, at 1440, 768 and 390 px, with the keyboard, and
-with Lighthouse (Accessibility 100). `docs/ui.md` "UI" and [patterns](patterns.md) section 8 still win over anything here.
+with Lighthouse (Accessibility 100). Those checks were made before the kit moved onto ui-sdk (goals/ui-sdk-migration),
+whose proof step looks again. `docs/ui.md` "UI" and [patterns](patterns.md) section 8 still win over anything here.
 Nothing here is product logic: what a row means and which rule applies are written in `packages/catalog/domain/src/Review/Review.rules.ts`,
 and the decisions behind them in `DECISIONS.md`.
 
 | Need | Use | File |
 | --- | --- | --- |
 | Upload, Match, Review, Result | `Stepper`, its value in `?step=`, each screen in a `StepperContent`; on wide screens the import page draws its steps into the shell’s top bar when the `barSlot` atom supplies a target | `packages/foundation/ui-system/ui/src/components/stepper.tsx`, `packages/catalog/web/src/Import/ImportPage.screen.tsx` |
-| Choose the file | `FileUpload` (Dice UI): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`fileOverPage` in the upload atoms); `startUpload` starts the worker read and sends the rows in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload/Upload.atoms.ts`, `packages/catalog/web/src/Upload/UploadStep.screen.tsx` |
+| Choose the file | `FileUpload` (on ui-sdk's File Input): a labelled file input, drag and drop on its box, Enter opens the picker; a file dropped anywhere else on the page goes to the same input (`fileOverPage` in the upload atoms); `startUpload` starts the worker read and sends the rows in chunks, with progress and Cancel | `packages/foundation/ui-system/ui/src/components/file-upload.tsx`, `packages/catalog/web/src/Upload/Upload.atoms.ts`, `packages/catalog/web/src/Upload/UploadStep.screen.tsx` |
 | Which sheet of a workbook | `SheetChooser`: "Sheet 3 of 6: Records", why, and a select; nothing when one sheet has data | `packages/catalog/web/src/Upload/SheetChooser.component.tsx` |
 | A refresh loses nothing | `useSavedProgress(scope, catalogRuntime())`: the chosen file until the server has it, and the review's undo history beside the decisions the server keeps, for one person in one organization; cleared on Confirm | `packages/review/src/SavedProgress/SavedProgress.hook.ts` |
 | A table of rows to decide on | `ReviewRegion`: one card with one toolbar (search, views, Undo and Redo, column, filter, row height, download and activity icons, the counted Import button), a work list of the problem kinds beside the table, columns sized to their values (`Fit`) or sharing the rest (`Fill`), cut text in a hover card, one decision per group, one decision at a time on a phone. Read [the review region](review-table.md) | `packages/review/src/` |
 | A list the server pages (records, anything a second import adds to) | `DataTable` + `useDataTable` with `urlState`, the toolbar's one search box (`TableSearch`), sort and filter menus, the table assistant | `packages/foundation/ui-system/ui/src/components/data-table/`, `packages/catalog/web/src/Items/ItemsPage.screen.tsx` |
 | A list the page already holds (people, a result's rows) | `RecordsTable`: the same data table in client mode, cards on a phone | `packages/foundation/ui-system/ui/src/components/data-table/data-table-records.tsx` |
-| A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid` from the tablecn registry (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
+| A spreadsheet to edit in bulk | `DataGrid` + `useDataGrid`, tablecn's data grid (TanStack Table 9, virtualised) | `packages/foundation/ui-system/ui/src/components/data-grid/` |
 | Something on its way | `TableSkeleton` (and `TableSkeletonGrid`, the review's grid), `TablePageSkeleton`, `StepsSkeleton` in the real boxes, with `someColumns` for a table whose page has not loaded; a screen's own skeleton beside it (`ReviewStepSkeleton`, `UploadStepSkeleton` in catalog-web's `Review/` and `Upload/`); `PageHeaderSkeleton` beside the header's parts and `ViewsSkeleton` beside `Views` | `@inventory/ui/TableSkeleton.component`, `@inventory/ui/TableSkeleton.rules`, `@inventory/ui/TablePageSkeleton.component`, `@inventory/ui/StepsSkeleton.component` (`packages/foundation/ui-system/ui/src/`), `@inventory/catalog-web/Review/ReviewStepSkeleton.component`, `@inventory/catalog-web/Upload/UploadStepSkeleton.component`, `@inventory/ui/PageHeader.component` (`PageHeader.component.tsx`), `@inventory/ui/Views.component` (`Views.component.tsx`) |
 | A failure, in words | `sayError(error)`: title, sentence and every problem; `toastError`; `answeredByLine` for which path answered | `@inventory/client/SayError.rules`, `toastError` in `@inventory/client/Toast.browser`; `answeredByLine` in `packages/catalog/web/src/Assistant/AnsweredBy.rules.ts` |
 | A form and its problems | `@inventory/form`: declare it through the context's `makeForms` factory (`@inventory/form/Form.runtime`) and open it with the definition's `useForm`; `fieldCodec` and `across` from `@inventory/form/Form.rules`, `Problems` and `noProblems` from `@inventory/form/values/Problems.value`, a form's state as an atom with `formStateOf` (`@inventory/form/Form.atoms`) | [Forms standard](standards/forms.md), `packages/catalog/web/src/Items/ItemEdit.form.ts` and `Items/ItemEditor.component.tsx` |
@@ -32,13 +33,13 @@ and the decisions behind them in `DECISIONS.md`.
 | A change before it happens | `ProposedValue`: `<del>` and `<ins>` with hidden "was" and "now" | `packages/foundation/ui-system/ui/src/ProposedValue.component.tsx` |
 | What a run did | `AgentRun`: past-tense steps that open to show what each read and returned | `packages/foundation/ui-system/ui/src/AgentRun.component.tsx` |
 | A two-minute walk | `Tour`: spotlight steps over real elements, a dialog with a title | `packages/foundation/ui-system/ui/src/components/tour.tsx` |
-| Undo, phone sheets, filters | `toast(..., { action })`, `Drawer` or `Sheet side="bottom"`, `ToggleGroup` | `packages/foundation/ui-system/ui/src/components/` |
+| Undo, phone sheets, filters | `toast(..., { action })` (`@inventory/ui/components/toast`), `Drawer side="bottom"`, `ToggleGroup` (`@inventory/ui/components/toggle`) | `packages/foundation/ui-system/ui/src/components/` |
 
 ## Steps and upload
 
 ```tsx
-// setSearchParam stands for your own address update: an illustration, not a helper in the tree
-<Stepper value={step} onValueChange={(v) => { setStep(v); setSearchParam("step", v) }} aria-label="Import steps">
+// setSearchParam and refuse stand for your own address update and refusal words: an illustration, not helpers in the tree
+<Stepper value={step} onValueChange={(v) => { setStep(v); setSearchParam("step", v) }} activation="manual" aria-label="Import steps">
   <StepperList id="import-steps">{steps.map((s) => (
     <StepperItem key={s.value} value={s.value}>
       <StepperTrigger><StepperIndicator /><StepperTitle>{s.title}</StepperTitle></StepperTrigger><StepperSeparator />
@@ -46,9 +47,9 @@ and the decisions behind them in `DECISIONS.md`.
   </StepperList>
   <StepperContent value="upload">
     <FileUpload label="Records file" accept=".csv,.xlsx" maxFiles={1} value={files} onValueChange={setFiles}
-      onFileReject={(file, why) => toast.error(why)}>
+      onReject={(rejected) => refuse(rejected)}>
       <FileUploadDropzone>Drop the file here
-        <FileUploadTrigger asChild><Button variant="outline" size="sm">Choose file</Button></FileUploadTrigger>
+        <FileUploadTrigger render={<Button variant="outline" size="sm" />}>Choose file</FileUploadTrigger>
       </FileUploadDropzone>
     </FileUpload>
   </StepperContent>
@@ -56,11 +57,14 @@ and the decisions behind them in `DECISIONS.md`.
 </Stepper>
 ```
 
-- Render a `StepperContent` for every step: each trigger points at its panel (`aria-controls`), and the current
-  trigger has `aria-current="step"`. Arrow keys move between steps; disable steps the person cannot reach yet with
-  `<StepperItem disabled>`.
-- Take the chosen file from `onAccept`, not `onValueChange`: with a controlled `value` the component calls
-  `onValueChange` twice for one choice, which staged every file twice here. Import `startUpload` from
+- The stepper is ui-sdk's Tabs: each `StepperTrigger` is a tab and each `StepperContent` its panel, so render a
+  `StepperContent` for every step. Arrow keys move focus between steps; with `activation="manual"` a step changes on
+  a click or Enter, never on focus alone. Disable steps the person cannot reach yet with `<StepperItem disabled>`.
+  `StepperItem` writes `data-status` (`inactive`, `active`, `completed`).
+- `onReject` gets every refused file with its reasons (`{ file, reasons }`); say the refusal in our words
+  (`sayError`), not in ui-sdk's reason codes.
+- Take the chosen file from `onAccept` (ours: the files one choice added), not `onValueChange`, which hands back the
+  whole value with what was added and removed. Import `startUpload` from
   `@inventory/catalog-web/Upload/Upload.atoms`. In the component, use `const start = useAtomSet(startUpload)`. In the file handler,
   call `start({ file, sheet: O.none(), onEnd })`. A worker reads the spreadsheet. The upload sends its rows in chunks. The screen shows progress and Cancel. See [pattern 7](patterns.md) for sheet selection.
 
@@ -86,7 +90,7 @@ message points to the download. Viewers see “Download items_messy.csv” and �
   {change ? <ProposedValue from="21.50 kg" to="22.00 kg" /> : "21.50 kg"}
 </TableCell>
 // A row that would be left out: <del className="text-muted-foreground">{name}</del> and a reason "Would be left out: …"
-toast("Accepted 6 changes", { action: { label: "Undo", onClick: undo } })
+toast("Accepted 6 changes", { action: { label: "Undo", onAction: undo } })
 ```
 
 `source="Rule" | "Model" | "Person"` adds a small label after the new value (its mark, with `state`) when proposals from different sources mix
@@ -103,16 +107,17 @@ on one screen; leave it out when the bar already says who prepared them.
 <Tour open={tourOpen} onOpenChange={setTourOpen} stepFooter={
   <TourFooter><div className="flex w-full items-center justify-between"><TourStepCounter />
     <div className="flex gap-2"><TourPrev /><TourNext /></div></div></TourFooter>}>
-  <TourPortal><TourSpotlight /><TourSpotlightRing />
-    <TourStep target="#import-steps" side="bottom" align="start"><TourArrow />
-      <TourHeader><TourTitle>Four steps, nothing written until the last</TourTitle>
-        <TourDescription>The sample file is loaded. You are on Review.</TourDescription></TourHeader><TourClose />
-    </TourStep>
-  </TourPortal>
+  <TourSpotlight /><TourSpotlightRing />
+  <TourStep target="#import-steps" side="bottom" align="start"><TourArrow />
+    <TourHeader><TourTitle>Four steps, nothing written until the last</TourTitle>
+      <TourDescription>The sample file is loaded. You are on Review.</TourDescription></TourHeader><TourClose />
+  </TourStep>
 </Tour>
 ```
 
 - `AgentRun` is a log, not a chat: one line per tool call or rule pass, past tense when done.
+- Each `TourStep` is a ui-sdk popover anchored to its `target` (an element, a selector or a rectangle) in the top
+  layer, so there is no portal to add. A target that is not on the page closes the step (reason `anchor-hidden`).
 - Target small elements: `#import-steps` is the `StepperList`, not the `Stepper`, which wraps every panel; a target
   taller than the screen pushes the step card off it.
 - The tour opens from a button, never on load; three or four steps, each saying what to do. Escape closes it and
@@ -123,9 +128,10 @@ on one screen; leave it out when the bar already says who prepared them.
 
 ## Data grid (tablecn), and when not to use it
 
-Installed from the tablecn registry (`shadcn add https://tablecn.com/r/radix-vega/data-grid.json`, MIT) with the Dice
-UI action bar, then fitted to this repo: grey regular headers without type icons, right-aligned numbers, search tints
-from `--warning`, tabular figures, and Tab leaving the grid so the action bar can be reached.
+Began as tablecn's data grid (MIT) with Dice UI's action bar, then fitted to this repo: grey regular headers without
+type icons, right-aligned numbers, search tints from `--warning`, tabular figures, and Tab leaving the grid so the
+action bar can be reached. Its menus, popovers and dialogs now sit on the kit's ui-sdk wrappers (goals/ui-sdk-migration);
+its right-click menu is a `Menu` opened at the pointer (`MenuContent anchor={{ x, y }}`), from the keyboard too.
 
 Choose it when the person's job is editing many cells the way they would in a spreadsheet. Choose `ReviewRegion`
 ([the review region](review-table.md)) when the job is deciding flagged rows: it is a native table, and on a phone it becomes one
@@ -171,7 +177,7 @@ return <DataGrid {...grid} table={table} height={560} actionBar={<ReviewActions 
   of column, on the development page `/gallery/grid`, and reads what the grid stored: 56, -5, a space, a key then
   Escape, a key then undo, F2 then a key, each with no pause between keys and with 40 ms (96 cases). It fails on an
   error or warning in the page's console and when it finds no browser (`CHROME_PATH`). CI runs it after the full
-  check; run it yourself after any change to the grid or a `shadcn add` of it. Measured in Chromium only. Not
+  check; run it yourself after any change to the grid. Measured in Chromium only. Not
   measured: Firefox, Safari, a touch keyboard, an input method, a production build of the grid.
 - **As published, and not decided:** a space typed on a focused cell replaces a text cell's value with one no-break
   space and empties a number or url cell; Escape in the long-text editor keeps what was typed.
@@ -242,13 +248,12 @@ return (
   for another list; do not build SQL from a column id the browser sent.
 - Options for a `select` filter and the range for a `number` filter come from a second, small request (`GET
   /api/v1/records/facets`: units in use with counts, lowest and highest quantity and price), put on the column's `meta`.
-- **Added from the registry by hand**, not with `shadcn add` (it wanted to overwrite `button`, `popover`, `select`
-  and write second copies of the kit's `lib` files): `data-table-filter-menu.tsx`, `data-table-range-filter.tsx`,
-  `data-table-sort-menu.tsx`, `id.ts` and `sortable.tsx` (the registry item's advanced toolbar was left out:
-  the menus sit in the ordinary toolbar), with the same two
-  rewrites the rest of the kit had (import paths; the registry's icon placeholder to a lucide icon). `sortable.tsx`
-  needs `@dnd-kit/core`, `modifiers`, `sortable` and `utilities`; it passes five optional props only when they have
-  a value, for this repo's exact optional properties. Yes/no filters say "Yes" and "No", not "True" and "False".
+- **Taken from tablecn by hand**: `data-table-filter-menu.tsx`, `data-table-range-filter.tsx`,
+  `data-table-sort-menu.tsx`, `id.ts` and `sortable.tsx` (its advanced toolbar was left out: the menus sit in the
+  ordinary toolbar). `sortable.tsx` is now our own primitive on ui-sdk's `createReorder` (`@ui-sdk/core`): drag by the
+  handle, or from the keyboard Space to pick up, the arrow keys to move, Space to drop and Escape to cancel; the new
+  order comes back through `onValueChange` once, on the drop. Yes/no filters say "Yes" and "No", not "True" and
+  "False".
 - **Local changes.** A heading that is a sort menu fills its cell (`data-table.tsx`), and the paging row does not say "0
   rows selected" for a table with `enableRowSelection: false`. A typed filter value (text, number, range) waits 300 ms
   for the next keystroke before `useDataTable` writes it (the field shows the draft meanwhile), as upstream's
@@ -279,16 +284,17 @@ return (
   <ActionBarSelection>{rows.length} rows<ActionBarSeparator /><ActionBarClose aria-label="Clear selection"><XIcon /></ActionBarClose></ActionBarSelection>
   <ActionBarSeparator />
   <ActionBarGroup>
-    <ActionBarItem onSelect={(e) => { e.preventDefault(); leaveOut(rows) }}>Leave out</ActionBarItem>
+    <ActionBarItem onClick={() => leaveOut(rows)}>Leave out</ActionBarItem>
   </ActionBarGroup>
 </ActionBar>
 ```
 
-`e.preventDefault()` keeps the selection (and the bar) open while the action's answer shows. Put that answer in a
+The bar is ui-sdk's Toolbar: one Tab stop, the arrow keys between its buttons. A press on an `ActionBarItem` leaves
+the bar open (only `ActionBarClose` and Escape close it), so the selection stays while the action's answer shows. Put that answer in a
 `role="status"` line above the grid that names the lines it is about. A suggested change is data, not an edit:
 render it with `<ProposedValue from="21.50 m" to="22.00 m" source="Rule" state="Proposed" />` in the column's `cell`,
 offer Accept all, Step through and Dismiss in the title row, and confirm with
-`toast("Accepted 12 changes", { action: { label: "Undo", onClick: restore } })`. Without a key, the same proposals
+`toast("Accepted 12 changes", { action: { label: "Undo", onAction: restore } })`. Without a key, the same proposals
 come from rules and say `rule`; the model's say `AI`.
 
 ### Cards from the same table, for a phone
@@ -404,89 +410,76 @@ editor extension.
 
 ## Finding and adding a component
 
-Before building a component by hand, look for it in a registry. The agent has the shadcn MCP server and shadcn's own
-`shadcn` skill (`.agents/skills/shadcn/`) for this.
+The kit's components are wrappers on ui-sdk (`@ui-sdk/react` on `@ui-sdk/core`, pinned in the root's catalog): each
+file in `packages/foundation/ui-system/ui/src/components` takes ui-sdk's part and gives it our Tailwind classes,
+tokens and variants. ui-sdk handles the behaviour (focus, keyboard, ARIA, the top layer); the wrapper only styles it.
+Its docs and its skill ship inside the installed packages, so they match the version installed:
 
-| Registry | What is in it | Name an item as |
-| --- | --- | --- |
-| `@shadcn` | shadcn/ui: components, blocks and examples. Built in | `@shadcn/combobox` |
-| `@diceui` | Dice UI, 267 items: stepper, file upload, tour, action bar, data table and more (`components.json`) | `@diceui/data-table` |
-| `@tablecn` | tablecn, 15 items: the data grid this starter uses, its columns and menus, the data table (`components.json`) | `@tablecn/data-grid` |
+- `node_modules/@ui-sdk/react/docs/llms.txt` first: how React renders a primitive, the conventions every part shares,
+  and every component with a link to its page.
+- Then only the pages the task needs: `node_modules/@ui-sdk/react/docs/components/<name>.md` (its parts, props, data
+  attributes and CSS variables), and the guides beside them (`popups.md`, `styling-and-animation.md`,
+  `state-and-events.md`, `forms.md`, `lists-and-menus.md`).
+- For a component built from behaviours, with no entry of its own (the kit's sortable list, the message scroller),
+  `node_modules/@ui-sdk/core/skills/ui-sdk/SKILL.md` and its `references/create-component.md`, and
+  `node_modules/@ui-sdk/react/docs/core.md` searched by heading, never read whole.
+- The exact names are in `node_modules/@ui-sdk/react/dist/*.d.ts`. Never read `dist/*.js`.
 
-**Look it up.** The MCP tools search (`search_items_in_registries`), show an item's files and dependencies
-(`view_items_in_registries`), find demo code (`get_item_examples_from_registries`) and give the add command
-(`get_add_command_for_items`). They only read; nothing is written until someone runs the add command. The search is
-fuzzy and can miss an exact name ("data table" finds only `@diceui/data-table-demo`), so view a name you already know.
-Without the server, the CLI does the same: `bunx shadcn@latest search @diceui -q "data table"`,
-`bunx shadcn@latest view @diceui/data-table`, `bunx shadcn@latest docs table`.
+**Look in the kit first.** The table at the top of this page and `src/components/` hold what is ready. A component
+the kit has is composed, never copied or written again.
 
-**Add it.**
+**Add one.**
 
-```sh
-bunx shadcn@latest add @diceui/data-table --cwd packages/foundation/ui-system/ui --dry-run   # each file: created, skipped or overwritten
-yes n | bunx shadcn@latest add @diceui/data-table --cwd packages/foundation/ui-system/ui     # answers "no" to every "overwrite?"
-bun install --lockfile-only                                 # the CLI ran npm install; bring bun.lock along
-bun run check
-```
+1. Read its ui-sdk page.
+2. Write the wrapper `src/components/<name>.tsx`, named for ui-sdk's entry (`menu.tsx` for `@ui-sdk/react/menu`),
+   importing each part from that entry. Export the parts under ui-sdk's part names (`MenuItem`, `TabsTab`,
+   `DrawerContent`), with no second name for an old one. `button.tsx`, `dialog.tsx` and `toast.tsx` are the models.
+   - A styled part's props are `Omit<React.ComponentProps<typeof XPart>, "className"> & { readonly className?: string }`,
+     merged with `cn("…", className)`; `render` passes through untouched (a part drawn as another element:
+     `<DialogTrigger render={<Button variant="outline" />}>Open</DialogTrigger>`, `<Button render={<a href="…" />}>`).
+     Take ui-sdk's types from the part (`React.ComponentProps<typeof XPart>`), never by name: some are still marked
+     experimental.
+   - Never pass `data-slot` to a ui-sdk part: the part writes its own (`menu-item`, `drawer-content`). A marker of
+     ours on a ui-sdk part is `data-name`; a `div` of our own markup keeps its `data-slot`.
+   - Style a state from ui-sdk's attributes: `data-open`, `data-closed`, `data-checked`, `data-selected`,
+     `data-pressed`, `data-highlighted`, `data-disabled`; an entry and an exit as transitions on
+     `data-starting-style:` and `data-ending-style:`; a popup's side with the theme's `side-top:`, `side-right:`,
+     `side-bottom:` and `side-left:` variants; its size and origin from `--anchor-width`, `--available-height` and
+     `--transform-origin`. A popup sits in the top layer, so it needs no portal and no `z-50`.
+3. Give the file its exact key in `packages/foundation/ui-system/ui/package.json`
+   (`"./components/<name>": "./src/components/<name>.tsx"`); `beep-cli laws exports` in the kit's `check` names a
+   missing one.
+4. `bun run check`.
 
-- **Make it readonly and dual as it comes in.** The components and hooks under `packages/foundation/ui-system/ui` are held to the
-  repository's bans like our own code (Benjamin, 2026-11-23: "Hold them to the rules"): `bun run check` refuses a
-  property that is not `readonly`, a helper that names its subject and is not `dual`, a type assertion, a Promise and
-  an `@effect-diagnostics` comment. A component already there is held at the number of places its ledger records
-  (`ledgers/<law>.json` in each package, the root's own for a file of no package), which only falls as it is cleaned; a fresh one has no line in any ledger,
-  so write `readonly` on its props and types and fix the rest before `bun run check` passes. Never add it to a ledger.
-- **Never `--overwrite`.** The starter's components were changed after installing (the table grid, the data grid,
-  the stepper); an overwrite puts the upstream version back without saying so. `yes n |` keeps them.
-- **The kit files moved to atoms** no longer match their registry (goals/atoms, "The kit on atoms"): their state is
-  in atoms, not React's hooks, and each says so on its first line. `shadcn add` over one of them is a merge by hand,
-  never `--overwrite`: take upstream's change into the file as it is here, and keep it on atoms
-  (`packages/foundation/ui-system/ui/.oxlintrc.kit.json` reads both folders whole and refuses an effect hook or a state hook, and
-  `refs:check` holds their refs as it holds our screens'). Moved, all under `packages/foundation/ui-system/ui/src/`:
-  - `hooks/use-data-table.ts`, `hooks/use-debounced-callback.ts`
-  - `components/data-table/`: `data-table-state.ts`, `data-table-records.tsx`, `data-table-toolbar.tsx`,
-    `data-table-view-options.tsx`, `data-table-sort-menu.tsx`, `data-table-filter-menu.tsx`,
-    `data-table-slider-filter.tsx`, `data-table-range-filter.tsx`, `data-table-date-filter.tsx`
-  - `components/faceted.tsx`, `components/sortable.tsx`, `components/calendar.tsx`, `components/slider.tsx`
-  - batch 2, the data grid: `components/data-grid/` (the files `.oxlintrc.kit.json` names)
-  - batch 3, the frame and the form pieces: `hooks/use-mobile.ts`; `components/sidebar.tsx`, `sticky-table.tsx`,
-    `field.tsx`, `toggle-group.tsx`, `input-otp.tsx`, `chart.tsx`, `carousel.tsx`
-  - batch 4: `components/stepper.tsx`, `file-upload.tsx`, `tour.tsx`, `action-bar.tsx`; the kit's
-    `use-ref-with-init`, `use-value-as-ref` and `use-isomorphic-layout-effect` are deleted (Benjamin, 2026-11-29)
-  - every other kit file imports React's values by name (no `import * as React`), its types read through React's
-    global namespace; a file added from a registry is changed the same way before `bun run check` passes
-  - `Tour` keeps upstream's `onStepLeave`, which is called on the step being entered, not the one left (Benjamin,
-    2026-11-29: "Leave it, noted"); fix it when a screen first passes `onStepLeave`
-- **`bunx`, not `npx`, for `add`.** Under `npx` the CLI's own `npm install` stopped with `EALLOWSCRIPTS` (npm 11
-  refuses an `allow-scripts` setting handed down as an environment variable). `bunx` without `--bun` still runs the
-  CLI on Node. The CLI installs with npm here, so
-  `package-lock.json` is updated and `bun.lock` is not until the line above.
-- **Add into `@inventory/ui`.** Run the CLI in `packages/foundation/ui-system/ui` (`--cwd packages/foundation/ui-system/ui`); its `components.json` writes to
-  `src/components/` and `src/hooks/` with `@inventory/ui/components/...` imports. Give each new file its exact entry in
-  `packages/foundation/ui-system/ui/package.json` (`beep-cli laws exports` in the package's `check` names a missing one). There is no
-  `@/lib/utils` here: `import { cn } from "cn"`.
-- **A new dependency is a decision.** An item that brings a second schema library or a second state model (the Dice UI
-  data table brings `zod` and `nuqs`) is written down with its cost, or is not added.
-
-**How the server is set up.** Claude Code starts it from `.mcp.json`; `.claude/settings.json` enables it and allows its
-tools, so there is no prompt once the folder is trusted. `claude mcp list` (or `/mcp`) shows it as connected. Codex
-reads `.codex/config.toml` once it trusts the folder. Where it does not, the same three lines go in
-`~/.codex/config.toml`:
-
-```toml
-[mcp_servers.shadcn]
-command = "bunx"
-args = ["shadcn@4.23.0", "mcp"]
-```
-
-The version is pinned, so `bunx` starts the server from bun's cache once it has fetched it: 0.5 s to answer
-`tools/list`, with or without a network (measured with the network cut off). An unpinned `shadcn@latest` asks the
-registry first on every start. To update, change the version in `.mcp.json` and `.codex/config.toml` together.
+- **Make it readonly and dual as it comes in.** The components and hooks under `packages/foundation/ui-system/ui`
+  are held to the repository's bans like our own code (Benjamin, 2026-11-23: "Hold them to the rules"):
+  `bun run check` refuses a property that is not `readonly`, a helper that names its subject and is not `dual`, a type
+  assertion, a Promise and an `@effect-diagnostics` comment. A component already there is held at the number of
+  places its ledger records (`ledgers/<law>.json` in each package, the root's own for a file of no package), which only
+  falls as it is cleaned; a fresh one has no line in any ledger, so write `readonly` on its props and types and fix
+  the rest before `bun run check` passes. Never add it to a ledger.
+- **State is atoms, in the kit too.** `packages/foundation/ui-system/ui/.oxlintrc.kit.json` reads `src/components`
+  and `src/hooks` whole and refuses an effect hook or a state hook, and `refs:check` holds their refs as it holds our
+  screens'. ui-sdk's examples make a controller with `useState(() => createXController())` and follow the page with
+  `useEffect`: here the controller is made in an atom or at module scope, and what follows the DOM is a ref callback.
+  A kit file imports React whole (`import * as React from "react"`, [imports](standards/imports.md) IM-7).
+- **Screens import the kit, never ui-sdk.** Code outside `@inventory/ui` imports components only from
+  `@inventory/ui/components/*`. Two files may, by name (goals/ui-sdk-migration, the contract's rulings):
+  `packages/client/src/Toast.browser.ts` (`toast` from `@ui-sdk/react/toast`) and `packages/review/src/Row/Overlay.component.tsx` (`renderElement` from
+  `@ui-sdk/react/primitive`).
+- **A bug in ui-sdk is worked around** in the wrapper, with a comment that says what it works around and in which
+  version of ui-sdk it was seen.
+- **There is no `@/lib/utils` here**: `import { cn } from "cn"`.
+- **A new dependency is a decision.** A component that brings a second schema library or a second state model is
+  written down with its cost, or is not added.
+- `Tour` keeps `onStepLeave`, which Dice UI's tour called on the step being entered, not the one left (Benjamin,
+  2026-11-29: "Leave it, noted"); check it, and fix it, when a screen first passes `onStepLeave`.
 
 ## The browser for QA
 
 The main agent looks at the app in a headless browser (`CLAUDE.md` "Look at it"), and the `qa` agent tests in one
 of its own, so one never waits for the other: both are the Playwright MCP server (`@playwright/mcp`). The main
-agent's is set up beside the shadcn server in `.mcp.json`, `.claude/settings.json` (enabled, tools allowed) and
+agent's is set up in `.mcp.json`, `.claude/settings.json` (enabled, tools allowed) and
 `.codex/config.toml`; `qa`'s, named `playwright-qa`, is declared in the header of `.claude/agents/qa.md` and starts
 with that agent (its tools `mcp__playwright-qa__*`, allowed in `.claude/settings.json`). Each drives the Google Chrome
 already installed, headless, in a fresh profile of its own (`--isolated`), with a 1440 × 900 window. So no agent
@@ -501,7 +494,7 @@ starts in that worktree, not in the main checkout.
 does. Its local database has the test accounts all the same (migrate applies `seeds/accounts.sql`): sign in
 with the first one's email and the test password (`README.md` lists them all). The dev server opens signed in.
 
-It is pinned (`0.0.86`) and started through `bunx` from bun's cache like the shadcn server: 0.2 to 0.4 s to answer
+It is pinned (`0.0.86`) and started through `bunx` from bun's cache: 0.2 to 0.4 s to answer
 `tools/list`, also with the network cut off.
 It downloads no browser. Without Google Chrome it cannot start, and the `qa` agent then says so and stops: the Claude
 in Chrome tools are never used for testing. To update, change the version in `.mcp.json` and `.codex/config.toml`
@@ -536,9 +529,9 @@ String maps count too (`scanAllStrings`): `const tones = { bad: "bg-red-100" }` 
 
 **Hand-rolled elements** (`react/forbid-elements` in the root `.oxlintrc.web.jsonc`, which each package's `.oxlintrc.json` extends, outside `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`)): `button`
 -> `Button`; `input` -> `Input` (`Checkbox`, `RadioGroup`, `Switch`, `Slider`, `FileUpload` by type); `select` ->
-`NativeSelect` or `Select`; `textarea` -> `Textarea`; `label` -> `Label`, or `Field` and `FieldLabel`; `table`,
+`Select`; `textarea` -> `Textarea`; `label` -> `Label`, or `Field` and `FieldLabel`; `table`,
 `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`, `caption` -> `Table` and its parts; `hr` -> `Separator`; `progress` ->
-`Progress`; `dialog` -> `Dialog`, `AlertDialog` or `Sheet`; `details` -> `Collapsible` or `Accordion`; `fieldset`
+`Progress`; `dialog` -> `Dialog`, `AlertDialog` or `Drawer`; `details` -> `Collapsible` or `Accordion`; `fieldset`
 -> `FieldSet`; `kbd` -> `Kbd`. Nothing fits? Look one up first ("Finding and adding a component" above).
 
 Starter patches that make the conventions pass: `data-sticky="end"` on a `TableHead` and its `TableCell`s keeps a

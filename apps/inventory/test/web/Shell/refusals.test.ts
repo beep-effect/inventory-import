@@ -15,7 +15,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { UsageMemberApi } from "@inventory/usage-domain/UsageMember.api"
 
-import "../support/sonner.ts"
+import "../support/toast.ts"
 
 describe("the usage model's member Api, as the page meets it", () => {
   const fallback = sayError(undefined, { fields: {} })

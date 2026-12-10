@@ -373,14 +373,14 @@ const toasted = vi.hoisted(() =>
   Array<{
     readonly title: string
     readonly description: unknown
-    readonly action: { readonly onClick: () => void } | undefined
+    readonly action: { readonly onAction: () => void } | undefined
   }>()
 )
-vi.mock("sonner", () => ({
-  toast: Object.assign(() => undefined, {
+vi.mock("@ui-sdk/react/toast", () => ({
+  toast: Object.assign(() => "1", {
     error: (
       title: string,
-      options?: { readonly description?: unknown; readonly action?: { readonly onClick: () => void } }
+      options?: { readonly description?: unknown; readonly action?: { readonly onAction: () => void } }
     ) => toasted.push({ title, description: options?.description, action: options?.action })
   })
 }))
@@ -449,7 +449,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
     toastError(unloaded, { lead: O.none() })
     unloaded.pipe(Cause.fail, toastCause({ lead: O.none() }))
     // A button the screen gives wins.
-    const own = { label: "Open", onClick: () => undefined }
+    const own = { label: "Open", onAction: () => undefined }
     toastError(unloaded, { lead: O.none(), action: own })
     // Any other failure gets none.
     toastError(moved, { lead: O.none() })
@@ -464,7 +464,7 @@ describe("a chunk of the page's code that did not load, and a file moved on disk
       }
     ])
     expect(reload).not.toHaveBeenCalled()
-    toasted[0]?.action?.onClick()
+    toasted[0]?.action?.onAction()
     expect(reload).toHaveBeenCalledTimes(1)
   })
 

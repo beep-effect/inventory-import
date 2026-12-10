@@ -448,6 +448,17 @@ export const DraftStoreD1 = Layer.effect(
       )
     })
 
+    /** The import's scope: the staging's own when it is staged, else the one organization that owns the import. */
+    const scopeOf = Effect.fnUntraced(function* (input: {
+      readonly importId: ImportKey
+      readonly staged: O.Option<{ readonly organizationId: string }>
+    }): Effect.fn.Return<O.Option<Scope>, ScopeError> {
+      const { importId, staged } = input
+      return O.isNone(staged)
+        ? yield* findScope(importId)
+        : O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
+    })
+
     const compared: DraftStoreShape["compared"] = Effect.fn("DraftStore.compared")(
       function* ({
         importId,
@@ -457,9 +468,7 @@ export const DraftStoreD1 = Layer.effect(
         ScopeError | D1Error | StorageUnavailable
       > {
         const staged = O.flatten(O.fromUndefinedOr(staging))
-        const scope = O.isNone(staged)
-          ? yield* findScope(importId)
-          : O.some(Scope.make({ organizationId: OrganizationId.make(staged.value.organizationId), importId }))
+        const scope = yield* scopeOf({ importId, staged })
         if (O.isNone(scope)) return noFile
         const { organizationId } = scope.value
         const draft = yield* imports.find(importId, organizationId)

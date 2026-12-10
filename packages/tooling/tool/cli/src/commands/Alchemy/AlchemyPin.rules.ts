@@ -317,6 +317,14 @@ export const pythonJson = ({ value, indent }: { readonly value: unknown; readonl
     A.join("")
   )
 
+/** Escapes a control character not covered by Python’s named escapes. */
+const pythonPrintable = (char: string): string => {
+  const code = O.getOrElse(Str.codePointAt(0)(char), () => 0)
+  return code < 0x20 || Num.between(code, { minimum: 0x7f, maximum: 0xa0 })
+    ? `\\x${Str.padStart(2, "0")(code.toString(16))}`
+    : char
+}
+
 /** Text as Python's `repr` writes it: in single quotes unless it holds one and no double quote, the rest escaped. */
 const pythonText = (text: string): string => {
   const quote = Str.includes("'")(text) && !Str.includes('"')(text) ? '"' : "'"
@@ -326,10 +334,7 @@ const pythonText = (text: string): string => {
       if (char === "\n") return "\\n"
       if (char === "\r") return "\\r"
       if (char === "\t") return "\\t"
-      const code = O.getOrElse(Str.codePointAt(0)(char), () => 0)
-      return code < 0x20 || Num.between(code, { minimum: 0x7f, maximum: 0xa0 })
-        ? `\\x${Str.padStart(2, "0")(code.toString(16))}`
-        : char
+      return pythonPrintable(char)
     }),
     ""
   )

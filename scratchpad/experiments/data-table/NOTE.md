@@ -1438,7 +1438,7 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   `?search=Washer&hide=uom&order=name,category,sku&pin=unitCost.start&width=sku.160`, View ended "Coverage", "Reset
   columns", and choosing it left `?search=Washer&hide=uom`, the live sentence above, "7 items", and no entry.
 - **No longer left as today's table has it:** after a search in the View list was emptied, the list kept the order
-  the search sorted it into (cmdk's behaviour, the same with today's component), so a reset reached by typing "reset"
+  the search sorted it into (the old list's behaviour, the same with today's component), so a reset reached by typing "reset"
   left it in that order once. The list is now drawn afresh whenever its search box is emptied, so it is in the table's
   order again, after a reset reached by typing too (see the next section, F2). While text is in the box it filters and
   ranks as today's does.

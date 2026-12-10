@@ -159,8 +159,8 @@ What the starter held, now turned to the brief's inventory item:
 - The Items page (paged by the server, one forgiving search box, a table assistant), Activity and People.
 - One AI service on `effect/ai` and OpenRouter (`@beep/openrouter`) with one daily allowance of model calls; without a
   key its rules answer.
-- The toolchain: Vite, React, Tailwind, every shadcn/ui component and more from Dice UI's and tablecn's registries
-  (MIT; `docs/kit.md` says what was changed), Effect, Wrangler, Vitest, a .csv and .xlsx reader, and syncpack.
+- The toolchain: Vite, React, Tailwind, a kit of components on ui-sdk (`@ui-sdk/react`) with tablecn's data table
+  and data grid (MIT; `docs/kit.md` says what was changed), Effect, Wrangler, Vitest, a .csv and .xlsx reader, and syncpack.
 - Alchemy, for hosting: a build of one commit of its `main`, kept as files in `vendor/alchemy` (Apache-2.0, each
   file with its own licence and notice; [vendor/alchemy/README.md](vendor/alchemy/README.md) says the one change
   made to them and why they are kept here).
@@ -187,7 +187,7 @@ packages/catalog/            The catalog context: contract (schemas, API groups)
 packages/access/             The access context, in the same four packages
 apps/inventory/src/api/      The HTTP contract, shared by server and browser (Effect HttpApi)
 apps/inventory/src/server/   Worker: composition, group Layers, settings, the model service's setup
-apps/inventory/src/web/      React 19, Tailwind 4, shadcn/ui, Effect atoms
+apps/inventory/src/web/      React 19, Tailwind 4, ui-sdk, Effect atoms
 apps/inventory/migrations/   D1 (SQLite) schema
 packages/foundation/         @beep/csv and @beep/xlsx (the CSV and Excel readers and writers) and @beep/identity (package names);
                              @beep/types, @beep/schema and @beep/utils are vendored from beep-effect and hash-checked

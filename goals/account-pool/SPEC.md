@@ -2,7 +2,7 @@
 type: Goal
 title: An account pool on five machines
 description: Each Claude plan, Console credit pool and ChatGPT plan is its own T3 Code instance on five machines, enrolled from one manifest, and the fork's server moves a thread whose account is spent to the next one.
-status: active
+status: done
 from: explorations/account-pool
 ---
 

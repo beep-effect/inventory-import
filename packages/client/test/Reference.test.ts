@@ -29,16 +29,13 @@ const toasted = vi.hoisted(() => ({
   calls: Array<{
     readonly title: string
     readonly description: unknown
-    readonly style?: { readonly whiteSpace?: string } | undefined
   }>()
 }))
-vi.mock("sonner", () => ({
+vi.mock("@ui-sdk/react/toast", () => ({
   toast: {
-    error: (
-      title: string,
-      options: { readonly description: unknown; readonly style?: { readonly whiteSpace?: string } | undefined }
-    ) => {
-      toasted.calls.push({ title, description: options.description, style: options.style })
+    error: (title: string, options: { readonly description: unknown }) => {
+      toasted.calls.push({ title, description: options.description })
+      return "1"
     }
   }
 }))
@@ -184,6 +181,5 @@ describe("the reference of a failure on our side", () => {
       `It may not have gone through. Reload the page to see what is stored before trying again.\nReference ${served}`,
       "You are a viewer in Example Works. This needs the editor role: ask an admin there."
     ])
-    expect(A.map(toasted.calls, (call) => call.style?.whiteSpace)).toEqual(["pre-line", undefined])
   })
 })

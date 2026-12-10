@@ -557,6 +557,24 @@ export const sealed = (levels: ReadonlyArray<Level>): string =>
   A.reduce(levels, "", (below, level) => seal({ level, below }))
 
 /**
+ * What an undo brings back under a row's history three or more decisions deep: its third-last level, and the levels
+ * below that sealed. A shallower history brings back no level and nothing below. `what` names the history in the
+ * assertion.
+ */
+const keptBelow = ({
+  stack,
+  what
+}: {
+  readonly stack: ReadonlyArray<Held>
+  readonly what: string
+}): { readonly next: Level; readonly below: string } => {
+  if (stack.length < 3) return { next: noLevel, below: "" }
+  const thirdLast = A.get(stack, stack.length - 3)
+  assertTrue(O.isSome(thirdLast), `${what} has its third-last level`)
+  return { next: thirdLast.value.level, below: sealed(A.map(A.take(stack, stack.length - 3), (held) => held.level)) }
+}
+
+/**
  * The model as a live screen holds it. Each command is written with the events the model must record for it, worked
  * out from what the screen received (a story fails on any other event and on a rejection), and after each press the
  * instances it touched are read back from the model itself: the fold reads those, never this bookkeeping.
@@ -721,33 +739,28 @@ export const modelSide = (input: {
     }))
     const noChangeHere = { name: "NoChange" as const, step: O.none() }
     if (seen.sawGroup !== lastGroup) return refused("GroupedSince", Story.rejected(GroupedSince.make({})))
+    /** Whether the screen already shows the act on a row whose flags are `flagsNow`: as it reads where covered. */
+    const readsAs = (flagsNow: string): boolean => (covered ? input.asItReads : flags === flagsNow)
+    /** "No change" where the screen already shows what the act asks; otherwise nothing is said here. */
+    const noChangeWhen = (same: boolean) => (same ? O.some(noChangeHere) : O.none())
+    /** The answer to a screen that saw another decision on top than the one the row holds, `level`. */
+    const decidedOver = (level: Level) =>
+      !covered && flags === level.flags && level.change > lastGroup
+        ? noChangeHere
+        : seen.saw > level.change
+          ? refused("PutBackSince", Story.rejected(PutBackSince.make({ by: level.by, change: level.change })))
+          : refused("DecidedSince", Story.rejected(DecidedSince.make({ by: level.by, change: level.change })))
     const onRow = O.match(top, {
       onNone: () =>
-        seen.saw !== 0
-          ? !covered && flags === NO_DECISION && lastGroup === 0
-            ? O.some(noChangeHere)
-            : O.some(refused("NoLongerThere", Story.rejected(NoLongerThere.make({}))))
-          : covered
-            ? input.asItReads
-              ? O.some(noChangeHere)
-              : O.none()
-            : flags === NO_DECISION
-              ? O.some(noChangeHere)
-              : O.none(),
+        seen.saw === 0
+          ? noChangeWhen(readsAs(NO_DECISION))
+          : O.some(
+              !covered && flags === NO_DECISION && lastGroup === 0
+                ? noChangeHere
+                : refused("NoLongerThere", Story.rejected(NoLongerThere.make({})))
+            ),
       onSome: ({ level }) =>
-        seen.saw !== level.change
-          ? !covered && flags === level.flags && level.change > lastGroup
-            ? O.some(noChangeHere)
-            : seen.saw > level.change
-              ? O.some(
-                  refused("PutBackSince", Story.rejected(PutBackSince.make({ by: level.by, change: level.change })))
-                )
-              : O.some(
-                  refused("DecidedSince", Story.rejected(DecidedSince.make({ by: level.by, change: level.change })))
-                )
-          : (covered ? input.asItReads : flags === level.flags)
-            ? O.some(noChangeHere)
-            : O.none()
+        seen.saw === level.change ? noChangeWhen(readsAs(level.flags)) : O.some(decidedOver(level))
     })
     return O.match(onRow, {
       onSome: identity,
@@ -948,14 +961,13 @@ export const modelSide = (input: {
       // screen has not received (another person decided over it and took that back): held, with whose undo it was.
       const undone = lastUndo(row)
       if (mine && sawUndone === undone.change) return
-      const keptThen = then.length >= 3
-      const thirdLastThen = A.get(then, then.length - 3)
-      const nextThen = keptThen
-        ? (() => {
-            assertTrue(O.isSome(thirdLastThen), "the stale kept history has its third-last level")
-            return thirdLastThen.value.level
-          })()
-        : noLevel
+      const keptThen = keptBelow({ stack: then, what: "the stale kept history" })
+      const why = mine
+        ? {
+            name: "UndoneSince" as const,
+            rejected: Story.rejected(UndoneSince.make({ by: undone.by, change: undone.change }))
+          }
+        : { name: "NotYourStep" as const, rejected: Story.rejected(notYours()) }
       steps.push(
         when(
           UndoRowStep.Command.make({
@@ -968,14 +980,14 @@ export const modelSide = (input: {
             madeOn: 0,
             sawUndone,
             opening: 0,
-            next: nextThen,
-            below: keptThen ? sealed(A.map(A.take(then, then.length - 3), (held) => held.level)) : ""
+            next: keptThen.next,
+            below: keptThen.below
           })
         ),
-        mine ? Story.rejected(UndoneSince.make({ by: undone.by, change: undone.change })) : Story.rejected(notYours()),
+        why.rejected,
         ...nothingNew
       )
-      heldBack("UndoRowStep", mine ? "UndoneSince" : "NotYourStep")
+      heldBack("UndoRowStep", why.name)
     })
     // Someone else decided the row since: it holds no decision of the sender's to take back.
     if (!mine) {
@@ -1993,6 +2005,40 @@ const groupPresses = (views: ReadonlyArray<RowView>): ReadonlyArray<Action> => {
   ]
 }
 
+/** An undo for turns under 30 while there is a step to undo, a redo for turns under 40 while there is one to put back. */
+const historyPress = ({
+  turn,
+  history
+}: {
+  readonly turn: number
+  readonly history: Person["steps"]
+}): O.Option<Action> =>
+  turn < 30 && A.isReadonlyArrayNonEmpty(history.undo)
+    ? O.some({ type: "Undo" as const })
+    : turn < 40 && A.isReadonlyArrayNonEmpty(history.redo)
+      ? O.some({ type: "Redo" as const })
+      : O.none()
+
+/**
+ * The presses the screen offers for a turn: on one row (the followed rows first) for turns under 80, on several rows
+ * otherwise, or the other kind when the screen offers none of the first.
+ */
+const screenPresses = ({
+  turn,
+  views,
+  focus
+}: {
+  readonly turn: number
+  readonly views: ReadonlyArray<RowView>
+  readonly focus: ReadonlyArray<string>
+}): ReadonlyArray<Action> => {
+  const onFocus = rowPresses(A.filter(views, (view) => A.contains(focus, view.row.id)))
+  const one = A.isReadonlyArrayNonEmpty(onFocus) ? onFocus : rowPresses(views)
+  const several = groupPresses(views)
+  const [first, other] = turn < 80 ? [one, several] : [several, one]
+  return A.isReadonlyArrayNonEmpty(first) ? first : other
+}
+
 /**
  * The press a number picks: an undo for three in ten of them while there is a step to undo, a redo for a tenth while
  * there is one to put back, so histories grow deep and are walked back; otherwise a press on one row for four in ten
@@ -2019,14 +2065,10 @@ const pressFor: {
     focus: ReadonlyArray<string>
   ): O.Option<Action> => {
     const turn = pick % 100
-    if (turn < 30 && A.isReadonlyArrayNonEmpty(history.undo)) return O.some({ type: "Undo" as const })
-    if (turn < 40 && A.isReadonlyArrayNonEmpty(history.redo)) return O.some({ type: "Redo" as const })
-    const onFocus = rowPresses(A.filter(views, (view) => A.contains(focus, view.row.id)))
-    const one = A.isReadonlyArrayNonEmpty(onFocus) ? onFocus : rowPresses(views)
-    const several = groupPresses(views)
-    const first = turn < 80 ? one : several
-    const actions = A.isReadonlyArrayNonEmpty(first) ? first : turn < 80 ? several : one
-    return A.get(actions, Math.floor(pick / 100) % Math.max(actions.length, 1))
+    return O.orElse(historyPress({ turn, history }), () => {
+      const actions = screenPresses({ turn, views, focus })
+      return A.get(actions, Math.floor(pick / 100) % Math.max(actions.length, 1))
+    })
   }
 )
 

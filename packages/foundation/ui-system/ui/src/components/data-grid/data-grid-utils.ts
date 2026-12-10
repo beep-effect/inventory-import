@@ -53,7 +53,7 @@ import {
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { UnknownValue } from "@beep/schema/Wire"
 
-import { readBrowserDateText } from "@inventory/ui/Dates.rules"
+import { isoDayOf, readBrowserDateText } from "@inventory/ui/Dates.rules"
 import type { DataGridFeatures } from "@inventory/ui/components/data-grid/data-grid-features"
 import type {
   CellPosition,
@@ -1632,10 +1632,9 @@ export function getIsInPopover(element: unknown): boolean {
   return (
     element.closest("[data-grid-cell-editor]") !== null ||
     element.closest("[data-grid-popover]") !== null ||
-    element.closest("[data-slot='dropdown-menu-content']") !== null ||
+    element.closest("[data-slot='menu-content']") !== null ||
     element.closest("[data-slot='popover-content']") !== null ||
-    element.closest("[data-slot='select-content']") !== null ||
-    element.closest("[data-slot='faceted-content']") !== null
+    element.closest("[data-slot='select-content']") !== null
   )
 }
 
@@ -1803,10 +1802,7 @@ export function parseLocalDate(value: unknown): Date | null {
  * @category converting
  */
 export function formatDateToString(date: Date): string {
-  const year = date.getFullYear()
-  const month = pad(date.getMonth() + 1, 2)
-  const day = pad(date.getDate(), 2)
-  return `${year}-${month}-${day}`
+  return isoDayOf(date)
 }
 
 const pad: {

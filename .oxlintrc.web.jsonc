@@ -46,7 +46,7 @@
           },
           {
             "element": "select",
-            "message": "Hand-rolled <select>. Use <NativeSelect> from @inventory/ui/components/native-select, or <Select> for a styled list."
+            "message": "Hand-rolled <select>. Use <Select> from @inventory/ui/components/select, with its choices as items."
           },
           {
             "element": "textarea",
@@ -98,7 +98,7 @@
           },
           {
             "element": "dialog",
-            "message": "Hand-rolled <dialog>. Use <Dialog>, <AlertDialog> or <Sheet> from @inventory/ui/components."
+            "message": "Hand-rolled <dialog>. Use <Dialog>, <AlertDialog> or <Drawer> from @inventory/ui/components."
           },
           {
             "element": "details",

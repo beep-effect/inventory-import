@@ -1,7 +1,8 @@
+import type { RenderProp } from "@ui-sdk/react/primitive"
+import { renderElement } from "@ui-sdk/react/primitive"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { Slot } from "radix-ui"
 
 const badgeVariants = cva(
   "inline-flex w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&>svg]:pointer-events-none [&>svg]:size-3",
@@ -29,28 +30,30 @@ const badgeVariants = cva(
   }
 )
 
+// A `span`, or the element `render` gives (a link), with the badge's look: `renderElement` takes the place of Radix's
+// `Slot` and merges our props into that element.
 function Badge({
   className,
   variant = "default",
   size = "default",
-  asChild = false,
+  render,
   ...props
-}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "span"
-
-  return (
-    <Comp
-      data-slot="badge"
-      data-variant={variant}
-      className={cn(badgeVariants({ variant, size }), className)}
-      {...props}
-    />
+}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants> & { readonly render?: RenderProp }) {
+  return renderElement(
+    "span",
+    {
+      "data-slot": "badge",
+      "data-variant": variant,
+      className: cn(badgeVariants({ variant, size }), className),
+      ...props
+    },
+    render
   )
 }
 
 export {
   /**
-   * Read a compact label, or apply its appearance to a child link with `asChild`.
+   * Read a compact label, or give a link its appearance through `render`.
    *
    * @category constructors
    */
