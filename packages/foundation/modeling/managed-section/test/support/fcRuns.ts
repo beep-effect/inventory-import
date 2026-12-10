@@ -29,15 +29,17 @@ export const roundTrips: {
   <T, E>(name: string, schema: S.Codec<T, E>): void
   <T, E>(schema: S.Codec<T, E>): (name: string) => void
 } = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
+  const encode = S.encodeEffect(schema)
+  const decode = S.decodeEffect(schema)
+  const equivalent = S.toEquivalence(schema)
   it.effect.prop(
     `${name}: decode(encode(x)) equals x and never fails`,
     [Arbitrary.schema(schema)],
-    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(schema)(value)
-      const decoded = yield* S.decodeEffect(schema)(encoded)
-      assertTrue(S.toEquivalence(schema)(decoded, value))
-      const reencoded = yield* S.encodeEffect(schema)(decoded)
-      assert.deepStrictEqual(reencoded, encoded)
+    Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, S.SchemaError> {
+      const wire = yield* encode(sample)
+      const roundTripped = yield* decode(wire)
+      assertTrue(equivalent(roundTripped, sample))
+      assert.deepStrictEqual(yield* encode(roundTripped), wire)
     }),
     defaultRuns
   )
