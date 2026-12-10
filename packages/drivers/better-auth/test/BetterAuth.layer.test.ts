@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
@@ -716,21 +716,19 @@ layer(Layer.merge(BetterAuthTest.signedOut, RuntimeContext.phantom))("sessionsOn
   it.effect(
     "provides a working api over Alchemy's Memory database",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthApiError, BetterAuth | RuntimeContext> {
-      expect.assertions(6)
       const auth = yield* BetterAuth
       const created = yield* auth.api.signUpEmail({ body: adaSignup }).pipe(Effect.scoped)
       expect(created.user.email).toBe("ada@example.test")
-      expect(auth.api.verifyApiKey).toBeDefined()
-      expect(auth.api.addMember).toBeDefined()
-      if (auth.api.verifyApiKey !== undefined && auth.api.addMember !== undefined) {
-        const verified = yield* auth.api.verifyApiKey({ body: { key: "not-a-valid-api-key" } }).pipe(Effect.scoped)
-        expect(verified.valid).toBe(false)
-        const memberFailed = yield* auth.api
-          .addMember({ body: { userId: created.user.id, role: "member", organizationId: "missing_org" } })
-          .pipe(Effect.scoped, Effect.asVoid, Effect.flip)
-        expect(memberFailed).toBeInstanceOf(BetterAuthApiError)
-        expect(memberFailed.statusCode).toBe(400)
-      }
+      const { verifyApiKey, addMember } = auth.api
+      assertDefined(verifyApiKey)
+      assertDefined(addMember)
+      const verified = yield* verifyApiKey({ body: { key: "not-a-valid-api-key" } }).pipe(Effect.scoped)
+      expect(verified.valid).toBe(false)
+      const memberFailed = yield* addMember({
+        body: { userId: created.user.id, role: "member", organizationId: "missing_org" }
+      }).pipe(Effect.scoped, Effect.asVoid, Effect.flip)
+      expect(memberFailed).toBeInstanceOf(BetterAuthApiError)
+      expect(memberFailed.statusCode).toBe(400)
     })
   )
 })
