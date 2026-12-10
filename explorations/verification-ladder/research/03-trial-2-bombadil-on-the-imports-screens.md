@@ -1,7 +1,7 @@
 ---
 type: Research
 title: "Trial 2: Bombadil on the import's screens"
-description: Property-based exploration of the import screens with Bombadil v0.8.1: catches a planted Ready-count break in 178 s and passes the real app in 6 minutes, but shrinking is unreadable and setup is heavy. Not worth a goal yet.
+description: "Property-based exploration of the import screens with Bombadil v0.8.1: catches a planted Ready-count break in 178 s and passes the real app in 6 minutes, but shrinking is unreadable and setup is heavy. Not worth a goal yet."
 ---
 
 # Trial 2: Bombadil on the import's screens
