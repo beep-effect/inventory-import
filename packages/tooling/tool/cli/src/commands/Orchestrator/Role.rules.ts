@@ -22,8 +22,10 @@ import * as Struct from "effect/Struct"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { headline } from "../Pr/Provenance.rules.ts"
 import type { Footer } from "../Pr/Provenance.schema.ts"
 import { Harness, SessionFacts } from "../Pr/Provenance.schema.ts"
+import type { RegisterUnit } from "./Role.schema.ts"
 import { RoleFinding, RoleHolder, RoleRecord, defaultSweepMinutes } from "./Role.schema.ts"
 
 /**
@@ -131,8 +133,12 @@ export const whoHolds: {
   })
 )
 
-/** The input of a write: the record as the ref's tip holds it, the session asking, and now. */
-type Ask = {
+/**
+ * The input of a write: the record as the ref's tip holds it, the session asking, and now.
+ *
+ * @category models
+ */
+export type Ask = {
   readonly current: O.Option<RoleRecord>
   readonly me: RoleHolder
   readonly now: DateTime.Utc
@@ -155,7 +161,8 @@ const nextGeneration: {
       onNone: () => defaultSweepMinutes,
       onSome: (record) => record.sweepMinutes
     }),
-    predecessor: O.map(ask.current, (record) => record.holder)
+    predecessor: O.map(ask.current, (record) => record.holder),
+    register: O.match(ask.current, { onNone: () => [], onSome: (record) => record.register })
   })
 )
 
@@ -196,8 +203,13 @@ export const claim = (ask: Ask): Result.Result<RoleRecord, RoleFinding> => {
   })
 }
 
-/** The record when `me` holds its current generation, or why `me` may not write it. */
-const heldByMe = (ask: Ask): Result.Result<RoleRecord, RoleFinding> =>
+/**
+ * The record when `me` holds its current generation, or why `me` may not write it: every write but a claim goes
+ * through it, so a fenced holder is refused naming who holds the role now.
+ *
+ * @category combinators
+ */
+export const heldByMe = (ask: Ask): Result.Result<RoleRecord, RoleFinding> =>
   O.match(ask.current, {
     onNone: () => Result.fail(RoleFinding.cases.Empty.make({})),
     onSome: (record) =>
@@ -243,7 +255,7 @@ export const successor = (named: { readonly thread: string; readonly machine: st
 
 /**
  * What a handover writes, or why it is refused: only the current generation's holder hands the role over, and the
- * successor holds the next generation from now, with the sweep's interval unchanged.
+ * successor holds the next generation from now, with the sweep's interval and the register unchanged.
  *
  * @category combinators
  */
@@ -263,7 +275,8 @@ export const handover = (ask: {
       renewedAt: ask.now,
       released: false,
       sweepMinutes: record.sweepMinutes,
-      predecessor: O.some(record.holder)
+      predecessor: O.some(record.holder),
+      register: record.register
     })
   )
 
@@ -273,12 +286,16 @@ const holderWords = (holder: RoleHolder): string => `${sessionWords(holder.sessi
 /** What the footer and the record both say of a session: its ids, its titles, its harness and its model. */
 type SessionNamed = Pick<SessionFacts, "threadId" | "sessionId" | "threadTitle" | "sessionName" | "harness" | "model">
 
+/**
+ * A session's title: its thread's title, else its own name, else "untitled", as a footer line's headline reads it.
+ *
+ * @category getters
+ */
+export const titleOf = headline
+
 /** A session in one line: its title, its ids, and its harness and model. */
 const sessionWords = (session: SessionNamed): string => {
-  const title = session.threadTitle.pipe(
-    O.orElse(() => session.sessionName),
-    O.getOrElse(() => "untitled")
-  )
+  const title = titleOf(session)
   const thread = O.match(session.threadId, { onNone: () => "", onSome: (id) => ` thread ${id}` })
   const own = O.match(session.sessionId, {
     onNone: () => "",
@@ -339,6 +356,12 @@ export const mergeLeave = (ask: {
   )
 }
 
+/** A register row in one line: its name, kind, address and machine, where it stands, and its orphan plan. */
+const unitWords = (unit: RegisterUnit): string => {
+  const waits = O.getOrElse(unit.waitsOn, () => "nothing")
+  return `${unit.id}: ${unit.kind} ${unit.address} on ${unit.machine}, ${unit.state}; owns ${unit.owns}; waits on ${waits}; last heard from ${DateTime.formatIso(unit.lastContact)}; if nobody can reach it: ${unit.orphanPlan}`
+}
+
 /**
  * The line each finding prints; a refusal goes to standard error.
  *
@@ -383,5 +406,20 @@ export const roleSentence = (finding: RoleFinding): Line =>
       err("Refused: this session has neither a T3 thread id nor a harness session id, so it cannot hold the role."),
     StaleTip: () =>
       err("Refused: another session wrote the record first. Run the command again to read the new record."),
-    StoreFailed: (failed) => err(`The record could not be read or written: ${failed.said}`)
+    StoreFailed: (failed) => err(`The record could not be read or written: ${failed.said}`),
+    UnitAdded: (done) => out(`Unit ${done.id} is in the register of generation ${done.generation}.`),
+    UnitRetired: (done) => out(`Unit ${done.id} is retired from the register of generation ${done.generation}.`),
+    UnitConverted: (done) =>
+      out(`Unit ${done.id} is converted; the register of generation ${done.generation} holds where it is reached now.`),
+    UnitListed: (listed) => out(unitWords(listed.unit)),
+    RegisterEmpty: (empty) =>
+      out(`The register of generation ${empty.generation} is empty: no unit outside a pull request is coordinated.`),
+    NoOrphanPlan: (refused) =>
+      err(
+        `Refused: unit ${refused.id} has no orphan plan. A unit's first row says what to do when nobody can reach it: add --orphan-plan "<plan>".`
+      ),
+    UnitExists: (refused) =>
+      err(`Refused: the register already has a unit ${refused.id}. Convert it, or retire it first.`),
+    NoSuchUnit: (refused) =>
+      err(`Refused: the register has no unit ${refused.id}; \`orchestrator register list\` lists them.`)
   })
