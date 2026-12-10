@@ -15,11 +15,12 @@ import { EditValue } from "@beep/table-schema/Edit"
 import { DecimalText } from "@beep/table-schema/Value"
 import { sharedCodec } from "@beep/table-schema/ValueBehavior"
 
+import { emptySentence, floorReading, readingOf } from "@inventory/data-table/EditReading.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+
 import { itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeTable } from "../../EveryType.data.tsx"
 import { itemFormWords, itemReadingOf } from "../../source/ItemReadings.data.ts"
-import { emptySentence, floorReading, readingOf } from "../../table/EditReading.rules.ts"
-import type { ResolvedColumn } from "../../table/Resolve.ts"
 
 const items = Result.getOrThrow(itemsTable)
 const everyType = Result.getOrThrow(everyTypeTable)

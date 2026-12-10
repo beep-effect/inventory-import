@@ -24,17 +24,21 @@ import {
   advancesOfBranch,
   changeClassesOf,
   matchesQuery,
+  mergeParentRange,
   preparedMessage,
   queriedCommitOf,
   refusalsOf,
   reportOf,
-  stepsOf
+  rollupOf,
+  stepsOf,
+  trailerLinesOf
 } from "./Commits.rules.ts"
 import type { ChangeClass, MessagedCommit } from "./Commits.schema.ts"
 import {
   ChangeClass as ChangeClassSchema,
   CheckPlaces,
   CommitHeader,
+  CommitRecord,
   GoalPlan,
   QueriedCommit,
   QueryFilter,
@@ -286,4 +290,80 @@ export const query = Effect.fn("Commits.query")(function* (input: {
     { concurrency: 4 }
   )
   return A.map(encoded, out)
+})
+
+/**
+ * Rolls up the `Change-Class` and `Advances` trailers of every non-merge commit in `range`.
+ *
+ * @category programs
+ */
+export const rollupRange = Effect.fn("Commits.rollupRange")(function* (
+  range: string
+): Effect.fn.Return<CommitRecord, RepoError, Repo> {
+  const repo = yield* Repo
+  const listed = yield* repo.run("git", [
+    "log",
+    "-z",
+    "--no-merges",
+    "--no-renames",
+    recordedFormat,
+    "--name-only",
+    range,
+    "--"
+  ])
+  if (listed.code !== 0) {
+    const said = yield* readLine(listed.stderr)
+    return yield* RepoError.make({ path: range, message: `git could not list ${range}: ${said}` })
+  }
+  const recorded = yield* readRecordedCommits(listed.stdout)
+  return rollupOf(recorded)
+})
+
+/** Reads the rolled-up `CommitRecord` for a single commit (two-parent merge via `p1..p2`, or single commit). */
+const recordOfCommit = Effect.fnUntraced(function* (commit: string): Effect.fn.Return<CommitRecord, RepoError, Repo> {
+  const repo = yield* Repo
+  const parents = yield* repo.run("git", ["rev-list", "--parents", "-n", "1", commit])
+  if (parents.code !== 0) {
+    const said = yield* readLine(parents.stderr)
+    return yield* RepoError.make({ path: commit, message: `git could not inspect ${commit}: ${said}` })
+  }
+  const range = mergeParentRange(parents.stdout)
+  if (O.isSome(range)) return yield* rollupRange(range.value)
+  const single = yield* repo.run("git", [
+    "log",
+    "-z",
+    "-n",
+    "1",
+    "--no-renames",
+    recordedFormat,
+    "--name-only",
+    commit,
+    "--"
+  ])
+  if (single.code !== 0) {
+    const said = yield* readLine(single.stderr)
+    return yield* RepoError.make({ path: commit, message: `git could not read ${commit}: ${said}` })
+  }
+  const recorded = yield* readRecordedCommits(single.stdout)
+  return rollupOf(recorded)
+})
+
+/**
+ * Reads the rolled-up trailer record for a commit (default `HEAD`): for a two-parent merge commit, rolls up the
+ * non-merge commits reachable from its second parent excluding its first (`p1..p2`), avoiding double-counting nested
+ * merges. Prints JSON by default, or git trailer lines with `trailers: true`.
+ *
+ * @category programs
+ */
+export const record = Effect.fn("Commits.record")(function* (input: {
+  readonly commit: O.Option<string>
+  readonly trailers: boolean
+}): Effect.fn.Return<ReadonlyArray<Line>, RepoError, Repo> {
+  const target = O.getOrElse(input.commit, () => "HEAD")
+  const rolled = yield* recordOfCommit(target)
+  if (input.trailers) return A.map(trailerLinesOf(rolled), out)
+  const json = yield* CommitRecord.FromJson.encodeEffect(rolled).pipe(
+    Effect.mapError((cause) => RepoError.make({ path: target, message: cause.message }))
+  )
+  return [out(json)]
 })

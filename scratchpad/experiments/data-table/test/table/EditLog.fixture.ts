@@ -22,11 +22,19 @@ import { CellAt, EditLog, EditProblem, EditValue, RecordKey, SentEdit, UndoRefus
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
 import type { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { initial } from "@inventory/data-table/CellEdit.data"
+import { update } from "@inventory/data-table/CellEdit.rules"
+import { afterSent, forgetRow, sending, undoOf } from "@inventory/data-table/EditLog.rules"
+import { saveAnswerOf } from "@inventory/data-table/SaveAnswer.rules"
+import { DraftReading } from "@inventory/data-table/values/DraftReading.value"
+import { Intent } from "@inventory/data-table/values/Intent.value"
+import { Message } from "@inventory/data-table/values/Message.value"
+import { SaveAnswer } from "@inventory/data-table/values/SaveAnswer.value"
+import type { SaveRefused, TableWrite } from "@inventory/data-table/values/SaveRefused.value"
+import type { State as CellState } from "@inventory/data-table/values/State.value"
+import { State } from "@inventory/data-table/values/State.value"
 
 import { itemsTable } from "../../DataTable.data.tsx"
-import type { State as CellState } from "../../primitives/CellEdit.state.ts"
-import { DraftReading, Intent, Message, SaveAnswer, State, initial, update } from "../../primitives/CellEdit.state.ts"
-import { saveAnswerOf } from "../../primitives/SaveAnswer.rules.ts"
 import type { HeldSamples } from "../../source/HeldItems.service.ts"
 import { HeldItems } from "../../source/HeldItems.service.ts"
 import type { HeldMeddle } from "../../source/HeldItems.write.ts"
@@ -34,8 +42,6 @@ import { heldItemsWrite } from "../../source/HeldItems.write.ts"
 import type { ItemRow } from "../../source/ItemsSource.service.ts"
 import { heldSamples } from "../../source/LongSample.rules.ts"
 import { SampleItems } from "../../source/SampleItems.service.ts"
-import { afterSent, forgetRow, sending, undoOf } from "../../table/EditLog.rules.ts"
-import type { SaveRefused, TableWrite } from "../../table/TableWrite.ts"
 
 /**
  * One write to the store: the row, the revision it wrote, whose it was, and the quantity it left.

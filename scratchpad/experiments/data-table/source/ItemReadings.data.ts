@@ -18,10 +18,10 @@ import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemField
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
+import type { ColumnReading, ReadColumn } from "@inventory/data-table/EditReading.rules"
+import { belowZeroSentence, ownReading } from "@inventory/data-table/EditReading.rules"
 
 import { catalogDayOf } from "../kit/CatalogValueTypes.data.ts"
-import type { ColumnReading, ReadColumn } from "../table/EditReading.rules.ts"
-import { belowZeroSentence, ownReading } from "../table/EditReading.rules.ts"
 
 /**
  * The sentences Items' form says of a box it cannot read, as it says them.

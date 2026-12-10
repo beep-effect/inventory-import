@@ -29,14 +29,15 @@ import type { RelativeRange } from "@beep/table-schema/RelativeRange"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 import { SummaryRequest } from "@beep/table-schema/Totals"
 
+import { addCondition, setDays, setJoin, setWithin, withinChosen } from "@inventory/data-table/QueryEdit.rules"
+import { daysOf } from "@inventory/data-table/RelativeRange.rules"
+import { readQuery, writeQuery } from "@inventory/data-table/TableAddress.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
+
 import { itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
-import { addCondition, setDays, setJoin, setWithin, withinChosen } from "../table/QueryEdit.rules.ts"
-import { daysOf } from "../table/RelativeRange.rules.ts"
-import { readQuery, writeQuery } from "../table/TableAddress.rules.ts"
-import { TableSource } from "../table/TableSource.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const table = Result.getOrThrow(itemsTable)

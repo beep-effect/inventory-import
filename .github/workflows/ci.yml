@@ -27,6 +27,12 @@ on:
 permissions:
   contents: read
 
+# The main a merge group was built on, for every `ci plan` of the run (the plan and each job's derivation again): a
+# merge group's whole change is read from it for the similar code review's partition, so a documents change queued
+# behind a code change is read with it (goals/check-relevance, step 4). Empty on any other event.
+env:
+  GROUP_BASE: ${{ github.event.merge_group.base_sha }}
+
 # A pull request's new push cancels its run in progress. Retain every main push so a burst of queue merges cannot
 # replace pending CI runs. A merge group is keyed by its pull request, read from its head commit's message ("Merge pull
 # request #<n> from ..."), and a newer group of the same pull request cancels the older's run: the queue deletes a
@@ -51,12 +57,15 @@ jobs:
   # recorded reason to run alone keeps a runner of its own. Each job below takes its matrix from this job's outputs and
   # derives the plan again before its work (`ci plan --verify`), so a plan that left out a partition with work fails the
   # run. A job the plan gives no work is skipped, and the required name that waits for it says so.
+  # The jobs of their own a pull request starts (the preview, the Fallow audit, the similar code review) are listed in
+  # `started` and start only when the plan lists them (goals/check-relevance, step 4).
   plan:
     name: The plan of this run
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       jobs: ${{ steps.plan.outputs.jobs }}
+      started: ${{ steps.plan.outputs.started }}
       laws: ${{ steps.plan.outputs.laws }}
       parts: ${{ steps.plan.outputs.parts }}
       model: ${{ steps.plan.outputs.model }}
@@ -657,3 +666,235 @@ jobs:
         with:
           path: ${{ steps.pin.outputs.folder }}
           key: robot-jar-${{ steps.pin.outputs.sha256 }}
+
+  # The jobs of their own a pull request starts beside the check (goals/check-relevance, step 4; decision
+  # 2026-12-09-the-preview-and-the-fallow-jobs-move-into-ci): each starts only when the plan lists it in `started`, so a
+  # change the plan leaves them out of takes no runner for them, and the plan job's log says why. Each derives the plan
+  # again before its work, as the matrices do.
+
+  # The pull request's preview, moved from deploy.yml with every guard it had there; its removal when the pull request
+  # closes stays in deploy.yml, in the same concurrency group. A pull request from a fork gets no secret, so it gets no
+  # preview. A plan job that failed or was cancelled starts no preview: the job needs the plan to succeed, and "Check,
+  # test and build" fails on that plan. A newer push cancels this run, as it cancels every job of a pull request's run,
+  # a deploy in flight among them: the stage's lease, which a killed deploy stops refreshing, expires after a minute,
+  # and the newer run deploys the newer head.
+  preview:
+    name: Preview
+    needs: plan
+    if: >-
+      github.event_name == 'pull_request' && github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')
+    runs-on: ubuntu-latest
+    # 45 minutes, as staging's in deploy.yml, for the same wait for the model's new views to be filled.
+    timeout-minutes: 45
+    environment: preview
+    concurrency:
+      group: deploy-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      # The one password every preview's test accounts take. A secret: never echoed, and the stack never prints it.
+      PREVIEW_TEST_ACCOUNT_PASSWORD: ${{ secrets.PREVIEW_TEST_ACCOUNT_PASSWORD }}
+      # The emails that may open a preview, behind Cloudflare Access: the preview environment's secret, set by hand.
+      # A secret, not a variable: this repository's logs are public. Without it the preview's deploy stops.
+      PREVIEW_ACCESS: ${{ secrets.PREVIEW_ACCESS }}
+      STAGE: pr-${{ github.event.pull_request.number }}
+    steps:
+      # The whole history: the plan derived again compares the pull request with its base.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun run --silent beep ci mask-deploy-emails
+      # The plan derived again from the same event and change, as in `laws` above.
+      - name: The plan holds this job's work
+        env:
+          BASE: HEAD^1
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: bun run beep ci plan --verify preview "$BASE"
+      # What the deploy below will do, shown before it does it: the tool's `plan` and `deploy --dry-run` are one code
+      # path, and `--yes` lets this step bring the state store up to date as the deploy itself would, where `plan`
+      # would stop the job. One line for each resource and what happens to it, never `--detailed`: this log is public.
+      # The guard after it reads that text and refuses a plan that deletes or replaces the database, and one it
+      # cannot read (docs/operations.md).
+      - name: Show the plan
+        run: |
+          bunx alchemy deploy --stage "$STAGE" --dry-run --yes > "$RUNNER_TEMP/plan.txt" 2>&1 && said=0 || said=$?
+          cat "$RUNNER_TEMP/plan.txt"
+          exit "$said"
+      - name: Stop a plan that loses the database
+        run: bun run beep infra plan-check "$RUNNER_TEMP/plan.txt"
+      - name: Deploy the preview
+        run: bunx alchemy deploy --stage "$STAGE" --yes
+
+  # fallow's audit of the pull request, moved from fallow.yml (goals/fallow; the decisions are
+  # explorations/fallow/DECISIONS.md): it fails the run when the pull request adds dead code, an unused or unlisted
+  # dependency or an import cycle (decision 2, `gate: new-only`); what was there before it only shows. Complexity above
+  # the per-function limits and a clone group it adds are errors too, CRAP a warning (`.fallowrc.jsonc`, "rules"). The
+  # audit is reported in fallow's sticky comment and check run, and the security candidates in a sticky comment of
+  # their own (decision 8). A plan job that failed or was cancelled on its own starts it all the same, as a change the
+  # plan cannot read runs everything.
+  audit:
+    name: Fallow audit
+    needs: plan
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'audit')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    env:
+      FALLOW_TELEMETRY_DISABLED: "1"
+      FALLOW_UPDATE_CHECK: "off"
+    steps:
+      # The audit compares the pull request with its base, so the history is fetched.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      # fallow finds unlisted binaries only in an installed tree, and the security step below runs the pinned CLI.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # The plan derived again, when the plan job gave one.
+      - name: The plan holds this job's work
+        if: ${{ needs.plan.result == 'success' }}
+        env:
+          BASE: HEAD^1
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: bun run beep ci plan --verify fallow-audit "$BASE"
+      # What the pull request adds in dead code, dependencies, cycles, complexity and clones, against its base. The
+      # verdict fails the job on an error finding the pull request introduced; a warning finding never does.
+      - uses: fallow-rs/fallow@5b990f232d59e88033221c8e50e077970d9f03fd # v3.51.0
+        with:
+          command: audit
+          # Compare the tested merge with its actual base, as the plan and the security step do.
+          changed-since: HEAD^1
+          config: .fallowrc.jsonc
+          fail-on-issues: true
+          comment: true
+          annotations: true
+          branded-token: false
+      - name: Enforce complexity limits on introduced test functions
+        if: ${{ !cancelled() }}
+        run: bun run beep ci fallow-tests fallow-results.json
+      # The sticky comment shows changed lines. The native report also identifies each function's attribution
+      # and effective severity, including blockers whose declaration sits outside the changed lines.
+      - name: Save the native Fallow verdict
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: fallow-audit
+          path: fallow-results.json
+          if-no-files-found: error
+      # Security candidates on the lines the pull request changed, for a person or an agent to check, in a sticky
+      # comment of their own and never in the Security tab (decision 8). The Action posts no comment for `security`
+      # (its comment steps skip that command), so this step writes it: `bun run beep ci security` renders fallow's
+      # JSON as the table, adds it to the run's summary, and edits the comment that starts with its marker or adds
+      # one. It runs when the audit failed too.
+      - name: Security candidates
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: HEAD^1
+          PR: ${{ github.event.pull_request.number }}
+        run: bun run beep ci security "$BASE" "$PR"
+
+  # Similar functions, moved from fallow.yml (decision 2026-12-05-fallow-gate-clones-and-similar-code): every candidate
+  # of a pair with a function the change touched must have a verdict in .fallow-similar-code-verdicts.json, or the job
+  # fails. Missing vectors after four scans also fail the review. Other partial stages warn. `--changed-since` keeps every pair
+  # with one function in a changed file, the other anywhere. It is a required check on main (decision
+  # 2026-12-08-fallow-similar-code-review-is-required), so it runs on a pull request and in the merge queue's groups.
+  # The plan reads a group's whole change, from the main it was built on (`GROUP_BASE`), for this job alone. A pull
+  # request or a group whose whole change is documents only skips it with no runner, and GitHub counts a job skipped by its condition as passing the required check (decision
+  # 2026-12-09-a-documents-only-change-skips-the-similar-code-review-with-no-runner). A plan job that failed or was
+  # cancelled on its own starts it all the same, so a review a broken plan left out cannot pass unrun. `REVIEW` is the
+  # condition again, which every step reads: a job that always starts and only says why it skipped (the short-runner
+  # fallback) takes its allocation out of `if` and changes nothing else.
+  similar-code-review:
+    name: Fallow similar code review
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && (needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      FALLOW_TELEMETRY_DISABLED: "1"
+      FALLOW_UPDATE_CHECK: "off"
+      REVIEW: ${{ needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}
+    steps:
+      - uses: actions/checkout@v7
+        if: ${{ env.REVIEW == 'true' }}
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        if: ${{ env.REVIEW == 'true' }}
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        if: ${{ env.REVIEW == 'true' }}
+        with:
+          bun-version-file: .bun-version
+      - if: ${{ env.REVIEW == 'true' }}
+        run: bun install --frozen-lockfile
+      # The plan derived again, when the plan job gave one.
+      - name: The plan holds this job's work
+        if: ${{ env.REVIEW == 'true' && needs.plan.result == 'success' }}
+        env:
+          BASE: HEAD^1
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: bun run beep ci plan --verify similar-code-review "$BASE"
+      # The pinned local model, from the cache the nightly job keeps, under the same key (decision 6).
+      - uses: actions/cache/restore@v6
+        if: ${{ env.REVIEW == 'true' }}
+        id: model
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+          restore-keys: fallow-similar-code-model-
+      - if: ${{ env.REVIEW == 'true' }}
+        run: bunx fallow similar-code setup --local --yes
+      - uses: actions/cache/save@v6
+        if: ${{ env.REVIEW == 'true' && steps.model.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      # fallow's vectors of each function, keyed by its source, kept between runs: a function the base already had
+      # reuses its vector, so only the changed ones go through the model.
+      - uses: actions/cache/restore@v6
+        if: ${{ env.REVIEW == 'true' }}
+        id: vectors
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+      - name: Similar functions
+        if: ${{ env.REVIEW == 'true' }}
+        run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code.json"
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && env.REVIEW == 'true' && steps.vectors.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+      # Fails on each candidate with no verdict, naming its two functions and how to record one; warns of a partial
+      # discovery, naming what stopped it.
+      - name: Every candidate has a verdict
+        if: ${{ env.REVIEW == 'true' }}
+        run: bun run beep ci similar-code "$RUNNER_TEMP/similar-code.json"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && env.REVIEW == 'true' }}
+        with:
+          name: fallow-similar-code-review
+          path: ${{ runner.temp }}/similar-code.json
+          if-no-files-found: warn

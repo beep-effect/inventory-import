@@ -26,15 +26,16 @@ import type { ColumnPin } from "@beep/table-schema/TableView"
 import type { TableView } from "@beep/table-schema/TableView"
 import type { TableSummary } from "@beep/table-schema/Totals"
 
+import type { CellEditKit } from "@inventory/data-table/CellEdit.atoms"
+import { alignsRight } from "@inventory/data-table/CellFormat.rules"
+import type { Held } from "@inventory/data-table/HoldInPlace.rules"
+import type { TableRows } from "@inventory/data-table/Interpret.rules"
+import type { Metadata } from "@inventory/data-table/Metadata.rules"
+import type { CountNoun } from "@inventory/data-table/QueryWords.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import type { DefinedTable } from "@inventory/data-table/Table.rules"
+
 import { $I } from "./internal/identity.ts"
-import type { CellEditKit } from "./primitives/CellEdit.atoms.ts"
-import { alignsRight } from "./primitives/CellFormat.rules.ts"
-import type { CountNoun } from "./primitives/QueryWords.rules.ts"
-import type { Held } from "./table/HoldInPlace.rules.ts"
-import type { TableRows } from "./table/Interpret.rules.ts"
-import type { Metadata } from "./table/Metadata.ts"
-import type { ResolvedColumn } from "./table/Resolve.ts"
-import type { DefinedTable } from "./table/Table.ts"
 
 /**
  * How today's table draws a heading: its menu (`Menu`), the same with its label at the end for a column of numbers

@@ -15,11 +15,11 @@
  *   head.
  * - `ci reference <commit>` (reference.yml, `move`): after a passing push run of main, the reference point moves forward
  *   to the commit it checked.
- * - `ci security <base> [<pr>]` (fallow.yml, `audit`): fallow's security candidates, in the summary and a sticky
+ * - `ci security <base> [<pr>]` (ci.yml, `audit`): fallow's security candidates, in the summary and a sticky
  *   comment.
- * - `ci similar-code-scan <base> <file>` (fallow.yml, `similar-code-review`): fallow's similar-code
+ * - `ci similar-code-scan <base> <file>` (ci.yml, `similar-code-review`): fallow's similar-code
  *   discovery, run again while its run limit left functions without a vector.
- * - `ci similar-code <candidates>...` (fallow.yml, `similar-code-review`): complete similar-code discoveries, each of
+ * - `ci similar-code <candidates>...` (ci.yml, `similar-code-review`): complete similar-code discoveries, each of
  *   their candidates with a verdict.
  * - `ci nightly-failed <sentence>` (proofs-nightly.yml, five jobs): the issue a failed night opens or comments on.
  * - `ci night-red` (ci.yml, `night`): the issue a red nightly run of everything on main opens or comments on, naming
@@ -238,7 +238,7 @@ export const ciSecurityCommand = Command.make(
     "fallow's security candidates on the lines changed since a commit, as Markdown in the run's summary and in a pull request's sticky comment. Advisory: never fails on a finding"
   ),
   Command.withDescription(
-    "`fallow.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it."
+    "`ci.yml`, job `audit`: fallow's security candidates on the lines changed since a commit (`fallow security --changed-since <base>`), as a Markdown table in the run's summary and, with a pull request, in its sticky comment (the one that starts `<!-- fallow-security -->`, edited, or added). Advisory: a finding never fails it."
   ),
   example({
     words: "origin/main 812",
@@ -265,7 +265,7 @@ export const ciSimilarCodeScanCommand = Command.make(
     "fallow's similar-code discovery of the functions changed since <base>, run again while its run limit left functions without a vector"
   ),
   Command.withDescription(
-    `\`fallow.yml\`, job \`similar-code-review\`: runs \`fallow similar-code --changed-since <base> --format json\` into <file>, and runs it again, at most ${scanAttempts} times in all, while the embedding phase skipped functions for \`provider-failure\` or \`timeout\`: fallow stops embedding at 15 minutes it fixes, and each run reuses the vectors the last one cached, so the discovery does not depend on how warm the cache was. Prints, after each run, how many functions still have no vector. A run of fallow that ends with a non-zero exit code fails.`
+    `\`ci.yml\`, job \`similar-code-review\`: runs \`fallow similar-code --changed-since <base> --format json\` into <file>, and runs it again, at most ${scanAttempts} times in all, while the embedding phase skipped functions for \`provider-failure\` or \`timeout\`: fallow stops embedding at 15 minutes it fixes, and each run reuses the vectors the last one cached, so the discovery does not depend on how warm the cache was. Prints, after each run, how many functions still have no vector. A run of fallow that ends with a non-zero exit code fails.`
   ),
   example({
     words: 'HEAD^1 "$RUNNER_TEMP/similar-code.json"',
@@ -294,7 +294,7 @@ export const ciSimilarCodeCommand = Command.make(
     `Each similar-code discovery is complete and each of its candidates has a verdict in ${verdictsFile}; exit 1 with what is open`
   ),
   Command.withDescription(
-    `\`fallow.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against ${verdictsFile}, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
+    `\`ci.yml\`, job \`similar-code-review\`: reads one or more discovery files, one for each shard of the scan; warns, without failing, when a discovery's completion is partial (fallow fixes its run limits), naming each unfinished phase and the work it skipped, and fails when it left functions without a vector, which a run on a warmer cache would compare; and runs \`fallow similar-code review --require-verdict-for-each-candidate\` on each against ${verdictsFile}, failing on each candidate with no verdict, printing its id, review key, score and both functions, and how to record a verdict. fallow refuses a verdict for a candidate a discovery does not list, so each discovery is reviewed against the verdicts that name one of its candidates, written beside it as \`<file>.verdicts.json\`.`
   ),
   example({
     words: '"$RUNNER_TEMP/similar-code.json"',

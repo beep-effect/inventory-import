@@ -2,6 +2,447 @@
   "schema_version": "1",
   "verdicts": [
     {
+      "candidate_id": "similar-code:candidate:v1:1f66d2a4b9224262644b9063d36d62e0590bd30641751b5d025c77cf8f5e400f",
+      "review_key": "similar-code:review:v1:6eca8a66b14d85bd81fec4acfb4f608b8c2143bd1ae9a2873128c884d8e6a053",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "useSlots is the hook that resolves a TableBinding's visible columns, held pins, resize draft and frame room into ordered slots; DerivedTable is the component that calls useSlots and draws the toolbar, resize handles and table or phone cards. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:155d3ab58c3415d7ae49a034029010c0f1d176226b5784ae170e9a98d15f9c59",
+      "review_key": "similar-code:review:v1:0de2c58c52479ba55c9202de274c121773675b155b22baabf778c26dff84d317",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFilterMenu draws the filter popover, sortable list container and add or reset controls; DataTableFilterItem draws one row inside that list with its join operator, field, operator, value picker and remove button. Parent and child components in the same menu."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a4170801c405c62144576e28068334a4cbf0eff48fa5dfe7bd3391c590f17c9a",
+      "review_key": "similar-code:review:v1:f8a444cea062d5d76ea947a418e4b9a2dd78ccc4676bec0f7dc93cf2fe5874ce",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "cannotUndoSentence says a save over a value its column cannot hold, naming the column twice with the old value and that it cannot be undone. savedSentence says an ordinary save as the old value to the new. Two different sentences of the edit line, alike only in starting with the record and the column."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:357d897fc769d2dd16a2676d439eeb6e60029c0d47135b44ed407ed44f0e0772",
+      "review_key": "similar-code:review:v1:acb0e802f0f6fc34984b5a425cb68128cf4f9df00868e862b5cd8e2d59eb64c4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "cannotUndoSentence says a save over a value its column cannot hold and that it cannot be undone; undoneSentence says an undo, the value put back. Two different sentences of the edit line, alike only in starting with the record and the column."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e7b1579e05c88fdb251792451a3f7b97033fcd13d93db6e98b428fdef5495759",
+      "review_key": "similar-code:review:v1:1a12f7c2b951ade521209964d8c4af832e0c3a09f78545d3579deddc53539288",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableRangeFilter (data-table-range-filter.tsx) reads a TanStack column and writes a ColumnFilterItem; the package's DataTableRangeFilter takes its bounds, its two ends and an onChange, with no TanStack. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7d5b0c2b6b89f62f38e1e8cbe3f5e87b3ef2e463635900321b2d9845883b5be7",
+      "review_key": "similar-code:review:v1:34eb23d229fdd898ea6c7799ad1f7593581a6342d604fdc1e4e4a45442aa51eb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's BooleanFilterValue reads a TanStack column and writes a ColumnFilterItem; the package's writes a row draft of the table's own query. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b691af0747630c77138a81146345cdaf0e662fd1446d956c82c0845250301389",
+      "review_key": "similar-code:review:v1:4fa9f70ebd08ecdd112037a065643de9bd74251f1cabdf3cda3c4c158dd8ccf4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The package's DataTableFilterItem draws one row of the filter menu over a FilterMenuRow of the table's own query; the kit's draws one over a TanStack ColumnFilterItem and column. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:857d22d6a0d113428d11c5d89243f620d13d773a57e6784d55adcd60c71fdda4",
+      "review_key": "similar-code:review:v1:dcf47ee07f0160e5f55731e8ef345ba4ac84f972ca7b911d82f0e7817e5298c2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's FilterValueInput picks a value box from a TanStack column's meta and a ColumnFilterItem's operator; the package's picks one from a FilterMenuColumn's kind and a row draft's operator. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b873d12b90d04d5045174352ba9a3e617851aa1080865da1f005e2fd977ed2e4",
+      "review_key": "similar-code:review:v1:0fb00b6f5e0a81ec816972b6216ebf1ad5a5dcec54aefa93ea21cb34aa9a3604",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's SelectFilterValue lists a TanStack column's options and writes a ColumnFilterItem; the package's lists a FilterMenuColumn's options with their counts and writes a row draft. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:96fc573002e6c23ccf45c378d485a86ebace12965e73b2ef3a9746d9b96ec981",
+      "review_key": "similar-code:review:v1:ad19f4131e61c9e64aceb8f70e6c6af0abd4d16c8da45845023d1dadaee7f107",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "saveAnswerOf turns a source's save result into a SaveAnswer, given how to say a gone record and read a stored row. answerOf supplies those two for one cell's column and calls saveAnswerOf. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0fd2172f50e966658ecc01b59bf4904baf9d1b93545ab787e7867bf7ecb5567b",
+      "review_key": "similar-code:review:v1:69f879ce093a8ea409e437b034a259ee9e40b6200752490959e582d1d7a16d35",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The package's DateFilterValue writes a row draft's days and says them in the reader's language; the kit's reads and writes a TanStack ColumnFilterItem's dates. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5f33db87ceb99a13caaed950a2211053e5fdb9906debc1a081486714776feb35",
+      "review_key": "similar-code:review:v1:946d2e7b20e83c10b0271c9ce97390fe7ed8b07e2f265c35f18e0afe48c5f723",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableSearchBox takes only the search's text and its change; the kit's SearchBox takes a TanStack table. The decision that the new table's search box has its own narrow contract keeps them apart, and TableSearch stays as it is until Items moves to the new table in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8f4c12ac84efe3140b7e4afa029f3854380212e4c9339637493bab23ce0c6f49",
+      "review_key": "similar-code:review:v1:dcfcabff92fd574e385995c952c6fd4147cee2ece539b52b0002688d13755feb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "InputGroup draws the group's div with its alignment and focus classes; InputGroupInput draws the Input inside it with the control's classes. Two parts of one vendored shadcn component, alike only in the variant shape every part has."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0983ef4201367147c437bd5ae871b3366e8d88d716883f99014e2c29e1a103df",
+      "review_key": "similar-code:review:v1:42203ddcc78240850ec7ae43d46d0a0d816cae3768752db4b4dca6a422f0ff4b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "CellNumber writes a whole number with thousands separators; CellDecimal writes a BigDecimal from its digits. Each calls its own formatter into the shared CellTitledText, so only the one-line wrapper is alike."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:01f7c13965035c7752c042cd25006a6de6c611f8f22445cbd4829efd6e7d1f94",
+      "review_key": "similar-code:review:v1:73b8f92c2c63286e847c60aed8e663a09ae31e9aaf7260a820915b33aa463c9e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "shown reads a drawn cell as the package's Checks fixture writes it, without the tags. The experiment's said writes Blank as \"Not set\", a Mismatch without what it expected and a refusal with its text, for its own assertions. Different words for different tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f881857ea1dcf3714db8ae6f6d34e57461b0376c48de5788b104fc5e253341e0",
+      "review_key": "similar-code:review:v1:0ee4c24f5bb0c18cf1e9e9511f8c7e82944dbd7cba00548f6f655ab9c2b7f81b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "TableHeader draws the thead with its held variant; TableHead draws one th with its place, focus and size variants. Two parts of one vendored table component, alike only in the variant shape every part has."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8ee9dea9dde65f9dabb53609f75d12e02288547025b62c18760b186e4eb4d650",
+      "review_key": "similar-code:review:v1:01fa52e2f617ccafed53b5281e09c789cce32871a4e7a98a4686188315808b21",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableSliderFilter is a column's quick filter: a button, a popover with two boxes and a slider over the column's span, and Clear. DataTableRangeFilter is the filter menu's two boxes alone, with no slider or popover. They share the draft hook and the range rules already."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:70f7738d84e2f501412d55f857d9d31c5720e42edb440f55bc6b5a5e22a2ac6a",
+      "review_key": "similar-code:review:v1:140e5170f8227a2fa7e0baa7ee9da69f5eaf58ffc1aa643b9ba5da2776218ba8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DayPicker is the calendar button beside a day's box, opening the calendar and saving a picked day. BoxEditor is the whole typed editor, and draws DayPicker when the kind is a day. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:822c87e61cf7efeda6630e9e721f9611e7ecceef2a19efa90eb70a6ac497ccd3",
+      "review_key": "similar-code:review:v1:d17d46281eaa385930e5bebcf9091759ecc6f6f1e1c1801fc97868b8affbf2fe",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "useSlots places the shown columns at their widths and gives the frame's room; DerivedTable is the whole derived table, which reads useSlots for its columns and room. One calls the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:793798a4f8e6b81696568a32bd4d39e47b876f30d313b32d7eca9493015ec51f",
+      "review_key": "similar-code:review:v1:c78e798502948067d79ad2726e33c208ad21143f6c23386dd1909ebc7757aeba",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFacetedFilter is a column's quick filter in the toolbar, with its badges and Clear, writing the ticked values. SelectFilterValue is the value list inside one filter menu row, writing a row draft. Different places and different writes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:50468210185bb082f4603e4a0a5fc4e23ce2887d6942710b7da0f590b6d51300",
+      "review_key": "similar-code:review:v1:ead597fabc437d1cd3dff7c94be6d1e3d9c505b01ac00872011aa6aa78f5c82d",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableCell draws a body cell with its refused tone; DataTableFootCell draws a totals cell whose menu fills it, its words on the lower line. Two kinds of cell, alike in the place style every cell of the table takes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4c92ed62117ac34f6412e3f1b09d590d84b5d0cf51a692409498f0fd5755ff71",
+      "review_key": "similar-code:review:v1:90078405bdfe0fc5f04ed7d1263fce4ad229f4d9457f2bbd191814a696353299",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "heldIn clamps a number into the bounds; outsideOf asks whether a number lies outside them. Two different answers over the same optional bounds."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:20768ac9cd9f4293df664c6f6589adc7d1b288bcd19b0ec3f9f2a8e9dbb391d7",
+      "review_key": "similar-code:review:v1:cae6dcdd1adffc2364ff24fa439692f1b37d63441744a67c3bf8d1825b679f5c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableRangeFilter is the filter menu's two boxes over a TanStack column. The package's DataTableSliderFilter is a quick filter with a slider, a popover and Clear. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e7fa6736c5d8a2293e0ed9d6a1b92468219268711e7449980b3f5eb8f03b8164",
+      "review_key": "similar-code:review:v1:63214ea2165c89ab7a52b20118389cc522a10b1385ac9253668e91decb8baede",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's SelectFilterValue lists a TanStack column's values for a filter; the package's FilterFieldSelector lists the columns a row may filter. Different lists for different choices. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:7e321b54eaab01f54f188ae397cb166d6bd367b6a74b60b44a17832ced2c6829",
+      "review_key": "similar-code:review:v1:2b1b8eca0e9c6d795511c1131521babcf2571c4d2cbdefcb57a234dcf6918fdd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "BoxEditor is a typed box over the cell, with its addons and a day's calendar; ChoiceEditor is a list in a popover over the cell, with the notice of what a pick does. Two editors of different kinds, picked by EditableCell."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d994628bf4881f76a7c17ae3f0549a79a018ff8dcbdfa9a99faf6ffe2a1ba23f",
+      "review_key": "similar-code:review:v1:ea385cdabb6ed83bd9e3ec52131ab9dd5657bb1b7cd1478206566bc789c23398",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "LeftOutNote says \"Not shown\" and why each field was left out of a working table; UntypedNote says \"Could not type\" in place of a table that could not be made. Each already passes its heading and sentence to the shared FieldsNote."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0c86d728a516a7602e3839ed3e70187f29cd71b8512de818790797e1a8d1fc23",
+      "review_key": "similar-code:review:v1:d8c80efb8b237a4bf76eac48e058801872b7fd772172bdaf1a98789fb4899db4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFilterMenu is the menu: its trigger, heading, Add filter and Reset. DataTableFilterItem is one row inside it, with its join, field, operator and value. The menu renders the rows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f9c38f2e18cb87393b8fd75edae9eaf4ee66a52a5500e5fa39c7b3dc063288e8",
+      "review_key": "similar-code:review:v1:06810d435ba95788c9ba0c8c00132d3174405ded497226283613872469c682f7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DateFilterValue is the day box inside a filter menu row, writing a row draft; DataTableDateFilter is a column's quick filter on the calendar, with quick ranges and Clear. Different places and different writes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:445f67d151c99abccdfc4df963565a10a8026bd7902a77b5c02cbfbfde5114f2",
+      "review_key": "similar-code:review:v1:ce04ab6955d45292b72eda79047f3b02ba93781404833585a652442245187fdb",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "cellEditKit makes a table's editing atoms and steps once for the page; EditableCell is one body cell that reads them and draws its editor by state. One uses what the other makes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:53f539e2a3e3663c7c8a9116b18a310646cfdecb05c324d683fa4487b8a1b222",
+      "review_key": "similar-code:review:v1:bdc3a194e0c5cc67655df847c7a34dc5271947352e0776e4bc2d6e5d92670e99",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableSortItem is one sort key with its field and direction lists; GroupItem is one grouped column with its field list only. Each reports to its own menu."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:200a8c3878b5de5eac4c8e33698478363de9c1b9555535dfc6bbabc045473b1e",
+      "review_key": "similar-code:review:v1:d0390224844e9f2a6fc0bf1c3ad42549597881343de232f49ef1068d6126bce9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The package's DataTableFilterItem draws one row of the filter menu; the experiment's FilterMenuRows binds the whole package menu to its query's state. FilterMenuRows renders the menu that renders the rows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8c3b1c483e0c357ab5dcac7d95611271920ae9027f2eb2636c4d95ed9c0bd7e0",
+      "review_key": "similar-code:review:v1:dfd9bd4f8d8ecfb2a4b0cbf681318991ad8d73a03d82addda78ad19770cca10a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableSliderFilter is the package's slider filter; RangeSlider in the experiment binds it to the experiment's query and facets. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a9250ab7d1f75b1fb652f03149b4e341cb6afb2a2025c1ebe46c1af4b99bc1a2",
+      "review_key": "similar-code:review:v1:17b2997af591cb6c785fdd89c757524da9563d71ba9712e13ebee4470946e42e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderSort renders the Asc and Desc items, each ticked while the column sorts that way. DataTableColumnHeaderEntries places it among the menu's other entries. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:0d4560638b6aa27964f5ff83032428e227ec6b773f8c5de4a25920b064a2b63e",
+      "review_key": "similar-code:review:v1:a7fa62b32201dbbd56ccb292cf37d0c2d38d75eeb00083a6b5e3dc5b80c7c2a5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EditedTable waits for the clock and draws the skeleton, the table with no editing, or EditingTable. EditingTable reads the edit kit and who may edit, then draws the derived table with them. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:20e084556650a7e966e4ef2eac1acbf0a2863fad8e0d5d68cbd1037cc708abde",
+      "review_key": "similar-code:review:v1:36e2ae83194cd677e27fc0a962cfbd576d1eafdf7fb63611aecacfa7b34a30c2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "BoxEditor is the typed editor over the cell; AnsweredCell is a cell whose save was refused for good or met a conflict, with its words and choices. Different states of the cell's machine."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:73dfd59309a2644809216f6d95c2635f83b54b273f6311870ddbbea7883eb713",
+      "review_key": "similar-code:review:v1:506b8fededa986bcd56a0b0c7fd4df2517ce1658da6b738858f15fa4b1c4bcd3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "AnsweredCell draws a refused or conflicted save with its words and choices; ChoiceEditor is the list editor of a choice column. Different states of the cell's machine."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ff74b89362335a514fbf55d5f620a9f38e88aef615f27c34514b4320f82ce3ff",
+      "review_key": "similar-code:review:v1:16928e6a50b4eae64eef9e6c3f44acf2d0f27b7cdd0e18920098d3a8541963fa",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "getIsEditableTarget in the kit's data-table-utils.ts tests instanceof for each field type, for the kit's menus and TableSearch; typingIn is the new search box's own narrow check by tag name. The kit's copy stays while Items draws it, until Items moves in the second goal, data-table-items."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e88abc5e430aa25228a76cc1f024029b9a56555c6d6df7c67f989cb519734628",
+      "review_key": "similar-code:review:v1:cc7fff9bdf4d357f826f64ced670830a208c2f9f89bf62caecb4e65edbd099c9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderEntries renders the content of a heading's menu, the entries the rule lists. DataTableColumnHeader chooses between the plain label and the whole menu (its trigger and these entries). One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b433e82c554d06304c2db204044fce0810d1b0927e41d4fd5032bf2fd40d115f",
+      "review_key": "similar-code:review:v1:5dc207ec219d5233d05b9b0166e77c527ffc0aef29bcf86a401ce50bf24f1ccf",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderTrigger is the button that opens a heading's menu. DataTableColumnHeader chooses between the plain label and the menu, and renders this trigger inside it. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a6fcd134c05f520c059221d629a80e5f29312058a39a62fdd3ac61cfb499344e",
+      "review_key": "similar-code:review:v1:e3a0c53fc6d01731a6b47b831a1414bcfd0e5a9952ed7b115e5dfa7f53cffe4e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableDateFilter is the package's calendar filter; RangeCalendar in the experiment binds it to the experiment's query, for days or instants. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2c4e1c42d22eeba919fdf455aceadd5a0cbb9ad85b16ffe62116db7789f7ae29",
+      "review_key": "similar-code:review:v1:09218993647f068e2cea13d206d6b0e8495e4fb784a1f69d00ea2c6eb88512b3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "median takes the upper middle of the drawn rows' distances in the table package; nearestRank takes any percentile by nearest rank in the repo CLI, the lower middle at 50 for an even count. Different answers in two unrelated packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4d8e349208ffc15a83775cf06c542b60785857af9a5f13cffef5013772f352e8",
+      "review_key": "similar-code:review:v1:f8e1200261333de5d3b5e3b8f66b74d07e789a403e570903b25c837feafb4937",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "StickyTableColumn is a sticky header cell, pinned at either end with an optional flush; StickyTableCell is a body cell, pinned at the end only, with a danger tone. Two parts of one table, with different pins and classes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a4e8f4ec6305ec7be6f8ea5f5c3c1ab818d1037b75b1cde85b9274153d2013c7",
+      "review_key": "similar-code:review:v1:c2ae3e0d82e2a820dc79fb10cf7747115f416c2f07004e2f3053e2e805859c88",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "FilterFieldSelector lists the columns a row may filter and resets the row to a picked column; SelectFilterValue lists one column's values and writes the ones ticked. Different lists for different choices."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f909e924a26aaeab49b29c5481b7922a9529d546275c75753e96244f401f140d",
+      "review_key": "similar-code:review:v1:59ae0d80c3feb87261f396b4d2e45ae72349b14ddbf4fd8bb5fb63cd5bd12443",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableCell draws a body cell; DataTableSubhead draws a cell of the second heading row, a small muted line. Different rows, alike in the place style every cell of the table takes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e8da513fbd24815d369ad0e6948ea50da8d86813804cf54d768027c0d7da71b1",
+      "review_key": "similar-code:review:v1:7f7ae9fdec6701aade32be6e8ed66d86122797db9eefb07d1c1fd713044f5b01",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableColumnHeaderTrigger is the button that opens a heading's menu: the label, its type icon and the sort's mark. DataTableColumnHeaderEntries is the menu that button opens. Two parts of one dropdown."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:afdfd4ee288f9cfbeba6d0991f5d678f7bfe789b70d408185a3b8a8cea5382f1",
+      "review_key": "similar-code:review:v1:895ac36fb5cfbb37e8095ac9f54da292dee34f398f5347114e4033c098c4d93b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTable is the frame: the toolbar, the heading rows, the body and the totals. WindowedBody is the body of a long list, drawing only the lines near the view. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:702f580e268ce7d0f450eeddf10d84e98a6ad2f981855dae431fbae7bb121b67",
+      "review_key": "similar-code:review:v1:d81a6b08ba56a048ded4b314755f56cb4ea5d8e637ef9938cbf4033ef8fdf140",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableHead draws a heading cell with its sort state, menu and resize handle; DataTableSubhead draws the small line under it. Different rows, alike in the place style every cell of the table takes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:62f40f2b2043af4b3ff6960d1e4efa5798d66442e1c3c8ed683fdc705dd5ae44",
+      "review_key": "similar-code:review:v1:383165b9015ef925e7d667973233c954359adead0edbf1d0d1682dddf661e6b4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The package's DataTableFilterMenu is the menu itself; the experiment's FilterMenuRows binds it to the experiment's query state and draft rows. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b0484d55b0eeee4444b6ced363cb7adbb481196ab8511b4847248912409f7b78",
+      "review_key": "similar-code:review:v1:484907ab5ae6b20ab0813d057ad3bf9d4bb8d3ea94fdb0ac755cb2a294e916ac",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "digitsOf writes a value total's digits and anything else as \"(not a value)\", for the package's calculation tests; written is the experiment's oracle, writing counts, days and moments too. The oracle must not share the rule it checks."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:572db5da223d372567794981b48b87f4056e361d05c4dfd83e26d106fa2800ba",
       "review_key": "similar-code:review:v1:542a9687920ef2a68eaf8741d5cdcca9d90cb2fbfab4847e305f80b7830eef40",
       "candidate_worthy": true,
@@ -16209,6 +16650,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "localRunOf builds one finished run's row from its tasks' facts: its task time and, when every path was kept, what its change could not fail. localRelevanceOf sums those rows into the window's totals and counts the unjudged runs apart. One makes a row, the other aggregates the rows."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:eaca88eaa277af018e376dcd83dfd36f2e867858b1c187e4a439c1d36a6cfb6c",
+      "review_key": "similar-code:review:v1:02e555ea7ceb2400d68d825c2f8097318189ea2279a295d4b13a5ddfbf67298c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "startedFor answers the started jobs (StartedJob) of the partitions a plan allocates; allocatedTo answers the partitions themselves that one matrix job holds. Both walk the allocated ids through the table; one maps each to its started job, the other keeps those of one matrix job, and a partition is in exactly one of the two."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ce42fa2115598ece575de2ad1175b73e2c79c69dd3d4001d0c38bf662b873e79",
+      "review_key": "similar-code:review:v1:f4a3970ca8c5eb626659f7d7cf2db59e7138f0f32216ec0c32947c942ca3b9f4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "jobsFor lists the matrix jobs a plan gives any work, by asking allocatedTo for each; allocatedTo lists one job's allocated partitions. The caller and the function it calls."
     },
     {
       "candidate_id": "similar-code:candidate:v1:78aa65a131aca2c594f10b5e29cd3848f9cecd795ac4bc1794107823f6eeedbf",

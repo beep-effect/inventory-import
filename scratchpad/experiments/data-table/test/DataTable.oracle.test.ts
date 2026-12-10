@@ -26,11 +26,12 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 import { PropertyOrdering } from "@beep/table-schema/Ordering"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 
+import { interpret } from "@inventory/data-table/Interpret.rules"
+
 import { itemsMetadata, itemsSearch, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
-import { interpret } from "../table/Interpret.rules.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 
