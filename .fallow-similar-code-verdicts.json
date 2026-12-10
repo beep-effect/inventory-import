@@ -2693,15 +2693,6 @@
       "rationale": "Review.story.test confirm makes a ConfirmImport command; markWritten makes a MarkItemsWritten command. Different commands."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:27ac9d0231a202118fa9f0a4a8bc691501357cafa72a3c358b8c094229d969a0",
-      "review_key": "similar-code:review:v1:8f40d8702f4f7e56472c45371535ee101bdf9c6f2d29bf68fb593ea37b0c75ce",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "composeRefs in vendored sortable.tsx and composeRefs in vendored data-grid-cell.tsx are the same ref-merging helper with cleanup, shipped privately by two registry components; vendored, never edited."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:27db042151e5a26291928133b7eb9a9eee9db02fcbb97239274f0ab23d5750e7",
       "review_key": "similar-code:review:v1:51d9f9e96e5f1af6a86782a57d21242ed34a524bb8fdb3a744adb663fdf5be32",
       "candidate_worthy": true,
@@ -3438,15 +3429,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "TableHeader (table.tsx) renders `table-header` as <thead>; TableHead (table.tsx) renders `table-head` as <th> with \"h-9 border-l px-2 text-left\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:32c112bd3a90fc6140f83f80c30456ab350a990afb006b7ed5d85090e1325b48",
-      "review_key": "similar-code:review:v1:8f40d8702f4f7e56472c45371535ee101bdf9c6f2d29bf68fb593ea37b0c75ce",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "composeRefs in vendored faceted.tsx and composeRefs in vendored data-grid-cell.tsx are the same ref-merging helper with cleanup, shipped privately by two registry components; vendored, never edited."
     },
     {
       "candidate_id": "similar-code:candidate:v1:32e7bb0882ffc80a6b92d389b991e34995c7876670fbb91230c52de3a58473ef",
@@ -8039,15 +8021,6 @@
       "rationale": "checkWidths picks each width's source (caller flag, environment, host file, derived); ceilingWidths caps already chosen widths at the host's ceilings."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:813d1b406a20a54126e6586b0441a411f0f794268586db939be586c92a24095a",
-      "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "getHasKeys in vendored data-grid-row.tsx and getHasKeys in vendored data-grid-features.ts are the same own-key test, module-private in two registry files that are never edited."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:81458a95c6425fe7ee2d19f83a26d1657a8ce79dde7f0f935b3af5b5a3d2b956",
       "review_key": "similar-code:review:v1:893cc8b715227cb2ec8a75ad9867323a6abbbc76cb4f4edf07d634fabf4f2a45",
       "candidate_worthy": true,
@@ -8127,15 +8100,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:82b2f0fa13870bb740f57dcbd24d0e781c0e7674f5757077bd9507dbe453b194",
-      "review_key": "similar-code:review:v1:a5fac5b5c4f097d874954d30ffb6694a4a42a99065053bd6d35505ee56fcb7fc",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "TableView.test column makes a decoded CatalogColumn with CatalogColumn.make; ColumnCatalog.test column builds the encoded wire object without decoding, which that test then decodes."
     },
     {
       "candidate_id": "similar-code:candidate:v1:82bd2daf426f2f8635978a251a6baacb6ac0a7d11a9ed8b0dea6a7482ae8ce1a",
@@ -9117,15 +9081,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one; Deciding.WithItsText requires the decided row's flags to be the command's flags. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:943d0b9128ed876aeaa533b50a0d56f675f21868c76b2193c55c246e6dc70369",
-      "review_key": "similar-code:review:v1:05e149efd1709b191c1dc28da9caea261325abb991d35a583ee4e5483c57eb6f",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "getIsEditableTarget in the scratchpad's MenuKeys.rules.ts also treats a key inside an open cell editor (closest CELL_EDITOR_SELECTOR) as typing; getIsEditableTarget in vendored data-grid-utils.ts tests only contentEditable and input, textarea, select."
     },
     {
       "candidate_id": "similar-code:candidate:v1:9461f7ffd00fe955af9aed3e7578a29c106096d916c199bc7b8ce0f219903673",
@@ -13250,15 +13205,6 @@
       "rationale": "Select (select.tsx) renders `select` as <SelectPrimitive.Root>; SelectGroup (select.tsx) renders `select-group` as <SelectPrimitive.Group>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:d81daa8845b83cca7fcdea57f9ede662d5eef411bf818ea24282b4a66a27da78",
-      "review_key": "similar-code:review:v1:3045f49aabef67f96ee3bc7effe4daf3e73553b5722c43dd9f781c126367ae30",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": true,
-      "refactor_safe": false,
-      "outcome": "intentional-duplication",
-      "rationale": "getHasKeys in vendored data-grid-features.ts and getHasKeys in vendored data-grid-select-column.tsx are the same own-key test, module-private in two registry files that are never edited."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:d81f26a220b9f6d1ee83e92c00c0ba0f2866f22696b1cd66d6f7d38947042d3e",
       "review_key": "similar-code:review:v1:c9a58f71519b04bf437318d089eb22e065c39093ca1777c39817174cf747b0ca",
       "candidate_worthy": true,
@@ -16002,6 +15948,87 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes, the integration stage's plugin routes and the stage password rule. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5e5198d275df9aa0d41e429ffb90f0ce5b5f88ee2232aa8da3a25c4596934439",
+      "review_key": "similar-code:review:v1:05ceab3c7d11ef0267f6a6741cf37923b75326c1406276d4c20272b7c44203ae",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL layer with SCIM handoff to D1, the directory session view, the challenge and the integration stage's plugin routes. Both compose the shared plugin set; their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:de9f41751c68c001c14f64e73ddb8fd736ffc79220f6c1d058b4d24d8b7b8308",
+      "review_key": "similar-code:review:v1:1e79def3fed40f356764212b8d3c0aec07e8e4b8f5de4d27fa59579ae6313b86",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes and the integration stage's plugin routes. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:48b8deb00d701d6ce8ee12dd13ce6ff9ea5bf5c4740a0413438c8de0b5468bef",
+      "review_key": "similar-code:review:v1:6a4515522b09afcdb62a4534b052d9b2b01cf65e5237d95047ef70f344cbaf43",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "created and asserted in AuthTrialPasskey.command.ts are the two WebAuthn ceremonies over one shared ceremony helper: created calls navigator.credentials.create with the stage registration options, asserted calls navigator.credentials.get with its authentication options. Each already delegates to ceremony; only the page source and the refusal differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5e6afff1f4e44ade320165835a2f14840cd4fd3b67d1bbf6c44f5bb69b157199",
+      "review_key": "similar-code:review:v1:a6f04199fbf0dad3576bfe938b78bbe2065cf37ef3f4653391cee1c923897882",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": true,
+      "refactor_safe": false,
+      "outcome": "intentional-duplication",
+      "rationale": "cookieOf in the inventory app SCIM slow test (takes a Response) and in the model app test support (takes Headers) both turn set-cookie lines into a cookie header. They are test-only helpers in two apps whose tests share no support package; a shared module for a three-line test helper would couple the two apps tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f1f9ed76ec233d345b97382a4bb916f9ab21ab93901994c68479e6f2414aa4a1",
+      "review_key": "similar-code:review:v1:3b0d0421e391a6df473ccf6654a3bc61461d41714d3c12db0275a36bde973d26",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes and the integration stage plugin routes. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:abec63cfa0280956cef0197e254b1291465197d0339b790b61fc689f056e0545",
+      "review_key": "similar-code:review:v1:6fe06fed74f9278121bfa78d46d05b243e210dd96617bfd3f01571bbe818b933",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "followsRedirect decides whether a redirect may be followed (sign-in or read destinations); unsupportedReply composes it with the stream check to decide whether a reply is withheld. One is a part of the other, not a copy."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cf9641e366a3fe166fb9ae4bc1efc262573dfdedef6f997f0beb010b21015cb5",
+      "review_key": "similar-code:review:v1:d5f9528afd595bf88997dedcb5628e7819e4a909c73a9ad504d86c2e6b533cc8",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sessionRefusal judges the display number against the desktop session before any server is read; ownerRefusal judges the X server that holds the display's lock. Different inputs and different reasons; both return an optional refusal."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:debca29ecc29685a906c8529fbdd9edcda99aaaacf0567ee32add7f80e7d2540",
+      "review_key": "similar-code:review:v1:c0d4294b1e01ad11d2e7dac184202a67f58e00c3d46d856b48b6509d4c13a5d9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both are a rehearsal Workflow's run: check the run, address the object, then one step. CaptureStagingObject runs in the source account, answers identify, signs a capture and stores the capsule in the source buffer. RestoreStagingObject runs in the isolated account, checks an approved schema digest, reads the capsule and signs a restore. Each is deployed alone on its own operator Worker in a different account, so their checks, permits and buffers stay separate on purpose."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:689e5a3605585eef9485ce0b0fb666ca298c60d31e3c38088b943c45fc3bc23f",
+      "review_key": "similar-code:review:v1:05e578218702a5e9f7785122f67cd12221c19b3afad648d00317ba06376c7808",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two test fixtures. ResultParts' resultOf builds a result from stored (outcome, reason, decided-by) tuples and counts it with RowOutcome.Collection.countOutcomes, so the parts tests vary the stored reason and who decided. ResultSentences' resultOf takes outcome kinds only, gives every row one fixed reason and nobody, and counts by hand. Different inputs and counting, each local to its test."
     }
   ]
 }

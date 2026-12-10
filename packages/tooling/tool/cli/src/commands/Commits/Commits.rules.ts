@@ -8,10 +8,13 @@
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { Line } from "../../Report.schema.ts"
 import { endingOf } from "../Laws/Kinds.schema.ts"
-import { ChangeClass, PathClass } from "./Commits.schema.ts"
+import type { CheckPlaces, CommitHeader, MessagedCommit } from "./Commits.schema.ts"
+import { Advances, ChangeClass, ChangeClasses, ConventionalType, PathClass } from "./Commits.schema.ts"
 
 /** The endings of the module kinds that declare a schema a wire or a store reads. */
 const schemaEndings: ReadonlyArray<string> = [
@@ -224,4 +227,279 @@ export const placeOfScope = (scope: string): string =>
 export const changeClassesOf = (paths: ReadonlyArray<string>): ReadonlyArray<ChangeClass> => {
   const found = A.map(paths, (path) => PathClass.changeClass(classOf(path)))
   return A.filter(ChangeClass.literals, (one) => A.contains(found, one))
+}
+
+/**
+ * The steps a goal's plan numbers: the first cell of each row of its table, `4` or `3b`.
+ *
+ * **Example** (The steps of a plan's table)
+ *
+ * ```ts
+ * import { stepsOf } from "./Commits.rules.ts"
+ *
+ * stepsOf("| # | Step |\n| --- | --- |\n| 0 | One |\n| 3b | Two |\n") // => ["0", "3b"]
+ * ```
+ *
+ * @category getters
+ */
+export const stepsOf = (plan: string): ReadonlyArray<string> =>
+  A.getSomes(
+    A.map(Str.split("\n")(plan), (line) =>
+      O.flatMap(Str.match(/^\|\s*([0-9]+[a-z]?)\s*\|/)(line), (found) => O.fromNullishOr(found[1]))
+    )
+  )
+
+const typeRefusals = (header: CommitHeader): ReadonlyArray<string> =>
+  O.match(header.type, {
+    onNone: () => ["the header is not `type(scope): subject`"],
+    onSome: (type) =>
+      S.is(ConventionalType)(type)
+        ? []
+        : [`the type \`${type}\` is not one of ${A.join(ConventionalType.literals, ", ")}`]
+  })
+
+const scopeRefusal = (input: { readonly scope: string; readonly places: CheckPlaces }): O.Option<string> => {
+  const place = placeOfScope(input.scope)
+  if (A.contains(input.places.places, place) || A.contains(input.places.explorations, place)) return O.none()
+  if (A.contains(kindScopes, input.scope))
+    return O.some(`the scope \`${input.scope}\` is a kind of change: leave it out, the Change-Class trailer says it`)
+  if (A.some(input.places.goals, (goal) => goal.slug === input.scope))
+    return O.some(`the scope \`${input.scope}\` is a goal: write it as \`Advances: goals/${input.scope}\``)
+  return O.some(`the scope \`${input.scope}\` names no workspace, packet, \`scratch\` or \`repo\``)
+}
+
+const classRefusals = (commit: MessagedCommit): ReadonlyArray<string> => {
+  const derived = changeClassesOf(commit.paths)
+  const wanted = A.join(derived, ", ")
+  return O.match(commit.changeClass, {
+    onNone: () => [`no Change-Class trailer: write \`Change-Class: ${wanted}\``],
+    onSome: (written) =>
+      O.match(S.decodeOption(ChangeClasses)(written), {
+        onNone: () => [`the Change-Class trailer \`${written}\` names a class that is not one of the fifteen`],
+        onSome: (classes) => {
+          const extra = A.filter(classes, (one) => one !== "doc-comment" && !A.contains(derived, one))
+          const missing = A.filter(derived, (one) => !A.contains(classes, one))
+          return A.isReadonlyArrayEmpty(extra) && A.isReadonlyArrayEmpty(missing)
+            ? []
+            : [`the Change-Class trailer says \`${written}\`; the paths say \`${wanted}\``]
+        }
+      })
+  })
+}
+
+const advancesRefusals = (input: {
+  readonly advances: O.Option<string>
+  readonly places: CheckPlaces
+}): ReadonlyArray<string> =>
+  O.match(input.advances, {
+    onNone: () => [],
+    onSome: (written) =>
+      O.match(S.decodeOption(Advances)(written), {
+        onNone: () => [
+          `the Advances trailer \`${written}\` is not written \`goals/<slug>\` or \`goals/<slug>#<step>\``
+        ],
+        onSome: ({ goal, step }) =>
+          O.match(
+            A.findFirst(input.places.goals, (plan) => plan.slug === goal),
+            {
+              onNone: () => [`the Advances trailer names \`${goal}\`, which is no goal`],
+              onSome: (plan) =>
+                O.exists(step, (one) => !A.contains(plan.steps, one))
+                  ? [
+                      `the Advances trailer names step ${O.getOrElse(step, () => "")} of \`${goal}\`, which its plan does not number`
+                    ]
+                  : []
+            }
+          )
+      })
+  })
+
+/**
+ * What is wrong with one commit: its header's type, its scope read through the alias table, its `Change-Class`
+ * trailer beside the classes its paths give it, and its `Advances` trailer beside the goals and their plans. None
+ * when the commit passes.
+ *
+ * @category predicates
+ */
+export const refusalsOf = (input: {
+  readonly commit: MessagedCommit
+  readonly header: CommitHeader
+  readonly places: CheckPlaces
+}): ReadonlyArray<string> => [
+  ...typeRefusals(input.header),
+  ...A.getSomes([O.flatMap(input.header.scope, (scope) => scopeRefusal({ scope, places: input.places }))]),
+  ...classRefusals(input.commit),
+  ...advancesRefusals({ advances: input.commit.advances, places: input.places })
+]
+
+/**
+ * The Markdown a report of the check writes to the run's summary: a heading naming the range, then each line the
+ * check printed, as it printed it, in a fenced block.
+ *
+ * **Example** (A report of one commit that passes)
+ *
+ * ```ts
+ * import { out } from "../../Report.schema.ts"
+ * import { reportOf } from "./Commits.rules.ts"
+ *
+ * reportOf({ range: "HEAD^1..HEAD^2", lines: [out("aaa fix: a rule: passes")] })
+ * // => "### Commit check, report only: HEAD^1..HEAD^2\n\n~~~\naaa fix: a rule: passes\n~~~\n"
+ * ```
+ *
+ * @category formatting
+ */
+export const reportOf = (input: { readonly range: string; readonly lines: ReadonlyArray<Line> }): string =>
+  `### Commit check, report only: ${input.range}\n\n~~~\n${A.join(
+    A.map(input.lines, (line) => line.text),
+    "\n"
+  )}\n~~~\n`
+
+/** Whether a line starts a git scissors cut, after which git ignores everything. */
+const isScissors = (line: string): boolean => /^#\s*-{8,}\s*>8\s*-{8,}\s*$/.test(line)
+
+/** Whether a line is a git trailer (`Key: value`). */
+const isTrailerLine = (line: string): boolean => /^[A-Za-z][A-Za-z0-9-]*:\s/.test(line)
+
+/** Whether the body already holds a trailer with the given key (case-insensitive). */
+const hasTrailer = (input: { readonly body: ReadonlyArray<string>; readonly key: string }): boolean => {
+  const prefix = `${Str.toLowerCase(input.key)}:`
+  return A.some(input.body, (line) => Str.startsWith(prefix)(Str.toLowerCase(line)))
+}
+
+/** Splits a commit message into its body lines and any trailing git comment or scissors block. */
+const splitMessage = (
+  message: string
+): { readonly body: ReadonlyArray<string>; readonly comments: ReadonlyArray<string> } => {
+  const lines = Str.split("\n")(message)
+  const scissorsAt = A.findFirstIndex(lines, isScissors)
+  const beforeScissors = O.match(scissorsAt, {
+    onNone: () => lines,
+    onSome: (index) => A.take(lines, index)
+  })
+  const afterScissors = O.match(scissorsAt, {
+    onNone: (): ReadonlyArray<string> => [],
+    onSome: (index) => A.drop(lines, index)
+  })
+  const lastBodyIndex = A.findLastIndex(
+    beforeScissors,
+    (line) => Str.isNonEmpty(Str.trim(line)) && !Str.startsWith("#")(line)
+  )
+  return O.match(lastBodyIndex, {
+    onNone: () => {
+      const firstComment = A.findFirstIndex(beforeScissors, (line) => Str.startsWith("#")(line))
+      const leadingComments = O.match(firstComment, {
+        onNone: (): ReadonlyArray<string> => [],
+        onSome: (index) => A.drop(beforeScissors, index)
+      })
+      return { body: [], comments: [...leadingComments, ...afterScissors] }
+    },
+    onSome: (index) => {
+      const body = A.take(beforeScissors, index + 1)
+      const tail = A.drop(beforeScissors, index + 1)
+      const firstComment = A.findFirstIndex(tail, (line) => Str.startsWith("#")(line))
+      const trailingComments = O.match(firstComment, {
+        onNone: (): ReadonlyArray<string> => [],
+        onSome: (commentIndex) => A.drop(tail, commentIndex)
+      })
+      return { body, comments: [...trailingComments, ...afterScissors] }
+    }
+  })
+}
+
+/** Whether `body` ends with a trailer paragraph separated from the subject by at least one blank line. */
+const endsWithTrailerBlock = (body: ReadonlyArray<string>): boolean => {
+  const lastBlank = A.findLastIndex(body, (line) => Str.isEmpty(Str.trim(line)))
+  return O.match(lastBlank, {
+    onNone: () => false,
+    onSome: (index) => {
+      const lastParagraph = A.drop(body, index + 1)
+      return (
+        A.isReadonlyArrayNonEmpty(lastParagraph) &&
+        A.every(lastParagraph, (line) => isTrailerLine(line) || Str.startsWith(" ")(line) || Str.startsWith("\t")(line))
+      )
+    }
+  })
+}
+
+/**
+ * The `Advances` trailer value a branch name implies: the goal reference when the branch begins with a known goal's
+ * slug and a slash, none for any other branch.
+ *
+ * **Example** (A goal branch gives its Advances value)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { advancesOfBranch } from "./Commits.rules.ts"
+ *
+ * advancesOfBranch({ branch: "commit-record/step-4-prepare", goals: ["commit-record"] })
+ * // => O.some("goals/commit-record")
+ * ```
+ *
+ * @category getters
+ */
+export const advancesOfBranch = (input: {
+  readonly branch: string
+  readonly goals: ReadonlyArray<string>
+}): O.Option<string> => {
+  const parts = Str.split("/")(input.branch)
+  if (A.length(parts) < 2 || !O.exists(A.get(parts, 1), Str.isNonEmpty)) return O.none()
+  return O.filter(A.head(parts), (slug) => A.contains(input.goals, slug)).pipe(O.map((slug) => `goals/${slug}`))
+}
+
+/** The trailers missing from `body` that should be added to the commit message. */
+const missingTrailers = (input: {
+  readonly body: ReadonlyArray<string>
+  readonly classes: ReadonlyArray<ChangeClass>
+  readonly advances: O.Option<string>
+}): ReadonlyArray<string> =>
+  A.getSomes([
+    A.isReadonlyArrayNonEmpty(input.classes) && !hasTrailer({ body: input.body, key: "Change-Class" })
+      ? O.some(`Change-Class: ${A.join(input.classes, ", ")}`)
+      : O.none(),
+    O.filter(input.advances, () => !hasTrailer({ body: input.body, key: "Advances" })).pipe(
+      O.map((value) => `Advances: ${value}`)
+    )
+  ])
+
+/** The trailing newline or comment block written after the added trailers. */
+const commentSuffix = (comments: ReadonlyArray<string>): string => {
+  if (A.isReadonlyArrayEmpty(comments)) return "\n"
+  const block = `\n\n${A.join(comments, "\n")}`
+  return Str.endsWith("\n")(block) ? block : `${block}\n`
+}
+
+/**
+ * A commit message with the missing `Change-Class` and `Advances` trailers added before any git comment block:
+ * leaves any trailer the author already wrote untouched, appends to an existing trailer block when one is there,
+ * or opens a new one after a blank line.
+ *
+ * **Example** (Adding both trailers to a subject)
+ *
+ * ```ts
+ * import * as O from "effect/Option"
+ * import { preparedMessage } from "./Commits.rules.ts"
+ *
+ * preparedMessage({
+ *   message: "feat(repo-cli): add prepare\n",
+ *   classes: ["tooling"],
+ *   advances: O.some("goals/commit-record")
+ * })
+ * // => "feat(repo-cli): add prepare\n\nChange-Class: tooling\nAdvances: goals/commit-record\n"
+ * ```
+ *
+ * @category formatting
+ */
+export const preparedMessage = (input: {
+  readonly message: string
+  readonly classes: ReadonlyArray<ChangeClass>
+  readonly advances: O.Option<string>
+}): string => {
+  const { body, comments } = splitMessage(input.message)
+  const toAdd = missingTrailers({ body, classes: input.classes, advances: input.advances })
+  if (A.isReadonlyArrayEmpty(toAdd)) return input.message
+  const added = A.join(toAdd, "\n")
+  const suffix = commentSuffix(comments)
+  if (A.isReadonlyArrayEmpty(body)) return `\n\n${added}${suffix}`
+  const joiner = endsWithTrailerBlock(body) ? "\n" : "\n\n"
+  return `${A.join(body, "\n")}${joiner}${added}${suffix}`
 }

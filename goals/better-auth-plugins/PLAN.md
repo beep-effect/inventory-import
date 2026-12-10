@@ -13,7 +13,7 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 1 | Open the goal: compare every capability with `main`, the pins, open pull requests and other goals; give each an owner, an outcome and a check. | Nothing | done |
 | 2 | Schema-free plugins on the composition both stores share: Last Login Method, i18n, Better Auth OpenAPI in the bundled Scalar page, and Test Utils confined to the test construction with a build refusal. | 1 | doing |
 | 3 | Pin the first-party plugin packages at 1.7.29 and check each against the reference tag. Make one plugin composition that the D1 and PostgreSQL constructions both read, with a PostgreSQL schema check beside the SQLite one. | 1 | doing |
-| 4 | The hosted proof stage: bring the dedicated integration stage back through Alchemy with PostgreSQL, Resend and a Turnstile widget, a harness that records a receipt, and a teardown readback. | 3 | doing |
+| 4 | The hosted proof stage: bring the dedicated integration stage back through Alchemy with PostgreSQL, Resend and a Turnstile widget, a harness that records a receipt, and a teardown readback. | 3 | doing [plugin checks](history/2026-12-09-integration-stage-plugin-checks.md) |
 | 5 | CAPTCHA with Turnstile on sign-in, sign-up and code requests; Have I Been Pwned on every password-setting route added by this goal. | 4 | doing |
 | 6 | Username, Two Factor, Multi Session and One-Time Token, with their screens. | 3, 12 for the operator's reset | doing |
 | 7 | Email OTP's remaining flows: address verification, password reset and invitation delivery. | 4 | doing |

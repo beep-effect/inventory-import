@@ -23,6 +23,7 @@ import { RecordsTable } from "@inventory/ui/components/data-table/data-table-rec
 
 import { ResultActions } from "./ResultActions.component.tsx"
 import { ResultNotices } from "./ResultNotices.component.tsx"
+import { ResultParts } from "./ResultParts.component.tsx"
 import { chosenFilterOf, noTakeBack, shownRowsOf, takeBackAvailabilityOf } from "./ResultStep.atoms.ts"
 import { filterOf, headerLineSentence, resultViews, takeBackOffered } from "./ResultStep.rules.ts"
 import { reopenResult, takeBackResult } from "./ResultStep.runtime.ts"
@@ -87,6 +88,7 @@ export function ResultStep(props: ResultStepProps) {
           </Button>
         ))}
       </Views>
+      <ResultParts result={result} fileName={view.fileName} />
       <RecordsTable
         key={filter}
         caption={`What happened to each row of ${view.fileName}`}
