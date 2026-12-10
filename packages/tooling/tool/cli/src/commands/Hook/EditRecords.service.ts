@@ -116,14 +116,13 @@ const editRecordsAt = Effect.fn("EditRecords.editRecordsAt")(function* (
         Effect.logDebug("The edit hook's record was not read", cause).pipe(Effect.as(A.empty<EditRecord>()))
       )
     )
-  const read: EditRecordsShape["read"] = () =>
-    O.match(file, {
-      onNone: () => Effect.succeed(A.empty<EditRecord>()),
-      onSome: (to) =>
-        Effect.all([readOne(archiveOf(to)), readOne(to)], { concurrency: 1 }).pipe(
-          Effect.map(([older, newer]) => A.appendAll(older, newer))
-        )
-    })
+  const read: EditRecordsShape["read"] = O.match(file, {
+    onNone: () => Effect.succeed(A.empty<EditRecord>()),
+    onSome: (to) =>
+      Effect.all([readOne(archiveOf(to)), readOne(to)], { concurrency: 1 }).pipe(
+        Effect.map(([older, newer]) => A.appendAll(older, newer))
+      )
+  })
   return { append, read }
 })
 
@@ -170,7 +169,7 @@ export class EditRecords extends Context.Service<EditRecords, EditRecordsShape>(
    */
   static readonly layerNone: Layer.Layer<EditRecords> = Layer.sync(EditRecords, () => {
     const append: EditRecordsShape["append"] = () => Effect.void
-    const read: EditRecordsShape["read"] = () => Effect.succeed(A.empty<EditRecord>())
+    const read: EditRecordsShape["read"] = Effect.succeed(A.empty<EditRecord>())
     return EditRecords.of({ append, read })
   })
 }

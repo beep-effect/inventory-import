@@ -1,12 +1,12 @@
 /**
- * The checks of `ci.yml` that did not run at the edit on 2026-12-10: each refusing step, and the Fallow audit, which
+ * The checks of `ci.yml` that did not run at the edit: each refusing step, and the Fallow audit, which
  * refuses through an Action and has no step name.
  *
  * **Details**
  *
  * The stage is `ci`, which is where each one first refuses. The share of the before week's refusals is none until that
- * week is read: the command prints a window's share, and step 6 writes the week's here. `laws late-checks` refuses a
- * refusing step of `ci.yml` that is on neither this list nor the edit stage.
+ * week is read: the command prints a window's share, and the closing week writes the week's here. `laws late-checks`
+ * refuses a refusing step of `ci.yml` that is on neither this list nor the edit stage.
  *
  * @packageDocumentation
  */
@@ -55,7 +55,7 @@ export declare namespace LateCheck {
 }
 
 /**
- * The refusing steps of `ci.yml` on 2026-12-10, in the order the workflow names them.
+ * The refusing steps of `ci.yml`, in the order the workflow names them.
  *
  * @category constants
  */
