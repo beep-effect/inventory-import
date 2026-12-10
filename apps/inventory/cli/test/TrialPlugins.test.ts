@@ -18,7 +18,7 @@ import { authTrialOperatorsCommand } from "../src/commands/Auth/AuthTrialOperato
 import { authTrialReferenceCommand } from "../src/commands/Auth/AuthTrialReference.command.ts"
 import { authTrialTokensCommand } from "../src/commands/Auth/AuthTrialTokens.command.ts"
 import { ranAgainst } from "./support/folder.ts"
-import { answering, session } from "./support/trialSite.ts"
+import { answering, sentRequests, session } from "./support/trialSite.ts"
 
 const host = "inventory-website-auth-integration.account.workers.dev"
 const origin = `https://${host}`
@@ -30,8 +30,7 @@ const env = {
 
 /** Each request's path and the session cookie it carried, after checking it came from the stage's own origin. */
 const sentPaths = (fetch: ReturnType<typeof answering>) =>
-  A.map(fetch.mock.calls, ([url, init]) => {
-    const request = new Request(url, init)
+  A.map(sentRequests(fetch), (request) => {
     expect(request.headers.get("origin")).toBe(origin)
     const { pathname, search } = new URL(request.url)
     return `${pathname}${search}`

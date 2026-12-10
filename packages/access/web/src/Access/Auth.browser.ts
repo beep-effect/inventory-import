@@ -9,9 +9,10 @@
 
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
+import type * as Redacted from "effect/Redacted"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import { betterAuthClient, signInSocial as startSocial } from "@beep/better-auth/Client"
+import { betterAuthClient, signInSocial as startSocial, signInSso as startSso } from "@beep/better-auth/Client"
 import type { BetterAuthClientNotLoaded, BetterAuthRefused, SocialProviderName } from "@beep/better-auth/ClientSchema"
 import { ChallengeResponse } from "@beep/better-auth/ClientSchema"
 
@@ -34,6 +35,13 @@ const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAu
  * @category programs
  */
 export const signInSocial = (provider: SocialProviderName) => protectedRequest(startSocial(provider))
+
+/**
+ * Starts single sign-on for a work email; the page then goes to the organization's own sign-in.
+ *
+ * @category programs
+ */
+export const signInSso = (email: Redacted.Redacted<string>) => startSso(email).pipe(protectedRequest)
 
 /**
  * The page's Better Auth client, for the access screens.
