@@ -44,7 +44,7 @@ import { ErrorMessage } from "@inventory/form/values/ErrorMessage.value"
 import { FormSentence } from "@inventory/form/values/FormSentence.value"
 import { Problems, noProblems, saidOfForm } from "@inventory/form/values/Problems.value"
 import * as Input from "@inventory/ui/components/input"
-import * as NativeSelect from "@inventory/ui/components/native-select"
+import * as Select from "@inventory/ui/components/select"
 import * as Switch from "@inventory/ui/components/switch"
 import * as Textarea from "@inventory/ui/components/textarea"
 
@@ -214,7 +214,12 @@ describe("a box of text", () => {
 
 describe("a choice", () => {
   it("words each choice for the person, and shows it as itself without words", () => {
+    const select = vi.spyOn(Select, "Select")
+    onTestFinished(() => {
+      select.mockRestore()
+    })
     const { country } = opened()
+    // A closed list draws no items: the choices are on the root as data, and the trigger shows the chosen one's words.
     const worded = drawn(
       country,
       React.createElement(FormChoiceField<SupplierValues["country"]>, {
@@ -223,14 +228,19 @@ describe("a choice", () => {
         labelOf: (choice) => (choice === "US" ? "United States" : "Canada")
       })
     )
-    expect(worded).toMatch(
-      /<option\b[^>]*\bvalue="US"[^>]*>United States<\/option><option\b[^>]*\bvalue="CA"[^>]*>Canada<\/option>/
-    )
-    const plain = drawn(
+    expect(select.mock.lastCall?.[0].items).toEqual([
+      { value: "US", label: "United States" },
+      { value: "CA", label: "Canada" }
+    ])
+    expect(worded).toContain("United States")
+    drawn(
       country,
       React.createElement(FormChoiceField<SupplierValues["country"]>, { label: "Country", choices: ["US", "CA"] })
     )
-    expect(plain).toContain(">US</option>")
+    expect(select.mock.lastCall?.[0].items).toEqual([
+      { value: "US", label: "US" },
+      { value: "CA", label: "CA" }
+    ])
   })
 
   it("says a refusal put on it under it, and marks it invalid", () => {
@@ -252,7 +262,7 @@ describe("a choice", () => {
 
 describe("changes made through bound controls", () => {
   it("takes listed choices and keeps the previous choice when an unlisted string arrives", () => {
-    const select = vi.spyOn(NativeSelect, "NativeSelect")
+    const select = vi.spyOn(Select, "Select")
     onTestFinished(() => {
       select.mockRestore()
     })
@@ -267,21 +277,21 @@ describe("changes made through bound controls", () => {
         })
       )
     markup()
-    const change = select.mock.lastCall?.[0].onChange
+    const change = select.mock.lastCall?.[0].onValueChange
     assertDefined(change)
-    // The server renderer lets us read the prop. The handler reads only the event target's value.
-    Reflect.apply(change, undefined, [{ target: { value: "CA" } }])
+    // The server renderer lets us read the prop. The handler reads only the value, not the change's details.
+    Reflect.apply(change, undefined, ["CA"])
     expect(form.state.values.country).toBe("CA")
-    const canadaSelected = /<option\b[^>]*\bvalue="CA"[^>]*\sselected=""[^>]*>Canada<\/option>/
-    const usUnselected = /<option\b(?![^>]*\sselected=)[^>]*\bvalue="US"[^>]*>United States<\/option>/
     const changed = markup()
-    expect(changed).toMatch(canadaSelected)
-    expect(changed).toMatch(usUnselected)
-    Reflect.apply(change, undefined, [{ target: { value: "ZZ" } }])
+    expect(select.mock.lastCall?.[0].value).toBe("CA")
+    expect(changed).toContain("Canada")
+    Reflect.apply(change, undefined, ["ZZ"])
+    expect(form.state.values.country).toBe("CA")
+    Reflect.apply(change, undefined, [null])
     expect(form.state.values.country).toBe("CA")
     const retained = markup()
-    expect(retained).toMatch(canadaSelected)
-    expect(retained).toMatch(usUnselected)
+    expect(select.mock.lastCall?.[0].value).toBe("CA")
+    expect(retained).toContain("Canada")
   })
 
   it("puts a switch's boolean and a text area's multiline value into the draft", () => {
@@ -306,7 +316,8 @@ describe("changes made through bound controls", () => {
     const changed = textarea.mock.lastCall?.[0].onChange
     assertDefined(checked)
     assertDefined(changed)
-    checked(false)
+    // The handler reads only the checked state, not the change's details.
+    Reflect.apply(checked, undefined, [false])
     Reflect.apply(changed, undefined, [{ target: { value: "first\nsecond" } }])
     expect(form.state.values.active).toBe(false)
     expect(form.state.values.closedOn).toBe("first\nsecond")

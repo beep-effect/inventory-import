@@ -11,7 +11,7 @@ import * as Str from "effect/String"
 
 import { Button } from "@inventory/ui/components/button"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@inventory/ui/components/empty"
-import { ToggleGroup, ToggleGroupItem } from "@inventory/ui/components/toggle-group"
+import { Toggle, ToggleGroup } from "@inventory/ui/components/toggle"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
 import type { Counts } from "../Draft/values/Counts.value.ts"
@@ -54,14 +54,16 @@ export function ReviewFiltersTabs(props: ReviewFiltersTabsProps) {
   const say = reader.words.say(regionControls)
   const c = RegionControl.cases
   return (
+    // Pressing the view on screen again keeps it: the grid always shows one view.
     <ToggleGroup
-      type="single"
+      deselectable={false}
       variant="outline"
       size={narrow ? "lg" : "sm"}
       aria-label={say(c.ShowRows.make({}))}
-      value={FilterId.is.Auto(filter) ? "" : filter}
+      value={FilterId.is.Auto(filter) ? [] : [filter]}
       onValueChange={(next) => {
-        if (S.is(FilterId)(next)) chooseFilter(next)
+        const chosen = A.head(next)
+        if (O.isSome(chosen) && S.is(FilterId)(chosen.value)) chooseFilter(chosen.value)
       }}
       // On a phone the tabs stand apart and wrap onto a second line: every one is on screen, none past its edge.
       {...(narrow ? { spacing: 1, className: "w-full flex-wrap" } : {})}
@@ -70,19 +72,19 @@ export function ReviewFiltersTabs(props: ReviewFiltersTabsProps) {
         narrow ? (
           // On a phone the count goes under its words. A tab is never narrower than its words ("Needs a decision"
           // is read whole); the tabs of a line share its width.
-          <ToggleGroupItem key={entry.id} value={entry.id} className="h-11 min-w-fit flex-1">
+          <Toggle key={entry.id} value={entry.id} className="h-11 min-w-fit flex-1">
             <span className="flex flex-col items-center">
               <span className="leading-4 whitespace-nowrap">{entry.label}</span>
               <span className="text-xs leading-4 text-muted-foreground tabular-nums">
                 {reader.formatters.count(entry.n)}
               </span>
             </span>
-          </ToggleGroupItem>
+          </Toggle>
         ) : (
-          <ToggleGroupItem key={entry.id} value={entry.id}>
+          <Toggle key={entry.id} value={entry.id}>
             {entry.label}
             <span className="text-muted-foreground tabular-nums">{reader.formatters.count(entry.n)}</span>
-          </ToggleGroupItem>
+          </Toggle>
         )
       )}
     </ToggleGroup>
@@ -169,19 +171,21 @@ export function ReviewFiltersNextDecision(props: ReviewFiltersNextDecisionProps)
         {/* Rows, as the tab counts them: a group of the same fix settles several in one press. */}
         {say(c.Remaining.make({ count: remaining }))}
       </span>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant="ghost"
-            size="xs"
-            className="flex-none"
-            onClick={() => {
-              if (!FilterId.is.Needs(filter)) chooseFilter("Needs")
-              requestAnimationFrame(() => next())
-            }}
-          >
-            {say(c.Next.make({}))}
-          </Button>
+      <Tooltip type="description">
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="xs"
+              className="flex-none"
+              onClick={() => {
+                if (!FilterId.is.Needs(filter)) chooseFilter("Needs")
+                requestAnimationFrame(() => next())
+              }}
+            />
+          }
+        >
+          {say(c.Next.make({}))}
         </TooltipTrigger>
         <TooltipContent>{say(c.DecisionKeys.make({}))}</TooltipContent>
       </Tooltip>

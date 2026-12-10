@@ -11,8 +11,7 @@ import * as A from "effect/Array"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import {
   AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
+  AlertDialogClose,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -45,10 +44,8 @@ export function RemoveImport(props: RemoveImportProps) {
   if (A.isReadonlyArrayNonEmpty(view.createdRows)) return null
   return (
     <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="ghost" disabled={removing}>
-          Remove<span className="sr-only"> {view.fileName}</span>
-        </Button>
+      <AlertDialogTrigger render={<Button variant="ghost" disabled={removing} />}>
+        Remove<span className="sr-only"> {view.fileName}</span>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -59,14 +56,19 @@ export function RemoveImport(props: RemoveImportProps) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Keep</AlertDialogCancel>
-          <AlertDialogAction
+          <AlertDialogClose value="cancel">Keep</AlertDialogClose>
+          <AlertDialogClose
+            value="confirm"
+            variant="default"
+            data-agent-confirm={`Deletes ${view.fileName} and the decisions made on its rows`}
             // The card goes at once; a refusal puts it back and says why, and the server's yes is said the moment it
             // comes. An address that names it is left first (`removeImportOf`).
-            onClick={() => remove(view)}
+            action={() => {
+              remove(view)
+            }}
           >
             Remove
-          </AlertDialogAction>
+          </AlertDialogClose>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

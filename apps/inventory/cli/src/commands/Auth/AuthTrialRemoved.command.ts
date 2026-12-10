@@ -24,8 +24,8 @@ import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import {
   RemovalRecord,
+  confirmDeletedProject,
   confirmTrialRemoval,
-  hasDeletedProject,
   matchesRemovalRecord,
   trialRun
 } from "./TrialRemoval.task.ts"
@@ -102,22 +102,14 @@ const verify = Effect.gen(function* () {
     Effect.mapError(() => CommandFailed.make({ message: "Could not read the trial Neon organization." }))
   )
   if (org.id !== organization) return yield* CommandFailed.make({ message: "Neon returned a different organization." })
-  const deleted = yield* Neon.listProjects({
-    org_id: organization,
-    search: project,
-    recoverable: true,
-    limit: 400
-  }).pipe(
-    Effect.mapError(() =>
-      CommandFailed.make({
-        message: "Removal unverified: Neon could not list deleted projects in the trial organization."
-      })
+  yield* confirmDeletedProject({
+    project,
+    organization,
+    observedAt,
+    list: Neon.listProjects({ org_id: organization, search: project, recoverable: true, limit: 400 }).pipe(
+      Effect.map((page) => page.projects)
     )
-  )
-  if (!hasDeletedProject({ organization, project, observedAt, records: deleted.projects }))
-    return yield* CommandFailed.make({
-      message: "Removal unverified: Neon did not return a deletion record for this project in the trial organization."
-    })
+  })
   for (const worker of [site, model]) {
     yield* confirmTrialRemoval({
       resource: `Worker ${worker}`,

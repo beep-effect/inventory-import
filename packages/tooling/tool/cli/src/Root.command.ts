@@ -40,6 +40,7 @@ import { prCommand } from "./commands/Pr/Pr.command.ts"
 import { pushCommand } from "./commands/Pr/Push.command.ts"
 import { purgeCommand } from "./commands/Purge/Purge.command.ts"
 import { qualityCommand } from "./commands/Quality/Quality.command.ts"
+import { quickBooksOnlineCommand } from "./commands/QuickBooksOnline/QuickBooksOnline.command.ts"
 import { releaseCommand } from "./commands/Release/Release.command.ts"
 import { scriptsCommand } from "./commands/RootScripts/RootScripts.command.ts"
 import { schemaIdiomsCommand } from "./commands/SchemaIdioms/SchemaIdioms.command.ts"
@@ -92,6 +93,7 @@ export const rootCommand = Command.make("beep").pipe(
     purgeCommand,
     pushCommand,
     qualityCommand,
+    quickBooksOnlineCommand,
     releaseCommand,
     schemaIdiomsCommand,
     effectIdiomsCommand,

@@ -10,8 +10,8 @@ import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
 
+import { renderElement } from "@ui-sdk/react/primitive"
 import { XIcon } from "lucide-react"
-import { Slot } from "radix-ui"
 import * as React from "react"
 
 import { Button } from "@inventory/ui/components/button"
@@ -43,9 +43,9 @@ export type OverlayProps = {
   readonly about: string
   /** Width only (`w-80`): the popover's look is the design system's. */
   readonly children: React.ReactNode | ((close: () => void) => React.ReactNode)
-  // literal-case: the Radix popover's own align words
+  // literal-case: the popover's own align words
   readonly align?: "start" | "center" | "end"
-  // literal-case: the Radix popover's own side words
+  // literal-case: the popover's own side words
   readonly side?: "top" | "bottom" | "left" | "right"
   readonly className?: string
   readonly open?: boolean
@@ -76,8 +76,111 @@ export function Overlay(props: OverlayProps) {
   )
 }
 
-function OverlayBody(props: OverlayProps) {
+/** What `OverlaySheet` draws: the trigger, the sheet's title and description, its open state and its body. */
+type OverlaySheetProps = {
+  readonly trigger: React.ReactNode
+  readonly title: string
+  readonly about: string
+  readonly open: boolean
+  readonly setOpen: (next: boolean) => void
+  readonly opened: boolean
+  readonly setOpened: (next: boolean) => void
+  readonly body: React.ReactNode
+}
+
+/** On a phone: a sheet that rises from the bottom, loaded the first time it opens, and hands focus back on closing. */
+function OverlaySheet(props: OverlaySheetProps) {
+  const { open, setOpen } = props
+  const trigger = React.useRef<HTMLElement>(null)
+  // The trigger is drawn as the element it is (a button, a cell's value) with these props merged onto it; the
+  // drawer's own trigger would sit inside the lazy chunk, which is fetched only once the trigger is pressed.
+  const opener = {
+    ref: trigger,
+    "aria-haspopup": "dialog",
+    "aria-expanded": open,
+    onClick: () => {
+      props.setOpened(true)
+      setOpen(true)
+    }
+  }
+  return (
+    <>
+      {React.isValidElement(props.trigger)
+        ? renderElement("button", opener, props.trigger)
+        : renderElement("button", { ...opener, type: "button", children: props.trigger })}
+      {props.opened || open ? (
+        <React.Suspense fallback={null}>
+          <PhoneDrawerLazy
+            open={open}
+            onOpenChange={setOpen}
+            finalFocus={() => trigger.current}
+            title={props.title}
+            description={props.about}
+            quietDescription
+          >
+            <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-6 text-sm">{props.body}</div>
+          </PhoneDrawerLazy>
+        </React.Suspense>
+      ) : null}
+    </>
+  )
+}
+
+/** What `OverlayTitle` draws: the title, and whether the overlay is drawn as a card. */
+type OverlayTitleProps = { readonly title: string; readonly card: boolean }
+
+/** The popover's title; a panel that is not a card has a close button beside it. */
+function OverlayTitle(props: OverlayTitleProps) {
   const say = useControls()
+  if (props.card) return <PopoverTitle>{props.title}</PopoverTitle>
+  return (
+    <div className="flex items-start justify-between gap-3">
+      <PopoverTitle>{props.title}</PopoverTitle>
+      <PopoverClose
+        render={
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="-mt-1 -mr-1.5"
+            aria-label={say(RegionControl.cases.Close.make({}))}
+          />
+        }
+      >
+        <XIcon aria-hidden />
+      </PopoverClose>
+    </div>
+  )
+}
+
+/** How the popover's trigger takes the overlay's: an element is drawn as itself, anything else is put inside it. */
+function triggerProps(trigger: React.ReactNode) {
+  return React.isValidElement(trigger) ? { render: trigger } : { children: trigger }
+}
+
+/** What the popover's look depends on: whether it is a card, whether a hover opened it, and the caller's class. */
+type ContentLookInput = {
+  readonly card: boolean
+  readonly byHover: boolean
+  readonly className: string | undefined
+}
+
+/**
+ * The popover's offset, focus and class: a card sits closer to its trigger, an opening by hover leaves the focus
+ * where it was, and the caller's class is passed only when there is one.
+ */
+function contentLook(look: ContentLookInput): {
+  readonly sideOffset: number
+  readonly initialFocus: "none" | "auto"
+  readonly className?: string
+} {
+  return {
+    sideOffset: look.card ? 4 : 6,
+    initialFocus: look.byHover ? "none" : "auto",
+    ...(P.isString(look.className) ? { className: look.className } : {})
+  }
+}
+
+function OverlayBody(props: OverlayProps) {
   const layout = useAtomValue(regionLayout)
   const [held, setHeld] = useAtom(OverlayScope.use())
   const { timer, stopTimer, hoverTrigger } = held
@@ -92,39 +195,18 @@ function OverlayBody(props: OverlayProps) {
   const byHover = held.byHover
   const setByHover = (next: boolean) =>
     setHeld((before) => (before.byHover === next ? before : { ...before, byHover: next }))
-  const trigger = React.useRef<HTMLElement>(null)
   if (Layout.is.Narrow(layout)) {
     return (
-      <>
-        <Slot.Root
-          ref={trigger}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => {
-            setOpened(true)
-            setOpen(true)
-          }}
-        >
-          {props.trigger}
-        </Slot.Root>
-        {opened || open ? (
-          <React.Suspense fallback={null}>
-            <PhoneDrawerLazy
-              open={open}
-              onOpenChange={setOpen}
-              onCloseAutoFocus={(event) => {
-                event.preventDefault()
-                trigger.current?.focus()
-              }}
-              title={props.title}
-              description={props.about}
-              quietDescription
-            >
-              <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-6 text-sm">{body}</div>
-            </PhoneDrawerLazy>
-          </React.Suspense>
-        ) : null}
-      </>
+      <OverlaySheet
+        trigger={props.trigger}
+        title={props.title}
+        about={props.about}
+        open={open}
+        setOpen={setOpen}
+        opened={opened}
+        setOpened={setOpened}
+        body={body}
+      />
     )
   }
   const later: {
@@ -151,7 +233,7 @@ function OverlayBody(props: OverlayProps) {
       }}
     >
       <PopoverTrigger
-        asChild
+        {...triggerProps(props.trigger)}
         ref={hoverTrigger}
         onPointerEnter={(event) => {
           if (mouse(event) && !open) later(true, Duration.millis(450))
@@ -169,42 +251,20 @@ function OverlayBody(props: OverlayProps) {
             setByHover(false)
           }
         }}
-      >
-        {props.trigger}
-      </PopoverTrigger>
+      />
       <PopoverContent
         align={align}
         side={side}
-        sideOffset={props.card === true ? 4 : 6}
-        onOpenAutoFocus={(event) => {
-          if (byHover) event.preventDefault()
-        }}
+        {...contentLook({ card: props.card === true, byHover, className: props.className })}
         onPointerEnter={(event) => {
           if (mouse(event) && byHover) stopTimer()
         }}
         onPointerLeave={(event) => {
           if (mouse(event) && byHover) later(false, Duration.millis(200))
         }}
-        {...(props.className === undefined ? {} : { className: props.className })}
       >
         <div className="flex flex-col gap-3 text-sm">
-          {props.card === true ? (
-            <PopoverTitle>{props.title}</PopoverTitle>
-          ) : (
-            <div className="flex items-start justify-between gap-3">
-              <PopoverTitle>{props.title}</PopoverTitle>
-              <PopoverClose asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="-mt-1 -mr-1.5"
-                  aria-label={say(RegionControl.cases.Close.make({}))}
-                >
-                  <XIcon aria-hidden />
-                </Button>
-              </PopoverClose>
-            </div>
-          )}
+          <OverlayTitle title={props.title} card={props.card === true} />
           {body}
         </div>
         {props.card === true ? null : <PopoverArrow />}

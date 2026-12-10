@@ -23,12 +23,7 @@ command = "bun"
 args = ["run", "beep", "agents", "mcp", "--repository", "beep-effect/inventory-import"]
 env_vars = ["AGENT_RECORD_READ"]
 
-# The shadcn MCP server, pinned and started through bunx from bun's cache (see docs/kit.md).
-[mcp_servers.shadcn]
-command = "bunx"
-args = ["shadcn@4.23.0", "mcp"]
-
-# A headless browser for the qa agent (Playwright), pinned and started through bunx the same way (see docs/kit.md).
+# A headless browser for the qa agent (Playwright), pinned and started through bunx from bun's cache (see docs/kit.md).
 [mcp_servers.playwright]
 command = "bunx"
 args = ["@playwright/mcp@0.0.86", "--headless", "--isolated", "--viewport-size", "1440x900", "--output-dir", ".scratch/playwright"]
@@ -201,10 +196,6 @@ enabled = true
 
 [[skills.config]]
 name = "schema-first-development"
-enabled = true
-
-[[skills.config]]
-name = "shadcn"
 enabled = true
 
 [[skills.config]]

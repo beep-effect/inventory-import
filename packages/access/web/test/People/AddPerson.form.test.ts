@@ -57,8 +57,26 @@ import type { AddPersonForm } from "../../src/People/AddPerson.form.ts"
 import { addPersonForm, emailMissing, emailRefused, roleRefused } from "../../src/People/AddPerson.form.ts"
 import { accessRegistry, mount } from "../Fixtures.ts"
 
-const success = vi.hoisted(() => vi.fn())
-vi.mock("sonner", () => ({ toast: { success } }))
+// The form toasts through the kit and the client's `Toast.browser.ts` through ui-sdk's own: both get the same stub,
+// whose `success` this test reads.
+const success = vi.hoisted(() => vi.fn(() => "1"))
+const toastStub = vi.hoisted(() =>
+  Object.assign(
+    vi.fn(() => "1"),
+    {
+      success,
+      info: vi.fn(() => "1"),
+      warning: vi.fn(() => "1"),
+      error: vi.fn(() => "1"),
+      loading: vi.fn(() => "1"),
+      promise: vi.fn(() => "1"),
+      update: vi.fn(() => true),
+      dismiss: vi.fn()
+    }
+  )
+)
+vi.mock("@inventory/ui/components/toast", () => ({ toast: toastStub, Toaster: () => null }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastStub }))
 vi.mock("@inventory/ui/ListTable.component", () => ({ ListTable: () => null }))
 
 type PressFailure = Effect.Error<ReturnType<typeof submitForm>>

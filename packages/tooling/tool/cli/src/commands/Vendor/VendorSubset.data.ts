@@ -46,13 +46,29 @@ export const packages: ReadonlyArray<KitPackage> = [
  * @category constants
  */
 export const entries: ReadonlyArray<string> = [
+  "@beep/schema/CanonicalHashSet",
+  "@beep/schema/Conformance",
+  "@beep/schema/ContentHash",
   "@beep/schema/Email",
+  "@beep/schema/IeeeNumber",
   "@beep/schema/LiteralKit",
   "@beep/schema/LocalDate",
+  "@beep/schema/PatternOntology",
+  "@beep/schema/PosixPath",
   "@beep/schema/SchemaUtils/index",
   "@beep/schema/SchemaUtils/defectDiagnostics",
   "@beep/schema/SchemaUtils/optionalDefect",
-  "@beep/utils/Schema"
+  "@beep/schema/Sha256",
+  "@beep/schema/URL",
+  "@beep/schema/WellFormedText",
+  "@beep/utils/Array",
+  "@beep/utils/Number",
+  "@beep/utils/Option",
+  "@beep/utils/Record",
+  "@beep/utils/Schema",
+  "@beep/utils/Str",
+  "@beep/utils/Text",
+  "@beep/utils/thunk"
 ]
 
 /**
@@ -157,6 +173,62 @@ const listed: ReadonlyArray<SourcePatch.Encoded> = [
     to: `${statement} * as A from "@beep/utils/Array";\n${statement} * as R from "@beep/utils/Record";`,
     reason:
       "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check. Unnecessary once beep-effect's builders.ts imports @beep/utils/Array and @beep/utils/Record itself."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/CanonicalHashSet.ts",
+    from: "A.sort(A.fromIterable(members), Order.String)",
+    to: "members.pipe(A.fromIterable, A.sort(Order.String))",
+    reason:
+      "This repository's Effect diagnostics hold the vendored kit to every rule, and missedPipeableOpportunity refuses the nested call. The pipe is the same two steps. Unnecessary once beep-effect's CanonicalHashSet.ts writes the pipe itself."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/URL.ts",
+    from: `${statement} { O } from "@beep/utils";`,
+    to: `${statement} * as O from "@beep/utils/Option";`,
+    reason:
+      "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's URL.ts imports @beep/utils/Option itself."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/PosixPath.ts",
+    from: `${statement} { Str } from "@beep/utils";`,
+    to: `${statement} * as Str from "@beep/utils/Str";`,
+    reason:
+      "As LiteralKit.schema.ts: the @beep/utils root brings Node types into a Worker's type-check, and the closure would reach the root's every module. The subpath holds the same module. Unnecessary once beep-effect's PosixPath.ts imports @beep/utils/Str itself."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/PosixPath.ts",
+    from: 'home/user"',
+    to: 'srv/inventory"',
+    reason:
+      "The private-paths law refuses a home folder in any file, an example's too. A path of no one's home shows the same decode. Unnecessary once beep-effect's example names no home folder."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/PosixPath.ts",
+    from: 'home/user"',
+    to: 'srv/inventory"',
+    reason:
+      "The private-paths law refuses a home folder in any file, an example's too. A path of no one's home shows the same decode. Unnecessary once beep-effect's example names no home folder."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/PosixPath.ts",
+    from: 'Users\\\\docs")',
+    to: 'Data\\\\docs")',
+    reason:
+      "The private-paths law refuses a Windows profile folder in any file, an example's too. A folder of no one's profile shows the same separators. Unnecessary once beep-effect's example names no profile folder."
+  },
+  {
+    pkg: "@beep/schema",
+    file: "src/PosixPath.ts",
+    from: 'Users/docs"',
+    to: 'Data/docs"',
+    reason:
+      "The private-paths law refuses a Windows profile folder in any file, an example's too. A folder of no one's profile shows the same separators. Unnecessary once beep-effect's example names no profile folder."
   },
   {
     pkg: "@beep/schema",

@@ -28,19 +28,21 @@ const matchHint =
 const pathHint =
   "For root-relative file selection, consider PathFilter.select with the include and exclude patterns. Check hidden paths and directory scope."
 
+/** Reads a non-computed member name and its identifier receiver. */
+const namespaceMember = (member: CallExpression["callee"]) => {
+  if (member.type !== "MemberExpression" || member.computed) return undefined
+  if (member.object.type !== syntaxNodeTypes.Identifier || member.property.type !== syntaxNodeTypes.Identifier)
+    return undefined
+  return { namespace: member.object.name, method: member.property.name }
+}
+
 /** The namespace name of a call to the given method. */
 const namespaceOf =
   (method: string) =>
   (arg: Argument | undefined): string | undefined => {
     if (arg?.type !== "CallExpression") return undefined
-    const member = arg.callee
-    return member.type === "MemberExpression" &&
-      !member.computed &&
-      member.object.type === syntaxNodeTypes.Identifier &&
-      member.property.type === syntaxNodeTypes.Identifier &&
-      member.property.name === method
-      ? member.object.name
-      : undefined
+    const member = namespaceMember(arg.callee)
+    return member?.method === method ? member.namespace : undefined
   }
 
 const readBinding = (statement: Statement | undefined): string | undefined => {

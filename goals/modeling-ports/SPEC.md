@@ -79,7 +79,10 @@ Measured at `aeeca4c8146` (import closure of the fourteen's `src`): the fourteen
 - Every law with no new exception: no override in a `tsconfig`, and no line added to a law's ledger. A law the port
   cannot meet is a question for Benjamin, asked with the ask tool, never a silent ledger line. The two he answered:
   reader files take the csv defaults exemption by name, and the ported folders join the locale laws' English-only
-  list (see Decisions).
+  list. One more, decided by the orchestrator under his delegation: each ported package's own `test/fixtures/**`
+  is an `ignorePatterns` entry in `.oxfmtrc.json`, so upstream's conformance fixtures stay byte for byte, but for
+  toml-test's `common-17`, whose Windows home-folder path Benjamin had respelled for the private-paths law rather
+  than excepted (see Decisions).
 - Proof is hosted CI; bun only.
 
 ## Acceptance
@@ -112,6 +115,12 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
 - [The port stays one pull request](../../explorations/ideal-architecture/decisions/2026-12-05-the-modeling-port-stays-one-pull-request.md)
 - [Readers take the csv defaults exemption](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-port-readers-take-the-csv-defaults-exemption.md)
 - [The modeling libraries stay English](../../explorations/ideal-architecture/decisions/2026-12-05-modeling-libraries-stay-english.md)
+- [Ported conformance fixtures skip the formatter](../../explorations/ideal-architecture/decisions/2026-12-09-ported-conformance-fixtures-skip-the-formatter.md)
+- [yaml's modification paths tag every segment](../../explorations/ideal-architecture/decisions/2026-12-09-yaml-modification-paths-tag-every-segment.md)
+- [yaml's option words take PascalCase](../../explorations/ideal-architecture/decisions/2026-12-09-yaml-option-words-take-pascal-case.md)
+- [toml-test's common-17 path is respelled](../../explorations/ideal-architecture/decisions/2026-12-09-toml-fixture-path-respelled.md)
+- [Ported guard and TOML errors use their class names](../../explorations/ideal-architecture/decisions/2026-12-09-ported-guard-and-toml-errors-use-their-class-names.md)
+- [YAML structured scalar keys use compact JSON](decisions/2026-12-10-yaml-structured-scalar-keys-use-compact-json.md)
 
 From before: [create-package round one](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-one.md),
 [exact exports](../../explorations/ideal-architecture/decisions/2026-12-03-exact-exports-holds-where-no-later-decision-gives-pattern-keys.md),

@@ -1,7 +1,8 @@
+import type { RenderProp } from "@ui-sdk/react/primitive"
+import { renderElement } from "@ui-sdk/react/primitive"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { Slot } from "radix-ui"
 
 import { Separator } from "@inventory/ui/components/separator"
 
@@ -40,24 +41,26 @@ function ButtonGroup({
 
 function ButtonGroupText({
   className,
-  asChild = false,
+  render,
   ...props
 }: React.ComponentProps<"div"> & {
-  asChild?: boolean
+  readonly render?: RenderProp
 }) {
-  const Comp = asChild ? Slot.Root : "div"
-
-  return (
-    <Comp
-      className={cn(
+  return renderElement(
+    "div",
+    {
+      "data-slot": "button-group-text",
+      className: cn(
         "flex items-center gap-2 rounded-md border bg-muted px-4 text-sm font-medium shadow-xs [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
         className
-      )}
-      {...props}
-    />
+      ),
+      ...props
+    },
+    render
   )
 }
 
+// The part's own `data-slot="separator"` wins over any we pass, so the old slot is kept as `data-name`.
 function ButtonGroupSeparator({
   className,
   orientation = "vertical",
@@ -65,7 +68,7 @@ function ButtonGroupSeparator({
 }: React.ComponentProps<typeof Separator>) {
   return (
     <Separator
-      data-slot="button-group-separator"
+      data-name="button-group-separator"
       orientation={orientation}
       className={cn("relative m-0! self-stretch bg-input data-[orientation=vertical]:h-auto", className)}
       {...props}

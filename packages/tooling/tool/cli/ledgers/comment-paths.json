@@ -46,7 +46,7 @@
   "packages/tooling/tool/cli/src/commands/Laws/internal/stateFilesCode.ts": 7,
   "packages/tooling/tool/cli/src/commands/Laws/internal/uiComponentsCode.ts": 3,
   "packages/tooling/tool/cli/src/commands/Laws/internal/uiHoldsCode.ts": 6,
-  "packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts": 18,
+  "packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts": 17,
   "packages/tooling/tool/cli/src/commands/Laws/internal/unionsCode.ts": 1,
   "packages/tooling/tool/cli/src/commands/Laws/internal/wordsCode.ts": 2,
   "packages/tooling/tool/cli/src/commands/Mutants/Mutants.command.ts": 1,

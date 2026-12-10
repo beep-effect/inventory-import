@@ -190,6 +190,282 @@ const answer: {
   workstationAnswer({ stdout, stderr: code === 0 ? "" : "refused", code })
 )
 
+/** The fixture’s three 1Password failure modes. */
+const opFailureReply = ({
+  w,
+  asked,
+  self
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+  readonly self: string
+}): Answer | undefined => {
+  if (self === "op" && O.exists(w.current.opDown, (part) => Str.includes(part)(asked))) {
+    return workstationAnswer({ stdout: "", stderr: `${opDownSaid}\n`, code: 1 })
+  }
+  if (self === "op" && O.exists(w.current.opRefuses, (part) => Str.includes(part)(asked))) {
+    return workstationAnswer({ stdout: "", stderr: `${opRefusedSaid}\n`, code: 1 })
+  }
+  if (self === "op" && O.exists(w.current.opHeld, (part) => Str.includes(part)(asked))) {
+    return workstationAnswer({ stdout: "", stderr: `${opHeldSaid}\n`, code: 1 })
+  }
+  return undefined
+}
+
+/** The preview subdomain and signed-in Cloudflare account. */
+const cloudflareAccountReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  if (Str.includes("/workers/subdomain")(asked)) {
+    return O.match(w.current.subdomainError, {
+      onNone: () => answer(json({ success: true, errors: [], result: { subdomain: "previews-owner" } }), {}),
+      onSome: (code) =>
+        answer(json({ success: false, errors: [{ code, message: `error ${code} from Cloudflare` }], result: null }), {})
+    })
+  }
+  if (asked === "cf auth whoami") {
+    return w.current.cloudflare
+      ? answer(
+          json({
+            authenticated: true,
+            tokenValid: true,
+            email: "owner@example.test",
+            accounts: w.current.accounts
+          }),
+          {}
+        )
+      : answer(json({ authenticated: false, accounts: [] }), {})
+  }
+  return undefined
+}
+
+/** The active zone and its owner. */
+const cloudflareZoneReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  if (asked === "cf zones list --name beep-effect.com --status active") {
+    if (O.isSome(w.current.zoneFails))
+      return workstationAnswer({ stdout: "", stderr: w.current.zoneFails.value, code: 1 })
+    const zones = w.current.zone.pipe(
+      A.fromOption,
+      A.map((id) => ({
+        name: "beep-effect.com",
+        account: w.current.zoneNamed
+          ? {
+              id,
+              name: A.findFirst(w.current.accounts, (one) => one.id === id).pipe(
+                O.match({ onNone: () => "Zone holder", onSome: (one) => one.name })
+              )
+            }
+          : { id }
+      }))
+    )
+    return answer(json(zones), {})
+  }
+  return undefined
+}
+
+/** Token identity and permissions. */
+const cloudflareTokenReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  if (Str.endsWith("cf accounts tokens verify")(asked)) {
+    if (O.isSome(w.current.verifyRaw)) return w.current.verifyRaw.value
+    return answer(
+      json({ id: "0123456789abcdef0123456789abcdef", status: w.current.token.active ? "active" : "disabled" }),
+      {}
+    )
+  }
+  if (Str.includes("cf accounts tokens get 0123456789abcdef0123456789abcdef")(asked)) {
+    return O.match(w.current.token.allows, {
+      onNone: () => answer("", { code: 1 }),
+      onSome: (names) =>
+        answer(json({ policies: [{ effect: "allow", permission_groups: A.map(names, (name) => ({ name })) }] }), {})
+    })
+  }
+  return undefined
+}
+
+/** The configured profile and its recorded account. */
+const profileShowReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  const shown = Str.match(/^bunx alchemy profile show --profile (\S+)$/)(asked)
+  if (O.isSome(shown)) {
+    const name = `${shown.value[1]}`
+    const providers = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
+    if (!Str.includes("Cloudflare (")(providers))
+      return answer(`- ${name}`, { code: R.has(w.current.profiles, name) ? 0 : 1 })
+    const account = Str.includes("Cloudflare (stored)")(providers)
+      ? O.some(w.current.tokenAccount)
+      : R.get(w.current.connects, name)
+    // A profile the tool cannot say an account for: its Cloudflare lines carry none.
+    if (O.isNone(account)) return answer(`- ${name}\n  Cloudflare (oauth) — needs a login again`, {})
+    // As the tool prints it: part of a token among the lines, which must reach nothing.
+    return answer(
+      A.join(
+        [`- ${name}`, "  Cloudflare (oauth) — ok", `    accessToken: ${secret}`, `    accountId: ${account.value}`],
+        "\n"
+      ),
+      {}
+    )
+  }
+  return undefined
+}
+
+/** The test comparison of profile and token accounts. */
+const profileComparisonReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  // The comparison 1Password fills: 0 the same, 3 they differ, and whatever `opFails` says when 1Password
+  // itself does not answer.
+  const compared = Str.match(/^op run --env-file \S+ -- sh -c .*\|\| exit 3 sh (\S+)$/)(asked)
+  if (O.isSome(compared)) {
+    return O.match(w.current.opFails, {
+      onSome: (code) => answer("", { code }),
+      onNone: () => answer("", { code: compared.value[1] === w.current.tokenAccount ? 0 : 3 })
+    })
+  }
+  return undefined
+}
+
+/** Profile listing and creation. */
+const profileListReply = ({
+  w,
+  asked,
+  args
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+  readonly args: ReadonlyArray<string>
+}): Answer | undefined => {
+  if (asked === "bunx alchemy profile list") {
+    w.current = { ...w.current, listFailsAfter: w.current.listFailsAfter - 1 }
+    if (w.current.listFailsAfter < 0) return answer("", { code: 1 })
+    return answer(
+      A.join(
+        [
+          `Profiles (${R.size(w.current.profiles)})`,
+          ...A.map(R.toEntries(w.current.profiles), ([name, to]) => `- ${name}${Str.isEmpty(to) ? "" : `: ${to}`}`)
+        ],
+        "\n"
+      ),
+      {}
+    )
+  }
+  if (Str.startsWith("bunx alchemy profile create ")(asked)) {
+    w.current = {
+      ...w.current,
+      profiles: { ...w.current.profiles, [`${A.last(args).pipe(O.getOrElse(() => ""))}`]: "" }
+    }
+    return answer("", {})
+  }
+  return undefined
+}
+
+/** The fixture’s vaults, items and GitHub login. */
+const vaultAndGitHubReply = ({
+  w,
+  asked
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+}): Answer | undefined => {
+  if (asked === "op vault list --format json") {
+    if (O.isSome(w.current.vaultsFail))
+      return workstationAnswer({ stdout: "", stderr: w.current.vaultsFail.value, code: 1 })
+    return answer(json(w.current.vaults), {})
+  }
+  if (Str.startsWith("op item list ")(asked)) return answer(json(w.current.items), {})
+  if (asked === "gh api user --jq .login") {
+    return O.match(w.current.github, {
+      onNone: () => answer("", { code: 1 }),
+      onSome: (login) => answer(`${login}\n`, {})
+    })
+  }
+  return undefined
+}
+
+/** Replies to account and credential discovery. */
+const accountReply = ({
+  w,
+  asked,
+  self
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+  readonly self: string
+}): Answer | undefined =>
+  opFailureReply({ w, asked, self }) ??
+  cloudflareAccountReply({ w, asked }) ??
+  cloudflareZoneReply({ w, asked }) ??
+  cloudflareTokenReply({ w, asked })
+
+/** Replies to profile discovery and creation. */
+const profileReply = ({
+  w,
+  asked,
+  args
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly asked: string
+  readonly args: ReadonlyArray<string>
+}): Answer | undefined =>
+  profileShowReply({ w, asked }) ?? profileComparisonReply({ w, asked }) ?? profileListReply({ w, asked, args })
+
+/** The tool's provider label when a profile is edited. */
+const profileProviderText = ({ provider, handed }: { readonly provider: string; readonly handed: string }): string =>
+  `${provider} (${provider === "GitHub" ? "gh-cli" : provider === "1Password" ? "desktop" : Str.includes("--method stored")(handed) ? "stored" : "oauth"})`
+
+/** Updates the profile fixture after a successful edit command. */
+const applyProfileEdit = ({
+  w,
+  handed
+}: {
+  readonly w: MutableRef.MutableRef<World>
+  readonly handed: string
+}): void => {
+  const edited = Str.match(/bunx alchemy profile edit --profile (\S+) (.*)$/)(handed)
+  if (O.isSome(edited)) {
+    const name = `${edited.value[1]}`
+    const added = A.map(
+      A.filter(
+        Str.split(" ")(`${edited.value[2]}`),
+        (word) => word === "Cloudflare" || word === "GitHub" || word === "1Password"
+      ),
+      (provider) => profileProviderText({ provider, handed })
+    )
+    const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
+    w.current = {
+      ...w.current,
+      profiles: {
+        ...w.current.profiles,
+        [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
+      }
+    }
+  }
+}
+
 /** The stand-in workstation: tools that read and change `w`, and a log of everything in order. */
 const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
   const line: {
@@ -206,143 +482,12 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
       Effect.sync(() => {
         const asked = line(self, args)
         w.current = { ...w.current, log: [...w.current.log, `ask: ${asked}`] }
-        if (self === "op" && O.exists(w.current.opDown, (part) => Str.includes(part)(asked))) {
-          return { stdout: "", stderr: `${opDownSaid}\n`, code: 1 }
-        }
-        if (self === "op" && O.exists(w.current.opRefuses, (part) => Str.includes(part)(asked))) {
-          return { stdout: "", stderr: `${opRefusedSaid}\n`, code: 1 }
-        }
-        if (self === "op" && O.exists(w.current.opHeld, (part) => Str.includes(part)(asked))) {
-          return { stdout: "", stderr: `${opHeldSaid}\n`, code: 1 }
-        }
-        if (Str.includes("/workers/subdomain")(asked)) {
-          return O.match(w.current.subdomainError, {
-            onNone: () => answer(json({ success: true, errors: [], result: { subdomain: "previews-owner" } }), {}),
-            onSome: (code) =>
-              answer(
-                json({ success: false, errors: [{ code, message: `error ${code} from Cloudflare` }], result: null }),
-                {}
-              )
-          })
-        }
-        if (asked === "cf auth whoami") {
-          return w.current.cloudflare
-            ? answer(
-                json({
-                  authenticated: true,
-                  tokenValid: true,
-                  email: "owner@example.test",
-                  accounts: w.current.accounts
-                }),
-                {}
-              )
-            : answer(json({ authenticated: false, accounts: [] }), {})
-        }
-        if (asked === "cf zones list --name beep-effect.com --status active") {
-          if (O.isSome(w.current.zoneFails)) return { stdout: "", stderr: w.current.zoneFails.value, code: 1 }
-          const zones = w.current.zone.pipe(
-            A.fromOption,
-            A.map((id) => ({
-              name: "beep-effect.com",
-              account: w.current.zoneNamed
-                ? {
-                    id,
-                    name: A.findFirst(w.current.accounts, (one) => one.id === id).pipe(
-                      O.match({ onNone: () => "Zone holder", onSome: (one) => one.name })
-                    )
-                  }
-                : { id }
-            }))
-          )
-          return answer(json(zones), {})
-        }
-        if (Str.endsWith("cf accounts tokens verify")(asked)) {
-          if (O.isSome(w.current.verifyRaw)) return w.current.verifyRaw.value
-          return answer(
-            json({ id: "0123456789abcdef0123456789abcdef", status: w.current.token.active ? "active" : "disabled" }),
-            {}
-          )
-        }
-        if (Str.includes("cf accounts tokens get 0123456789abcdef0123456789abcdef")(asked)) {
-          return O.match(w.current.token.allows, {
-            onNone: () => answer("", { code: 1 }),
-            onSome: (names) =>
-              answer(
-                json({ policies: [{ effect: "allow", permission_groups: A.map(names, (name) => ({ name })) }] }),
-                {}
-              )
-          })
-        }
-        const shown = Str.match(/^bunx alchemy profile show --profile (\S+)$/)(asked)
-        if (O.isSome(shown)) {
-          const name = `${shown.value[1]}`
-          const providers = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
-          if (!Str.includes("Cloudflare (")(providers))
-            return answer(`- ${name}`, { code: R.has(w.current.profiles, name) ? 0 : 1 })
-          const account = Str.includes("Cloudflare (stored)")(providers)
-            ? O.some(w.current.tokenAccount)
-            : R.get(w.current.connects, name)
-          // A profile the tool cannot say an account for: its Cloudflare lines carry none.
-          if (O.isNone(account)) return answer(`- ${name}\n  Cloudflare (oauth) — needs a login again`, {})
-          // As the tool prints it: part of a token among the lines, which must reach nothing.
-          return answer(
-            A.join(
-              [
-                `- ${name}`,
-                "  Cloudflare (oauth) — ok",
-                `    accessToken: ${secret}`,
-                `    accountId: ${account.value}`
-              ],
-              "\n"
-            ),
-            {}
-          )
-        }
-        // The comparison 1Password fills: 0 the same, 3 they differ, and whatever `opFails` says when 1Password
-        // itself does not answer.
-        const compared = Str.match(/^op run --env-file \S+ -- sh -c .*\|\| exit 3 sh (\S+)$/)(asked)
-        if (O.isSome(compared)) {
-          return O.match(w.current.opFails, {
-            onSome: (code) => answer("", { code }),
-            onNone: () => answer("", { code: compared.value[1] === w.current.tokenAccount ? 0 : 3 })
-          })
-        }
-        if (asked === "bunx alchemy profile list") {
-          w.current = { ...w.current, listFailsAfter: w.current.listFailsAfter - 1 }
-          if (w.current.listFailsAfter < 0) return answer("", { code: 1 })
-          return answer(
-            A.join(
-              [
-                `Profiles (${R.size(w.current.profiles)})`,
-                ...A.map(
-                  R.toEntries(w.current.profiles),
-                  ([name, to]) => `- ${name}${Str.isEmpty(to) ? "" : `: ${to}`}`
-                )
-              ],
-              "\n"
-            ),
-            {}
-          )
-        }
-        if (Str.startsWith("bunx alchemy profile create ")(asked)) {
-          w.current = {
-            ...w.current,
-            profiles: { ...w.current.profiles, [`${A.last(args).pipe(O.getOrElse(() => ""))}`]: "" }
-          }
-          return answer("", {})
-        }
-        if (asked === "op vault list --format json") {
-          if (O.isSome(w.current.vaultsFail)) return { stdout: "", stderr: w.current.vaultsFail.value, code: 1 }
-          return answer(json(w.current.vaults), {})
-        }
-        if (Str.startsWith("op item list ")(asked)) return answer(json(w.current.items), {})
-        if (asked === "gh api user --jq .login") {
-          return O.match(w.current.github, {
-            onNone: () => answer("", { code: 1 }),
-            onSome: (login) => answer(`${login}\n`, {})
-          })
-        }
-        return answer("", { code: 1 })
+        return (
+          accountReply({ w, asked, self }) ??
+          profileReply({ w, asked, args }) ??
+          vaultAndGitHubReply({ w, asked }) ??
+          answer("", { code: 1 })
+        )
       })
   )
   const quiet: WorkstationShape["quiet"] = dual(
@@ -387,26 +532,7 @@ const standIn = (w: MutableRef.MutableRef<World>): WorkstationShape => {
         if (code !== 0) return code
         if (handed === "cf auth login") w.current = { ...w.current, cloudflare: true }
         if (handed === "gh auth login") w.current = { ...w.current, github: O.some("octo-owner") }
-        const edited = Str.match(/bunx alchemy profile edit --profile (\S+) (.*)$/)(handed)
-        if (O.isSome(edited)) {
-          const name = `${edited.value[1]}`
-          const added = A.map(
-            A.filter(
-              Str.split(" ")(`${edited.value[2]}`),
-              (word) => word === "Cloudflare" || word === "GitHub" || word === "1Password"
-            ),
-            (provider) =>
-              `${provider} (${provider === "GitHub" ? "gh-cli" : provider === "1Password" ? "desktop" : Str.includes("--method stored")(handed) ? "stored" : "oauth"})`
-          )
-          const before = R.get(w.current.profiles, name).pipe(O.getOrElse(() => ""))
-          w.current = {
-            ...w.current,
-            profiles: {
-              ...w.current.profiles,
-              [name]: A.join([...(Str.isEmpty(before) ? [] : [before]), ...added], ", ")
-            }
-          }
-        }
+        applyProfileEdit({ w, handed })
         return 0
       })
   )

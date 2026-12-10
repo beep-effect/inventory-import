@@ -18,7 +18,7 @@ type SignInSubmitProps = { readonly reload: boolean; readonly children: React.Re
  */
 export function SignInSubmit({ reload, children }: SignInSubmitProps) {
   return reload ? (
-    <Button type="button" onClick={reloadAction.onClick}>
+    <Button type="button" onClick={reloadAction.onAction}>
       {reloadAction.label}
     </Button>
   ) : (

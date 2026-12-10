@@ -179,24 +179,33 @@ const removeKey = (input: { readonly ctx: GenericEndpointContext; readonly id: s
     catch: () => refused("That key could not be revoked.")
   })
 
+/** The key a revocation names, when its body names a personal key by its id. */
+const personalKeyNamed = (body: unknown): O.Option<string> =>
+  O.flatMap(Fields.decodeUnknownOption(body), (fields) =>
+    O.contains(Text.decodeUnknownOption(fields["configId"]), personalKeyConfigId)
+      ? Text.decodeUnknownOption(fields["keyId"])
+      : O.none()
+  )
+
+/** The organization of a colleague's personal key: none for the person's own key, another kind, or no organization. */
+const colleagueKeyOrganization = ({ key, userId }: { readonly key: StoredKey; readonly userId: string }) =>
+  key.referenceId === userId || key.configId !== personalKeyConfigId
+    ? O.none<string>()
+    : organizationOfKey(key.metadata)
+
 const adminRevoke = Effect.fnUntraced(function* (
   ctx: GenericEndpointContext
 ): Effect.fn.Return<{ readonly success: true } | undefined, HookRefused> {
-  const body = Fields.decodeUnknownOption(ctx.body)
-  if (O.isNone(body)) return
-  const configId = Text.decodeUnknownOption(body.value["configId"])
-  const keyId = Text.decodeUnknownOption(body.value["keyId"])
-  if (O.isNone(configId) || O.isNone(keyId) || configId.value !== personalKeyConfigId) return
+  const keyId = personalKeyNamed(ctx.body)
+  if (O.isNone(keyId)) return
   const session = yield* signedInSession(ctx)
   if (O.isNone(session)) return
+  const userId = session.value.user.id
   const key = yield* findKey({ ctx, id: keyId.value })
-  if (O.isNone(key) || key.value.referenceId === session.value.user.id) return
-  if (key.value.configId !== personalKeyConfigId) return
-  const organizationId = organizationOfKey(key.value.metadata)
+  const organizationId = O.flatMap(key, (stored) => colleagueKeyOrganization({ key: stored, userId }))
   if (O.isNone(organizationId)) return
-  const member = yield* membership({ ctx, userId: session.value.user.id, organizationId: organizationId.value })
-  const role = roleOf(member)
-  if (O.isNone(role) || role.value !== Role.Enum.admin) return
+  const member = yield* membership({ ctx, userId, organizationId: organizationId.value })
+  if (!O.contains(roleOf(member), Role.Enum.admin)) return
   yield* removeKey({ ctx, id: keyId.value })
   return { success: true }
 })

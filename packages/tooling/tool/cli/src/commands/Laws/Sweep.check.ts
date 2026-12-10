@@ -39,7 +39,7 @@ import { hashedKitFiles } from "./internal/kit.ts"
 import type { Ledger } from "./internal/ledger.ts"
 import { readLedger, writeLedger } from "./internal/ledger.ts"
 import type { ListedSpec } from "./internal/listed.ts"
-import { exceptedIn, listedFiles, readListed } from "./internal/listed.ts"
+import { exceptedIn, isBombadilSpec, listedFiles, readListed } from "./internal/listed.ts"
 
 /**
  * The laws the sweep reads. After a law’s ledger is deleted, only the exceptions in its specification apply.
@@ -275,7 +275,7 @@ export const sweepFiles = Effect.fn("Sweep.files")(function* (
   const hashed = yield* hashedKitFiles()
   const asked = A.filter(
     A.map(files, (file) => repo.relative(repo.resolve(repo.cwd, file), repo.root)),
-    (file) => CodeFile.is(file) && !A.contains(hashed, file)
+    (file) => CodeFile.is(file) && !isBombadilSpec(file) && !A.contains(hashed, file)
   )
   const read = yield* Effect.forEach(
     asked,

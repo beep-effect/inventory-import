@@ -1,8 +1,7 @@
 /**
- * The local execution of the PR workflow jobs. The partitions of CI's check are selected by the same plan as Actions
- * (`ci plan`, from the partition table), and their filters and halves are read from that table; the workflows outside
- * the check ask the same profile command as Actions. Workflow fingerprints make a change in the hosted plan an
- * explicit review of this projection.
+ * The local execution of the pull request workflow jobs. Every step is selected by the same plan as Actions
+ * (`ci plan`, from the partition table), and each step's workspace filters and slow-test halves are read from that
+ * table. Workflow fingerprints make a change in the hosted plan an explicit review of this projection.
  * @packageDocumentation
  */
 
@@ -23,7 +22,6 @@ import type { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
 import { localFolderOf } from "../Cache/CacheEnrollment.schema.ts"
 import type { LocalStage } from "../Check/CheckChanged.schema.ts"
-import type { ProfileJob } from "../Check/CheckProfile.schema.ts"
 import { recordVariable, recordedByVariable } from "../Check/CheckRecord.schema.ts"
 import { CurrentRecording } from "../Check/CheckRecorder.service.ts"
 import { CheckTier } from "../Check/CheckTier.schema.ts"
@@ -309,20 +307,6 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   RepoError | Config.ConfigError,
   ChildProcessSpawner.ChildProcessSpawner
 > {
-  const profile = Effect.fn("PrePush.profile")(function* (
-    job: ProfileJob
-  ): Effect.fn.Return<
-    { readonly run: boolean; readonly documents: boolean },
-    RepoError | Config.ConfigError,
-    ChildProcessSpawner.ChildProcessSpawner
-  > {
-    const result = yield* mustPrePushProcess({ cwd, command: "bun", args: beep("check", "profile", job, base) })
-    yield* Console.log(result)
-    const lines = Str.split("\n")(result)
-    if (!A.some(lines, (line) => line === "run=true" || line === "run=false"))
-      return yield* RepoError.make({ path: job, message: "The CI profile did not return a selection" })
-    return { run: !A.contains(lines, "run=false"), documents: A.contains(lines, "documents=true") }
-  })
   // CI's plan of this change, from the partition table: the one source the workflow's jobs are allocated from.
   const planned = Effect.fn("PrePush.ciPlan")(function* (): Effect.fn.Return<
     CiPlan,
@@ -342,7 +326,6 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const plan = yield* planned()
   const first = firstStageSteps(plan)
   const runs = (partition: PartitionId) => allocates({ plan, partition })
-  const outside = yield* Effect.all({ fallow: profile("fallow"), preview: profile("preview") }, { concurrency: 1 })
   const selected = {
     documents: documentsOnlyFor({ plan, partition: "rest-longest" }),
     web: runs("web"),
@@ -352,8 +335,8 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
     verify: runs("verify"),
     fold: A.some(["fold", "mutants"] as const, runs),
     reason: runs("reason"),
-    fallow: outside.fallow.run,
-    preview: outside.preview.run
+    fallow: A.some(["fallow-audit", "similar-code-review"] as const, runs),
+    preview: runs("preview")
   }
   const remaining = A.filter(CheckTier.tierTasks("loop"), (task) => {
     if (task === "prove") return !selected.prove
@@ -368,10 +351,10 @@ export const prePushPlan = Effect.fn("PrePush.plan")(function* ({
   const appFilters = yield* filtersOf("rest-app")
   const webFilters = yield* filtersOf("web")
   const firstHalfFilters = yield* filtersOf("slow-app-first")
-  const secondHalfFilters = yield* filtersOf("slow-grid")
-  const slowOthersFilters = yield* filtersOf("slow-others")
+  const secondHalfFilters = yield* filtersOf("slow-others")
+  const slowOthersFilters = yield* filtersOf("slow-grid")
   const firstHalf = yield* slowShardOf("slow-app-first")
-  const secondHalf = yield* slowShardOf("slow-grid")
+  const secondHalf = yield* slowShardOf("slow-others")
   const groups: ReadonlyArray<readonly [boolean, ReadonlyArray<PrePushStep>]> = [
     [true, first],
     [

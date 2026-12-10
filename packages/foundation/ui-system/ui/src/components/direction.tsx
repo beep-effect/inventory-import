@@ -1,30 +1,38 @@
-"use client"
+/**
+ * ui-sdk has no direction provider: a component reads the `dir` of its own element or an ancestor. This plain
+ * function keeps the `use` name so call sites stay as they were, but it is no React hook: it holds no state, reads no
+ * context, and may be called anywhere. It does not follow a live change of `<html dir>`, which this app never makes.
+ *
+ * @packageDocumentation
+ */
 
-import { Direction } from "radix-ui"
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
-function DirectionProvider({
-  dir,
-  direction,
-  children
-}: React.ComponentProps<typeof Direction.DirectionProvider> & {
-  direction?: React.ComponentProps<typeof Direction.DirectionProvider>["dir"]
-}) {
-  return <Direction.DirectionProvider dir={direction ?? dir}>{children}</Direction.DirectionProvider>
+const Direction = LiteralKit(["ltr", "rtl"])
+type Direction = typeof Direction.Type
+
+function useDirection(dir?: Direction): Direction {
+  if (dir !== undefined) return dir
+  if (typeof document === "undefined") return "ltr"
+  // A server render's stand-in document may have no root element.
+  const root: HTMLElement | undefined = document.documentElement
+  return root?.dir === "rtl" ? "rtl" : "ltr"
 }
-
-const useDirection = Direction.useDirection
 
 export {
   /**
-   * Set the reading direction inherited by controls in a subtree.
-   *
-   * @category constructors
-   */
-  DirectionProvider,
-  /**
-   * Read the direction used by the surrounding controls.
+   * Read the reading direction for the controls: the one given, else the page's `dir`, left to right by default.
    *
    * @category getters
    */
   useDirection
+}
+
+export type {
+  /**
+   * The reading direction of a control: left to right or right to left.
+   *
+   * @category models
+   */
+  Direction
 }
