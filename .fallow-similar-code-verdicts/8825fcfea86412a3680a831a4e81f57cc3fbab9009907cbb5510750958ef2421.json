@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8825fcfea86412a3680a831a4e81f57cc3fbab9009907cbb5510750958ef2421",
+  "review_key": "similar-code:review:v1:59f6d1caf0e9cfaa4f48334a58d4618686f34480b71945dda1dcf38ddc062e2e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "agent-record's saidFailure keeps a reported error's tag and reason, without the marks the runtime adds, and leaves an error with no reason as it is; rdf's mapResultFailureTag maps a tagged failure to its tag alone. Different shapes for different packages' tests."
+}
