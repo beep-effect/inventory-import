@@ -103,7 +103,8 @@ export function ListTable<Row extends RowData>({ maxWidth = Number.POSITIVE_INFI
   )
 }
 
-function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
+/** The list's table built from its scope: the page's width, the columns, the rows and the data table over them. */
+function useListTable<Row extends RowData>(props: ListTableProps<Row>) {
   const narrow = useAtomValue(isNarrow)
   const list = useAtomValue(ListScope.use())
   const columns = useAtomValue(props.columns)
@@ -129,7 +130,11 @@ function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
     urlState: props.urlState === true || P.isString(props.urlState),
     initialState: { columnPinning: { start: pinnedStart, end: ends } }
   })
+  return { narrow, columns, rows, table }
+}
 
+function ListBody<Row extends RowData>(props: ListTableProps<Row>) {
+  const { narrow, columns, rows, table } = useListTable(props)
   const hasRows = !A.isReadonlyArrayEmpty(rows)
   // A list with rows that a search or a filter emptied keeps its table; one row says so and offers the way back.
   const empty = hasRows ? <NothingMatches table={table} /> : props.empty

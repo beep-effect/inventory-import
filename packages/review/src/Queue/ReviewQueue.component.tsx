@@ -68,6 +68,7 @@ import { Problem } from "../Region/values/Problem.value.ts"
 import type { ProblemKind } from "../Region/values/ProblemKind.value.ts"
 import type { ReviewColumn } from "../Region/values/ReviewColumn.value.ts"
 import { ReviewRow } from "../Region/values/ReviewRow.value.ts"
+import type { ReviewWords } from "../Region/values/ReviewWords.value.ts"
 import { CellValue } from "../Row/CellValue.component.tsx"
 import { ColumnText } from "../Row/ColumnText.component.tsx"
 import { DecisionTag } from "../Row/DecisionTag.component.tsx"
@@ -609,18 +610,73 @@ export function ReviewQueue(props: ReviewQueueProps) {
 /** What `QueueListItem` draws from: one row and the region it is in. */
 type QueueListItemProps = { readonly view: RowView; readonly region: Region }
 
-/** One row of the plain list: its name and reason or context, its tag, and Leave out or Put back where it applies. */
-function QueueListItem(props: QueueListItemProps) {
-  const reader = useRegionReader()
-  const say = reader.words.say(regionControls)
-  const c = RegionControl.cases
-  const { view, region } = props
+/** What a row of the plain list reads from its region: columns, kinds, words, whether it is read only, its actions. */
+function useListItemReads(region: Region) {
   const table = useAtomValue(TableScope.use())
   const columns = useAtomValue(region.input.columns)
   const kinds = useAtomValue(region.kinds)
   const words = useAtomValue(region.words)
   const readOnly = useAtomValue(region.input.readOnly)
   const actions = useAtomValue(region.rejects) ? table.actions : table.plainActions
+  return { columns, kinds, words, readOnly, actions }
+}
+
+/** What `QueueListItemTag` draws from: the row, the region's kinds and its words. */
+type QueueListItemTagProps = {
+  readonly view: RowView
+  readonly kinds: HashMap.HashMap<string, ProblemKind>
+  readonly words: ReviewWords
+}
+
+/**
+ * A row's tag in the plain list: the reason of its open problem when it needs the person or cannot be loaded, else
+ * its decision.
+ */
+function QueueListItemTag(props: QueueListItemTagProps) {
+  const { view, kinds, words } = props
+  return O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? RowView.openProblem(view) : O.none(), {
+    onNone: () => <DecisionTag view={view} words={words} />,
+    onSome: (problem) => (
+      <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
+    )
+  })
+}
+
+/** What `QueueListItemLeave` draws from: the row, whether the region is read only, the row's actions and columns. */
+type QueueListItemLeaveProps = {
+  readonly view: RowView
+  readonly readOnly: boolean
+  readonly actions: RowActions
+  readonly columns: ReadonlyArray<ReviewColumn>
+}
+
+/** Leave out, or Put back for a row left out, where the person may change it; nothing for any other row. */
+function QueueListItemLeave(props: QueueListItemLeaveProps) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const c = RegionControl.cases
+  const { view, actions, columns } = props
+  if (props.readOnly || RowView.isAnyOf(["Needs", "Stored", "Cannot"])(view) || O.isSome(RowView.leftOutReasonOf(view)))
+    return null
+  return (
+    <Button
+      variant="quiet"
+      size="touch"
+      data-first-action=""
+      onClick={() => (RowView.guards.Out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id))}
+    >
+      {say(RowView.guards.Out(view) ? c.PutBack.make({}) : c.LeaveRowOut.make({}))}
+      <span className="sr-only"> {nameOf(view, A.head(columns), say)}</span>
+    </Button>
+  )
+}
+
+/** One row of the plain list: its name and reason or context, its tag, and Leave out or Put back where it applies. */
+function QueueListItem(props: QueueListItemProps) {
+  const reader = useRegionReader()
+  const say = reader.words.say(regionControls)
+  const { view, region } = props
+  const { columns, kinds, words, readOnly, actions } = useListItemReads(region)
   return (
     <Item size="sm" data-row-id={view.row.id}>
       <ItemContent className="min-w-0">
@@ -631,25 +687,8 @@ function QueueListItem(props: QueueListItemProps) {
             : contextOf(view, columns, undefined)}
         </ItemDescription>
       </ItemContent>
-      {O.match(RowView.isAnyOf(["Needs", "Cannot"])(view) ? RowView.openProblem(view) : O.none(), {
-        onNone: () => <DecisionTag view={view} words={words} />,
-        onSome: (problem) => (
-          <ReasonTag kind={HashMap.get(kinds, problem.kind)} tone={problem.tone} fallback={problem.kind} />
-        )
-      })}
-      {readOnly ||
-      RowView.isAnyOf(["Needs", "Stored", "Cannot"])(view) ||
-      O.isSome(RowView.leftOutReasonOf(view)) ? null : (
-        <Button
-          variant="quiet"
-          size="touch"
-          data-first-action=""
-          onClick={() => (RowView.guards.Out(view) ? actions.putBack(view.row.id) : actions.leaveOut(view.row.id))}
-        >
-          {say(RowView.guards.Out(view) ? c.PutBack.make({}) : c.LeaveRowOut.make({}))}
-          <span className="sr-only"> {nameOf(view, A.head(columns), say)}</span>
-        </Button>
-      )}
+      <QueueListItemTag view={view} kinds={kinds} words={words} />
+      <QueueListItemLeave view={view} readOnly={readOnly} actions={actions} columns={columns} />
     </Item>
   )
 }
@@ -691,43 +730,61 @@ function QueueList(props: QueueListProps) {
   )
 }
 
-function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
+/** How far through the decisions the person is, as a percentage: all of it when there were none to make. */
+const progressValue = (progress: ReviewQueueProps["progress"]): number =>
+  decided(progress).all === 0 ? 100 : (decided(progress).done / decided(progress).all) * 100
+
+/** What `QueueDecisionCard` draws from: the decision, the region, the queue's labels and the caller's handlers. */
+type QueueDecisionCardProps = {
+  readonly entry: QueueEntry
+  readonly region: Region
+  readonly labels: CardProps["labels"]
+  readonly cellEditor: CardProps["cellEditor"]
+  readonly onSplit: CardProps["onSplit"]
+}
+
+/** The decision on screen, given what the region says of its columns, kinds, left-out rows and actions. */
+function QueueDecisionCard(props: QueueDecisionCardProps) {
+  const { region } = props
+  const table = useAtomValue(TableScope.use())
+  const columns = useAtomValue(region.input.columns)
+  const excluded = useAtomValue(region.excluded)
+  const kinds = useAtomValue(region.kinds)
+  const ownAnswer = useAtomValue(region.input.rowAction)
+  const rowAction = ownAnswer
+  const actions = useAtomValue(region.rejects) ? table.actions : table.plainActions
+  const groupActions = table.groupActions
+  return (
+    <Decision
+      entry={props.entry}
+      columns={columns}
+      labels={props.labels}
+      kinds={kinds}
+      actions={actions}
+      groupActions={groupActions}
+      excluded={excluded}
+      rowAction={rowAction}
+      cellEditor={props.cellEditor}
+      onSplit={props.onSplit}
+    />
+  )
+}
+
+/** The review while deciding: where the person is in the decisions, the way back and on, and the decision's card. */
+function QueueDeciding(props: ReviewQueueProps & { readonly region: Region }) {
   const reader = useRegionReader()
   const say = reader.words.say(regionControls)
   const c = RegionControl.cases
   const { region } = props
-  const table = useAtomValue(TableScope.use())
   const queueOf = useAtomValue(QueueScope.use())
   const [{ at }, setPlace] = useAtom(queueOf.place)
   const setAt = (next: number) => setPlace((before) => Place.make(Struct.assign(before, { at: next })))
   const decisions = useAtomValue(queueOf.decisions)
   const labels = useAtomValue(queueOf.labels)
-  const columns = useAtomValue(region.input.columns)
-  const excluded = useAtomValue(region.excluded)
-  const kinds = useAtomValue(region.kinds)
-  const readOnly = useAtomValue(region.input.readOnly)
-  const ownAnswer = useAtomValue(region.input.rowAction)
-  const rowAction = ownAnswer
-  const actions = useAtomValue(region.rejects) ? table.actions : table.plainActions
-  const groupActions = table.groupActions
   const lastIndex = Math.max(0, decisions.length - 1)
   const index = Math.min(at, lastIndex)
   const entry = A.get(decisions, index)
   const key = useAtomValue(queueOf.card).key
-  // After a decision the next card takes the decided one's place, and focus goes to its first button.
-  useAtomSubscribe(queueOf.card, queueOf.focusCard)
-
-  if (props.loading) {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-3 border-y p-4">
-        <Skeleton className="h-4 w-32" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    )
-  }
-
-  if (!props.deciding || readOnly) return <QueueList region={region} caption={props.caption} empty={props.empty} />
-
   return (
     <div
       role="region"
@@ -770,24 +827,15 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
             </div>
             <Progress
               aria-label={say(c.DecisionsMade.make({}))}
-              value={
-                decided(props.progress).all === 0
-                  ? 100
-                  : (decided(props.progress).done / decided(props.progress).all) * 100
-              }
+              value={progressValue(props.progress)}
               className="h-1"
             />
             {/* Keyed by the decision, so the card that takes a decided one's place is a new node. */}
             <div key={key} data-card={key} className="contents">
-              <Decision
+              <QueueDecisionCard
                 entry={entry}
-                columns={columns}
+                region={region}
                 labels={labels}
-                kinds={kinds}
-                actions={actions}
-                groupActions={groupActions}
-                excluded={excluded}
-                rowAction={rowAction}
                 cellEditor={props.cellEditor}
                 onSplit={props.onSplit}
               />
@@ -797,4 +845,25 @@ function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
       })}
     </div>
   )
+}
+
+function QueueBody(props: ReviewQueueProps & { readonly region: Region }) {
+  const { region } = props
+  const queueOf = useAtomValue(QueueScope.use())
+  const readOnly = useAtomValue(region.input.readOnly)
+  // After a decision the next card takes the decided one's place, and focus goes to its first button.
+  useAtomSubscribe(queueOf.card, queueOf.focusCard)
+
+  if (props.loading) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-3 border-y p-4">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    )
+  }
+
+  if (!props.deciding || readOnly) return <QueueList region={region} caption={props.caption} empty={props.empty} />
+
+  return <QueueDeciding {...props} />
 }

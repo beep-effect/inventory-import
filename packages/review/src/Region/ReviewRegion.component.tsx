@@ -676,6 +676,51 @@ function filterActions({ region, table }: Pick<WithTable, "region" | "table">) {
   return { searchRows, chooseFilter, pickKind }
 }
 
+/** What the body reads from its table and grid: the layout, the rows in order, and whether the lead is in view. */
+function useTableReads(regionTable: RegionTable) {
+  const grid = useAtomValue(GridScope.use())
+  const layout = useAtomValue(regionLayout)
+  const ordered = useAtomValue(regionTable.ordered)
+  const leadInView = useAtomValue(grid.leadInView)
+  return { layout, ordered, leadInView }
+}
+
+/**
+ * Whether the region is read only, with the table's keys held while it is not, and focus moved after a decision.
+ * Returns whether the region is read only.
+ */
+function useRegionKeys(input: { readonly region: Region; readonly regionTable: RegionTable }) {
+  const { region, regionTable } = input
+  const readOnly = useAtomValue(region.input.readOnly)
+  useAtomMount(readOnly ? noKeys : regionTable.keys)
+  // After a decision focus goes to the next row that needs one; after an undo, back to the row.
+  useAtomSubscribe(regionTable.moves, regionTable.settleSoon)
+  return readOnly
+}
+
+/** What the body reads of the region's rows: its own state, the kinds, rows, columns, words, views and counts. */
+function useRegionInput(region: Region) {
+  const own = useAtomValue(region.ui)
+  const problemKinds = useAtomValue(region.input.problemKinds)
+  const rows = useAtomValue(region.input.rows)
+  const columns = useAtomValue(region.input.columns)
+  const words = useAtomValue(region.words)
+  const views = useAtomValue(region.views)
+  const counts = useAtomValue(region.counts)
+  return { own, problemKinds, rows, columns, words, views, counts }
+}
+
+/** What the body reads of the person's view: the opening, the filter, the work list, its mode, and the download. */
+function useRegionView(region: Region) {
+  const opened = useAtomValue(region.opened)
+  const filter = useAtomValue(region.filter)
+  const work = useAtomValue(region.work)
+  const activeKind = useAtomValue(region.activeKind)
+  const listMode = useAtomValue(region.listMode)
+  const downloading = useAtomValue(region.downloading)
+  return { opened, filter, work, activeKind, listMode, downloading }
+}
+
 function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const reader = useAtomValue(ReaderScope.use())
   const say = reader.words.say(regionControls)
@@ -685,34 +730,18 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const load = O.fromUndefinedOr(props.load)
   const failure = O.filter(load, LoadState.$is("Failed"))
   const cellEditor = O.fromNullishOr(props.cellEditor)
-  const grid = useAtomValue(GridScope.use())
-  const layout = useAtomValue(regionLayout)
+  const { layout, ordered, leadInView } = useTableReads(regionTable)
   const narrow = Layout.is.Narrow(layout)
   const titleId = React.useId()
   const loading = O.exists(load, LoadState.$is("Loading"))
-  const readOnly = useAtomValue(region.input.readOnly)
-  useAtomMount(readOnly ? noKeys : regionTable.keys)
-  // After a decision focus goes to the next row that needs one; after an undo, back to the row.
-  useAtomSubscribe(regionTable.moves, regionTable.settleSoon)
+  const readOnly = useRegionKeys({ region, regionTable })
 
-  const own = useAtomValue(region.ui)
+  const { own, problemKinds, rows, columns, words, views, counts } = useRegionInput(region)
   const setConfirmOpen = (next: boolean) => region.change(() => ({ confirmOpen: next }))
   const { searchRows, chooseFilter, pickKind } = filterActions({ region, table })
   const { confirmOpen, search, said } = own
 
-  const problemKinds = useAtomValue(region.input.problemKinds)
-  const rows = useAtomValue(region.input.rows)
-  const columns = useAtomValue(region.input.columns)
-  const words = useAtomValue(region.words)
-  const views = useAtomValue(region.views)
-  const counts = useAtomValue(region.counts)
-  const opened = useAtomValue(region.opened)
-  const filter = useAtomValue(region.filter)
-  const work = useAtomValue(region.work)
-  const activeKind = useAtomValue(region.activeKind)
-  const ordered = useAtomValue(regionTable.ordered)
-  const leadInView = useAtomValue(grid.leadInView)
-  const listMode = useAtomValue(region.listMode)
+  const { opened, filter, work, activeKind, listMode, downloading } = useRegionView(region)
   const waits = importWaits({ narrow, readOnly, filter, leadInView, needs: counts.needs })
   const main = primary({
     reader: reader.words,
@@ -792,7 +821,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       headings: props.heldCsvHeadings,
       reader: reader.words
     })
-  const downloading = useAtomValue(region.downloading)
   const heldDownload = { held, downloading, saveHeld }
   const download = <ReviewImportDownload {...heldDownload} narrow={narrow} />
 
