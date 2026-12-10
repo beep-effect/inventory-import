@@ -73,29 +73,32 @@ export declare namespace LayerName {
 }
 
 /**
- * What a foundation package is: browser, modeling, primitive, testing or typing
+ * What a foundation package is: browser, capability, modeling, primitive, testing or typing
  *
  * **Details**
  *
- * Choose the browser kind for code that requires browser APIs. The other kinds run independently of those APIs.
+ * Choose the browser kind for code that requires browser APIs. The other kinds run independently of those APIs. A
+ * capability package is a technical capability with behaviour at run time: it may run in any runtime, and one that
+ * uses Node is never imported by Worker or browser code.
  *
  * @category models
  */
 // decision: create-package-offers-a-foundation-kind-browser
+// decision: a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker
 // literal-case: typed on the command line (`create-package --kind`), written to package.json beep.kind and a folder name
-export const FoundationKind = LiteralKit(["browser", "modeling", "primitive", "testing", "typing"]).pipe(
+export const FoundationKind = LiteralKit(["browser", "capability", "modeling", "primitive", "testing", "typing"]).pipe(
   $I.annotate("FoundationKind", {
-    description: "What a foundation package is: browser, modeling, primitive, testing or typing"
+    description: "What a foundation package is: browser, capability, modeling, primitive, testing or typing"
   })
 )
 export type FoundationKind = typeof FoundationKind.Type
 export declare namespace FoundationKind {
   /**
-   * `FoundationKind` encodes as `"browser"`, `"modeling"`, `"primitive"`, `"testing"`, or `"typing"`.
+   * `FoundationKind` encodes as `"browser"`, `"capability"`, `"modeling"`, `"primitive"`, `"testing"`, or `"typing"`.
    *
    * @category models
    */
-  export type Encoded = "browser" | "modeling" | "primitive" | "testing" | "typing"
+  export type Encoded = "browser" | "capability" | "modeling" | "primitive" | "testing" | "typing"
 }
 
 /**
