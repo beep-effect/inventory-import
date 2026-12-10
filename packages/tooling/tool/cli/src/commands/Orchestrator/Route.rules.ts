@@ -117,14 +117,17 @@ export const routeOf = (ask: {
   readonly record: Result.Result<O.Option<RoleRecord>, string>
 }): ReadonlyArray<RouteFinding> => {
   const current = Result.getOrElse(ask.record, (): O.Option<RoleRecord> => O.none())
-  return ask.place.pipe(footerSessions, Result.match({
-    onFailure: (footer) => fromRegister({ number: ask.number, footer, record: ask.record }),
-    onSuccess: (sessions): ReadonlyArray<RouteFinding> =>
-      A.prepend(
-        A.flatMap(sessions, (session) => ownerFindings({ session, current })),
-        RouteFinding.cases.FromFooter.make({ number: ask.number })
-      )
-  }}))
+  return ask.place.pipe(
+    footerSessions,
+    Result.match({
+      onFailure: (footer) => fromRegister({ number: ask.number, footer, record: ask.record }),
+      onSuccess: (sessions): ReadonlyArray<RouteFinding> =>
+        A.prepend(
+          A.flatMap(sessions, (session) => ownerFindings({ session, current })),
+          RouteFinding.cases.FromFooter.make({ number: ask.number })
+        )
+    })
+  )
 }
 
 /** Why a footer named no owner, in words. */
