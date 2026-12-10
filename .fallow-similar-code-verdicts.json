@@ -16607,15 +16607,6 @@
       "rationale": "pushRunOf answers the one push run a merge made, by time; runsOfPull gathers a pull request's own runs and its merge groups' runs and appends what pushRunOf answers. The caller and one of its three parts."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:8037b64369ee7426fd1bddae897224e4c6ef0754b7e7e9226aa6fa5a332864b5",
-      "review_key": "similar-code:review:v1:09218993647f068e2cea13d206d6b0e8495e4fb784a1f69d00ea2c6eb88512b3",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "median (the data-table experiment) takes the middle of the sorted values by the floor of half the length; nearestRank takes the value at any percentile by nearest rank, which at 50 picks the lower middle of an even count where median picks the upper. Different indexes, and the experiment is not a package the CLI may import."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:b6d4a6625de5676e8ee6930db811d87606fa7a4dc150413841bf79419592a675",
       "review_key": "similar-code:review:v1:9090c689629f30ba03837f8d38565230d3fc9522f5258c02c696af7903e5e08e",
       "candidate_worthy": true,
@@ -20016,42 +20007,6 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "ComboboxChipRemove and ComboboxChip are two parts of combobox.tsx: ComboboxChipRemove renders <ComboboxChipRemovePart> with \"pointer-events-none\"; ComboboxChip renders <ComboboxChipPart> with \"flex h-[calc(--spacing(5.5))] w-fit items-center justify-center gap-1 ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:ce255352760c9027ab038dbc7b176962dd393cdcbed06659b8a75ab791e0c896",
-      "review_key": "similar-code:review:v1:5642b0958318e7e6e18a98453ef7ef8bdb0f217bfdb59760c45ad3947c83a651",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "Both are one React.useContext read of each file's own RootContext: the tour's TourScope versus the stepper's RootScope. Different contexts, one per component."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:753dd0dbfc564b5881e9b364fb3bcbe758e0e6d95beae6831e3e69464720ea9a",
-      "review_key": "similar-code:review:v1:5642b0958318e7e6e18a98453ef7ef8bdb0f217bfdb59760c45ad3947c83a651",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "Both are one React.useContext read of each file's own RootContext: the tour's TourScope versus the file upload's RootScope. Different contexts, one per component."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:cd72e323ef97e7c6b225cc091bb8c585a708ab41db6335fcdf5e6df2e1f1b0fc",
-      "review_key": "similar-code:review:v1:c5f91f1ce78c058073cf92c78a5b69f714188945efc769ecfdddea9f9250eadf",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "Both are one React.useContext read of each file's own RootContext: the action bar's BarScope versus the stepper's RootScope. Different contexts, one per component."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:a0c615594fa7acfd11a5a8e83c11caeec39fe0aab5aaaf50cf595f8299e023d3",
-      "review_key": "similar-code:review:v1:c5f91f1ce78c058073cf92c78a5b69f714188945efc769ecfdddea9f9250eadf",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "Both are one React.useContext read of each file's own RootContext: the action bar's BarScope versus the file upload's RootScope. Different contexts, one per component."
     },
     {
       "candidate_id": "similar-code:candidate:v1:5c7583dcca6679e96428fa5b1503955dd6d5db838852e7cf934d52ea998f97bf",
