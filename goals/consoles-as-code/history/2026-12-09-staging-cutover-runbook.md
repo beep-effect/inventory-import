@@ -233,7 +233,10 @@ Each step below records what ran on 2026-12-09/10 UTC and where phase 2 paused.
      - Legacy staging (`29979135…`) has identical Worker settings (`limits: null`, `usage_model: "standard"`). Together
        with the earlier Workflows `10208` refusal on `86180979…`, this indicates Cloudflare is still enforcing Workers
        Free limits (10ms CPU cap) on `Inventory Import Staging` (`86180979…`) despite Workers Paid showing Active in the
-       dashboard. Activation cannot proceed until Cloudflare resolves the Workers Paid runtime entitlement on `86180979…`
+       dashboard. Benjamin chose to keep activation held and legacy staging quiesced while resolving Workers Paid on
+       `86180979…`
+       ([decision](../../../explorations/agent-autonomy/decisions/2026-12-10-keep-staging-activation-held-until-workers-paid-applies.md)).
+       Activation cannot proceed until Cloudflare resolves the Workers Paid runtime entitlement on `86180979…`
        and the sign-in and `GET /api/v1/imports/:id` / `/open` checks pass without `Error 1102`.
 8. **Stop (held):** the GitHub stack's apply and `STAGING_DEPLOY_ENABLED` remain held for Benjamin.
 
