@@ -6,7 +6,7 @@
  */
 
 import { expect, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
@@ -37,14 +37,14 @@ const sentPaths = (fetch: ReturnType<typeof answering>) =>
   })
 
 const reference = [
+  session(),
+  () => Response.json({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" }, { status: 401 }),
   () => Response.json({ openapi: "3.1.1", paths: { "/sign-in/email": {} } }),
   () => Response.json({ openapi: "3.1.0", paths: { "/api/v1/system/status": {} } }),
   () => Response.json(null),
   () => Response.json({ status: "ok" }),
   () =>
     Response.json({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Correo o contraseña no válidos" }, { status: 401 }),
-  () => Response.json({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" }, { status: 401 }),
-  session(),
   () => Response.json({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" }, { status: 401 })
 ]
 
@@ -55,17 +55,22 @@ it.effect(
     const ran = yield* ranAgainst({ command: authTrialReferenceCommand, words: ["trial-reference"], env, fetch })
     assertSuccess(ran.result, undefined)
     expect(sentPaths(fetch)).toEqual([
+      "/api/auth/sign-in/email",
+      "/api/auth/sign-in/email",
       "/api/auth/open-api/generate-schema",
       "/api/v1/openapi.json",
       "/api/auth/get-session",
       "/api/v1/system/status",
       "/api/auth/sign-in/email",
-      "/api/auth/sign-in/email",
-      "/api/auth/sign-in/email",
       "/api/auth/sign-in/email"
     ])
-    const [spanishUrl, spanishInit] = fetch.mock.calls[4] ?? []
-    expect(new Request(spanishUrl ?? "", spanishInit).headers.get("accept-language")).toBe("es")
+    const requests = sentRequests(fetch)
+    const statusRequest = requests[5]
+    const spanishRequest = requests[6]
+    assertDefined(statusRequest)
+    assertDefined(spanishRequest)
+    expect(statusRequest.headers.get("cookie")).toContain("__Secure-inventory.session_token=signed")
+    expect(spanishRequest.headers.get("accept-language")).toBe("es")
   })
 )
 
@@ -75,7 +80,7 @@ it.effect(
     const fetch = answering({
       answers: reference,
       overrides: {
-        4: () =>
+        6: () =>
           Response.json({ code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" }, { status: 401 })
       }
     })

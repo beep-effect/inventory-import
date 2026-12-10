@@ -69,11 +69,16 @@ request, a merge group and a push, with the wait for a runner counted.
 - [x] `bun run check` refuses a partition table that leaves a package or a CI task out, or names one twice.
       Met: the law `ci-partitions:check`, and `test/CiPlan.test.ts`, "refuses a table with a package's partition
       removed, naming its tasks".
-- [ ] The pre-push hook selects from the same table: one source, shown by the hook's receipt and the plan agreeing
+- [x] The pre-push hook selects from the same table: one source, shown by the hook's receipt and the plan agreeing
       on one change.
+      Met: `PrePushPlan.task.ts` derives every `LOCAL` and `CI ONLY` step from one `ci plan --github` call (#1581),
+      held on a single-package change by `test/PrePushPlan.test.ts` ("agrees with ci plan on a single-package change,
+      printing the plan in the hook's receipt and selecting only what it allocates") alongside recorded post-step-3b
+      `Hook` runs (`mxgwd2e1-u127p2`, [decision](../../explorations/ci-sharding/decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md)).
 - [ ] No job's work is over 8 minutes at p95 in the census of the week after step 4, but the search of the catalog's
-      model, one search that cannot be divided
-      ([decision](../../explorations/ci-sharding/decisions/2026-12-09-the-search-of-the-model-stays-whole.md)).
+      model and the Fallow similar code review, two whole-repository passes that cannot be divided
+      ([search decision](../../explorations/ci-sharding/decisions/2026-12-09-the-search-of-the-model-stays-whole.md),
+      [similar-code decision](../../explorations/ci-sharding/decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md)).
 - [ ] The census of a week after step 3 in which `main` was green shows the required names answered within 15
       minutes at p95 on each event. If it does not, the overflow question is put to Benjamin with the census.
 - [x] `docs/standards/engineering.md`, "The check on CI", says what the plan is and where the table lives.
@@ -81,7 +86,7 @@ request, a merge group and a push, with the wait for a runner counted.
 
 ## Decisions
 
-Each in the exploration's `decisions/`, answered by Benjamin on 2026-12-05:
+In the exploration's `decisions/`, answered on 2026-12-05 unless dated otherwise:
 
 - [Both waits, queue time counted](../../explorations/ci-sharding/decisions/2026-12-05-the-wait-is-both-work-and-queue.md)
 - [15 minutes at p95](../../explorations/ci-sharding/decisions/2026-12-05-fifteen-minutes-at-p95.md)
@@ -94,3 +99,14 @@ Each in the exploration's `decisions/`, answered by Benjamin on 2026-12-05:
 - [The brief matches](../../explorations/ci-sharding/decisions/2026-12-05-the-brief-matches-ci-plan-graduates.md)
 - [Only the merge queue creates its branches](../../explorations/ci-sharding/decisions/2026-12-05-only-the-merge-queue-creates-its-branches.md)
 - [A release push keeps reading](../../explorations/ci-sharding/decisions/2026-12-05-a-release-push-keeps-reading.md)
+- [The root laws' timeout lands by bypass](../../explorations/ci-sharding/decisions/2026-12-06-the-root-laws-timeout-lands-by-bypass.md) (2026-12-06)
+- [The laws mend rides the main-fix pull request](../../explorations/ci-sharding/decisions/2026-12-09-the-laws-mend-rides-the-main-fix.md) (2026-12-09)
+- [The planned matrix waits for Opus](../../explorations/ci-sharding/decisions/2026-12-09-the-planned-matrix-waits-for-opus.md) (2026-12-09)
+- [A task over the ceiling is split by sets of files](../../explorations/ci-sharding/decisions/2026-12-09-a-task-over-the-ceiling-is-split-by-sets-of-files.md) (2026-12-09)
+- [A pull request runs the full search](../../explorations/ci-sharding/decisions/2026-12-09-a-pull-request-runs-the-full-search-of-the-model.md) (2026-12-09)
+- [The search of the model stays whole](../../explorations/ci-sharding/decisions/2026-12-09-the-search-of-the-model-stays-whole.md) (2026-12-09)
+- [The two delegated choices of step 4 are kept](../../explorations/ci-sharding/decisions/2026-12-09-the-two-delegated-choices-of-step-4-are-kept.md) (2026-12-09)
+- [Step 5 waits for the seven-day green window](../../explorations/ci-sharding/decisions/2026-12-10-step-5-waits-for-the-seven-day-green-window.md) (2026-12-10)
+- [The documentation laws build their models in one pass](../../explorations/ci-sharding/decisions/2026-12-10-the-documentation-laws-build-their-models-in-one-pass.md) (2026-12-10)
+- [Fallow similar code review is the second indivisible exception](../../explorations/ci-sharding/decisions/2026-12-10-the-similar-code-review-is-the-second-indivisible-exception.md) (2026-12-10)
+- [The pre-push box accepts the hosted receipt test and recorded Hook entries](../../explorations/ci-sharding/decisions/2026-12-10-the-pre-push-box-accepts-the-hosted-receipt-test-and-hook-records.md) (2026-12-10)

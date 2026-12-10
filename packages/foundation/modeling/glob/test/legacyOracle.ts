@@ -4,6 +4,7 @@ import * as A from "effect/Array"
 import * as Bool from "effect/Boolean"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import type * as PlatformError from "effect/PlatformError"
 import * as P from "effect/Predicate"
@@ -141,6 +142,23 @@ export const legacyOracle = Effect.runSync(
 
 const sameOptions = S.toEquivalence(EngineOptions)
 
+type FragmentRow = (typeof legacyOracle.fragments)[number]
+
+const fragmentsByPattern: HashMap.HashMap<string, ReadonlyArray<FragmentRow>> = A.reduce(
+  legacyOracle.fragments,
+  HashMap.empty<string, ReadonlyArray<FragmentRow>>(),
+  (acc: HashMap.HashMap<string, ReadonlyArray<FragmentRow>>, row: FragmentRow) => {
+    const next: ReadonlyArray<FragmentRow> = acc.pipe(
+      HashMap.get(row[0]),
+      O.match({
+        onNone: (): ReadonlyArray<FragmentRow> => [row],
+        onSome: (rows): ReadonlyArray<FragmentRow> => A.append(rows, row)
+      })
+    )
+    return acc.pipe(HashMap.set(row[0], next))
+  }
+)
+
 /**
  * Reconstructs an upstream fragment result from recorded literal or regular-expression data.
  *
@@ -167,10 +185,10 @@ export const legacyFragment: {
       onNone: () => EngineOptions.make({}),
       onSome: (given) => EngineOptions.make(given)
     })
-    const row = A.findFirst(
-      legacyOracle.fragments,
-      ([text, recorded]) => text === pattern && sameOptions(recorded, expectedOptions)
-    ).pipe(O.getOrThrowWith(() => new Error(`Missing independent legacy fragment: ${pattern}`)))
+    const row = HashMap.get(fragmentsByPattern, pattern).pipe(
+      O.flatMap((rows) => A.findFirst(rows, ([, recorded]) => sameOptions(recorded, expectedOptions))),
+      O.getOrThrowWith(() => new Error(`Missing independent legacy fragment: ${pattern}`))
+    )
     return Bool.match(row[2], {
       onTrue: () => new RegExp(row[3], row[4]),
       onFalse: () => row[3]
