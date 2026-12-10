@@ -12,6 +12,8 @@ options:
   - "Wait for Dec 13"
 recommended: "Codex 1–3 now, rest Dec 13"
 answer: "Codex 1–3 now, rest Dec 13"
+superseded_by:
+  - "explorations/builder-runtime/decisions/2026-12-10-workflow-table-steps-1-to-3-on-cursor-opus#which lane builds steps 1 to 3"
 ---
 
 # workflow-table: steps 1 to 3 on Codex now, the runner on a Claude lane after December 13
