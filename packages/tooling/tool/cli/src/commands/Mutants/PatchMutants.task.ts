@@ -202,6 +202,45 @@ const judged: {
   })
 )
 
+/** Stops the run, after saying which, when `--only` names a mutant the files do not hold. */
+const refuseUnknown = Effect.fnUntraced(function* (input: {
+  readonly every: ReadonlyArray<PatchMutant>
+  readonly wanted: O.Option<ReadonlyArray<string>>
+  readonly say: SayPatchMutants
+}): Effect.fn.Return<void, CheckFailed> {
+  if (O.isNone(input.wanted)) return
+  const keys = A.map(input.every, (m) => m.entry.key)
+  const unknown = A.filter(input.wanted.value, (key) => !A.contains(keys, key))
+  if (A.isReadonlyArrayNonEmpty(unknown)) {
+    yield* input.say(cases.Unknown.make({ keys: unknown }))
+    return yield* CheckFailed.make({})
+  }
+})
+
+/** Runs each folder's unchanged copy once, and stops the run at the first whose baseline does not pass. */
+const baselinesPass = Effect.fnUntraced(function* (
+  chosen: ReadonlyArray<PatchMutant>,
+  say: SayPatchMutants
+): Effect.fn.Return<void, RepoError | CheckStopped, Repo | Vitest> {
+  const byFolder = Order.mapInput(
+    Order.Tuple([Order.String, Order.String]),
+    (m: PatchMutant) => [m.package, m.folder] as const
+  )
+  const folders = A.dedupeWith(
+    A.sort(chosen, byFolder),
+    (a: PatchMutant, b: PatchMutant) => a.package === b.package && a.folder === b.folder
+  )
+  for (const first of folders) {
+    const work = yield* copied("baseline", first)
+    const result = yield* ran(work)
+    if (O.isNone(result) || !baselinePasses(result.value)) {
+      yield* say(cases.BaselineFailed.make({ folder: first.folder, result }))
+      return yield* CheckStopped.make({})
+    }
+    yield* say(cases.BaselinePassed.make({ folder: first.folder, passed: result.value.passed }))
+  }
+})
+
 /**
  * Runs the patches' mutants, saying each line as it is known. It fails with `CheckFailed` (exit 1) when a mutant was
  * not held or a key is unknown, and with `CheckStopped` (exit 2) when an unchanged copy does not pass.
@@ -268,14 +307,7 @@ export const patchMutants: {
     const repo = yield* Repo
     const every = yield* loaded()
     const wanted = flags.only.pipe(O.map(keysIn), O.filter(A.isReadonlyArrayNonEmpty))
-    if (O.isSome(wanted)) {
-      const keys = A.map(every, (m) => m.entry.key)
-      const unknown = A.filter(wanted.value, (key) => !A.contains(keys, key))
-      if (A.isReadonlyArrayNonEmpty(unknown)) {
-        yield* say(cases.Unknown.make({ keys: unknown }))
-        return yield* CheckFailed.make({})
-      }
-    }
+    yield* refuseUnknown({ every, wanted, say })
     const chosen = O.match(wanted, {
       onNone: () => every,
       onSome: (keys) => A.filter(every, (m) => A.contains(keys, m.entry.key))
@@ -292,23 +324,7 @@ export const patchMutants: {
       yield* say(cases.NoMutants.make({}))
       return
     }
-    const byFolder = Order.mapInput(
-      Order.Tuple([Order.String, Order.String]),
-      (m: PatchMutant) => [m.package, m.folder] as const
-    )
-    const folders = A.dedupeWith(
-      A.sort(chosen, byFolder),
-      (a: PatchMutant, b: PatchMutant) => a.package === b.package && a.folder === b.folder
-    )
-    for (const first of folders) {
-      const work = yield* copied("baseline", first)
-      const result = yield* ran(work)
-      if (O.isNone(result) || !baselinePasses(result.value)) {
-        yield* say(cases.BaselineFailed.make({ folder: first.folder, result }))
-        return yield* CheckStopped.make({})
-      }
-      yield* say(cases.BaselinePassed.make({ folder: first.folder, passed: result.value.passed }))
-    }
+    yield* baselinesPass(chosen, say)
     const verdicts = yield* Effect.forEach(chosen, (m) => judged(m, say), { concurrency: 1 })
     yield* repo.remove(repo.join(repo.root, patchesPackage, patchCopiesFolder, "baseline"))
     const held = A.length(A.filter(verdicts, (v) => v))

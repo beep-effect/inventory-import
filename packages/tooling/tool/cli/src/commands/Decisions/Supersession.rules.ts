@@ -391,6 +391,76 @@ const continues = (line: string): boolean => /^[ \t]/.test(line) || /^-([ \t\r]|
 /** A text written as a YAML string in double quotes. */
 const quoted = (text: string): string => `"${pipe(text, Str.replaceAll("\\", "\\\\"), Str.replaceAll('"', '\\"'))}"`
 
+/** What marking reads from a decision: its frontmatter, its lines, where they end, and the entries it holds. */
+interface Markable {
+  readonly frontmatter: Frontmatter.Mapping
+  readonly lines: ReadonlyArray<string>
+  readonly ending: string
+  readonly closing: number
+  readonly held: ReadonlyArray<string>
+}
+
+/** A decision's frontmatter read for marking, or why it cannot be marked. */
+const markable = (text: string): Result.Result<Markable, string> => {
+  const frontmatter = frontmatterOf(text)
+  if (!Frontmatter.guards.Mapping(frontmatter)) return Result.fail("its frontmatter is no YAML mapping")
+  const lines = Str.split("\n")(text)
+  // A line written ends as the file's own lines do: CRLF in a file whose first line does.
+  const ending = O.exists(A.head(lines), Str.endsWith("\r")) ? "\r" : ""
+  const closing = A.findFirstIndex(lines, (line, index) => index > 0 && isFence(line))
+  if (O.isNone(closing)) return Result.fail("its frontmatter has no closing ---")
+  const existing = referencesOf({ fields: frontmatter.fields, key: "superseded_by" })
+  if (Result.isFailure(existing)) {
+    return Result.fail(`its superseded_by: is no list of decisions named: ${existing.failure}`)
+  }
+  return Result.succeed({ frontmatter, lines, ending, closing: closing.value, held: A.map(existing.success, entryOf) })
+}
+
+/** Whether marking sets `state:` to `superseded`: an entry names the whole decision and its state does not say so. */
+const restates = (whole: boolean, fields: { readonly [key: string]: unknown }): boolean =>
+  whole && !O.exists(stateOf(fields), DecisionState.is.superseded)
+
+/** The lines with the one of `state:` set to `superseded`, or unchanged when there is no such line. */
+const supersededState = (input: {
+  readonly lines: ReadonlyArray<string>
+  readonly stateLine: O.Option<number>
+  readonly ending: string
+}): ReadonlyArray<string> =>
+  pipe(
+    input.stateLine,
+    O.flatMap((line) => A.replace(input.lines, line - 1, `state: superseded${input.ending}`)),
+    O.getOrElse(() => input.lines)
+  )
+
+/**
+ * The lines with `superseded_by:` written as the list of entries: in place of the key and its items where it is, or
+ * before the closing fence where it is not.
+ */
+const withSupersededBy = (input: {
+  readonly lines: ReadonlyArray<string>
+  readonly keyLine: O.Option<number>
+  readonly closing: number
+  readonly entries: ReadonlyArray<string>
+  readonly ending: string
+}): ReadonlyArray<string> => {
+  const { lines, closing, ending } = input
+  const written = A.prepend(
+    A.map(input.entries, (entry) => `  - ${quoted(entry)}${ending}`),
+    `superseded_by:${ending}`
+  )
+  return O.match(input.keyLine, {
+    onNone: () => A.appendAll(A.appendAll(A.take(lines, closing), written), A.drop(lines, closing)),
+    onSome: (line) => {
+      const start = line - 1
+      const after = A.takeWhile(
+        A.drop(lines, start + 1),
+        (each, index) => start + 1 + index < closing && continues(each)
+      )
+      return A.appendAll(A.appendAll(A.take(lines, start), written), A.drop(lines, start + 1 + A.length(after)))
+    }
+  })
+}
+
 /**
  * An old decision's text with entries added to its `superseded_by:` (the key added before the closing fence when the
  * file has none) and, when one names the whole decision, its `state:` set to `superseded`. Every other line is kept
@@ -407,42 +477,21 @@ export const markedText = (input: {
 }): Result.Result<O.Option<string>, SupersedeFinding> => {
   const { file, text } = input
   const refuse = (said: string) => Result.fail(SupersedeFinding.cases.Unmarkable.make({ file, said }))
-  const frontmatter = frontmatterOf(text)
-  if (!Frontmatter.guards.Mapping(frontmatter)) return refuse("its frontmatter is no YAML mapping")
-  const lines = Str.split("\n")(text)
-  // A line written ends as the file's own lines do: CRLF in a file whose first line does.
-  const ending = O.exists(A.head(lines), Str.endsWith("\r")) ? "\r" : ""
-  const closing = A.findFirstIndex(lines, (line, index) => index > 0 && isFence(line))
-  if (O.isNone(closing)) return refuse("its frontmatter has no closing ---")
-  const existing = referencesOf({ fields: frontmatter.fields, key: "superseded_by" })
-  if (Result.isFailure(existing)) return refuse(`its superseded_by: is no list of decisions named: ${existing.failure}`)
-  const held = A.map(existing.success, entryOf)
+  const place = markable(text)
+  if (Result.isFailure(place)) return refuse(place.failure)
+  const { frontmatter, lines, ending, closing, held } = place.success
   const all = A.dedupe(A.appendAll(held, input.entries))
   const stateLine = R.get(frontmatter.keys, "state")
-  const restate = input.whole && !O.exists(stateOf(frontmatter.fields), DecisionState.is.superseded)
+  const restate = restates(input.whole, frontmatter.fields)
   if (restate && O.isNone(stateLine)) return refuse("it has no state:")
   if (A.length(all) === A.length(held) && !restate) return Result.succeed(O.none())
-  const stated = restate
-    ? pipe(
-        stateLine,
-        O.flatMap((line) => A.replace(lines, line - 1, `state: superseded${ending}`)),
-        O.getOrElse(() => lines)
-      )
-    : lines
-  const written = A.prepend(
-    A.map(all, (entry) => `  - ${quoted(entry)}${ending}`),
-    `superseded_by:${ending}`
-  )
-  const marked = O.match(R.get(frontmatter.keys, "superseded_by"), {
-    onNone: () => A.appendAll(A.appendAll(A.take(stated, closing.value), written), A.drop(stated, closing.value)),
-    onSome: (line) => {
-      const start = line - 1
-      const after = A.takeWhile(
-        A.drop(stated, start + 1),
-        (each, index) => start + 1 + index < closing.value && continues(each)
-      )
-      return A.appendAll(A.appendAll(A.take(stated, start), written), A.drop(stated, start + 1 + A.length(after)))
-    }
+  const stated = restate ? supersededState({ lines, stateLine, ending }) : lines
+  const marked = withSupersededBy({
+    lines: stated,
+    keyLine: R.get(frontmatter.keys, "superseded_by"),
+    closing,
+    entries: all,
+    ending
   })
   return Result.succeed(O.some(A.join(marked, "\n")))
 }

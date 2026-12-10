@@ -254,6 +254,25 @@ export const frozenLogs = Effect.fn("Decisions.frozenLogs")(function* (): Effect
 })
 
 /**
+ * Whether a frozen log is the verdicts log as it stood before its split: its original hash under its later pin, in a
+ * tree that has the command history and not yet the sweep history.
+ */
+const isOriginalVerdicts = Effect.fnUntraced(function* (input: {
+  readonly file: string
+  readonly hash: string
+  readonly pinned: O.Option<string>
+}): Effect.fn.Return<boolean, RepoError, Repo> {
+  const repo = yield* Repo
+  return (
+    input.file === verdictsOrigin.path &&
+    input.hash === verdictsOrigin.before &&
+    O.contains(input.pinned, verdictsOrigin.after) &&
+    (yield* repo.exists(repo.join(repo.root, commandHistory))) &&
+    !(yield* repo.exists(repo.join(repo.root, sweepHistory)))
+  )
+})
+
+/**
  * The frozen logs against their hashes, new logs, and each decision file's name and frontmatter.
  *
  * @category programs
@@ -273,12 +292,7 @@ export const decisions = Effect.fn("Decisions.check")(function* (corpus?: {
         return A.of<DecisionsFinding>(DecisionsFinding.cases.FrozenMissing.make({ file }))
       const hash = yield* Effect.flatMap(repo.bytes(path), repo.sha256)
       const pinned = R.get(pins, file)
-      const originalVerdicts =
-        file === verdictsOrigin.path &&
-        hash === verdictsOrigin.before &&
-        O.contains(pinned, verdictsOrigin.after) &&
-        (yield* repo.exists(repo.join(repo.root, commandHistory))) &&
-        !(yield* repo.exists(repo.join(repo.root, sweepHistory)))
+      const originalVerdicts = yield* isOriginalVerdicts({ file, hash, pinned })
       return O.contains(pinned, hash) || originalVerdicts
         ? A.empty<DecisionsFinding>()
         : A.of<DecisionsFinding>(DecisionsFinding.cases.FrozenChanged.make({ file }))
