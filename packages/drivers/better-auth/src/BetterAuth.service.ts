@@ -851,12 +851,10 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
           // first request. A setup that cannot start fails here, so the Worker does not report itself ready.
           const startup = yield* requestRuntime.pipe(
             Effect.provideContext(runtime),
-            Effect.flatMap((resolvedDatabase) =>
-              alchemy.auth.pipe(
-                Effect.provideContext(runtime),
-                Effect.map((raw) => ({ resolvedDatabase, raw }))
-              )
-            ),
+            Effect.zipWith(alchemy.auth.pipe(Effect.provideContext(runtime)), (resolvedDatabase, raw) => ({
+              resolvedDatabase,
+              raw
+            })),
             Effect.catchDefect((cause) => Effect.fail(BetterAuthError.make({ operation: "Start", cause }))),
             Effect.flatMap(({ resolvedDatabase, raw }) =>
               withHookBoundaryEffect({
