@@ -77,7 +77,7 @@ describe("Sha256Digest", () => {
 
   it.effect(
     "the Effect form fails with the same typed error",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Sha256Digest> {
       const error = yield* Effect.flip(Sha256Digest.parse("nope"))
       assert.instanceOf(error, InvalidSha256DigestError)
       assert.include(error.message, "nope")

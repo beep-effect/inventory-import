@@ -34,7 +34,7 @@ const collectSources = (request: {
 const sources: Readonly<Record<string, string>> = R.fromEntries(collectSources({ directory: srcRoot, prefix: "" }))
 
 /**
- * Every `src` module by path under `src` (for example `"Sbom.ts"` or `"internal/admission.ts"`), sorted.
+ * Every source module in this package by relative module name (for example `Sbom` or `admission`), sorted.
  *
  * @category constants
  */

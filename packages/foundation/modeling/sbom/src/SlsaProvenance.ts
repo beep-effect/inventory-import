@@ -310,10 +310,10 @@ export class GitHubWorkflowProvenance extends S.Opaque<GitHubWorkflowProvenance,
     sha: S.String.pipe(S.annotateKey({ description: "The commit built." })),
     /** The event that triggered the workflow. */
     eventName: S.String.pipe(S.annotateKey({ description: "The event that triggered the workflow." })),
-    /** The workflow reference: `owner/repo/.github/workflows/x.yml@ref`. */
+    /** The GitHub Actions workflow reference (repository, workflow file, and git ref). */
     workflowRef: S.String.pipe(
       S.annotateKey({
-        description: "The workflow reference: owner/repo/.github/workflows/x.yml@ref."
+        description: "The GitHub Actions workflow reference (repository, workflow file, and git ref)."
       })
     ),
     /** The job's workflow reference, which identifies the builder. */
@@ -450,7 +450,7 @@ export class SlsaProvenance extends S.Opaque<SlsaProvenance, { readonly brand: u
    * **Gotchas**
    *
    * The workflow `path` is `workflowRef` with the repository prefix and the `@ref` suffix removed
-   * (`owner/repo/.github/workflows/x.yml@main` becomes `.github/workflows/x.yml`), reproducing `@actions/attest`'s
+   * (stripping the leading `repository/` segment and trailing `@ref` suffix), reproducing `@actions/attest`'s
    * extraction exactly, first occurrence and first `@` included: a divergence here is a divergence in the emitted
    * predicate.
    *

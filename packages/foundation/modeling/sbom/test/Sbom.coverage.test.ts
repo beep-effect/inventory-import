@@ -32,10 +32,13 @@ const memoryFileSystemLayer: Layer.Layer<FileSystem.FileSystem> = Layer.sync(Fil
           })
         : absent.writeFileString(path, data),
     readFileString: (path) =>
-      O.match(MutableHashMap.get(files, path), {
-        onNone: () => absent.readFileString(path),
-        onSome: Effect.succeed
-      })
+      files.pipe(
+        MutableHashMap.get(path),
+        O.match({
+          onNone: () => absent.readFileString(path),
+          onSome: Effect.succeed
+        })
+      )
   })
 })
 
@@ -82,7 +85,7 @@ describe("Sbom filesystem coverage", () => {
 
     it.effect(
       "reports the path and original filesystem failure when the parent is absent",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, FileSystem.FileSystem> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, void, FileSystem.FileSystem> {
         const error = yield* Effect.flip(Sbom.write(document, "/missing/bom.json"))
         assert.instanceOf(error, SbomWriteError)
         assert.strictEqual(error.path, "/missing/bom.json")

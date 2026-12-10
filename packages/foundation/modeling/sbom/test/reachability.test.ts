@@ -23,7 +23,7 @@ const PUBLIC_MODULES = [
   "SlsaProvenance.ts"
 ]
 
-const MODULES = [...PUBLIC_MODULES, "internal/admission.ts", "internal/identity.ts"]
+const MODULES = [...PUBLIC_MODULES, "internal/admission.ts", "internal/identity.ts", "internal/statics.ts"]
 
 describe("the source walker", () => {
   it("reads every src module", () => {

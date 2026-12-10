@@ -6,8 +6,16 @@ import * as S from "effect/Schema"
 
 import { Sbom, SbomInput, SbomJsonOptions, SbomWriteError } from "@beep/sbom/Sbom"
 import { SbomDocument, documentJson } from "@beep/sbom/SbomDocument"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { defaultRuns, roundTrips } from "./support/fcRuns.ts"
+
+const PrettyJson = S.fromJsonString(S.Json, { space: 2 }).pipe(
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema)
+  }))
+)
 
 describe("Sbom property floor", () => {
   roundTrips("SbomInput", SbomInput)
@@ -20,15 +28,14 @@ it.effect.prop(
   [Arbitrary.schema(SbomDocument)],
   Effect.fnUntraced(function* ([document]): Effect.fn.Return<void, S.SchemaError> {
     const bytes = Sbom.toJson(document)
-    const json = S.fromJsonString(S.Json, { space: 2 })
-    const parsed = yield* S.decodeEffect(json)(bytes)
+    const parsed = yield* PrettyJson.decodeEffect(bytes)
     const projection = yield* S.decodeUnknownEffect(S.Json)(documentJson(document))
     assertTrue(S.toEquivalence(S.Json)(parsed, projection))
-    const formatted = yield* S.encodeEffect(json)(parsed)
+    const formatted = yield* PrettyJson.encodeEffect(parsed)
     assert.strictEqual(formatted, bytes)
-    const reparsed = yield* S.decodeEffect(json)(formatted)
+    const reparsed = yield* PrettyJson.decodeEffect(formatted)
     assert.deepStrictEqual(reparsed, parsed)
-    const value2 = yield* S.encodeEffect(json)(reparsed)
+    const value2 = yield* PrettyJson.encodeEffect(reparsed)
     assert.strictEqual(value2, formatted)
   }),
   defaultRuns

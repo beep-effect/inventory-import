@@ -19,13 +19,13 @@
 
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
-import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { Package } from "@beep/package-json/Package"
 import type { Person } from "@beep/package-json/Person"
+import * as O from "@beep/utils/Option"
 
 import type { ExternalReferenceType } from "./SbomDocument.ts"
 import { Component, ComponentType, Contact, ExternalReference, SbomMetadata, Supplier } from "./SbomDocument.ts"
@@ -704,15 +704,15 @@ export class SbomMetadataSource {
      */
     (override: SbomMetadata): (base: SbomMetadata) => SbomMetadata
   } = dual(2, (base: SbomMetadata, override: SbomMetadata): SbomMetadata => {
-    const timestamp = P.isNotUndefined(override.timestamp) ? override.timestamp : base.timestamp
-    const authors = P.isNotUndefined(override.authors) ? override.authors : base.authors
-    const component = P.isNotUndefined(override.component) ? override.component : base.component
-    const supplier = P.isNotUndefined(override.supplier) ? override.supplier : base.supplier
-    return SbomMetadata.make({
-      ...(P.isNotUndefined(timestamp) ? { timestamp } : {}),
-      ...(P.isNotUndefined(authors) ? { authors } : {}),
-      ...(P.isNotUndefined(component) ? { component } : {}),
-      ...(P.isNotUndefined(supplier) ? { supplier } : {})
-    })
+    const pick = <T>(input: { readonly next: T | undefined; readonly current: T | undefined }): O.Option<T> =>
+      O.fromUndefinedOr(input.next).pipe(O.orElse(() => O.fromUndefinedOr(input.current)))
+    return SbomMetadata.make(
+      O.getSomesStruct({
+        timestamp: pick({ next: override.timestamp, current: base.timestamp }),
+        authors: pick({ next: override.authors, current: base.authors }),
+        component: pick({ next: override.component, current: base.component }),
+        supplier: pick({ next: override.supplier, current: base.supplier })
+      })
+    )
   })
 }

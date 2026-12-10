@@ -41,7 +41,7 @@ describe("IdentityToken.layerStatic", () => {
       Effect.fnUntraced(function* (): Effect.fn.Return<void, IdentityTokenError, IdentityToken> {
         const identity = yield* IdentityToken
         const token = yield* identity.token("sigstore")
-        assert.notInclude(String(token), "held-token")
+        assert.notInclude(JSON.stringify(token), "held-token")
       })
     )
   })
@@ -86,7 +86,7 @@ describe("IdentityToken doubles", () => {
   )("an override for the failure path", (it) => {
     it.effect(
       "take an override for the failure path",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, IdentityToken> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Redacted.Redacted<string>, IdentityToken> {
         const identity = yield* IdentityToken
         const error = yield* Effect.flip(identity.token("sigstore"))
         assert.instanceOf(error, IdentityTokenError)

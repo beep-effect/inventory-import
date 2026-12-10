@@ -182,11 +182,11 @@ type Sha256DigestValue = string & Brand.Brand<"Sha256Digest">
  * @category models
  */
 export const Sha256Digest = S.String.pipe(
+  S.check(S.isPattern(SHA256_RE)),
+  S.brand("Sha256Digest"),
   $I.annotate("Sha256Digest", {
     description: "A SHA-256 digest as 64 lowercase hexadecimal characters, without an algorithm prefix."
   }),
-  S.check(S.isPattern(SHA256_RE)),
-  S.brand("Sha256Digest"),
   withStatics((schema) => {
     const is = S.is(schema)
     const parseResult = (value: string): Result.Result<Sha256DigestValue, InvalidSha256DigestError> => {
@@ -317,6 +317,17 @@ export declare namespace InTotoSubject {
   }
 }
 
+const statementAssertionFields = () => ({
+  /** What the statement asserts. */
+  predicateType: S.String.pipe(S.annotateKey({ description: "What the statement asserts." })),
+  /** The assertion's body — a `SlsaProvenance`, a BOM, or a caller's own shape. */
+  predicate: S.Unknown.pipe(
+    S.annotateKey({
+      description: "The assertion's body — a SlsaProvenance, a BOM, or a caller's own shape."
+    })
+  )
+})
+
 /**
  * Input to InTotoStatement.of.
  *
@@ -340,14 +351,7 @@ export class InTotoStatementInput extends S.Opaque<InTotoStatementInput, { reado
   S.Struct({
     /** The artifacts the statement is about. */
     subject: S.Array(InTotoSubject).pipe(S.annotateKey({ description: "The artifacts the statement is about." })),
-    /** What the statement asserts. */
-    predicateType: S.String.pipe(S.annotateKey({ description: "What the statement asserts." })),
-    /** The assertion's body — a `SlsaProvenance`, a BOM, or a caller's own shape. */
-    predicate: S.Unknown.pipe(
-      S.annotateKey({
-        description: "The assertion's body — a SlsaProvenance, a BOM, or a caller's own shape."
-      })
-    )
+    ...statementAssertionFields()
   }).pipe($I.annotate("InTotoStatementInput", { description: "Input to InTotoStatement.of." }))
 ) {
   static readonly is = S.is(InTotoStatementInput)
@@ -403,14 +407,7 @@ export class InTotoSubjectInput extends S.Opaque<InTotoSubjectInput, { readonly 
     name: S.String.pipe(S.annotateKey({ description: "How the single subject is identified." })),
     /** Its SHA-256 digest. */
     digest: Sha256Digest.pipe(S.annotateKey({ description: "Its SHA-256 digest." })),
-    /** What the statement asserts. */
-    predicateType: S.String.pipe(S.annotateKey({ description: "What the statement asserts." })),
-    /** The assertion's body — a `SlsaProvenance`, a BOM, or a caller's own shape. */
-    predicate: S.Unknown.pipe(
-      S.annotateKey({
-        description: "The assertion's body — a SlsaProvenance, a BOM, or a caller's own shape."
-      })
-    )
+    ...statementAssertionFields()
   }).pipe($I.annotate("InTotoSubjectInput", { description: "Input to InTotoStatement.forSubject." }))
 ) {
   static readonly is = S.is(InTotoSubjectInput)
