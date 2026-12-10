@@ -169,15 +169,14 @@ const nullishOperand = (part: Expression): boolean =>
   (part.type === syntaxNodeTypes.Identifier && part.name === "undefined")
 
 /** A plus with an unknown operand may concatenate text. */
-const unknownNumericOperand = (input: { readonly expression: Expression; readonly origin: O.Option<Origin> }): boolean =>
-  !numericLiteral(input.expression) && O.isNone(input.origin)
+const unknownNumericOperand = (input: {
+  readonly expression: Expression
+  readonly origin: O.Option<Origin>
+}): boolean => !numericLiteral(input.expression) && O.isNone(input.origin)
 
 const guidance = ({ node, scope }: { readonly node: BinaryExpression; readonly scope: Scope }): O.Option<string> => {
   const { operator, left, right } = node
-  if (
-    !/^(?:[+*/%<>-]|\*\*|<=|>=)$/.test(operator) ||
-    A.some([unwrapped(left), unwrapped(right)], nullishOperand)
-  )
+  if (!/^(?:[+*/%<>-]|\*\*|<=|>=)$/.test(operator) || A.some([unwrapped(left), unwrapped(right)], nullishOperand))
     return O.none()
 
   const fromLeft = originOf({ expression: left, scope })
