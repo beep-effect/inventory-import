@@ -73,7 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -101,9 +101,13 @@ jobs:
           restore-keys: |
             fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
             fallow-similar-code-vectors-
+      # The scan a merge queue group runs, of main's last five merges: fallow embeds every function of the repository
+      # to compare the changed ones with, and the scan runs again while any lacks a vector. A scan of the push alone
+      # embeds nothing when the push touched no function, and `fallow similar-code --file` embedded only a part
+      # (6 MB of the 21 MB a group's scan leaves, 2026-12-10).
       - name: Every function's vector
         continue-on-error: true
-        run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code.json"
+        run: bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/similar-code.json"
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
         with:
