@@ -29,13 +29,12 @@ import { navigate } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
-import { notImportedColumn } from "../Import/ImportWords.rules.ts"
 import { followMatchReviewOf, importReviewOf } from "../Import/Imports.atoms.ts"
 import { useColumnMatch } from "./ColumnMatch.hook.ts"
 import { modelColumnMapping } from "./ColumnMatch.rules.ts"
 import { matchControls } from "./MatchControls.atoms.ts"
 import { matchBindingOf, matchRowOf, matchRowsOf } from "./MatchTable.atoms.ts"
-import { MatchTable } from "./MatchTable.component.tsx"
+import { MatchTable, MatchTableNotices } from "./MatchTable.component.tsx"
 
 const sameMatchRows = S.toEquivalence(S.Array(MatchRow))
 
@@ -115,27 +114,7 @@ export function MatchStep(props: MatchStepProps) {
           </Button>
         </PageHeaderActions>
       </PageHeader>
-      {A.match(missing, {
-        onEmpty: () => null,
-        onNonEmpty: (missing) => {
-          const names =
-            missing.length === 1
-              ? A.headNonEmpty(missing)
-              : `${A.join(A.take(missing, missing.length - 1), ", ")} and ${A.lastNonEmpty(missing)}`
-          return (
-            <p role="status" className="px-4 pb-2 text-sm text-destructive sm:px-9">
-              {wrongFile
-                ? `None of the columns of ${view.fileName} matches a field of an item: is this the right file? Match ${names} to review it.`
-                : `Match ${names} to a column to review: ${missing.length === 1 ? "it is" : "they are"} required.`}
-            </p>
-          )
-        }
-      })}
-      {A.isReadonlyArrayEmpty(unused) ? null : (
-        <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">
-          {A.join(A.map(unused, notImportedColumn), " · ")}
-        </p>
-      )}
+      <MatchTableNotices missing={missing} unused={unused} fileName={view.fileName} wrongFile={wrongFile} />
       <MatchTable binding={binding} />
     </div>
   )

@@ -22,6 +22,7 @@ import { StatusPill } from "@inventory/ui/StatusPill.component"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
 import { toast } from "@inventory/ui/components/toast"
 
+import { notImportedColumn } from "../Import/ImportWords.rules.ts"
 import { matchControls } from "./MatchControls.atoms.ts"
 import { howWords } from "./MatchStep.data.ts"
 
@@ -150,4 +151,49 @@ export function MatchTable({ binding }: MatchTableProps) {
     onSuccess: (bound) => <HeldTable key={bound.id} binding={bound} failed={alert} />
   })
   return <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">{content}</div>
+}
+
+/**
+ * What `MatchTableNotices` takes: missing required fields, unused columns, the file name and whether nothing matched.
+ *
+ * @category models
+ */
+export interface MatchTableNoticesProps {
+  readonly missing: ReadonlyArray<string>
+  readonly unused: ReadonlyArray<string>
+  readonly fileName: string
+  readonly wrongFile: boolean
+}
+
+/**
+ * Notices above the Match table: required fields still missing a column and file columns that will not be imported.
+ *
+ * @category constructors
+ */
+export function MatchTableNotices({ missing, unused, fileName, wrongFile }: MatchTableNoticesProps) {
+  return (
+    <>
+      {A.match(missing, {
+        onEmpty: () => null,
+        onNonEmpty: (items) => {
+          const names =
+            items.length === 1
+              ? A.headNonEmpty(items)
+              : `${A.join(A.take(items, items.length - 1), ", ")} and ${A.lastNonEmpty(items)}`
+          return (
+            <p role="status" className="px-4 pb-2 text-sm text-destructive sm:px-9">
+              {wrongFile
+                ? `None of the columns of ${fileName} matches a field of an item: is this the right file? Match ${names} to review it.`
+                : `Match ${names} to a column to review: ${items.length === 1 ? "it is" : "they are"} required.`}
+            </p>
+          )
+        }
+      })}
+      {A.isReadonlyArrayEmpty(unused) ? null : (
+        <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">
+          {A.join(A.map(unused, notImportedColumn), " · ")}
+        </p>
+      )}
+    </>
+  )
 }
