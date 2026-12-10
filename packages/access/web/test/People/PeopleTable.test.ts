@@ -19,7 +19,10 @@ vi.mock("sonner", () => ({ toast: {} }))
 
 vi.hoisted(() => {
   vi.stubGlobal("document", { cookie: "" })
-  vi.stubGlobal("window", Object.assign(new EventTarget(), { innerWidth: 1440 }))
+  vi.stubGlobal(
+    "window",
+    Object.assign(new EventTarget(), { innerWidth: 1440, location: { pathname: "/people", search: "" } })
+  )
 })
 
 describe("People's table, read from the annotation on its row", () => {

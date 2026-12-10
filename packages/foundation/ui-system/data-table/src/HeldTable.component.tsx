@@ -46,7 +46,7 @@ import type { ResizeDraft } from "./ColumnResize.atoms.ts"
 import { resizeDraftOf } from "./ColumnResize.atoms.ts"
 import { columnWords } from "./ColumnWords.data.ts"
 import { heldLetGoSentence } from "./ColumnWords.rules.ts"
-import type { ColumnResize, DataTableLines, FrameColumn } from "./DataTable.component.tsx"
+import type { ColumnResize, DataTableLines, DataTableProps, FrameColumn } from "./DataTable.component.tsx"
 import {
   DataTable,
   DataTableCell,
@@ -58,7 +58,7 @@ import {
   DataTableRow,
   DataTableSubhead
 } from "./DataTable.component.tsx"
-import type { CardGroup, CardRow } from "./DataTableCards.component.tsx"
+import type { CardGroup, CardLine, CardRow } from "./DataTableCards.component.tsx"
 import { DataTableCards } from "./DataTableCards.component.tsx"
 import type { DataTableColumnHeaderProps, HeadingFormats } from "./DataTableColumnHeader.component.tsx"
 import { DataTableColumnHeader } from "./DataTableColumnHeader.component.tsx"
@@ -88,6 +88,7 @@ import {
   HeldTableMenusRangeStrip,
   HeldTableMenusSort
 } from "./HeldTableMenus.component.tsx"
+import type { Held } from "./HoldInPlace.rules.ts"
 import { heldMove, heldMoveSentence, holdInPlace } from "./HoldInPlace.rules.ts"
 import { Drawn } from "./Kit.rules.ts"
 import {
@@ -734,10 +735,10 @@ const DerivedFrame = <Row,>(props: {
   readonly lineBar: React.ReactNode
   readonly empty: React.ReactNode
   readonly count: string
-  readonly phoneTotals: ReadonlyArray<{ readonly label: string; readonly value: React.ReactNode }>
+  readonly phoneTotals: ReadonlyArray<CardLine>
   readonly card: (row: Row) => CardRow
   readonly toggleOf: (group: Extract<HeldEntry<Row>, { readonly _tag: "Group" }>) => CardGroup["heading"]
-  readonly edit: O.Option<{ readonly kit: CellEditKit<Row>; readonly access: EditAccess }>
+  readonly edit: O.Option<NonNullable<DataTableProps["edit"]>>
   readonly head: ReadonlyArray<React.ReactNode>
   readonly foot: ReadonlyArray<React.ReactNode>
   readonly subhead: O.Option<ReadonlyArray<React.ReactNode>>
@@ -966,7 +967,7 @@ const footAndSubheadOf = <Row,>(input: {
   readonly summary: O.Option<TableSummary>
   readonly reading: ReaderSettings
   readonly count: string
-  readonly titleIndex: number
+  readonly titleIndex: ReturnType<typeof titleAt>
   readonly chosenOf: (column: ResolvedColumn<Row>) => O.Option<Calculation>
   readonly resultOf: (column: ResolvedColumn<Row>) => O.Option<TotalValue>
 }) => {
