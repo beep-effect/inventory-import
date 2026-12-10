@@ -715,12 +715,22 @@ layer(
 layer(Layer.merge(BetterAuthTest.signedOut, RuntimeContext.phantom))("sessionsOnly test stand-in", (it) => {
   it.effect(
     "provides a working api over Alchemy's Memory database",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthApiError, BetterAuth | RuntimeContext> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthApiError, BetterAuth | RuntimeContext> {
+      expect.assertions(6)
       const auth = yield* BetterAuth
       const created = yield* auth.api.signUpEmail({ body: adaSignup }).pipe(Effect.scoped)
       expect(created.user.email).toBe("ada@example.test")
-      expect(auth.api.addMember).toEqual(expect.any(Function))
-      expect(auth.api.verifyApiKey).toEqual(expect.any(Function))
+      expect(auth.api.verifyApiKey).toBeDefined()
+      expect(auth.api.addMember).toBeDefined()
+      if (auth.api.verifyApiKey !== undefined && auth.api.addMember !== undefined) {
+        const verified = yield* auth.api.verifyApiKey({ body: { key: "not-a-valid-api-key" } }).pipe(Effect.scoped)
+        expect(verified.valid).toBe(false)
+        const memberFailed = yield* auth.api
+          .addMember({ body: { userId: created.user.id, role: "member", organizationId: "missing_org" } })
+          .pipe(Effect.scoped, Effect.asVoid, Effect.flip)
+        expect(memberFailed).toBeInstanceOf(BetterAuthApiError)
+        expect(memberFailed.statusCode).toBe(400)
+      }
     })
   )
 })

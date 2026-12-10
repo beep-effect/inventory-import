@@ -364,10 +364,11 @@ export const trialSignIn = (input: {
         return Database.of({ provider, runtime })
       })
       const random = Context.get(services, SecureRandom.SecureRandom)
+      const apiSecret = yield* trialApiSecret({ keys, random })
       const apiContext = yield* Layer.build(
         BetterAuth.sessionsFrom({
           ...composeOptions({ resolved, outbound: input.delivery, plugins: browserPlugins, reference: false }),
-          secret: trialApiSecret({ keys, random })
+          secret: apiSecret
         }).pipe(Layer.provide(browserDatabase))
       )
       const api: BetterAuthShape["api"] = Context.get(apiContext, BetterAuth).api
