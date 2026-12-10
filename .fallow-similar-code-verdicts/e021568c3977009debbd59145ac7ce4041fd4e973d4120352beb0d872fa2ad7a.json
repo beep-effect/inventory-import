@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e021568c3977009debbd59145ac7ce4041fd4e973d4120352beb0d872fa2ad7a",
+  "review_key": "similar-code:review:v1:684483879d505888066ff3d358a843f7c02f7a88e5f379e3bc7826777a73ab3d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ItemCell ItemCellTags joins tags; ItemCellVendors joins vendor names and marks the preferred one through vendorsText."
+}

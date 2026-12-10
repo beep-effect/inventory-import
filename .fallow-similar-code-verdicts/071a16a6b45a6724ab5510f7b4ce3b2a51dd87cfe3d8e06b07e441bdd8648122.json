@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:071a16a6b45a6724ab5510f7b4ce3b2a51dd87cfe3d8e06b07e441bdd8648122",
+  "review_key": "similar-code:review:v1:5100fa685bd8cacf22176679303a45639ca7163419069941eb712808c2a30fd6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ledger isShardOf asks whether a file is a law's ledger shard at the root or in one of its packages. LawsByFile.rules isLedgerPart asks whether a path is a shard or its reads marker anywhere. Package-scoped shard against shard or marker."
+}

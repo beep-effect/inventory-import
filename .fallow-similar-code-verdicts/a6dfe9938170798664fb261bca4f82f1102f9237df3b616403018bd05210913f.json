@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6dfe9938170798664fb261bca4f82f1102f9237df3b616403018bd05210913f",
+  "review_key": "similar-code:review:v1:dbb32d1a9bbae4faaa6dbc5e8cd0944aa87c11d4dbb7a124d522faa09763f48c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "postgresSchemaLines reports undeclared Drizzle columns, Drizzle drift beyond the PostgreSQL snapshot and Better Auth problems for the PostgreSQL plan; authSchemaLines reports the D1 Better Auth plan's missing changes with its migration-folder instruction. Different plans and different lines."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c45e6a2767723a0dfcccc870fe28fe03bc4ae3755dcd9a4a6855993ffbd7e15c",
+  "review_key": "similar-code:review:v1:b0a89a802e8bce9429469fea4c2775c5b61727f67c350a980f7568414ad73012",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSortItem and GroupItem are distinct sibling components with different props and responsibilities."
+}

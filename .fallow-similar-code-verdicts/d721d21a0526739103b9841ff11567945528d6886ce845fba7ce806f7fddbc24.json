@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d721d21a0526739103b9841ff11567945528d6886ce845fba7ce806f7fddbc24",
+  "review_key": "similar-code:review:v1:fcf59997d263aa1a6c197bf058b8fefcdd6834ac3cb3c170fda302836b112a84",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "reportingFix plainKey asks whether a class member has a plain key. orDieCode isOrDie asks whether a member is Effect.orDie or a sibling. Only the member-test shape is shared."
+}

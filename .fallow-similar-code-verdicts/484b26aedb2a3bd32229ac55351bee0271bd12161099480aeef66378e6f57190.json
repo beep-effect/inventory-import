@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:484b26aedb2a3bd32229ac55351bee0271bd12161099480aeef66378e6f57190",
+  "review_key": "similar-code:review:v1:06769a0060aaa25119e398bf71e1643749187b4270fcf10d5f314029f50d545c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryStreamOp pages the caller's query through invokeQuery, building each page with buildPagedQuery. paginateQuery is the paging loop it hands that fetch to, stopping on a short or empty page. One calls the other."
+}

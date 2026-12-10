@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f3f27340ab6da1f04ac6bd8ee7662502afa21d88d5705fb017d17779544db632",
+  "review_key": "similar-code:review:v1:08f159f57ac611bd768f8249487547d047e8aac5028f51e363567257ddf96902",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unreadableGoal flags malformed goal specifications; namesGoalExploration checks whether a goal's origin resolves to an exploration."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:35afe3b402cdf85c6fecc21c99036c07c33cf8780910c55ccb235da2cfe15e00",
+  "review_key": "similar-code:review:v1:ed756d573ef063f28b094c0074c2ac558609e6aaab53502c453ebd88490acc9f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "TourHeader (tour.tsx) renders `tour-header` as <div> with \"flex flex-col gap-1.5 pe-6 text-start\"; CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

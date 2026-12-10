@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:76d518b103ac73b464c397dae8211f9c7c7d772a5837020533d8182235429a8e",
+  "review_key": "similar-code:review:v1:336c5b390bddbea4db92c97bed359ed04d088dbfd9c27505deea42c1d6a04b9a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "heldOf returns a typed document's frontmatter mapping (skipping reserved files), while unparsedOf returns an Unparsed finding for NotMapping or Unparsed frontmatter; opposite branches of Frontmatter.match with different results."
+}

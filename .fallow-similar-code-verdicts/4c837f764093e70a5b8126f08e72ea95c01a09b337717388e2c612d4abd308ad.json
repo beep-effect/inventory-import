@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c837f764093e70a5b8126f08e72ea95c01a09b337717388e2c612d4abd308ad",
+  "review_key": "similar-code:review:v1:12637353720fe02cd82d3c43d0b46d5fd19d4ae71e2836d4baf9a4195bad2d43",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "catalog-domain test sessionAs provides a given Actor; catalog-web modelWorld sessionBy builds the Actor from a Member and annotates a different log line."
+}

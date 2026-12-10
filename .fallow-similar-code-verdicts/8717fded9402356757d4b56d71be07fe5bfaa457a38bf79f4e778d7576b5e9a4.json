@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8717fded9402356757d4b56d71be07fe5bfaa457a38bf79f4e778d7576b5e9a4",
+  "review_key": "similar-code:review:v1:39ecc6e48a9f2e8a7e86fe8718aebcb12586edd22a95081943b981c13c73e00f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "postEnvelope reads a GraphQL request's envelope: JSON, or bare query text, and no body is no envelope. readBody reads an HTTP rule's arguments: no body is an empty object, and a form body is read into pairs. Different types and a different answer for an empty body."
+}

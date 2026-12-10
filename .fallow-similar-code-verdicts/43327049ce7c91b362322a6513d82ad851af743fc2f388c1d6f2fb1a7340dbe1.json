@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:43327049ce7c91b362322a6513d82ad851af743fc2f388c1d6f2fb1a7340dbe1",
+  "review_key": "similar-code:review:v1:1f1a362c4e9dc6259ebb0723c33e2d31298cdd7d837e2f83cb8e4b06671742e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableSliderFilter is a column's quick filter: a button, a popover with two boxes and a slider over the column's span, and Clear. DataTableRangeFilter is the filter menu's two boxes alone, with no slider or popover. They share the draft hook (useBoundsDraft) and the range rules already."
+}

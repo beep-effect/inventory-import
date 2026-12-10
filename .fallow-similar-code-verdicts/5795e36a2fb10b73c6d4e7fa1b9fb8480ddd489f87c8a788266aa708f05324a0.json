@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5795e36a2fb10b73c6d4e7fa1b9fb8480ddd489f87c8a788266aa708f05324a0",
+  "review_key": "similar-code:review:v1:fcb45b9f4e3816d5d55e81714b79d2833194f82dfc59b9bafbdae3d756b74545",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uncheckedCode readUnchecked and literalCaseCode readLiteralCase are two laws' readers over the shared lawReadOf; one finds disableChecks outside a decode, the other literal members that are not PascalCase."
+}

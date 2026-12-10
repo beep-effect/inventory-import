@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e9927fa82b747b5c744b03d0cf043738c55907f49bfe80fa498fc9b58dbed82",
+  "review_key": "similar-code:review:v1:9f7950cb5f6ffdc07907910a78fd23b98268b4b919caaf47f8db13583d4fb82a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "plain configures an ordinary job without turbo width or cache; modelPart configures the model's timed parts with shared cache and chosen property runs."
+}

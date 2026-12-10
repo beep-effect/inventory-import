@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:db42af91471e1ab20cc47bf87c31bd88d96b8ff91c089686384ee7fe4a801940",
+  "review_key": "similar-code:review:v1:fe8320f926b02679ce9c1574195a7a1d9c36c25bd2f97fc62ea906f36de5bdc1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourDescription (tour.tsx) renders `tour-description` as <DescriptionPrimitive> with \"text-sm text-muted-foreground\"; StepperDescription (stepper.tsx) renders `description` as <DescriptionPrimitive> with \"text-xs text-muted-foreground\". The same Description part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

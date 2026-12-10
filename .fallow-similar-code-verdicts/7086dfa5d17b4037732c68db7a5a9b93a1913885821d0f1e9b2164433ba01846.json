@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7086dfa5d17b4037732c68db7a5a9b93a1913885821d0f1e9b2164433ba01846",
+  "review_key": "similar-code:review:v1:b4175c63e4e63450e822f0fd360cff60c393e6e03c62d1778b8c941ff34633e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rootsOf builds Root records from TypeScript statements; declared in ontologyTermsCode lists oxc declarators with their const flag for the ontology-terms law. Different parsers and outputs."
+}

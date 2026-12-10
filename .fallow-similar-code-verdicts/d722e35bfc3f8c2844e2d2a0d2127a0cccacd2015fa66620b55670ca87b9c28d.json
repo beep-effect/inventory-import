@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d722e35bfc3f8c2844e2d2a0d2127a0cccacd2015fa66620b55670ca87b9c28d",
+  "review_key": "similar-code:review:v1:d354cc12ea2dcd7c48c2e80000b1ed5cde65d49170917e5ae6d5b88f15b220ff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixReads importsFrom reads declarationsFrom for a wanted import. A caller and its helper."
+}

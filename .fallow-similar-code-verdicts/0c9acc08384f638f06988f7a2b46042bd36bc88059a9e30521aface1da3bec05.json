@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c9acc08384f638f06988f7a2b46042bd36bc88059a9e30521aface1da3bec05",
+  "review_key": "similar-code:review:v1:145707ba7f3dcbe8e257a025c85082bb68a5981d22c1f5710765eeea90876208",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "expansionOf chooses the wildcard expansion function for the written operator (defaulting to `=`); desugarWildcardMajor returns the comparators for a fully wildcarded major, admitting no version for `<` or `>`."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88ed92bfcbacd51d60fd3bfa806ab6b1330c30a72b3b19b43f064fd6550c932d",
+  "review_key": "similar-code:review:v1:fb1ac1dea06b5d9171f4690a348f864f25fcdfcc779616eecd005d6a182e58a3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lines linesOf maps an offset to its line number, while identityCode placedIn calls a line reader and adds the line text and line start; caller and callee."
+}

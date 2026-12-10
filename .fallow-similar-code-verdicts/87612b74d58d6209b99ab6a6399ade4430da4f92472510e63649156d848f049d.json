@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:87612b74d58d6209b99ab6a6399ade4430da4f92472510e63649156d848f049d",
+  "review_key": "similar-code:review:v1:ba7976da51ece0b012f99edcb21c2e6d15bef581b8b73b952153beb770e0112f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacks memberOf returns a member chain's root and path; memberRoot returns module and member names. Different results."
+}

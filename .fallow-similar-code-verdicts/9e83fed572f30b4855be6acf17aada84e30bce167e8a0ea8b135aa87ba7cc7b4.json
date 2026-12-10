@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9e83fed572f30b4855be6acf17aada84e30bce167e8a0ea8b135aa87ba7cc7b4",
+  "review_key": "similar-code:review:v1:9ca618d3a0827f0466e3040598d8a2ae69b8cb9dd8f6aa89e2428933094f520f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectEmpty (select.tsx) renders <SelectEmptyPart> with \"py-6 text-center text-sm text-muted-foreground\"; ComboboxEmpty (combobox.tsx) renders <ComboboxEmptyPart> with \"hidden w-full justify-center py-2 text-center text-sm ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

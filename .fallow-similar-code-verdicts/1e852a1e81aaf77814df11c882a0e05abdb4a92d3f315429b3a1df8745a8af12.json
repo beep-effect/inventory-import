@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1e852a1e81aaf77814df11c882a0e05abdb4a92d3f315429b3a1df8745a8af12",
+  "review_key": "similar-code:review:v1:5ff8c06e5195b1e43aa67505a3dc4ce5bb2946ad04d400ba726cac90dff099f0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandSeparator (command.tsx) renders <CommandSeparatorPart> with \"-mx-1 h-px bg-border\"; ItemSeparator (item.tsx) renders <Separator> with \"my-0\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b10027d0561c38370df6312b84976f3f8ea0d961ab4df4eed71f45b39133c856",
+  "review_key": "similar-code:review:v1:46effe434a6e2d908cd01a8841980679b2feee0fc459cb47bc36d6b8885bdab3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readFile reads a file's exported declarations; readLinks resolves its doc links. Different readings."
+}

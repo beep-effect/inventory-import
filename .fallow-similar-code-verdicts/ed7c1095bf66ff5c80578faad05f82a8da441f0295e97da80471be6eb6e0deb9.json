@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ed7c1095bf66ff5c80578faad05f82a8da441f0295e97da80471be6eb6e0deb9",
+  "review_key": "similar-code:review:v1:ad89b4787d0b25998b73062202065818d727f23d553aa4a9f42c1b4b8fcfdce5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
+}

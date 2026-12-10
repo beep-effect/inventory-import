@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:254c3e2813b9b7f5d5aaa284ec46e4e3408cd6d14e9a7f320653fa7a5b409128",
+  "review_key": "similar-code:review:v1:cf79f3abdf1f10431a4043a157eec0bc232ae920dbdb3abbc880afdfab095ab6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refusedRequest disables the schema checks for a refused payload; searchable derives a checked searchable payload from request. Different payloads under test."
+}

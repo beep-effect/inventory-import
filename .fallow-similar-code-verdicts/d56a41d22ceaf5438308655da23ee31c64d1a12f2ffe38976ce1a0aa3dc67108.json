@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d56a41d22ceaf5438308655da23ee31c64d1a12f2ffe38976ce1a0aa3dc67108",
+  "review_key": "similar-code:review:v1:ec5e6cd42e5c298c1e4f98985a2f8e6438e87c63bc2b00494f34f8b910eecf46",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "Allowance.WithinADayTheCountRisesByOne requires an allowance's taken count to rise by one within the same day (usage domain); DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed). Only the boolean-implication shape of a transition rule is shared, across two aggregates in two packages."
+}

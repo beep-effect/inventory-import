@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:343ad218eafc3fde1c9e2e0e9f2fbac30e9838b74dc650d220d0cd6884c4e1be",
+  "review_key": "similar-code:review:v1:b7930b341eb999400043f9e310ec51d17d6cda3b9579f7b45d790cee902b76e7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FilterJoinOperator in the scratchpad's DataTableFilterMenu.component.tsx offers the query's And/Or joins shown through joinWords; vendored FilterJoinOperator (data-table-filter-menu.tsx) lists the raw JOIN_OPERATORS strings of a TanStack join state."
+}

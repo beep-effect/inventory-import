@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ae34d0657b5bb1e6337c1ab9a3cc0d14249f5988195320ca45d7ac6d07957f5",
+  "review_key": "similar-code:review:v1:3c796c37bd8bb4e428aabedea88781e44521947148906e872c1e0024ec2eee40",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AttachmentMedia (attachment.tsx) renders `attachment-media` as <div>; ItemMedia (item.tsx) renders `item-media` as <div>. The same Media part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

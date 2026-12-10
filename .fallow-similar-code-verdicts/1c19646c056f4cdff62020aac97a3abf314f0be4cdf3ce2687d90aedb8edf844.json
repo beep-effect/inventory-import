@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1c19646c056f4cdff62020aac97a3abf314f0be4cdf3ce2687d90aedb8edf844",
+  "review_key": "similar-code:review:v1:e22c7757588da2f3f0854dcdebd3ca23113137e6052821db6fd13e26ef2c26bb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode identifierOf unwraps the node before reading a plain Identifier, while tryCode identifierName reads Identifier or IdentifierName on any unknown value without unwrapping."
+}

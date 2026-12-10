@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:442cb905e482b16850c0a9123b733b2e177d1dfcf501ee801f635d91ef57a98a",
+  "review_key": "similar-code:review:v1:8cdfbbad79867b8885ce5856e54ea6f341f8cd5254db221af06713b29956817a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "planLines prints the whole plan as lines (a heading, each allocated partition with its runner facts, each left-out one); skippedFor joins into one sentence only the left-out partitions of one required name, or says nothing. Different selections and different output for different readers."
+}

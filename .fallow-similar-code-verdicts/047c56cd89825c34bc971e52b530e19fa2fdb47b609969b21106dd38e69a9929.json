@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:047c56cd89825c34bc971e52b530e19fa2fdb47b609969b21106dd38e69a9929",
+  "review_key": "similar-code:review:v1:b9ed58ad40745fe0f279704cbbc8c9a7e1ea84934418de70aa57053a42d08780",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "collectionsCode nativeCollections and shapesCode typesNotDual both dispatch each node to a reader by its type, but for different laws with different readers. Only the dispatch shape is shared."
+}

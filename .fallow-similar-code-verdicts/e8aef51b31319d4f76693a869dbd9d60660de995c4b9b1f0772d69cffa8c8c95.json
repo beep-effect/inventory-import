@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e8aef51b31319d4f76693a869dbd9d60660de995c4b9b1f0772d69cffa8c8c95",
+  "review_key": "similar-code:review:v1:d1368a264a8b1782ce7bc1ec1c8efdf6a38bac5cb869bf63e682750cbb0cdaff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FieldTitle (field.tsx) renders `field-label` as <div> with \"flex w-fit items-center gap-2 text-sm leading-snug font-medium\"; AlertTitle (alert.tsx) renders `alert-title` as <div> with \"col-start-2 line-clamp-1 min-h-4 font-medium\". The same Title part in two vendored components with different classes, kept as shadcn ships them."
+}

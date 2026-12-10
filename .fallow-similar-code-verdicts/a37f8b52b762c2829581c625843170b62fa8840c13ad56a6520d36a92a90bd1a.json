@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a37f8b52b762c2829581c625843170b62fa8840c13ad56a6520d36a92a90bd1a",
+  "review_key": "similar-code:review:v1:6012e4d79a8e1acc6b934a42a9707a3e5dbcfd0d8fcc7dc3423abd6ebc45fe70",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readsLength and callsLength are two cases of one rule: a .length read and an Array.length call."
+}

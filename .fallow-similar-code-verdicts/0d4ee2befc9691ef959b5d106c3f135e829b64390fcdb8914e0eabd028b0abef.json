@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d4ee2befc9691ef959b5d106c3f135e829b64390fcdb8914e0eabd028b0abef",
+  "review_key": "similar-code:review:v1:539c010d41abcadcf65c673db57e765196e2ee82f3062e6f448182351618b64f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogDescription (dialog.tsx) renders `dialog-description` as <DialogPrimitive.Description> with \"text-sm text-muted-foreground\"; AlertDialogDescription (alert-dialog.tsx) renders `alert-dialog-description` as <AlertDialogPrimitive.Description> with \"text-sm text-muted-foreground\". The same Description wrapper over two different primitives (DialogPrimitive.Description, AlertDialogPrimitive.Description), kept as shadcn ships them."
+}

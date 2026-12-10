@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41e6f6908641d75cf2c5de23f03000d85a47fc717cdcaf4caabad7214aae0dd4",
+  "review_key": "similar-code:review:v1:0b249bc33b87c70fb46f2d1019a803e1fa8cbaf50bb5fe27b4da05a5b363fe91",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "appliedSlot reads a named application's first argument; composerSlot reads a  verb's name and record arguments by verb. Different slots of the identity law."
+}

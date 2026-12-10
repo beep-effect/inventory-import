@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d5001e9f39bce9c63ac47724c8f53bf2d927d4603fd59f5d8238285bcdaff7b3",
+  "review_key": "similar-code:review:v1:23e538d41f2d10bec95920323470cbd89d3011e23ee0232595b65b858e01a76d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectValue (select.tsx) renders `select-value` as <SelectPrimitive.Value>; ComboboxValue (combobox.tsx) renders `combobox-value` as <ComboboxPrimitive.Value>. The same Value part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

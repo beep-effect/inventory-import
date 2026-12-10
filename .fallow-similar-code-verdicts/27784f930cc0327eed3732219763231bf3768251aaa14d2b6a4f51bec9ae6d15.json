@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:27784f930cc0327eed3732219763231bf3768251aaa14d2b6a4f51bec9ae6d15",
+  "review_key": "similar-code:review:v1:1772906226c48e246dfe8af5916870e0f8cb4e51bf84641dae45ed5d2e638cb1",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "propertyKey reads a property's key segment from its first child; propertyEntry pairs that key with the property's value node and calls propertyKey."
+}

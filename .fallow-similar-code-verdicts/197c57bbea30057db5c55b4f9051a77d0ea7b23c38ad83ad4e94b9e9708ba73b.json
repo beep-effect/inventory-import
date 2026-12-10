@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:197c57bbea30057db5c55b4f9051a77d0ea7b23c38ad83ad4e94b9e9708ba73b",
+  "review_key": "similar-code:review:v1:4434efbddaa32a61b24efc24960b20266a27106940f77e2b0350d481dfc7bb1e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "chainLink steps one link; expectedSubject finds the expectTypeOf subject of a matcher call. Different questions."
+}

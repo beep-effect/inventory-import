@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53759f862b8b70276521f788f0f8475bce16f8b21613ac3330a4321b02e87421",
+  "review_key": "similar-code:review:v1:871c281f22ed831463b364cd5f5622a9f1ebd98bd3f0db3f1dbea4e3a695c9f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "oldCallSlot reads an old composer's call; composerSlot reads a $I verb's slots. Different naming forms."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e1bc4b3281341a972be3c9d1fd4c4b2b76a850f1bcaee174f4b01d7699ad76b",
+  "review_key": "similar-code:review:v1:d97c3547e1b6a40fd518b35d30477a7ff481f10f7595e997e6a3537021fdc85d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SidebarGroupAction is the action in a group's label row; SidebarMenuAction is a menu row's action, with show-on-hover and per-size placement. Different parts and classes."
+}

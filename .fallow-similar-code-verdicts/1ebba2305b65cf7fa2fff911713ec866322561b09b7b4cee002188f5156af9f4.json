@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1ebba2305b65cf7fa2fff911713ec866322561b09b7b4cee002188f5156af9f4",
+  "review_key": "similar-code:review:v1:187646c1a349be456a1e391a00de7d15a38f495996a9c7abb7406dea7d05dff7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectValue and SelectValueIcon are two parts of select.tsx: SelectValue renders <SelectValuePart>; SelectValueIcon renders <SelectValueIconPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

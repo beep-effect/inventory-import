@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:423dafadc9202a382ad547d1fa7859e2fcdeb18200ffbcd757cda166c67d74ff",
+  "review_key": "similar-code:review:v1:cab88177a7db75df79cc3bab9654cc41491f29bf850d6607c9d61614835da685",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "glossaryDescription is the ontology experiment's optional glossary text field; description in cli-help's HelpTree.schema.ts makes an optional field with a description naming what --help says. The same optional-key pattern with different descriptions, in a scratchpad experiment and a package."
+}

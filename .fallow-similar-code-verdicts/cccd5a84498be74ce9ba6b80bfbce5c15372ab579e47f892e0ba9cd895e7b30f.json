@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cccd5a84498be74ce9ba6b80bfbce5c15372ab579e47f892e0ba9cd895e7b30f",
+  "review_key": "similar-code:review:v1:749f044fb4b9f1aa5f5f2c71b82e6c5bf2cd3a17f91d3243db07bec05499faff",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandSeparator and CommandEmpty are two parts of command.tsx: CommandSeparator renders <CommandSeparatorPart> with \"-mx-1 h-px bg-border\"; CommandEmpty renders <CommandEmptyPart> with \"py-6 text-center text-sm\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:53c3f201d1f7f45692c78dacbd502fc30b644e97f628867e39b610946afa9d60",
+  "review_key": "similar-code:review:v1:22ad7270c595fc7d09b1fa6e86341cfcbd83daa40ba196e27bb5a92f1a4c9c80",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before; Allowance.AnAllowanceNeverChangesOrganization compares an allowance's organizationId across two Counting states (usage domain). Only the boolean-implication shape of a transition rule is shared, across two aggregates in two packages."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a4c8b1587d9b0fc1ec6fb3ecb31917a892f7b39d0822524b89f2832d2ce5e998",
+  "review_key": "similar-code:review:v1:e7cab0078cd136738e9a62930e4bed24f493dfeb5867953ed927f0254d711bda",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CarouselNext and CarouselPrevious are two parts of carousel.tsx: CarouselNext renders <CarouselNextPart> with \"absolute top-1/2 -right-12 size-8 -translate-y-1/2 rounded-full\"; CarouselPrevious renders <CarouselPreviousPart> with \"absolute top-1/2 -left-12 size-8 -translate-y-1/2 rounded-full\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

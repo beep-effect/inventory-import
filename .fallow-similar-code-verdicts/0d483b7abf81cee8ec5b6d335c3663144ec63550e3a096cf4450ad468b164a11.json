@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d483b7abf81cee8ec5b6d335c3663144ec63550e3a096cf4450ad468b164a11",
+  "review_key": "similar-code:review:v1:e7be2647387cc92528d92c9a84e1993ff76e0f3971b81f07006adc906ecc7410",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FilterFieldSelector (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) and SelectFilterValue (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
+}

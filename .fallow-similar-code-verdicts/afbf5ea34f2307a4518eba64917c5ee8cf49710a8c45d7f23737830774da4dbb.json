@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:afbf5ea34f2307a4518eba64917c5ee8cf49710a8c45d7f23737830774da4dbb",
+  "review_key": "similar-code:review:v1:52fef37ebf8216d1966ff5f8fe6695118862f7b125b2d92e0ebf12c2508fe3ea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "verifiedAccount answers whether an email's account is verified; signInByCodeAllowed refuses a code sign-in for an unverified account. Different outcomes."
+}

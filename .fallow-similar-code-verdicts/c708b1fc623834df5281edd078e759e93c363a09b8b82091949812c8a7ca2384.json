@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c708b1fc623834df5281edd078e759e93c363a09b8b82091949812c8a7ca2384",
+  "review_key": "similar-code:review:v1:5c6303244571d0b59ba29dc1d1a547abe45739a3be419a88a198b826f42db405",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "issuerOf builds the Entra v2.0 issuer URL string from tenantId; oidcRegistration composes the full Better Auth /sso/register payload with skipDiscovery: true, explicit OAuth endpoints, PKCE and client credentials."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dfa055b42acc530fb554e597175bffe6d64363d4d1baf59809c719692ab5a4ed",
+  "review_key": "similar-code:review:v1:0fd2e37ce7cbf7ba2770e0772a435783a2e893e68737099228df10cf6507ecb0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectInput and SelectList are two parts of select.tsx: SelectInput renders <SelectInputPart> with \"flex h-8 w-full min-w-0 rounded-sm bg-transparent ...\"; SelectList renders <SelectListPart> with \"scroll-my-1\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

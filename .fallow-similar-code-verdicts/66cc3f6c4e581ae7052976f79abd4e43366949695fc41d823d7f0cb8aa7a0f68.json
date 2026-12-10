@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:66cc3f6c4e581ae7052976f79abd4e43366949695fc41d823d7f0cb8aa7a0f68",
+  "review_key": "similar-code:review:v1:f2c5ad427860823afafcc7fd5bc0c43b4c6247b099a956353c74efffe524b9a7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holds answers whether one range lies wholly inside another; overlaps answers whether two ranges share any position. Different range relations."
+}

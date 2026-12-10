@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c4a3489ee33a7d969064945bb971b2b6d4a3d66a7dd6cdaa3bdb67015d773aa9",
+  "review_key": "similar-code:review:v1:df08b380a13ae50fddf3f22f1ac07958495d4bf70c03201afbad17deec424e1d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "FacetedSeparator (faceted.tsx) renders `faceted-separator` as <CommandSeparator> with \"mx-0 my-0.5 w-full\"; CommandSeparator (command.tsx) renders `command-separator` as <CommandPrimitive.Separator> with \"-mx-1 h-px bg-border\". The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

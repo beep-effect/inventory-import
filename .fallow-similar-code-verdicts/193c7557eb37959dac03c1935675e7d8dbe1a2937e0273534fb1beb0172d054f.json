@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:193c7557eb37959dac03c1935675e7d8dbe1a2937e0273534fb1beb0172d054f",
+  "review_key": "similar-code:review:v1:3e5371ab50a50f164f07389981c294fea64dc1dde0151a46dee525e0fbb702f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerTrigger (drawer.tsx) renders <DrawerTriggerPart>; DialogTrigger (dialog.tsx) renders <DialogTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}
