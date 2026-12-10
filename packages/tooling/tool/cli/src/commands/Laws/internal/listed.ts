@@ -598,7 +598,15 @@ export type LedgerCasesEncoded =
  */
 export type LedgerLawEncoded = LedgerCasesEncoded | ListedFinding.Unread.Encoded
 
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
+/**
+ * Whether `file` is a Bombadil specification (`*.bombadil.ts`): Bombadil runs these files in its own browser-page
+ * runtime where Effect cannot be imported, so the repository's Effect source laws do not read them.
+ *
+ * @category predicates
+ */
+export const isBombadilSpec = (file: string): boolean => Str.endsWith(".bombadil.ts")(file)
+
+const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome) && !isBombadilSpec(file)
 
 /** Whether a law's own narrower scope takes a file: every file when it has none. */
 const narrowedTo =
@@ -1032,7 +1040,10 @@ export const ownListedFiles: {
     A.filter(
       listed,
       (file) =>
-        Str.isNonEmpty(file) && !Str.endsWith(".d.ts")(file) && !A.some(kit, (folder) => Str.startsWith(folder)(file))
+        Str.isNonEmpty(file) &&
+        !Str.endsWith(".d.ts")(file) &&
+        !isBombadilSpec(file) &&
+        !A.some(kit, (folder) => Str.startsWith(folder)(file))
     )
   )
 })
