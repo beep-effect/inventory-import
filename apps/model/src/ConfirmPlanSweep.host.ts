@@ -103,12 +103,12 @@ export class ConfirmPlanSweepLauncher extends Context.Service<
  */
 export const confirmPlanSweepLauncher = (workflow: {
   readonly create: (options: { readonly id: string }) => Effect.Effect<unknown>
-}): ConfirmPlanSweepLauncherShape =>
-  ConfirmPlanSweepLauncher.of({
-    start: Effect.fn("ConfirmPlanSweep.start")((fire: ScheduledSweepFire) =>
-      workflow.create({ id: ScheduledSweepFire.instanceId(fire) }).pipe(Effect.asVoid)
-    )
-  })
+}): ConfirmPlanSweepLauncherShape => {
+  const start: ConfirmPlanSweepLauncherShape["start"] = Effect.fn("ConfirmPlanSweep.start")(
+    (fire: ScheduledSweepFire) => workflow.create({ id: ScheduledSweepFire.instanceId(fire) }).pipe(Effect.asVoid)
+  )
+  return { start }
+}
 
 /**
  * Decode a Cloudflare scheduled controller and ask the launcher to start one confirm-plan sweep instance.
