@@ -22484,7 +22484,7 @@
       "rationale": "registryShortLabel takes a non-null string and emits compact slugs ('github', 'jsr'), whereas registryDisplayName accepts nullish strings and emits human display labels ('GitHub Packages', 'JSR')."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:e4b86050a7d5fbed4215ded838302951152c7fdef150f626fbb82373550e46eb",
+      "candidate_id": "similar-code:candidate:v1:4150ec457fdb3e1ae3b788d921dac5484e21310c8ba5c38b8f44acb713c5a55e",
       "review_key": "similar-code:review:v1:361e1df6f0355238cda30687919e1e79a852ff790eee7b935eeddf647adacec4",
       "candidate_worthy": true,
       "behaviorally_equivalent": true,
