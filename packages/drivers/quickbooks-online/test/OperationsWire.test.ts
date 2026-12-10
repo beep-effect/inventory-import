@@ -14,6 +14,8 @@ import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as HttpBody from "effect/http/HttpBody"
+import type * as HttpClientRequest from "effect/http/HttpClientRequest"
 
 import type { QuickBooksApiError } from "@beep/quickbooks-online/Errors"
 import { QuickBooksFault, QuickBooksValidationError } from "@beep/quickbooks-online/Errors"
@@ -22,12 +24,14 @@ import { BatchItemFailed, BatchItemSucceeded, QuickBooksBatchItemRequest } from 
 import * as Operations from "@beep/quickbooks-online/Operations"
 import { QuickBooksQueryPagination } from "@beep/quickbooks-online/Pagination"
 import { makeQuickBooksTestLayer } from "@beep/quickbooks-online/TestLayer"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import type { ContractManifestEntry } from "./support/operationsManifest.ts"
 import { quickBooksContractManifest } from "./support/operationsManifest.ts"
 import { collectWithLayer, jsonResponse, jsonStatusResponse, withLayer } from "./support/testHelpers.ts"
 
 interface CapturedCall {
+  readonly body: HttpBody.HttpBody
   readonly method: string
   readonly url: URL
   readonly accept: O.Option<string>
@@ -57,50 +61,31 @@ const makeSyntheticResponse = Effect.fnUntraced(function* (entry: ContractManife
       headers: { "content-type": "application/xml", ...headers }
     })
   }
-  const bodyObj: Record<string, unknown> =
-    entry.responseEncoding === "JsonReport"
-      ? { Header: { ReportName: entry.resource }, Columns: { Column: [] }, Rows: { Row: [] } }
-      : entry.responseEncoding === "JsonQuery"
-        ? {
-            QueryResponse: {
-              [Str.isNonEmpty(entry.envelopeKey) ? entry.envelopeKey : "Customer"]: [{ Id: "42", SyncToken: "0" }],
-              startPosition: 1,
-              maxResults: 1
-            },
-            time: "2026-12-09T00:00:00Z"
+  const entity = { Id: "42", SyncToken: "0" }
+  const time = "2026-12-09T00:00:00Z"
+  const entities = { [Str.isNonEmpty(entry.envelopeKey) ? entry.envelopeKey : "Customer"]: [entity] }
+  const fixtures: Readonly<Record<string, Record<string, unknown>>> = {
+    JsonEntity: entry.allowEmptyEnvelope ? { time } : { [entry.envelopeKey]: entity, time },
+    JsonReport: { Header: { ReportName: entry.resource }, Columns: { Column: [] }, Rows: { Row: [] } },
+    JsonQuery: { QueryResponse: { ...entities, startPosition: 1, maxResults: 1 }, time },
+    JsonBatch: {
+      BatchItemResponse: [
+        { bId: "b1", Customer: { Id: "1" } },
+        {
+          bId: "b2",
+          Fault: {
+            type: "ValidationFault",
+            Error: [{ code: "6240", Message: "Duplicate Name Exists Error", element: "DisplayName" }]
           }
-        : entry.responseEncoding === "JsonBatch"
-          ? {
-              BatchItemResponse: [
-                { bId: "b1", Customer: { Id: "1" } },
-                {
-                  bId: "b2",
-                  Fault: {
-                    type: "ValidationFault",
-                    Error: [{ code: "6240", Message: "Duplicate Name Exists Error", element: "DisplayName" }]
-                  }
-                }
-              ],
-              time: "2026-12-09T00:00:00Z"
-            }
-          : entry.responseEncoding === "JsonCdc"
-            ? {
-                CDCResponse: [{ QueryResponse: [{ Customer: [{ Id: "7" }] }] }],
-                time: "2026-12-09T00:00:00Z"
-              }
-            : entry.responseEncoding === "JsonUpload"
-              ? {
-                  AttachableResponse: [{ Attachable: { Id: "900", FileName: "receipt.pdf" } }],
-                  time: "2026-12-09T00:00:00Z"
-                }
-              : entry.responseEncoding === "JsonRaw"
-                ? { TaxCode: "CustomTax", TaxCodeId: "9" }
-                : entry.allowEmptyEnvelope
-                  ? { time: "2026-12-09T00:00:00Z" }
-                  : {
-                      [entry.envelopeKey]: { Id: "42", SyncToken: "0" },
-                      time: "2026-12-09T00:00:00Z"
-                    }
+        }
+      ],
+      time
+    },
+    JsonCdc: { CDCResponse: [{ QueryResponse: [{ Customer: [{ Id: "7" }] }] }], time },
+    JsonUpload: { AttachableResponse: [{ Attachable: { Id: "900", FileName: "receipt.pdf" } }], time },
+    JsonRaw: { TaxCode: "CustomTax", TaxCodeId: "9" }
+  }
+  const bodyObj = fixtures[entry.responseEncoding]
   return yield* jsonResponse({ body: bodyObj, headers })
 })
 
@@ -112,6 +97,67 @@ const expectedPathFor = (entry: ContractManifestEntry): string =>
     Str.replaceAll("{parentId}", "100")
   )
 
+const assertWireBody = ({
+  entry,
+  call
+}: {
+  readonly entry: ContractManifestEntry
+  readonly call: CapturedCall
+}): void => {
+  if (entry.requestEncoding === "None" || entry.requestEncoding === "OctetStream") {
+    expect(call.body).toBe(HttpBody.empty)
+    return
+  }
+  assertTrue(call.body instanceof HttpBody.Uint8Array)
+  const body = new TextDecoder().decode(call.body.body)
+  if (entry.requestEncoding === "Multipart") {
+    expect(call.contentType).toEqual(O.some("multipart/form-data; boundary=beep-qbo-upload-boundary"))
+    expect(body).toContain('name="file_metadata_01"')
+    expect(body).toContain('name="file_content_01"; filename="receipt.pdf"')
+    expect(body).toContain("PDFDATA")
+  } else if (entry.requestEncoding === "Text") {
+    expect(call.contentType).toEqual(O.some("application/text"))
+    expect(body).toBe("SELECT * FROM Customer")
+  } else {
+    expect(call.contentType).toEqual(O.some("application/json"))
+    const expected =
+      entry.group === "Batch"
+        ? {
+            BatchItemRequest: [
+              { bId: "b1", operation: "create", Customer: { DisplayName: "A" } },
+              { bId: "b2", operation: "create", Customer: { DisplayName: "B" } }
+            ]
+          }
+        : { Id: "42", SyncToken: "0", Name: "Synthetic", ...(entry.action === "SparseUpdate" ? { sparse: true } : {}) }
+    expect(UnknownValue.FromJson.decodeOption(body)).toEqual(O.some(expected))
+  }
+}
+
+const assertWireQuery = ({ entry, url }: { readonly entry: ContractManifestEntry; readonly url: URL }): void => {
+  const byGroup: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    Report: { start_date: "2026-01-01", end_date: "2026-12-09" },
+    ChangeDataCapture: { entities: "Customer,Invoice", changedSince: "2026-12-01" }
+  }
+  const byAction: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+    Send: { sendTo: "ap@example.com" },
+    ReadByCurrency: { sourcecurrencycode: "EUR", asofdate: "2026-12-09" },
+    ReadByLevel: { level: "2" }
+  }
+  const expected: Record<string, string> = {
+    minorversion: "75",
+    ...entry.staticQuery,
+    ...byGroup[entry.group],
+    ...byAction[entry.action]
+  }
+  if (entry.supportsRequestId && entry.requestEncoding === "Json") {
+    expected.requestid = entry.group === "Batch" ? "req-batch-1" : `req-${entry.operationId}`
+  }
+  if (entry.method === "GET" && Str.endsWith("/query")(entry.path)) {
+    expected.query = `SELECT * FROM ${entry.group === "Query" ? "Customer" : entry.envelopeKey}`
+  }
+  expect(R.fromEntries(url.searchParams)).toEqual(expected)
+}
+
 describe("QuickBooks Online wire contract coverage (all 240 operations)", () => {
   it.effect(
     "exercises every inventoried operation for method, path, query, headers and envelope decoding",
@@ -120,12 +166,11 @@ describe("QuickBooks Online wire contract coverage (all 240 operations)", () => 
 
       for (const entry of quickBooksContractManifest) {
         const captured: Array<CapturedCall> = []
-        const handler = Effect.fnUntraced(function* (request: {
-          readonly method: string
-          readonly url: string
-          readonly headers: Readonly<Record<string, string | undefined>>
-        }): Effect.fn.Return<Response> {
+        const handler = Effect.fnUntraced(function* (
+          request: HttpClientRequest.HttpClientRequest
+        ): Effect.fn.Return<Response> {
           captured.push({
+            body: request.body,
             method: request.method,
             url: new URL(request.url),
             accept: O.fromNullishOr(request.headers.accept),
@@ -146,9 +191,36 @@ describe("QuickBooks Online wire contract coverage (all 240 operations)", () => 
         expect(call.url.searchParams.get("minorversion")).toBe("75")
         const auth = yield* Effect.fromOption(call.authorization)
         expect(auth).toBe("Bearer synthetic-access-token")
-        for (const [k, v] of R.toEntries(entry.staticQuery)) {
-          expect(call.url.searchParams.get(k)).toBe(v)
-        }
+        assertWireBody({ entry, call })
+        assertWireQuery({ entry, url: call.url })
+      }
+    })
+  )
+
+  it.effect(
+    "preserves validation faults on every public operation",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const layer = makeQuickBooksTestLayer({
+        handler: () =>
+          jsonStatusResponse({
+            status: 400,
+            body: { Fault: { type: "ValidationFault", Error: [{ code: "2050", element: "Name" }] } },
+            headers: { intuit_tid: "tid-fixture" }
+          })
+      })
+      for (const entry of quickBooksContractManifest) {
+        const error = yield* entry.invoke.pipe(
+          Effect.match({
+            onFailure: (fault) => fault,
+            onSuccess: () => expect.unreachable("The simulated validation response must fail")
+          }),
+          withLayer(layer)
+        )
+        assertTrue(QuickBooksValidationError.is(error))
+        expect(error.operationId).toBe(entry.operationId)
+        expect(error.fault.status).toBe(400)
+        expect(error.fault.intuitTid).toEqual(O.some("tid-fixture"))
+        expect(error.fault.errors[0]?.code).toEqual(O.some("2050"))
       }
     })
   )

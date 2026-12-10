@@ -1297,46 +1297,30 @@ export const renderOperationsServiceTs = (inventory: OperationInventory): string
   )
 }
 
+const groupFixtureArguments: Readonly<Record<string, string>> = {
+  Report: `{ params: { start_date: "2026-01-01", end_date: "2026-12-09" } }`,
+  Batch: `{ items: [QuickBooksBatchItemRequest.make({ bId: "b1", payload: { operation: "create", Customer: { DisplayName: "A" } } }), QuickBooksBatchItemRequest.make({ bId: "b2", payload: { operation: "create", Customer: { DisplayName: "B" } } })], options: QuickBooksRequestOptions.make({ requestId: O.some("req-batch-1") }) }`,
+  ChangeDataCapture: `{ entities: ["Customer", "Invoice"], changedSince: "2026-12-01" }`,
+  System: ``,
+  Query: `{ query: "SELECT * FROM Customer" }`
+}
+
+const actionFixtureArguments: Readonly<Record<string, string>> = {
+  Upload: `{ parts: [QuickBooksAttachableUploadPart.make({ fileName: "receipt.pdf", contentType: "application/pdf", bytes: new TextEncoder().encode("PDFDATA"), metadata: O.some({ FileName: "receipt.pdf", ContentType: "application/pdf" }) })] }`,
+  Download: `{ entityId: "42" }`,
+  Send: `{ entityId: "42", sendTo: "ap@example.com" }`,
+  ReadByCurrency: `{ sourceCurrencyCode: "EUR", asOfDate: "2026-12-09" }`,
+  ReadChildren: `{ parentId: "100" }`,
+  ReadByLevel: `{ level: "2" }`,
+  ReadAll: ``
+}
+
 const manifestInvocationFor = (op: InventoryOpItem): string => {
   if (op.responseEncoding === "PdfStream") {
     return `Stream.runCollect(Operations.${op.publicExport}({ entityId: "42" }))`
   }
-  if (op.group === "Report") {
-    return `Operations.${op.publicExport}({ params: { start_date: "2026-01-01", end_date: "2026-12-09" } })`
-  }
-  if (op.group === "Batch") {
-    return `Operations.${op.publicExport}({ items: [QuickBooksBatchItemRequest.make({ bId: "b1", payload: { operation: "create", Customer: { DisplayName: "A" } } }), QuickBooksBatchItemRequest.make({ bId: "b2", payload: { operation: "create", Customer: { DisplayName: "B" } } })], options: QuickBooksRequestOptions.make({ requestId: O.some("req-batch-1") }) })`
-  }
-  if (op.group === "ChangeDataCapture") {
-    return `Operations.${op.publicExport}({ entities: ["Customer", "Invoice"], changedSince: "2026-12-01" })`
-  }
-  if (op.group === "System") {
-    return `Operations.${op.publicExport}()`
-  }
-  if (op.group === "Query") {
-    return `Operations.${op.publicExport}({ query: "SELECT * FROM Customer" })`
-  }
-  if (op.action === "Upload") {
-    return `Operations.${op.publicExport}({ parts: [QuickBooksAttachableUploadPart.make({ fileName: "receipt.pdf", contentType: "application/pdf", bytes: new TextEncoder().encode("PDFDATA"), metadata: O.some({ FileName: "receipt.pdf", ContentType: "application/pdf" }) })] })`
-  }
-  if (op.action === "Download") {
-    return `Operations.${op.publicExport}({ entityId: "42" })`
-  }
-  if (op.action === "Send") {
-    return `Operations.${op.publicExport}({ entityId: "42", sendTo: "ap@example.com" })`
-  }
-  if (op.action === "ReadByCurrency") {
-    return `Operations.${op.publicExport}({ sourceCurrencyCode: "EUR", asOfDate: "2026-12-09" })`
-  }
-  if (op.action === "ReadChildren") {
-    return `Operations.${op.publicExport}({ parentId: "100" })`
-  }
-  if (op.action === "ReadByLevel") {
-    return `Operations.${op.publicExport}({ level: "2" })`
-  }
-  if (op.action === "ReadAll") {
-    return `Operations.${op.publicExport}()`
-  }
+  const fixture = O.orElse(R.get(groupFixtureArguments, op.group), () => R.get(actionFixtureArguments, op.action))
+  if (O.isSome(fixture)) return `Operations.${op.publicExport}(${fixture.value})`
   if (op.requestEncoding === "Json") {
     const optSuffix = op.supportsRequestId
       ? `, options: QuickBooksRequestOptions.make({ requestId: O.some(${quote(`req-${op.operationId}`)}) })`

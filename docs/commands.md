@@ -702,6 +702,7 @@ The app's own commands: its database, its dev server, its build, its checks and 
 | `bun run beep app telemetry` | The optional telemetry stack, in Docker |
 | `bun run beep app build` | What runs after the build |
 | `bun run beep app parity` | The spreadsheet readers' snapshots |
+| `bun run beep app quickbooks-sandbox` | Run the opt-in sandbox authorization and accounting acceptance scenario |
 | `bun run beep app lighthouse` | Run Lighthouse on the production build, mobile then desktop, and print what scored below 90 |
 | `bun run beep app i18n` | Translations of the inventory application's messages |
 | `bun run beep app journey` | The app played in a real browser |
@@ -888,6 +889,7 @@ The ontology's own commands: write its generated files, run the reasoner and pri
 | `bun run --cwd apps/inventory predev` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
 | `bun run --cwd apps/inventory pregrid:keys` | `bun run beep app db migrate`: Record each re-housed migration under both its folder and its old file name, so checkouts from before and after the re-housing both run none again; apply the migrations and the seeds to the local database; and write a development secret |
 | `bun run --cwd apps/inventory preview` | `bun run build`; then `bun run beep app dev local inventory-preview`: Serve a local app at its checkout’s named HTTPS origin |
+| `bun run --cwd apps/inventory quickbooks:sandbox` | `bun run beep app quickbooks-sandbox`: Run the opt-in sandbox authorization and accounting acceptance scenario |
 | `bun run --cwd apps/inventory telemetry:down` | `bun run beep app telemetry down`: Stop the telemetry stack and remove it |
 | `bun run --cwd apps/inventory telemetry` | `bun run beep app telemetry up`: Start the telemetry stack and wait until it answers |
 | `bun run --cwd apps/inventory test:all` | Runs `vitest run` |

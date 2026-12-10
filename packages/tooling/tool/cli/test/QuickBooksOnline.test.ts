@@ -8,15 +8,19 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as O from "effect/Option"
 
+import { expectTypeOf } from "vitest"
+
 import { diffInventories, reconcileCoverage } from "../src/commands/QuickBooksOnline/QuickBooksOnline.rules.ts"
 import {
+  CurationsFile,
   InventoryHttpMethod,
   InventoryOperation,
   InventoryOperationGroup,
   InventoryRequestEncoding,
   InventoryResponseEncoding,
   OperationInventory,
-  OperationPrerequisites
+  OperationPrerequisites,
+  QuickBooksCheckFinding
 } from "../src/commands/QuickBooksOnline/QuickBooksOnline.schema.ts"
 
 const makeOp = (overrides: {
@@ -64,6 +68,12 @@ const makeInventory = (operations: ReadonlyArray<InventoryOperation>): Operation
   })
 
 describe("QuickBooks Online CLI coverage and drift checks", () => {
+  it("keeps the encoded inventory, curation and diagnostic contracts in sync", () => {
+    expectTypeOf<OperationInventory.Encoded>().toEqualTypeOf<typeof OperationInventory.Encoded>()
+    expectTypeOf<CurationsFile.Encoded>().toEqualTypeOf<typeof CurationsFile.Encoded>()
+    expectTypeOf<QuickBooksCheckFinding.Encoded>().toEqualTypeOf<typeof QuickBooksCheckFinding.Encoded>()
+  })
+
   it("passes when every operation reconciles 1-to-1 with a public export and wire test", () => {
     const op = makeOp({ operationId: "readCompanyInfo" })
     const findings = reconcileCoverage({

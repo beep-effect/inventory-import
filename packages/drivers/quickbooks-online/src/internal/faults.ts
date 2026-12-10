@@ -140,9 +140,6 @@ export const parseRetryAfter = (input: {
  */
 export const readIntuitTid = (headers: Headers.Headers): O.Option<string> => Headers.get(headers, "intuit_tid")
 
-const firstErrorCode = (fault: QuickBooksFault): O.Option<string> =>
-  O.flatMap(A.head(fault.errors), (item) => item.code)
-
 const summaryFromFault = (input: { readonly fault: QuickBooksFault; readonly fallback: string }): string => {
   const summary = A.head(input.fault.errors).pipe(O.flatMap((item) => O.orElse(item.message, () => item.detail)))
   return O.isSome(summary) ? summary.value : input.fallback
@@ -170,6 +167,13 @@ const isForbiddenFault = (fault: QuickBooksFault): boolean =>
 
 const isTransientStatus = (status: number): boolean =>
   status === 500 || status === 502 || status === 503 || status === 504 || status === 408
+
+const standardFaults = [
+  [isAuthFault, QuickBooksAuthError],
+  [isForbiddenFault, QuickBooksForbiddenError],
+  [isNotFoundFault, QuickBooksNotFoundError],
+  [isConflictFault, QuickBooksConflictError]
+] as const
 
 /**
  * Maps a decoded Intuit Fault and HTTP metadata into the most specific typed QuickBooksApiError.
@@ -206,17 +210,10 @@ export const classifyFault = (input: {
       syncToken: input.syncToken
     })
   }
-  if (isAuthFault(fault)) {
-    return QuickBooksAuthError.make({ operationId, message, fault })
-  }
-  if (isForbiddenFault(fault)) {
-    return QuickBooksForbiddenError.make({ operationId, message, fault })
-  }
-  if (isNotFoundFault(fault)) {
-    return QuickBooksNotFoundError.make({ operationId, message, fault })
-  }
-  if (isConflictFault(fault)) {
-    return QuickBooksConflictError.make({ operationId, message, fault })
+  const standardFault = A.findFirst(standardFaults, ([matches]) => matches(fault))
+  if (O.isSome(standardFault)) {
+    const [, error] = standardFault.value
+    return error.make({ operationId, message, fault })
   }
   if (isTransientStatus(fault.status) || O.exists(fault.faultType, (kind) => kind === "SystemFault")) {
     return QuickBooksTransientError.make({
@@ -257,10 +254,3 @@ export const faultFromResponseText = (input: {
     ]
   })
 }
-
-/**
- * Returns the first Intuit error code on a fault when available.
- *
- * @category getters
- */
-export const primaryFaultCode = firstErrorCode

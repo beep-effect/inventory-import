@@ -32,3 +32,16 @@ Records the offline implementation of `@beep/quickbooks-online` against the [pla
 
 - Driver suite (`packages/drivers/quickbooks-online`): 7 test files, 29 tests passing — all 240 operations verified on the wire, partial batch failures, lazy query pagination (short & empty page termination + interruption), full OAuth 2.0 lifecycle (consent, denial, state mismatch/expiry/replay, code exchange, 8-fiber concurrent singleflight refresh with atomic rotation, revoked grant reconnect error, revocation, two-tenant two-environment isolation, span & error redaction), `TestClock` bounded 429 retries, stale `SyncToken` (5010), lost write response idempotency protection, public consumer integration, schema property tests, and Encoded type drift tests.
 - CLI suite (`packages/tooling/tool/cli/test/QuickBooksOnline.test.ts`): 4 tests passing for 1-to-1 coverage reconciliation, missing/duplicate refusal, and upstream drift diffing.
+
+## Live sandbox verification
+
+On 2026-12-10 at 01:55 UTC, the opt-in runner completed against Intuit’s sandbox at minor version 75.
+The registered development callback was `http://localhost:18765/quickbooks/callback`. Authorization and
+CompanyInfo succeeded. The runner created one uniquely named synthetic Customer, then verified its ID
+and display name by direct read and by query. It forced a token refresh, read CompanyInfo again, and
+revoked the connection. The run exited with status zero. The synthetic Customer remains in the sandbox.
+
+At 02:03 UTC the final app CLI entry point repeated the sequence against the dedicated sandbox.
+It verified a second uniquely named Customer and revoked this second connection. Both synthetic records
+remain available to the sandbox company. From the repository root, repeat the scenario with
+`bun run --cwd apps/inventory quickbooks:sandbox --redirect-uri http://localhost:18765/quickbooks/callback --confirm`.
