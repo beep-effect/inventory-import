@@ -1,7 +1,8 @@
 /**
- * What the Review step holds for one import besides the server's view and the catalog's live review: the reader it
- * words the review in, its last suggestions, what the review is worked out from, the fix groups the person unticked,
- * and how a confirm made lets the kept review go.
+ * What the Review step holds for one import besides the catalog's live review: the reader it words the review in, its
+ * last suggestions, what the review is worked out from (the staged rows and the model's read of the import), the fix
+ * groups the person unticked, and how a confirm made lets the kept review go. The one thing not to break: the review
+ * is worked out from what the model stores, never from the import's older view.
  *
  * @packageDocumentation
  */
@@ -16,7 +17,6 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import { perKey } from "@beep/browser/PerKey"
 
-import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import type { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
 import type { review } from "@inventory/catalog-domain/Review/Review.rules"
 import { itemsOfRow } from "@inventory/catalog-domain/Review/Review.rules"
@@ -29,7 +29,8 @@ import { progressOf, progressUnticked } from "@inventory/review/SavedProgress/Sa
 import type { ProgressScope } from "@inventory/review/SavedProgress/SavedProgress.rules"
 
 import { catalogRuntime } from "../Catalog.runtime.ts"
-import { importTableOf, importViewOf } from "../Import/ImportView.atoms.ts"
+import { importTableOf } from "../Import/ImportView.atoms.ts"
+import { importReviewOf } from "../Import/Imports.atoms.ts"
 import { ReviewLocal } from "./values/ReviewLocal.value.ts"
 
 /**
@@ -46,12 +47,6 @@ export const reviewReader = Atom.make((get) => ({ words: get(readerWording), for
  */
 export const reviewLocalOf = perKey((_id: ImportId) => Atom.make(ReviewLocal.make({})))
 
-/** The view's answer, once there is one. */
-const viewOf: {
-  (id: ImportId): (get: Atom.AtomContext) => O.Option<ImportView>
-  (get: Atom.AtomContext, id: ImportId): O.Option<ImportView>
-} = dual(2, (get: Atom.AtomContext, id: ImportId): O.Option<ImportView> => AsyncResult.value(get(importViewOf(id))))
-
 /** True when the two are the same object or hold the same values. */
 const sameValues: {
   (next: unknown): (before: unknown) => boolean
@@ -59,28 +54,32 @@ const sameValues: {
 } = dual(2, (before: unknown, next: unknown): boolean => before === next || Eq.equals(before, next))
 
 /**
- * What the review is worked out from, besides the decisions: kept as the same object while those parts of the view
- * hold the same values, so a new revision of the import does not work out 50,000 rows again. The parts are compared by
- * value, not by object: an import read again comes back decoded anew, every part a new object. The staged rows never
- * change and are compared as the object they are.
+ * What the review is worked out from, besides the decisions: the staged rows, and the choices, stored items, created
+ * rows and suggestions of the model's read of the import (`ImportReview`).
+ *
+ * **Details**
+ *
+ * Kept as the same object while those parts hold the same values, so the read that follows each act does not work out
+ * 50,000 rows again. The parts are compared by value, not by object: each read comes back decoded anew, every part a
+ * new object. The staged rows never change and are compared as the object they are.
  *
  * @category constructors
  */
 export const reviewInputOf = perKey((id: ImportId) =>
   Atom.readable((get): O.Option<ReviewInput> => {
-    const view = viewOf(get, id)
+    const read = AsyncResult.value(get(importReviewOf(id)))
     const table = AsyncResult.value(get(importTableOf(id)))
-    if (O.isNone(view) || O.isNone(table)) return O.none()
+    if (O.isNone(read) || O.isNone(table)) return O.none()
     const held = O.flatten(get.self<O.Option<ReviewInput>>())
     const next: ReviewInput = {
       formatters: get(readerFormatters),
       table: table.value,
-      choices: view.value.choices,
-      storedItems: view.value.storedItems,
-      // A server that sends only the row numbers: each row is then one item.
-      createdIds: view.value.createdIds,
+      choices: read.value.choices,
+      storedItems: read.value.storedItems,
+      // The rows an earlier confirm of this import created: each is already there.
+      createdIds: read.value.createdIds,
       // The stored suggestions, as the server reads them at the confirm: each is a proposal on its row.
-      suggestions: view.value.suggestions,
+      suggestions: read.value.suggestions,
       // Each row is read as items the way the server reads it at the confirm.
       itemsOf: itemsOfRow
     }

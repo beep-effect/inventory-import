@@ -322,8 +322,9 @@ export const takeBackImport = apiRuntime.fn<ImportView>()(
 
 /**
  * Asks for suggestions where the rules have none. Nothing it returns changes a row: each waits for the person. The
- * suggestions are put into the import's view as it is held when they arrive, where the review reads them: decisions
- * saved and a column matched while the model worked stay.
+ * suggestions are put into the model's read of the import as it is held when they arrive, where the review reads them,
+ * and into the import's view: decisions saved and a column matched while the model worked stay. Suggestions carry no
+ * change of the import, so no act brings the read again by itself.
  *
  * @category constants
  */
@@ -333,6 +334,9 @@ export const suggestFixes = apiRuntime.fn<ImportId>()(
   ): Effect.fn.Return<SuggestOutcome, ImportEndpointError<"suggest">, AtomRegistry.AtomRegistry | CatalogClient> {
     const outcome = yield* catalogApi.ask((api) => api.imports.suggest({ params: { id } }))
     const registry = yield* AtomRegistry.AtomRegistry
+    const read = importReviewOf(id)
+    // Looked at without asking: with no read held there is nothing to change, and the next look asks the model.
+    O.map(read.peek(registry), (held) => registry.set(read, Struct.assign(held, { suggestions: outcome.suggestions })))
     changeView({ registry, id, change: viewWith({ suggestions: outcome.suggestions }) })
     return outcome
   }),

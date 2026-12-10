@@ -41,25 +41,19 @@ import { isStoredAnswer } from "./values/StoredAnswer.value.ts"
 
 /**
  * The review of every row with the decisions the catalog's live review holds: the same pure review the server runs at
- * the confirm, over what the catalog's review of the import says.
+ * the confirm, over what the model's read of the import says, with the suggestions it was worked out with.
  */
 const reviewOf = (id: ImportId) =>
   Atom.readable((get) => {
-    const source = get(reviewInputOf(id))
+    const input = get(reviewInputOf(id))
     const saved = AsyncResult.value(get(importReviewOf(id)))
-    const input = O.map(O.all({ input: source, at: saved }), ({ input, at }) => ({
-      ...input,
-      choices: at.choices,
-      storedItems: at.storedItems,
-      createdIds: at.createdIds,
-      suggestions: at.suggestions
-    }))
     const decisions = get(liveReviewDecisionsOf(id))
     if (O.isNone(input) || O.isNone(decisions)) return O.none()
     const current = review({ ...input.value, decisions: decisions.value })
     const rows = readerRegionRows({ current, decisions: decisions.value, words: get(readerWording) })
     return O.some({
       current,
+      suggestions: input.value.suggestions,
       rows: O.match(saved, {
         onNone: () => rows,
         onSome: ({ decisions, namesByChange }) => {
