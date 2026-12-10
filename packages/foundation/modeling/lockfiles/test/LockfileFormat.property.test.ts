@@ -10,7 +10,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
-import { filenameFor, filenamesFor, fromFilename, LockfileFormat } from "@beep/lockfiles/LockfileFormat"
+import { LockfileFormat, filenameFor, filenamesFor, fromFilename } from "@beep/lockfiles/LockfileFormat"
 
 import { defaultRuns, roundTrips } from "./support/fcRuns.ts"
 

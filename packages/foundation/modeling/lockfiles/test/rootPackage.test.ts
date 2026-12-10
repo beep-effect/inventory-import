@@ -171,7 +171,7 @@ importers:
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const lockfile = yield* parseFixture({ relative: "bun/nested/bun.lock", format: "bun" })
       assertSome(versionOf(lockfile.rootPackage("react")), "17.0.2")
-      assertTrue(O.exists(lockfile.rootPackage("@nested/lib"), (pkg) => pkg.isWorkspace))
+      assertTrue(lockfile.rootPackage("@nested/lib").pipe(O.exists((pkg) => pkg.isWorkspace)))
       assertNone(lockfile.rootPackage("absent"))
     })
   )

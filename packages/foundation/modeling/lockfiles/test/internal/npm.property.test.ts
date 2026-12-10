@@ -10,18 +10,11 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { parseNpm } from "../../src/internal/npm.ts"
 import { LockfileFields } from "../../src/internal/shared.ts"
 import { defaultRuns } from "../support/fcRuns.ts"
-
-const JsonCodec = S.fromJsonString(S.Unknown).pipe(
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
 
 const sampleArbitrary = Arbitrary.schema(
   S.Struct({
@@ -36,15 +29,15 @@ it.effect.prop(
   "npm parser fidelity and document rendering idempotence preserve instance identity",
   [sampleArbitrary],
   Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, unknown> {
-    const text = yield* JsonCodec.encodeEffect({
+    const text = yield* UnknownValue.FromJson.encodeEffect({
       lockfileVersion: 3,
       packages: { "node_modules/effect": { version: sample.version } }
     })
     const parsed = yield* parseNpm(text)
-    const reread = yield* JsonCodec.decodeEffect(text)
-    const canonical = yield* JsonCodec.encodeEffect(reread)
-    const rereadCanonical = yield* JsonCodec.decodeEffect(canonical)
-    const rerendered = yield* JsonCodec.encodeEffect(rereadCanonical)
+    const reread = yield* UnknownValue.FromJson.decodeEffect(text)
+    const canonical = yield* UnknownValue.FromJson.encodeEffect(reread)
+    const rereadCanonical = yield* UnknownValue.FromJson.decodeEffect(canonical)
+    const rerendered = yield* UnknownValue.FromJson.encodeEffect(rereadCanonical)
     assert.strictEqual(rerendered, canonical)
     const parsedNpm = yield* parseNpm(canonical)
     assertTrue(LockfileFields.equivalence(parsedNpm, parsed))

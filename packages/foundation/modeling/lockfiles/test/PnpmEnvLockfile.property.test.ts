@@ -15,6 +15,7 @@ import * as S from "effect/Schema"
 import { ConfigDependencyLock } from "@beep/lockfiles/ConfigDependencyLock"
 import { PackageManagerLock } from "@beep/lockfiles/PackageManagerLock"
 import { PnpmEnvLockfile } from "@beep/lockfiles/PnpmEnvLockfile"
+import type { YamlParseError, YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { defaultRuns } from "./support/fcRuns.ts"
@@ -32,7 +33,9 @@ const sampleArbitrary = Arbitrary.schema(
   })
 )
 
-const renderYamlStream = Effect.fnUntraced(function* (content: string): Effect.fn.Return<string, unknown> {
+const renderYamlStream = Effect.fnUntraced(function* (
+  content: string
+): Effect.fn.Return<string, YamlParseError | YamlStringifyError> {
   const docs = yield* Yaml.parseAll(content)
   const rendered = yield* Effect.forEach(docs, (doc) => Yaml.stringify(doc), { concurrency: 1 })
   return A.join(rendered, "---\n")

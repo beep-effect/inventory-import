@@ -142,3 +142,38 @@ export const fromFilename = (name: string): O.Option<LockfileFormat> => {
   }
   return O.none()
 }
+
+/**
+ * Why a lockfile stream could not yield a single lockfile document.
+ *
+ * **Example** (Validate a framing failure reason)
+ *
+ * ```ts
+ * import { FramingReason } from "@beep/lockfiles/LockfileFormat"
+ *
+ * FramingReason.is("NoImporters") // => true
+ * ```
+ *
+ * @category models
+ */
+export const FramingReason = LiteralKit(["NoLockfileDocument", "NoImporters", "UnexpectedDocuments"]).pipe(
+  $I.annotate("FramingReason", {
+    description: "Why a lockfile stream could not yield a single lockfile document."
+  }),
+  withStatics((schema) => ({
+    decodeEffect: S.decodeEffect(schema),
+    encodeEffect: S.encodeEffect(schema),
+    equivalence: S.toEquivalence(schema)
+  }))
+)
+
+export type FramingReason = typeof FramingReason.Type
+
+export declare namespace FramingReason {
+  /**
+   * `FramingReason` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = "NoLockfileDocument" | "NoImporters" | "UnexpectedDocuments"
+}

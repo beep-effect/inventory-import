@@ -9,7 +9,6 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -23,6 +22,7 @@ import { ResolvedPackage } from "@beep/lockfiles/ResolvedPackage"
 import { WorkspaceDependency } from "@beep/lockfiles/WorkspaceDependency"
 import { DependencySpecifier } from "@beep/npm-spec/DependencySpecifier"
 import { IntegrityHash } from "@beep/npm-spec/IntegrityHash"
+import * as O from "@beep/utils/Option"
 
 const roundTrip = Effect.fnUntraced(function* <SchemaType extends S.Codec<unknown, unknown>>(input: {
   readonly schema: SchemaType

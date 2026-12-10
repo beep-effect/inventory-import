@@ -10,13 +10,18 @@ import type * as HashMap from "effect/HashMap"
 import type * as O from "effect/Option"
 
 import type { ConfigDependencyLock } from "./ConfigDependencyLock.schema.ts"
-import type { LockfileFramingError, LockfileParseError } from "./Lockfile.ts"
-import { materializeFailure } from "./Lockfile.ts"
+import { LockfileFramingError, LockfileParseError } from "./Lockfile.ts"
 import type { PackageManagerLock } from "./PackageManagerLock.schema.ts"
 import { readPnpmConfigDependencies, readPnpmPackageManager } from "./internal/pnpmEnv.ts"
-import type { ParseFailure } from "./internal/shared.ts"
+import { ParseFailure } from "./internal/shared.ts"
 
-const materialize = Effect.mapError((failure: ParseFailure) => materializeFailure("pnpm", failure))
+const materialize = Effect.mapError((failure: ParseFailure): LockfileParseError | LockfileFramingError =>
+  ParseFailure.match(failure, {
+    Syntax: ({ cause }) => LockfileParseError.make({ format: "pnpm", stage: "Syntax", cause }),
+    Validation: ({ cause }) => LockfileParseError.make({ format: "pnpm", stage: "Validation", cause }),
+    Framing: ({ reason, documents }) => LockfileFramingError.make({ format: "pnpm", reason, documents })
+  })
+)
 
 const packageManager = Effect.fn("PnpmEnvLockfile.packageManager")(
   (content: string): Effect.Effect<O.Option<PackageManagerLock>, LockfileParseError | LockfileFramingError> =>

@@ -32,6 +32,7 @@ import {
   validationFailure,
   workspaceEntryOf
 } from "./shared.ts"
+import { rawPeerFields } from "./statics.ts"
 
 const YarnLockfileRaw = S.Record(S.String, S.Unknown).pipe(
   $I.annotate("YarnLockfileRaw", {
@@ -61,25 +62,7 @@ class YarnEntry extends S.Opaque<YarnEntry, { readonly brand: unique symbol }>()
         description: "Declared development dependencies keyed by package name."
       })
     ),
-    peerDependencies: YarnDepRecord.pipe(
-      S.annotateKey({ description: "Declared peer dependencies keyed by package name." })
-    ),
-    peerDependenciesMeta: S.optionalKey(
-      S.Record(
-        S.String,
-        S.Struct({
-          optional: S.optionalKey(S.Boolean).pipe(
-            S.annotateKey({
-              description: "Whether this peer dependency is optional."
-            })
-          )
-        })
-      )
-    ).pipe(
-      S.annotateKey({
-        description: "Optionality metadata keyed by peer dependency name."
-      })
-    ),
+    ...rawPeerFields(),
     optionalDependencies: YarnDepRecord.pipe(
       S.annotateKey({
         description: "Declared optional dependencies keyed by package name."
@@ -189,13 +172,14 @@ const toFields = Effect.fn("YarnLockfile.toFields")(function* (input: {
   const entries = A.fromIterable(input.decoded)
   const locators = locatorIndex(entries)
   const rows = A.flatMap(entries, ([key, entry]) =>
-    O.toArray(
-      O.map(extractYarnPackageName(key), (name): YarnRow => ({
+    extractYarnPackageName(key).pipe(
+      O.map((name): YarnRow => ({
         key,
         entry,
         name,
         instanceId: locatorOf({ key, entry })
-      }))
+      })),
+      O.toArray
     )
   )
   const instanceIds = HashSet.fromIterable(A.flatMap(rows, (row) => (isEmittedRow(row) ? [row.instanceId] : [])))
@@ -275,8 +259,9 @@ const resolveYarnEdges = (input: {
             ([name, range]) =>
               [
                 name,
-                O.filter(MutableHashMap.get(input.locators, `${name}@${range}`), (locator) =>
-                  HashSet.has(input.instanceIds, locator)
+                input.locators.pipe(
+                  MutableHashMap.get(`${name}@${range}`),
+                  O.filter((locator) => HashSet.has(input.instanceIds, locator))
                 )
               ] as const
           )

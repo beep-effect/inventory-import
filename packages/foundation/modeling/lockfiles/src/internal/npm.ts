@@ -15,7 +15,7 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 import * as O from "@beep/utils/Option"
 
 import { LockfileImporter } from "../LockfileImporter.schema.ts"
@@ -36,24 +36,10 @@ import {
   validationFailure,
   workspaceEntryOf
 } from "./shared.ts"
+import { rawPeerFields } from "./statics.ts"
 
 const NpmDepRecord = S.optionalKey(S.Record(S.String, S.String)).pipe(
   $I.annotate("NpmDepRecord", { description: "Optional dependency names and their declared specifier strings." })
-)
-
-const NpmPeerMetaRecord = S.optionalKey(
-  S.Record(
-    S.String,
-    S.Struct({
-      optional: S.optionalKey(S.Boolean).pipe(
-        S.annotateKey({ description: "Whether this peer dependency is optional." })
-      )
-    })
-  )
-).pipe(
-  $I.annotate("NpmPeerMetaRecord", {
-    description: "Optional per-peer metadata recording whether a peer is optional."
-  })
 )
 
 class NpmPackageEntry extends S.Opaque<NpmPackageEntry, { readonly brand: unique symbol }>()(
@@ -82,16 +68,7 @@ class NpmPackageEntry extends S.Opaque<NpmPackageEntry, { readonly brand: unique
         description: "Declared development dependencies keyed by package name."
       })
     ),
-    peerDependencies: NpmDepRecord.pipe(
-      S.annotateKey({
-        description: "Declared peer dependencies keyed by package name."
-      })
-    ),
-    peerDependenciesMeta: NpmPeerMetaRecord.pipe(
-      S.annotateKey({
-        description: "Optionality metadata keyed by peer dependency name."
-      })
-    ),
+    ...rawPeerFields(),
     optionalDependencies: NpmDepRecord.pipe(
       S.annotateKey({
         description: "Declared optional dependencies keyed by package name."
@@ -157,9 +134,6 @@ const packageNameStart = (key: string): O.Option<number> => {
   return Str.startsWith(NODE_MODULES_PREFIX)(key) ? O.some(NODE_MODULES_PREFIX.length) : O.none()
 }
 
-const installPath = (prefix: string, name: string): string =>
-  Str.isEmpty(prefix) ? `${NODE_MODULES_PREFIX}${name}` : `${prefix}${NESTED_NODE_MODULES}${name}`
-
 const resolveNpmEdges = (input: {
   readonly start: string
   readonly sections: ReadonlyArray<DependencyMap | undefined>
@@ -168,7 +142,13 @@ const resolveNpmEdges = (input: {
   const names = sectionNames(input.sections)
   if (MutableHashSet.size(names) === 0) return {}
   const prefixes = A.append(A.prepend(A.reverse(slashPrefixes(input.start)), input.start), "")
-  return resolveByCandidates(names, prefixes, installPath, input.instanceIds)
+  return resolveByCandidates(
+    names,
+    prefixes,
+    (prefix, name) =>
+      Str.isEmpty(prefix) ? `${NODE_MODULES_PREFIX}${name}` : `${prefix}${NESTED_NODE_MODULES}${name}`,
+    input.instanceIds
+  )
 }
 
 const entrySections = (entry: NpmPackageEntry | undefined): ReadonlyArray<DependencyMap | undefined> => [
@@ -177,13 +157,6 @@ const entrySections = (entry: NpmPackageEntry | undefined): ReadonlyArray<Depend
   entry?.optionalDependencies,
   entry?.peerDependencies
 ]
-
-const NpmJsonText = S.fromJsonString(S.Unknown).pipe(
-  $I.annotate("NpmJsonText", { description: "Raw JSON text decoded before npm lockfile version gating." }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema)
-  }))
-)
 
 /**
  * Parse npm `package-lock.json` content into the unified field bundle (`lockfileVersion` 3 and newer).
@@ -206,7 +179,7 @@ const NpmJsonText = S.fromJsonString(S.Unknown).pipe(
 export const parseNpm = Effect.fn("NpmLockfile.parse")(function* (
   content: string
 ): Effect.fn.Return<LockfileFields, ParseFailure> {
-  const raw = yield* NpmJsonText.decodeEffect(content).pipe(Effect.mapError(syntaxFailure))
+  const raw = yield* UnknownValue.FromJson.decodeEffect(content).pipe(Effect.mapError(syntaxFailure))
   const probe = yield* NpmVersionProbe.decodeUnknownEffect(raw).pipe(Effect.mapError(validationFailure))
   yield* requireLockfileVersion("npm", probe.lockfileVersion)
   const validated = yield* NpmLockfileRaw.decodeUnknownEffect(raw).pipe(Effect.mapError(validationFailure))
@@ -214,7 +187,7 @@ export const parseNpm = Effect.fn("NpmLockfile.parse")(function* (
 })
 
 interface NpmLinkRow {
-  readonly _tag: "Link"
+  readonly kind: "Link"
   readonly key: string
   readonly name: string
   readonly resolved: string | undefined
@@ -222,7 +195,7 @@ interface NpmLinkRow {
 }
 
 interface NpmPackageRow {
-  readonly _tag: "Package"
+  readonly kind: "Package"
   readonly key: string
   readonly name: string
   readonly alias: O.Option<string>
@@ -241,7 +214,7 @@ const packageRow = (input: {
   const name = P.isUndefined(input.entry.name) || Str.isEmpty(input.entry.name) ? input.keyName : input.entry.name
   const alias = O.liftPredicate(input.keyName, (installName) => installName !== name)
   return O.some({
-    _tag: "Package",
+    kind: "Package",
     key: input.key,
     name,
     alias,
@@ -275,7 +248,7 @@ const linkRow = (input: {
   const name = resolveLinkName({ resolvedEntry, entry: input.entry, keyName: input.keyName })
   return Str.isEmpty(name)
     ? O.none()
-    : O.some({ _tag: "Link", key: input.key, name, resolved: input.entry.resolved, resolvedEntry })
+    : O.some({ kind: "Link", key: input.key, name, resolved: input.entry.resolved, resolvedEntry })
 }
 
 const npmRow = (input: {
@@ -359,13 +332,19 @@ const npmImporters = (input: {
   readonly links: ReadonlyArray<NpmLinkRow>
 }): ReadonlyArray<LockfileImporter> =>
   A.appendAll(
-    O.toArray(O.map(R.get(input.raw.packages, ""), (root) => importerOf({ path: ".", entry: root }))),
+    R.get(input.raw.packages, "").pipe(
+      O.map((root) => importerOf({ path: ".", entry: root })),
+      O.toArray
+    ),
     A.flatMap(input.links, (row) =>
-      O.toArray(O.map(workspaceDirectoryOf(row), (path) => importerOf({ path, entry: row.resolvedEntry })))
+      workspaceDirectoryOf(row).pipe(
+        O.map((path) => importerOf({ path, entry: row.resolvedEntry })),
+        O.toArray
+      )
     )
   )
 
-const isLink = (row: NpmRow): row is NpmLinkRow => row._tag === "Link"
+const isLink = (row: NpmRow): row is NpmLinkRow => row.kind === "Link"
 
 const toFields = Effect.fn("NpmLockfile.toFields")(function* (
   raw: NpmLockfileRaw
@@ -375,7 +354,7 @@ const toFields = Effect.fn("NpmLockfile.toFields")(function* (
   const instanceIds = MutableHashSet.fromIterable(A.map(rows, (row) => row.key))
   const packages: Array<ResolvedPackage> = []
   for (const row of rows) {
-    packages.push(row._tag === "Link" ? linkPackage({ row, instanceIds }) : yield* regularPackage({ row, instanceIds }))
+    packages.push(row.kind === "Link" ? linkPackage({ row, instanceIds }) : yield* regularPackage({ row, instanceIds }))
   }
   const workspaceEntries = MutableHashMap.fromIterable(
     A.flatMap(links, (row) =>

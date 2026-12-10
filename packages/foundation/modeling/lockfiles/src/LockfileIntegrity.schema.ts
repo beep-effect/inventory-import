@@ -127,12 +127,13 @@ interface UnsatisfiedConstraint {
   readonly depType: DependencyField
 }
 
-const allResolvedVersionsByName = (lockfile: Lockfile): MutableHashMap.MutableHashMap<string, Array<string>> => {
-  const index = MutableHashMap.empty<string, Array<string>>()
+const allResolvedVersionsByName = (
+  lockfile: Lockfile
+): MutableHashMap.MutableHashMap<string, ReadonlyArray<string>> => {
+  const index = MutableHashMap.empty<string, ReadonlyArray<string>>()
   for (const pkg of lockfile.packages) {
     const versions = MutableHashMap.get(index, pkg.name)
-    if (O.isNone(versions)) MutableHashMap.set(index, pkg.name, [pkg.version])
-    else versions.value.push(pkg.version)
+    MutableHashMap.set(index, pkg.name, O.isNone(versions) ? [pkg.version] : A.append(versions.value, pkg.version))
   }
   return index
 }
@@ -147,7 +148,7 @@ const isUnsatisfied = (input: { readonly constraint: string; readonly candidates
 
 const unsatisfiedRows = (input: {
   readonly manifest: WorkspaceManifest
-  readonly resolvedIndex: MutableHashMap.MutableHashMap<string, Array<string>>
+  readonly resolvedIndex: MutableHashMap.MutableHashMap<string, ReadonlyArray<string>>
 }): ReadonlyArray<UnsatisfiedConstraint> =>
   A.flatMap(DEP_TYPES, (depType) => {
     const section = input.manifest[depType]
@@ -155,8 +156,9 @@ const unsatisfiedRows = (input: {
     return A.flatMap(R.toEntries(section), ([dependency, constraint]) =>
       isWorkspaceSpecifier(constraint)
         ? []
-        : O.toArray(
-            O.flatMap(MutableHashMap.get(input.resolvedIndex, dependency), (candidates) =>
+        : input.resolvedIndex.pipe(
+            MutableHashMap.get(dependency),
+            O.flatMap((candidates) =>
               isUnsatisfied({ constraint, candidates })
                 ? O.some({
                     workspace: input.manifest.name,
@@ -166,7 +168,8 @@ const unsatisfiedRows = (input: {
                     depType
                   })
                 : O.none()
-            )
+            ),
+            O.toArray
           )
     )
   })
@@ -322,13 +325,13 @@ export class LockfileIntegrity extends S.Opaque<LockfileIntegrity, { readonly br
       A.flatMap(lockfile.packages, (pkg) => (pkg.isWorkspace && P.isNotUndefined(pkg.relativePath) ? [pkg.name] : []))
     )
     const manifestNames = MutableHashSet.fromIterable(A.map(manifests, (manifest) => manifest.name))
-    const missingWorkspaces = A.filter(
-      A.fromIterable(manifestNames),
-      (name) => !MutableHashSet.has(lockfileWsNames, name)
+    const missingWorkspaces = manifestNames.pipe(
+      A.fromIterable,
+      A.filter((name) => !MutableHashSet.has(lockfileWsNames, name))
     )
-    const extraWorkspaces = A.filter(
-      A.fromIterable(lockfileWsNames),
-      (name) => !MutableHashSet.has(manifestNames, name)
+    const extraWorkspaces = lockfileWsNames.pipe(
+      A.fromIterable,
+      A.filter((name) => !MutableHashSet.has(manifestNames, name))
     )
     const resolvedIndex = allResolvedVersionsByName(lockfile)
     const unsatisfiedConstraints = A.flatMap(manifests, (manifest) => unsatisfiedRows({ manifest, resolvedIndex }))

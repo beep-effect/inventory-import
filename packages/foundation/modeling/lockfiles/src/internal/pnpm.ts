@@ -40,6 +40,7 @@ import {
   validationFailure,
   workspaceEntryOf
 } from "./shared.ts"
+import { rawPeerFields, rawRuntimeDepFields } from "./statics.ts"
 
 const PnpmImporterDeps = S.optionalKey(
   S.Record(
@@ -118,38 +119,8 @@ class PnpmLockfileRaw extends S.Opaque<PnpmLockfileRaw, { readonly brand: unique
           resolution: S.optionalKey(PackageResolution).pipe(
             S.annotateKey({ description: "Optional package resolution metadata." })
           ),
-          peerDependencies: S.optionalKey(S.Record(S.String, S.String)).pipe(
-            S.annotateKey({
-              description: "Declared peer dependencies keyed by package name."
-            })
-          ),
-          peerDependenciesMeta: S.optionalKey(
-            S.Record(
-              S.String,
-              S.Struct({
-                optional: S.optionalKey(S.Boolean).pipe(
-                  S.annotateKey({
-                    description: "Whether this peer dependency is optional."
-                  })
-                )
-              })
-            )
-          ).pipe(
-            S.annotateKey({
-              description: "Optionality metadata keyed by peer dependency name."
-            })
-          ),
-          dependencies: S.optionalKey(S.Record(S.String, S.String)).pipe(
-            S.annotateKey({
-              description:
-                "Declared runtime dependencies keyed by package name, recorded inline by a pre-v9 entry with no snapshot."
-            })
-          ),
-          optionalDependencies: S.optionalKey(S.Record(S.String, S.String)).pipe(
-            S.annotateKey({
-              description: "Declared optional dependencies keyed by package name."
-            })
-          )
+          ...rawPeerFields(),
+          ...rawRuntimeDepFields()
         })
       )
     ).pipe(S.annotateKey({ description: "Resolved package entries in lockfile traversal order." })),
@@ -157,16 +128,7 @@ class PnpmLockfileRaw extends S.Opaque<PnpmLockfileRaw, { readonly brand: unique
       S.Record(
         S.String,
         S.Struct({
-          dependencies: S.optionalKey(S.Record(S.String, S.String)).pipe(
-            S.annotateKey({
-              description: "Declared runtime dependencies keyed by package name."
-            })
-          ),
-          optionalDependencies: S.optionalKey(S.Record(S.String, S.String)).pipe(
-            S.annotateKey({
-              description: "Declared optional dependencies keyed by package name."
-            })
-          )
+          ...rawRuntimeDepFields()
         })
       )
     ).pipe(
@@ -498,8 +460,9 @@ const publishDirTargetsOf = (raw: PnpmLockfileRaw): MutableHashMap.MutableHashMa
   MutableHashMap.fromIterable(
     A.flatMap(R.toEntries(raw.importers), ([importerPath, importer]) =>
       isWorkspacePath(importerPath) && P.isNotUndefined(importer.publishDirectory)
-        ? O.toArray(
-            O.map(resolveLinkTarget(importerPath, importer.publishDirectory), (key) => [key, importerPath] as const)
+        ? resolveLinkTarget(importerPath, importer.publishDirectory).pipe(
+            O.map((key) => [key, importerPath] as const),
+            O.toArray
           )
         : []
     )
@@ -618,9 +581,9 @@ const toFields = Effect.fn("PnpmLockfile.toFields")(function* (
     ),
     extension: PnpmExtension.make(
       O.getSomesStruct({
-        publishDirTargets: O.liftPredicate(
-          R.fromEntries(index.publishDirTargets),
-          (targets) => !R.isEmptyRecord(targets)
+        publishDirTargets: index.publishDirTargets.pipe(
+          R.fromEntries,
+          O.liftPredicate((targets) => !R.isEmptyRecord(targets))
         ),
         catalogs: O.fromUndefinedOr(raw.catalogs),
         overrides: O.fromUndefinedOr(raw.overrides),

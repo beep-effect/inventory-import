@@ -24,7 +24,7 @@ describe("historical lockfile documents", () => {
   layer(WebCryptoSha256)((it) => {
     it.effect(
       "preserves every captured document verbatim behind a non-installable filename",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Digest.Digest> {
         assert.strictEqual(captures.length, 38)
         assert.deepStrictEqual(unsuffixedCaptures, [])
         for (const { logicalPath, sha256 } of captures) {

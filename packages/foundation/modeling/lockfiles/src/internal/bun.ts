@@ -185,8 +185,6 @@ export const parseBun = Effect.fn("BunLockfile.parse")(function* (
 
 const LONGEST_FIRST = Order.mapInput(Order.flip(Order.Number), (prefix: string) => prefix.length)
 
-const nestedKey = (prefix: string, name: string): string => (Str.isEmpty(prefix) ? name : `${prefix}/${name}`)
-
 const resolveBunEdges = (input: {
   readonly key: string
   readonly sections: ReadonlyArray<DependencyMap | undefined>
@@ -197,7 +195,12 @@ const resolveBunEdges = (input: {
   if (MutableHashSet.size(names) === 0) return {}
   const ancestors = A.filter(slashPrefixes(input.key), (prefix) => MutableHashSet.has(input.positionKeys, prefix))
   const prefixes = A.append(A.sort(A.prepend(ancestors, input.key), LONGEST_FIRST), "")
-  return resolveByCandidates(names, prefixes, nestedKey, input.instanceIds)
+  return resolveByCandidates(
+    names,
+    prefixes,
+    (prefix, name) => (Str.isEmpty(prefix) ? name : `${prefix}/${name}`),
+    input.instanceIds
+  )
 }
 
 const infoSections = (info: O.Option<BunPackageInfo>): ReadonlyArray<DependencyMap | undefined> =>
@@ -242,12 +245,12 @@ const packageRows = (raw: BunLockfileRaw): ReadonlyArray<BunPackageRow> => {
   return A.flatMap(R.toEntries(raw.packages), ([key, tuple]) =>
     Str.isEmpty(key)
       ? []
-      : O.toArray(
+      : installNameOf(key).pipe(
           O.zipWith(
-            installNameOf(key),
-            O.flatMap(O.filter(A.get(tuple, 0), P.isString), splitNameVersion),
+            A.get(tuple, 0).pipe(O.filter(P.isString), O.flatMap(splitNameVersion)),
             (installName, { name, version }) => ({ key, tuple, name, installName, version })
-          )
+          ),
+          O.toArray
         )
   )
 }

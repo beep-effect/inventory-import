@@ -9,34 +9,16 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
-import { Lockfile } from "@beep/lockfiles/Lockfile"
-import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { parseBun } from "../../src/internal/bun.ts"
-import type { LockfileFields } from "../../src/internal/shared.ts"
-
-const JsonDocument = S.fromJsonString(S.Unknown).pipe(
-  withStatics((schema) => ({
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
-
-const makeBunLockfile = (fields: LockfileFields): Lockfile =>
-  Lockfile.make({
-    format: "bun",
-    lockfileVersion: fields.lockfileVersion,
-    packages: fields.packages,
-    workspaceDependencies: fields.workspaceDependencies,
-    importers: fields.importers,
-    ...O.getSomesStruct({ extension: O.fromUndefinedOr(fields.extension) })
-  })
+import { makeTestLockfile } from "../support/canonical.ts"
 
 it.effect(
   "skips empty identities and malformed metadata while retaining workspace defaults",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-    const text = yield* JsonDocument.encodeEffect({
+    const text = yield* UnknownValue.FromJson.encodeEffect({
       lockfileVersion: 1,
       workspaces: { lib: { name: "", dependencies: { "": "*" } } },
       packages: { "": ["empty@1"], lib: ["lib@1"], a: ["a@1", "", 42], b: ["b@1", "", {}, 42], c: ["c@1"] }
@@ -61,7 +43,7 @@ it.effect(
 it.effect(
   "bun resolution skips malformed and duplicate workspace tuples while preserving positions and workspace ids",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-    const text = yield* JsonDocument.encodeEffect({
+    const text = yield* UnknownValue.FromJson.encodeEffect({
       lockfileVersion: 1,
       workspaces: {
         "packages/lib": { name: "lib", dependencies: { dep: "*" } },
@@ -84,7 +66,7 @@ it.effect(
       }
     })
     const fields = yield* parseBun(text)
-    const lockfile = makeBunLockfile(fields)
+    const lockfile = makeTestLockfile({ format: "bun", fields })
     assert.deepStrictEqual(
       O.map(lockfile.packageByInstanceId("consumer"), (pkg) => pkg.resolved),
       O.some({ dep: "dep", lib: "lib" })

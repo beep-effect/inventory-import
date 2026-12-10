@@ -11,16 +11,19 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as MutableHashSet from "effect/MutableHashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { WorkspaceSpecifier } from "@beep/npm-spec/DependencySpecifier"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as O from "@beep/utils/Option"
 
-import { LockfileFormat } from "./LockfileFormat.ts"
+import { FramingReason, LockfileFormat } from "./LockfileFormat.ts"
 import { LockfileImporter } from "./LockfileImporter.schema.ts"
+import { LockfileExtension } from "./PnpmExtension.schema.ts"
 import { ResolvedPackage } from "./ResolvedPackage.schema.ts"
 import { WorkspaceDependency } from "./WorkspaceDependency.schema.ts"
 import { parseBun } from "./internal/bun.ts"
@@ -28,7 +31,7 @@ import { $I } from "./internal/identity.ts"
 import { parseNpm } from "./internal/npm.ts"
 import { parsePnpm, resolveImporterLink, resolveLinkTarget } from "./internal/pnpm.ts"
 import type { LockfileFields } from "./internal/shared.ts"
-import { FramingReason, LockfileExtension, ParseFailure } from "./internal/shared.ts"
+import { ParseFailure } from "./internal/shared.ts"
 import { parseYarn } from "./internal/yarn.ts"
 
 const EMPTY_IMPORTERS: ReadonlyArray<LockfileImporter> = []
@@ -267,39 +270,8 @@ export declare namespace LockfileFramingError {
   }
 }
 
-/**
- * Materialize an internal `ParseFailure` record into the public error union shared by `Lockfile.parse` and
- * `PnpmEnvLockfile`.
- *
- * @category converting
- */
-export const materializeFailure: {
-  /**
-   * Data-last: the internal failure first, for a pipe.
-   *
-   * **Example** (Materialize a framing failure in a pipe)
-   *
-   * ```ts
-   * import { pipe } from "effect/Function"
-   * import { materializeFailure } from "@beep/lockfiles/Lockfile"
-   * import { framingFailure } from "./internal/shared.ts"
-   *
-   * pipe("pnpm" as const, materializeFailure(framingFailure("NoImporters", 1)))._tag // => "LockfileFramingError"
-   * ```
-   */
+const materializeFailure: {
   (failure: ParseFailure): (format: LockfileFormat) => LockfileParseError | LockfileFramingError
-  /**
-   * Data-first: the lockfile format and internal failure.
-   *
-   * **Example** (Materialize a framing failure)
-   *
-   * ```ts
-   * import { materializeFailure } from "@beep/lockfiles/Lockfile"
-   * import { framingFailure } from "./internal/shared.ts"
-   *
-   * materializeFailure("pnpm", framingFailure("NoImporters", 1))._tag // => "LockfileFramingError"
-   * ```
-   */
   (format: LockfileFormat, failure: ParseFailure): LockfileParseError | LockfileFramingError
 } = dual(2, (format: LockfileFormat, failure: ParseFailure): LockfileParseError | LockfileFramingError =>
   ParseFailure.match(failure, {
@@ -324,7 +296,7 @@ const dispatch = (input: {
 const nonEmptyNameFor = (input: {
   readonly names: HashMap.HashMap<string, string>
   readonly key: string
-}): O.Option<string> => O.filter(HashMap.get(input.names, input.key), Str.isNonEmpty)
+}): O.Option<string> => input.names.pipe(HashMap.get(input.key), O.filter(Str.isNonEmpty))
 
 const publishDirEntriesOf = (extension: LockfileExtension | undefined): ReadonlyArray<readonly [string, string]> =>
   O.match(O.fromUndefinedOr(extension), {
@@ -435,11 +407,13 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
    */
   static readonly is = S.is(Lockfile)
 
-  #nameIndex: O.Option<MutableHashMap.MutableHashMap<string, ReadonlyArray<ResolvedPackage>>> = O.none()
+  readonly #nameIndex = MutableRef.make<
+    O.Option<MutableHashMap.MutableHashMap<string, ReadonlyArray<ResolvedPackage>>>
+  >(O.none())
 
-  #importerIndex: O.Option<MutableHashMap.MutableHashMap<string, LockfileImporter>> = O.none()
+  readonly #importerIndex = MutableRef.make<O.Option<MutableHashMap.MutableHashMap<string, LockfileImporter>>>(O.none())
 
-  #instanceIndex: O.Option<MutableHashMap.MutableHashMap<string, ResolvedPackage>> = O.none()
+  readonly #instanceIndex = MutableRef.make<O.Option<MutableHashMap.MutableHashMap<string, ResolvedPackage>>>(O.none())
 
   /**
    * Parse lockfile content of a known format into the unified model.
@@ -536,16 +510,21 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
    * @category combinators
    */
   withImporterNames(names: HashMap.HashMap<string, string>): Lockfile {
-    const nameOf = (key: string, fallback: string): string => {
-      const mapped = nonEmptyNameFor({ names, key })
+    const nameOf = (input: { readonly key: string; readonly fallback: string }): string => {
+      const mapped = nonEmptyNameFor({ names, key: input.key })
       if (O.isSome(mapped)) return mapped.value
-      return fallback
+      return input.fallback
     }
     const packages = A.map(this.packages, (pkg) =>
-      pkg.isWorkspace && P.isNotUndefined(pkg.relativePath) ? pkg.withName(nameOf(pkg.relativePath, pkg.name)) : pkg
+      pkg.isWorkspace && P.isNotUndefined(pkg.relativePath)
+        ? pkg.withName(nameOf({ key: pkg.relativePath, fallback: pkg.name }))
+        : pkg
     )
     const workspaceDependencies = A.map(this.workspaceDependencies, (dep) =>
-      dep.withEndpoints(nameOf(dep.from, dep.from), nameOf(dep.to, dep.to))
+      dep.withEndpoints({
+        from: nameOf({ key: dep.from, fallback: dep.from }),
+        to: nameOf({ key: dep.to, fallback: dep.to })
+      })
     )
     return Lockfile.make({
       format: this.format,
@@ -572,16 +551,15 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
    * @category getters
    */
   packagesNamed(name: string): ReadonlyArray<ResolvedPackage> {
-    if (O.isNone(this.#nameIndex)) {
-      const index = MutableHashMap.empty<string, Array<ResolvedPackage>>()
+    if (O.isNone(MutableRef.get(this.#nameIndex))) {
+      const index = MutableHashMap.empty<string, ReadonlyArray<ResolvedPackage>>()
       for (const pkg of this.packages) {
         const bucket = MutableHashMap.get(index, pkg.name)
-        if (O.isNone(bucket)) MutableHashMap.set(index, pkg.name, [pkg])
-        else bucket.value.push(pkg)
+        MutableHashMap.set(index, pkg.name, O.isNone(bucket) ? [pkg] : A.append(bucket.value, pkg))
       }
-      this.#nameIndex = O.some(index)
+      MutableRef.set(this.#nameIndex, O.some(index))
     }
-    const found = O.flatMap(this.#nameIndex, (index) => MutableHashMap.get(index, name))
+    const found = O.flatMap(MutableRef.get(this.#nameIndex), (index) => MutableHashMap.get(index, name))
     if (O.isSome(found)) return found.value
     return EMPTY_PACKAGES
   }
@@ -603,12 +581,12 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
    * @category getters
    */
   importer(path: string): O.Option<LockfileImporter> {
-    if (O.isNone(this.#importerIndex)) {
+    if (O.isNone(MutableRef.get(this.#importerIndex))) {
       const index = MutableHashMap.empty<string, LockfileImporter>()
       for (const imp of this.importers) MutableHashMap.set(index, imp.path, imp)
-      this.#importerIndex = O.some(index)
+      MutableRef.set(this.#importerIndex, O.some(index))
     }
-    return O.flatMap(this.#importerIndex, (index) => MutableHashMap.get(index, path))
+    return O.flatMap(MutableRef.get(this.#importerIndex), (index) => MutableHashMap.get(index, path))
   }
 
   /**
@@ -627,16 +605,16 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
    * @category getters
    */
   packageByInstanceId(instanceId: string): O.Option<ResolvedPackage> {
-    if (O.isNone(this.#instanceIndex)) {
+    if (O.isNone(MutableRef.get(this.#instanceIndex))) {
       const firstByInstanceId = MutableHashMap.empty<string, ResolvedPackage>()
       for (const pkg of this.packages) {
         if (!MutableHashMap.has(firstByInstanceId, pkg.instanceId)) {
           MutableHashMap.set(firstByInstanceId, pkg.instanceId, pkg)
         }
       }
-      this.#instanceIndex = O.some(firstByInstanceId)
+      MutableRef.set(this.#instanceIndex, O.some(firstByInstanceId))
     }
-    return O.flatMap(this.#instanceIndex, (index) => MutableHashMap.get(index, instanceId))
+    return O.flatMap(MutableRef.get(this.#instanceIndex), (index) => MutableHashMap.get(index, instanceId))
   }
 
   /**
@@ -645,7 +623,7 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
    * **Details**
    *
    * - bun keys a root install by its bare install name.
-   * - npm keys it `node_modules/<name>`.
+   * - npm keys it under `node_modules` by package name.
    * - pnpm records it on the `"."` root importer, resolving `link:` targets through workspace instance ids, declared
    *   publish directories, and `workspace:`-specifier ownership, and registry/aliased versions through snapshot ids.
    * - yarn Berry records no importers, so it always answers `Option.none()`.
@@ -677,15 +655,15 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
   }
 
   #pnpmRootPackage(name: string): O.Option<ResolvedPackage> {
-    return O.flatMap(
-      O.flatMap(this.importer("."), (root) => root.dependency(name)),
-      (dependency) =>
+    return this.importer(".").pipe(
+      O.flatMap((root) => root.dependency(name)),
+      O.flatMap((dependency) =>
         O.flatMap(O.fromUndefinedOr(dependency.version), (version) => {
           if (Str.startsWith("link:")(version)) {
             const workspaceIds = A.map(this.workspacePackages, (pkg) => pkg.instanceId)
             return O.flatMap(resolveLinkTarget("", Str.slice(5)(version)), (target) =>
               O.flatMap(
-                resolveImporterLink(target, P.isTagged("Workspace")(dependency.specifier), {
+                resolveImporterLink(target, WorkspaceSpecifier.is(dependency.specifier), {
                   instanceIds: MutableHashSet.fromIterable(workspaceIds),
                   importerPaths: MutableHashSet.fromIterable(workspaceIds),
                   publishDirTargets: MutableHashMap.fromIterable(publishDirEntriesOf(this.extension))
@@ -700,6 +678,7 @@ export class Lockfile extends S.Class<Lockfile, { readonly brand: unique symbol 
             this.packageByInstanceId(versionOrAliasId)
           )
         })
+      )
     )
   }
 

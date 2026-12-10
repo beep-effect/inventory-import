@@ -12,23 +12,19 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
+import * as SchemaIssue from "effect/SchemaIssue"
 import * as Str from "effect/String"
 
 import { Lockfile, LockfileParseError } from "@beep/lockfiles/Lockfile"
 import type { LockfileFormat } from "@beep/lockfiles/LockfileFormat"
 import { isUnsupportedLockfileVersion } from "@beep/lockfiles/UnsupportedLockfileVersion"
-import { withStatics } from "@beep/schema/SchemaUtils"
-
-const JsonString = S.fromJsonString(S.Unknown).pipe(
-  withStatics((schema) => ({
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
+import { RangeSpecifier } from "@beep/npm-spec/DependencySpecifier"
+import { UnknownValue } from "@beep/schema/Wire"
 
 const parseError = Effect.fnUntraced(function* (input: {
   readonly content: string
   readonly format: LockfileFormat
-}): Effect.fn.Return<LockfileParseError, unknown> {
+}): Effect.fn.Return<LockfileParseError, Lockfile> {
   const error = yield* Effect.flip(Lockfile.parse(input.content, { format: input.format }))
   assert.instanceOf(error, LockfileParseError)
   assert.strictEqual(error.format, input.format)
@@ -200,7 +196,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
     it.effect(
       "__proto__ npm package keys and dependency maps neither pollute nor crash",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-        const content = yield* JsonString.encodeEffect({
+        const content = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 3,
           packages: {
             "": { name: "root" },
@@ -256,7 +252,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
         assert.strictEqual(evil.path, "__proto__", "the Map-backed importer index holds a hostile path as data")
         const dep = yield* Effect.fromOption(evil.dependency("__proto__"))
         assert.strictEqual(dep.specifier.raw, "1.0.0")
-        assert.strictEqual(dep.specifier._tag, "Range")
+        assert.isTrue(RangeSpecifier.is(dep.specifier))
 
         assertSome(
           O.map(lockfile.importer("."), () => true),
@@ -274,7 +270,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
         ])
         const hostileMeta = R.fromEntries([["__proto__", { optional: true }]])
 
-        const npmContent = yield* JsonString.encodeEffect({
+        const npmContent = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 3,
           packages: {
             "": { name: "root" },
@@ -291,7 +287,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
           "a hostile peer name is built with R.fromEntries, since an object literal swallows __proto__"
         )
 
-        const bunContent = yield* JsonString.encodeEffect({
+        const bunContent = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 1,
           workspaces: { "": { name: "root" } },
           packages: {
@@ -323,7 +319,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
     it.effect(
       "a __proto__ bun workspace neither pollutes nor crashes",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-        const content = yield* JsonString.encodeEffect({
+        const content = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 1,
           workspaces: {
             "": { name: "root" },
@@ -365,7 +361,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
     it.effect(
       "bun: malformed and non-string package tuples",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-        const content = yield* JsonString.encodeEffect({
+        const content = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 1,
           packages: {
             "empty-tuple": [],
@@ -414,7 +410,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
     it.effect(
       "npm: a corrupt package integrity",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-        const content = yield* JsonString.encodeEffect({
+        const content = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 3,
           packages: {
             "": { name: "root" },
@@ -461,7 +457,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
     it.effect(
       "bun: a corrupt package-tuple integrity",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-        const content = yield* JsonString.encodeEffect({
+        const content = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 1,
           packages: { foo: ["foo@1.0.0", "", {}, CORRUPT] }
         })
@@ -473,7 +469,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
     it.effect(
       "an absent integrity is omitted and the parse succeeds",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-        const content = yield* JsonString.encodeEffect({
+        const content = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 3,
           packages: {
             "": { name: "root" },
@@ -491,7 +487,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
     it.effect(
       "npm: a link entry with an empty resolved path is skipped, parse succeeds",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-        const content = yield* JsonString.encodeEffect({
+        const content = yield* UnknownValue.FromJson.encodeEffect({
           lockfileVersion: 3,
           packages: {
             "": { name: "root" },
@@ -628,7 +624,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
         ["2", '"2"'],
         ['next"\\\n', '"next\\"\\\\\\n"']
       ] as const) {
-        const value = yield* JsonString.encodeEffect({ lockfileVersion: raw })
+        const value = yield* UnknownValue.FromJson.encodeEffect({ lockfileVersion: raw })
         const error = yield* parseError({ content: value, format: "npm" })
         assert.strictEqual(error.stage, "Validation")
         const cause = error.cause
@@ -647,7 +643,7 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
       "LockfileParseError message names the format and stage",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
         const error = yield* parseError({ content: "{ nope", format: "npm" })
-        assert.strictEqual(error._tag, "LockfileParseError")
+        assert.isTrue(LockfileParseError.is(error))
         assert.include(error.message, "npm")
         assert.include(error.message, "not well-formed")
       })
@@ -660,8 +656,10 @@ describe("hostile input exits through the typed LockfileParseError, never a defe
         assertTrue(S.isSchemaError(error.cause))
         assert.strictEqual(error.stage, "Syntax")
         assert.strictEqual(error.cause.message, "Expected a valid JSON string")
-        assertTrue(error.cause.issue._tag === "Encoding")
-        assert.strictEqual(error.cause.issue.issue._tag, "InvalidValue")
+        assert.instanceOf(error.cause.issue, SchemaIssue.Encoding)
+        if (error.cause.issue instanceof SchemaIssue.Encoding) {
+          assert.instanceOf(error.cause.issue.issue, SchemaIssue.InvalidValue)
+        }
       })
     )
   })

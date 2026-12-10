@@ -10,7 +10,6 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
@@ -18,21 +17,33 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { Lockfile } from "@beep/lockfiles/Lockfile"
+import { BunExtension } from "@beep/lockfiles/BunExtension"
+import { Lockfile, LockfileParseError } from "@beep/lockfiles/Lockfile"
 import type { LockfileFormat } from "@beep/lockfiles/LockfileFormat"
 import { filenameFor } from "@beep/lockfiles/LockfileFormat"
 import { PnpmCatalogPin, PnpmExtension } from "@beep/lockfiles/PnpmExtension"
 import { ResolvedPackage } from "@beep/lockfiles/ResolvedPackage"
 import { isUnsupportedLockfileVersion } from "@beep/lockfiles/UnsupportedLockfileVersion"
-import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+import * as O from "@beep/utils/Option"
 
 import { corpus, fixture } from "./support/fixtures.ts"
 
-const JsonString = S.fromJsonString(S.Unknown).pipe(
-  withStatics((schema) => ({
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
+class GatedFixtureError extends S.TaggedError<GatedFixtureError, { readonly brand: unique symbol }>()(
+  "GatedFixtureError",
+  {
+    message: S.String,
+    cause: S.Unknown
+  }
+) {}
+
+const taggedRecord = (input: {
+  readonly tag: string
+  readonly fields?: Readonly<Record<string, unknown>>
+}): Readonly<Record<string, unknown>> => ({
+  ...R.singleton("_tag", input.tag),
+  ...input.fields
+})
 
 const NEGATIVE_FIXTURE_PREFIX = "unsupported-"
 
@@ -53,7 +64,7 @@ const first = <T>(items: ReadonlyArray<T>): T => O.getOrThrow(A.head(items))
 const defined = <T>(value: T | undefined): T => O.getOrThrow(O.fromUndefinedOr(value))
 
 const pnpmExtensionOf = (lockfile: Lockfile): PnpmExtension =>
-  O.getOrThrow(O.filter(O.fromUndefinedOr(lockfile.extension), PnpmExtension.is))
+  O.fromUndefinedOr(lockfile.extension).pipe(O.filter(PnpmExtension.is), O.getOrThrow)
 
 const hasParenthesis = (text: string): boolean => Str.includes("(")(text) || Str.includes(")")(text)
 
@@ -82,7 +93,7 @@ const gatedVersion = Effect.fnUntraced(function* (input: {
   readonly relative: string
   readonly format: LockfileFormat
   readonly configOnly: boolean
-}): Effect.fn.Return<string, Error> {
+}): Effect.fn.Return<string, GatedFixtureError> {
   assert.isTrue(
     R.has(corpus, input.relative),
     `${input.relative} is missing: filenameFor names only the primary filename (a set holding npm-shrinkwrap.json fails here), read with the inert .fixture suffix`
@@ -93,7 +104,11 @@ const gatedVersion = Effect.fnUntraced(function* (input: {
     configOnly: input.configOnly
   }).pipe(
     Effect.mapError(
-      (cause) => new Error(`${input.relative} no longer parses: it may have aged below the gate`, { cause })
+      (cause) =>
+        new GatedFixtureError({
+          message: `${input.relative} no longer parses: it may have aged below the gate`,
+          cause
+        })
     )
   )
   return parsed.lockfileVersion
@@ -213,7 +228,7 @@ describe("Lockfile.parse", () => {
         assert.strictEqual(lockfile.workspacePackages.length, 2)
         assert.strictEqual(lockfile.workspaceDependencies.length, 1)
         assert.strictEqual(lockfile.packagesNamed("lodash")[0]?.version, "4.17.23")
-        assert.strictEqual(lockfile.extension?._tag, "pnpm")
+        assert.isTrue(PnpmExtension.is(lockfile.extension))
       })
     )
   })
@@ -356,10 +371,10 @@ describe("Lockfile.parse", () => {
           "onnxruntime-node@1.30.0": { "adm-zip": "npm:fflate@0.8.3" },
           micromatch: { ".": "^4.0.5", picomatch: { ".": "^2.3.2", nested: "^1.0.0" } }
         }
-        const text = yield* JsonString.encodeEffect({ lockfileVersion: 3, overrides })
+        const text = yield* UnknownValue.FromJson.encodeEffect({ lockfileVersion: 3, overrides })
         const lockfile = yield* Lockfile.parse(text, { format: "bun" })
-        assert.strictEqual(lockfile.extension?._tag, "bun")
-        if (lockfile.extension?._tag === "bun") {
+        assert.isTrue(BunExtension.is(lockfile.extension))
+        if (BunExtension.is(lockfile.extension)) {
           assert.deepStrictEqual(lockfile.extension.overrides, overrides)
         }
       })
@@ -368,9 +383,12 @@ describe("Lockfile.parse", () => {
     it.effect(
       "rejects a nested override whose leaf is not a dependency specifier",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-        const text = yield* JsonString.encodeEffect({ lockfileVersion: 3, overrides: { parent: { child: 42 } } })
+        const text = yield* UnknownValue.FromJson.encodeEffect({
+          lockfileVersion: 3,
+          overrides: { parent: { child: 42 } }
+        })
         const error = yield* Effect.flip(Lockfile.parse(text, { format: "bun" }))
-        assert.strictEqual(error._tag, "LockfileParseError")
+        assert.isTrue(LockfileParseError.is(error))
       })
     )
 
@@ -396,19 +414,20 @@ describe("Lockfile.parse", () => {
           ]
         )
 
-        const chalk = lockfile.packagesNamed("chalk")[0]
-        assert.strictEqual(chalk?.version, "5.6.2")
+        const chalk = first(lockfile.packagesNamed("chalk"))
+        assert.strictEqual(chalk.version, "5.6.2")
         assert.isTrue(
-          O.exists(O.fromUndefinedOr(chalk?.integrity), Str.startsWith("sha512-")),
+          O.exists(O.fromUndefinedOr(chalk.integrity), Str.startsWith("sha512-")),
           "integrity is read at tuple index 3, the pinned bun tuple shape"
         )
 
         assert.strictEqual(lockfile.workspaceDependencies.length, 1)
-        assert.strictEqual(lockfile.workspaceDependencies[0]?.from, "@test-monorepo/core")
-        assert.strictEqual(lockfile.workspaceDependencies[0]?.to, "@test-monorepo/utils")
+        const workspaceDep = first(lockfile.workspaceDependencies)
+        assert.strictEqual(workspaceDep.from, "@test-monorepo/core")
+        assert.strictEqual(workspaceDep.to, "@test-monorepo/utils")
 
-        assert.strictEqual(lockfile.extension?._tag, "bun")
-        if (lockfile.extension?._tag === "bun") {
+        assert.isTrue(BunExtension.is(lockfile.extension))
+        if (BunExtension.is(lockfile.extension)) {
           assert.deepStrictEqual(lockfile.extension.catalog, { react: "^19.0.0", "react-dom": "^19.0.0" })
           assert.isUndefined(lockfile.extension.catalogs)
           assert.isUndefined(lockfile.extension.trustedDependencies)
@@ -433,8 +452,8 @@ describe("Lockfile.parse", () => {
           ]
         )
 
-        assert.strictEqual(lockfile.extension?._tag, "bun")
-        if (lockfile.extension?._tag === "bun") {
+        assert.isTrue(BunExtension.is(lockfile.extension))
+        if (BunExtension.is(lockfile.extension)) {
           assert.deepStrictEqual(lockfile.extension.catalog, {
             react: "^19.1.0",
             "react-dom": "^19.1.0",
@@ -513,7 +532,7 @@ describe("Lockfile#withImporterNames (seam repair 1)", () => {
       assert.strictEqual(edge?.to, "@test-monorepo/utils")
 
       assert.strictEqual(lockfile.packagesNamed("chalk")[0]?.version, "5.6.2", "registry packages are untouched")
-      assert.strictEqual(lockfile.extension?._tag, "pnpm", "the extension is untouched")
+      assert.isTrue(PnpmExtension.is(lockfile.extension), "the extension is untouched")
 
       assert.strictEqual(
         lockfile.packagesNamed("@test-monorepo/core").length,
@@ -1693,8 +1712,8 @@ describe("supported lockfile versions", () => {
     "narrows the cause through the exported predicate, not by hand",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const error = yield* failure({ relative: "npm/unsupported-v2/package-lock.json", format: "npm" })
-      assert.strictEqual(error._tag, "LockfileParseError")
-      if (error._tag !== "LockfileParseError") return
+      assert.isTrue(LockfileParseError.is(error))
+      if (!LockfileParseError.is(error)) return
 
       assert.isTrue(
         isUnsupportedLockfileVersion(error.cause),
@@ -1712,18 +1731,18 @@ describe("supported lockfile versions", () => {
     "the predicate rejects a malformed-input cause, which is the whole point",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const syntax = yield* Effect.flip(Lockfile.parse("{ not json", { format: "npm" }))
-      assert.strictEqual(syntax._tag, "LockfileParseError")
-      if (syntax._tag !== "LockfileParseError") return
+      assert.isTrue(LockfileParseError.is(syntax))
+      if (!LockfileParseError.is(syntax)) return
       assert.strictEqual(syntax.stage, "Syntax")
       assert.isFalse(
         isUnsupportedLockfileVersion(syntax.cause),
         'the Schema.Defect cause carries whatever the engines throw; telling "too old" from "malformed" needs a NO here'
       )
 
-      const value1 = yield* JsonString.encodeEffect({ lockfileVersion: 3 })
+      const value1 = yield* UnknownValue.FromJson.encodeEffect({ lockfileVersion: 3 })
       const shape = yield* Effect.flip(Lockfile.parse(value1, { format: "npm" }))
-      assert.strictEqual(shape._tag, "LockfileParseError")
-      if (shape._tag !== "LockfileParseError") return
+      assert.isTrue(LockfileParseError.is(shape))
+      if (!LockfileParseError.is(shape)) return
       assert.strictEqual(shape.stage, "Validation")
       assert.isFalse(
         isUnsupportedLockfileVersion(shape.cause),
@@ -1733,75 +1752,106 @@ describe("supported lockfile versions", () => {
   )
 
   it("is total and defensive: it is called on genuinely unknown values", () => {
-    for (const value of [
-      null,
-      undefined,
-      "UnsupportedLockfileVersion",
-      42,
-      [],
-      new Error("boom"),
-      Object.assign(new Error("tagged"), { _tag: "SomethingElse" }),
-      { _tag: "SomeOtherError", format: "npm", minimumSupported: 3 }
-    ]) {
+    const cases: ReadonlyArray<readonly [string, unknown]> = [
+      ["null", null],
+      ["undefined", undefined],
+      ["string", "UnsupportedLockfileVersion"],
+      ["number", 42],
+      ["array", []],
+      ["Error", new Error("boom")],
+      ["tagged Error", Object.assign(new Error("tagged"), taggedRecord({ tag: "SomethingElse" }))],
+      ["other tagged object", taggedRecord({ tag: "SomeOtherError", fields: { format: "npm", minimumSupported: 3 } })]
+    ]
+    for (const [label, value] of cases) {
       assert.isFalse(
         isUnsupportedLockfileVersion(value),
-        `${String(value)}: the predicate narrows an open channel, so it is handed values like this and must not throw`
+        `${label}: the predicate narrows an open channel, so it is handed values like this and must not throw`
       )
     }
   })
 
   it("rejects a NEAR-MISS, not just obviously-wrong values", () => {
     assert.isFalse(
-      isUnsupportedLockfileVersion({ _tag: "UnsupportedLockfileVersion" }),
+      isUnsupportedLockfileVersion(taggedRecord({ tag: "UnsupportedLockfileVersion" })),
       "the dangerous impostor carries the right tag and nothing else; accepting anything tagged makes the predicate a cast"
     )
-    assert.isFalse(isUnsupportedLockfileVersion({ _tag: "UnsupportedLockfileVersion", format: "npm" }))
     assert.isFalse(
-      isUnsupportedLockfileVersion({ _tag: "UnsupportedLockfileVersion", format: "npm", minimumSupported: "3" })
+      isUnsupportedLockfileVersion(taggedRecord({ tag: "UnsupportedLockfileVersion", fields: { format: "npm" } }))
     )
     assert.isFalse(
-      isUnsupportedLockfileVersion({ _tag: "UnsupportedLockfileVersion", minimumSupported: 3 }),
+      isUnsupportedLockfileVersion(
+        taggedRecord({ tag: "UnsupportedLockfileVersion", fields: { format: "npm", minimumSupported: "3" } })
+      )
+    )
+    assert.isFalse(
+      isUnsupportedLockfileVersion(
+        taggedRecord({ tag: "UnsupportedLockfileVersion", fields: { minimumSupported: 3 } })
+      ),
       "each field is checked independently: missing only format fails on that clause alone"
     )
     assert.isFalse(
-      isUnsupportedLockfileVersion({ _tag: "UnsupportedLockfileVersion", format: 42, minimumSupported: 3 }),
+      isUnsupportedLockfileVersion(
+        taggedRecord({ tag: "UnsupportedLockfileVersion", fields: { format: 42, minimumSupported: 3 } })
+      ),
       "each field is checked independently: a wrong-typed format fails on that clause alone"
     )
     assert.isFalse(
       isUnsupportedLockfileVersion(
-        Object.create({ _tag: "UnsupportedLockfileVersion", format: "npm", minimumSupported: 3 })
+        Object.create(
+          taggedRecord({ tag: "UnsupportedLockfileVersion", fields: { format: "npm", minimumSupported: 3 } })
+        )
       ),
       "a tag inherited from the prototype is not this record; the discriminant is read as an own property"
     )
     assert.isFalse(
-      isUnsupportedLockfileVersion({ _tag: "UnsupportedLockfileVersion", format: "npm", minimumSupported: 3 }),
+      isUnsupportedLockfileVersion(
+        taggedRecord({ tag: "UnsupportedLockfileVersion", fields: { format: "npm", minimumSupported: 3 } })
+      ),
       "a matching tag, format and minimum do not justify narrowing unchecked lockfileVersion and message fields"
     )
     assert.isTrue(
-      isUnsupportedLockfileVersion({
-        _tag: "UnsupportedLockfileVersion",
-        format: "npm",
-        lockfileVersion: 2,
-        minimumSupported: 3,
-        message: "…"
-      })
+      isUnsupportedLockfileVersion(
+        taggedRecord({
+          tag: "UnsupportedLockfileVersion",
+          fields: {
+            format: "npm",
+            lockfileVersion: 2,
+            minimumSupported: 3,
+            message: "…"
+          }
+        })
+      )
     )
   })
 
   it("rejects missing fields, wrong field types and formats outside the gated domain", () => {
-    const valid = {
-      _tag: "UnsupportedLockfileVersion",
-      format: "npm",
-      lockfileVersion: 2,
-      minimumSupported: 3,
-      message: "too old"
-    }
+    const valid = taggedRecord({
+      tag: "UnsupportedLockfileVersion",
+      fields: {
+        format: "npm",
+        lockfileVersion: 2,
+        minimumSupported: 3,
+        message: "too old"
+      }
+    })
     for (const incomplete of [
       { format: "npm", lockfileVersion: 2, minimumSupported: 3, message: "too old" },
-      { _tag: "UnsupportedLockfileVersion", lockfileVersion: 2, minimumSupported: 3, message: "too old" },
-      { _tag: "UnsupportedLockfileVersion", format: "npm", minimumSupported: 3, message: "too old" },
-      { _tag: "UnsupportedLockfileVersion", format: "npm", lockfileVersion: 2, message: "too old" },
-      { _tag: "UnsupportedLockfileVersion", format: "npm", lockfileVersion: 2, minimumSupported: 3 }
+      taggedRecord({
+        tag: "UnsupportedLockfileVersion",
+        fields: { lockfileVersion: 2, minimumSupported: 3, message: "too old" }
+      }),
+      taggedRecord({
+        tag: "UnsupportedLockfileVersion",
+        fields: { format: "npm", minimumSupported: 3, message: "too old" }
+      }),
+      taggedRecord({
+        tag: "UnsupportedLockfileVersion",
+        fields: { format: "npm", lockfileVersion: 2, message: "too old" }
+      }),
+      taggedRecord({
+        tag: "UnsupportedLockfileVersion",
+        fields: { format: "npm", lockfileVersion: 2, minimumSupported: 3 }
+      })
     ]) {
       assert.isFalse(isUnsupportedLockfileVersion(incomplete))
     }
@@ -1823,13 +1873,15 @@ describe("supported lockfile versions", () => {
   })
 
   it("accepts complete structural and class causes for both gated formats", () => {
-    const npm = {
-      _tag: "UnsupportedLockfileVersion",
-      format: "npm",
-      lockfileVersion: 2,
-      minimumSupported: 3,
-      message: "too old"
-    }
+    const npm = taggedRecord({
+      tag: "UnsupportedLockfileVersion",
+      fields: {
+        format: "npm",
+        lockfileVersion: 2,
+        minimumSupported: 3,
+        message: "too old"
+      }
+    })
     const pnpm = Struct.assign(npm, { format: "pnpm", lockfileVersion: "6.0", minimumSupported: 9 })
     assert.isTrue(isUnsupportedLockfileVersion(npm))
     assert.isTrue(isUnsupportedLockfileVersion(pnpm))
@@ -1841,8 +1893,8 @@ describe("supported lockfile versions", () => {
     "pnpm: a pre-v9 lockfile fails typed at validation",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const error = yield* failure({ relative: "pnpm/unsupported-v6/pnpm-lock.yaml", format: "pnpm" })
-      assert.strictEqual(error._tag, "LockfileParseError")
-      if (error._tag !== "LockfileParseError") return
+      assert.isTrue(LockfileParseError.is(error))
+      if (!LockfileParseError.is(error)) return
       assert.strictEqual(error.format, "pnpm")
       assert.strictEqual(error.stage, "Validation", "validation, not framing: the document was located")
       const cause = error.cause
@@ -1850,7 +1902,6 @@ describe("supported lockfile versions", () => {
         isUnsupportedLockfileVersion(cause),
         'the typed cause tells "too old" from "malformed" without parsing prose'
       )
-      assert.strictEqual(cause._tag, "UnsupportedLockfileVersion")
       assert.strictEqual(cause.lockfileVersion, "6.0")
       assert.strictEqual(
         cause.minimumSupported,
@@ -1864,13 +1915,12 @@ describe("supported lockfile versions", () => {
     "npm: a lockfileVersion 2 lockfile fails typed at validation",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const error = yield* failure({ relative: "npm/unsupported-v2/package-lock.json", format: "npm" })
-      assert.strictEqual(error._tag, "LockfileParseError")
-      if (error._tag !== "LockfileParseError") return
+      assert.isTrue(LockfileParseError.is(error))
+      if (!LockfileParseError.is(error)) return
       assert.strictEqual(error.format, "npm")
       assert.strictEqual(error.stage, "Validation")
       const cause = error.cause
       assertTrue(isUnsupportedLockfileVersion(cause))
-      assert.strictEqual(cause._tag, "UnsupportedLockfileVersion")
       assert.strictEqual(cause.lockfileVersion, 2)
       assert.strictEqual(cause.minimumSupported, 3)
     })
@@ -1880,8 +1930,8 @@ describe("supported lockfile versions", () => {
     "npm: a lockfileVersion 1 lockfile fails as TOO OLD, not as malformed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const error = yield* failure({ relative: "npm/unsupported-v1/package-lock.json", format: "npm" })
-      assert.strictEqual(error._tag, "LockfileParseError")
-      if (error._tag !== "LockfileParseError") return
+      assert.isTrue(LockfileParseError.is(error))
+      if (!LockfileParseError.is(error)) return
       assert.strictEqual(error.format, "npm")
       assert.strictEqual(error.stage, "Validation")
       assert.isTrue(
@@ -1898,8 +1948,8 @@ describe("supported lockfile versions", () => {
     "pnpm: a pre-v9 SINGLE-PROJECT lockfile fails as too old, not as malformed",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const error = yield* failure({ relative: "pnpm/unsupported-v6-single/pnpm-lock.yaml", format: "pnpm" })
-      assert.strictEqual(error._tag, "LockfileParseError")
-      if (error._tag !== "LockfileParseError") return
+      assert.isTrue(LockfileParseError.is(error))
+      if (!LockfileParseError.is(error)) return
       assert.strictEqual(error.format, "pnpm")
       assert.strictEqual(error.stage, "Validation")
       assert.isTrue(
@@ -1916,8 +1966,8 @@ describe("supported lockfile versions", () => {
     "a supported lockfile with a broken shape still fails as MALFORMED",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
       const error = yield* Effect.flip(Lockfile.parse("lockfileVersion: '9.0'\nimporters: 7\n", { format: "pnpm" }))
-      assert.strictEqual(error._tag, "LockfileParseError")
-      if (error._tag !== "LockfileParseError") return
+      assert.isTrue(LockfileParseError.is(error))
+      if (!LockfileParseError.is(error)) return
       assert.strictEqual(error.stage, "Validation")
       assert.isFalse(
         isUnsupportedLockfileVersion(error.cause),

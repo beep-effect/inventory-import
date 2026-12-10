@@ -116,17 +116,17 @@ export class WorkspaceDependency extends S.Class<WorkspaceDependency, { readonly
    *   depType: "dependencies",
    *   constraint: "workspace:*"
    * })
-   * edge.withEndpoints("@acme/app", "@acme/lib").to // => "@acme/lib"
+   * edge.withEndpoints({ from: "@acme/app", to: "@acme/lib" }).to // => "@acme/lib"
    * ```
    *
    * @category combinators
    */
-  withEndpoints(from: string, to: string): WorkspaceDependency {
-    return from === this.from && to === this.to
+  withEndpoints(endpoints: { readonly from: string; readonly to: string }): WorkspaceDependency {
+    return endpoints.from === this.from && endpoints.to === this.to
       ? this
       : WorkspaceDependency.make({
-          from,
-          to,
+          from: endpoints.from,
+          to: endpoints.to,
           depType: this.depType,
           constraint: this.constraint
         })

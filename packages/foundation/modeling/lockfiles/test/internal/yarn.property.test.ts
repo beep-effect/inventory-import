@@ -9,12 +9,12 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
+import * as O from "@beep/utils/Option"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { LockfileFields } from "../../src/internal/shared.ts"

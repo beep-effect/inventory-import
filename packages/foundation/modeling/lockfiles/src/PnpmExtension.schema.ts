@@ -9,7 +9,9 @@ import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { BunExtension } from "./BunExtension.schema.ts"
 import { $I } from "./internal/identity.ts"
+import { lockfileStatics } from "./internal/statics.ts"
 
 /**
  * A pnpm catalog entry's declared specifier and the version it resolved to.
@@ -107,12 +109,7 @@ export const PnpmCatalogs = S.Record(
   $I.annotate("PnpmCatalogs", {
     description: "Catalog names mapped to package versions or specifier/version pairs preserved from the pnpm lockfile."
   }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema),
-    is: S.is(schema)
-  }))
+  withStatics(lockfileStatics)
 )
 
 export type PnpmCatalogs = typeof PnpmCatalogs.Type
@@ -124,8 +121,8 @@ export declare namespace PnpmCatalogs {
    * @category models
    */
   export type Encoded = {
-    [x: string]: {
-      [x: string]: string | PnpmCatalogPin.Encoded
+    readonly [x: string]: {
+      readonly [x: string]: string | PnpmCatalogPin.Encoded
     }
   }
 }
@@ -240,4 +237,35 @@ export declare namespace PnpmExtension {
       readonly excludeLinksFromLockfile?: boolean
     }
   }
+}
+
+/**
+ * Format-specific lockfile extension metadata for pnpm or bun.
+ *
+ * **Example** (Validate a pnpm extension)
+ *
+ * ```ts
+ * import { LockfileExtension, PnpmExtension } from "@beep/lockfiles/PnpmExtension"
+ *
+ * LockfileExtension.is(PnpmExtension.make({})) // => true
+ * ```
+ *
+ * @category models
+ */
+export const LockfileExtension = S.Union([PnpmExtension, BunExtension]).pipe(
+  S.toTaggedUnion("_tag"),
+  $I.annotate("LockfileExtension", {
+    description: "Format-specific lockfile extension metadata for pnpm or bun."
+  })
+)
+
+export type LockfileExtension = typeof LockfileExtension.Type
+
+export declare namespace LockfileExtension {
+  /**
+   * `LockfileExtension` as it is encoded.
+   *
+   * @category models
+   */
+  export type Encoded = PnpmExtension.Encoded | BunExtension.Encoded
 }

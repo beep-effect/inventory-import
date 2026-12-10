@@ -7,61 +7,18 @@
 import { assert, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { BunExtension } from "@beep/lockfiles/BunExtension"
-import { ImporterDependency } from "@beep/lockfiles/ImporterDependency"
 import { Lockfile, LockfileFramingError, LockfileParseError } from "@beep/lockfiles/Lockfile"
 import { LockfileFormat } from "@beep/lockfiles/LockfileFormat"
-import { LockfileImporter } from "@beep/lockfiles/LockfileImporter"
 import { PnpmExtension } from "@beep/lockfiles/PnpmExtension"
-import { DependencySpecifier } from "@beep/npm-spec/DependencySpecifier"
-import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 import { Yaml } from "@beep/yaml/Yaml"
 
+import { canonicalLockfile } from "./support/canonical.ts"
 import { defaultRuns, roundTrips } from "./support/fcRuns.ts"
-
-const withSpecifierReclassified = (dependency: ImporterDependency): ImporterDependency =>
-  ImporterDependency.make({
-    name: dependency.name,
-    specifier: Result.getOrThrowWith(
-      DependencySpecifier.FromString.decodeResult(dependency.specifier.raw).pipe(
-        Result.orElse(() => DependencySpecifier.FromString.decodeResult("^1.0.0"))
-      ),
-      (error) => error
-    ),
-    ...O.getSomesStruct({
-      version: O.fromUndefinedOr(dependency.version),
-      peerSuffix: O.fromUndefinedOr(dependency.peerSuffix)
-    }),
-    depType: dependency.depType
-  })
-
-const canonicalImporter = (importer: LockfileImporter): LockfileImporter =>
-  LockfileImporter.make({
-    path: importer.path,
-    dependencies: A.map(importer.dependencies, withSpecifierReclassified),
-    ...O.getSomesStruct({
-      name: O.fromUndefinedOr(importer.name),
-      version: O.fromUndefinedOr(importer.version)
-    })
-  })
-
-const canonicalLockfile = (value: Lockfile): Lockfile =>
-  Lockfile.make({
-    format: value.format,
-    lockfileVersion: value.lockfileVersion,
-    packages: value.packages,
-    workspaceDependencies: value.workspaceDependencies,
-    importers: A.map(value.importers, canonicalImporter),
-    ...O.getSomesStruct({
-      extension: O.fromUndefinedOr(value.extension)
-    })
-  })
 
 it.effect.prop(
   "Lockfile: values with specifiers reclassified from their raw text round-trip and preserve the model",
@@ -91,13 +48,6 @@ const parserSampleArbitrary = Arbitrary.schema(
     trusted: S.Array(S.Literals(["effect", "typescript"])),
     override: Version
   })
-)
-
-const JsonText = S.fromJsonString(S.Unknown).pipe(
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema)
-  }))
 )
 
 const buildSampleDocument = (input: {
@@ -155,8 +105,8 @@ for (const format of LockfileFormat.literals) {
     [parserSampleArbitrary],
     Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, unknown> {
       const document = buildSampleDocument({ format, sample })
-      const renderDialect = isJsonDialect ? JsonText.encodeEffect : Yaml.stringify
-      const readDialect = isJsonDialect ? JsonText.decodeEffect : Yaml.parse
+      const renderDialect = isJsonDialect ? UnknownValue.FromJson.encodeEffect : Yaml.stringify
+      const readDialect = isJsonDialect ? UnknownValue.FromJson.decodeEffect : Yaml.parse
       const text = yield* renderDialect(document)
       const parsed = yield* Lockfile.parse(text, { format })
       const reread = yield* readDialect(text)

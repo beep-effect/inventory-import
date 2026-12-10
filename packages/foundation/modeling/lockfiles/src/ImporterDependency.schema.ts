@@ -23,7 +23,7 @@ import { $I } from "./internal/identity.ts"
  *   encoding round-trips the exact original string byte-for-byte.
  * - `version` — the concrete resolved version, populated by pnpm only. pnpm records `{ specifier, version }` per
  *   importer dependency, and the parser splits pnpm's peer-disambiguation suffix off into `peerSuffix`, so `version` is
- *   always the plain version or a non-registry resolution (`link:../utils`, `file:...`). A `file:` resolution is
+ *   always the plain version or a non-registry resolution (`link:` or `file:` protocol strings). A `file:` resolution is
  *   suffixed like a registry version when the package declares peers and is split the same way; a `link:` is never
  *   suffixed and passes through verbatim. bun and npm record resolved versions on their package entries instead, so for
  *   those formats `version` is absent and a consumer joins by `name` against `Lockfile.packages`.

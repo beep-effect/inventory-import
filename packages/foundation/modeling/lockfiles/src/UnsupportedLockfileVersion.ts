@@ -77,6 +77,32 @@ export interface UnsupportedLockfileVersion {
 }
 
 /**
+ * Construct an {@link UnsupportedLockfileVersion} cause record through its tagged schema.
+ *
+ * **Example** (Build an unsupported-version cause)
+ *
+ * ```ts
+ * import { isUnsupportedLockfileVersion, unsupportedLockfileVersion } from "@beep/lockfiles/UnsupportedLockfileVersion"
+ *
+ * const cause = unsupportedLockfileVersion({
+ *   format: "npm",
+ *   lockfileVersion: 2,
+ *   minimumSupported: 3,
+ *   message: "npm lockfileVersion 2 is not supported"
+ * })
+ * isUnsupportedLockfileVersion(cause) // => true
+ * ```
+ *
+ * @category constructors
+ */
+export const unsupportedLockfileVersion = (input: {
+  readonly format: "npm" | "pnpm"
+  readonly lockfileVersion: string | number
+  readonly minimumSupported: number
+  readonly message: string
+}): UnsupportedLockfileVersion => UnsupportedLockfileVersionSchema.make(input)
+
+/**
  * Whether a `LockfileParseError.cause` is an {@link UnsupportedLockfileVersion}.
  *
  * **Details**

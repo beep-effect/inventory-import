@@ -9,17 +9,15 @@ import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 
-import { Lockfile, LockfileFramingError, LockfileParseError, materializeFailure } from "@beep/lockfiles/Lockfile"
+import { Lockfile, LockfileFramingError, LockfileParseError } from "@beep/lockfiles/Lockfile"
 import { LockfileImporter } from "@beep/lockfiles/LockfileImporter"
 import { PnpmExtension } from "@beep/lockfiles/PnpmExtension"
 import { ResolvedPackage } from "@beep/lockfiles/ResolvedPackage"
 import { WorkspaceDependency } from "@beep/lockfiles/WorkspaceDependency"
 
-import { framingFailure, validationFailure } from "../src/internal/shared.ts"
-
 it.effect(
   "public failure messages explain each parsing and framing outcome",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, Lockfile> {
     assert.strictEqual(
       LockfileParseError.make({ format: "npm", stage: "Syntax", cause: "bad" }).message,
       "Failed to parse npm lockfile: the content is not well-formed"
@@ -44,9 +42,10 @@ it.effect(
       LockfileFramingError.make({ format: "pnpm", reason: "NoLockfileDocument", documents: 0 }).message,
       "Failed to parse pnpm lockfile: the content carries no lockfile document (0 YAML document(s) found)"
     )
-    const cause = { detail: "invalid" }
-    assert.strictEqual(materializeFailure(validationFailure(cause))("npm")._tag, "LockfileParseError")
-    assert.strictEqual(materializeFailure("pnpm", framingFailure("NoImporters", 1))._tag, "LockfileFramingError")
+    const invalidNpm = yield* Effect.flip(Lockfile.parse('{"lockfileVersion":3}', { format: "npm" }))
+    assert.isTrue(LockfileParseError.is(invalidNpm))
+    const emptyPnpm = yield* Effect.flip(Lockfile.parse("lockfileVersion: '9.0'\n", { format: "pnpm" }))
+    assert.isTrue(LockfileFramingError.is(emptyPnpm))
   })
 )
 

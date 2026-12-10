@@ -15,6 +15,7 @@ import * as R from "effect/Record"
 
 import { Lockfile } from "@beep/lockfiles/Lockfile"
 import type { LockfileFormat } from "@beep/lockfiles/LockfileFormat"
+import { CatalogSpecifier, RangeSpecifier, WorkspaceSpecifier } from "@beep/npm-spec/DependencySpecifier"
 
 import { peerDeclarations } from "../src/internal/shared.ts"
 import { fixture } from "./support/fixtures.ts"
@@ -42,13 +43,13 @@ describe("Lockfile.importers", () => {
 
         const lodash = yield* Effect.fromOption(core.dependency("lodash"))
         assert.strictEqual(lodash.specifier.raw, "4.17.21")
-        assert.strictEqual(lodash.specifier._tag, "Range")
+        assert.isTrue(RangeSpecifier.is(lodash.specifier))
         assert.strictEqual(lodash.version, "4.17.21")
         assert.strictEqual(lodash.depType, "dependencies")
 
         const utils = yield* Effect.fromOption(core.dependency("@test-monorepo/utils"))
         assert.strictEqual(utils.specifier.raw, "workspace:*")
-        assert.strictEqual(utils.specifier._tag, "Workspace")
+        assert.isTrue(WorkspaceSpecifier.is(utils.specifier))
         assert.strictEqual(utils.version, "link:../utils")
 
         const ts = yield* Effect.fromOption(core.dependency("typescript"))
@@ -63,7 +64,7 @@ describe("Lockfile.importers", () => {
         const lockfile = yield* parseFixture({ relative: "pnpm/v3/pnpm-lock.yaml", format: "pnpm" })
         const core = yield* Effect.fromOption(lockfile.importer("packages/core"))
         const lodash = yield* Effect.fromOption(core.dependency("lodash"))
-        assert.strictEqual(lodash.specifier._tag, "Catalog")
+        assert.isTrue(CatalogSpecifier.is(lodash.specifier))
         assert.strictEqual(lodash.specifier.raw, "catalog:")
         assert.strictEqual(lodash.version, "4.17.23")
       })
@@ -144,7 +145,7 @@ describe("Lockfile.importers", () => {
         )
 
         const react = yield* Effect.fromOption(core.dependency("react"))
-        assert.strictEqual(react.specifier._tag, "Catalog")
+        assert.isTrue(CatalogSpecifier.is(react.specifier))
         assert.strictEqual(react.specifier.raw, "catalog:")
       })
     )

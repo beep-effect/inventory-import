@@ -8,30 +8,12 @@ import { assert, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { ImporterDependency } from "@beep/lockfiles/ImporterDependency"
-import { DependencySpecifier } from "@beep/npm-spec/DependencySpecifier"
 
+import { withSpecifierReclassified } from "./support/canonical.ts"
 import { defaultRuns } from "./support/fcRuns.ts"
-
-const withSpecifierReclassified = (dependency: ImporterDependency): ImporterDependency =>
-  ImporterDependency.make({
-    name: dependency.name,
-    specifier: Result.getOrThrowWith(
-      DependencySpecifier.FromString.decodeResult(dependency.specifier.raw).pipe(
-        Result.orElse(() => DependencySpecifier.FromString.decodeResult("^1.0.0"))
-      ),
-      (error) => error
-    ),
-    ...O.getSomesStruct({
-      version: O.fromUndefinedOr(dependency.version),
-      peerSuffix: O.fromUndefinedOr(dependency.peerSuffix)
-    }),
-    depType: dependency.depType
-  })
 
 it.effect.prop(
   "ImporterDependency: values with the specifier reclassified from its raw text round-trip and preserve the model",

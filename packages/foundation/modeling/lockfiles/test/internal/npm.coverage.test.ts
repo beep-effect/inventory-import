@@ -9,34 +9,16 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as S from "effect/Schema"
 
-import { Lockfile } from "@beep/lockfiles/Lockfile"
-import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { parseNpm } from "../../src/internal/npm.ts"
-import type { LockfileFields } from "../../src/internal/shared.ts"
-
-const JsonDocument = S.fromJsonString(S.Unknown).pipe(
-  withStatics((schema) => ({
-    encodeEffect: S.encodeEffect(schema)
-  }))
-)
-
-const makeNpmLockfile = (fields: LockfileFields): Lockfile =>
-  Lockfile.make({
-    format: "npm",
-    lockfileVersion: fields.lockfileVersion,
-    packages: fields.packages,
-    workspaceDependencies: fields.workspaceDependencies,
-    importers: fields.importers,
-    ...O.getSomesStruct({ extension: O.fromUndefinedOr(fields.extension) })
-  })
+import { makeTestLockfile } from "../support/canonical.ts"
 
 it.effect(
   "link stubs preserve fallbacks, omit missing manifests and skip nameless or versionless rows",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-    const text = yield* JsonDocument.encodeEffect({
+    const text = yield* UnknownValue.FromJson.encodeEffect({
       lockfileVersion: 3,
       packages: {
         "node_modules/": { link: true, name: "" },
@@ -124,7 +106,7 @@ it.effect(
 it.effect(
   "npm resolution skips unmodeled positions and every emitted target has a package row",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
-    const text = yield* JsonDocument.encodeEffect({
+    const text = yield* UnknownValue.FromJson.encodeEffect({
       lockfileVersion: 3,
       packages: {
         "node_modules/consumer": { version: "1", dependencies: { dep: "*", missing: "*", nameless: "*", app: "*" } },
@@ -140,7 +122,7 @@ it.effect(
       }
     })
     const fields = yield* parseNpm(text)
-    const lockfile = makeNpmLockfile(fields)
+    const lockfile = makeTestLockfile({ format: "npm", fields })
     assert.deepStrictEqual(
       O.map(lockfile.packageByInstanceId("node_modules/consumer"), (pkg) => pkg.resolved),
       O.some({ dep: "node_modules/dep", app: "node_modules/app" })

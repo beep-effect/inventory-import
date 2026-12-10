@@ -11,21 +11,10 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
-import { Lockfile } from "@beep/lockfiles/Lockfile"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { parsePnpm } from "../../src/internal/pnpm.ts"
-import type { LockfileFields } from "../../src/internal/shared.ts"
-
-const makePnpmLockfile = (fields: LockfileFields): Lockfile =>
-  Lockfile.make({
-    format: "pnpm",
-    lockfileVersion: fields.lockfileVersion,
-    packages: fields.packages,
-    workspaceDependencies: fields.workspaceDependencies,
-    importers: fields.importers,
-    ...O.getSomesStruct({ extension: O.fromUndefinedOr(fields.extension) })
-  })
+import { makeTestLockfile } from "../support/canonical.ts"
 
 it.effect(
   "unnameable links and empty dependency names stay omitted and publish paths cannot escape the workspace",
@@ -109,7 +98,7 @@ it.effect(
       }
     })
     const fields = yield* parsePnpm(text, false)
-    const lockfile = makePnpmLockfile(fields)
+    const lockfile = makeTestLockfile({ format: "pnpm", fields })
     assert.deepStrictEqual(
       O.map(lockfile.packageByInstanceId("packages/app"), (pkg) => [pkg.resolved, pkg.unresolvedEdges]),
       O.some([

@@ -226,15 +226,14 @@ export const readPnpmPackageManager = Effect.fn("PnpmEnvLockfile.readPackageMana
   content: string
 ): Effect.fn.Return<O.Option<PackageManagerLock>, ParseFailure> {
   const raw = yield* decodePreamble(content)
-  return yield* Effect.transposeOption(
-    O.flatMap(raw, (preamble) =>
-      O.map(
-        O.flatMap(rootDeclarations({ raw: preamble, section: "packageManagerDependencies" }), (record) =>
-          own({ record, key: PNPM })
-        ),
-        (declared) => packageManagerLock({ raw: preamble, declared })
+  return yield* raw.pipe(
+    O.flatMap((preamble) =>
+      rootDeclarations({ raw: preamble, section: "packageManagerDependencies" }).pipe(
+        O.flatMap((record) => own({ record, key: PNPM })),
+        O.map((declared) => packageManagerLock({ raw: preamble, declared }))
       )
-    )
+    ),
+    Effect.transposeOption
   )
 })
 

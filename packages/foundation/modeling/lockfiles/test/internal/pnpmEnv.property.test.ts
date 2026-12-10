@@ -13,6 +13,7 @@ import * as S from "effect/Schema"
 
 import { ConfigDependencyLock } from "@beep/lockfiles/ConfigDependencyLock"
 import { PackageManagerLock } from "@beep/lockfiles/PackageManagerLock"
+import type { YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { readPnpmConfigDependencies, readPnpmPackageManager } from "../../src/internal/pnpmEnv.ts"
@@ -28,8 +29,9 @@ const sampleArbitrary = Arbitrary.schema(
   })
 )
 
-const renderWithSeparator = Effect.fnUntraced(function* (value: unknown): Effect.fn.Return<string, unknown> {
-  return `${yield* Yaml.stringify(value)}\n---\n`
+const renderWithSeparator = Effect.fnUntraced(function* (value: unknown): Effect.fn.Return<string, YamlStringifyError> {
+  const rendered = yield* Yaml.stringify(value)
+  return `${rendered}\n---\n`
 })
 
 it.effect.prop(
@@ -55,7 +57,8 @@ it.effect.prop(
     const parsed = yield* Yaml.parse(stringified)
     const canonical = yield* renderWithSeparator(parsed)
     assert.strictEqual(canonical, text)
-    const rerendered = yield* renderWithSeparator((yield* Yaml.parseAll(canonical))[0])
+    const parsedAll = yield* Yaml.parseAll(canonical)
+    const rerendered = yield* renderWithSeparator(parsedAll[0])
     assert.strictEqual(rerendered, canonical)
     const manager = yield* readPnpmPackageManager(text)
     const configs = yield* readPnpmConfigDependencies(text)

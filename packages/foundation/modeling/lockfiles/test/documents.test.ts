@@ -12,7 +12,7 @@ import * as Str from "effect/String"
 import { Lockfile, LockfileFramingError, LockfileParseError } from "@beep/lockfiles/Lockfile"
 import type { LockfileFormat } from "@beep/lockfiles/LockfileFormat"
 import { PnpmEnvLockfile } from "@beep/lockfiles/PnpmEnvLockfile"
-import { PnpmCatalogPin } from "@beep/lockfiles/PnpmExtension"
+import { PnpmCatalogPin, PnpmExtension } from "@beep/lockfiles/PnpmExtension"
 import { isUnsupportedLockfileVersion } from "@beep/lockfiles/UnsupportedLockfileVersion"
 
 import { fixture } from "./support/fixtures.ts"
@@ -20,7 +20,7 @@ import { fixture } from "./support/fixtures.ts"
 const framingError = Effect.fnUntraced(function* (input: {
   readonly content: string
   readonly format: LockfileFormat
-}): Effect.fn.Return<LockfileFramingError, unknown> {
+}): Effect.fn.Return<LockfileFramingError, Lockfile> {
   const error = yield* Effect.flip(Lockfile.parse(input.content, { format: input.format }))
   assert.instanceOf(error, LockfileFramingError)
   assert.strictEqual(error.format, input.format)
@@ -84,8 +84,8 @@ describe("document framing: a pnpm lockfile is the last document of its YAML str
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
         const lockfile = yield* Lockfile.parse(fixture("pnpm/multidoc/pnpm-lock.yaml"), { format: "pnpm" })
 
-        assert.strictEqual(lockfile.extension?._tag, "pnpm")
-        if (lockfile.extension?._tag === "pnpm") {
+        assert.isTrue(PnpmExtension.is(lockfile.extension))
+        if (PnpmExtension.is(lockfile.extension)) {
           assert.deepStrictEqual(
             lockfile.extension.catalogs?.effect,
             { effect: PnpmCatalogPin.make({ specifier: "4.0.0-beta.94", version: "4.0.0-beta.94" }) },
@@ -192,7 +192,7 @@ describe("document framing: a pnpm lockfile is the last document of its YAML str
             [],
             "the preamble's config dependency must not surface as a workspace package"
           )
-          assert.strictEqual(lockfile.extension?._tag, "pnpm")
+          assert.isTrue(PnpmExtension.is(lockfile.extension))
         })
       )
     }
@@ -380,7 +380,7 @@ describe("document framing: a pnpm lockfile is the last document of its YAML str
 
         assert.instanceOf(error, LockfileFramingError)
         assert.isFalse(LockfileParseError.is(error))
-        assert.strictEqual(error._tag, "LockfileFramingError")
+        assert.isTrue(LockfileFramingError.is(error))
       })
     )
   })

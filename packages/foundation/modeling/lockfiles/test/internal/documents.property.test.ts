@@ -9,6 +9,7 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
+import type { YamlStringifyError } from "@beep/yaml/Yaml"
 import { Yaml } from "@beep/yaml/Yaml"
 
 import { PnpmStream, SelectedDocument, selectSoleDocument, splitPnpmStream } from "../../src/internal/documents.ts"
@@ -20,8 +21,10 @@ roundTrips("PnpmStream", PnpmStream)
 const renderTwoDocuments = Effect.fnUntraced(function* (input: {
   readonly preamble: unknown
   readonly main: unknown
-}): Effect.fn.Return<string, unknown> {
-  return `${yield* Yaml.stringify(input.preamble)}\n---\n${yield* Yaml.stringify(input.main)}`
+}): Effect.fn.Return<string, YamlStringifyError> {
+  const first = yield* Yaml.stringify(input.preamble)
+  const second = yield* Yaml.stringify(input.main)
+  return `${first}\n---\n${second}`
 })
 
 it.effect.prop(
@@ -34,7 +37,8 @@ it.effect.prop(
     assert.deepStrictEqual(selected.document, value)
     assert.deepStrictEqual(stream.main, value)
     const canonical = yield* Yaml.stringify(selected.document)
-    const rerendered = yield* Yaml.stringify((yield* selectSoleDocument(canonical)).document)
+    const canonicalSelected = yield* selectSoleDocument(canonical)
+    const rerendered = yield* Yaml.stringify(canonicalSelected.document)
     assert.strictEqual(rerendered, canonical)
     const reparsedSelected = yield* selectSoleDocument(canonical)
     assert.deepStrictEqual(reparsedSelected, selected)

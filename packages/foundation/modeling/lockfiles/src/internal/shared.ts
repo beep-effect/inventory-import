@@ -22,18 +22,18 @@ import type { DependencyField } from "@beep/npm-spec/DependencySection"
 import { DependencySpecifier } from "@beep/npm-spec/DependencySpecifier"
 import type { IntegrityHashBrand } from "@beep/npm-spec/IntegrityHash"
 import { IntegrityHash } from "@beep/npm-spec/IntegrityHash"
-import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import * as O from "@beep/utils/Option"
 
-import { BunExtension } from "../BunExtension.schema.ts"
 import type { ImporterDependency } from "../ImporterDependency.schema.ts"
+import { FramingReason } from "../LockfileFormat.ts"
 import { LockfileImporter } from "../LockfileImporter.schema.ts"
-import { PnpmExtension } from "../PnpmExtension.schema.ts"
+import { LockfileExtension } from "../PnpmExtension.schema.ts"
 import { ResolvedPackage } from "../ResolvedPackage.schema.ts"
-import type { UnsupportedLockfileVersion } from "../UnsupportedLockfileVersion.ts"
+import { unsupportedLockfileVersion } from "../UnsupportedLockfileVersion.ts"
 import { WorkspaceDependency } from "../WorkspaceDependency.schema.ts"
 import { $I } from "./identity.ts"
+import { lockfileStatics, peerMetaEntrySchema } from "./statics.ts"
 
 /**
  * The four dependency sections of a manifest, in a stable order.
@@ -187,7 +187,8 @@ const trailingGroupsStart = (raw: string): O.Option<number> => {
  * import { splitPeerSuffix } from "./shared.ts"
  *
  * const split = splitPeerSuffix("1.0.0(effect@4.0.0)")
- * [split.plain, split.peerSuffix] // => ["1.0.0", "(effect@4.0.0)"]
+ * const parts = [split.plain, split.peerSuffix]
+ * parts // => ["1.0.0", "(effect@4.0.0)"]
  * ```
  *
  * @category converting
@@ -309,10 +310,13 @@ export const splitNameVersion = (key: string): O.Option<NameVersion.Encoded> =>
 export const installNameOf = (key: string): O.Option<string> => {
   const segments = Str.split("/")(key)
   return O.map(O.liftPredicate(A.lastNonEmpty(segments), Str.isNonEmpty), (last) =>
-    O.match(O.filter(A.get(segments, A.length(segments) - 2), Str.startsWith("@")), {
-      onNone: () => last,
-      onSome: (scope) => `${scope}/${last}`
-    })
+    A.get(segments, A.length(segments) - 2).pipe(
+      O.filter(Str.startsWith("@")),
+      O.match({
+        onNone: () => last,
+        onSome: (scope) => `${scope}/${last}`
+      })
+    )
   )
 }
 
@@ -334,14 +338,14 @@ const buildImporterDependency = (input: {
 }): O.Option<ImporterDependencyInput> =>
   Str.isEmpty(input.name)
     ? O.none()
-    : O.map(
-        Result.getSuccess(DependencySpecifier.FromString.decodeResult(input.specifier)),
-        (classified): ImporterDependencyInput => ({
+    : DependencySpecifier.FromString.decodeResult(input.specifier).pipe(
+        Result.getSuccess,
+        O.map((classified): ImporterDependencyInput => ({
           name: input.name,
           specifier: classified,
           depType: input.depType,
           ...recordedVersion(input.version)
-        })
+        }))
       )
 
 /**
@@ -433,16 +437,7 @@ export class PeerDeclarations extends S.Opaque<PeerDeclarations, { readonly bran
         description: "Declared peer dependencies keyed by package name."
       })
     ),
-    peerDependenciesMeta: S.Record(
-      S.String,
-      S.Struct({
-        optional: S.Boolean.pipe(
-          S.annotateKey({
-            description: "Whether this peer dependency is optional."
-          })
-        )
-      })
-    ).pipe(
+    peerDependenciesMeta: S.Record(S.String, peerMetaEntrySchema()).pipe(
       S.annotateKey({
         description: "Optionality metadata keyed by peer dependency name."
       })
@@ -648,13 +643,12 @@ export const requireLockfileVersion: {
     if (Number.isFinite(parsed) && parsed >= minimum) return Effect.void
     const encoded = VersionMessage.encodeResult(raw)
     const rendered = Result.isSuccess(encoded) ? encoded.success : "null"
-    const cause: UnsupportedLockfileVersion = {
-      _tag: "UnsupportedLockfileVersion",
+    const cause = unsupportedLockfileVersion({
       format,
       lockfileVersion: raw,
       minimumSupported: minimum,
       message: `${format} lockfileVersion ${rendered} is not supported: @beep/lockfiles parses ${format} lockfileVersion ${minimum} and newer`
-    }
+    })
     return Effect.fail(validationFailure(cause))
   }
 )
@@ -701,41 +695,6 @@ export const gatePnpmVersion = (document: unknown): Effect.Effect<string, ParseF
       requireLockfileVersion("pnpm", probe.lockfileVersion).pipe(Effect.as(String(probe.lockfileVersion)))
     )
   )
-
-/**
- * Reasons a parsed YAML stream has no unique lockfile document.
- *
- * **Example** (Recognize a framing reason)
- *
- * ```ts
- * import { FramingReason } from "./shared.ts"
- *
- * FramingReason.is("NoImporters") // => true
- * ```
- *
- * @category models
- */
-export const FramingReason = LiteralKit(["NoLockfileDocument", "NoImporters", "UnexpectedDocuments"]).pipe(
-  $I.annotate("FramingReason", {
-    description: "Reasons a parsed YAML stream has no unique lockfile document."
-  }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
-)
-
-export type FramingReason = typeof FramingReason.Type
-
-export declare namespace FramingReason {
-  /**
-   * `FramingReason` as it is encoded.
-   *
-   * @category models
-   */
-  export type Encoded = "NoLockfileDocument" | "NoImporters" | "UnexpectedDocuments"
-}
 
 /**
  * Syntax failure preserving the original engine throwable without transformation.
@@ -891,12 +850,7 @@ export const ContentFailure = S.Union([SyntaxFailure, ValidationFailure]).pipe(
   $I.annotate("ContentFailure", {
     description: "Syntax or validation failure preserving the original engine throwable without transformation."
   }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema),
-    is: S.is(schema)
-  }))
+  withStatics(lockfileStatics)
 )
 
 export type ContentFailure = typeof ContentFailure.Type
@@ -998,12 +952,7 @@ export const ParseFailure = S.Union([SyntaxFailure, ValidationFailure, FramingFa
   $I.annotate("ParseFailure", {
     description: "Parser failure discriminated by syntax, validation or framing stage."
   }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema),
-    is: S.is(schema)
-  }))
+  withStatics(lockfileStatics)
 )
 
 export type ParseFailure = typeof ParseFailure.Type
@@ -1079,29 +1028,6 @@ export const framingFailure: {
    */
   (reason: FramingReason, documents: number): ParseFailure
 } = dual(2, (reason: FramingReason, documents: number): ParseFailure => FramingFailure.make({ reason, documents }))
-
-/**
- * Format-specific lockfile extension metadata for pnpm or bun.
- *
- * @category models
- */
-export const LockfileExtension = S.Union([PnpmExtension, BunExtension]).pipe(
-  S.toTaggedUnion("_tag"),
-  $I.annotate("LockfileExtension", {
-    description: "Format-specific lockfile extension metadata for pnpm or bun."
-  })
-)
-
-export type LockfileExtension = typeof LockfileExtension.Type
-
-export declare namespace LockfileExtension {
-  /**
-   * `LockfileExtension` as it is encoded.
-   *
-   * @category models
-   */
-  export type Encoded = PnpmExtension.Encoded | BunExtension.Encoded
-}
 
 /**
  * Plain field bundle normalized by a format parser before constructing the public Lockfile.
@@ -1274,7 +1200,7 @@ export declare namespace WorkspaceEntry {
 const LOCAL_PROTOCOLS = ["workspace:", "link:", "file:"] as const
 
 /**
- * Whether the specifier is a workspace, link or file reference (`"workspace:*"`, `"link:../foo"`, `"file:../bar"`).
+ * Whether the specifier is a workspace, link or file reference (`"workspace:*"`, `"link:"`, `"file:"`).
  *
  * **Example** (Recognize local dependency protocols)
  *

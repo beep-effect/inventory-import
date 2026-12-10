@@ -13,28 +13,25 @@ import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
-import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
-import { ImporterDependency } from "@beep/lockfiles/ImporterDependency"
-import { LockfileImporter } from "@beep/lockfiles/LockfileImporter"
-import { DependencySpecifier } from "@beep/npm-spec/DependencySpecifier"
+import { FramingReason } from "@beep/lockfiles/LockfileFormat"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import {
   ContentFailure,
-  extractWorkspaceDeps,
   FramingFailure,
-  FramingReason,
-  importerDependencies,
   LockfileFields,
   ParseFailure,
   PeerDeclarations,
+  WorkspaceEntry,
+  extractWorkspaceDeps,
+  importerDependencies,
   peerDeclarations,
   splitNameVersion,
-  splitPeerSuffix,
-  WorkspaceEntry
+  splitPeerSuffix
 } from "../../src/internal/shared.ts"
+import { canonicalLockfileFields } from "../support/canonical.ts"
 import { defaultRuns, roundTrips } from "../support/fcRuns.ts"
 
 roundTrips("PeerDeclarations", PeerDeclarations)
@@ -44,46 +41,9 @@ roundTrips("FramingFailure", FramingFailure)
 roundTrips("ParseFailure", ParseFailure)
 roundTrips("WorkspaceEntry", WorkspaceEntry)
 
-const reclassifyDependency = (dep: ImporterDependency): ImporterDependency =>
-  ImporterDependency.make({
-    name: dep.name,
-    specifier: Result.getOrThrowWith(
-      DependencySpecifier.FromString.decodeResult(dep.specifier.raw).pipe(
-        Result.orElse(() => DependencySpecifier.FromString.decodeResult("*"))
-      ),
-      (error) => error
-    ),
-    ...O.getSomesStruct({
-      version: O.fromUndefinedOr(dep.version),
-      peerSuffix: O.fromUndefinedOr(dep.peerSuffix)
-    }),
-    depType: dep.depType
-  })
-
-const reclassifyImporter = (importer: LockfileImporter): LockfileImporter =>
-  LockfileImporter.make({
-    path: importer.path,
-    dependencies: A.map(importer.dependencies, reclassifyDependency),
-    ...O.getSomesStruct({
-      name: O.fromUndefinedOr(importer.name),
-      version: O.fromUndefinedOr(importer.version)
-    })
-  })
-
-const withSpecifiersReclassified = (value: LockfileFields): LockfileFields =>
-  LockfileFields.make({
-    lockfileVersion: value.lockfileVersion,
-    packages: value.packages,
-    workspaceDependencies: value.workspaceDependencies,
-    importers: A.map(value.importers, reclassifyImporter),
-    ...O.getSomesStruct({
-      extension: O.fromUndefinedOr(value.extension)
-    })
-  })
-
 it.effect.prop(
   "LockfileFields with specifiers reclassified from their raw text round-trip and preserve the normalized bundle",
-  [Arbitrary.schema(LockfileFields).pipe(Arbitrary.map(withSpecifiersReclassified))],
+  [Arbitrary.schema(LockfileFields).pipe(Arbitrary.map(canonicalLockfileFields))],
   Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
     const encoded = yield* LockfileFields.encodeEffect(value)
     const decoded = yield* LockfileFields.decodeEffect(encoded)

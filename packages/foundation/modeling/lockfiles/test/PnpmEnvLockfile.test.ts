@@ -7,6 +7,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
@@ -54,8 +55,8 @@ interface PreambleOptions {
 }
 
 const optionalLine = (input: {
-  readonly omit?: boolean
-  readonly value?: string
+  readonly omit: boolean | undefined
+  readonly value: string | undefined
   readonly fallback: string
 }): ReadonlyArray<string> => (input.omit === true ? [] : [P.isString(input.value) ? input.value : input.fallback])
 
@@ -93,7 +94,9 @@ const preamble = (options: PreambleOptions): string => {
   )
 }
 
-const lockOf = Effect.fnUntraced(function* (content: string): Effect.fn.Return<PackageManagerLock, unknown> {
+const lockOf = Effect.fnUntraced(function* (
+  content: string
+): Effect.fn.Return<PackageManagerLock, LockfileParseError | LockfileFramingError | Cause.NoSuchElementError> {
   const result = yield* PnpmEnvLockfile.packageManager(content)
   assertSome(
     O.map(result, () => true),
@@ -102,7 +105,9 @@ const lockOf = Effect.fnUntraced(function* (content: string): Effect.fn.Return<P
   return yield* Effect.fromOption(result)
 })
 
-const validationError = Effect.fnUntraced(function* (content: string): Effect.fn.Return<LockfileParseError, unknown> {
+const validationError = Effect.fnUntraced(function* (
+  content: string
+): Effect.fn.Return<LockfileParseError, O.Option<PackageManagerLock>> {
   const error = yield* Effect.flip(PnpmEnvLockfile.packageManager(content))
   assert.instanceOf(error, LockfileParseError)
   assert.strictEqual(error.format, "pnpm")
@@ -365,7 +370,7 @@ const configPreamble = (options: { readonly importer?: string; readonly packages
 
 const configValidationError = Effect.fnUntraced(function* (
   content: string
-): Effect.fn.Return<LockfileParseError, unknown> {
+): Effect.fn.Return<LockfileParseError, HashMap.HashMap<string, ConfigDependencyLock>> {
   const error = yield* Effect.flip(PnpmEnvLockfile.configDependencies(content))
   assert.instanceOf(error, LockfileParseError)
   assert.strictEqual(error.format, "pnpm")
@@ -380,7 +385,7 @@ describe("PnpmEnvLockfile.configDependencies reads the config dependencies the e
         `${major}, a bare configDependency: the integrity lives only in the preamble`,
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
           const locks = yield* PnpmEnvLockfile.configDependencies(fixture(`env-configdeps-${major}`))
-          assert.deepStrictEqual(A.fromIterable(HashMap.keys(locks)), ["@effected/pnpm-plugin-effect"])
+          assert.deepStrictEqual(locks.pipe(HashMap.keys, A.fromIterable), ["@effected/pnpm-plugin-effect"])
           const recorded = HashMap.get(locks, "@effected/pnpm-plugin-effect")
           assertSome(
             O.map(recorded, () => true),
@@ -402,9 +407,12 @@ describe("PnpmEnvLockfile.configDependencies reads the config dependencies the e
         Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
           const content = fixture(`env-configonly-${major}`)
           const locks = yield* PnpmEnvLockfile.configDependencies(content)
-          assert.deepStrictEqual(A.fromIterable(HashMap.keys(locks)), ["@effected/pnpm-plugin-effect"])
+          assert.deepStrictEqual(locks.pipe(HashMap.keys, A.fromIterable), ["@effected/pnpm-plugin-effect"])
           assertSome(
-            O.map(HashMap.get(locks, "@effected/pnpm-plugin-effect"), (lock) => lock.integrity),
+            locks.pipe(
+              HashMap.get("@effected/pnpm-plugin-effect"),
+              O.map((lock) => lock.integrity)
+            ),
             PLUGIN_0_11_1_SRI
           )
           const noDevEnginesPackageManager = yield* PnpmEnvLockfile.packageManager(content)
@@ -417,9 +425,12 @@ describe("PnpmEnvLockfile.configDependencies reads the config dependencies the e
       "beside packageManagerDependencies, the package manager is not a config dependency",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
         const locks = yield* PnpmEnvLockfile.configDependencies(fixture("env-configdeps"))
-        assert.deepStrictEqual(A.fromIterable(HashMap.keys(locks)), ["@effected/pnpm-plugin-effect"])
+        assert.deepStrictEqual(locks.pipe(HashMap.keys, A.fromIterable), ["@effected/pnpm-plugin-effect"])
         assertSome(
-          O.map(HashMap.get(locks, "@effected/pnpm-plugin-effect"), (lock) => lock.integrity),
+          locks.pipe(
+            HashMap.get("@effected/pnpm-plugin-effect"),
+            O.map((lock) => lock.integrity)
+          ),
           PLUGIN_0_11_1_SRI
         )
       })
@@ -458,7 +469,10 @@ describe("PnpmEnvLockfile.configDependencies reads the config dependencies the e
       Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown> {
         const locks = yield* PnpmEnvLockfile.configDependencies(configPreamble({}))
         assertSome(
-          O.map(HashMap.get(locks, "cfg"), (lock) => lock.integrity),
+          locks.pipe(
+            HashMap.get("cfg"),
+            O.map((lock) => lock.integrity)
+          ),
           sri("d")
         )
       })
@@ -538,7 +552,10 @@ describe("PnpmEnvLockfile.configDependencies reads the config dependencies the e
           })
         )
         assertSome(
-          O.map(HashMap.get(locks, "__proto__"), (lock) => lock.integrity),
+          locks.pipe(
+            HashMap.get("__proto__"),
+            O.map((lock) => lock.integrity)
+          ),
           sri("e")
         )
         assert.strictEqual(HashMap.size(locks), 1)

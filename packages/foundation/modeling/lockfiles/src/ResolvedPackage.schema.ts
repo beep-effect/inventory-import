@@ -11,6 +11,7 @@ import { IntegrityHash } from "@beep/npm-spec/IntegrityHash"
 import * as O from "@beep/utils/Option"
 
 import { $I } from "./internal/identity.ts"
+import { peerMetaEntrySchema } from "./internal/statics.ts"
 
 const EMPTY_DEPENDENCIES: { readonly [name: string]: string } = {}
 
@@ -26,8 +27,8 @@ const EMPTY_EDGE_NAMES: ReadonlyArray<string> = []
  * The common shape every format's entries normalize into:
  *
  * - `instanceId` — the lockfile-native identity of this instance, verbatim: pnpm's snapshot key
- *   (`react-dom@18.3.1(react@17.0.2)`), npm's full entry key (`node_modules/express/node_modules/debug`), bun's
- *   `packages` key (`@acme/lib/react-dom`) or yarn's locator (`react-dom@npm:18.3.1`). It is opaque — no scheme is
+ *   (`react-dom@18.3.1(react@17.0.2)`), npm's full nested package key, bun's
+ *   `packages` key or yarn's locator (`react-dom@npm:18.3.1`). It is opaque — no scheme is
  *   synthesized and none should be parsed by a consumer; it exists so `resolved` can name an instance, and so two
  *   peer-resolved variants of one `name@version` stay distinguishable.
  * - `name` — the resolved package name. For pnpm workspace packages straight out of `Lockfile.parse` this is the
@@ -130,12 +131,7 @@ export class ResolvedPackage extends S.Class<ResolvedPackage, { readonly brand: 
       S.withDecodingDefaultKey(Effect.succeed(EMPTY_DEPENDENCIES)),
       S.withConstructorDefault(Effect.succeed(EMPTY_DEPENDENCIES))
     ),
-    peerDependenciesMeta: S.Record(
-      S.String,
-      S.Struct({
-        optional: S.Boolean.pipe(S.annotateKey({ description: "Whether this peer dependency is optional." }))
-      })
-    ).pipe(
+    peerDependenciesMeta: S.Record(S.String, peerMetaEntrySchema()).pipe(
       S.annotateKey({
         description:
           "Per-peer optionality flags normalized across lockfile formats; peers without metadata are required."

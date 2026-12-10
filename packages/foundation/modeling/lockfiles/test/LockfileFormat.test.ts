@@ -8,7 +8,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 
-import { filenameFor, filenamesFor, fromFilename, LockfileFormat } from "@beep/lockfiles/LockfileFormat"
+import { LockfileFormat, filenameFor, filenamesFor, fromFilename } from "@beep/lockfiles/LockfileFormat"
 
 describe("LockfileFormat", () => {
   it("names the four supported formats", () => {
