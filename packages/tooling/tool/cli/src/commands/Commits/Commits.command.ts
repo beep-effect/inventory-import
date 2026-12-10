@@ -16,7 +16,7 @@ import { example, examples } from "../../Door.data.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { RunnerLive } from "../Ci/Runner.service.ts"
-import { check, report } from "./Commits.task.ts"
+import { check, prepare, report } from "./Commits.task.ts"
 
 /**
  * `commits check <range>`.
@@ -50,6 +50,34 @@ export const commitsCheckCommand = Command.make(
 )
 
 /**
+ * `commits prepare <file> [<source>]`.
+ *
+ * @category programs
+ */
+export const commitsPrepareCommand = Command.make(
+  "prepare",
+  {
+    file: Argument.String("file").pipe(
+      Argument.withDescription("The commit message file git passes to prepare-commit-msg")
+    ),
+    source: Argument.String("source").pipe(
+      Argument.withDescription("The message source git passes as $2 (message, template, merge, squash, commit)"),
+      Argument.optional
+    )
+  },
+  (input) => prepare(input)
+).pipe(
+  Command.withShortDescription("Pre-fill Change-Class from staged paths and Advances from a goal branch"),
+  Command.withDescription(
+    "Add `Change-Class:` from the staged paths and `Advances:` from a `<goal>/...` branch to `<file>` before any git comment block, keeping any trailer already written. Leaves merge, squash and amend messages alone. Run by lefthook's `prepare-commit-msg` hook."
+  ),
+  examples([
+    { words: ".git/COMMIT_EDITMSG", does: "Pre-fills trailers in the commit message file" },
+    { words: ".git/COMMIT_EDITMSG message", does: "Pre-fills trailers in a `-m` message file" }
+  ])
+)
+
+/**
  * The `commits` group.
  *
  * @category programs
@@ -57,5 +85,5 @@ export const commitsCheckCommand = Command.make(
 export const commitsCommand = Command.make("commits").pipe(
   Command.withDescription("What a commit's message says, checked against what it changed"),
   example({ words: "--help", does: "Lists the commands that read commit messages" }),
-  Command.withSubcommands(A.make(commitsCheckCommand))
+  Command.withSubcommands(A.make(commitsCheckCommand, commitsPrepareCommand))
 )

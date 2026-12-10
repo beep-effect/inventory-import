@@ -21,7 +21,12 @@ export const importWords = {
   TakenBack: "Taken back",
   all: "All",
   // Who decided, where no name is recorded for the decision. Never the person who confirmed.
-  notRecorded: "Not recorded"
+  notRecorded: "Not recorded",
+  // The parts of Not imported that the review's own words (Needs a decision, Cannot import, Left out) do not name.
+  changedAtWrite: "Changed after Confirm",
+  unsplit: "Not settled",
+  unsplitNote:
+    "Not settled: this import was confirmed before the app kept which of these rows needed a decision and which could not be imported, so they are counted together."
 } as const
 
 /**
