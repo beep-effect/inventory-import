@@ -61,7 +61,9 @@ describe("the schemas of hook edit's outcome and record", () => {
         deferred: 0,
         failed: [],
         laws: [LawCount.make({ law: "option-identity", fixed: 2, refusedLines: 0 })],
-        ms: EditTimes.make({ fix: 40, total: 900 })
+        ms: EditTimes.make({ fix: 40, total: 900 }),
+        harness: O.none(),
+        peak: O.none()
       })
       const text = yield* EditRecord.FromJson.encodeEffect(line)
       expect(text).toContain('"law":"option-identity","fixed":2,"refusedLines":0')

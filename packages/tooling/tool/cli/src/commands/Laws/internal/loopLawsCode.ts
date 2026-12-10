@@ -23,7 +23,7 @@ import { RewriteDraft, SpanEdit } from "../../Fix/Fix.schema.ts"
 import type { WantedImport } from "./fixReads.ts"
 import { declaredIn, importOf, plainArrow } from "./fixReads.ts"
 import type { Node } from "./tryCode.ts"
-import { child, children, nameOf, nodes, nodesIn, preorder, syntaxNodeTypes, typeIs } from "./tryCode.ts"
+import { calledAs, child, children, nameOf, nodes, nodesIn, preorder, syntaxNodeTypes, typeIs } from "./tryCode.ts"
 
 /** The node itself, or the expression a pair of brackets holds. */
 const unwrapped = (node: Node): Node =>
@@ -82,12 +82,6 @@ const isExpectedGuard = (node: Node): boolean =>
 /** Whether a call is a guard of `narrowedModules` that a test narrows by hand. */
 const isNarrowingGuard = (node: Node): boolean =>
   isGuardCall({ node, modules: narrowedModules, guarded: (name) => A.contains(narrowingGuards, name) })
-
-/** Whether a callee is an identifier named one of `names`. */
-const calledAs =
-  (names: ReadonlyArray<string>) =>
-  (callee: Node): boolean =>
-    callee.type === syntaxNodeTypes.Identifier && A.contains(names, nameOf(callee))
 
 /**
  * A place `handNarrowings` refuses, in the parts its fix reads.

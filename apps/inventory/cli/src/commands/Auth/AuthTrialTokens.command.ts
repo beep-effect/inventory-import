@@ -83,7 +83,7 @@ const verify = Effect.gen(function* () {
   const metadata = yield* send({
     origin,
     method: "GET",
-    path: "/api/auth/.well-known/oauth-authorization-server",
+    path: "/.well-known/oauth-authorization-server",
     status: 200,
     what: "The MCP authorization server's metadata"
   }).pipe(Effect.flatMap((response) => decoded({ response, schema: ServerMetadata, what: "The server metadata" })))
