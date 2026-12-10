@@ -1955,6 +1955,25 @@ const openExperiments = (experiments: ReadonlyArray<Experiment>): string =>
         ", "
       )
 
+/** Refreshes installed dependencies after the manifest has changed. */
+const finishRemoval = Effect.fn("Scratch.finishRemoval")(function* ({
+  install,
+  where,
+  leaving
+}: {
+  readonly install: Install
+  readonly where: string
+  readonly leaving: ReadonlyArray<string>
+}): Effect.fn.Return<void, RepoError, Repo> {
+  const installed = yield* install
+  if (installed.code !== 0) {
+    return yield* refuse(
+      "bun install",
+      `${where} is deleted and logged, and ${A.join(leaving, ", ")} is out of the scratchpad's package.json, but \`bun install\` did not finish:\n${installed.output}`
+    )
+  }
+})
+
 /**
  * `scratch graduate` and `scratch drop`: the experiment's folder is deleted, the libraries only it named leave the
  * scratchpad's package.json, and one line of what was learned is appended to the log.
@@ -2051,15 +2070,7 @@ export const scratchEnd: {
     const files = A.filter(experiment.value.paths, (path) => !ownState(path) && /\.[A-Za-z0-9]+$/.test(path)).length
     yield* repo.remove(experiment.value.folder)
     yield* appendEnding({ dir: state.dir, ended })
-    if (removed) {
-      const installed = yield* install
-      if (installed.code !== 0) {
-        return yield* refuse(
-          "bun install",
-          `${where} is deleted and logged, and ${A.join(leaving, ", ")} is out of the scratchpad's package.json, but \`bun install\` did not finish:\n${installed.output}`
-        )
-      }
-    }
+    if (removed) yield* finishRemoval({ install, where, leaving })
     return A.of<ScratchFinding>(ScratchFinding.cases.Over.make({ ended, files, libraries: removed ? leaving : [] }))
   })
 )

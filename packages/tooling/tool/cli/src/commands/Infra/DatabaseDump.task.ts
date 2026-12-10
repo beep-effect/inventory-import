@@ -975,6 +975,9 @@ const publishDump = Effect.fn("Infra.publishDump")(function* ({
   )
 })
 
+/** The legacy account is an option only for staging. */
+const invalidLegacyStage = (options: DumpRequest): boolean => options.legacyStaging && options.stage !== "staging"
+
 /**
  * Takes the dump, or prints its steps.
  *
@@ -993,7 +996,7 @@ export const databaseDump = Effect.fn("Infra.databaseDump")(function* (
       stop(`"${input.stage}" is no stage's name: lower-case letters, digits, - and _. Nothing was started.`)
     )
   )
-  if (options.legacyStaging && options.stage !== "staging") {
+  if (invalidLegacyStage(options)) {
     return yield* stop("Use --legacy-staging with --stage staging. Nothing was exported.")
   }
   if (options.dryRun) {

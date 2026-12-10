@@ -964,6 +964,18 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     ? R.keys((yield* decodeJsonc(TurboFile)(turbo.value.file, turbo.value.text)).tasks)
     : []
   const modelsEnabled = A.contains(taskNames, "docs:model")
+  /** Project files requiring their own compiler invocation. */
+  const independentlyChecked = ({
+    hasMain,
+    mainCovered,
+    others
+  }: {
+    readonly hasMain: boolean
+    readonly mainCovered: boolean
+    readonly others: ReadonlyArray<string>
+  }): ReadonlyArray<string> =>
+    A.map(A.appendAll(hasMain && !mainCovered ? ["tsconfig.json"] : [], others), (name) => `tsrs -p ${name}`)
+
   /** Type-check commands for the projects and ceiling held by one workspace. */
   const projectScripts = Effect.fn("ConfigSync.projectScripts")(function* (
     dir: string
@@ -975,9 +987,7 @@ export const configSyncPlan = Effect.fn("ConfigSync.plan")(function* (): Effect.
     // The main project needs no program of its own when the test project holds it with the same options.
     const mainCovered =
       hasMain && O.isNone(solution) && A.contains(others, testProject) ? yield* mainCoveredIn(dir) : false
-    const typeChecks = O.isSome(solution)
-      ? ["tsrs -b"]
-      : A.map(A.appendAll(hasMain && !mainCovered ? ["tsconfig.json"] : [], others), (name) => `tsrs -p ${name}`)
+    const typeChecks = O.isSome(solution) ? ["tsrs -b"] : independentlyChecked({ hasMain, mainCovered, others })
     const hasCeiling = yield* has("strict-ceiling.json")
     const steps = A.appendAll(typeChecks, hasCeiling ? ["beep-cli quality strict strict-ceiling.json"] : [])
     return { hasMain, steps }
