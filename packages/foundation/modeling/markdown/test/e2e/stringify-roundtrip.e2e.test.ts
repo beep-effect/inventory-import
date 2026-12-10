@@ -4,16 +4,15 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { MarkdownDialect as Dialect } from "@beep/markdown/Markdown"
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { parseBlocks } from "../../src/internal/blockParser.ts"
 import { stringifyTree } from "../../src/internal/stringify.ts"
 import type { SpecExample } from "../support/corpus.ts"
 import { loadGfmExtensionsExamples, loadGfmSpecExtensionExamples, loadSpecExamples } from "../support/corpus.ts"
 import { renderHtml } from "../support/htmlWriter.ts"
 import { normalizeHtml } from "../support/normalizeHtml.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
-
-type Dialect = "commonmark" | "gfm"
 
 const roundTrip = (markdown: string, dialect: Dialect): { before: string; after: string; emitted: string } => {
   const gfm = dialect === "gfm"
@@ -44,7 +43,7 @@ const runCorpus = (
         assert.strictEqual(
           after,
           before,
-          `stringify round-trip diverged; its output must not depend on constructs the reading dialect lacks, and no example is skipped: the extensions.txt <IGNORE> crash regression renders meaninglessly on both sides alike, so equivalence still holds.\nsource:  ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(example.markdown), identity)}\nemitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+          `stringify round-trip diverged; its output must not depend on constructs the reading dialect lacks, and no example is skipped: the extensions.txt <IGNORE> crash regression renders meaninglessly on both sides alike, so equivalence still holds.\nsource:  ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(example.markdown), identity)}\nemitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
         )
       })
     }

@@ -15,7 +15,7 @@ const descriptions = [
   { name: "raw comment", source: "a <!-- note -->c", alt: "a <!-- note -->c" }
 ]
 
-type Dialect = "commonmark" | "gfm"
+import type { MarkdownDialect as Dialect } from "@beep/markdown/Markdown"
 
 const onlyInline = (markdown: string, dialect: Dialect) => {
   const result = Markdown.parseResult(markdown, { dialect })

@@ -1,26 +1,30 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `scanDelims` and `handleDelim`: the opening half of the emphasis algorithm.
-// The closing half — `processEmphasis`, which walks the delimiter stack and
-// builds the nodes — lives on the parser (`inlineParser.ts`), because a link
-// closing runs it too, over its own span of the stack.
-//
-// Upstream's smart-punctuation arms (`'` and `"` becoming curly quotes) are
-// deliberately not ported: the `smart` option is not offered, so those
-// two characters never reach the delimiter stack at all.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `scanDelims` and `handleDelim`: the opening half of the emphasis algorithm.
+ * The closing half — `processEmphasis`, which walks the delimiter stack and
+ * builds the nodes — lives on the parser (`inlineParser.ts`), because a link
+ * closing runs it too, over its own span of the stack.
+ *
+ * Upstream's smart-punctuation arms (`'` and `"` becoming curly quotes) are
+ * deliberately not ported: the `smart` option is not offered, so those
+ * two characters never reach the delimiter stack at all.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { EmphasisChar } from "../../MarkdownNode.ts"
 import { $I } from "../identity.ts"
 import type { InlineNode } from "../inlineNode.ts"
 import type { InlineScanner } from "../inlineTypes.ts"
 import { Delimiter, InlineConstruct } from "../inlineTypes.ts"
-import type { EmphasisChar } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 
 const C_ASTERISK = "*"
@@ -35,24 +39,10 @@ const reHighSurrogate = /^[\uD800-\uDBFF]$/
 const reLowSurrogate = /^[\uDC00-\uDFFF]$/
 
 /**
- * What a run of delimiters at the cursor can do.
- *
- * **Details**
- *
- * Exported because GFM strikethrough reuses this measurement verbatim:
- * cmark-gfm's `strikethrough.c` calls the same `scan_delimiters` the emphasis
- * algorithm does and reads the same two flanking flags out of it.
- *
- * **Example** (Build an opening delimiter run)
- *
- * ```ts
- * import { DelimiterRun } from "./emphasis.ts"
- *
- * const run = DelimiterRun.make({ numdelims: 2, canOpen: true, canClose: false })
- * console.log(run.numdelims, run.canOpen, run.canClose) // 2 true false
- * ```
+ * The length and flanking capabilities shared by emphasis and strikethrough.
  *
  * @category models
+ 
  */
 export class DelimiterRun extends S.Opaque<DelimiterRun, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -106,7 +96,7 @@ const charBefore = (subject: string, index: number): string => {
  */
 const charAfter = (subject: string, index: number): string => {
   const unit = unitAt(subject, index)
-  if (unit === "") {
+  if (Str.isEmpty(unit)) {
     return "\n"
   }
   return reHighSurrogate.test(unit) && reLowSurrogate.test(unitAt(subject, index + 1))
@@ -168,7 +158,7 @@ const capabilitiesOf = (
  * import { scanDelims } from "./emphasis.ts"
  *
  * const scanAsterisks = scanDelims("*")
- * console.log(typeof scanAsterisks) // function
+ * void (typeof scanAsterisks)
  * ```
  *
  * @category converting
@@ -204,7 +194,7 @@ export const scanDelims: {
  * ```ts
  * import { pushDelimiterRun } from "./emphasis.ts"
  *
- * console.log(typeof pushDelimiterRun) // function
+ * void (typeof pushDelimiterRun)
  * ```
  *
  * @category converting
@@ -251,7 +241,7 @@ const handleDelim: {
  * ```ts
  * import { emphasisConstruct } from "./emphasis.ts"
  *
- * console.log(emphasisConstruct.triggers.join("")) // *_
+ * void (emphasisConstruct.triggers.join(""))
  * ```
  *
  * @category converting

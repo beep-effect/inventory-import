@@ -1,21 +1,25 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `blocks.list`, `blocks.item`, `parseListMarker`, `listsMatch`,
-// `endsWithBlankLine` and the list-item block start. Upstream calls the item
-// construct `item`; this port calls it `listItem`, which is the mdast name.
-//
-// Port notes:
-//
-// 1. Tightness. Upstream computes one `tight` flag per list and renders
-//    accordingly. mdast wants `spread` on the list AND on each item, so the
-//    finalize pass records both: the list's `spread` is the negation of
-//    upstream's `tight`, and an item's `spread` is set by the same
-//    blank-line rule applied to that item's own children.
-// 2. The empty-item end position. Upstream sets the end COLUMN to
-//    `markerOffset + padding`; the offset form of that is the item's start
-//    plus its padding, which is what the fallback below uses.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `blocks.list`, `blocks.item`, `parseListMarker`, `listsMatch`,
+ * `endsWithBlankLine` and the list-item block start. Upstream calls the item
+ * construct `item`; this port calls it `listItem`, which is the mdast name.
+ *
+ * Port notes:
+ *
+ * 1. Tightness. Upstream computes one `tight` flag per list and renders
+ * accordingly. mdast wants `spread` on the list AND on each item, so the
+ * finalize pass records both: the list's `spread` is the negation of
+ * upstream's `tight`, and an item's `spread` is set by the same
+ * blank-line rule applied to that item's own children.
+ * 2. The empty-item end position. Upstream sets the end COLUMN to
+ * `markerOffset + padding`; the offset form of that is the item's start
+ * plus its padding, which is what the fallback below uses.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -25,6 +29,8 @@ import * as Str from "effect/String"
 
 import * as O from "@beep/utils/Option"
 
+import type { List, ListItem } from "../../MarkdownNode.ts"
+import { BulletChar, ListDelimiter } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
 import {
   alwaysContinues,
@@ -36,8 +42,7 @@ import {
   ListData,
   listItemChildren
 } from "../blockTypes.ts"
-import type { List, ListItem } from "../nodes.ts"
-import { BulletChar, ListDelimiter, trustedNode } from "../nodes.ts"
+import { trustedNode } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 import { isSpaceOrTab, matchesAt } from "../preprocess.ts"
 
@@ -98,7 +103,7 @@ const markerAt = (scanner: BlockScanner, container: BlockNode): ListMarker | und
 const mayOpenItem = (scanner: BlockScanner, container: BlockNode, markerLength: number): boolean => {
   const after = scanner.nextNonspace + markerLength
   const next = unitAt(scanner.currentLine, after)
-  if (next !== "" && !isSpaceOrTab(next)) {
+  if (Str.isNonEmpty(next) && !isSpaceOrTab(next)) {
     return false
   }
   return container.type !== "paragraph" || matchesAt(reNonSpaceFrom, scanner.currentLine, after)
@@ -119,7 +124,7 @@ const consumeMarker = (scanner: BlockScanner, data: ListData, markerLength: numb
     scanner.advanceOffset(1, true)
   } while (scanner.column - spacesStartColumn < 5 && isSpaceOrTab(unitAt(scanner.currentLine, scanner.offset)))
 
-  const blankItem = unitAt(scanner.currentLine, scanner.offset) === ""
+  const blankItem = Str.isEmpty(unitAt(scanner.currentLine, scanner.offset))
   const spacesAfterMarker = scanner.column - spacesStartColumn
 
   if (spacesAfterMarker >= 5 || spacesAfterMarker < 1 || blankItem) {
@@ -190,8 +195,8 @@ const hasBlankLineBetweenChildren = (block: BlockNode): boolean =>
  * ```ts
  * import { listConstruct } from "./list.ts";
  *
- * console.log(listConstruct.canContain("listItem")); // true
- * console.log(listConstruct.canContain("paragraph")); // false
+ * void (listConstruct.canContain("listItem"))
+ * void (listConstruct.canContain("paragraph"))
  * ```
  *
  * @category converting
@@ -255,9 +260,9 @@ export const listConstruct = new BlockConstruct("list", false, {
  * ```ts
  * import { listItemConstruct } from "./list.ts";
  *
- * console.log(listItemConstruct.canContain("paragraph")); // true
- * console.log(listItemConstruct.canContain("list")); // true
- * console.log(listItemConstruct.canContain("listItem")); // false
+ * void (listItemConstruct.canContain("paragraph"))
+ * void (listItemConstruct.canContain("list"))
+ * void (listItemConstruct.canContain("listItem"))
  * ```
  *
  * @category converting
@@ -322,7 +327,7 @@ export const listItemConstruct = new BlockConstruct("listItem", false, {
  * ```ts
  * import { listItemStart } from "./list.ts";
  *
- * console.log(listItemStart.name); // listItem
+ * void (listItemStart.name)
  * ```
  *
  * @category converting

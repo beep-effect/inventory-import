@@ -33,11 +33,10 @@ import {
   Text,
   ThematicBreak
 } from "@beep/markdown/MarkdownNode"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { applyTagfilter, escapeXml, normalizeLabel, normalizeUri, renderHtml } from "../support/htmlWriter.ts"
 import { normalizeHtml } from "../support/normalizeHtml.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 const p = Position.synthetic
 
@@ -933,7 +932,7 @@ describe("normalizeHtml", () => {
     ]
 
     for (const [input, expected] of cases) {
-      it(`normalizes ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(input), identity)}`, () => {
+      it(`normalizes ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(input), identity)}`, () => {
         assert.strictEqual(
           normalizeHtml(input),
           expected,

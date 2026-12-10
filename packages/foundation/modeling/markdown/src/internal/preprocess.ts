@@ -1,15 +1,19 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// Port notes: upstream splits the input with `input.split(/\r\n|\n|\r/)` and
-// throws the line offsets away — it only ever needs line NUMBERS for its
-// sourcepos. This package's edit layer is offset-based, so the split is
-// rewritten as a manual scan that keeps each line's absolute start offset.
-// Everything else (the NUL replacement, the trailing-newline rule, the
-// tab-stop arithmetic) is upstream's behavior verbatim.
-//
-// Leaf module: imports no public markdown modules.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * Port notes: upstream splits the input with `input.split(/\r\n|\n|\r/)` and
+ * throws the line offsets away — it only ever needs line NUMBERS for its
+ * sourcepos. This package's edit layer is offset-based, so the split is
+ * rewritten as a manual scan that keeps each line's absolute start offset.
+ * Everything else (the NUL replacement, the trailing-newline rule, the
+ * tab-stop arithmetic) is upstream's behavior verbatim.
+ *
+ * Leaf module: imports no public markdown modules.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
@@ -27,7 +31,7 @@ import { $I } from "./identity.ts"
  * ```ts
  * import { CODE_INDENT } from "./preprocess.ts";
  *
- * console.log(CODE_INDENT) // 4
+ * void (CODE_INDENT)
  * ```
  *
  * @category constants
@@ -42,7 +46,7 @@ export const CODE_INDENT = 4
  * ```ts
  * import { TAB_STOP } from "./preprocess.ts";
  *
- * console.log(TAB_STOP) // 4
+ * void (TAB_STOP)
  * ```
  *
  * @category constants
@@ -50,25 +54,10 @@ export const CODE_INDENT = 4
 export const TAB_STOP = 4
 
 /**
- * One source line: its text with the line terminator stripped, and the
- * absolute offset of its first character in the original source.
- *
- * **Details**
- *
- * `text` is NUL-replaced (see {@link preprocessLines}), which is a 1:1
- * character substitution — every index into `text` is still a valid
- * `start + index` offset into the original source.
- *
- * **Example** (Validate SourceLine data)
- *
- * ```ts
- * import { SourceLine } from "./preprocess.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(SourceLine)({ text: "heading", start: 0 })); // true
- * ```
+ * A preprocessed source line retaining its original offset after length-preserving NUL normalization.
  *
  * @category models
+ 
  */
 export class SourceLine extends S.Opaque<SourceLine, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -172,8 +161,8 @@ const splitAnyTerminator = (text: string, normalize: (line: string) => string): 
  * ```ts
  * import { preprocessLines } from "./preprocess.ts";
  *
- * console.log(JSON.stringify(preprocessLines("a\u0000\r\nb\n"))) // [{"text":"a�","start":0},{"text":"b","start":4}]
- * console.log(preprocessLines("foo\r").length) // 2
+ * void (JSON.stringify(preprocessLines("a\u0000\r\nb\n")))
+ * void (preprocessLines("foo\r").length)
  * ```
  *
  * @category converting
@@ -197,7 +186,7 @@ const swapNul = Str.replaceAll("\u0000", "\uFFFD")
  * ```ts
  * import { replaceNul } from "./preprocess.ts";
  *
- * console.log(replaceNul("a\u0000b")) // a�b
+ * void (replaceNul("a\u0000b"))
  * ```
  *
  * @category converting
@@ -214,8 +203,8 @@ const reNonSpace = /[^ \t\f\v\r\n]/
  * ```ts
  * import { isBlankLine } from "./preprocess.ts";
  *
- * console.log(isBlankLine(" \t\f\v\r\n")) // true
- * console.log(isBlankLine("text")) // false
+ * void (isBlankLine(" \t\f\v\r\n"))
+ * void (isBlankLine("text"))
  * ```
  *
  * @category predicates
@@ -230,7 +219,7 @@ export const isBlankLine = (line: string): boolean => !reNonSpace.test(line)
  * ```ts
  * import { isSpaceOrTab } from "./preprocess.ts";
  *
- * console.log(isSpaceOrTab(" "), isSpaceOrTab("\t"), isSpaceOrTab("\n")) // true true false
+ * void [isSpaceOrTab(" "), isSpaceOrTab("\t"), isSpaceOrTab("\n")]
  * ```
  *
  * @category predicates
@@ -250,7 +239,7 @@ export const isSpaceOrTab = (char: string): boolean => char === " " || char === 
  * ```ts
  * import { columnsToNextTabStop } from "./preprocess.ts";
  *
- * console.log(columnsToNextTabStop(2), columnsToNextTabStop(4)) // 2 4
+ * void [columnsToNextTabStop(2), columnsToNextTabStop(4)]
  * ```
  *
  * @category combinators
@@ -282,7 +271,7 @@ export const columnsToNextTabStop = (column: number): number => TAB_STOP - (colu
  * import { matchesAt } from "./preprocess.ts";
  *
  * const marker = /[*+-]/y;
- * console.log(matchesAt(marker, "  - item", 2), matchesAt(marker, "  - item", 0)) // true false
+ * void [matchesAt(marker, "  - item", 2), matchesAt(marker, "  - item", 0)]
  * ```
  *
  * @category predicates

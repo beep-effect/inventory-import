@@ -1,15 +1,19 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `parseAutolink`: `<uri>` and `<email>` become links whose text is the
-// destination itself.
-//
-// Port note: upstream stores `normalizeURI(dest)` — percent-encoded — so its
-// renderer can emit the value verbatim. mdast defines `url` as the decoded
-// destination, so the encoding moves to whoever renders (`references.ts` has
-// the same note for link destinations). An autolink also carries no title;
-// upstream sets `""`, and an absent optionalKey is the mdast-faithful form.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `parseAutolink`: `<uri>` and `<email>` become links whose text is the
+ * destination itself.
+ *
+ * Port note: upstream stores `normalizeURI(dest)` — percent-encoded — so its
+ * renderer can emit the value verbatim. mdast defines `url` as the decoded
+ * destination, so the encoding moves to whoever renders (`references.ts` has
+ * the same note for link destinations). An autolink also carries no title;
+ * upstream sets `""`, and an absent optionalKey is the mdast-faithful form.
+ *
+ * @packageDocumentation
+ */
 
 import * as Str from "effect/String"
 
@@ -34,7 +38,7 @@ const reAutolink = stickyOf(/^<[A-Za-z][A-Za-z0-9.+-]{1,31}:[^<>\0- ]*>/i)
  * ```ts
  * import { autolinkConstruct } from "./autolink.ts";
  *
- * console.log(autolinkConstruct.name, autolinkConstruct.triggers[0]) // autolink <
+ * void [autolinkConstruct.name, autolinkConstruct.triggers[0]]
  * ```
  *
  * @category converting

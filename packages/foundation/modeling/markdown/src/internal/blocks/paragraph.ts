@@ -1,19 +1,23 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// Port notes: a paragraph has no block start of its own — the line loop opens
-// one for any line no other construct claimed, which is upstream's structure
-// too. The link-reference-definition split runs here rather than in the
-// document's finalize walk (see `linkReferenceDefinition.ts`), which is the
-// one structural difference: upstream defers it to a tree walk at the end,
-// this port does it as each paragraph closes.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * Port notes: a paragraph has no block start of its own — the line loop opens
+ * one for any line no other construct claimed, which is upstream's structure
+ * too. The link-reference-definition split runs here rather than in the
+ * document's finalize walk (see `linkReferenceDefinition.ts`), which is the
+ * one structural difference: upstream defers it to a tree walk at the end,
+ * this port does it as each paragraph closes.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 
+import type { Paragraph } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner } from "../blockTypes.ts"
 import { BlockConstruct, containsNothing, inlineHostMaterializer } from "../blockTypes.ts"
-import type { Paragraph } from "../nodes.ts"
 import { trustedNode } from "../nodes.ts"
 import { extractDefinitions } from "./linkReferenceDefinition.ts"
 
@@ -31,8 +35,8 @@ import { extractDefinitions } from "./linkReferenceDefinition.ts"
  * ```ts
  * import { paragraphConstruct } from "./paragraph.ts";
  *
- * console.log(paragraphConstruct.acceptsLines); // true
- * console.log(paragraphConstruct.canContain("list")); // false
+ * void (paragraphConstruct.acceptsLines)
+ * void (paragraphConstruct.canContain("list"))
  * ```
  *
  * @category converting

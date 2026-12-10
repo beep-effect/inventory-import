@@ -1,29 +1,34 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// THE port delta. Upstream parses link reference definitions off the front of
-// every paragraph and DELETES them (`removeLinkReferenceDefinitions`), keeping
-// only a refmap, because a renderer has nowhere to put them. This package
-// edits markdown, so a deleted definition would be a lost edit: the
-// definitions are split out of the paragraph exactly as upstream splits them,
-// then spliced into the tree as `definition` nodes at their own source
-// position, ahead of whatever is left of the paragraph.
-//
-// The other half of the delta is that references are never resolved during
-// parsing. `parseBlocks` returns a refmap built from these nodes so the
-// inline pass and any renderer can resolve on their own terms.
-//
-// Upstream also does the split in two places (the document finalize walk and
-// the setext-heading start). This port does it in one — `extractDefinitions`,
-// called from a paragraph's finalize and from the setext start before it
-// decides whether any paragraph content is left to promote.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * THE port delta. Upstream parses link reference definitions off the front of
+ * every paragraph and DELETES them (`removeLinkReferenceDefinitions`), keeping
+ * only a refmap, because a renderer has nowhere to put them. This package
+ * edits markdown, so a deleted definition would be a lost edit: the
+ * definitions are split out of the paragraph exactly as upstream splits them,
+ * then spliced into the tree as `definition` nodes at their own source
+ * position, ahead of whatever is left of the paragraph.
+ *
+ * The other half of the delta is that references are never resolved during
+ * parsing. `parseBlocks` returns a refmap built from these nodes so the
+ * inline pass and any renderer can resolve on their own terms.
+ *
+ * Upstream also does the split in two places (the document finalize walk and
+ * the setext-heading start). This port does it in one — `extractDefinitions`,
+ * called from a paragraph's finalize and from the setext start before it
+ * decides whether any paragraph content is left to promote.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 
 import * as O from "@beep/utils/Option"
 
+import type { Definition } from "../../MarkdownNode.ts"
 import type { BlockNode } from "../blockTypes.ts"
 import {
   BlockConstruct,
@@ -33,7 +38,6 @@ import {
   makeBlockNode,
   neverContinues
 } from "../blockTypes.ts"
-import type { Definition } from "../nodes.ts"
 import { trustedNode } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 import type { ParsedReference } from "../references.ts"
@@ -139,9 +143,9 @@ const referenceAt = (text: string, consumedLength: number): O.Option<ParsedRefer
  *
  * extractDefinitions(paragraph);
  *
- * console.log(parent.children[0]?.type); // definition
- * console.log(parent.children[0]?.data.definition?.url); // /guide
- * console.log(paragraph.stringContent); // Read on
+ * void (parent.children[0]?.type)
+ * void (parent.children[0]?.data.definition?.url)
+ * void (paragraph.stringContent)
  * ```
  *
  * @category converting
@@ -186,8 +190,8 @@ export const extractDefinitions = (block: BlockNode): void => {
  * ```ts
  * import { definitionConstruct } from "./linkReferenceDefinition.ts";
  *
- * console.log(definitionConstruct.acceptsLines); // false
- * console.log(definitionConstruct.canContain("paragraph")); // false
+ * void (definitionConstruct.acceptsLines)
+ * void (definitionConstruct.canContain("paragraph"))
  * ```
  *
  * @category converting

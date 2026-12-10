@@ -1,16 +1,20 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `blocks.block_quote` and its block start. The `>` marker consumes one
-// optional following space or tab, which is where a partially consumed tab
-// first becomes reachable (`addLine` pads the remainder back out).
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `blocks.block_quote` and its block start. The `>` marker consumes one
+ * optional following space or tab, which is where a partially consumed tab
+ * first becomes reachable (`addLine` pads the remainder back out).
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 
+import type { Blockquote } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
 import { BlockConstruct, BlockStart, containerMaterializer, containsFlow, flowChildren } from "../blockTypes.ts"
-import type { Blockquote } from "../nodes.ts"
 import { trustedNode } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 import { isSpaceOrTab } from "../preprocess.ts"
@@ -40,8 +44,8 @@ const consumeMarker = (scanner: BlockScanner): boolean => {
  * ```ts
  * import { blockquoteConstruct } from "./blockquote.ts";
  *
- * console.log(blockquoteConstruct.canContain("paragraph")); // true
- * console.log(blockquoteConstruct.canContain("listItem")); // false
+ * void (blockquoteConstruct.canContain("paragraph"))
+ * void (blockquoteConstruct.canContain("listItem"))
  * ```
  *
  * @category converting
@@ -68,7 +72,7 @@ export const blockquoteConstruct = new BlockConstruct("blockquote", false, {
  * ```ts
  * import { blockquoteStart } from "./blockquote.ts";
  *
- * console.log(blockquoteStart.name); // blockquote
+ * void (blockquoteStart.name)
  * ```
  *
  * @category converting

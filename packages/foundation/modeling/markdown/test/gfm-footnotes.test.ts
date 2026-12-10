@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Str from "effect/String"
 
+import type { MarkdownDialect as Dialect } from "@beep/markdown/Markdown"
 import type {
   FlowContent,
   FootnoteDefinition,
@@ -14,8 +15,6 @@ import type {
 import { parseBlocks } from "../src/internal/blockParser.ts"
 import { MAX_NESTING_DEPTH } from "../src/internal/limits.ts"
 import { flowNodes } from "./support/tree.ts"
-
-type Dialect = "commonmark" | "gfm"
 
 const flowNodesOf = (source: string, dialect: Dialect = "gfm"): ReadonlyArray<FlowContent> =>
   flowNodes(parseBlocks(source, { dialect: dialect }).root.children)

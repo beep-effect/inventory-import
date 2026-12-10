@@ -1,50 +1,55 @@
-// Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
-// Copyright (c) 2014, John MacFarlane; Copyright (c) 2015, GitHub, Inc.
-// License: BSD-2-Clause
-//
-// `extensions/table.c` plus the row scanners in `extensions/ext_scanners.re`:
-// GFM tables, as three block constructs (`table`, `tableRow`, `tableCell`) and
-// two block starts.
-//
-// Four things about upstream's design drive this port, and none of them is
-// obvious from the GFM spec's prose:
-//
-// 1. **A table is a promoted paragraph.** Upstream never opens a table on the
-//    header row — it opens a paragraph, and when the NEXT line scans as a
-//    delimiter row it mutates that paragraph node into a table in place
-//    (`cmark_node_set_type`). This port does the same through the scanner's
-//    `replaceBlock`, which is the same move the setext-heading start makes.
-// 2. **The header may be one line of a longer paragraph.** `row_from_string`
-//    walks the paragraph's whole accumulated content and, every time it hits a
-//    newline that is not the end of that content, throws away the cells it has
-//    collected and restarts after it (`row->paragraph_offset`). Whatever lies
-//    before the final line is reclaimed as a paragraph and inserted ahead of
-//    the table. That is why a table can interrupt a paragraph with no blank
-//    line between them.
-// 3. **A row is any non-blank line.** The row scanner accepts a line with no
-//    pipes at all as a one-cell row, so a table absorbs the plain lines under
-//    it (padded out to the header's column count) and only ends on a blank
-//    line or on a line some other block start claims first. This is why both
-//    table starts sit LAST in the GFM start table: upstream tries every core
-//    construct before any extension, so `> quoted` under a table is a
-//    blockquote and not a row.
-// 4. **Cells are split before inlines are parsed.** `\|` is unescaped into a
-//    literal pipe by the splitter itself, so a bare pipe inside a code span
-//    still splits cells and an escaped one inside a code span renders as a
-//    pipe. The unescape shortens the cell text, so the segment table has to be
-//    rebuilt around the dropped backslashes — that is what keeps a cell's
-//    source offsets honest (`segments.ts`).
-//
-// Positions: a cell spans its TRIMMED content, delimiter pipes and surrounding
-// whitespace excluded; an empty or autocompleted cell is a zero-width point
-// where its content would have begun. A row spans its source line, and the
-// table spans from its header row to the end of its last row.
+/**
+ * Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ * Copyright (c) 2014, John MacFarlane; Copyright (c) 2015, GitHub, Inc.
+ * License: BSD-2-Clause
+ *
+ * `table` plus the row scanners in `ext_scanners.re`:
+ * GFM tables, as three block constructs (`table`, `tableRow`, `tableCell`) and
+ * two block starts.
+ *
+ * Four things about upstream's design drive this port, and none of them is
+ * obvious from the GFM spec's prose:
+ *
+ * 1. **A table is a promoted paragraph.** Upstream never opens a table on the
+ * header row — it opens a paragraph, and when the NEXT line scans as a
+ * delimiter row it mutates that paragraph node into a table in place
+ * (`cmark_node_set_type`). This port does the same through the scanner's
+ * `replaceBlock`, which is the same move the setext-heading start makes.
+ * 2. **The header may be one line of a longer paragraph.** `row_from_string`
+ * walks the paragraph's whole accumulated content and, every time it hits a
+ * newline that is not the end of that content, throws away the cells it has
+ * collected and restarts after it (`row->paragraph_offset`). Whatever lies
+ * before the final line is reclaimed as a paragraph and inserted ahead of
+ * the table. That is why a table can interrupt a paragraph with no blank
+ * line between them.
+ * 3. **A row is any non-blank line.** The row scanner accepts a line with no
+ * pipes at all as a one-cell row, so a table absorbs the plain lines under
+ * it (padded out to the header's column count) and only ends on a blank
+ * line or on a line some other block start claims first. This is why both
+ * table starts sit LAST in the GFM start table: upstream tries every core
+ * construct before any extension, so `> quoted` under a table is a
+ * blockquote and not a row.
+ * 4. **Cells are split before inlines are parsed.** `\|` is unescaped into a
+ * literal pipe by the splitter itself, so a bare pipe inside a code span
+ * still splits cells and an escaped one inside a code span renders as a
+ * pipe. The unescape shortens the cell text, so the segment table has to be
+ * rebuilt around the dropped backslashes — that is what keeps a cell's
+ * source offsets honest (`segments.ts`).
+ *
+ * Positions: a cell spans its TRIMMED content, delimiter pipes and surrounding
+ * whitespace excluded; an empty or autocompleted cell is a zero-width point
+ * where its content would have begun. A row spans its source line, and the
+ * table spans from its header row to the end of its last row.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { Table, TableAlign, TableCell, TableRow } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
 import {
   BlockConstruct,
@@ -54,12 +59,11 @@ import {
   inlineHostMaterializer,
   neverContinues,
   RawInlineSegment,
-  TableData,
   tableCellChildren,
+  TableData,
   tableRowChildren
 } from "../blockTypes.ts"
 import { $I } from "../identity.ts"
-import type { Table, TableAlign, TableCell, TableRow } from "../nodes.ts"
 import { trustedNode } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 import { sliceWithSegments } from "../segments.ts"
@@ -78,24 +82,10 @@ const reEscapable = new RegExp(`^${ESCAPABLE}`)
 const isSpaceChar = (char: string): boolean => char === " " || char === "\t" || char === "\v" || char === "\f"
 
 /**
- * The text a row is scanned out of, with the source provenance of every
- * character in it.
- *
- * **Details**
- *
- * For a delimiter or body row that is one source line; for a header row it is
- * a paragraph's whole accumulated content, which may be several.
- *
- * **Example** (Validate RowSource data)
- *
- * ```ts
- * import { RowSource } from "./table.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(RowSource)({ text: "| guide |\n", segments: [] })); // true
- * ```
+ * Row text and its source provenance, including paragraph text reclaimed as a header.
  *
  * @category models
+ 
  */
 export class RowSource extends S.Opaque<RowSource, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -127,18 +117,11 @@ export declare namespace RowSource {
   }
 }
 
-/** One cell's span in a {@link RowSource}, before unescaping and trimming.
- *
- * **Example** (Validate RawCell data)
- *
- * ```ts
- * import { RawCell } from "./table.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(RawCell)({ start: 0, contentStart: 2, end: 8 })); // true
- * ```
+/**
+ * A cell's source boundaries before unescaping and trimming.
  *
  * @category models
+ 
  */
 export class RawCell extends S.Opaque<RawCell, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -166,18 +149,11 @@ export declare namespace RawCell {
   }
 }
 
-/** A scanned row: its cells, and where in the source its line began.
- *
- * **Example** (Validate ScannedRow data)
- *
- * ```ts
- * import { ScannedRow } from "./table.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(ScannedRow)({ cells: [], paragraphOffset: 0, complete: true })); // true
- * ```
+/**
+ * Scanned cell boundaries and the row's paragraph-relative start.
  *
  * @category models
+ 
  */
 export class ScannedRow extends S.Opaque<ScannedRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -248,7 +224,7 @@ const scanCell: {
 } = dual(2, (text: string, from: number): number => {
   let index = from
   let char = unitAt(text, index)
-  while (char !== "" && char !== "|" && char !== "\r" && char !== "\n") {
+  while (Str.isNonEmpty(char) && char !== "|" && char !== "\r" && char !== "\n") {
     index += char === "\\" && reEscapable.test(unitAt(text, index + 1)) ? 2 : 1
     char = unitAt(text, index)
   }
@@ -405,18 +381,11 @@ const rowFromSource = (source: RowSource.Encoded): ScannedRow.Encoded | undefine
 
 // --- cell content ---------------------------------------------------------
 
-/** Text and provenance for a run of a {@link RowSource}, escapes dropped.
- *
- * **Example** (Validate CellContent data)
- *
- * ```ts
- * import { CellContent } from "./table.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(CellContent)({ text: "guide", segments: [] })); // true
- * ```
+/**
+ * Unescaped cell text with provenance for every surviving character.
  *
  * @category models
+ 
  */
 export class CellContent extends S.Opaque<CellContent, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -705,11 +674,28 @@ const addRow: {
  * ```ts
  * import { tableHeaderStart } from "./table.ts"
  *
- * console.log(tableHeaderStart.name) // tableHeader
+ * void (tableHeaderStart.name)
  * ```
  *
  * @category converting
  */
+const reclaimLeadingParagraph = (args: {
+  readonly scanner: BlockScanner
+  readonly container: BlockNode
+  readonly headerSource: RowSource
+  readonly paragraphOffset: number
+  readonly headerStart: number
+}): void => {
+  const reclaimed = cellContent(args.headerSource, 0, args.paragraphOffset)
+  const paragraph = args.scanner.insertBefore(args.container, "paragraph")
+  paragraph.stringContent = reclaimed.text
+  for (const segment of reclaimed.segments) {
+    paragraph.segments.push(segment)
+  }
+  paragraph.endOffset = args.headerStart
+  paragraph.endLine = Math.max(args.scanner.lineNumber - 2, paragraph.startLine)
+}
+
 export const tableHeaderStart = new BlockStart(
   "tableHeader",
   dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
@@ -721,15 +707,11 @@ export const tableHeaderStart = new BlockStart(
     }
 
     const delimiterSource = lineSource(scanner)
-    // The delimiter grammar guarantees a complete row with at least one cell.
     const delimiterRow = scanRowSource(delimiterSource)
 
     const headerSource = paragraphSource(container)
     const headerRow = rowFromSource(headerSource)
     if (headerRow === undefined || headerRow.cells.length !== delimiterRow.cells.length) {
-      // Upstream's `CMARK_NODE__TABLE_VISITED`: the paragraph has been
-      // offered a delimiter row and refused it, and re-offering it on
-      // every later line is how a long paragraph becomes quadratic.
       container.data.tableVisited = true
       return 0
     }
@@ -738,18 +720,13 @@ export const tableHeaderStart = new BlockStart(
 
     const headerStart = offsetAt(headerSource, headerRow.paragraphOffset, container.startOffset)
     if (headerRow.paragraphOffset > 0) {
-      // The lines above the header row were never a table; they go back
-      // into the tree as the paragraph they were. Upstream unescapes
-      // pipes in them too, so the reclaimed text is byte-identical to
-      // what a cell would have held.
-      const reclaimed = cellContent(headerSource, 0, headerRow.paragraphOffset)
-      const paragraph = scanner.insertBefore(container, "paragraph")
-      paragraph.stringContent = reclaimed.text
-      for (const segment of reclaimed.segments) {
-        paragraph.segments.push(segment)
-      }
-      paragraph.endOffset = headerStart
-      paragraph.endLine = Math.max(scanner.lineNumber - 2, paragraph.startLine)
+      reclaimLeadingParagraph({
+        scanner,
+        container,
+        headerSource,
+        paragraphOffset: headerRow.paragraphOffset,
+        headerStart
+      })
     }
 
     const table = scanner.replaceBlock(container, "table")
@@ -784,7 +761,7 @@ export const tableHeaderStart = new BlockStart(
  * ```ts
  * import { tableRowStart } from "./table.ts"
  *
- * console.log(tableRowStart.name) // tableRow
+ * void (tableRowStart.name)
  * ```
  *
  * @category converting
@@ -827,8 +804,8 @@ export const tableRowStart = new BlockStart(
  * ```ts
  * import { tableConstruct } from "./table.ts"
  *
- * console.log(tableConstruct.canContain("tableRow")) // true
- * console.log(tableConstruct.canContain("paragraph")) // false
+ * void (tableConstruct.canContain("tableRow"))
+ * void (tableConstruct.canContain("paragraph"))
  * ```
  *
  * @category converting
@@ -865,8 +842,8 @@ export const tableConstruct = new BlockConstruct("table", false, {
  * ```ts
  * import { tableRowConstruct } from "./table.ts"
  *
- * console.log(tableRowConstruct.canContain("tableCell")) // true
- * console.log(tableRowConstruct.canContain("tableRow")) // false
+ * void (tableRowConstruct.canContain("tableCell"))
+ * void (tableRowConstruct.canContain("tableRow"))
  * ```
  *
  * @category converting
@@ -898,7 +875,7 @@ export const tableRowConstruct = new BlockConstruct("tableRow", false, {
  * ```ts
  * import { tableCellConstruct } from "./table.ts"
  *
- * console.log(tableCellConstruct.canContain("paragraph")) // false
+ * void (tableCellConstruct.canContain("paragraph"))
  * ```
  *
  * @category converting

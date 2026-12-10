@@ -34,6 +34,7 @@ it.effect.prop(
 
 it.effect.prop(
   "named references agree with the HTML5 table and preserve multi-codepoint values",
+  // literal-case: CommonMark, GFM, and mdast specification spellings
   [Arbitrary.schema(S.Literals([...HashMap.keys(ENTITY_MAP)]))],
   ([name]) =>
     Effect.sync(() => {

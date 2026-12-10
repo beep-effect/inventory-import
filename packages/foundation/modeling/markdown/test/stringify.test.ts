@@ -39,10 +39,9 @@ import {
   Text,
   ThematicBreak
 } from "@beep/markdown/MarkdownNode"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { renderHtml } from "./support/htmlWriter.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 const throwawaySpan = (): Position =>
   Position.make({
@@ -72,7 +71,7 @@ const reparses = (root: Root, expectType: string): void => {
   assert.strictEqual(
     reparsed.children[0]?.type,
     expectType,
-    `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+    `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
   )
 }
 
@@ -106,7 +105,7 @@ const headerCells = (emitted: string): ReadonlyArray<TableCell> => {
   const first = Result.getOrThrow(Markdown.parseResult(emitted)).children[0]
   if (first?.type !== "table")
     assert.fail(
-      `expected a table, emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+      `expected a table, emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
     )
   return first.children[0]?.children ?? []
 }
@@ -449,7 +448,7 @@ describe("Markdown.stringify", () => {
       assert.deepStrictEqual(
         A.map(reparsed.children, (child) => child.type),
         ["list", "list"],
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+        `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
       )
     })
 
@@ -509,25 +508,25 @@ describe("Markdown.stringify", () => {
       const values = ["a|b", "a\\\\|b", "a\\\\\\\\|b", "\\\\|"]
       for (const [kind, make] of rawCells) {
         for (const value of values) {
-          it(`${kind} ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(value), identity)}`, () => {
+          it(`${kind} ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(value), identity)}`, () => {
             const node = make(value)
             const emitted = out(rootOf(twoCellTable(node, text("x"))))
             const cells = headerCells(emitted)
             assert.strictEqual(
               cells.length,
               2,
-              `the splitter reads an escaped backslash as one character and the post-pass counts the run; emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+              `the splitter reads an escaped backslash as one character and the post-pass counts the run; emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
             )
             const [child] = cells[0]?.children ?? []
             assert.strictEqual(
               child?.type,
               node.type,
-              `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+              `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
             )
             assert.strictEqual(
               child !== undefined && "value" in child ? child.value : undefined,
               node.value,
-              `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+              `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
             )
           })
         }
@@ -577,7 +576,7 @@ describe("Markdown.stringify", () => {
       assert.isTrue(
         firstParagraph?.type === "paragraph" &&
           A.some(firstParagraph.children, (child) => child.type === "footnoteReference"),
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+        `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
       )
     })
   })
@@ -746,18 +745,18 @@ describe("Markdown.stringify", () => {
       assert.strictEqual(
         p?.type,
         "paragraph",
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)} became ${p?.type}`
+        `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)} became ${p?.type}`
       )
       if (p?.type !== "paragraph") return
       assert.deepStrictEqual(
         A.map(p.children, (child) => child.type),
         ["text"],
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)} split into ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(A.map(p.children, (c) => c.type)), identity)}`
+        `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)} split into ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(A.map(p.children, (c) => c.type)), identity)}`
       )
       const only = p.children[0]
       assert.isTrue(
         only?.type === "text" && only.value === expectHtmlText,
-        `round-trip: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+        `round-trip: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
       )
     }
 
@@ -786,7 +785,7 @@ describe("Markdown.stringify", () => {
       assert.strictEqual(
         reparsed.children[0]?.type,
         "paragraph",
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+        `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
       )
     })
     it("www autolink literal shape survives as text content", () => {
@@ -795,7 +794,7 @@ describe("Markdown.stringify", () => {
       const p = reparsed.children[0]
       assert.isTrue(
         p?.type === "paragraph" && A.every(p.children, (child) => child.type === "text"),
-        `plain text must stay plain text; the www matcher reads raw source, so an escaped dot defeats it; emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)} must not re-parse as an autolink`
+        `plain text must stay plain text; the www matcher reads raw source, so an escaped dot defeats it; emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)} must not re-parse as an autolink`
       )
     })
     it("scheme autolink literal shape survives as text content", () => {
@@ -804,7 +803,7 @@ describe("Markdown.stringify", () => {
       const p = reparsed.children[0]
       assert.isTrue(
         p?.type === "paragraph" && A.every(p.children, (child) => child.type === "text"),
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)} must not re-parse as an autolink`
+        `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)} must not re-parse as an autolink`
       )
     })
     it("keeps email-shaped plain text literal under gfm", () => {
@@ -831,34 +830,35 @@ describe("Markdown.stringify", () => {
     const heading = (depth: Heading["depth"], ...children: Heading["children"][number][]): Heading =>
       Heading.make({ depth, children, position: throwawaySpan() })
 
-    const reparsedText = (emitted: string, expectType: string): string => {
-      const reparsed = Result.getOrThrow(Markdown.parseResult(emitted))
+    const encodeJson = (value: unknown): string =>
+      Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(value), identity)
+
+    const reparsedText = (args: { readonly emitted: string; readonly expectType: string }): string => {
+      const reparsed = Result.getOrThrow(Markdown.parseResult(args.emitted))
       const block = reparsed.children[0]
-      assert.strictEqual(
-        block?.type,
-        expectType,
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)} became ${block?.type}`
-      )
-      if (block?.type !== "paragraph" && block?.type !== "heading") assert.fail("unreachable")
+      if (block === undefined) assert.fail("missing block")
+      assert.strictEqual(block.type, args.expectType, `emitted: ${encodeJson(args.emitted)} became ${block.type}`)
+      if (block.type !== "paragraph" && block.type !== "heading") assert.fail("unreachable")
       assert.deepStrictEqual(
         A.map(block.children, (child) => child.type),
         ["text"],
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)} split into ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(A.map(block.children, (c) => c.type)), identity)}`
+        `emitted: ${encodeJson(args.emitted)} split into ${encodeJson(A.map(block.children, (c) => c.type))}`
       )
       const only = block.children[0]
-      return only?.type === "text" ? only.value : ""
+      if (only === undefined || only.type !== "text") assert.fail("expected text")
+      return only.value
     }
 
     const paragraphCase = (value: string, expected: string): void => {
       const emitted = out(rootOf(paragraph(text(value))))
       assert.strictEqual(emitted, expected)
-      assert.strictEqual(reparsedText(emitted, "paragraph"), value)
+      assert.strictEqual(reparsedText({ emitted, expectType: "paragraph" }), value)
     }
 
     const headingCase = (depth: Heading["depth"], value: string, expected: string): void => {
       const emitted = out(rootOf(heading(depth, text(value))))
       assert.strictEqual(emitted, expected)
-      assert.strictEqual(reparsedText(emitted, "heading"), value)
+      assert.strictEqual(reparsedText({ emitted, expectType: "heading" }), value)
     }
 
     const stringIdentity = (source: string): void => {
@@ -1030,8 +1030,9 @@ describe("Markdown.stringify", () => {
       }
     })
 
-    it.effect("the Effect variant agrees with the Result variant", () =>
-      Effect.gen(function* () {
+    it.effect(
+      "the Effect variant agrees with the Result variant",
+      Effect.fnUntraced(function* () {
         const tree = rootOf(paragraph(text("same")))
         const fromEffect = yield* Markdown.stringify(tree)
         assert.strictEqual(fromEffect, Result.getOrThrow(Markdown.stringifyResult(tree)))
@@ -1039,8 +1040,8 @@ describe("Markdown.stringify", () => {
     )
 
     it.effect("encode through MarkdownFromString round-trips", () => {
-      const encode = S.encodeEffect(Markdown.MarkdownFromString)
-      const decode = S.decodeUnknownEffect(Markdown.MarkdownFromString)
+      const encode = Markdown.MarkdownFromString.encodeEffect
+      const decode = Markdown.MarkdownFromString.decodeUnknownEffect
       return Effect.gen(function* () {
         const root = yield* decode("# Title\n\npara *em* text\n\n- a\n- b\n")
         const emitted = yield* encode(root)
@@ -1137,7 +1138,7 @@ describe("decoded source spelling regressions", () => {
   })
 
   it("preserves decoded carriage returns before block-opening text and image alt", () => {
-    for (const opener of ["# heading", "- item", "> quote", "```code"]) {
+    const checkOpener = (opener: string): void => {
       const value = `a\r${opener}`
       const tree = rootOf(paragraph(text(value), Image.make({ url: "u", alt: value })))
       const emitted = out(tree)
@@ -1145,14 +1146,17 @@ describe("decoded source spelling regressions", () => {
       const parsed = Result.getOrThrow(Markdown.parseResult(emitted))
       assert.strictEqual(parsed.children.length, 1)
       const first = parsed.children[0]
-      if (first?.type !== "paragraph") assert.fail("expected paragraph")
+      if (first === undefined || first.type !== "paragraph") assert.fail("expected paragraph")
       assert.strictEqual(first.children.length, 2)
-      const content = first.children[0]
-      const image = first.children[1]
-      if (content?.type !== "text" || image?.type !== "image") assert.fail("expected text and image")
+      const [content, image] = first.children
+      if (content === undefined || content.type !== "text") assert.fail("expected text")
+      if (image === undefined || image.type !== "image") assert.fail("expected image")
       assert.strictEqual(content.value, value)
       assert.strictEqual(image.alt, value)
       assert.strictEqual(renderHtml(parsed), renderHtml(tree))
+    }
+    for (const opener of ["# heading", "- item", "> quote", "```code"]) {
+      checkOpener(opener)
     }
   })
 
@@ -1200,10 +1204,9 @@ describe("decoded source spelling regressions", () => {
       Definition.make({ identifier: "r", url, title })
     )
     const parsed = Result.getOrThrow(Markdown.parseResult(out(tree)))
-    const first = parsed.children[0]
-    const definition = parsed.children[1]
-    if (first?.type !== "paragraph" || definition?.type !== "definition")
-      assert.fail("expected link paragraph and definition")
+    const [first, definition] = parsed.children
+    if (first === undefined || first.type !== "paragraph") assert.fail("expected link paragraph")
+    if (definition === undefined || definition.type !== "definition") assert.fail("expected definition")
     assert.strictEqual(first.children.length, 2)
     for (const child of first.children) {
       if (child.type !== "link" && child.type !== "image") assert.fail("expected link or image")

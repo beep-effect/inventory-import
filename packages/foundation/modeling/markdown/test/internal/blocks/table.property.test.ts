@@ -2,9 +2,11 @@ import { assert, describe, it, vi } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { Markdown } from "@beep/markdown/Markdown"
 import type { Paragraph, Root, Table, TableAlign, TableCell } from "@beep/markdown/MarkdownNode"
@@ -30,11 +32,9 @@ const withHeaderTrigger = <A>(trigger: (start: BlockStart) => BlockStartTrigger,
   const lookup = vi
     .spyOn(BlockRegistry, "blockDialect")
     .mockReturnValue(replaceHeaderTrigger(BlockRegistry.blockDialect("gfm"), trigger))
-  try {
-    return parse()
-  } finally {
-    lookup.mockRestore()
-  }
+  const outcome = Result.try({ try: parse, catch: identity })
+  lookup.mockRestore()
+  return Result.getOrThrowWith(outcome, identity)
 }
 
 const isDelimiterUnderParagraph = (scanner: BlockScanner, container: BlockNode): boolean =>
@@ -78,11 +78,13 @@ const firstText = (node: Paragraph | TableCell): string | undefined => {
   return first?.type === "text" ? first.value : undefined
 }
 
+// literal-case: CommonMark, GFM, and mdast specification spellings
 const words = S.Array(S.Literals(["alpha", "beta", "gamma", "delta", "é", "世界"])).pipe(
   Arbitrary.schema,
   Arbitrary.map((items) => `word ${A.join(items, " ")}`)
 )
 
+// literal-case: CommonMark, GFM, and mdast specification spellings
 const styles = Arbitrary.schema(S.Literals(["---", ":---", "---:", ":---:"]))
 const sourceOf = (text: string, style: string) => `| ${text} | other |\n| ${style} | --- |\n| body | tail |\n`
 
@@ -186,8 +188,9 @@ describe("table parser properties", () => {
       assert.strictEqual(firstText(headerCell(asTable(root.children[0]), 0)), "abc|def")
     })
   )
-  it.effect("scanner models retain text provenance, cell boundaries and optional scan status", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "scanner models retain text provenance, cell boundaries and optional scan status",
+    Effect.fnUntraced(function* () {
       const source = RowSource.make({
         text: "  a\\|b | tail |\n",
         segments: [{ textOffset: 0, sourceOffset: 10, length: 15 }]
@@ -207,21 +210,24 @@ describe("table parser properties", () => {
       assert.deepStrictEqual(value2, cell)
       const value3 = yield* S.decodeEffect(ScannedRow)(row)
       assert.deepStrictEqual(value3, row)
-      const value4 = yield* S.decodeEffect(ScannedRow)({ ...row, complete: false })
-      assert.deepStrictEqual(value4, ScannedRow.make({ ...row, complete: false }))
+      const value4 = yield* S.decodeEffect(ScannedRow)(Struct.assign(row, { complete: false }))
+      assert.deepStrictEqual(value4, ScannedRow.make(Struct.assign(row, { complete: false })))
       const value5 = yield* S.decodeEffect(CellContent)(content)
       assert.deepStrictEqual(value5, content)
       const value6 = yield* S.encodeEffect(RowSource)(source)
       assert.deepStrictEqual(value6, source)
       const value7 = yield* S.encodeEffect(CellContent)(content)
       assert.deepStrictEqual(value7, content)
-      assert.isFalse(S.is(ScannedRow)({ ...row, complete: null }))
-      assert.isFalse(S.is(RawCell)({ ...cell, end: Number.POSITIVE_INFINITY }))
-      assert.isFalse(S.is(RowSource)({ ...source, segments: [{ textOffset: 0, sourceOffset: "10", length: 15 }] }))
+      assert.isFalse(S.is(ScannedRow)(Struct.assign(row, { complete: null })))
+      assert.isFalse(S.is(RawCell)(Struct.assign(cell, { end: Number.POSITIVE_INFINITY })))
+      assert.isFalse(
+        S.is(RowSource)(Struct.assign(source, { segments: [{ textOffset: 0, sourceOffset: "10", length: 15 }] }))
+      )
     })
   )
-  it.effect("escaped cell text keeps its original source span", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "escaped cell text keeps its original source span",
+    Effect.fnUntraced(function* () {
       const source = "| a\\|b | tail |\n| --- | --- |\n| c | d |\n"
       const root = yield* Markdown.parse(source)
       const table = root.children[0]
@@ -242,31 +248,34 @@ describe("table parser properties", () => {
   it.effect.prop(
     "parse/stringify preserves all semantic fields and stabilizes",
     [words, styles],
-    ([text, style]) =>
-      Effect.gen(function* () {
-        const source = sourceOf(text, style)
-        const parsed = yield* Markdown.parse(source)
-        const serialized = yield* Markdown.stringify(parsed)
-        const reparsed = yield* Markdown.parse(serialized)
-        assert.deepStrictEqual(
-          withoutPositions(reparsed),
-          withoutPositions(parsed),
-          "positions refer to different byte strings after canonical serialization; every other mdast field must survive"
-        )
-        const stringify8 = yield* Markdown.stringify(reparsed)
-        assert.strictEqual(stringify8, serialized)
-      }),
+    Effect.fnUntraced(function* ([text, style]) {
+      const source = sourceOf(text, style)
+      const parsed = yield* Markdown.parse(source)
+      const serialized = yield* Markdown.stringify(parsed)
+      const reparsed = yield* Markdown.parse(serialized)
+      assert.deepStrictEqual(
+        withoutPositions(reparsed),
+        withoutPositions(parsed),
+        "positions refer to different byte strings after canonical serialization; every other mdast field must survive"
+      )
+      const stringify8 = yield* Markdown.stringify(reparsed)
+      assert.strictEqual(stringify8, serialized)
+    }),
     runs
   )
 })
 
+// literal-case: CommonMark, GFM, and mdast specification spellings
 const Cell = S.Literals(["a", "b c", "x\\|y", "`c`", "é", "1\\|2\\|3", "q!"])
+// literal-case: CommonMark, GFM, and mdast specification spellings
 const Marker = S.Literals(["---", ":---", "---:", ":-:", " - ", "  :--  "])
-const TableShape = S.Struct({
-  header: S.NonEmptyArray(S.Struct({ cell: Cell, marker: Marker })).check(S.isMaxLength(4)),
-  body: S.Array(S.NonEmptyArray(Cell).check(S.isMaxLength(6))).check(S.isMaxLength(3)),
-  outerPipes: S.Boolean
-})
+class TableShape extends S.Opaque<TableShape, { readonly brand: unique symbol }>()(
+  S.Struct({
+    header: S.NonEmptyArray(S.Struct({ cell: Cell, marker: Marker })).check(S.isMaxLength(4)),
+    body: S.Array(S.NonEmptyArray(Cell).check(S.isMaxLength(6))).check(S.isMaxLength(3)),
+    outerPipes: S.Boolean
+  })
+) {}
 
 const rowLine = (cells: ReadonlyArray<string>, outerPipes: boolean): string =>
   outerPipes ? `| ${A.join(cells, " | ")} |` : A.join(cells, " | ")

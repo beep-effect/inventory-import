@@ -1,49 +1,23 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// The vocabulary the inline constructs and the inline parser share, extracted
-// into a leaf for the same reason `blockTypes.ts` is one: the registry imports
-// the construct modules, so the constructs cannot import the registry.
-//
-// Upstream dispatches on a character in a `switch` inside `parseInline`. Here
-// the same dispatch is a per-dialect table keyed by trigger character, which
-// is what lets the GFM constructs (autolink literals, strikethrough) register
-// without touching the parser.
-//
-// The scanner, the two stacks and the construct records are mutable engine
-// state or behaviour, not data, so they are concrete classes (D-42); only the
-// parser input crosses a module boundary as a schema.
+/**
+ * Plain inline parser input with source provenance for absolute positions.
+ *
+ * @packageDocumentation
+ */
 
 import type * as HashMap from "effect/HashMap"
 import type * as HashSet from "effect/HashSet"
 import * as S from "effect/Schema"
 
+import type { Definition } from "../MarkdownNode.ts"
 import { RawInlineSegment } from "./blockTypes.ts"
 import { $I } from "./identity.ts"
 import type { InlineNode } from "./inlineNode.ts"
-import type { Definition } from "./nodes.ts"
 
 /**
- * A leaf block's raw text with the provenance needed to position what the
- * inline pass builds out of it.
- *
- * **Details**
- *
- * `RawInlineSlice` widens this with the node that will own the children;
- * a slice is therefore usable wherever a source is.
- *
- * **Example** (Validate InlineSource)
- *
- * ```ts
- * import { InlineSource } from "./inlineTypes.ts"
- * import * as S from "effect/Schema"
- *
- * S.is(InlineSource)({ text: "hello", startOffset: 0, segments: [] }) // => true
- * InlineSource.make({ text: "hello", startOffset: 0, segments: [] }).text // => "hello"
- * ```
+ * Plain inline parser input with source provenance for absolute positions.
  *
  * @category models
+ 
  */
 export class InlineSource extends S.Opaque<InlineSource, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -90,7 +64,7 @@ export declare namespace InlineSource {
  * import { Delimiter } from "./inlineTypes.ts";
  *
  * const delimiter = new Delimiter("*", makeInlineNode("text", 0, 2, "**"), 2, true, false, undefined);
- * console.log(delimiter.numdelims, delimiter.next) // 2 undefined
+ * void [delimiter.numdelims, delimiter.next]
  * ```
  *
  * @category models
@@ -165,7 +139,7 @@ export class Delimiter {
  * import { Bracket } from "./inlineTypes.ts";
  *
  * const bracket = new Bracket(makeInlineNode("text", 0, 1, "["), 0, false, undefined, undefined);
- * console.log(bracket.active, bracket.bracketAfter) // true false
+ * void [bracket.active, bracket.bracketAfter]
  * ```
  *
  * @category models
@@ -238,12 +212,12 @@ export class Bracket {
  *
  * @category models
  */
-export abstract class InlineScanner {
+export interface InlineScanner {
   /**
    * Push a bracket opener.
    *
    */
-  abstract readonly addBracket: {
+  readonly addBracket: {
     (node: InlineNode, index: number, image: boolean): void
     (index: number, image: boolean): (node: InlineNode) => void
   }
@@ -251,7 +225,7 @@ export abstract class InlineScanner {
    * Append a literal text node spanning local `[from, to)`.
    *
    */
-  abstract readonly appendText: {
+  readonly appendText: {
     (value: string, from: number, to: number): InlineNode
     (from: number, to: number): (value: string) => InlineNode
   }
@@ -259,7 +233,7 @@ export abstract class InlineScanner {
    * The bracket stack top.
    *
    */
-  abstract brackets: Bracket | undefined
+  brackets: Bracket | undefined
   /**
    * The start of the next backtick run of exactly `length`, at or after
    * `from`, or `undefined` when there is none.
@@ -271,7 +245,7 @@ export abstract class InlineScanner {
    * precisely the vendored "backticks" pathological case.
    *
    */
-  abstract readonly closingBacktickRun: {
+  readonly closingBacktickRun: {
     (from: number, length: number): number | undefined
     (length: number): (from: number) => number | undefined
   }
@@ -279,7 +253,7 @@ export abstract class InlineScanner {
    * The delimiter stack top.
    *
    */
-  abstract delimiters: Delimiter | undefined
+  delimiters: Delimiter | undefined
   /**
    * The case-folded labels a GFM footnote reference may form against.
    *
@@ -291,28 +265,28 @@ export abstract class InlineScanner {
    * Empty under `commonmark`, which never forms a footnote reference.
    *
    */
-  abstract readonly footnoteLabels: HashSet.HashSet<string>
+  readonly footnoteLabels: HashSet.HashSet<string>
   /**
    * The cursor.
    *
    */
-  abstract pos: number
+  pos: number
   /**
    * The definitions a reference may resolve against.
    *
    */
-  abstract readonly refmap: HashMap.HashMap<string, Definition>
+  readonly refmap: HashMap.HashMap<string, Definition>
   /**
    * The content being parsed — a leaf block's trimmed text.
    *
    */
-  abstract readonly subject: string
+  readonly subject: string
 
   /**
    * Append a node to the output list.
    *
    */
-  abstract append(node: InlineNode): void
+  append(node: InlineNode): void
   /**
    * Spend every link opener still on the stack — links do not nest.
    *
@@ -323,7 +297,7 @@ export abstract class InlineScanner {
    * walking past them on every link close is quadratic.
    *
    */
-  abstract deactivateLinkOpeners(): void
+  deactivateLinkOpeners(): void
   /**
    * Whether `needle` occurs at or after the cursor.
    *
@@ -335,17 +309,17 @@ export abstract class InlineScanner {
    * it, a document of 300k unclosed `<!--` costs one full scan per opener.
    *
    */
-  abstract hasAhead(needle: string): boolean
+  hasAhead(needle: string): boolean
   /**
    * The last node appended, if any.
    *
    */
-  abstract lastChild(): InlineNode | undefined
+  lastChild(): InlineNode | undefined
   /**
    * Match `pattern` AT the cursor, advancing past it on success.
    *
    */
-  abstract match(pattern: RegExp): string | undefined
+  match(pattern: RegExp): string | undefined
   /**
    * Scan forward for `pattern`, advancing past it on success.
    *
@@ -355,7 +329,7 @@ export abstract class InlineScanner {
    * cursor, and a match found further along is not one.
    *
    */
-  abstract matchAhead(pattern: RegExp): string | undefined
+  matchAhead(pattern: RegExp): string | undefined
   /**
    * The UTF-16 unit at the cursor as a one-character string, or `""` at the
    * end.
@@ -367,28 +341,28 @@ export abstract class InlineScanner {
    * Constructs compare it against their trigger characters directly.
    *
    */
-  abstract peek(): string
+  peek(): string
   /**
    * Run the emphasis algorithm down to `stackBottom`.
    *
    */
-  abstract processEmphasis(stackBottom: Delimiter | undefined): void
+  processEmphasis(stackBottom: Delimiter | undefined): void
   /**
    * Pop the top bracket opener.
    *
    */
-  abstract removeBracket(): void
+  removeBracket(): void
   /**
    * Drop `delimiter` from the stack.
    *
    */
-  abstract removeDelimiter(delimiter: Delimiter): void
+  removeDelimiter(delimiter: Delimiter): void
   /**
    * Strip trailing spaces from the trailing text node, pulling its end back,
    * and report how many were removed. Removes the node if nothing survives.
    *
    */
-  abstract trimTrailingSpaces(): number
+  trimTrailingSpaces(): number
   /**
    * Take `count` characters back off the end of the output — cmark-gfm's
    * `cmark_node_unput`, which its `url_match` uses to reclaim the scheme it
@@ -402,7 +376,7 @@ export abstract class InlineScanner {
    * pretend it did.
    *
    */
-  abstract unputText(count: number): boolean
+  unputText(count: number): boolean
 }
 
 /**
@@ -414,7 +388,7 @@ export abstract class InlineScanner {
  * import { InlineConstruct } from "./inlineTypes.ts";
  *
  * const never = new InlineConstruct("never", ["?"], () => false);
- * console.log(never.name, never.triggers) // never [ '?' ]
+ * void [never.name, never.triggers]
  * ```
  *
  * @category models
@@ -460,7 +434,7 @@ export class InlineConstruct {
  *
  * const text = new InlineConstruct("text", [], () => false);
  * const dialect = new InlineDialect({}, text, []);
- * console.log(dialect.byTrigger["*"]) // undefined
+ * void (dialect.byTrigger["*"])
  * ```
  *
  * @category models

@@ -1,56 +1,63 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// The block pass: `incorporateLine` and the scanner state it drives
-// (`advanceOffset`, `advanceNextNonspace`, `findNextNonspace`, `addLine`,
-// `addChild`, `finalize`, `closeUnmatchedBlocks`), plus the materialization
-// step that turns the mutable block tree into mdast-shaped nodes.
-//
-// Port notes, four changes from upstream:
-//
-// 1. Offsets. Upstream tracks `lineNumber`/`column` and nothing else; every
-//    scanner mutation here also has an absolute source offset behind it
-//    (`lineStart + offset`), because the edit layer splices on offsets and
-//    reconstructing them after the fact is not possible once tabs are
-//    expanded and container prefixes stripped. `addLine` records the source
-//    provenance of everything it copies (see `blockTypes.ts`).
-// 2. The construct and block-start tables are per-dialect and injected
-//    (`blockRegistry.ts`) rather than module globals.
-// 3. Upstream mutates one `Node` type into the rendered AST; this port keeps
-//    a private mutable `BlockNode` for the pass and materializes the
-//    immutable schema classes afterwards, so no half-built node is ever
-//    reachable from a public type.
-// 4. Materialization runs in two walks: definitions are built and indexed
-//    first, because the inline pass resolves references against the refmap and
-//    a definition may follow the paragraph that references it.
-//
-// Imports node classes from `../MarkdownNode.js` (the sanctioned exception to
-// the cycle firewall) and nothing else public.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * The block pass: `incorporateLine` and the scanner state it drives
+ * (`advanceOffset`, `advanceNextNonspace`, `findNextNonspace`, `addLine`,
+ * `addChild`, `finalize`, `closeUnmatchedBlocks`), plus the materialization
+ * step that turns the mutable block tree into mdast-shaped nodes.
+ *
+ * Port notes, four changes from upstream:
+ *
+ * 1. Offsets. Upstream tracks `lineNumber`/`column` and nothing else; every
+ * scanner mutation here also has an absolute source offset behind it
+ * (`lineStart + offset`), because the edit layer splices on offsets and
+ * reconstructing them after the fact is not possible once tabs are
+ * expanded and container prefixes stripped. `addLine` records the source
+ * provenance of everything it copies (see `blockTypes.ts`).
+ * 2. The construct and block-start tables are per-dialect and injected
+ * (`blockRegistry.ts`) rather than module globals.
+ * 3. Upstream mutates one `Node` type into the rendered AST; this port keeps
+ * a private mutable `BlockNode` for the pass and materializes the
+ * immutable schema classes afterwards, so no half-built node is ever
+ * reachable from a public type.
+ * 4. Materialization runs in two walks: definitions are built and indexed
+ * first, because the inline pass resolves references against the refmap and
+ * a definition may follow the paragraph that references it.
+ *
+ * Imports node classes from `../MarkdownNode.js` (the sanctioned exception to
+ * the cycle firewall) and nothing else public.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { blockDialect, MarkdownDialect } from "./blockRegistry.ts"
+import { defect } from "@beep/utils/Defect"
+
+import { blockDialect, MarkdownDialectRaw } from "./blockRegistry.ts"
 import type {
   BlockConstruct,
   BlockDialect,
   BlockNode,
+  BlockScanner,
   BlockStartResult,
-  BlockType,
   InlineHost,
   MaterializeContext,
   MaterializedBlock,
   PreparedInline
 } from "./blockTypes.ts"
-import { BlockScanner, makeBlockNode, RawInlineSlice } from "./blockTypes.ts"
+import { BlockType, makeBlockNode, RawInlineSlice } from "./blockTypes.ts"
 import type { FrontmatterCapture } from "./blocks/frontmatter.ts"
 import { scanFrontmatter } from "./blocks/frontmatter.ts"
 import { isHtmlBlockEnd } from "./blocks/htmlBlock.ts"
@@ -59,7 +66,7 @@ import { GuardExceeded } from "./carriers.ts"
 import { $I } from "./identity.ts"
 import { MAX_NESTING_DEPTH } from "./limits.ts"
 import { LineIndex } from "./lineIndex.ts"
-import type { Definition, Frontmatter, MarkdownNode, Point, Position, Root } from "./nodes.ts"
+import type { Definition, Frontmatter, MarkdownNode, Point, Position, Root } from "../MarkdownNode.ts"
 import { trustedNode } from "./nodes.ts"
 import { unitAt } from "./patterns.ts"
 import type { SourceLine } from "./preprocess.ts"
@@ -101,7 +108,7 @@ const lastChildOf = (block: BlockNode): BlockNode | undefined => block.children[
  * import { parseBlocks } from "./blockParser.ts"
  *
  * const pass = parseBlocks("[a]: /url\n")
- * console.log(pass.definitionOrder.length, pass.root.type) // 1 root
+ * void [pass.definitionOrder.length, pass.root.type]
  * ```
  *
  * @category models
@@ -179,7 +186,7 @@ class ReferenceIndex {
   }
 }
 
-class BlockParser extends BlockScanner {
+class BlockParser implements BlockScanner {
   private readonly lines: ReadonlyArray<SourceLine.Encoded>
   private readonly lineIndex: LineIndex
   private readonly dialect: BlockDialect
@@ -187,7 +194,7 @@ class BlockParser extends BlockScanner {
    * The dialect's NAME, kept alongside its block tables because the inline
    * pass keys its own registry off the same string.
    */
-  private readonly dialectName: MarkdownDialect
+  private readonly dialectName: MarkdownDialectRaw
   private readonly sourceLength: number
 
   private readonly doc: BlockNode
@@ -211,12 +218,11 @@ class BlockParser extends BlockScanner {
   private lastLineLength = 0
   private readonly frontmatterCapture: FrontmatterCapture | null
 
-  constructor(text: string, dialect: BlockDialect, dialectName: MarkdownDialect, frontmatter: boolean) {
-    super()
+  constructor(text: string, dialect: BlockDialect, dialectName: MarkdownDialectRaw, frontmatter: boolean) {
     this.lines = preprocessLines(text)
     // The capture is an offset-0 pre-scan, not a block start: it may fire
     // at most once, before any line enters the loop, so it lives outside
-    // the dialect registries entirely (see blocks/frontmatter.ts).
+    // the dialect registries entirely (see frontmatter).
     this.frontmatterCapture = frontmatter ? scanFrontmatter(this.lines, text) : null
     // The index is built from the preprocessor's OWN line table, not from a
     // second scan of the text: the two disagree about bare `\r`, and a
@@ -247,7 +253,7 @@ class BlockParser extends BlockScanner {
   get tip(): BlockNode {
     const tip = this.tipNode
     if (tip === undefined) {
-      throw BlockParserError.make({ message: "block parser: the tip was read after the document was finalized" })
+      return defect(BlockParserError.make({ message: "block parser: the tip was read after the document was finalized" })
     }
     return tip
   }
@@ -286,7 +292,7 @@ class BlockParser extends BlockScanner {
       let remaining = count
       let char = unitAt(line, this.offset)
 
-      while (remaining > 0 && char !== "") {
+      while (remaining > 0 && Str.isNonEmpty(char)) {
         if (char === "\t") {
           remaining -= this.advanceTab(remaining, columns)
         } else {
@@ -319,7 +325,7 @@ class BlockParser extends BlockScanner {
       char = unitAt(line, index)
     }
 
-    this.blank = char === "\n" || char === "\r" || char === ""
+    this.blank = char === "\n" || char === "\r" || Str.isEmpty(char)
     this.nextNonspace = index
     this.nextNonspaceColumn = cols
     this.indent = this.nextNonspaceColumn - this.column
@@ -353,13 +359,13 @@ class BlockParser extends BlockScanner {
 
     const parent = this.tip
     const depth = parent.depth + 1
-    if (depth > MAX_NESTING_DEPTH) {
+    if (depth > MAX_NESTING_DEPTH)) {
       // The hardening guard. Container nesting is the block pass's only
       // unbounded recursion surface — the line loop itself is iterative —
       // and materialization walks whatever this builds, so refusing here
       // is what keeps the walk inside the stack. The facade materializes
       // the typed error; the engine only ever throws the raw carrier.
-      throw GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, this.lineStart + offsetInLine)
+      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, this.lineStart + offsetInLine)
     }
 
     const child = makeBlockNode(type, this.lineStart + offsetInLine, this.lineNumber, depth)
@@ -390,7 +396,7 @@ class BlockParser extends BlockScanner {
     replacement.endLine = block.endLine
 
     if (parent !== undefined) {
-      const at = parent.children.indexOf(block)
+      const at = O.getOrElse(A.findFirstIndex(parent.children, (child) => child === block), () => -1)
       if (at === -1) {
         parent.children.push(replacement)
       } else {
@@ -413,7 +419,7 @@ class BlockParser extends BlockScanner {
     sibling.open = false
 
     if (parent !== undefined) {
-      const at = parent.children.indexOf(block)
+      const at = O.getOrElse(A.findFirstIndex(parent.children, (child) => child === block), () => -1)
       if (at === -1) {
         parent.children.push(sibling)
       } else {
@@ -450,11 +456,11 @@ class BlockParser extends BlockScanner {
    * Out-of-range line numbers clamp rather than throw.
    */
   private endOfLine(lineNumber: number, length: number): number {
-    const index = Math.min(Math.max(lineNumber - 1, 0), this.lines.length - 1)
+    const index = Num.clamp({ minimum: 0, maximum: this.lines.length - 1 })(lineNumber - 1)
     // preprocessLines always supplies at least one line, including for
     // empty input, and the index is clamped to that nonempty table.
     const line = A.getUnsafe(this.lines, index)
-    return line.start + Math.min(Math.max(length, 0), line.text.length)
+    return line.start + Num.clamp({ minimum: 0, maximum: line.text.length })(length))
   }
 
   // --- the line loop ------------------------------------------------------
@@ -564,28 +570,22 @@ class BlockParser extends BlockScanner {
   }
 
   /** Whatever is left at the scan position is text; give it to a block. */
+  private appendToLineAcceptingBlock(opened: BlockNode): void {
+    this.addLine()
+    if (BlockType.is.html(opened.type) && isHtmlBlockEnd(opened, Str.slice(this.offset)(this.currentLine))) {
+      this.lastLineLength = this.currentLine.length
+      this.finalizeBlock(opened, this.lineNumber)
+    }
+  }
+
   private addTextToContainer(opened: BlockNode): void {
-    if (!this.allClosed && !this.blank && this.tip.type === "paragraph") {
-      // Lazy paragraph continuation: a line that failed to match the open
-      // containers, but is non-blank and lands on an open paragraph,
-      // belongs to that paragraph anyway — and crucially the unmatched
-      // containers are NOT closed, because the paragraph is still inside
-      // them. That is why this arm skips `closeUnmatchedBlocks` entirely.
+    if (!this.allClosed && !this.blank && BlockType.is.paragraph(this.tip.type)) {
       this.addLine()
       return
     }
-
     this.closeUnmatchedBlocks()
-
     if (this.constructOf(opened.type).acceptsLines) {
-      this.addLine()
-      // An HTML block of type 1 through 5 ends on the line that carries its
-      // closing pattern, which is only knowable after that line has been
-      // appended.
-      if (opened.type === "html" && isHtmlBlockEnd(opened, Str.slice(this.offset)(this.currentLine))) {
-        this.lastLineLength = this.currentLine.length
-        this.finalizeBlock(opened, this.lineNumber)
-      }
+      this.appendToLineAcceptingBlock(opened)
     } else if (this.offset < this.currentLine.length && !this.blank) {
       this.addChild("paragraph", this.offset)
       this.advanceNextNonspace()
@@ -614,8 +614,8 @@ class BlockParser extends BlockScanner {
   }
 
   private position(startOffset: number, endOffset: number): Position {
-    const start = Math.min(Math.max(startOffset, 0), this.sourceLength)
-    const end = Math.min(Math.max(endOffset, start), this.sourceLength)
+    const start = Num.clamp({ minimum: 0, maximum: this.sourceLength })(startOffset)
+    const end = Num.clamp({ minimum: start, maximum: this.sourceLength })(endOffset)
     const startPoint = this.lineIndex.positionAt(start)
     const endPoint = this.lineIndex.positionAt(end)
     return trustedNode<Position>({
@@ -647,7 +647,7 @@ class BlockParser extends BlockScanner {
     // Definition source offsets are unique; containers can share an offset,
     // so only a definition block consults this primitive-keyed index.
     const definition =
-      block.type === "definition" ? O.getOrUndefined(MutableHashMap.get(definitions, block.startOffset)) : undefined
+      block.type === "definition" ? definitions.pipe(MutableHashMap.get(block.startOffset), O.getOrUndefined) : undefined
     if (definition !== undefined) {
       return definition
     }
@@ -702,7 +702,7 @@ class BlockParser extends BlockScanner {
 
   private validateDepth(node: MarkdownNode, depth: number): void {
     if (depth > MAX_NESTING_DEPTH) {
-      throw GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, node.position.start.offset)
+      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, node.position.start.offset)
     }
     if ("children" in node) {
       for (const child of node.children) this.validateDepth(child, depth + 1)
@@ -724,7 +724,7 @@ class BlockParser extends BlockScanner {
     }
 
     // The root spans the entire input, trailing line ending included — the
-    // span every ecosystem producer (micromark, mdast-util-from-markdown)
+    // span every ecosystem producer (micromark, mdast-util-from-markdown))
     // emits for `root`, pinned by the vendored interop corpus, and the
     // natural whole-document range for the edit layer. Block-level
     // finalization above ends at the last content character; this widens
@@ -752,33 +752,25 @@ class BlockParser extends BlockScanner {
 
     const materialized = this.materializeBlock(this.doc, context, references.definitionNodes)
     if (materialized === undefined || materialized.type !== "root") {
-      throw BlockParserError.make({ message: "block parser: the document construct did not materialize a root" })
+      return defect(BlockParserError.make({ message: "block parser: the document construct did not materialize a root" })
     }
 
     const root = this.withFrontmatter(materialized)
     this.validateDepth(root, 0)
 
-    return new BlockPassResult(root, rawInlines, references)
+    return new BlockPassResult(root, rawInlines, references))
   }
 }
 
 /**
- * Configures an engine block pass; defaults to CommonMark with capture disabled.
- *
- * **Example** (Validate GFM block options)
- *
- * ```ts
- * import { BlockParseOptions } from "./blockParser.ts"
- * import * as S from "effect/Schema"
- *
- * console.log(S.is(BlockParseOptions)({ dialect: "gfm", frontmatter: true })) // true
- * ```
+ * Engine parse options that distinguish curried configuration from document text.
  *
  * @category models
+ 
  */
 export class BlockParseOptions extends S.Opaque<BlockParseOptions, { readonly brand: unique symbol }>()(
   S.Struct({
-    dialect: S.optionalKey(MarkdownDialect).pipe(
+    dialect: S.optionalKey(MarkdownDialectRaw).pipe(
       S.annotateKey({ description: "Registry dialect to apply; defaults to commonmark" })
     ),
     frontmatter: S.optionalKey(S.Boolean).pipe(
@@ -804,7 +796,7 @@ export declare namespace BlockParseOptions {
    * @category models
    */
   export interface Encoded {
-    readonly dialect?: MarkdownDialect
+    readonly dialect?: MarkdownDialectRaw
     readonly frontmatter?: boolean
   }
 }
@@ -828,7 +820,7 @@ export declare namespace BlockParseOptions {
  * import { parseBlocks } from "./blockParser.ts"
  *
  * const parsed = parseBlocks("# Hello\n", { dialect: "commonmark" })
- * console.log(parsed.root.children[0]?.type) // heading
+ * void (parsed.root.children[0]?.type)
  * ```
  *
  * @category converting

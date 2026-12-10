@@ -5,40 +5,28 @@
  * **Details**
  *
  * Cycle firewall: the internal engine emits raw `RawDiagnostic` records
- * (`code`, `message`, `offset`, `length`; src/internal/carriers.ts); this
+ * (`code`, `message`, `offset`, `length`; carriers); this
  * module materializes them into MarkdownDiagnostic, deriving
  * `line`/`character` from `offset` against the source text. The dependency
  * edge runs from the public modules to the engine only (toml
- * src/TomlDiagnostic.ts precedent).
+ * TomlDiagnostic precedent).
  *
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import type { RawDiagnostic } from "./internal/carriers.ts"
 import { MarkdownParseErrorCodeRaw } from "./internal/carriers.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * **Details**
- *
- * Currently exactly one, `"NestingDepthExceeded"`, the hardening-guard trip;
- * the union may widen as new fatal conditions are identified.
- *
- * **Example** (Decode a nesting guard error code)
- *
- * ```ts
- * import { MarkdownParseErrorCode } from "@beep/markdown/MarkdownDiagnostic"
- * import * as S from "effect/Schema"
- *
- * const code = S.decodeUnknownSync(MarkdownParseErrorCode)("NestingDepthExceeded")
- * console.log(code) // NestingDepthExceeded
- * ```
+ * Error codes `Markdown.parse`/`MarkdownDocument.parse` can fail with. Currently exactly one, `"NestingDepthExceeded"`, the hardening-guard trip; the union may widen as new fatal conditions are identified.
  *
  * @category models
+ 
  */
 export const MarkdownParseErrorCode = MarkdownParseErrorCodeRaw.pipe(
   $I.annotate("MarkdownParseErrorCode", {
@@ -50,38 +38,13 @@ export const MarkdownParseErrorCode = MarkdownParseErrorCodeRaw.pipe(
 /**
  * @category models
  */
-export type MarkdownParseErrorCode = typeof MarkdownParseErrorCode.Type
+export type MarkdownParseErrorCode = S.Schema.Type<typeof MarkdownParseErrorCode>
 
 /**
- * **Details**
- *
- * The five-field positional core (`code`/`offset`/`length`/`line`/`character`)
- * is structurally identical to `@beep/toml`'s `TomlDiagnostic` (and, by
- * the same cross-package contract, `@beep/jsonc`'s parse-error detail
- * shape and `@beep/yaml`'s `YamlDiagnostic`); `message` is this
- * package's additive extra. `line`/`character` here are zero-based to match
- * that contract — a different numbering from the one-based `line`/`column`
- * unist `Point`s carried on `MarkdownNode` positions, which is a deliberate,
- * unrelated convention for the AST rather than a mismatch to reconcile.
- *
- * **Example** (Construct a diagnostic with zero-based coordinates)
- *
- * ```ts
- * import { MarkdownDiagnostic } from "@beep/markdown/MarkdownDiagnostic"
- *
- * const diagnostic = MarkdownDiagnostic.make({
- *   code: "NestingDepthExceeded",
- *   message: "Maximum nesting depth exceeded",
- *   offset: 4,
- *   length: 0,
- *   line: 1,
- *   character: 1,
- * })
- * console.log(diagnostic.line) // 1
- * console.log(diagnostic.character) // 1
- * ```
+ * One structured diagnostic: its (MarkdownParseErrorCode:type), a human-readable `message`, and its exact position (`offset`/`length`, plus zero-based `line`/`character`).
  *
  * @category models
+ 
  */
 export class MarkdownDiagnostic extends S.Opaque<MarkdownDiagnostic, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -141,50 +104,73 @@ export class MarkdownDiagnostic extends S.Opaque<MarkdownDiagnostic, { readonly 
    *   offset: 4,
    *   length: 0,
    * })
-   * console.log(diagnostic.line) // 1
-   * console.log(diagnostic.character) // 1
+   * void (diagnostic.line)
+   * void (diagnostic.character)
    * ```
    *
    * @category constructors
    */
   static readonly fromRaw: {
-    (source: string, raw: RawDiagnostic.Encoded): MarkdownDiagnostic
-    (raw: RawDiagnostic.Encoded): (source: string) => MarkdownDiagnostic
-  } = dual(2, (source: string, raw: RawDiagnostic.Encoded): MarkdownDiagnostic => {
-    const { line, character } = lineChar(source, raw.offset)
-    return MarkdownDiagnostic.make({
-      code: raw.code,
-      message: raw.message,
-      offset: raw.offset,
-      length: raw.length,
-      line,
-      character
-    })
-  })
+    (
+      source: string,
+      raw: {
+        readonly code: MarkdownParseErrorCode
+        readonly message: string
+        readonly offset: number
+        readonly length: number
+      }
+    ): MarkdownDiagnostic
+    (raw: {
+      readonly code: MarkdownParseErrorCode
+      readonly message: string
+      readonly offset: number
+      readonly length: number
+    }): (source: string) => MarkdownDiagnostic
+  } = dual(
+    2,
+    (
+      source: string,
+      raw: {
+        readonly code: MarkdownParseErrorCode
+        readonly message: string
+        readonly offset: number
+        readonly length: number
+      }
+    ): MarkdownDiagnostic => {
+      const { line, character } = lineChar(source, raw.offset)
+      return MarkdownDiagnostic.make({
+        code: raw.code,
+        message: raw.message,
+        offset: raw.offset,
+        length: raw.length,
+        line,
+        character
+      })
+    }
+  )
 }
 
 /**
  * Compute the zero-based line/character position of `offset` within `text`.
  * Recognizes `\n`, `\r` and `\r\n` as line breaks; a CRLF pair counts as a
  * single newline (toml `TomlDiagnostic` precedent — kept independent of
- * `internal/lineIndex.ts`, which answers a different, one-based question
+ * `lineIndex`, which answers a different, one-based question
  * for AST positions).
  */
 const lineChar: {
-  (text: string, offset: number): { line: number; character: number }
-  (offset: number): (text: string) => { line: number; character: number }
-} = dual(2, (text: string, offset: number): { line: number; character: number } => {
+  (text: string, offset: number): { readonly line: number; readonly character: number }
+  (offset: number): (text: string) => { readonly line: number; readonly character: number }
+} = dual(2, (text: string, offset: number): { readonly line: number; readonly character: number } => {
   const limit = Math.min(offset, text.length)
   // Both code units of a CRLF must precede the offset before the line
   // advances, so a CR whose LF sits at the offset is left uncounted.
   const straddlesCrlf = limit > 0 && Str.slice(limit - 1, limit + 1)(text) === "\r\n"
   const prefix = Str.slice(0, straddlesCrlf ? limit - 1 : limit)(text)
-  const lineBreak = /\r\n|\r|\n/g
-  let line = 0
-  let lineStart = 0
-  for (let match = lineBreak.exec(prefix); match !== null; match = lineBreak.exec(prefix)) {
-    line += 1
-    lineStart = match.index + match[0].length
-  }
+  const matches = A.fromIterable(prefix.matchAll(/\r\n|\r|\n/g))
+  const line = A.length(matches)
+  const lineStart = A.matchRight(matches, {
+    onEmpty: () => 0,
+    onNonEmpty: (_init, last) => last.index + last[0].length
+  })
   return { line, character: offset - lineStart }
 })

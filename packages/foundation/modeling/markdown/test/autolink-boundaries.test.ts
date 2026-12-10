@@ -64,20 +64,27 @@ describe("email autolink source boundaries", () => {
   it("keeps repeated boundaries ordered across decoded prefixes and several email pieces", () => {
     const source = "&amp;a_b@c.de \\!d_e@f.com &gt;g_h@i.net"
     const [paragraph] = parseBlocks(source, { dialect: "gfm" }).root.children
-    assert.strictEqual(paragraph?.type, "paragraph")
-    if (paragraph?.type !== "paragraph") return
+    if (paragraph === undefined || paragraph.type !== "paragraph") {
+      assert.fail("expected paragraph")
+    }
     const links = A.filter(paragraph.children, (node) => node.type === "link")
     assert.strictEqual(links.length, 3)
+    const assertEmailLink = (args: { readonly index: number; readonly address: string }): void => {
+      const link = links[args.index]
+      if (link === undefined) assert.fail("missing link")
+      const start = O.getOrElse(Str.indexOf(args.address)(source), () => -1)
+      assert.strictEqual(link.position.start.offset, start)
+      assert.strictEqual(link.position.end.offset, start + args.address.length)
+      assert.strictEqual(link.url, `mailto:${args.address}`)
+      const child = link.children[0]
+      if (child === undefined) assert.fail("missing link child")
+      assert.strictEqual(child.position.start.offset, start)
+    }
     for (const [index, address] of A.map(
       ["a_b@c.de", "d_e@f.com", "g_h@i.net"],
       (address, index) => [index, address] as const
     )) {
-      const link = links[index]
-      const start = O.getOrElse(Str.indexOf(address)(source), () => -1)
-      assert.strictEqual(link?.position.start.offset, start)
-      assert.strictEqual(link?.position.end.offset, start + address.length)
-      assert.strictEqual(link?.type === "link" ? link.url : "", `mailto:${address}`)
-      assert.strictEqual(link?.type === "link" ? link.children[0]?.position.start.offset : -1, start)
+      assertEmailLink({ index, address })
     }
     const text = A.filter(paragraph.children, (node) => node.type === "text")
     assert.deepStrictEqual(
@@ -96,13 +103,14 @@ describe("email autolink source boundaries", () => {
     for (let index = 0; index < count; index += 1) {
       let start = index * 9
       for (const value of ["a", "_", "b@c.de "]) {
-        const node = {
-          ...makeInlineNode("text", start, start + value.length),
-          get value() {
+        const node = makeInlineNode("text", start, start + value.length)
+        Object.defineProperty(node, "value", {
+          get() {
             reads += 1
             return value
-          }
-        }
+          },
+          configurable: true
+        })
         appendChild(root, node)
         start += value.length
       }

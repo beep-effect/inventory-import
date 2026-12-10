@@ -3,20 +3,16 @@ import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Markdown } from "@beep/markdown/Markdown"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { loadSpecExamples } from "./support/corpus.ts"
 import { fcRuns } from "./support/fcRuns.ts"
 import { renderHtml } from "./support/htmlWriter.ts"
 import { normalizeHtml } from "./support/normalizeHtml.ts"
 import { renderOracleHtml } from "./support/oracle.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
-
-const encodePrettyJson = S.encodeUnknownResult(S.fromJsonString(S.Unknown, { space: 2 }))
 
 const renderOurs = (markdown: string): string | undefined => {
   const result = Markdown.parseResult(markdown, { dialect: "commonmark" })
@@ -28,6 +24,7 @@ const correctOracleDefect = (html: string): string => Str.replaceAll("<p></p>", 
 const markdownish = Arbitrary.schema(
   S.Array(
     S.Union([
+      // literal-case: CommonMark, GFM, and mdast specification spellings
       S.Literals([
         "# heading",
         "## heading",
@@ -55,6 +52,7 @@ const markdownish = Arbitrary.schema(
         "    ",
         "\ttab"
       ]),
+      // literal-case: CommonMark, GFM, and mdast specification spellings
       S.Literals([
         "*em* and **strong**",
         "_em_ and __strong__",
@@ -89,6 +87,7 @@ const markdownish = Arbitrary.schema(
 
 const emphasisish = Arbitrary.schema(
   S.Array(
+    // literal-case: CommonMark, GFM, and mdast specification spellings
     S.Literals([
       "*",
       "**",
@@ -120,6 +119,7 @@ const emphasisish = Arbitrary.schema(
 const blockish = Arbitrary.schema(
   S.Array(
     S.Tuple([
+      // literal-case: CommonMark, GFM, and mdast specification spellings
       S.Literals([
         "",
         "> ",
@@ -137,6 +137,7 @@ const blockish = Arbitrary.schema(
         "  - ",
         "    - "
       ]),
+      // literal-case: CommonMark, GFM, and mdast specification spellings
       S.Literals(["a", "b c", "", "*x*", "```", "~~~", "# h", "---", "<div>", "</div>", "[a]: /b", "<!-- c -->"])
     ])
   ).check(S.isMaxLength(16))
@@ -157,7 +158,7 @@ const agreesWithOracle = (markdown: string): boolean => {
     assert.strictEqual(
       ours,
       oracle,
-      `disagreement on input:\n${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(markdown), identity)}`
+      `disagreement on input:\n${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(markdown), identity)}`
     )
   }
   return true
@@ -183,7 +184,7 @@ describe("differential oracle: commonmark.js 0.31.2", () => {
     assert.deepStrictEqual(
       A.map(disagreements, (d) => d.example),
       [],
-      `differential disagreement on ${disagreements.length} corpus example(s): ${Result.getOrThrowWith(encodePrettyJson(disagreements.slice(0, 3)), identity)}`
+      `differential disagreement on ${disagreements.length} corpus example(s): ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(A.take(disagreements, 3)), identity)}`
     )
   })
 
@@ -199,7 +200,7 @@ describe("differential oracle: commonmark.js 0.31.2", () => {
       assert.strictEqual(
         ours,
         oracle,
-        `disagreement on input:\n${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(markdown), identity)}`
+        `disagreement on input:\n${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(markdown), identity)}`
       )
       return true
     },

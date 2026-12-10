@@ -1,15 +1,19 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `blocks.code_block`: the construct both code-block spellings share, exactly
-// as upstream shares one table entry between them. The two block starts live
-// in `indentedCode.ts` and `fencedCode.ts`; which one opened the block is
-// recorded as `data.isFenced`, and every method below branches on it.
-//
-// The absence of `fenceChar`/`fenceLength` on the materialized node is what
-// tells an indented block from a fenced one on the way back out, so the
-// indented branch must never set them (the `Code` schema contract).
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `blocks.code_block`: the construct both code-block spellings share, exactly
+ * as upstream shares one table entry between them. The two block starts live
+ * in `indentedCode.ts` and `fencedCode.ts`; which one opened the block is
+ * recorded as `data.isFenced`, and every method below branches on it.
+ *
+ * The absence of `fenceChar`/`fenceLength` on the materialized node is what
+ * tells an indented block from a fenced one on the way back out, so the
+ * indented branch must never set them (the `Code` schema contract).
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -17,9 +21,9 @@ import * as Str from "effect/String"
 
 import * as O from "@beep/utils/Option"
 
+import type { Code } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner } from "../blockTypes.ts"
 import { BlockConstruct, containsNothing, leafMaterializer } from "../blockTypes.ts"
-import type { Code } from "../nodes.ts"
 import { trustedNode } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 import { CODE_INDENT, isSpaceOrTab } from "../preprocess.ts"
@@ -152,8 +156,8 @@ const continueIndented = (scanner: BlockScanner): BlockContinueResult => {
  * ```ts
  * import { codeConstruct } from "./code.ts";
  *
- * console.log(codeConstruct.acceptsLines); // true
- * console.log(codeConstruct.canContain("paragraph")); // false
+ * void (codeConstruct.acceptsLines)
+ * void (codeConstruct.canContain("paragraph"))
  * ```
  *
  * @category converting

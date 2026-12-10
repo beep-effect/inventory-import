@@ -1,42 +1,46 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// The inline pass: upstream's `InlineParser`, including `processEmphasis` —
-// the delimiter-stack algorithm the whole design rests on, since it is what
-// makes emphasis linear-time instead of the quadratic blowup that is
-// markdown's DoS vector.
-//
-// Port notes, five changes from upstream:
-//
-// 1. Positions. Upstream's inline nodes inherit their leaf block's sourcepos
-//    and have no offsets of their own. Every node built here is positioned
-//    through the segment table (`segments.ts`), so an inline node inside a
-//    twice-indented blockquote still points at the right characters in the
-//    ORIGINAL source.
-// 2. Adjacent text nodes merge at materialization. Upstream emits one per run
-//    and lets its renderer concatenate; mdast wants one node per contiguous
-//    run, and merging late rather than eagerly keeps `processEmphasis` free to
-//    truncate a delimiter's text node in place.
-// 3. Dispatch is a per-dialect trigger table rather than a `switch`
-//    (`inlineRegistry.ts`).
-// 4. Smart punctuation is not ported at all, so `'` and `"` never reach the
-//    delimiter stack and the two `openers_bottom` slots they use stay unused
-//    (upstream's 14-slot layout is kept so the index arithmetic matches, with
-//    six more appended for GFM strikethrough's `~`).
-// 5. A dialect may carry POSTPROCESS passes, run over the finished list before
-//    materialization — cmark-gfm's extension hook of the same name. GFM's
-//    email autolinks are the only one; `inlines/autolinkLiteral.ts` says why
-//    they cannot be a trigger-table construct.
-//
-// Recursion surfaces, for the hardening enumeration: the delimiter stack and
-// the bracket stack are ITERATIVE and deliberately unguarded — that is the
-// point of the algorithm. What recurses is `materialize`, over the node tree
-// those stacks build, and it shares the block pass's depth cap: emphasis can
-// nest as deeply as the input has balanced delimiters.
-//
-// Imports node classes from `../MarkdownNode.js` (the sanctioned exception to
-// the cycle firewall) and nothing else public.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * The inline pass: upstream's `InlineParser`, including `processEmphasis` —
+ * the delimiter-stack algorithm the whole design rests on, since it is what
+ * makes emphasis linear-time instead of the quadratic blowup that is
+ * markdown's DoS vector.
+ *
+ * Port notes, five changes from upstream:
+ *
+ * 1. Positions. Upstream's inline nodes inherit their leaf block's sourcepos
+ * and have no offsets of their own. Every node built here is positioned
+ * through the segment table (`segments.ts`), so an inline node inside a
+ * twice-indented blockquote still points at the right characters in the
+ * ORIGINAL source.
+ * 2. Adjacent text nodes merge at materialization. Upstream emits one per run
+ * and lets its renderer concatenate; mdast wants one node per contiguous
+ * run, and merging late rather than eagerly keeps `processEmphasis` free to
+ * truncate a delimiter's text node in place.
+ * 3. Dispatch is a per-dialect trigger table rather than a `switch`
+ * (`inlineRegistry.ts`).
+ * 4. Smart punctuation is not ported at all, so `'` and `"` never reach the
+ * delimiter stack and the two `openers_bottom` slots they use stay unused
+ * (upstream's 14-slot layout is kept so the index arithmetic matches, with
+ * six more appended for GFM strikethrough's `~`).
+ * 5. A dialect may carry POSTPROCESS passes, run over the finished list before
+ * materialization — cmark-gfm's extension hook of the same name. GFM's
+ * email autolinks are the only one; `autolinkLiteral` says why
+ * they cannot be a trigger-table construct.
+ *
+ * Recursion surfaces, for the hardening enumeration: the delimiter stack and
+ * the bracket stack are ITERATIVE and deliberately unguarded — that is the
+ * point of the algorithm. What recurses is `materialize`, over the node tree
+ * those stacks build, and it shares the block pass's depth cap: emphasis can
+ * nest as deeply as the input has balanced delimiters.
+ *
+ * Imports node classes from `../MarkdownNode.js` (the sanctioned exception to
+ * the cycle firewall) and nothing else public.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -46,35 +50,22 @@ import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import * as O from "@beep/utils/Option"
 
+
+import { defect } from "@beep/utils/Defect"
 import { GuardExceeded } from "./carriers.ts"
 import type { InlineNode } from "./inlineNode.ts"
 import { appendChild, childrenOf, insertAfter, makeInlineNode, moveSiblings, unlink } from "./inlineNode.ts"
 import type { InlineDialectName } from "./inlineRegistry.ts"
 import { inlineDialect } from "./inlineRegistry.ts"
-import type { Delimiter, InlineConstruct, InlineDialect, InlineSource } from "./inlineTypes.ts"
-import { Bracket, InlineScanner } from "./inlineTypes.ts"
+import type { Delimiter, InlineConstruct, InlineDialect, InlineScanner, InlineSource } from "./inlineTypes.ts"
+import { Bracket } from "./inlineTypes.ts"
 import { insertStrikethrough } from "./inlines/strikethrough.ts"
 import { MAX_NESTING_DEPTH } from "./limits.ts"
-import type {
-  Break,
-  Definition,
-  Delete,
-  Emphasis,
-  FootnoteReference,
-  Html,
-  Image,
-  ImageReference,
-  InlineCode,
-  Link,
-  LinkReference,
-  PhrasingContent,
-  Position,
-  Strong,
-  Text
-} from "./nodes.ts"
+import type { Break, Definition, Delete, Emphasis, FootnoteReference, Html, Image, ImageReference, InlineCode, Link, LinkReference, PhrasingContent, Position, Strong, Text } from "../MarkdownNode.ts"
 import { trustedNode } from "./nodes.ts"
 import { globalOf, matchFrom, unitAt } from "./patterns.ts"
 import { sourceOffsetAt } from "./segments.ts"
@@ -102,7 +93,7 @@ const indexBacktickRuns = (subject: string): MutableHashMap.MutableHashMap<numbe
   reBacktickRun.lastIndex = 0
   for (let found = reBacktickRun.exec(subject); found !== null; found = reBacktickRun.exec(subject)) {
     const length = found[0].length
-    const starts = O.getOrUndefined(MutableHashMap.get(runs, length))
+    const starts = runs.pipe(MutableHashMap.get(length), O.getOrUndefined)
     if (starts === undefined) {
       MutableHashMap.set(runs, length, [found.index])
     } else {
@@ -247,7 +238,7 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
         url: node.data.url ?? "",
         position,
         ...O.getSomesStruct({ title: O.fromUndefinedOr(node.data.title) }),
-        ...(node.value === "" ? {} : { alt: node.value })
+        ...(Str.isEmpty(node.value) ? {} : { alt: node.value })
       })
     )
   ),
@@ -284,14 +275,14 @@ const materializeInlineNode = Match.type<MaterializableInlineNode>().pipe(
         referenceType: node.data.referenceType ?? "shortcut",
         position,
         ...O.getSomesStruct({ label: O.fromUndefinedOr(node.data.label) }),
-        ...(node.value === "" ? {} : { alt: node.value })
+        ...(Str.isEmpty(node.value) ? {} : { alt: node.value })
       })
     )
   ),
   Match.exhaustive
 )
 
-class InlineParser extends InlineScanner {
+class InlineParser implements InlineScanner {
   readonly subject: string
   pos = 0
   readonly refmap: HashMap.HashMap<string, Definition>
@@ -327,7 +318,6 @@ class InlineParser extends InlineScanner {
     refmap: HashMap.HashMap<string, Definition>,
     footnoteLabels: HashSet.HashSet<string>
   ) {
-    super()
     this.source = source
     this.subject = source.text
     this.dialect = dialect
@@ -351,7 +341,7 @@ class InlineParser extends InlineScanner {
    * A match that starts later is not a match: every construct here asks
    * "does this begin at the cursor". Upstream adds `m.index` to its position
    * instead, which is safe only because its dispatch guarantees index zero —
-   * a guarantee the trigger table does not make (see `inlines/text.ts`).
+   * a guarantee the trigger table does not make (see `text`).
    *
    * **Example** (Match an inline code opener)
    *
@@ -367,7 +357,7 @@ class InlineParser extends InlineScanner {
    * }));
    * const text = "`code`";
    * const nodes = parseInlines({ text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] }, HashMap.empty(), position);
-   * console.log(nodes[0]?.type) // inlineCode
+   * void (nodes[0]?.type)
    * ```
    */
   match(pattern: RegExp): string | undefined {
@@ -386,7 +376,7 @@ class InlineParser extends InlineScanner {
   }
 
   hasAhead(needle: string): boolean {
-    const known = O.getOrUndefined(MutableHashMap.get(this.absentAfter, needle))
+    const known = this.absentAfter.pipe(MutableHashMap.get(needle), O.getOrUndefined)
     if (known !== undefined && this.pos >= known) {
       return false
     }
@@ -403,7 +393,7 @@ class InlineParser extends InlineScanner {
       if (this.backtickRuns === undefined) {
         this.backtickRuns = indexBacktickRuns(this.subject)
       }
-      const starts = O.getOrUndefined(MutableHashMap.get(this.backtickRuns, length))
+      const starts = this.backtickRuns.pipe(MutableHashMap.get(length), O.getOrUndefined)
       if (starts === undefined) {
         return undefined
       }
@@ -575,7 +565,7 @@ class InlineParser extends InlineScanner {
    * }));
    * const text = "*word*";
    * const nodes = parseInlines({ text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] }, HashMap.empty(), position);
-   * console.log(nodes[0]?.type) // emphasis
+   * void (nodes[0]?.type)
    * ```
    */
   processEmphasis(stackBottom: Delimiter | undefined): void {
@@ -701,12 +691,12 @@ class InlineParser extends InlineScanner {
    * }));
    * const text = "hello &amp; world";
    * const nodes = parseInlines({ text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] }, HashMap.empty(), position);
-   * console.log(nodes.length) // 1
+   * void (nodes.length)
    * ```
    */
   private materialize(parent: InlineNode, depth: number): ReadonlyArray<PhrasingContent> {
     if (depth > MAX_NESTING_DEPTH) {
-      throw GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, this.offsetAt(parent.start))
+      return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, depth, this.offsetAt(parent.start))
     }
 
     const children: PhrasingContent[] = []
@@ -742,7 +732,7 @@ class InlineParser extends InlineScanner {
       }
 
       flushText()
-      children.push(this.materializeNode({ ...node, type: node.type }, depth))
+      children.push(this.materializeNode(Struct.assign(node, { type: node.type }), depth))
     }
 
     flushText()
@@ -762,7 +752,7 @@ class InlineParser extends InlineScanner {
    * constructs this character triggers, then ordinary text, and failing both
    * take the character literally.
    *
-   * **Example** (Preserve an unclaimed bracket)
+   * **Example** (Preserve an unclaimed bracket))
    *
    * ```ts
    * import * as HashMap from "effect/HashMap";
@@ -776,12 +766,12 @@ class InlineParser extends InlineScanner {
    * }));
    * const text = "]";
    * const nodes = parseInlines({ text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] }, HashMap.empty(), position);
-   * console.log(nodes[0]?.type) // text
+   * void (nodes[0]?.type)
    * ```
    */
   private parseOne(): boolean {
     const code = this.peek()
-    if (code === "") {
+    if (Str.isEmpty(code)) {
       return false
     }
 
@@ -843,7 +833,7 @@ class InlineParser extends InlineScanner {
  * }));
  * const text = "[foo]";
  * const nodes = parseInlines({ text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] }, HashMap.empty(), position);
- * console.log(nodes[0]?.type) // text
+ * void (nodes[0]?.type)
  * ```
  *
  * @category converting

@@ -1,24 +1,28 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `blocks.html_block`, the seven open conditions from `reHtmlBlockOpen` and
-// the five close conditions from `reHtmlBlockClose`. Types 6 and 7 end at a
-// blank line; types 1 through 5 end at their own closing pattern, which the
-// line loop checks after appending each line (`isHtmlBlockEnd`).
-//
-// The tag grammar lives in `htmlTags.ts`, shared with the inline pass, which
-// matches the full `HTMLTAG` union this file's type 7 is a subset of.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `blocks.html_block`, the seven open conditions from `reHtmlBlockOpen` and
+ * the five close conditions from `reHtmlBlockClose`. Types 6 and 7 end at a
+ * blank line; types 1 through 5 end at their own closing pattern, which the
+ * line loop checks after appending each line (`isHtmlBlockEnd`).
+ *
+ * The tag grammar lives in `htmlTags.ts`, shared with the inline pass, which
+ * matches the full `HTMLTAG` union this file's type 7 is a subset of.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
+import type { Html } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
 import { BlockConstruct, BlockStart, containsNothing, leafMaterializer } from "../blockTypes.ts"
 import { CLOSETAG, OPENTAG } from "../htmlTags.ts"
-import type { Html } from "../nodes.ts"
 import { trustedNode } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 
@@ -73,8 +77,8 @@ const reHtmlBlockClose: ReadonlyArray<RegExp> = [/./, /<\/(?:script|pre|textarea
  * const block = makeBlockNode("html", 0, 1);
  * block.data.htmlBlockType = 1;
  *
- * console.log(isHtmlBlockEnd(block, "</script>")); // true
- * console.log(isHtmlBlockEnd("still inside")(block)); // false
+ * void [isHtmlBlockEnd(block, "</script>")]
+ * void (isHtmlBlockEnd("still inside")(block))
  * ```
  *
  * @category converting
@@ -102,8 +106,8 @@ export const isHtmlBlockEnd: {
  * ```ts
  * import { htmlBlockConstruct } from "./htmlBlock.ts";
  *
- * console.log(htmlBlockConstruct.acceptsLines); // true
- * console.log(htmlBlockConstruct.canContain("paragraph")); // false
+ * void (htmlBlockConstruct.acceptsLines)
+ * void (htmlBlockConstruct.canContain("paragraph"))
  * ```
  *
  * @category converting
@@ -141,7 +145,7 @@ export const htmlBlockConstruct = new BlockConstruct("html", true, {
  * ```ts
  * import { htmlBlockStart } from "./htmlBlock.ts";
  *
- * console.log(htmlBlockStart.name); // htmlBlock
+ * void (htmlBlockStart.name)
  * ```
  *
  * @category converting

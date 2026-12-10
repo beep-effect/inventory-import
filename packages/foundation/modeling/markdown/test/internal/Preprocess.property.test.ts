@@ -9,6 +9,7 @@ import { preprocessLines, replaceNul, SourceLine } from "../../src/internal/prep
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: CommonMark, GFM, and mdast specification spellings
 const text = S.Literals(["a", "😀", "\0", "\n", "\r", "\r\n", "\t"]).pipe(
   S.Array,
   Arbitrary.schema,

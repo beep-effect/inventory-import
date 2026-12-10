@@ -1,22 +1,28 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// Upstream's `parseInline` switch, as a per-dialect trigger table. The switch
-// order is preserved where a character has more than one construct: `<` tries
-// an autolink before raw HTML, exactly as
-// `this.parseAutolink(block) || this.parseHtmlTag(block)` does.
-//
-// Emphasis registers on `*`/`_` and links on `[`, `]` and `!`. A character with
-// no registered construct falls through to the text fallback — whose pattern
-// excludes it — and ends up as a literal single character.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * Upstream's `parseInline` switch, as a per-dialect trigger table. The switch
+ * order is preserved where a character has more than one construct: `<` tries
+ * an autolink before raw HTML, exactly as
+ * `this.parseAutolink(block) || this.parseHtmlTag(block)` does.
+ *
+ * Emphasis registers on `*`/`_` and links on `[`, `]` and `!`. A character with
+ * no registered construct falls through to the text fallback — whose pattern
+ * excludes it — and ends up as a literal single character.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import type { MarkdownDialect } from "./blockRegistry.ts"
+import { defect } from "@beep/utils/Defect"
+
+import type { MarkdownDialectRaw } from "./blockRegistry.ts"
 import { $I } from "./identity.ts"
 import type { InlineConstruct } from "./inlineTypes.ts"
 import { InlineDialect } from "./inlineTypes.ts"
@@ -54,7 +60,7 @@ class UnknownInlineDialectError extends S.TaggedError<UnknownInlineDialectError,
  *
  * @category models
  */
-export type InlineDialectName = MarkdownDialect
+export type InlineDialectName = MarkdownDialectRaw
 
 // Built once per dialect at module load and read-only from then on (the
 // `Readonly` type is the freeze): the parser reads it once per character,
@@ -108,7 +114,7 @@ const commonmarkDialect = new InlineDialect(triggerTable(COMMONMARK_CONSTRUCTS),
 //   what keeps the `!` in `text![^1]` literal and lets the bracket reach the
 //   footnote branch as an ordinary opener.
 //
-// `inlines/footnoteReference.ts` and `makeImageOpenConstruct` carry the
+// `footnoteReference` and `makeImageOpenConstruct` carry the
 // reasoning for each.
 const gfmDialect = new InlineDialect(
   triggerTable([
@@ -144,16 +150,16 @@ const dialects = HashMap.fromIterable<InlineDialectName, InlineDialect>([
  * ```ts
  * import { inlineDialect } from "./inlineRegistry.ts";
  *
- * console.log(inlineDialect("commonmark").postprocess.length) // 0
- * console.log(inlineDialect("gfm").postprocess.length) // 1
+ * void (inlineDialect("commonmark").postprocess.length)
+ * void (inlineDialect("gfm").postprocess.length)
  * ```
  *
  * @category converting
  */
 export const inlineDialect = (dialect: InlineDialectName): InlineDialect => {
-  const found = O.getOrUndefined(HashMap.get(dialects, dialect))
+  const found = dialects.pipe(HashMap.get(dialect), O.getOrUndefined)
   if (found === undefined) {
-    throw UnknownInlineDialectError.make({ message: `unknown markdown dialect: ${dialect}` })
+    return defect(UnknownInlineDialectError.make({ message: `unknown markdown dialect: ${dialect}` }))
   }
   return found
 }

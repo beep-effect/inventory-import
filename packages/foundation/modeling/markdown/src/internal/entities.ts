@@ -1,14 +1,19 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// Character-reference decoding. Upstream delegates the whole job to the
-// `entities` package's `decodeHTMLStrict`; this package owns its engine, so
-// the named references come from `entityMap.ts`, generated once from that
-// package's data and committed (see `__test__/tools/generate-entities.ts`).
-// The numeric forms need no table at all and decode here.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * Character-reference decoding. Upstream delegates the whole job to the
+ * `entities` package's `decodeHTMLStrict`; this package owns its engine, so
+ * the named references come from `entityMap.ts`, generated once from that
+ * package's data and committed (see `generate-entities`).
+ * The numeric forms need no table at all and decode here.
+ *
+ * @packageDocumentation
+ */
 
 import * as HashMap from "effect/HashMap"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -38,11 +43,11 @@ const MAX_CODE_POINT = 0x10ffff
  * import * as O from "effect/Option"
  * import { decodeEntity } from "./entities.ts"
  *
- * console.log(O.getOrElse(decodeEntity("&amp;"), () => "missing")) // &
- * console.log(O.getOrElse(decodeEntity("&#35;"), () => "missing")) // #
- * console.log(O.getOrElse(decodeEntity("&#x41;"), () => "missing")) // A
- * console.log(O.getOrElse(decodeEntity("&#0;"), () => "missing")) // �
- * console.log(O.isNone(decodeEntity("&unknown;"))) // true
+ * void [O.getOrElse(decodeEntity("&amp;"), () => "missing")]
+ * void [O.getOrElse(decodeEntity("&#35;"), () => "missing")]
+ * void [O.getOrElse(decodeEntity("&#x41;"), () => "missing")]
+ * void [O.getOrElse(decodeEntity("&#0;"), () => "missing")]
+ * void (O.isNone(decodeEntity("&unknown;")))
  * ```
  *
  * @category converting
@@ -76,4 +81,6 @@ const decodeNumeric = (body: string): O.Option<string> => {
  * rather than failing.
  */
 const codePointText = (code: number): string =>
-  code === 0 || code > MAX_CODE_POINT || (code >= 0xd800 && code <= 0xdfff) ? "\uFFFD" : String.fromCodePoint(code)
+  code === 0 || code > MAX_CODE_POINT || Num.between({ minimum: 0xd800, maximum: 0xdfff })(code)
+    ? "\uFFFD"
+    : String.fromCodePoint(code)

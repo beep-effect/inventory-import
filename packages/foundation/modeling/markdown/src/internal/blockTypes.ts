@@ -1,25 +1,29 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// Port notes: upstream keeps the block-construct table (`blocks`), the
-// block-start array (`blockStarts`) and the parser itself in one file, with
-// each construct reaching into parser internals by name. Here the vocabulary
-// the two sides share is extracted into this leaf so the registry can import
-// the construct modules and the construct modules can import these types
-// without closing an import cycle (`noImportCycles` is error-level).
-//
-// The mutable engine state — `BlockNode`, its `BlockData` bag, the shared
-// `ListData` and `TableData` records, the `BlockScanner` surface and the
-// construct/start/dialect tables — are concrete internal classes (D-42); the
-// immutable records that cross module boundaries are branded `S.Opaque`
-// schemas the engine builds as plain encoded values and never `make`s per
-// node (D-39). The mutable `BlockNode` is upstream's `Node` during the block
-// pass only. It never leaves the engine: `blockParser.ts` materializes the immutable,
-// mdast-shaped `MarkdownNode` classes from it once the tree is closed. Two
-// fields have no upstream counterpart, both serving the offset delta —
-// `startOffset`/`endOffset`, and the `segments` that map accumulated string
-// content back to the source it was copied from.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * Port notes: upstream keeps the block-construct table (`blocks`), the
+ * block-start array (`blockStarts`) and the parser itself in one file, with
+ * each construct reaching into parser internals by name. Here the vocabulary
+ * the two sides share is extracted into this leaf so the registry can import
+ * the construct modules and the construct modules can import these types
+ * without closing an import cycle (`noImportCycles` is error-level).
+ *
+ * The mutable engine state — `BlockNode`, its `BlockData` bag, the shared
+ * `ListData` and `TableData` records, the `BlockScanner` surface and the
+ * construct/start/dialect tables — are concrete internal classes (D-42); the
+ * immutable records that cross module boundaries are branded `S.Opaque`
+ * schemas the engine builds as plain encoded values and never `make`s per
+ * node (D-39). The mutable `BlockNode` is upstream's `Node` during the block
+ * pass only. It never leaves the engine: `blockParser.ts` materializes the immutable,
+ * mdast-shaped `MarkdownNode` classes from it once the tree is closed. Two
+ * fields have no upstream counterpart, both serving the offset delta —
+ * `startOffset`/`endOffset`, and the `segments` that map accumulated string
+ * content back to the source it was copied from.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -27,8 +31,8 @@ import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { defect } from "@beep/utils/Defect"
 
-import { $I } from "./identity.ts"
 import type {
   BulletChar,
   FenceChar,
@@ -46,28 +50,14 @@ import type {
   TableCell,
   TableRow,
   ThematicBreakChar
-} from "./nodes.ts"
+} from "../MarkdownNode.ts"
+import { $I } from "./identity.ts"
 
 /**
- * The block constructs the engine knows. Keys of a dialect's construct table.
- *
- * **Details**
- *
- * `definition` has no block start of its own: link reference definitions are
- * split out of a paragraph's content when it closes, and spliced into the
- * tree ahead of what is left of that paragraph.
- *
- * **Example** (Validate BlockType)
- *
- * ```ts
- * import { BlockType } from "./blockTypes.ts"
- * import * as S from "effect/Schema"
- *
- * S.is(BlockType)("paragraph") // => true
- * S.is(BlockType)("root") // => false
- * ```
+ * Block construct kinds recognized by the engine.
  *
  * @category models
+ 
  */
 // literal-case: CommonMark, GFM, and mdast specification spellings
 export const BlockType = LiteralKit([
@@ -87,34 +77,16 @@ export const BlockType = LiteralKit([
   "tableCell"
 ]).pipe($I.annotate("BlockType", { description: "Block construct kinds recognized by the engine." }))
 
-/** The engine kind domain derived from its schema.
+/**
  * @category models
  */
-export type BlockType = typeof BlockType.Type
+export type BlockType = S.Schema.Type<typeof BlockType>
 
 /**
- * A run of characters copied verbatim from the source into a leaf block's
- * accumulated content.
- *
- * **Details**
- *
- * The block pass strips container prefixes and expands tabs, so a leaf's
- * content is not a contiguous source slice. Each segment pins one run that
- * IS contiguous, which is what lets the inline pass give its nodes
- * absolute source positions instead of guessing. Characters the engine
- * injects — the `\n` between lines, the spaces a partially consumed tab
- * expands to — lie between segments and belong to no source range.
- *
- * **Example** (Validate RawInlineSegment)
- *
- * ```ts
- * import { RawInlineSegment } from "./blockTypes.ts"
- * import * as S from "effect/Schema"
- *
- * console.log(S.is(RawInlineSegment)({ textOffset: 0, sourceOffset: 12, length: 4 })) // true
- * ```
+ * A contiguous source run copied into a leaf block's inline text.
  *
  * @category models
+ 
  */
 export class RawInlineSegment extends S.Opaque<RawInlineSegment, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -146,7 +118,7 @@ export declare namespace RawInlineSegment {
    * @category models
    */
   export interface Encoded {
-    readonly contentOffset: number
+    readonly textOffset: number
     readonly sourceOffset: number
     readonly length: number
   }
@@ -185,7 +157,7 @@ export type InlineHost = Paragraph | Heading | TableCell
  * import { parseBlocks } from "./blockParser.ts"
  *
  * const [slice] = parseBlocks("hello\n").rawInlines
- * console.log(slice?.parent.type, slice?.text) // paragraph hello
+ * void [slice?.parent.type, slice?.text]
  * ```
  *
  * @category models
@@ -223,7 +195,7 @@ export class RawInlineSlice {
  * import type { PreparedInline } from "./blockTypes.ts"
  *
  * const prepared: PreparedInline = { text: "", startOffset: 0, endOffset: 0, segments: [], children: [] }
- * console.log(prepared.text.length) // 0
+ * void (prepared.text.length)
  * ```
  *
  * @category models
@@ -256,16 +228,10 @@ export class PreparedInline {
 }
 
 /**
- * **Example** (Validate DefinitionData)
- *
- * ```ts
- * import { DefinitionData } from "./blockTypes.ts"
- * import * as S from "effect/Schema"
- *
- * console.log(S.is(DefinitionData)({ key: "ref", identifier: "ref", label: "Ref", url: "/target" })) // true
- * ```
+ * A parsed link reference definition awaiting materialization.
  *
  * @category models
+ 
  */
 export class DefinitionData extends S.Opaque<DefinitionData, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -292,21 +258,10 @@ export class DefinitionData extends S.Opaque<DefinitionData, { readonly brand: u
 ) {}
 
 /**
- * **Details**
- *
- * The fold happens once, at the block start, so the label map the inline pass
- * consults and the node's `identifier` can never disagree.
- *
- * **Example** (Validate FootnoteData)
- *
- * ```ts
- * import { FootnoteData } from "./blockTypes.ts"
- * import * as S from "effect/Schema"
- *
- * console.log(S.is(FootnoteData)({ key: "note", identifier: "note", label: "Note" })) // true
- * ```
+ * A GFM footnote definition's label carried on the block.
  *
  * @category models
+ 
  */
 export class FootnoteData extends S.Opaque<FootnoteData, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -317,16 +272,10 @@ export class FootnoteData extends S.Opaque<FootnoteData, { readonly brand: uniqu
 ) {}
 
 /**
- * **Example** (Validate a list kind)
- *
- * ```ts
- * import { ListType } from "./blockTypes.ts"
- * import * as S from "effect/Schema"
- *
- * console.log(S.is(ListType)("ordered")) // true
- * ```
+ * The list kinds a bullet or ordered list marker opens.
  *
  * @category models
+ 
  */
 // literal-case: CommonMark, GFM, and mdast specification spellings
 export const ListType = LiteralKit(["bullet", "ordered"]).pipe(
@@ -334,11 +283,9 @@ export const ListType = LiteralKit(["bullet", "ordered"]).pipe(
 )
 
 /**
- * The list kind domain derived from its schema.
- *
  * @category models
  */
-export type ListType = typeof ListType.Type
+export type ListType = S.Schema.Type<typeof ListType>
 
 /**
  * A list marker's parsed shape, upstream's `_listData`.
@@ -355,7 +302,7 @@ export type ListType = typeof ListType.Type
  *
  * const data = new ListData("ordered", 0)
  * data.start = 3
- * console.log(data.type, data.tight, data.start) // ordered true 3
+ * void [data.type, data.tight, data.start]
  * ```
  *
  * @category models
@@ -394,7 +341,7 @@ export class ListData {
  * import { TableData } from "./blockTypes.ts"
  *
  * const data = new TableData(["left", null], 2)
- * console.log(data.columns, data.rows, data.nonemptyCells) // 2 0 0
+ * void [data.columns, data.rows, data.nonemptyCells]
  * ```
  *
  * @category models
@@ -435,7 +382,7 @@ export class TableData {
  *
  * const data = new BlockData()
  * data.level = 2
- * console.log(data.level, "lang" in data) // 2 false
+ * void [data.level, "lang" in data]
  * ```
  *
  * @category models
@@ -499,7 +446,7 @@ export class BlockData {
  * import { BlockNode } from "./blockTypes.ts"
  *
  * const block = new BlockNode("paragraph", 12, 3, 1)
- * console.log(block.open, block.endOffset, block.depth) // true 12 1
+ * void [block.open, block.endOffset, block.depth]
  * ```
  *
  * @category models
@@ -542,62 +489,36 @@ export class BlockNode {
 }
 
 /**
- * A construct's `continue` verdict for the current line.
- *
- * **Details**
- *
- * - `0` — the block continues.
- * - `1` — it does not; close it.
- * - `2` — the line is fully consumed (a fence close); go to the next line.
- *
- * **Example** (Validate BlockContinueResult)
- *
- * ```ts
- * import { BlockContinueResult } from "./blockTypes.ts"
- * import * as S from "effect/Schema"
- *
- * console.log(S.is(BlockContinueResult)(0)) // true
- * ```
+ * The numeric verdicts returned by a block continue scanner.
  *
  * @category models
+ 
  */
 // literal-case: CommonMark, GFM, and mdast specification spellings
 export const BlockContinueResult = LiteralKit([0, 1, 2]).pipe(
   $I.annotate("BlockContinueResult", { description: "The numeric verdicts returned by a block continue scanner." })
 )
 
-/** The block continue verdict domain derived from its schema.
+/**
  * @category models
  */
-export type BlockContinueResult = typeof BlockContinueResult.Type
+export type BlockContinueResult = S.Schema.Type<typeof BlockContinueResult>
 
 /**
- * **Details**
- *
- * - `0` — no match.
- * - `1` — a container opened; keep looking for starts inside it.
- * - `2` — a leaf opened; stop looking.
- *
- * **Example** (Validate BlockStartResult)
- *
- * ```ts
- * import { BlockStartResult } from "./blockTypes.ts"
- * import * as S from "effect/Schema"
- *
- * console.log(S.is(BlockStartResult)(2)) // true
- * ```
+ * The numeric verdicts returned by a block start scanner.
  *
  * @category models
+ 
  */
 // literal-case: CommonMark, GFM, and mdast specification spellings
 export const BlockStartResult = LiteralKit([0, 1, 2]).pipe(
   $I.annotate("BlockStartResult", { description: "The numeric verdicts returned by a block start scanner." })
 )
 
-/** The block start verdict domain derived from its schema.
+/**
  * @category models
  */
-export type BlockStartResult = typeof BlockStartResult.Type
+export type BlockStartResult = S.Schema.Type<typeof BlockStartResult>
 
 /**
  * The parser surface a construct may drive: upstream's scanner state and the
@@ -611,33 +532,33 @@ export type BlockStartResult = typeof BlockStartResult.Type
  *
  * @category models
  */
-export abstract class BlockScanner {
+export interface BlockScanner {
   /** Open a block of `type` as a child of the tip, starting at `offsetInLine`. */
-  abstract readonly addChild: {
+  readonly addChild: {
     (type: BlockType, offsetInLine: number): BlockNode
     (offsetInLine: number): (type: BlockType) => BlockNode
   }
   /** Append the rest of the current line to the tip's content. */
-  abstract addLine(): void
+  addLine(): void
   /** Jump the scan position to `nextNonspace`. */
-  abstract advanceNextNonspace(): void
+  advanceNextNonspace(): void
   /** Advance `count` characters, or `count` columns when `columns` is true. */
-  abstract readonly advanceOffset: {
+  readonly advanceOffset: {
     (count: number, columns?: boolean): void
     (columns?: boolean): (count: number) => void
   }
   /** Whether every open block matched this line. */
-  abstract readonly allClosed: boolean
+  readonly allClosed: boolean
   /** Whether the rest of the line is blank. */
-  abstract readonly blank: boolean
+  readonly blank: boolean
   /** Finalize every open block that failed to match this line. */
-  abstract closeUnmatchedBlocks(): void
+  closeUnmatchedBlocks(): void
   /** Tab-expanded column of the scan position. */
-  abstract readonly column: number
+  readonly column: number
   /** The current line, terminator stripped. */
-  abstract readonly currentLine: string
+  readonly currentLine: string
   /** Close `block`, ending it at the end of `lineNumber`. */
-  abstract readonly finalizeBlock: {
+  readonly finalizeBlock: {
     (block: BlockNode, lineNumber: number): void
     (lineNumber: number): (block: BlockNode) => void
   }
@@ -653,11 +574,11 @@ export abstract class BlockScanner {
    * consumes characters and then STOPS the start scan has to re-establish it
    * itself, because the loop it exited will not.
    */
-  abstract findNextNonspace(): void
+  findNextNonspace(): void
   /** Columns of indentation between the scan position and `nextNonspace`. */
-  abstract readonly indent: number
+  readonly indent: number
   /** Whether `indent` reaches the code-indent threshold. */
-  abstract readonly indented: boolean
+  readonly indented: boolean
   /**
    * Open a closed block of `type` as `block`'s immediately preceding sibling,
    * without disturbing the tip.
@@ -668,26 +589,26 @@ export abstract class BlockScanner {
    * a paragraph becomes a table, the lines above the header row have to go
    * back into the tree as the paragraph they were.
    */
-  abstract readonly insertBefore: {
+  readonly insertBefore: {
     (block: BlockNode, type: BlockType): BlockNode
     (type: BlockType): (block: BlockNode) => BlockNode
   }
   /** 1-based number of the current line. */
-  abstract readonly lineNumber: number
+  readonly lineNumber: number
   /** Absolute source offset of `currentLine[0]`. */
-  abstract readonly lineStart: number
+  readonly lineStart: number
   /** Character index of the next non-whitespace character. */
-  abstract readonly nextNonspace: number
+  readonly nextNonspace: number
   /** Tab-expanded column of that character. */
-  abstract readonly nextNonspaceColumn: number
+  readonly nextNonspaceColumn: number
   /** Character index into `currentLine` of the scan position. */
-  abstract readonly offset: number
+  readonly offset: number
   /**
    * Swap `block` for a fresh block of `type` carrying its position, content
    * and segments, and make it the tip. Upstream's
    * `insertAfter` + `unlink` pair in the setext-heading start.
    */
-  abstract readonly replaceBlock: {
+  readonly replaceBlock: {
     (block: BlockNode, type: BlockType): BlockNode
     (type: BlockType): (block: BlockNode) => BlockNode
   }
@@ -696,19 +617,19 @@ export abstract class BlockScanner {
    * having — upstream's `parser.lastLineLength` write in the closing-fence
    * path, where the block ends mid-line rather than at its end.
    */
-  abstract setLastLineLength(length: number): void
+  setLastLineLength(length: number): void
   /**
    * Rewind the scan position, upstream's direct `parser.offset`/
    * `parser.column` assignment in `parseListMarker`. Deliberately does NOT
    * clear the partially-consumed-tab flag: upstream's assignment does not
    * either, and the caller re-establishes it on the next `advanceOffset`.
    */
-  abstract readonly setScanPosition: {
+  readonly setScanPosition: {
     (offset: number, column: number): void
     (column: number): (offset: number) => void
   }
   /** The deepest open block. */
-  abstract readonly tip: BlockNode
+  readonly tip: BlockNode
 }
 
 /**
@@ -790,7 +711,7 @@ export interface BlockBehaviour {
  * import { leafMaterializer } from "./blockTypes.ts"
  *
  * const materialize = leafMaterializer(() => undefined)
- * console.log(typeof materialize) // function
+ * void (typeof materialize)
  * ```
  *
  * @category constructors
@@ -823,7 +744,7 @@ export const leafMaterializer = (
  * import { inlineHostMaterializer } from "./blockTypes.ts"
  *
  * const materialize = inlineHostMaterializer(() => undefined)
- * console.log(typeof materialize) // function
+ * void (typeof materialize)
  * ```
  *
  * @category constructors
@@ -849,7 +770,7 @@ export const inlineHostMaterializer = (
  * import { containerMaterializer } from "./blockTypes.ts"
  *
  * const materialize = containerMaterializer((_block, children) => children[0])
- * console.log(typeof materialize) // function
+ * void (typeof materialize)
  * ```
  *
  * @category constructors
@@ -872,7 +793,7 @@ export const containerMaterializer = (
  * import { neverContinues } from "./blockTypes.ts"
  * import { headingConstruct } from "./blocks/atxHeading.ts"
  *
- * console.log(headingConstruct.continue === neverContinues) // true
+ * void (headingConstruct.continue === neverContinues)
  * ```
  *
  * @category constructors
@@ -892,7 +813,7 @@ export const neverContinues: BlockBehaviour["continue"] = dual(
  * import { alwaysContinues } from "./blockTypes.ts"
  * import { listConstruct } from "./blocks/list.ts"
  *
- * console.log(listConstruct.continue === alwaysContinues) // true
+ * void (listConstruct.continue === alwaysContinues)
  * ```
  *
  * @category constructors
@@ -910,7 +831,7 @@ export const alwaysContinues: BlockBehaviour["continue"] = dual(
  * ```ts
  * import { containsNothing } from "./blockTypes.ts"
  *
- * console.log(containsNothing("paragraph")) // false
+ * void (containsNothing("paragraph"))
  * ```
  *
  * @category predicates
@@ -926,7 +847,7 @@ export const containsNothing = (_child: BlockType): boolean => false
  * ```ts
  * import { containsFlow } from "./blockTypes.ts"
  *
- * console.log(containsFlow("paragraph"), containsFlow("listItem")) // true false
+ * void [containsFlow("paragraph"), containsFlow("listItem")]
  * ```
  *
  * @category predicates
@@ -946,7 +867,7 @@ export const containsFlow = (child: BlockType): boolean => child !== "listItem"
  * ```ts
  * import { paragraphConstruct } from "./blocks/paragraph.ts"
  *
- * console.log(paragraphConstruct.type, paragraphConstruct.acceptsLines) // paragraph true
+ * void [paragraphConstruct.type, paragraphConstruct.acceptsLines]
  * ```
  *
  * @category models
@@ -988,7 +909,7 @@ export class BlockConstruct {
  * const item = ListItem.make({ children: [] });
  * const children = flowChildren([item, paragraph]);
  *
- * console.log(children.length, children[0]?.type) // 1 paragraph
+ * void [children.length, children[0]?.type]
  * ```
  *
  * @category combinators
@@ -1018,7 +939,7 @@ export const flowChildren = (children: ReadonlyArray<MaterializedBlock>): Readon
  * const item = ListItem.make({ children: [] });
  * const children = listItemChildren([paragraph, item]);
  *
- * console.log(children.length, children[0]?.type) // 1 listItem
+ * void [children.length, children[0]?.type]
  * ```
  *
  * @category combinators
@@ -1044,7 +965,7 @@ export const listItemChildren = (children: ReadonlyArray<MaterializedBlock>): Re
  * const row = TableRow.make({ children: [cell] });
  * const children = tableRowChildren([cell, row]);
  *
- * console.log(children.length, children[0]?.type) // 1 tableRow
+ * void [children.length, children[0]?.type]
  * ```
  *
  * @category combinators
@@ -1070,7 +991,7 @@ export const tableRowChildren = (children: ReadonlyArray<MaterializedBlock>): Re
  * const row = TableRow.make({ children: [cell] });
  * const children = tableCellChildren([row, cell]);
  *
- * console.log(children.length, children[0]?.type) // 1 tableCell
+ * void [children.length, children[0]?.type]
  * ```
  *
  * @category combinators
@@ -1096,7 +1017,7 @@ export interface BlockStartTrigger {
  * ```ts
  * import { atxHeadingStart } from "./blocks/atxHeading.ts"
  *
- * console.log(atxHeadingStart.name) // atxHeading
+ * void (atxHeadingStart.name)
  * ```
  *
  * @category models
@@ -1161,7 +1082,7 @@ class MissingBlockConstructError extends S.TaggedError<MissingBlockConstructErro
  * ```ts
  * import { blockDialect } from "./blockRegistry.ts"
  *
- * console.log(blockDialect("commonmark").construct("paragraph").acceptsLines) // true
+ * void (blockDialect("commonmark").construct("paragraph").acceptsLines)
  * ```
  *
  * @category models
@@ -1201,7 +1122,7 @@ export class BlockDialect {
    * ```ts
    * import { blockDialect } from "./blockRegistry.ts"
    *
-   * console.log(blockDialect("gfm").construct("document").type) // document
+   * void (blockDialect("gfm").construct("document").type)
    * ```
    *
    * @category getters
@@ -1209,9 +1130,11 @@ export class BlockDialect {
   construct(type: BlockType): BlockConstruct {
     const construct = this.table[type]
     if (construct === undefined) {
-      throw MissingBlockConstructError.make({
-        message: `block parser: no construct registered for block type ${type}`
-      })
+      return defect(
+        MissingBlockConstructError.make({
+          message: `block parser: no construct registered for block type ${type}`
+        })
+      )
     }
     return construct
   }
@@ -1234,7 +1157,7 @@ export class BlockDialect {
  *
  * const block = makeBlockNode("paragraph", 12, 3, 1);
  *
- * console.log(block.type, block.open, block.startOffset, block.depth) // paragraph true 12 1
+ * void [block.type, block.open, block.startOffset, block.depth]
  * ```
  *
  * @category constructors

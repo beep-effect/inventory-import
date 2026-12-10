@@ -1,12 +1,16 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `parseHtmlTag`: raw inline HTML, kept verbatim.
-//
-// Port note: upstream has two node types, `html_inline` and `html_block`.
-// mdast has one `html` node for both, which is what this emits — a renderer
-// tells them apart by where the node sits, as the test writer does.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `parseHtmlTag`: raw inline HTML, kept verbatim.
+ *
+ * Port note: upstream has two node types, `html_inline` and `html_block`.
+ * mdast has one `html` node for both, which is what this emits — a renderer
+ * tells them apart by where the node sits, as the test writer does.
+ *
+ * @packageDocumentation
+ */
 
 import * as Str from "effect/String"
 
@@ -43,7 +47,7 @@ const UNTERMINATED_FORMS: ReadonlyArray<readonly [opener: string, closer: string
  * ```ts
  * import { rawHtmlConstruct } from "./rawHtml.ts"
  *
- * console.log(rawHtmlConstruct.triggers[0]) // <
+ * void (rawHtmlConstruct.triggers[0])
  * ```
  *
  * @category converting

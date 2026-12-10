@@ -10,11 +10,13 @@ import { fcRuns } from "../../support/fcRuns.ts"
 import { withoutPositions } from "../../support/stripPositions.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: CommonMark, GFM, and mdast specification spellings
 const words = S.Array(S.Literals(["alpha", "beta", "gamma", "delta", "é", "世界"])).pipe(
   Arbitrary.schema,
   Arbitrary.map((items) => `word ${A.join(items, " ")}`)
 )
 
+// literal-case: CommonMark, GFM, and mdast specification spellings
 const styles = Arbitrary.schema(S.Literals(["===", "---"]))
 const sourceOf = (text: string, style: string) => `${text}\n${style}\n`
 
@@ -22,20 +24,19 @@ describe("setextHeading parser properties", () => {
   it.effect.prop(
     "parse/stringify preserves all semantic fields and stabilizes",
     [words, styles],
-    ([text, style]) =>
-      Effect.gen(function* () {
-        const source = sourceOf(text, style)
-        const parsed = yield* Markdown.parse(source)
-        const serialized = yield* Markdown.stringify(parsed)
-        const reparsed = yield* Markdown.parse(serialized)
-        assert.deepStrictEqual(
-          withoutPositions(reparsed),
-          withoutPositions(parsed),
-          "positions refer to different byte strings after canonical serialization; every other mdast field must survive"
-        )
-        const stringify1 = yield* Markdown.stringify(reparsed)
-        assert.strictEqual(stringify1, serialized)
-      }),
+    Effect.fnUntraced(function* ([text, style]) {
+      const source = sourceOf(text, style)
+      const parsed = yield* Markdown.parse(source)
+      const serialized = yield* Markdown.stringify(parsed)
+      const reparsed = yield* Markdown.parse(serialized)
+      assert.deepStrictEqual(
+        withoutPositions(reparsed),
+        withoutPositions(parsed),
+        "positions refer to different byte strings after canonical serialization; every other mdast field must survive"
+      )
+      const stringify1 = yield* Markdown.stringify(reparsed)
+      assert.strictEqual(stringify1, serialized)
+    }),
     runs
   )
 })

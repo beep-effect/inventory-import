@@ -1,12 +1,16 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// The setext-heading block start. There is no setext heading construct: an
-// underline promotes the paragraph that is already open into a `heading`
-// block, which `atxHeading.ts` owns for both spellings. The promoted block
-// keeps the paragraph's content, segments and start position, so the heading
-// spans from the text down to the underline exactly as upstream's does.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * The setext-heading block start. There is no setext heading construct: an
+ * underline promotes the paragraph that is already open into a `heading`
+ * block, which `atxHeading.ts` owns for both spellings. The promoted block
+ * keeps the paragraph's content, segments and start position, so the heading
+ * spans from the text down to the underline exactly as upstream's does.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 
@@ -32,7 +36,7 @@ const reSetextHeadingLine = /(?:=+|-+)[ \t]*$/y
  * ```ts
  * import { setextHeadingStart } from "./setextHeading.ts";
  *
- * console.log(setextHeadingStart.name); // setextHeading
+ * void (setextHeadingStart.name)
  * ```
  *
  * @category converting

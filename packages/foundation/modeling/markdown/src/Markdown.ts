@@ -19,37 +19,33 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as SchemaIssue from "effect/SchemaIssue"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { MarkdownDiagnostic } from "./MarkdownDiagnostic.schema.ts"
 import { PhrasingContent, Root } from "./MarkdownNode.ts"
 import type { BlockPassResult } from "./internal/blockParser.ts"
 import { parseBlocks } from "./internal/blockParser.ts"
-import { MarkdownDialect as RawMarkdownDialect } from "./internal/blockRegistry.ts"
+import { MarkdownDialectRaw } from "./internal/blockRegistry.ts"
 import type { GuardExceeded } from "./internal/carriers.ts"
-import { isGuardExceeded, isRawMarkdownError } from "./internal/carriers.ts"
+import { isGuardExceeded, isRawMarkdownError, rethrowForeign } from "./internal/carriers.ts"
 import { $I } from "./internal/identity.ts"
 import { parsePhrasingText } from "./internal/phrasing.ts"
 import { stringifyTree } from "./internal/stringify.ts"
 
 /**
- * **Example** (Validate a supported grammar)
- *
- * ```ts
- * import { MarkdownDialect } from "@beep/markdown/Markdown";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(MarkdownDialect)("gfm")); // true
- * console.log(S.is(MarkdownDialect)("mdx")); // false
- * ```
+ * The markdown dialects the parser can be pointed at. `"gfm"` — CommonMark 0.31.2 plus the GitHub extensions (tables, strikethrough, autolink literals, task-list items, footnotes, and the tagfilter's output contract) — is the default; `"commonmark"` opts out of every extension. A dialect is a registry composition in the engine, so widening this union is additive and never changes an existing dialect's behavior.
  *
  * @category models
+ 
  */
-export const MarkdownDialect = RawMarkdownDialect.pipe(
+export const MarkdownDialect = MarkdownDialectRaw.pipe(
   $I.annotate("MarkdownDialect", {
     description:
       'The markdown dialects the parser can be pointed at. `"gfm"` — CommonMark 0.31.2 plus the GitHub extensions (tables, strikethrough, autolink literals, task-list items, footnotes, and the tagfilter\'s output contract) — is the default; `"commonmark"` opts out of every extension. A dialect is a registry composition in the engine, so widening this union is additive and never changes an existing dialect\'s behavior.'
@@ -59,33 +55,13 @@ export const MarkdownDialect = RawMarkdownDialect.pipe(
 /**
  * @category models
  */
-export type MarkdownDialect = typeof MarkdownDialect.Type
+export type MarkdownDialect = S.Schema.Type<typeof MarkdownDialect>
 
 /**
- * **Details**
- *
- * Frontmatter capture is OFF by default because it changes how a document
- * opening with `---` parses: CommonMark reads the fence document
- * `---\nfoo: bar\n---` as a thematic break and a setext heading, and that
- * spec-conformant reading must hold unless a consumer opts in. Enabled, the
- * engine captures `---`/`+++`/`---json` blocks at offset 0 into a raw
- * `Frontmatter` head node — decoding it is the frontmatter codec modules'
- * job. Parsed with the toggle off, such a document reports no frontmatter —
- * `MarkdownDocument.hasFrontmatterBlock` tells "no block in the source"
- * apart from "parsed with capture off".
- *
- * **Example** (Enable raw frontmatter capture)
- *
- * ```ts
- * import { Markdown, MarkdownParseOptions } from "@beep/markdown/Markdown";
- * import * as Effect from "effect/Effect";
- *
- * const options = MarkdownParseOptions.make({ frontmatter: true });
- * const root = Effect.runSync(Markdown.parse("---\ntitle: Hi\n---\n", options));
- * console.log(root.children[0]?.type); // frontmatter
- * ```
+ * Options controlling parse behavior: `dialect` (omitted, `"gfm"`) and `frontmatter` (omitted, `false` — capture is opt-in).
  *
  * @category models
+ 
  */
 export class MarkdownParseOptions extends S.Opaque<MarkdownParseOptions, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -125,35 +101,10 @@ export declare namespace MarkdownParseOptions {
 }
 
 /**
- * **Details**
- *
- * CommonMark has no syntax errors — every string is a valid document — so
- * this error carries only hardening-guard trips (`NestingDepthExceeded`).
- * Recoverable oddities are diagnostics on {@link MarkdownDocument}, not
- * failures. A malformed-looking document parses; a nesting bomb fails here
- * rather than crashing with a `RangeError`.
- *
- * The `message` renders the diagnostic's position 1-based
- * (`line + 1:character + 1`) for human readers — a CLI printing this string
- * shows the line/column a person counts in their editor. The structured
- * {@link MarkdownDiagnostic} `line`/`character` fields stay 0-based (LSP
- * convention); the offset applies to the rendered message only.
- *
- * **Example** (Render a parse diagnostic for a reader)
- *
- * ```ts
- * import { MarkdownParseError } from "@beep/markdown/Markdown";
- * import { MarkdownDiagnostic } from "@beep/markdown/MarkdownDiagnostic";
- *
- * const diagnostic = MarkdownDiagnostic.make({
- *   code: "NestingDepthExceeded", message: "Too deep",
- *   offset: 0, length: 0, line: 0, character: 0,
- * });
- * const error = MarkdownParseError.make({ diagnostic });
- * console.log(error.message); // Markdown parse failed: NestingDepthExceeded at 1:1 Too deep
- * ```
+ * Parse failure: the MarkdownDiagnostic describing why the document was rejected.
  *
  * @category errors
+ 
  */
 export class MarkdownParseError extends S.TaggedError<MarkdownParseError, { readonly brand: unique symbol }>(
   $I.id("MarkdownParseError")
@@ -184,7 +135,7 @@ export class MarkdownParseError extends S.TaggedError<MarkdownParseError, { read
    *   offset: 0, length: 0, line: 0, character: 0,
    * });
    * const error = MarkdownParseError.make({ diagnostic });
-   * console.log(error.message); // Markdown parse failed: NestingDepthExceeded at 1:1 Too deep
+   * void (error.message)
    * ```
    *
    * @category getters
@@ -196,31 +147,10 @@ export class MarkdownParseError extends S.TaggedError<MarkdownParseError, { read
 }
 
 /**
- * **Details**
- *
- * Serialization is total over parser-produced trees — the parser cannot
- * produce one that nests past the guard, because parsing it would have been
- * refused first. The only failures here are hardening-guard trips on
- * synthesized or decoded hostile trees, symmetric with
- * {@link MarkdownParseError}'s posture on parse. Stringify has no source
- * text to derive positions from, so the diagnostic's `line`/`character` are
- * `0` and `offset` carries whatever the offending node's position claimed.
- *
- * **Example** (Render a rejected tree diagnostic)
- *
- * ```ts
- * import { MarkdownStringifyError } from "@beep/markdown/Markdown";
- * import { MarkdownDiagnostic } from "@beep/markdown/MarkdownDiagnostic";
- *
- * const diagnostic = MarkdownDiagnostic.make({
- *   code: "NestingDepthExceeded", message: "Too deep",
- *   offset: 0, length: 0, line: 0, character: 0,
- * });
- * const error = MarkdownStringifyError.make({ diagnostic });
- * console.log(error.message); // Markdown stringify failed: NestingDepthExceeded Too deep
- * ```
+ * Stringify failure: the MarkdownDiagnostic describing why the tree was refused.
  *
  * @category errors
+ 
  */
 export class MarkdownStringifyError extends S.TaggedError<MarkdownStringifyError, { readonly brand: unique symbol }>(
   $I.id("MarkdownStringifyError")
@@ -252,7 +182,7 @@ export class MarkdownStringifyError extends S.TaggedError<MarkdownStringifyError
    *   offset: 0, length: 0, line: 0, character: 0,
    * });
    * const error = MarkdownStringifyError.make({ diagnostic });
-   * console.log(error.message); // Markdown stringify failed: NestingDepthExceeded Too deep
+   * void (error.message)
    * ```
    *
    * @category getters
@@ -273,27 +203,35 @@ const PhrasingChildren = S.Array(PhrasingContent)
  * base dialect the registries compose on top of. The facade always passes
  * this resolved value explicitly, so the two defaults never interact.
  */
-const dialectOf = (options?: MarkdownParseOptions.Encoded): MarkdownDialect => options?.dialect ?? "gfm"
+class ResolvedParseOptions extends S.Opaque<ResolvedParseOptions, { readonly brand: unique symbol }>()(
+  S.Struct({
+    dialect: MarkdownDialect.pipe(
+      S.withConstructorDefault(Effect.succeed("gfm" as const)),
+      S.annotateKey({ description: "Resolved markdown grammar." })
+    ),
+    frontmatter: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.annotateKey({ description: "Resolved frontmatter capture toggle." })
+    )
+  }).pipe(
+    $I.annotate("ResolvedParseOptions", {
+      description: "Parse options with the public defaults settled by schema."
+    })
+  )
+) {}
 
-/**
- * Whether an options object opts into frontmatter capture. The default —
- * `false` — is spelled exactly once, here: capture changes how
- * a `---` at offset 0 parses, so the spec-conformant reading is the default
- * and frontmatter is the consumer's explicit choice.
- */
-const frontmatterOf = (options?: MarkdownParseOptions.Encoded): boolean => options?.frontmatter ?? false
+const resolveOptions = (options?: MarkdownParseOptions.Encoded): ResolvedParseOptions =>
+  O.match(O.fromUndefinedOr(options), {
+    onNone: () => ResolvedParseOptions.make({}),
+    onSome: (provided) => ResolvedParseOptions.make(provided)
+  })
 
-/**
- * Materialize a hardening-cap trip as a typed {@link MarkdownParseError}.
- * Shared by the block and phrasing parsers, which locate the trip against the
- * same source text.
- */
-const guardParseError = (text: string, caught: GuardExceeded): MarkdownParseError =>
+const guardParseError = (args: { readonly text: string; readonly caught: GuardExceeded }): MarkdownParseError =>
   MarkdownParseError.make({
-    diagnostic: MarkdownDiagnostic.fromRaw(text, {
-      code: caught.reason,
-      message: caught.message,
-      offset: caught.offset,
+    diagnostic: MarkdownDiagnostic.fromRaw(args.text, {
+      code: args.caught.reason,
+      message: args.caught.message,
+      offset: args.caught.offset,
       length: 0
     })
   })
@@ -324,29 +262,38 @@ const guardParseError = (text: string, caught: GuardExceeded): MarkdownParseErro
  *
  * const parsed = parsePassResult("# Title\n");
  * if (Result.isSuccess(parsed)) {
- *   console.log(parsed.success.root.children[0]?.type); // heading
+ *   void (parsed.success.root.children[0]?.type)
  * }
  * ```
  *
- * @internal
  * @category converting
  */
-export const parsePassResult: {
+const parsePassResult: {
   (text: string, options?: MarkdownParseOptions.Encoded): Result.Result<BlockPassResult, MarkdownParseError>
   (options?: MarkdownParseOptions.Encoded): (text: string) => Result.Result<BlockPassResult, MarkdownParseError>
 } = dual(
   (args) => P.isString(args[0]),
   (text: string, options?: MarkdownParseOptions.Encoded): Result.Result<BlockPassResult, MarkdownParseError> =>
     Result.try({
-      try: () => parseBlocks(text, { dialect: dialectOf(options), frontmatter: frontmatterOf(options) }),
+      try: () => {
+        const resolved = resolveOptions(options)
+        return parseBlocks(text, { dialect: resolved.dialect, frontmatter: resolved.frontmatter })
+      },
       catch: (caught) => {
         if (isGuardExceeded(caught)) {
-          return guardParseError(text, caught)
+          return guardParseError({ text, caught })
         }
         if (isRawMarkdownError(caught)) {
-          return MarkdownParseError.make({ diagnostic: MarkdownDiagnostic.fromRaw(text, caught.diagnostic) })
+          return MarkdownParseError.make({
+            diagnostic: MarkdownDiagnostic.fromRaw(text, {
+              code: caught.code,
+              message: caught.message,
+              offset: caught.offset,
+              length: caught.length
+            })
+          })
         }
-        throw caught
+        return rethrowForeign(caught)
       }
     })
 )
@@ -363,7 +310,7 @@ export const parsePassResult: {
  * import * as Effect from "effect/Effect";
  *
  * const root = Effect.runSync(Markdown.parse("# Title\n"));
- * console.log(Effect.runSync(Markdown.stringify(root)) === "# Title\n"); // true
+ * void (Effect.runSync(Markdown.stringify(root)) === "# Title\n")
  * ```
  *
  * @category converting
@@ -396,7 +343,7 @@ export class Markdown {
    *
    * const ok = Markdown.parseResult("# Title\n\nBody *text*.\n");
    * if (Result.isSuccess(ok)) {
-   *   console.log(ok.success.children.length); // 2
+   *   void (ok.success.children.length)
    * }
    * ```
    *
@@ -427,7 +374,7 @@ export class Markdown {
    * import * as Effect from "effect/Effect";
    *
    * const root = Effect.runSync(Markdown.parse("# Title\n"));
-   * console.log(root.children[0]?.type); // heading
+   * void (root.children[0]?.type)
    * ```
    *
    *   defaults to `"gfm"`.
@@ -484,7 +431,7 @@ export class Markdown {
    *
    * const ok = Markdown.parsePhrasingResult("see [the docs](./docs.md)");
    * if (Result.isSuccess(ok)) {
-   *   console.log(A.map(ok.success, (node) => node.type).join(", ")); // text, link
+   *   void [A.map(ok.success, (node) => node.type).join(", ")]
    * }
    * ```
    *
@@ -508,12 +455,12 @@ export class Markdown {
     ): Result.Result<ReadonlyArray<PhrasingContent>, MarkdownParseError> =>
       Result.try({
         // One checked admission for the whole phrasing run (D-39).
-        try: () => PhrasingChildren.make(parsePhrasingText(text, dialectOf(options))),
+        try: () => PhrasingChildren.make(parsePhrasingText(text, resolveOptions(options).dialect)),
         catch: (caught) => {
           if (isGuardExceeded(caught)) {
-            return guardParseError(text, caught)
+            return guardParseError({ text, caught })
           }
-          throw caught
+          return rethrowForeign(caught)
         }
       })
   )
@@ -531,7 +478,7 @@ export class Markdown {
    * import * as Effect from "effect/Effect";
    *
    * const nodes = Effect.runSync(Markdown.parsePhrasing("*hello*"));
-   * console.log(nodes[0]?.type); // emphasis
+   * void (nodes[0]?.type)
    * ```
    *
    *   defaults to `"gfm"`.
@@ -652,7 +599,7 @@ export class Markdown {
    * if (Result.isSuccess(parsed)) {
    *   const rendered = Markdown.stringifyResult(parsed.success);
    *   if (Result.isSuccess(rendered)) {
-   *     console.log(rendered.success === "# Title\n"); // true
+   *     void (rendered.success === "# Title\n")
    *   }
    * }
    * ```
@@ -676,7 +623,7 @@ export class Markdown {
             })
           })
         }
-        throw caught
+        return rethrowForeign(caught)
       }
     })
   }
@@ -708,7 +655,7 @@ export class Markdown {
    * import * as Effect from "effect/Effect";
    *
    * const root = Effect.runSync(Markdown.parse("# Title\n"));
-   * console.log(Effect.runSync(Markdown.stringify(root)) === "# Title\n"); // true
+   * void (Effect.runSync(Markdown.stringify(root)) === "# Title\n")
    * ```
    *
    *   {@link MarkdownStringifyError}.
@@ -737,21 +684,17 @@ export class Markdown {
    * import * as S from "effect/Schema";
    *
    * const codec = Markdown.fromString(MarkdownParseOptions.make({ dialect: "commonmark" }));
-   * const root = S.decodeUnknownSync(codec)("# Title\n");
-   * console.log(root.children[0]?.type); // heading
+   * void codec.decodeUnknownEffect("# Title\n")
    * ```
    *
    *   decode.
    * @category models
    */
-  static fromString(options?: MarkdownParseOptions.Encoded): S.Codec<Root, string> {
-    return S.String.pipe(
+  static fromString(options?: MarkdownParseOptions.Encoded) {
+    const codec: S.Codec<Root, string> = S.String.pipe(
       S.decodeTo(
         S.toType(Root),
         SchemaTransformation.transformEffect({
-          // The decode target `S.toType(Root)` is the single checked
-          // admission (D-39), so the transformation hands it the unadmitted
-          // pass tree; going through `Markdown.parse` would walk it twice.
           decode: (input: string) =>
             Effect.fromResult(parsePassResult(input, options)).pipe(
               Effect.mapBoth({
@@ -768,6 +711,13 @@ export class Markdown {
         })
       )
     )
+    return codec.pipe(
+      withStatics({
+        decodeEffect: S.decodeEffect(codec),
+        decodeUnknownEffect: S.decodeUnknownEffect(codec),
+        encodeEffect: S.encodeEffect(codec)
+      })
+    )
   }
 
   /**
@@ -780,11 +730,10 @@ export class Markdown {
    * import { Markdown } from "@beep/markdown/Markdown";
    * import * as S from "effect/Schema";
    *
-   * const root = S.decodeUnknownSync(Markdown.MarkdownFromString)("# Title\n");
-   * console.log(S.encodeSync(Markdown.MarkdownFromString)(root) === "# Title\n"); // true
+   * void Markdown.MarkdownFromString.decodeUnknownEffect("# Title\n")
    * ```
    *
    * @category models
    */
-  static readonly MarkdownFromString: S.Codec<Root, string> = Markdown.fromString()
+  static readonly MarkdownFromString = Markdown.fromString()
 }

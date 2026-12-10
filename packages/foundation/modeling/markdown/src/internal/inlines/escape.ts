@@ -1,9 +1,13 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `parseBackslash`: a backslash escapes the punctuation that follows it, ends
-// the line as a hard break, or stands for itself.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `parseBackslash`: a backslash escapes the punctuation that follows it, ends
+ * the line as a hard break, or stands for itself.
+ *
+ * @packageDocumentation
+ */
 
 import { makeInlineNode } from "../inlineNode.ts"
 import type { InlineConstruct } from "../inlineTypes.ts"
@@ -23,7 +27,7 @@ const reEscapable = new RegExp(`^${ESCAPABLE}`)
  * ```ts
  * import { escapeConstruct } from "./escape.ts"
  *
- * console.log(escapeConstruct.triggers.includes(92)) // true
+ * void (escapeConstruct.triggers.includes(92))
  * ```
  *
  * @category converting

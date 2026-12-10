@@ -1,10 +1,14 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `lib/common.js` `unescapeString`: resolve backslash escapes and character
-// references into the literal characters they stand for. Used by link
-// destinations, link titles and fenced-code info strings.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `common` `unescapeString`: resolve backslash escapes and character
+ * references into the literal characters they stand for. Used by link
+ * destinations, link titles and fenced-code info strings.
+ *
+ * @packageDocumentation
+ */
 
 import * as O from "effect/Option"
 import * as Str from "effect/String"
@@ -26,8 +30,8 @@ import { decodeEntity } from "./entities.ts"
  * import { ESCAPABLE } from "./unescape.ts"
  *
  * const punctuation = new RegExp(`^${ESCAPABLE}$`)
- * console.log(punctuation.test("*")) // true
- * console.log(punctuation.test("a")) // false
+ * void (punctuation.test("*"))
+ * void (punctuation.test("a"))
  * ```
  *
  * @category constants
@@ -49,10 +53,10 @@ export const ESCAPABLE = "[!\"#$%&'()*+,./:;<=>?@[\\\\\\]^_`{|}~-]"
  * import { ENTITY } from "./unescape.ts"
  *
  * const entity = new RegExp(`^${ENTITY}$`, "i")
- * console.log(entity.test("&#x41;")) // true
- * console.log(entity.test("&#65;")) // true
- * console.log(entity.test("&amp;")) // true
- * console.log(entity.test("&amp")) // false
+ * void (entity.test("&#x41;"))
+ * void (entity.test("&#65;"))
+ * void (entity.test("&amp;"))
+ * void (entity.test("&amp"))
  * ```
  *
  * @category constants
@@ -87,8 +91,8 @@ const unescapeChar = (source: string): string => {
  * ```ts
  * import { unescapeString } from "./unescape.ts"
  *
- * console.log(unescapeString("\\* &amp; &#65; &#x42;")) // * & A B
- * console.log(unescapeString("\\q &unknown;")) // \q &unknown;
+ * void (unescapeString("\\* &amp; &#65; &#x42;"))
+ * void (unescapeString("\\q &unknown;"))
  * ```
  *
  * @category converting

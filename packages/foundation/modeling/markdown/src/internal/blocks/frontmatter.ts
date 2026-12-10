@@ -1,43 +1,47 @@
-// The frontmatter capture — an offset-0 pre-scan, deliberately NOT a
-// registry construct.
-//
-// A registry entry would give this construct powers it must never have:
-// block starts can fire on any line, and frontmatter exists only as the very
-// first thing in a document. The scan runs once, before the line loop, and
-// on success the block pass simply starts after the closing fence. The
-// captured text is raw — it never enters the inline pass, and the engine
-// never decodes it (the codec modules do, over the public node).
-//
-// Grammar and its authorities (the fence set is deliberately closed):
-// - `---` opens yaml, closed by `---` — gray-matter@4.0.3's default
-//   delimiters and default language, and remark-frontmatter's yaml preset.
-// - `+++` opens toml, closed by `+++` — remark-frontmatter's toml preset
-//   (the markdown-ecosystem standard; mdast-util-frontmatter names the
-//   `toml` node the same way).
-// - `---json` opens json, closed by `---` — gray-matter's language-hint
-//   form (`---<language>` after the opening delimiter) with its built-in
-//   JSON engine; the closing fence is the plain delimiter, as gray-matter
-//   closes it.
-// - No other language hint is recognized (`---yaml`, `---toml`, `---coffee`
-//   are content, not fences) — gray-matter parity is capability parity at
-//   the `Frontmatter.schema` seam, not convention-for-convention emulation.
-// - A fence line is the fence followed by optional trailing spaces and tabs,
-//   on the opening and the closing line alike. That is
-//   micromark-extension-frontmatter@2.0.0's posture (its `openSequence` and
-//   `closeSequence` states consume `markdownSpace` before the line ending),
-//   so remark-frontmatter agrees; gray-matter trims the opening line's
-//   language hint and closes on any line that starts with the delimiter; and
-//   @changesets/parse 1.0.0 closes on `---` followed by any whitespace. A
-//   widening of the upstream kit grammar, which required the exact fence.
-//   Leading indentation is still not a fence: micromark (`Indent not
-//   allowed`) and gray-matter (an offset-0 `startsWith` and a `\n---` close)
-//   reject it, and only @changesets/parse accepts it. Line terminators are
-//   already stripped by the preprocessor, so CRLF sources need no special
-//   casing here.
-// - No closing fence, no frontmatter: the scan returns null and the
-//   document parses as if the toggle were off. That is remark-frontmatter's
-//   behavior too, and it is not a diagnostic — an opening fence with no
-//   close IS a thematic break followed by content.
+/**
+ * The frontmatter capture — an offset-0 pre-scan, deliberately NOT a
+ * registry construct.
+ *
+ * A registry entry would give this construct powers it must never have:
+ * block starts can fire on any line, and frontmatter exists only as the very
+ * first thing in a document. The scan runs once, before the line loop, and
+ * on success the block pass simply starts after the closing fence. The
+ * captured text is raw — it never enters the inline pass, and the engine
+ * never decodes it (the codec modules do, over the public node).
+ *
+ * Grammar and its authorities (the fence set is deliberately closed):
+ * - `---` opens yaml, closed by `---` — gray-matter@4.0.3's default
+ * delimiters and default language, and remark-frontmatter's yaml preset.
+ * - `+++` opens toml, closed by `+++` — remark-frontmatter's toml preset
+ * (the markdown-ecosystem standard; mdast-util-frontmatter names the
+ * `toml` node the same way).
+ * - `---json` opens json, closed by `---` — gray-matter's language-hint
+ * form (`---<language>` after the opening delimiter) with its built-in
+ * JSON engine; the closing fence is the plain delimiter, as gray-matter
+ * closes it.
+ * - No other language hint is recognized (`---yaml`, `---toml`, `---coffee`
+ * are content, not fences) — gray-matter parity is capability parity at
+ * the `Frontmatter.schema` seam, not convention-for-convention emulation.
+ * - A fence line is the fence followed by optional trailing spaces and tabs,
+ * on the opening and the closing line alike. That is
+ * micromark-extension-frontmatter@2.0.0's posture (its `openSequence` and
+ * `closeSequence` states consume `markdownSpace` before the line ending),
+ * so remark-frontmatter agrees; gray-matter trims the opening line's
+ * language hint and closes on any line that starts with the delimiter; and
+ * @changesets/parse 1.0.0 closes on `---` followed by any whitespace. A
+ * widening of the upstream kit grammar, which required the exact fence.
+ * Leading indentation is still not a fence: micromark (`Indent not
+ * allowed`) and gray-matter (an offset-0 `startsWith` and a `\n---` close)
+ * reject it, and only @changesets/parse accepts it. Line terminators are
+ * already stripped by the preprocessor, so CRLF sources need no special
+ * casing here.
+ * - No closing fence, no frontmatter: the scan returns null and the
+ * document parses as if the toggle were off. That is remark-frontmatter's
+ * behavior too, and it is not a diagnostic — an opening fence with no
+ * close IS a thematic break followed by content.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -47,48 +51,24 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
+import { FrontmatterFormat } from "../../MarkdownNode.ts"
 import { $I } from "../identity.ts"
 import type { SourceLine } from "../preprocess.ts"
 
-/** The metadata formats selected by frontmatter opening fences.
- *
- * **Example** (Validate FrontmatterFormat data)
- *
- * ```ts
- * import { FrontmatterFormat } from "./frontmatter.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(FrontmatterFormat)("yaml")); // true
- * ```
- *
- * @category models
- */
-// literal-case: CommonMark, GFM, and mdast specification spellings
-export const FrontmatterFormat = LiteralKit(["yaml", "toml", "json"]).pipe(
-  $I.annotate("FrontmatterFormat", {
-    description: "The frontmatter formats selected by the YAML, TOML and JSON opening fences."
-  })
-)
-/**
- * @category models
- */
-export type FrontmatterFormat = typeof FrontmatterFormat.Type
-
 /** What the fence's opening line commits the scan to. */
-const FenceRule = S.Struct({
-  format: FrontmatterFormat.pipe(S.annotateKey({ description: "The format selected by the opening fence." })),
-  close: S.String.pipe(S.annotateKey({ description: "The exact closing fence line." }))
-}).pipe(
-  $I.annotate("FenceRule", { description: "The format and exact closing fence committed to by an opening line." })
-)
-type FenceRule = typeof FenceRule.Type
+class FenceRule extends S.Opaque<FenceRule, { readonly brand: unique symbol }>()(
+  S.Struct({
+    format: FrontmatterFormat.pipe(S.annotateKey({ description: "The format selected by the opening fence." })),
+    close: S.String.pipe(S.annotateKey({ description: "The exact closing fence line." }))
+  }).pipe(
+    $I.annotate("FenceRule", { description: "The format and exact closing fence committed to by an opening line." })
+  )
+) {}
 
 const FENCES = HashMap.fromIterable<string, FenceRule>([
-  ["---", { format: "yaml", close: "---" }],
-  ["+++", { format: "toml", close: "+++" }],
-  ["---json", { format: "json", close: "---" }]
+  ["---", FenceRule.make({ format: "yaml", close: "---" })],
+  ["+++", FenceRule.make({ format: "toml", close: "+++" })],
+  ["---json", FenceRule.make({ format: "json", close: "---" })]
 ])
 
 /** Trailing spaces and tabs after a fence (micromark's `markdownSpace`; no other whitespace). */
@@ -98,24 +78,17 @@ const reFenceTrailingSpace = /[ \t]+$/
 const fenceSpelling = Str.replace(reFenceTrailingSpace, "")
 
 /** The fence rule a line opens, when the line is an opening fence. */
-const openingRule = (line: string): FenceRule | undefined => O.getOrUndefined(HashMap.get(FENCES, fenceSpelling(line)))
+const openingRule = (line: string): FenceRule | undefined =>
+  FENCES.pipe(HashMap.get(fenceSpelling(line)), O.getOrUndefined)
 
 /** Whether `line` is `rule`'s closing fence, trailing spaces and tabs allowed. */
 const isClosingFence = (line: string, rule: FenceRule): boolean => fenceSpelling(line) === rule.close
 
 /**
- * A successful capture: everything the parser needs to skip and materialize.
- *
- * **Example** (Validate FrontmatterCapture data)
- *
- * ```ts
- * import { FrontmatterCapture } from "./frontmatter.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(FrontmatterCapture)({ format: "yaml", value: "title: Guide", lineCount: 3, endOffset: 20 })); // true
- * ```
+ * A preprocessed frontmatter capture with raw interior terminators and source boundaries.
  *
  * @category models
+ 
  */
 export class FrontmatterCapture extends S.Opaque<FrontmatterCapture, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -201,9 +174,9 @@ const interiorValue = (lines: ReadonlyArray<SourceLine.Encoded>, closeIndex: num
  *
  * const text = "---\nname: Ada\n---\nbody";
  * const capture = scanFrontmatter(preprocessLines(text), text);
- * console.log(capture?.format); // yaml
- * console.log(capture?.value); // name: Ada
- * console.log(scanFrontmatter(preprocessLines("body"), "body")); // null
+ * void (capture?.format)
+ * void (capture?.value)
+ * void [scanFrontmatter(preprocessLines("body"), "body")]
  * ```
  *
  * @category converting
@@ -232,16 +205,10 @@ export const scanFrontmatter: {
 })
 
 /**
- * **Example** (Read the accepted terminators)
- *
- * ```ts
- * import { RawNewline } from "./frontmatter.ts";
- *
- * console.log(RawNewline.literals.length); // 3
- * console.log(RawNewline.literals.includes("\r\n")); // true
- * ```
+ * The three raw line terminators recognized by the frontmatter scanners.
  *
  * @category models
+ 
  */
 // literal-case: CommonMark, GFM, and mdast specification spellings
 export const RawNewline = LiteralKit(["\n", "\r\n", "\r"]).pipe(
@@ -251,29 +218,15 @@ export const RawNewline = LiteralKit(["\n", "\r\n", "\r"]).pipe(
 )
 
 /**
- * A raw line terminator spelling derived from the shared literal domain.
- *
  * @category models
  */
-export type RawNewline = typeof RawNewline.Type
+export type RawNewline = S.Schema.Type<typeof RawNewline>
 
 /**
- * A successful raw string-level capture: exact byte boundaries into the
- * ORIGINAL source, no preprocessing (no U+0000 replacement — the value slice
- * is verbatim bytes; a fence line containing U+0000 simply is not a fence,
- * matching the preprocessed scan where the replacement character breaks the
- * fence match the same way).
- *
- * **Example** (Validate RawFrontmatterCapture data)
- *
- * ```ts
- * import { RawFrontmatterCapture } from "./frontmatter.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(RawFrontmatterCapture)({ format: "yaml", value: "title: Guide\n", newline: "\n", bodyOffset: 21 })); // true
- * ```
+ * An exact raw frontmatter capture retaining value bytes, opening newline and body boundary.
  *
  * @category models
+ 
  */
 export class RawFrontmatterCapture extends S.Opaque<RawFrontmatterCapture, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -387,10 +340,10 @@ const closingFence = (
  *
  * const source = "---\r\nname: Ada\r\n---\r\nbody";
  * const capture = O.getOrThrow(scanRawFrontmatter(source));
- * console.log(capture.format); // yaml
- * console.log(capture.value === "name: Ada\r\n"); // true
- * console.log(capture.bodyOffset); // 21
- * console.log(O.isNone(scanRawFrontmatter("---\nno closing fence"))); // true
+ * void (capture.format)
+ * void (capture.value === "name: Ada\r\n")
+ * void (capture.bodyOffset)
+ * void (O.isNone(scanRawFrontmatter("---\nno closing fence")))
  * ```
  *
  * @category converting

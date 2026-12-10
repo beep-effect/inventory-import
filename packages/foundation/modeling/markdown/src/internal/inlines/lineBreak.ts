@@ -1,15 +1,19 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `parseNewline`: a line ending inside a leaf block.
-//
-// Port note: upstream emits a `softbreak` NODE. mdast has none — a soft line
-// break is a literal `\n` inside a text value — so the soft case appends `\n`
-// to the run instead, which merges into the preceding text. Two or more
-// trailing spaces still make a hard break, as a `break` node with
-// `breakStyle: "spaces"`; the trailing spaces are stripped either way, which
-// is upstream's behavior for a single trailing space too.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `parseNewline`: a line ending inside a leaf block.
+ *
+ * Port note: upstream emits a `softbreak` NODE. mdast has none — a soft line
+ * break is a literal `\n` inside a text value — so the soft case appends `\n`
+ * to the run instead, which merges into the preceding text. Two or more
+ * trailing spaces still make a hard break, as a `break` node with
+ * `breakStyle: "spaces"`; the trailing spaces are stripped either way, which
+ * is upstream's behavior for a single trailing space too.
+ *
+ * @packageDocumentation
+ */
 
 import { makeInlineNode } from "../inlineNode.ts"
 import type { InlineConstruct } from "../inlineTypes.ts"
@@ -27,7 +31,7 @@ const reInitialSpace = stickyOf(/^ */)
  * ```ts
  * import { lineBreakConstruct } from "./lineBreak.ts"
  *
- * console.log(lineBreakConstruct.triggers.includes(10)) // true
+ * void (lineBreakConstruct.triggers.includes(10))
  * ```
  *
  * @category converting

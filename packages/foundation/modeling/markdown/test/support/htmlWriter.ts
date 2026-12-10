@@ -3,8 +3,8 @@
 // which is the same trick mdast-util-from-markdown uses to prove itself.
 //
 // Every rendering rule here is a direct port of commonmark.js@0.31.2
-// `lib/render/html.js` and `lib/render/renderer.js`, including the escaping
-// (`escapeXml` from `lib/common.js`) and the URL normalization (`normalizeURI`,
+// `html` and `renderer`, including the escaping
+// (`escapeXml` from `common`) and the URL normalization (`normalizeURI`,
 // which delegates to `mdurl@2.0.0`'s `encode`). Where this file departs from
 // that source it says so and says why. Do not "clean up" a rule here without
 // checking it against the upstream file — these rules decide all 652 corpus
@@ -18,8 +18,9 @@ import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
-import { hasProperty } from "effect/Predicate"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type {
@@ -58,7 +59,7 @@ const XML_ESCAPES: Readonly<Record<string, string>> = Object.freeze({
 const replaceUnsafeChar = (s: string): string => XML_ESCAPES[s] ?? s
 
 /**
- * commonmark.js `lib/common.js` `escapeXml`: the four XML specials, nothing
+ * commonmark.js `common` `escapeXml`: the four XML specials, nothing
  * else. Notably it does NOT escape `'`.
  */
 export const escapeXml = (s: string): string => BStr.replaceAllWith(s, reXmlSpecial, replaceUnsafeChar)
@@ -97,18 +98,16 @@ const encodeUriToken = (token: string): string => {
  * commonmark.js `normalizeURI` — `mdurl.encode` with its default character
  * set, falling back to the input if it throws.
  */
-export const normalizeUri = (uri: string): string => {
-  try {
-    return BStr.replaceAllWith(uri, URI_TOKEN, encodeUriToken)
-  } catch {
-    return uri
-  }
-}
+export const normalizeUri = (uri: string): string =>
+  Result.getOrElse(
+    Result.try(() => BStr.replaceAllWith(uri, URI_TOKEN, encodeUriToken)),
+    () => uri
+  )
 
 const LABEL_WHITESPACE = /[ \t\r\n]+/g
 
 /**
- * commonmark.js `lib/inlines.js` `normalizeReference`, minus the bracket slice
+ * commonmark.js `inlines` `normalizeReference`, minus the bracket slice
  * (an mdast `identifier` carries no brackets).
  *
  * The `toLowerCase().toUpperCase()` pair is not redundant: it is commonmark's
@@ -135,7 +134,7 @@ const isDefinition = (node: FlowContent): node is Definition => node.type === "d
 
 const isFootnoteDefinition = (node: FlowContent): node is FootnoteDefinition => node.type === "footnoteDefinition"
 
-// Ported from cmark-gfm 0.29.0.gfm.13 extensions/tagfilter.c (BSD-2-Clause).
+// Ported from cmark-gfm 0.29.0.gfm.13 tagfilter (BSD-2-Clause).
 const TAGFILTER_TAG_NAMES = [
   "title",
   "textarea",
@@ -157,7 +156,7 @@ const TAGFILTER_RE = new RegExp(`<(/?(?:${A.join(TAGFILTER_TAG_NAMES, "|")}))(?=
  * OUTPUT concern only: the parse tree keeps `Html` node values verbatim, and
  * this filter runs at render time when the `gfm` option is set.
  *
- * Ported from cmark-gfm's `extensions/tagfilter.c`.
+ * Ported from cmark-gfm's `tagfilter`.
  */
 export const applyTagfilter = (value: string): string => Str.replace(TAGFILTER_RE, "&lt;$1")(value)
 
@@ -507,7 +506,7 @@ class HtmlWriter {
     this.lit(escapeXml(alt))
     this.disableTags -= 1
     if (this.disableTags === 0) {
-      if (title !== undefined && title !== "") {
+      if (title !== undefined && Str.isNonEmpty(title)) {
         this.lit(`" title="${escapeXml(title)}`)
       }
       this.lit('" />')
@@ -515,48 +514,64 @@ class HtmlWriter {
   }
 
   linkReference(node: LinkReference): void {
-    O.match(MutableHashMap.get(this.definitions, normalizeLabel(node.identifier)), {
-      onNone: () => {
-        this.out("[")
-        this.renderPhrasing(node.children)
-        this.out("]")
-        this.out(REFERENCE_SUFFIX[node.referenceType](node.label ?? node.identifier))
-      },
-      onSome: (definition) => this.link(definition.url, definition.title, node.children)
-    })
+    this.definitions.pipe(
+      MutableHashMap.get(normalizeLabel(node.identifier)),
+      O.match({
+        onNone: () => {
+          this.out("[")
+          this.renderPhrasing(node.children)
+          this.out("]")
+          this.out(REFERENCE_SUFFIX[node.referenceType](node.label ?? node.identifier))
+        },
+        onSome: (definition) => this.link(definition.url, definition.title, node.children)
+      })
+    )
   }
 
   imageReference(node: ImageReference): void {
-    O.match(MutableHashMap.get(this.definitions, normalizeLabel(node.identifier)), {
-      onNone: () => {
-        this.out(`![${node.alt ?? ""}]`)
-        this.out(REFERENCE_SUFFIX[node.referenceType](node.label ?? node.identifier))
-      },
-      onSome: (definition) => this.image(definition.url, definition.title, node.alt ?? "")
-    })
+    this.definitions.pipe(
+      MutableHashMap.get(normalizeLabel(node.identifier)),
+      O.match({
+        onNone: () => {
+          this.out(`![${node.alt ?? ""}]`)
+          this.out(REFERENCE_SUFFIX[node.referenceType](node.label ?? node.identifier))
+        },
+        onSome: (definition) => this.image(definition.url, definition.title, node.alt ?? "")
+      })
+    )
   }
 
   footnoteReference(node: FootnoteReference): void {
     const key = normalizeLabel(node.identifier)
-    O.match(MutableHashMap.get(this.footnoteDefinitions, key), {
-      onNone: () => this.out(`[^${node.label ?? node.identifier}]`),
-      onSome: (definition) => this.resolvedFootnoteReference(key, definition)
-    })
+    this.footnoteDefinitions.pipe(
+      MutableHashMap.get(key),
+      O.match({
+        onNone: () => this.out(`[^${node.label ?? node.identifier}]`),
+        onSome: (definition) => this.resolvedFootnoteReference(key, definition)
+      })
+    )
   }
 
   private footnoteNumber(key: string, definition: FootnoteDefinition): number {
-    return O.getOrElse(MutableHashMap.get(this.footnoteIndex, key), () => {
-      const index = this.nextFootnoteIndex
-      this.nextFootnoteIndex += 1
-      MutableHashMap.set(this.footnoteIndex, key, index)
-      this.footnoteOrder.push(definition)
-      return index
-    })
+    return this.footnoteIndex.pipe(
+      MutableHashMap.get(key),
+      O.getOrElse(() => {
+        const index = this.nextFootnoteIndex
+        this.nextFootnoteIndex += 1
+        MutableHashMap.set(this.footnoteIndex, key, index)
+        this.footnoteOrder.push(definition)
+        return index
+      })
+    )
   }
 
   private resolvedFootnoteReference(key: string, definition: FootnoteDefinition): void {
     const index = this.footnoteNumber(key, definition)
-    const refIx = O.getOrElse(MutableHashMap.get(this.footnoteRefCount, key), () => 0) + 1
+    const refIx =
+      this.footnoteRefCount.pipe(
+        MutableHashMap.get(key),
+        O.getOrElse(() => 0)
+      ) + 1
     MutableHashMap.set(this.footnoteRefCount, key, refIx)
 
     const escId = escapeXml(normalizeUri(definition.identifier))
@@ -618,11 +633,14 @@ class HtmlWriter {
     this.cr()
   }
 
-  /** Ported from cmark-gfm's `S_put_footnote_backref` (src/html.c). */
+  /** Ported from cmark-gfm's `S_put_footnote_backref` (html). */
   private buildFootnoteBackref(node: FootnoteDefinition, escId: string): string {
     const key = normalizeLabel(node.identifier)
-    const index = O.getOrUndefined(MutableHashMap.get(this.footnoteIndex, key))
-    const useCount = O.getOrElse(MutableHashMap.get(this.footnoteRefCount, key), () => 0)
+    const index = this.footnoteIndex.pipe(MutableHashMap.get(key), O.getOrUndefined)
+    const useCount = this.footnoteRefCount.pipe(
+      MutableHashMap.get(key),
+      O.getOrElse(() => 0)
+    )
 
     const first = `<a href="#fnref-${escId}" class="footnote-backref" data-footnote-backref data-footnote-backref-idx="${index}" aria-label="Back to reference ${index}">↩</a>`
     const repeat = (useIndex: number): string =>
@@ -637,7 +655,7 @@ const languageClass = (escapedLang: string): string =>
   LANGUAGE_PREFIX.test(escapedLang) ? escapedLang : `language-${escapedLang}`
 
 const titleAttr = (title: string | undefined): ReadonlyArray<Attr> =>
-  title !== undefined && title !== "" ? [["title", escapeXml(title)]] : []
+  title !== undefined && Str.isNonEmpty(title) ? [["title", escapeXml(title)]] : []
 
 /**
  * Renders a document to spec-conventional HTML, the form the CommonMark and
@@ -658,6 +676,6 @@ export const renderHtml: {
   (root: Root, options?: { readonly gfm?: boolean }): string
   (options?: { readonly gfm?: boolean }): (root: Root) => string
 } = dual(
-  (args) => hasProperty(args[0], "type"),
+  (args) => P.hasProperty(args[0], "type"),
   (root: Root, options?: { readonly gfm?: boolean }): string => new HtmlWriter(root, options?.gfm ?? false).render(root)
 )

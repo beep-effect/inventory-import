@@ -1,27 +1,32 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// Port notes: this module owns the shared `heading` construct as well as the
-// ATX block start, because upstream's `blocks.heading` entry serves both
-// spellings. The setext start (`setextHeading.ts`) promotes a paragraph into
-// a `heading` block and sets `data.headingStyle` to "setext"; materialization
-// reads that field, so both spellings land on the same construct.
-//
-// The offset delta: upstream records only a start column for the heading and
-// lets the inline pass inherit it. Here the content run is pushed onto the
-// block's segment table with its absolute source offset, so the inline pass
-// can place real offsets inside the heading.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * Port notes: this module owns the shared `heading` construct as well as the
+ * ATX block start, because upstream's `blocks.heading` entry serves both
+ * spellings. The setext start (`setextHeading.ts`) promotes a paragraph into
+ * a `heading` block and sets `data.headingStyle` to "setext"; materialization
+ * reads that field, so both spellings land on the same construct.
+ *
+ * The offset delta: upstream records only a start column for the heading and
+ * lets the inline pass inherit it. Here the content run is pushed onto the
+ * block's segment table with its absolute source offset, so the inline pass
+ * can place real offsets inside the heading.
+ *
+ * @packageDocumentation
+ */
 
 import { dual, pipe } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { Heading } from "../../MarkdownNode.ts"
+import { HeadingDepth } from "../../MarkdownNode.ts"
 import type { BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
 import { BlockConstruct, BlockStart, containsNothing, inlineHostMaterializer, neverContinues } from "../blockTypes.ts"
-import type { Heading } from "../nodes.ts"
-import { HeadingDepth, trustedNode } from "../nodes.ts"
+import { trustedNode } from "../nodes.ts"
 
 /** The opening run of hashes and its separator, sticky at the scan position. */
 const reATXHeadingMarker = /#{1,6}(?:[ \t]+|$)/y
@@ -39,8 +44,8 @@ const headingDepth = (hashes: number): HeadingDepth => Result.getOrThrow(S.decod
  * ```ts
  * import { headingConstruct } from "./atxHeading.ts";
  *
- * console.log(headingConstruct.acceptsLines); // false
- * console.log(headingConstruct.canContain("paragraph")); // false
+ * void (headingConstruct.acceptsLines)
+ * void (headingConstruct.canContain("paragraph"))
  * ```
  *
  * @category converting
@@ -68,7 +73,7 @@ export const headingConstruct = new BlockConstruct("heading", false, {
  * ```ts
  * import { atxHeadingStart } from "./atxHeading.ts";
  *
- * console.log(atxHeadingStart.name); // atxHeading
+ * void (atxHeadingStart.name)
  * ```
  *
  * @category converting

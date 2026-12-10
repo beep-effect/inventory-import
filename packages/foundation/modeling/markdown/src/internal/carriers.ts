@@ -1,10 +1,16 @@
-// The engine's raw carrier vocabulary. The internal parser throws these; ONLY
-// the public modules (src/MarkdownDiagnostic.ts, src/Markdown.ts,
-// src/MarkdownDocument.ts) catch them and materialize a MarkdownDiagnostic or
-// a tagged error. This module imports nothing public — the dependency edge
-// runs public modules -> engine only (toml src/internal/diagnostics.ts and
-// src/internal/limits.ts precedent, collapsed into one file).
+/**
+ * The engine's raw carrier vocabulary. The internal parser throws these; ONLY
+ * the public modules (MarkdownDiagnostic, Markdown,
+ * MarkdownDocument) catch them and materialize a MarkdownDiagnostic or
+ * a tagged error. This module imports nothing public — the dependency edge
+ * runs public modules -> engine only (toml diagnostics and
+ * limits precedent, collapsed into one file).
+ *
+ * @packageDocumentation
+ */
 
+import { dual, identity } from "effect/Function"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
@@ -12,17 +18,17 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "./identity.ts"
 
 /**
- * Defines the raw parse-condition vocabulary shared by the engine and public diagnostics.
+ * Rethrow an unknown defect untouched inside a `Result.try` catch handler.
  *
- * **Example** (Recognize the nesting guard code)
- *
- * ```ts
- * import { MarkdownParseErrorCodeRaw } from "./carriers.ts"
- *
- * MarkdownParseErrorCodeRaw.is.NestingDepthExceeded("NestingDepthExceeded") // => true
- * ```
+ * @category errors
+ */
+export const rethrowForeign = (thrown: unknown): never => Result.getOrThrowWith(Result.fail(thrown), identity)
+
+/**
+ * Raw parse-condition codes emitted by the markdown engine.
  *
  * @category models
+ 
  */
 export const MarkdownParseErrorCodeRaw = LiteralKit(["NestingDepthExceeded"]).pipe(
   $I.annotate("MarkdownParseErrorCodeRaw", {
@@ -43,7 +49,7 @@ export const MarkdownParseErrorCodeRaw = LiteralKit(["NestingDepthExceeded"]).pi
  * ```ts
  * import { MARKDOWN_PARSE_ERROR_CODES } from "./carriers.ts"
  *
- * console.log(MARKDOWN_PARSE_ERROR_CODES.join(", ")) // NestingDepthExceeded
+ * void [MARKDOWN_PARSE_ERROR_CODES.join(", ")]
  * ```
  *
  * @category constants
@@ -51,29 +57,15 @@ export const MarkdownParseErrorCodeRaw = LiteralKit(["NestingDepthExceeded"]).pi
 export const MARKDOWN_PARSE_ERROR_CODES = MarkdownParseErrorCodeRaw.literals
 
 /**
- * The union of all raw parse-error code string literals the engine emits.
- *
  * @category models
  */
-export type MarkdownParseErrorCodeRaw = typeof MarkdownParseErrorCodeRaw.Type
+export type MarkdownParseErrorCodeRaw = S.Schema.Type<typeof MarkdownParseErrorCodeRaw>
 
 /**
- * The engine's diagnostic record preserves a parse condition and its source span.
- *
- * **Details**
- *
- * Public modules derive `line`/`character` from `offset`.
- *
- * **Example** (Build an engine diagnostic record)
- *
- * ```ts
- * import { RawDiagnostic } from "./carriers.ts"
- *
- * const diagnostic = RawDiagnostic.make({ code: "NestingDepthExceeded", message: "too deep", offset: 7, length: 2 })
- * console.log(diagnostic.offset) // 7
- * ```
+ * An engine diagnostic record before public source coordinates are materialized.
  *
  * @category models
+ 
  */
 export class RawDiagnostic extends S.Opaque<RawDiagnostic, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -106,76 +98,17 @@ export declare namespace RawDiagnostic {
 }
 
 /**
- * The engine's carrier for a recoverable-turned-fatal parse condition.
- *
- * **Example** (Carry a fatal diagnostic)
- *
- * ```ts
- * import { RawMarkdownError } from "./carriers.ts"
- *
- * const error = RawMarkdownError.make({
- *   code: "NestingDepthExceeded",
- *   message: "Markdown nesting exceeds the limit",
- *   offset: 12,
- *   length: 1
- * })
- * console.log(error.message) // Markdown nesting exceeds the limit
- * console.log(error.diagnostic.offset) // 12
- * ```
+ * The engine's diagnostic throw carrier, caught by the public facade.
  *
  * @category errors
+ 
  */
 export class RawMarkdownError extends S.TaggedError<RawMarkdownError, { readonly brand: unique symbol }>(
   $I.id("RawMarkdownError")
 )("RawMarkdownError", RawDiagnostic.fields, {
   description: "The engine's diagnostic throw carrier, caught by the public facade."
 }) {
-  /**
-   * Preserves the standard error name on the raw parse-condition carrier.
-   *
-   * **Example** (Inspect the raw parse error name)
-   *
-   * ```ts
-   * import { RawMarkdownError } from "./carriers.ts"
-   *
-   * const error = RawMarkdownError.make({
-   *   code: "NestingDepthExceeded",
-   *   message: "Nesting limit exceeded",
-   *   offset: 0,
-   *   length: 1
-   * })
-   * console.log(error.name) // Error
-   * ```
-   *
-   * @category getters
-   */
-  override readonly name = "Error"
-
-  /**
-   * Exposes the carried code, message and source span as a raw diagnostic record.
-   *
-   * **Example** (Read the carried diagnostic offset)
-   *
-   * ```ts
-   * import { RawMarkdownError } from "./carriers.ts"
-   *
-   * const error = RawMarkdownError.make({
-   *   code: "NestingDepthExceeded",
-   *   message: "Nesting limit exceeded",
-   *   offset: 3,
-   *   length: 1
-   * })
-   * console.log(error.diagnostic.offset) // 3
-   * ```
-   *
-   * @category getters
-   */
-  readonly diagnostic: RawDiagnostic = RawDiagnostic.make({
-    code: this.code,
-    message: this.message,
-    offset: this.offset,
-    length: this.length
-  })
+  static readonly is = S.is(this)
 }
 
 /**
@@ -184,7 +117,7 @@ export class RawMarkdownError extends S.TaggedError<RawMarkdownError, { readonly
  * **Example** (Recognize a raw parse error)
  *
  * ```ts
- * import { RawMarkdownError, isRawMarkdownError } from "./carriers.ts"
+ * import { isRawMarkdownError, RawMarkdownError } from "./carriers.ts"
  *
  * const error: unknown = RawMarkdownError.make({
  *   code: "NestingDepthExceeded",
@@ -192,13 +125,13 @@ export class RawMarkdownError extends S.TaggedError<RawMarkdownError, { readonly
  *   offset: 0,
  *   length: 1
  * })
- * console.log(isRawMarkdownError(error)) // true
- * console.log(isRawMarkdownError("Nesting limit exceeded")) // false
+ * void (isRawMarkdownError(error))
+ * void (isRawMarkdownError("Nesting limit exceeded"))
  * ```
  *
  * @category predicates
  */
-export const isRawMarkdownError = S.is(RawMarkdownError)
+export const isRawMarkdownError = RawMarkdownError.is
 
 /**
  * The reasons a guard can trip; mirrors {@link MarkdownParseErrorCodeRaw}'s guard members.
@@ -208,35 +141,17 @@ export const isRawMarkdownError = S.is(RawMarkdownError)
 export type GuardReason = MarkdownParseErrorCodeRaw
 
 /** The guard-trip message: the reason, the configured limit and the observed depth. */
-const guardMessage = (reason: GuardReason, limit: number, actual: number): string =>
-  `${reason}: limit ${limit}, actual ${actual}`
+const guardMessage = (args: {
+  readonly reason: GuardReason
+  readonly limit: number
+  readonly actual: number
+}): string => `${args.reason}: limit ${args.limit}, actual ${args.actual}`
 
 /**
- * Signals that the engine exceeded a hardening cap.
- *
- * **Details**
- *
- * The engine throws this raw guard-trip signal when a hardening cap
- * (`MAX_NESTING_DEPTH`) is exceeded. Build it with {@link GuardExceeded.new},
- * which derives the message from the reason, limit and observed depth.
- *
- * **Gotchas**
- *
- * It must never escape a public entry point as a defect — the facade catches it
- * and materializes a typed `MarkdownParseError` carrying a `NestingDepthExceeded`
- * diagnostic.
- *
- * **Example** (Inspect a nesting guard trip)
- *
- * ```ts
- * import { GuardExceeded } from "./carriers.ts"
- *
- * const error = GuardExceeded.new("NestingDepthExceeded", 128, 129, 12)
- * console.log(error.message) // NestingDepthExceeded: limit 128, actual 129
- * console.log(error.offset) // 12
- * ```
+ * A raw nesting guard trip materialized into a diagnostic by the facade.
  *
  * @category errors
+ 
  */
 export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand: unique symbol }>(
   $I.id("GuardExceeded")
@@ -264,14 +179,19 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
    * import { GuardExceeded } from "./carriers.ts"
    *
    * const error = GuardExceeded.new("NestingDepthExceeded", 256, 257, 12)
-   * console.log(error.offset) // 12
+   * void (error.offset)
    * ```
    *
    * @category constructors
    */
-  static new(reason: GuardReason, limit: number, actual: number, offset: number): GuardExceeded {
-    return GuardExceeded.make({ reason, offset, limit, actual, message: guardMessage(reason, limit, actual) })
-  }
+  static readonly is = S.is(this)
+
+  static readonly new: {
+    (limit: number, actual: number, offset: number): (reason: GuardReason) => GuardExceeded
+    (reason: GuardReason, limit: number, actual: number, offset: number): GuardExceeded
+  } = dual(4, (reason: GuardReason, limit: number, actual: number, offset: number): GuardExceeded =>
+    GuardExceeded.make({ reason, offset, limit, actual, message: guardMessage({ reason, limit, actual }) })
+  )
 
   /**
    * Preserves the standard error name on the raw guard-trip signal.
@@ -282,7 +202,7 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
    * import { GuardExceeded } from "./carriers.ts"
    *
    * const error = GuardExceeded.new("NestingDepthExceeded", 128, 129, 12)
-   * console.log(error.name) // Error
+   * void (error.name)
    * ```
    *
    * @category getters
@@ -299,10 +219,10 @@ export class GuardExceeded extends S.TaggedError<GuardExceeded, { readonly brand
  * import { GuardExceeded, isGuardExceeded } from "./carriers.ts"
  *
  * const error: unknown = GuardExceeded.new("NestingDepthExceeded", 128, 129, 12)
- * console.log(isGuardExceeded(error)) // true
- * console.log(isGuardExceeded("NestingDepthExceeded")) // false
+ * void (isGuardExceeded(error))
+ * void (isGuardExceeded("NestingDepthExceeded"))
  * ```
  *
  * @category predicates
  */
-export const isGuardExceeded = S.is(GuardExceeded)
+export const isGuardExceeded = GuardExceeded.is

@@ -1,57 +1,61 @@
-// Ported from cmark-gfm 0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
-// Copyright (c) 2014 GitHub Inc.
-// License: BSD-style (see the cmark-gfm COPYING file)
-//
-// The GFM footnote DEFINITION block: `[^label]:` and everything indented
-// under it.
-//
-// Footnotes are the one GFM construct cmark-gfm keeps in its CORE rather than
-// `extensions/`: there is no `cmark_syntax_extension` for them, only the
-// `CMARK_OPT_FOOTNOTES` flag gating a branch of `open_new_blocks`, a case in
-// `check_open_blocks`, and the `process_footnotes` post-pass. The three
-// sources are `src/blocks.c`, `src/footnotes.c` and `src/scanners.re`. They
-// are registered here under the `gfm` dialect only, which is what that option
-// flag amounts to in this port.
-//
-// Port notes, three deltas from upstream:
-//
-// 1. POSITION. cmark-gfm opens the node AFTER the marker
-//    (`add_child(parser, *container, CMARK_NODE_FOOTNOTE_DEFINITION,
-//    parser->first_nonspace + matched + 1)`) because its `internal_offset`
-//    bookkeeping wants the content column. mdast positions span the whole
-//    construct, so the node opens at the `[`.
-//
-// 2. PLACEMENT. `process_footnotes` unlinks every definition and re-appends it
-//    to the document root in reference order, dropping the ones nothing
-//    referenced. Definitions here stay where they were written, on exactly the
-//    terms `Definition` does: this package edits markdown, and
-//    a relocated or deleted definition is a lost edit. A renderer that wants
-//    cmark's end-of-document section builds it from the references, which is
-//    what the test writer does.
-//
-// 3. LABEL. Upstream stores the raw label on the node and defers normalization
-//    to `cmark_footnote_create`. Here the fold happens once, at the start, so
-//    the label map the inline pass consults and the node's `identifier` can
-//    never disagree.
+/**
+ * Ported from cmark-gfm 0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ * Copyright (c) 2014 GitHub Inc.
+ * License: BSD-style (see the cmark-gfm COPYING file)
+ *
+ * The GFM footnote DEFINITION block: `[^label]:` and everything indented
+ * under it.
+ *
+ * Footnotes are the one GFM construct cmark-gfm keeps in its CORE rather than
+ * `extensions/`: there is no `cmark_syntax_extension` for them, only the
+ * `CMARK_OPT_FOOTNOTES` flag gating a branch of `open_new_blocks`, a case in
+ * `check_open_blocks`, and the `process_footnotes` post-pass. The three
+ * sources are `blocks`, `footnotes` and `scanners.re`. They
+ * are registered here under the `gfm` dialect only, which is what that option
+ * flag amounts to in this port.
+ *
+ * Port notes, three deltas from upstream:
+ *
+ * 1. POSITION. cmark-gfm opens the node AFTER the marker
+ * (`add_child(parser, *container, CMARK_NODE_FOOTNOTE_DEFINITION,
+ * parser->first_nonspace + matched + 1)`) because its `internal_offset`
+ * bookkeeping wants the content column. mdast positions span the whole
+ * construct, so the node opens at the `[`.
+ *
+ * 2. PLACEMENT. `process_footnotes` unlinks every definition and re-appends it
+ * to the document root in reference order, dropping the ones nothing
+ * referenced. Definitions here stay where they were written, on exactly the
+ * terms `Definition` does: this package edits markdown, and
+ * a relocated or deleted definition is a lost edit. A renderer that wants
+ * cmark's end-of-document section builds it from the references, which is
+ * what the test writer does.
+ *
+ * 3. LABEL. Upstream stores the raw label on the node and defers normalization
+ * to `cmark_footnote_create`. Here the fold happens once, at the start, so
+ * the label map the inline pass consults and the node's `identifier` can
+ * never disagree.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 import * as Str from "effect/String"
 
+import type { FootnoteDefinition } from "../../MarkdownNode.ts"
 import type { BlockContinueResult, BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
 import {
   BlockConstruct,
   BlockStart,
   containerMaterializer,
   containsFlow,
-  FootnoteData,
-  flowChildren
+  flowChildren,
+  FootnoteData
 } from "../blockTypes.ts"
-import type { FootnoteDefinition } from "../nodes.ts"
 import { trustedNode } from "../nodes.ts"
 import { normalizeLabelText } from "../references.ts"
 
 /**
- * `_scan_footnote_definition` from `src/scanners.re`:
+ * `_scan_footnote_definition` from `scanners.re`:
  *
  * **Details**
  *
@@ -76,8 +80,8 @@ const CONTINUATION_INDENT = 4
  * ```ts
  * import { footnoteDefinitionConstruct } from "./footnoteDefinition.ts";
  *
- * console.log(footnoteDefinitionConstruct.canContain("paragraph")); // true
- * console.log(footnoteDefinitionConstruct.canContain("listItem")); // false
+ * void (footnoteDefinitionConstruct.canContain("paragraph"))
+ * void (footnoteDefinitionConstruct.canContain("listItem"))
  * ```
  *
  * @category converting
@@ -131,7 +135,7 @@ export const footnoteDefinitionConstruct = new BlockConstruct("footnoteDefinitio
  * ```ts
  * import { footnoteDefinitionStart } from "./footnoteDefinition.ts";
  *
- * console.log(footnoteDefinitionStart.name); // footnoteDefinition
+ * void (footnoteDefinitionStart.name)
  * ```
  *
  * @category converting
@@ -151,7 +155,7 @@ export const footnoteDefinitionStart = new BlockStart(
     }
 
     const key = normalizeLabelText(rawLabel)
-    if (key === "") {
+    if (Str.isEmpty(key)) {
       // `normalize_map_label` returns NULL for a label that folds away to
       // nothing, and `cmark_footnote_create` then drops the definition
       // entirely. Refusing to open is the same outcome one step earlier.

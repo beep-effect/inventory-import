@@ -1,14 +1,18 @@
-// Source provenance for accumulated leaf content.
-//
-// The block pass strips container prefixes and expands tabs, so a leaf
-// block's content is not a contiguous slice of the source. Each
-// `RawInlineSegment` pins one run that is, and these helpers are how the
-// inline pass turns an index into that content back into an absolute source
-// offset. Characters the engine injects — the `\n` between lines, the spaces
-// a partially consumed tab expands to — lie between segments and belong to no
-// source range.
-//
-// Leaf module: imports only the segment type.
+/**
+ * Source provenance for accumulated leaf content.
+ *
+ * The block pass strips container prefixes and expands tabs, so a leaf
+ * block's content is not a contiguous slice of the source. Each
+ * `RawInlineSegment` pins one run that is, and these helpers are how the
+ * inline pass turns an index into that content back into an absolute source
+ * offset. Characters the engine injects — the `\n` between lines, the spaces
+ * a partially consumed tab expands to — lie between segments and belong to no
+ * source range.
+ *
+ * Leaf module: imports only the segment type.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 
@@ -31,9 +35,9 @@ import type { RawInlineSegment } from "./blockTypes.ts"
  *   { textOffset: 0, sourceOffset: 10, length: 3 },
  *   { textOffset: 4, sourceOffset: 20, length: 2 }
  * ];
- * console.log(sourceOffsetAt(segments, 2, 0)) // 12
- * console.log(sourceOffsetAt(3, 0)(segments)) // 13
- * console.log(sourceOffsetAt([], 2, 99)) // 99
+ * void [sourceOffsetAt(segments, 2, 0)]
+ * void [sourceOffsetAt(3, 0)(segments)]
+ * void [sourceOffsetAt([], 2, 99)]
  * ```
  *
  * @category combinators
@@ -73,7 +77,7 @@ export const sourceOffsetAt: {
  *
  * const segments = [{ textOffset: 0, sourceOffset: 10, length: 4 }];
  * const sliced = sliceWithSegments(1, 3)(segments);
- * console.log(JSON.stringify(sliced)) // [{"textOffset":0,"sourceOffset":11,"length":2}]
+ * void (JSON.stringify(sliced))
  * ```
  *
  * @category combinators

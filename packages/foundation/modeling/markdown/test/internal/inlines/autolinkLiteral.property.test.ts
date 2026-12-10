@@ -9,12 +9,16 @@ import { appendChild, childrenOf, makeInlineNode } from "../../../src/internal/i
 import { linkifyEmails } from "../../../src/internal/inlines/autolinkLiteral.ts"
 import { describeConstructFloor, floorRuns } from "./propertyFloor.ts"
 
-const Sample = S.Struct({
-  scheme: S.Literals(["http", "https", "ftp"]),
-  label: S.Array(S.Literals(["a", "b", "9"])),
-  ending: S.Literals(["", ".", ")", ";", "/q_(bar)"])
-})
-const sources = Arbitrary.schema(Sample).pipe(
+const sources = Arbitrary.schema(
+  S.Struct({
+    // literal-case: CommonMark, GFM, and mdast specification spellings
+    scheme: S.Literals(["http", "https", "ftp"]),
+    // literal-case: CommonMark, GFM, and mdast specification spellings
+    label: S.Array(S.Literals(["a", "b", "9"])),
+    // literal-case: CommonMark, GFM, and mdast specification spellings
+    ending: S.Literals(["", ".", ")", ";", "/q_(bar)"])
+  })
+).pipe(
   Arbitrary.map(
     (sample) =>
       `www.a${A.join(sample.label, "")}.org${sample.ending} ${sample.scheme}://example.org/path${sample.ending} ada${A.join(sample.label, "")}@example.org`
@@ -24,6 +28,7 @@ describeConstructFloor({ name: "autolinkLiteral", sources })
 
 it.effect.prop(
   "email postprocessing is idempotent and preserves text and source bounds across pieces",
+  // literal-case: CommonMark, GFM, and mdast specification spellings
   [S.Literals(["a", "b", "9", "_"]).pipe(S.Array, Arbitrary.schema)],
   ([chars]) =>
     Effect.sync(() => {

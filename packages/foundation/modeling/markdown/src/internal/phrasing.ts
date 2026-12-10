@@ -1,33 +1,38 @@
-// The phrasing-level parse: a text fragment prepared and inline-parsed
-// exactly the way the block pass prepares a paragraph's content, without
-// running the block pass at all.
-//
-// The whole input is treated as ONE paragraph's inline content: lines are
-// preprocessed (terminators stripped, U+0000 replaced) and joined with `\n`,
-// the commonmark.js paragraph trim applies, and the inline pass runs over the
-// result with full source provenance — so every node's position is correct
-// relative to the input string. Blank lines do NOT open a new block; they
-// survive as literal newlines in text content, which is the documented
-// contract for this surface.
-//
-// No reference context exists at phrasing level: the reference map and the
-// footnote-label set are empty, so `[foo]`, `![foo]` and `[^foo]` stay
-// literal text unless spelled as inline links/images — the same result a full
-// parse of the fragment in isolation produces, since the fragment carries no
-// definitions.
-//
-// Throws the raw `GuardExceeded` carrier on a hardening trip (the inline
-// pass's delimiter/bracket stacks); the facade materializes the typed error.
+/**
+ * The phrasing-level parse: a text fragment prepared and inline-parsed
+ * exactly the way the block pass prepares a paragraph's content, without
+ * running the block pass at all.
+ *
+ * The whole input is treated as ONE paragraph's inline content: lines are
+ * preprocessed (terminators stripped, U+0000 replaced) and joined with `\n`,
+ * the commonmark.js paragraph trim applies, and the inline pass runs over the
+ * result with full source provenance — so every node's position is correct
+ * relative to the input string. Blank lines do NOT open a new block; they
+ * survive as literal newlines in text content, which is the documented
+ * contract for this surface.
+ *
+ * No reference context exists at phrasing level: the reference map and the
+ * footnote-label set are empty, so `[foo]`, `![foo]` and `[^foo]` stay
+ * literal text unless spelled as inline links/images — the same result a full
+ * parse of the fragment in isolation produces, since the fragment carries no
+ * definitions.
+ *
+ * Throws the raw `GuardExceeded` carrier on a hardening trip (the inline
+ * pass's delimiter/bracket stacks); the facade materializes the typed error.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as Num from "effect/Number"
 
+import type { Definition, PhrasingContent, Point, Position, Position as PositionClass } from "../MarkdownNode.ts"
 import type { RawInlineSegment } from "./blockTypes.ts"
 import { parseInlines } from "./inlineParser.ts"
 import type { InlineDialectName } from "./inlineRegistry.ts"
 import { LineIndex } from "./lineIndex.ts"
-import type { Definition, PhrasingContent, Point, Position, Position as PositionClass } from "./nodes.ts"
 import { trustedNode } from "./nodes.ts"
 import { preprocessLines } from "./preprocess.ts"
 import { trimWithSegments } from "./rawInline.ts"
@@ -55,8 +60,8 @@ const EMPTY_REFMAP = HashMap.empty<string, Definition>()
  * ```ts
  * import { parsePhrasingText } from "./phrasing.ts"
  *
- * console.log(parsePhrasingText("hello", "commonmark").length) // 1
- * console.log(parsePhrasingText("commonmark")("   ").length) // 0
+ * void [parsePhrasingText("hello", "commonmark").length]
+ * void (parsePhrasingText("commonmark")("   ").length)
  * ```
  *
  * @category converting
@@ -90,8 +95,8 @@ export const parsePhrasingText: {
     (start: number, end: number): Position
     (end: number): (start: number) => Position
   } = dual(2, (start: number, end: number): Position => {
-    const clampedStart = Math.min(Math.max(start, 0), sourceLength)
-    const clampedEnd = Math.min(Math.max(end, clampedStart), sourceLength)
+    const clampedStart = Num.clamp({ minimum: 0, maximum: sourceLength })(start)
+    const clampedEnd = Num.clamp({ minimum: clampedStart, maximum: sourceLength })(end)
     const startPoint = lineIndex.positionAt(clampedStart)
     const endPoint = lineIndex.positionAt(clampedEnd)
     return trustedNode<PositionClass>({

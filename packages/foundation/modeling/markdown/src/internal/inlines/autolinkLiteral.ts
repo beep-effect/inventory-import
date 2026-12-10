@@ -1,45 +1,50 @@
-// Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
-// Copyright (c) 2014, John MacFarlane; Copyright (c) 2015, GitHub, Inc.
-// License: BSD-2-Clause
-//
-// `extensions/autolink.c`: GFM autolink literals — a bare `www.` host, a bare
-// `http`/`https`/`ftp` URL, and a bare email address all become links with no
-// markup around them.
-//
-// WHERE THIS HOOKS, and why it is split in two. Upstream splits it too, and
-// the split is not incidental:
-//
-//   * `www.` and scheme literals are INLINE constructs, registered on the
-//     trigger characters `w` and `:` (upstream's `special_inline_chars`).
-//     They see the RAW subject, which is what a package that records byte
-//     offsets needs — an entity or a backslash escape inside the run has not
-//     been decoded yet, so `scanner.pos` still indexes the source and the
-//     segment table still maps it.
-//   * Email literals are a POSTPROCESS over the finished node list
-//     (upstream's `postprocess`/`postprocess_text`), because recognizing one
-//     means scanning BACKWARDS over text the parser already consumed, past
-//     characters — `_` above all — that may have gone onto the delimiter
-//     stack. Doing that mid-parse would mean unlinking a node a live
-//     delimiter still points at. After `processEmphasis` has run there is no
-//     stack left to corrupt.
-//
-// Both halves refuse to fire inside a link: the inline constructs check the
-// bracket stack (upstream's `cmark_inline_parser_in_bracket`), and the
-// postprocess skips every `link`/`linkReference` subtree (upstream's
-// `in_link` flag). Code spans and raw HTML are not text nodes, so neither
-// half can see inside one.
-//
-// Divergence from the GFM spec text, recorded deliberately: the spec's
-// "Autolinks (extension)" section describes `www.`, `http`, `https` and
-// email only, but the vendored C at this pin also linkifies `ftp://`
-// (`sd_autolink_issafe`) and `xmpp:` addresses including a `/resource` path
-// (`postprocess_text`). `extensions.txt` — the other vendored corpus —
-// asserts both, so the C wins and both are implemented.
-//
-// Registered under the `gfm` dialect only.
+/**
+ * Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ * Copyright (c) 2014, John MacFarlane; Copyright (c) 2015, GitHub, Inc.
+ * License: BSD-2-Clause
+ *
+ * `autolink`: GFM autolink literals — a bare `www.` host, a bare
+ * `http`/`https`/`ftp` URL, and a bare email address all become links with no
+ * markup around them.
+ *
+ * WHERE THIS HOOKS, and why it is split in two. Upstream splits it too, and
+ * the split is not incidental:
+ *
+ * * `www.` and scheme literals are INLINE constructs, registered on the
+ * trigger characters `w` and `:` (upstream's `special_inline_chars`).
+ * They see the RAW subject, which is what a package that records byte
+ * offsets needs — an entity or a backslash escape inside the run has not
+ * been decoded yet, so `scanner.pos` still indexes the source and the
+ * segment table still maps it.
+ * * Email literals are a POSTPROCESS over the finished node list
+ * (upstream's `postprocess`/`postprocess_text`), because recognizing one
+ * means scanning BACKWARDS over text the parser already consumed, past
+ * characters — `_` above all — that may have gone onto the delimiter
+ * stack. Doing that mid-parse would mean unlinking a node a live
+ * delimiter still points at. After `processEmphasis` has run there is no
+ * stack left to corrupt.
+ *
+ * Both halves refuse to fire inside a link: the inline constructs check the
+ * bracket stack (upstream's `cmark_inline_parser_in_bracket`), and the
+ * postprocess skips every `link`/`linkReference` subtree (upstream's
+ * `in_link` flag). Code spans and raw HTML are not text nodes, so neither
+ * half can see inside one.
+ *
+ * Divergence from the GFM spec text, recorded deliberately: the spec's
+ * "Autolinks (extension)" section describes `www.`, `http`, `https` and
+ * email only, but the vendored C at this pin also linkifies `ftp://`
+ * (`sd_autolink_issafe`) and `xmpp:` addresses including a `/resource` path
+ * (`postprocess_text`). `extensions.txt` — the other vendored corpus —
+ * asserts both, so the C wins and both are implemented.
+ *
+ * Registered under the `gfm` dialect only.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
+import * as MutableRef from "effect/MutableRef"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -114,13 +119,10 @@ const trimSemicolon: {
 })
 
 /** How many more `)` than `(` the run `[base, base + end)` holds. */
-const parenSurplus: {
-  (subject: string, base: number, end: number): number
-  (base: number, end: number): (subject: string) => number
-} = dual(3, (subject: string, base: number, end: number): number => {
+const parenSurplus = (args: { readonly subject: string; readonly base: number; readonly end: number }): number => {
   let surplus = 0
-  for (let index = 0; index < end; index += 1) {
-    const char = unitAt(subject, base + index)
+  for (let index = 0; index < args.end; index += 1) {
+    const char = unitAt(args.subject, args.base + index)
     if (char === "(") {
       surplus -= 1
     } else if (char === ")") {
@@ -128,7 +130,7 @@ const parenSurplus: {
     }
   }
   return surplus
-})
+}
 
 /**
  * `autolink_delim`: pull the link's end back off trailing punctuation.
@@ -146,7 +148,7 @@ const autolinkDelim: {
   (base: number, end: number): (subject: string) => number
 } = dual(3, (subject: string, base: number, end: number): number => {
   let linkEnd = end
-  let surplus = parenSurplus(subject, base, end)
+  let surplus = parenSurplus({ subject, base, end })
 
   // Trimming cannot consume the validated prefix (www., ://, or @). A `)`
   // with no surplus left is balanced and ends the trim like any other
@@ -286,7 +288,7 @@ const appendLiteralLink: {
  * ```ts
  * import { wwwAutolinkConstruct } from "./autolinkLiteral.ts"
  *
- * console.log(wwwAutolinkConstruct.triggers.join("")) // w
+ * void (wwwAutolinkConstruct.triggers.join(""))
  * ```
  *
  * @category converting
@@ -360,7 +362,7 @@ const urlLinkEnd: {
  * ```ts
  * import { urlAutolinkConstruct } from "./autolinkLiteral.ts"
  *
- * console.log(urlAutolinkConstruct.triggers.join("")) // :
+ * void (urlAutolinkConstruct.triggers.join(""))
  * ```
  *
  * @category converting
@@ -387,13 +389,13 @@ export const urlAutolinkConstruct = new InlineConstruct("urlAutolink", [C_COLON]
 // --- email literals: the postprocess ----------------------------------------
 
 /** One email run found in a merged text run, in that run's coordinates. */
-const EmailMatch = S.Struct({
-  from: S.Natural.pipe(S.annotateKey({ description: "Inclusive start offset in the merged text run." })),
-  to: S.Natural.pipe(S.annotateKey({ description: "Exclusive end offset in the merged text run." })),
-  url: S.String.pipe(S.annotateKey({ description: "Link destination for the matched email address." }))
-}).pipe($I.annotate("EmailMatch", { description: "An email link and its offsets within a merged text run." }))
-
-type EmailMatch = typeof EmailMatch.Type
+class EmailMatch extends S.Opaque<EmailMatch, { readonly brand: unique symbol }>()(
+  S.Struct({
+    from: S.Natural.pipe(S.annotateKey({ description: "Inclusive start offset in the merged text run." })),
+    to: S.Natural.pipe(S.annotateKey({ description: "Exclusive end offset in the merged text run." })),
+    url: S.String.pipe(S.annotateKey({ description: "Link destination for the matched email address." }))
+  }).pipe($I.annotate("EmailMatch", { description: "An email link and its offsets within a merged text run." }))
+) {}
 
 /**
  * `validate_protocol`: is `protocol` the run immediately left of the address,
@@ -420,6 +422,9 @@ const validateProtocol: {
   return !reAlnum.test(unitAt(data, at - rewind - length - 1))
 })
 
+const isDomainPunctuation = (args: { readonly char: string; readonly isXmpp: boolean }): boolean =>
+  args.char === "-" || args.char === "_" || (args.isXmpp && args.char === "/")
+
 /**
  * One email candidate's state across `postprocess_text`'s `goto found_at`
  * re-entries: the flags the protocol prefix sets and the dot count, none of
@@ -427,9 +432,30 @@ const validateProtocol: {
  * initializers.
  */
 class EmailCandidate {
-  autoMailto = true
-  dots = 0
-  isXmpp = false
+  private readonly _autoMailto = MutableRef.make(true)
+  private readonly _dots = MutableRef.make(0)
+  private readonly _isXmpp = MutableRef.make(false)
+
+  get autoMailto(): boolean {
+    return MutableRef.get(this._autoMailto)
+  }
+  set autoMailto(value: boolean) {
+    MutableRef.set(this._autoMailto, value)
+  }
+
+  get dots(): number {
+    return MutableRef.get(this._dots)
+  }
+  set dots(value: number) {
+    MutableRef.set(this._dots, value)
+  }
+
+  get isXmpp(): boolean {
+    return MutableRef.get(this._isXmpp)
+  }
+  set isXmpp(value: boolean) {
+    MutableRef.set(this._isXmpp, value)
+  }
 
   /**
    * How far the local part runs back from the `@` at `at`, looking no further
@@ -487,7 +513,7 @@ class EmailCandidate {
       this.dots += 1
       return true
     }
-    return char === "-" || char === "_" || (char === "/" && this.isXmpp)
+    return isDomainPunctuation({ char, isXmpp: this.isXmpp })
   }
 }
 
@@ -554,7 +580,7 @@ const finishCandidate = (
   const from = anchor - rewind
   const to = anchor + autolinkDelim(data, anchor, linkEnd)
   const text = Str.slice(from, to)(data)
-  matches.push({ from, to, url: candidate.autoMailto ? `mailto:${text}` : text })
+  matches.push(EmailMatch.make({ from, to, url: candidate.autoMailto ? `mailto:${text}` : text }))
   return to
 }
 
@@ -698,7 +724,7 @@ const linkifyRun = (pieces: ReadonlyArray<RunPiece>): void => {
  * const root = makeInlineNode("text", 0, 15)
  * appendChild(root, makeInlineNode("text", 0, 15, "ada@example.org"))
  * linkifyEmails(root)
- * console.log(root.firstChild?.type, root.firstChild?.data.url) // link mailto:ada@example.org
+ * void [root.firstChild?.type, root.firstChild?.data.url]
  * ```
  *
  * @category converting

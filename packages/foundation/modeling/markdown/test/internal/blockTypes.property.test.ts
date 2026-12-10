@@ -2,6 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Match from "effect/Match"
 import * as S from "effect/Schema"
 
 import { Heading, ListItem, Paragraph, Root, TableCell, TableRow, Text } from "@beep/markdown/MarkdownNode"
@@ -16,37 +17,33 @@ import {
   containsFlow,
   containsNothing,
   DefinitionData,
-  FootnoteData,
   flowChildren,
+  FootnoteData,
   ListData,
-  ListType,
   listItemChildren,
+  ListType,
   makeBlockNode,
   PreparedInline,
   RawInlineSegment,
   RawInlineSlice,
-  TableData,
   tableCellChildren,
+  TableData,
   tableRowChildren
 } from "../../src/internal/blockTypes.ts"
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
+// literal-case: CommonMark, GFM, and mdast specification spellings
 const Tags = S.Array(S.Literals(["root", "paragraph", "listItem", "tableRow", "tableCell"]))
-const construct = (tag: (typeof Tags.Type)[number]): MaterializedBlock => {
-  switch (tag) {
-    case "root":
-      return Root.make({ children: [] })
-    case "paragraph":
-      return Paragraph.make({ children: [] })
-    case "listItem":
-      return ListItem.make({ children: [] })
-    case "tableRow":
-      return TableRow.make({ children: [] })
-    case "tableCell":
-      return TableCell.make({ children: [] })
-  }
-}
+const construct = (tag: (typeof Tags.Type)[number]): MaterializedBlock =>
+  Match.value(tag).pipe(
+    Match.when("root", () => Root.make({ children: [] })),
+    Match.when("paragraph", () => Paragraph.make({ children: [] })),
+    Match.when("listItem", () => ListItem.make({ children: [] })),
+    Match.when("tableRow", () => TableRow.make({ children: [] })),
+    Match.when("tableCell", () => TableCell.make({ children: [] })),
+    Match.exhaustive
+  )
 
 describe("blockTypes properties", () => {
   it.effect.prop(
@@ -106,12 +103,11 @@ describe("blockTypes properties", () => {
 it.effect.prop(
   "RawInlineSegment decodes finite plain source runs",
   [Arbitrary.schema(RawInlineSegment)],
-  ([segment]) =>
-    Effect.gen(function* () {
-      const decoded = yield* S.decodeEffect(RawInlineSegment)(segment)
-      assert.deepStrictEqual(decoded, segment)
-      assert.isFalse("_tag" in decoded)
-    }),
+  Effect.fnUntraced(function* ([segment]) {
+    const decoded = yield* S.decodeEffect(RawInlineSegment)(segment)
+    assert.deepStrictEqual(decoded, segment)
+    assert.isFalse("_tag" in decoded)
+  }),
   runs
 )
 
@@ -143,7 +139,11 @@ it.effect.prop(
     Effect.sync(() => {
       const children = [Text.make({ value: source.text })]
       const prepared = new PreparedInline(source.text, source.startOffset, source.endOffset, source.segments, children)
-      assert.deepStrictEqual({ ...prepared }, { ...source, children })
+      assert.strictEqual(prepared.text, source.text)
+      assert.strictEqual(prepared.startOffset, source.startOffset)
+      assert.strictEqual(prepared.endOffset, source.endOffset)
+      assert.deepStrictEqual(prepared.segments, source.segments)
+      assert.deepStrictEqual(prepared.children, children)
       for (const parent of [
         Paragraph.make({ children }),
         Heading.make({ depth: 2, children }),
@@ -163,27 +163,25 @@ it.effect.prop(
 it.effect.prop(
   "definition payload schema round-trips the exact optional title key",
   [Arbitrary.schema(DefinitionData)],
-  ([definition]) =>
-    Effect.gen(function* () {
-      const encoded = yield* S.encodeEffect(DefinitionData)(definition)
-      const decoded = yield* S.decodeEffect(DefinitionData)(encoded)
-      assert.deepStrictEqual(decoded, definition)
-      assert.strictEqual("title" in decoded, "title" in definition)
-      assert.isFalse("_tag" in decoded)
-    }),
+  Effect.fnUntraced(function* ([definition]) {
+    const encoded = yield* S.encodeEffect(DefinitionData)(definition)
+    const decoded = yield* S.decodeEffect(DefinitionData)(encoded)
+    assert.deepStrictEqual(decoded, definition)
+    assert.strictEqual("title" in decoded, "title" in definition)
+    assert.isFalse("_tag" in decoded)
+  }),
   runs
 )
 
 it.effect.prop(
   "footnote payload schema round-trips normalized and raw labels",
   [Arbitrary.schema(FootnoteData)],
-  ([footnote]) =>
-    Effect.gen(function* () {
-      const encoded = yield* S.encodeEffect(FootnoteData)(footnote)
-      const decoded = yield* S.decodeEffect(FootnoteData)(encoded)
-      assert.deepStrictEqual(decoded, footnote)
-      assert.isFalse("_tag" in decoded)
-    }),
+  Effect.fnUntraced(function* ([footnote]) {
+    const encoded = yield* S.encodeEffect(FootnoteData)(footnote)
+    const decoded = yield* S.decodeEffect(FootnoteData)(encoded)
+    assert.deepStrictEqual(decoded, footnote)
+    assert.isFalse("_tag" in decoded)
+  }),
   runs
 )
 

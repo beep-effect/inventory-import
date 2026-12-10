@@ -1,5 +1,5 @@
 // Test-only HTML normalizer, a port of the CommonMark spec suite's
-// `test/normalize.py` (`.repos/commonmark-spec`, tag 0.31.2). The corpus's
+// `normalize` (`commonmark-spec`, tag 0.31.2). The corpus's
 // expected HTML and this package's rendered HTML differ in whitespace that
 // carries no meaning; both sides go through here before being compared.
 //
@@ -34,11 +34,14 @@
 import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as HashSet from "effect/HashSet"
+import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as R from "effect/Record"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { LiteralKit } from "@beep/schema/LiteralKit"
 import * as BStr from "@beep/utils/Str"
 
 const NAME_TO_CODEPOINT: Readonly<Record<string, number>> = {
@@ -400,7 +403,9 @@ const ATTRIBUTE_ORDER: Order.Order<Attribute> = Order.Tuple([
   Order.mapInput(O.makeOrder(Order.String), O.fromNullOr)
 ])
 
-type LastEvent = "starttag" | "endtag" | "data" | "comment" | "decl" | "pi" | "ref"
+// literal-case: HTML parser event names matching Python html.parser
+const LastEvent = LiteralKit(["starttag", "endtag", "data", "comment", "decl", "pi", "ref"])
+type LastEvent = S.Schema.Type<typeof LastEvent>
 
 const LEADING_NEWLINES = /^\n+/
 const WHITESPACE_RUN = /\s+/gu
@@ -413,10 +418,38 @@ const REESCAPED: Readonly<Record<string, string>> = Object.freeze({
 })
 
 class Normalizer {
-  private output = ""
-  private last: LastEvent = "starttag"
-  private lastTag = ""
-  private inPre = false
+  private readonly _output = MutableRef.make("")
+  private readonly _last = MutableRef.make<LastEvent>("starttag")
+  private readonly _lastTag = MutableRef.make("")
+  private readonly _inPre = MutableRef.make(false)
+
+  private get output(): string {
+    return MutableRef.get(this._output)
+  }
+  private set output(value: string) {
+    MutableRef.set(this._output, value)
+  }
+
+  private get last(): LastEvent {
+    return MutableRef.get(this._last)
+  }
+  private set last(value: LastEvent) {
+    MutableRef.set(this._last, value)
+  }
+
+  private get lastTag(): string {
+    return MutableRef.get(this._lastTag)
+  }
+  private set lastTag(value: string) {
+    MutableRef.set(this._lastTag, value)
+  }
+
+  private get inPre(): boolean {
+    return MutableRef.get(this._inPre)
+  }
+  private set inPre(value: boolean) {
+    MutableRef.set(this._inPre, value)
+  }
 
   private isBlockTag(tag: string): boolean {
     return HashSet.has(BLOCK_TAGS, tag)

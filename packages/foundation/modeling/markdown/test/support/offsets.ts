@@ -4,7 +4,7 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-const UnknownJson = S.fromJsonString(S.Unknown)
+import { UnknownValue } from "@beep/schema/Wire"
 
 /** The UTF-16 offset of the first occurrence of `needle` in `source`; throws when it does not occur. */
 export const offsetOf: {
@@ -15,7 +15,7 @@ export const offsetOf: {
     Str.indexOf(needle)(source),
     () =>
       new Error(
-        `${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(needle), identity)} does not occur; a native indexOf -1 would slip into the offset comparison`
+        `${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(needle), identity)} does not occur; a native indexOf -1 would slip into the offset comparison`
       )
   )
 )
@@ -29,7 +29,7 @@ export const lastOffsetOf: {
     Str.lastIndexOf(needle)(source),
     () =>
       new Error(
-        `${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(needle), identity)} does not occur; a native indexOf -1 would slip into the offset comparison`
+        `${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(needle), identity)} does not occur; a native indexOf -1 would slip into the offset comparison`
       )
   )
 )

@@ -1,17 +1,25 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import { identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
+
+import { Point } from "@beep/markdown/MarkdownNode"
 
 import { parseBlocks } from "../src/internal/blockParser.ts"
 import { GuardExceeded, isGuardExceeded } from "../src/internal/carriers.ts"
 import { MAX_NESTING_DEPTH } from "../src/internal/limits.ts"
 import { columnsToNextTabStop, preprocessLines, replaceNul } from "../src/internal/preprocess.ts"
 
-const sliceOf = (source: string, node: { readonly position: { start: { offset: number }; end: { offset: number } } }) =>
-  Str.slice(node.position.start.offset, node.position.end.offset)(source)
+const sliceOf = (
+  source: string,
+  node: {
+    readonly position: { readonly start: { readonly offset: number }; readonly end: { readonly offset: number } }
+  }
+) => Str.slice(node.position.start.offset, node.position.end.offset)(source)
 
 describe("preprocess", () => {
   describe("line splitting", () => {
@@ -187,8 +195,8 @@ describe("block pass", () => {
       const source = "# Title\n\nHello\n"
       const { root } = parseBlocks(source)
       const paragraph = root.children[1]
-      assert.deepStrictEqual({ ...paragraph?.position.start }, { line: 3, column: 1, offset: 9 })
-      assert.deepStrictEqual({ ...paragraph?.position.end }, { line: 3, column: 6, offset: 14 })
+      assert.deepStrictEqual(paragraph?.position.start, Point.make({ line: 3, column: 1, offset: 9 }))
+      assert.deepStrictEqual(paragraph?.position.end, Point.make({ line: 3, column: 6, offset: 14 }))
     })
 
     it("keeps offsets monotonic and inside the source for every node", () => {
@@ -527,7 +535,7 @@ describe("link reference definitions", () => {
     it("lets the first definition win", () => {
       const { refmap } = parseBlocks("[foo]: /first\n[foo]: /second\n")
       assert.strictEqual(HashMap.size(refmap), 1)
-      assert.strictEqual(O.getOrUndefined(HashMap.get(refmap, "FOO"))?.url, "/first")
+      assert.strictEqual(refmap.pipe(HashMap.get("FOO"), O.getOrUndefined)?.url, "/first")
     })
 
     it("collects definitions from inside containers", () => {
@@ -538,7 +546,7 @@ describe("link reference definitions", () => {
     it("holds a `__proto__` label as a key, never as a prototype write", () => {
       const { refmap } = parseBlocks("[__proto__]: /url\n")
       assert.isTrue(HashMap.has(refmap, "__PROTO__"))
-      assert.strictEqual(O.getOrUndefined(HashMap.get(refmap, "__PROTO__"))?.url, "/url")
+      assert.strictEqual(refmap.pipe(HashMap.get("__PROTO__"), O.getOrUndefined)?.url, "/url")
       assert.isTrue(
         HashMap.isHashMap(refmap),
         "an Effect HashMap keeps the label as data: a plain object would write a prototype instead of a key"
@@ -559,19 +567,21 @@ describe("hardening", () => {
   })
 
   it("trips the guard with the nesting reason, never a RangeError", () => {
-    let caught: unknown
-    try {
-      parseBlocks(`${Str.repeat(300)(">")} foo\n`)
-    } catch (error) {
-      caught = error
-    }
-
-    assert.isTrue(isGuardExceeded(caught), "a deep document must trip the guard, not overflow the stack")
-    assert.isFalse(caught instanceof RangeError)
-    if (isGuardExceeded(caught)) {
-      assert.strictEqual(caught.reason, "NestingDepthExceeded")
-      assert.strictEqual(caught.limit, MAX_NESTING_DEPTH)
-    }
+    const outcome = Result.try({
+      try: () => parseBlocks(`${Str.repeat(300)(">")} foo\n`),
+      catch: identity
+    })
+    Result.match(outcome, {
+      onSuccess: () => assert.fail("a deep document must trip the guard, not succeed"),
+      onFailure: (caught) => {
+        assert.isTrue(isGuardExceeded(caught), "a deep document must trip the guard, not overflow the stack")
+        assert.isFalse(caught instanceof RangeError)
+        if (isGuardExceeded(caught)) {
+          assert.strictEqual(caught.reason, "NestingDepthExceeded")
+          assert.strictEqual(caught.limit, MAX_NESTING_DEPTH)
+        }
+      }
+    })
   })
 
   it("guards deeply nested lists on the same counter", () => {

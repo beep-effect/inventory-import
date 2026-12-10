@@ -28,8 +28,9 @@ describe("link and image formation", () => {
       assert.strictEqual(image.alt, undefined)
     })
   )
-  it.effect("retains reference labels and flattens a nested reference image into its parent's alt", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "retains reference labels and flattens a nested reference image into its parent's alt",
+    Effect.fnUntraced(function* () {
       const root = yield* Markdown.parse("![![inner][ref]][ref]\n\n[ref]: /u\n")
       const paragraph = root.children[0]
       if (paragraph?.type !== "paragraph") assert.fail("expected paragraph")

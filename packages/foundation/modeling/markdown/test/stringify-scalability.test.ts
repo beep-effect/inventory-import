@@ -3,13 +3,14 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Markdown } from "@beep/markdown/Markdown"
 import { InlineCode, Paragraph, Position, Root, Table, TableCell, TableRow, Text } from "@beep/markdown/MarkdownNode"
+import * as FileSystem from "@beep/utils/FileSystem"
+import * as NodeUrl from "@beep/utils/NodeUrl"
 
 import { trustedNode } from "../src/internal/nodes.ts"
 import { inlineOutput, stringifyTree } from "../src/internal/stringify.ts"
@@ -61,8 +62,9 @@ describe("stringify scalability", () => {
 })
 
 describe("inline emission scales linearly", () => {
-  it.effect("inspects exactly linear chunk text and detects growing-output reads", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "inspects exactly linear chunk text and detects growing-output reads",
+    Effect.fnUntraced(function* () {
       let work = 0
       const tail = inlineOutput.tail
       yield* Effect.acquireRelease(
@@ -115,11 +117,8 @@ describe("inline emission scales linearly", () => {
 })
 
 describe("compiled serializer dispatch", () => {
-  const source = O.getOrThrow(
-    R.get(
-      import.meta.glob<string>("../src/internal/stringify.ts", { query: "?raw", import: "default", eager: true }),
-      "../src/internal/stringify.ts"
-    )
+  const source = FileSystem.readFileStringSync(
+    NodeUrl.fileURLToPath(new URL("../src/internal/stringify.ts", import.meta.url))
   )
 
   it("builds every Match dispatcher once, at module level", () => {

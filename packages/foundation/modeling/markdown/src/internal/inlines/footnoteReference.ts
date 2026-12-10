@@ -1,36 +1,40 @@
-// Ported from cmark-gfm 0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
-// Copyright (c) 2014 GitHub Inc.
-// License: BSD-style (see the cmark-gfm COPYING file)
-//
-// The GFM footnote REFERENCE: `[^label]` in running text.
-//
-// Upstream sources: the formation branch under `handle_close_bracket`'s
-// `noMatch` label in `src/inlines.c`, and the `process_footnotes` post-pass in
-// `src/blocks.c` that decides what each formed node becomes.
-//
-// WHERE IT HOOKS, and why. A footnote reference is not a construct on the `[`
-// or the `]` of its own. cmark-gfm reaches it only after `handle_close_bracket`
-// has tried an inline link, a full reference, a collapsed reference and a
-// shortcut reference and every one has failed — so `[^a](/url)` is a link, and
-// `[^a][ref]` with a matching `[ref]:` is a link reference, both beating the
-// footnote. Registering a separate construct on `]` could not reproduce that:
-// the close-bracket construct always claims the character (a `]` that closes
-// nothing is still literal text it emits), so anything after it in the trigger
-// table is unreachable, and anything before it would beat the link shapes it
-// must lose to. Hence the `LinkCloseFallback` seam in `link.ts` — the same
-// branch point, in the same place, without a `gfm` copy of the link handler.
-//
-// THE ONE PORT DELTA, and why it is not observable. Upstream forms the
-// reference node UNCONDITIONALLY here and only later, in `process_footnotes`,
-// looks the label up: a hit renumbers the node, and a MISS deletes it and
-// inserts a plain text node spelling `[^` + the raw label + `]` in its place.
-// This port consults the label index at formation time instead, because the
-// block pass has already built it over the whole document — which is exactly
-// the tree `process_footnotes` walks — so both branches reach the same answer
-// one pass earlier. Both branches are reproduced faithfully, including the
-// destructive half of the miss: upstream's replacement text is rebuilt from
-// the RAW source span between the brackets, so any inline structure already
-// parsed inside an unmatched reference is discarded rather than kept.
+/**
+ * Ported from cmark-gfm 0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ * Copyright (c) 2014 GitHub Inc.
+ * License: BSD-style (see the cmark-gfm COPYING file)
+ *
+ * The GFM footnote REFERENCE: `[^label]` in running text.
+ *
+ * Upstream sources: the formation branch under `handle_close_bracket`'s
+ * `noMatch` label in `inlines`, and the `process_footnotes` post-pass in
+ * `blocks` that decides what each formed node becomes.
+ *
+ * WHERE IT HOOKS, and why. A footnote reference is not a construct on the `[`
+ * or the `]` of its own. cmark-gfm reaches it only after `handle_close_bracket`
+ * has tried an inline link, a full reference, a collapsed reference and a
+ * shortcut reference and every one has failed — so `[^a](/url)` is a link, and
+ * `[^a][ref]` with a matching `[ref]:` is a link reference, both beating the
+ * footnote. Registering a separate construct on `]` could not reproduce that:
+ * the close-bracket construct always claims the character (a `]` that closes
+ * nothing is still literal text it emits), so anything after it in the trigger
+ * table is unreachable, and anything before it would beat the link shapes it
+ * must lose to. Hence the `LinkCloseFallback` seam in `link.ts` — the same
+ * branch point, in the same place, without a `gfm` copy of the link handler.
+ *
+ * THE ONE PORT DELTA, and why it is not observable. Upstream forms the
+ * reference node UNCONDITIONALLY here and only later, in `process_footnotes`,
+ * looks the label up: a hit renumbers the node, and a MISS deletes it and
+ * inserts a plain text node spelling `[^` + the raw label + `]` in its place.
+ * This port consults the label index at formation time instead, because the
+ * block pass has already built it over the whole document — which is exactly
+ * the tree `process_footnotes` walks — so both branches reach the same answer
+ * one pass earlier. Both branches are reproduced faithfully, including the
+ * destructive half of the miss: upstream's replacement text is rebuilt from
+ * the RAW source span between the brackets, so any inline structure already
+ * parsed inside an unmatched reference is discarded rather than kept.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -85,7 +89,7 @@ const looksLikeFootnote: {
  *   active: true,
  * }
  * const closeFootnote = footnoteReferenceFallback(opener, 3, 4)
- * console.log(typeof closeFootnote) // function
+ * void (typeof closeFootnote)
  * ```
  *
  * @category converting
@@ -107,7 +111,7 @@ export const footnoteReferenceFallback: {
   // the text of the nodes parsed inside, which upstream throws away.
   const rawLabel = Str.slice(opener.index + 2, bracketPos)(scanner.subject)
   const key = normalizeLabelText(rawLabel)
-  const matched = key !== "" && HashSet.has(scanner.footnoteLabels, key)
+  const matched = Str.isNonEmpty(key) && HashSet.has(scanner.footnoteLabels, key)
 
   // Emphasis inside the brackets is spent before the span closes either way,
   // so its delimiters cannot pair with anything outside it. Upstream calls
@@ -149,7 +153,7 @@ export const footnoteReferenceFallback: {
  * ```ts
  * import { gfmLinkCloseConstruct } from "./footnoteReference.ts"
  *
- * console.log(gfmLinkCloseConstruct.triggers.join("")) // ]
+ * void (gfmLinkCloseConstruct.triggers.join(""))
  * ```
  *
  * @category converting
@@ -171,7 +175,7 @@ export const gfmLinkCloseConstruct = makeLinkCloseConstruct(footnoteReferenceFal
  * ```ts
  * import { gfmImageOpenConstruct } from "./footnoteReference.ts"
  *
- * console.log(gfmImageOpenConstruct.triggers.join("")) // !
+ * void (gfmImageOpenConstruct.triggers.join(""))
  * ```
  *
  * @category converting

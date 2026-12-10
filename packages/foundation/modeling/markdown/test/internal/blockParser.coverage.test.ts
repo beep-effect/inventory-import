@@ -1,7 +1,10 @@
 import { assert, describe, it, vi } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { Definition, Paragraph } from "@beep/markdown/MarkdownNode"
@@ -27,11 +30,9 @@ import {
 
 const withDialect = (dialect: BlockDialect, run: () => void): void => {
   const lookup = vi.spyOn(BlockRegistry, "blockDialect").mockReturnValue(dialect)
-  try {
-    run()
-  } finally {
-    lookup.mockRestore()
-  }
+  const outcome = Result.try({ try: run, catch: identity })
+  lookup.mockRestore()
+  Result.getOrThrowWith(outcome, identity)
 }
 const withMaterialize = (
   base: BlockDialect,
@@ -108,7 +109,13 @@ describe("blockParser scanner boundary", () => {
         const sibling = scanner.insertBefore(missing, "thematicBreak")
         assert.isTrue(A.contains(container.children, sibling))
         const before = scanner.insertBefore(replacement, "thematicBreak")
-        assert.strictEqual(container.children.indexOf(before) + 1, container.children.indexOf(replacement))
+        assert.deepStrictEqual(
+          A.findFirstIndex(container.children, (child) => child === before),
+          O.map(
+            A.findFirstIndex(container.children, (child) => child === replacement),
+            (index) => index - 1
+          )
+        )
         const attachedReplacement = scanner.replaceBlock(replacement, "heading")
         assert.isFalse(A.contains(container.children, replacement))
         scanner.setLastLineLength(100)

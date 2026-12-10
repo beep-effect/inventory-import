@@ -3,18 +3,18 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import { Markdown } from "@beep/markdown/Markdown"
 import type { PhrasingContent, Table, TableAlign } from "@beep/markdown/MarkdownNode"
+import { Point } from "@beep/markdown/MarkdownNode"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { parseBlocks } from "../src/internal/blockParser.ts"
 import { lastOffsetOf, offsetOf } from "./support/offsets.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 const firstBlock = (source: string, dialect: "commonmark" | "gfm" = "gfm") =>
   parseBlocks(source, { dialect: dialect }).root.children[0]
@@ -32,28 +32,22 @@ const requireTable = (source: string, dialect: "commonmark" | "gfm" = "gfm"): Ta
 
 const sketchInline = (nodes: ReadonlyArray<PhrasingContent>): string =>
   A.join(
-    A.map(nodes, (node) => {
-      switch (node.type) {
-        case "text":
-          return Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(node.value), identity)
-        case "inlineCode":
-          return `code${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(node.value), identity)}`
-        case "html":
-          return `html${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(node.value), identity)}`
-        case "link":
-          return `link(${node.url})[${sketchInline(node.children)}]`
-        case "linkReference":
-          return `ref(${node.identifier})[${sketchInline(node.children)}]`
-        case "delete":
-          return `del[${sketchInline(node.children)}]`
-        case "emphasis":
-          return `em[${sketchInline(node.children)}]`
-        case "strong":
-          return `strong[${sketchInline(node.children)}]`
-        default:
-          return node.type
-      }
-    }),
+    A.map(nodes, (node) =>
+      Match.value(node).pipe(
+        Match.discriminators("type")({
+          text: (n) => Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(n.value), identity),
+          inlineCode: (n) =>
+            `code${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(n.value), identity)}`,
+          html: (n) => `html${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(n.value), identity)}`,
+          link: (n) => `link(${n.url})[${sketchInline(n.children)}]`,
+          linkReference: (n) => `ref(${n.identifier})[${sketchInline(n.children)}]`,
+          delete: (n) => `del[${sketchInline(n.children)}]`,
+          emphasis: (n) => `em[${sketchInline(n.children)}]`,
+          strong: (n) => `strong[${sketchInline(n.children)}]`
+        }),
+        Match.orElse((n) => n.type)
+      )
+    ),
     ","
   )
 
@@ -75,33 +69,29 @@ const alignOf = (table: Table): string =>
   )
 
 describe("gfm tables: rules the spec examples only sample, per cmark-gfm 0.29.0.gfm.13", () => {
-  it.effect("parses a 150,000-escaped-pipe cell in Node with its original source span", () =>
-    Effect.sync(() => {
+  it.effect(
+    "parses a 150,000-escaped-pipe cell in Node with its original source span",
+    Effect.fnUntraced(function* () {
       const repetitions = 150_000
       const source = `| ${Str.repeat(repetitions)("a\\|")} b |\n| --- |\n`
       const parsed = Markdown.parseResult(source, { dialect: "gfm" })
       assertSuccess(parsed, parseBlocks(source, { dialect: "gfm" }).root)
       const table = parsed.success.children[0]
-      assert.ok(table?.type === "table")
-      if (table?.type === "table") {
-        assert.strictEqual(table.children.length, 1)
-        const row = table.children[0]
-        assert.strictEqual(row?.children.length, 1)
-        const cell = row?.children[0]
-        assert.ok(cell !== undefined)
-        if (cell !== undefined) {
-          const end = repetitions * 3 + 4
-          assert.deepStrictEqual({ ...cell.position.start }, { line: 1, column: 3, offset: 2 })
-          assert.deepStrictEqual({ ...cell.position.end }, { line: 1, column: end + 1, offset: end })
-          assert.strictEqual(cell.children.length, 1)
-          const text = cell.children[0]
-          assert.ok(text?.type === "text")
-          if (text?.type === "text") {
-            assert.strictEqual(text.value, `${Str.repeat(repetitions)("a|")} b`)
-            assert.deepStrictEqual(text.position, cell.position)
-          }
-        }
-      }
+      if (table === undefined || table.type !== "table") assert.fail("expected table")
+      assert.strictEqual(table.children.length, 1)
+      const row = table.children[0]
+      if (row === undefined) assert.fail("expected row")
+      assert.strictEqual(row.children.length, 1)
+      const cell = row.children[0]
+      if (cell === undefined) assert.fail("expected cell")
+      const end = repetitions * 3 + 4
+      assert.deepStrictEqual(cell.position.start, Point.make({ line: 1, column: 3, offset: 2 }))
+      assert.deepStrictEqual(cell.position.end, Point.make({ line: 1, column: end + 1, offset: end }))
+      assert.strictEqual(cell.children.length, 1)
+      const text = cell.children[0]
+      if (text === undefined || text.type !== "text") assert.fail("expected text")
+      assert.strictEqual(text.value, `${Str.repeat(repetitions)("a|")} b`)
+      assert.deepStrictEqual(text.position, cell.position)
     })
   )
   describe("formation", () => {
@@ -223,11 +213,14 @@ describe("gfm tables: rules the spec examples only sample, per cmark-gfm 0.29.0.
     it("reclaims only the last paragraph line as the header", () => {
       const { root } = parseBlocks("123\n456\n| a | b |\n| - | - |\nd | e\n", { dialect: "gfm" })
       const [paragraph, table] = root.children
-      assert.isTrue(paragraph?.type === "paragraph", "the reclaimed lines are a paragraph")
-      const text = paragraph?.type === "paragraph" ? paragraph.children[0] : undefined
-      assert.strictEqual(text?.type === "text" ? text.value : "", "123\n456")
-      assert.isTrue(table?.type === "table", "the header line became a table")
-      assert.strictEqual(table?.type === "table" ? grid(table) : "", '"a"/"b"|"d"/"e"')
+      if (paragraph === undefined || paragraph.type !== "paragraph") {
+        assert.fail("the reclaimed lines are a paragraph")
+      }
+      const text = paragraph.children[0]
+      if (text === undefined || text.type !== "text") assert.fail("expected text")
+      assert.strictEqual(text.value, "123\n456")
+      if (table === undefined || table.type !== "table") assert.fail("the header line became a table")
+      assert.strictEqual(grid(table), '"a"/"b"|"d"/"e"')
     })
 
     it("starts the table at the reclaimed header line, not the paragraph", () => {

@@ -1,10 +1,14 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `parseString`: the fallback that consumes a run of ordinary characters.
-// Upstream's smart-punctuation branch is deliberately not ported (the `smart`
-// option is not offered).
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `parseString`: the fallback that consumes a run of ordinary characters.
+ * Upstream's smart-punctuation branch is deliberately not ported (the `smart`
+ * option is not offered).
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 
@@ -63,7 +67,7 @@ const runConstruct: {
  * ```ts
  * import { textConstruct } from "./text.ts"
  *
- * console.log(textConstruct.triggers.length) // 0
+ * void (textConstruct.triggers.length)
  * ```
  *
  * @category converting
@@ -83,7 +87,7 @@ export const textConstruct: InlineConstruct = runConstruct("text", reMain)
  * ```ts
  * import { gfmTextConstruct } from "./text.ts"
  *
- * console.log(gfmTextConstruct.triggers.length) // 0
+ * void (gfmTextConstruct.triggers.length)
  * ```
  *
  * @category converting

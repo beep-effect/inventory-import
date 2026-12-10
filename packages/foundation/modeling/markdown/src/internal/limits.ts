@@ -1,5 +1,9 @@
-// The zero-dependency leaf every guard imports — no import cycle is possible
-// through here (toml/yaml/jsonc/glob precedent).
+/**
+ * The zero-dependency leaf every guard imports — no import cycle is possible
+ * through here (toml/yaml/jsonc/glob precedent).
+ *
+ * @packageDocumentation
+ */
 
 /**
  * House parity constant for depth guards across every `@effected` format
@@ -15,7 +19,7 @@
  * ```ts
  * import { MAX_NESTING_DEPTH } from "./limits.ts"
  *
- * console.log(MAX_NESTING_DEPTH) // 256
+ * void (MAX_NESTING_DEPTH)
  * ```
  *
  * @category constants

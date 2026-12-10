@@ -141,8 +141,9 @@ describe("code construct coverage", () => {
       assert.strictEqual(padded.offset, 1)
     })
   )
-  it.effect("empty fences and a single blank code line carry distinct literal values", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "empty fences and a single blank code line carry distinct literal values",
+    Effect.fnUntraced(function* () {
       const empty = yield* Markdown.parse("```\n```\n")
       const blank = yield* Markdown.parse("```\n\n```\n")
       const emptyCode = empty.children[0]

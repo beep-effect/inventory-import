@@ -1,15 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import { identity } from "effect/Function"
+import * as Match from "effect/Match"
 import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
 import type { PhrasingContent } from "@beep/markdown/MarkdownNode"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { parseBlocks } from "../src/internal/blockParser.ts"
-
-const UnknownJson = S.fromJsonString(S.Unknown)
 
 const inlinesOf = (source: string, dialect: "commonmark" | "gfm" = "gfm"): ReadonlyArray<PhrasingContent> => {
   const [first] = parseBlocks(source, { dialect: dialect }).root.children
@@ -18,28 +17,22 @@ const inlinesOf = (source: string, dialect: "commonmark" | "gfm" = "gfm"): Reado
 
 const sketch = (nodes: ReadonlyArray<PhrasingContent>): string =>
   A.join(
-    A.map(nodes, (node) => {
-      switch (node.type) {
-        case "text":
-          return Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(node.value), identity)
-        case "inlineCode":
-          return `code${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(node.value), identity)}`
-        case "html":
-          return `html${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(node.value), identity)}`
-        case "link":
-          return `link(${node.url})[${sketch(node.children)}]`
-        case "image":
-          return `image(${node.url})`
-        case "delete":
-          return `del[${sketch(node.children)}]`
-        case "emphasis":
-          return `em[${sketch(node.children)}]`
-        case "strong":
-          return `strong[${sketch(node.children)}]`
-        default:
-          return node.type
-      }
-    }),
+    A.map(nodes, (node) =>
+      Match.value(node).pipe(
+        Match.discriminators("type")({
+          text: (n) => Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(n.value), identity),
+          inlineCode: (n) =>
+            `code${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(n.value), identity)}`,
+          html: (n) => `html${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(n.value), identity)}`,
+          link: (n) => `link(${n.url})[${sketch(n.children)}]`,
+          image: (n) => `image(${n.url})`,
+          delete: (n) => `del[${sketch(n.children)}]`,
+          emphasis: (n) => `em[${sketch(n.children)}]`,
+          strong: (n) => `strong[${sketch(n.children)}]`
+        }),
+        Match.orElse((n) => n.type)
+      )
+    ),
     ","
   )
 

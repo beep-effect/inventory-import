@@ -782,6 +782,7 @@
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
+        "@types/commonmark": "0.27.10",
         "@types/node": "catalog:",
         "commonmark": "0.31.2",
         "vitest": "catalog:",

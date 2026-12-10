@@ -1,42 +1,37 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// The mutable node list the inline pass builds into, and the sibling
-// operations upstream's `lib/node.js` provides.
-//
-// It exists for one reason: `processEmphasis` reaches back to a text node it
-// recorded on the delimiter stack, truncates it, moves every node BETWEEN two
-// delimiters into a new emphasis node, and unlinks what is left empty. On an
-// array that is O(n) index lookups per match, which turns the pathological
-// emphasis corpus quadratic; on a doubly linked list every one of those steps
-// is O(1), which is the whole reason upstream uses one. `inlineParser.ts`
-// materializes the immutable, mdast-shaped classes once the list is final.
-//
-// Leaf module: imports only node-shape types.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * The mutable node list the inline pass builds into, and the sibling
+ * operations upstream's `node` provides.
+ *
+ * It exists for one reason: `processEmphasis` reaches back to a text node it
+ * recorded on the delimiter stack, truncates it, moves every node BETWEEN two
+ * delimiters into a new emphasis node, and unlinks what is left empty. On an
+ * array that is O(n) index lookups per match, which turns the pathological
+ * emphasis corpus quadratic; on a doubly linked list every one of those steps
+ * is O(1), which is the whole reason upstream uses one. `inlineParser.ts`
+ * materializes the immutable, mdast-shaped classes once the list is final.
+ *
+ * Leaf module: imports only node-shape types.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
+import type { BreakStyle, EmphasisChar, ReferenceType } from "../MarkdownNode.ts"
 import { $I } from "./identity.ts"
-import type { BreakStyle, EmphasisChar, ReferenceType } from "./nodes.ts"
 
 /**
- * The node kinds the inline pass builds.
- *
- * **Example** (Validate InlineNodeType)
- *
- * ```ts
- * import { InlineNodeType } from "./inlineNode.ts"
- * import * as S from "effect/Schema"
- *
- * S.is(InlineNodeType)("strong") // => true
- * S.is(InlineNodeType)("paragraph") // => false
- * ```
+ * Inline node kinds built by the engine.
  *
  * @category models
+ 
  */
 // literal-case: CommonMark, GFM, and mdast specification spellings
 export const InlineNodeType = LiteralKit([
@@ -54,10 +49,10 @@ export const InlineNodeType = LiteralKit([
   "footnoteReference"
 ]).pipe($I.annotate("InlineNodeType", { description: "Inline node kinds built by the engine." }))
 
-/** The engine kind domain derived from its schema.
+/**
  * @category models
  */
-export type InlineNodeType = typeof InlineNodeType.Type
+export type InlineNodeType = S.Schema.Type<typeof InlineNodeType>
 
 /**
  * Per-kind fields, all optional and never explicitly `undefined`.
@@ -75,7 +70,7 @@ export type InlineNodeType = typeof InlineNodeType.Type
  *
  * const data = new InlineNodeData();
  * data.markerChar = "_";
- * console.log(data.markerChar, "url" in data) // _ false
+ * void [data.markerChar, "url" in data]
  * ```
  *
  * @category models
@@ -107,7 +102,7 @@ export class InlineNodeData {
  * import { InlineNode } from "./inlineNode.ts";
  *
  * const node = new InlineNode("text", 0, 5, "hello");
- * console.log(node.value, node.parent) // hello undefined
+ * void [node.value, node.parent]
  * ```
  *
  * @category models
@@ -141,7 +136,7 @@ export class InlineNode {
  * import { makeInlineNode } from "./inlineNode.ts";
  *
  * const node = makeInlineNode("text", 0, 5, "hello");
- * console.log(node.value, node.parent) // hello undefined
+ * void [node.value, node.parent]
  * ```
  *
  * @category constructors
@@ -165,7 +160,7 @@ export const makeInlineNode: {
  * const parent = makeInlineNode("emphasis", 0, 3);
  * const child = makeInlineNode("text", 1, 2, "a");
  * appendChild(parent, child);
- * console.log(parent.firstChild === child, child.parent === parent) // true true
+ * void [parent.firstChild === child, child.parent === parent]
  * ```
  *
  * @category combinators
@@ -199,7 +194,7 @@ export const appendChild: {
  * const second = makeInlineNode("text", 2, 3, "b");
  * appendChild(parent, first);
  * insertAfter(first, second);
- * console.log(first.next === second, parent.lastChild === second) // true true
+ * void [first.next === second, parent.lastChild === second]
  * ```
  *
  * @category combinators
@@ -244,7 +239,7 @@ export const insertAfter: {
  * for (const node of [open, word, close]) appendChild(root, node);
  * const emphasis = makeInlineNode("emphasis", 1, 2);
  * moveSiblings(emphasis, word, close);
- * console.log(childrenOf(emphasis).length, open.next === close) // 1 true
+ * void [childrenOf(emphasis).length, open.next === close]
  * ```
  *
  * @category combinators
@@ -273,7 +268,7 @@ export const moveSiblings: {
  * const child = makeInlineNode("text", 1, 2, "a");
  * appendChild(parent, child);
  * unlink(child);
- * console.log(parent.firstChild, child.parent) // undefined undefined
+ * void [parent.firstChild, child.parent]
  * ```
  *
  * @category getters
@@ -308,7 +303,7 @@ export const unlink = (node: InlineNode): void => {
  * const parent = makeInlineNode("emphasis", 0, 4);
  * appendChild(parent, makeInlineNode("text", 1, 2, "a"));
  * appendChild(parent, makeInlineNode("text", 2, 3, "b"));
- * console.log(A.map(childrenOf(parent), (child) => child.value).join("")) // ab
+ * void [A.map(childrenOf(parent), (child) => child.value).join("")]
  * ```
  *
  * @category getters

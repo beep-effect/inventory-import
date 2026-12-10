@@ -1,28 +1,32 @@
-// Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
-// Copyright (c) 2014, John MacFarlane; Copyright (c) 2015, GitHub, Inc.
-// License: BSD-2-Clause
-//
-// `extensions/strikethrough.c`: GFM strikethrough, as a delimiter-stack
-// construct. Both halves live here — `match`, which measures a `~` run and
-// pushes it, and `insert`, which pairs two runs into a `delete` node — because
-// the parser's `processEmphasis` calls the second one the way upstream's
-// `process_emphasis` calls `insert_inline_from_delim`.
-//
-// Three rules carry the whole construct:
-//
-// 1. Only runs of ONE or TWO tildes are pushed. Upstream's `match` gates the
-//    push on `delims == 2 || delims == 1`, so `~~~foo~~~` has no delimiters at
-//    all and stays literal — it is not a long run failing to pair, it never
-//    became a candidate.
-// 2. Flanking is emphasis's flanking. Upstream calls the same
-//    `scan_delimiters` and uses its two flags directly, which is `*`'s rule,
-//    not `_`'s: intraword strikethrough is allowed.
-// 3. The two runs must be the SAME LENGTH. Upstream's `insert` compares the
-//    two text literals' lengths and bails when they differ — but bails through
-//    `done:`, which still drops every delimiter in between, so a mismatched
-//    pair is spent rather than retried.
-//
-// Registered under the `gfm` dialect only.
+/**
+ * Ported from cmark-gfm@0.29.0.gfm.13 (https://github.com/github/cmark-gfm)
+ * Copyright (c) 2014, John MacFarlane; Copyright (c) 2015, GitHub, Inc.
+ * License: BSD-2-Clause
+ *
+ * `strikethrough`: GFM strikethrough, as a delimiter-stack
+ * construct. Both halves live here — `match`, which measures a `~` run and
+ * pushes it, and `insert`, which pairs two runs into a `delete` node — because
+ * the parser's `processEmphasis` calls the second one the way upstream's
+ * `process_emphasis` calls `insert_inline_from_delim`.
+ *
+ * Three rules carry the whole construct:
+ *
+ * 1. Only runs of ONE or TWO tildes are pushed. Upstream's `match` gates the
+ * push on `delims == 2 || delims == 1`, so `~~~foo~~~` has no delimiters at
+ * all and stays literal — it is not a long run failing to pair, it never
+ * became a candidate.
+ * 2. Flanking is emphasis's flanking. Upstream calls the same
+ * `scan_delimiters` and uses its two flags directly, which is `*`'s rule,
+ * not `_`'s: intraword strikethrough is allowed.
+ * 3. The two runs must be the SAME LENGTH. Upstream's `insert` compares the
+ * two text literals' lengths and bails when they differ — but bails through
+ * `done:`, which still drops every delimiter in between, so a mismatched
+ * pair is spent rather than retried.
+ *
+ * Registered under the `gfm` dialect only.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -41,7 +45,7 @@ import { pushDelimiterRun, scanDelims } from "./emphasis.ts"
  * ```ts
  * import { C_TILDE } from "./strikethrough.ts"
  *
- * console.log(C_TILDE) // ~
+ * void (C_TILDE)
  * ```
  *
  * @category constants
@@ -85,14 +89,14 @@ const handleTilde = (scanner: InlineScanner): boolean => {
  * **Example** (Prepare a curried strikethrough insertion)
  *
  * ```ts
- * import { insertStrikethrough, C_TILDE } from "./strikethrough.ts"
+ * import { C_TILDE, insertStrikethrough } from "./strikethrough.ts"
  * import { makeInlineNode } from "../inlineNode.ts"
  * import { Delimiter } from "../inlineTypes.ts"
  *
  * const opener = new Delimiter(C_TILDE, makeInlineNode("text", 0, 2, "~~"), 2, true, false, undefined)
  * const closer = new Delimiter(C_TILDE, makeInlineNode("text", 6, 8, "~~"), 2, false, true, opener)
  * const insert = insertStrikethrough(opener, closer)
- * console.log(typeof insert) // function
+ * void (typeof insert)
  * ```
  *
  * @category converting
@@ -142,7 +146,7 @@ export const insertStrikethrough: {
  * ```ts
  * import { strikethroughConstruct } from "./strikethrough.ts"
  *
- * console.log(strikethroughConstruct.triggers[0]) // ~
+ * void (strikethroughConstruct.triggers[0])
  * ```
  *
  * @category converting

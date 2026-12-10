@@ -1,9 +1,13 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// The indented-code block start. The construct both code spellings share
-// lives in `code.ts`.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * The indented-code block start. The construct both code spellings share
+ * lives in `code.ts`.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 
@@ -24,7 +28,7 @@ import { CODE_INDENT } from "../preprocess.ts"
  * ```ts
  * import { indentedCodeStart } from "./indentedCode.ts";
  *
- * console.log(indentedCodeStart.name); // indentedCode
+ * void (indentedCodeStart.name)
  * ```
  *
  * @category converting

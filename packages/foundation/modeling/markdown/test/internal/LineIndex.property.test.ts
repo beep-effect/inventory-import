@@ -12,14 +12,13 @@ describe("line index properties", () => {
   it.effect.prop(
     "InvalidLineTableError decodes every encoding to an equivalent value without failure",
     [Arbitrary.schema(InvalidLineTableError)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(InvalidLineTableError)(value)
-        const decoded = yield* S.decodeEffect(InvalidLineTableError)(encoded)
-        assert.strictEqual(S.toEquivalence(InvalidLineTableError)(value, decoded), true)
-        const value1 = yield* S.encodeEffect(InvalidLineTableError)(decoded)
-        assert.deepStrictEqual(value1, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]) {
+      const encoded = yield* InvalidLineTableError.encodeEffect(value)
+      const decoded = yield* InvalidLineTableError.decodeEffect(encoded)
+      assert.strictEqual(InvalidLineTableError.equivalence(value, decoded), true)
+      const value1 = yield* InvalidLineTableError.encodeEffect(decoded)
+      assert.deepStrictEqual(value1, encoded)
+    }),
     runs
   )
   it.effect.prop(

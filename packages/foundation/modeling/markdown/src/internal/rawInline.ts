@@ -1,9 +1,13 @@
-// The leaf-block content seam between the block pass and the inline pass.
-//
-// commonmark.js hands `block._string_content.trim()` straight to its inline
-// parser and lets inline nodes inherit the leaf's sourcepos. This port trims
-// with the source provenance attached (`segments.ts`), so the inline pass can
-// give every node it builds an absolute position in the original document.
+/**
+ * The leaf-block content seam between the block pass and the inline pass.
+ *
+ * commonmark.js hands `block._string_content.trim()` straight to its inline
+ * parser and lets inline nodes inherit the leaf's sourcepos. This port trims
+ * with the source provenance attached (`segments.ts`), so the inline pass can
+ * give every node it builds an absolute position in the original document.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 import type * as HashMap from "effect/HashMap"
@@ -11,10 +15,10 @@ import type * as HashSet from "effect/HashSet"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
+import type { Definition, PhrasingContent, Position } from "../MarkdownNode.ts"
 import type { BlockNode, PreparedInline, RawInlineSegment } from "./blockTypes.ts"
 import { parseInlines } from "./inlineParser.ts"
 import type { InlineDialectName } from "./inlineRegistry.ts"
-import type { Definition, PhrasingContent, Position } from "./nodes.ts"
 import { unitAt } from "./patterns.ts"
 import { sliceWithSegments } from "./segments.ts"
 
@@ -28,7 +32,7 @@ type PositionOf = {
 // `String.prototype.trim()`, whose JS `\s` strips `\v`, `\f` and unicode
 // spaces — the oracle suite pins that parity. cmark-gfm trims table cells
 // with `cmark_strbuf_trim` over `cmark_isspace`, whose space class is exactly
-// {space, tab, LF, CR} (`src/cmark_ctype.c`), so a `\v` or `\f` SURVIVES in
+// {space, tab, LF, CR} (`cmark_ctype`), so a `\v` or `\f` SURVIVES in
 // cell content even though the row scanners treat both as spacechars
 // (`ext_scanners.re`). The pathological "tables" case pins that survival.
 const reWhitespace = /\s/
@@ -51,7 +55,7 @@ const reCmarkSpace = /[ \t\n\r]/
  * const trimmed = trimWithSegments("  hi  ", [
  *   { textOffset: 0, sourceOffset: 10, length: 6 },
  * ], /\s/);
- * console.log(JSON.stringify(trimmed)) // {"text":"hi","segments":[{"textOffset":0,"sourceOffset":12,"length":2}]}
+ * void (JSON.stringify(trimmed))
  * ```
  *
  * @category converting
@@ -113,7 +117,7 @@ export const trimWithSegments: {
  *   end: Point.make({ line: 1, column: end + 1, offset: end }),
  * }));
  * const prepared = prepareInline(block, position, HashMap.empty<string, Definition>());
- * console.log(prepared.text, prepared.startOffset, prepared.endOffset, prepared.children.length) // hi 2 4 1
+ * void [prepared.text, prepared.startOffset, prepared.endOffset, prepared.children.length]
  * ```
  *
  * @category converting

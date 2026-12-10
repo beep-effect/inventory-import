@@ -1,29 +1,33 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// The reference-parsing primitives from `lib/inlines.js`: the subject scanner
-// (`match`/`peek`/`spnl`), `parseLinkLabel`, `parseLinkDestination`,
-// `parseLinkTitle`, `normalizeReference` and `parseReference`.
-//
-// They live in their own leaf rather than inside the block construct that
-// needs them first, because the inline pass (Tasks 8 and 9) parses inline
-// links and images with exactly these functions — a link destination is the
-// same grammar wherever it appears.
-//
-// Port notes, two changes from upstream:
-//
-// 1. `parseLinkDestination` returns the UNESCAPED, un-percent-encoded
-//    destination. Upstream applies `normalizeURI` here so its renderer can
-//    emit the value verbatim; mdast defines `url` as the decoded destination,
-//    so the encoding moves to the renderer (the test writer does it, and any
-//    consumer rendering HTML must too).
-// 2. `parseReference` returns the parsed data instead of mutating a refmap
-//    object. Definitions become nodes in this port, so the caller decides
-//    what to do with the result, and the map is keyed through a real `Map`.
-//
-// `ReferenceScanner` is mutable engine state, a concrete class (D-42); the
-// parsed definition that leaves this module is a schema.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * The reference-parsing primitives from `inlines`: the subject scanner
+ * (`match`/`peek`/`spnl`), `parseLinkLabel`, `parseLinkDestination`,
+ * `parseLinkTitle`, `normalizeReference` and `parseReference`.
+ *
+ * They live in their own leaf rather than inside the block construct that
+ * needs them first, because the inline pass (Tasks 8 and 9) parses inline
+ * links and images with exactly these functions — a link destination is the
+ * same grammar wherever it appears.
+ *
+ * Port notes, two changes from upstream:
+ *
+ * 1. `parseLinkDestination` returns the UNESCAPED, un-percent-encoded
+ * destination. Upstream applies `normalizeURI` here so its renderer can
+ * emit the value verbatim; mdast defines `url` as the decoded destination,
+ * so the encoding moves to the renderer (the test writer does it, and any
+ * consumer rendering HTML must too).
+ * 2. `parseReference` returns the parsed data instead of mutating a refmap
+ * object. Definitions become nodes in this port, so the caller decides
+ * what to do with the result, and the map is keyed through a real `Map`.
+ *
+ * `ReferenceScanner` is mutable engine state, a concrete class (D-42); the
+ * parsed definition that leaves this module is a schema.
+ *
+ * @packageDocumentation
+ */
 
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -135,7 +139,7 @@ const nestingAfter = (char: string, openParens: number): number => {
  * import { ReferenceScanner } from "./references.ts";
  *
  * const scanner = new ReferenceScanner("[label]");
- * console.log(scanner.pos, scanner.peek()) // 0 [
+ * void [scanner.pos, scanner.peek()]
  * ```
  *
  * @category converting
@@ -151,7 +155,7 @@ export class ReferenceScanner {
    *
    * const scanner = new ReferenceScanner("[x]");
    * scanner.parseLinkLabel();
-   * console.log(scanner.pos) // 3
+   * void (scanner.pos)
    * ```
    *
    * @category models
@@ -168,7 +172,7 @@ export class ReferenceScanner {
    *
    * const scanner = new ReferenceScanner("[x]");
    * scanner.parseLinkLabel();
-   * console.log(scanner.subject) // [x]
+   * void (scanner.subject)
    * ```
    *
    * @category models
@@ -189,7 +193,7 @@ export class ReferenceScanner {
    *
    * const scanner = new ReferenceScanner("a");
    * scanner.pos = 1;
-   * console.log(scanner.peek() === "") // true
+   * void (scanner.peek() === "")
    * ```
    *
    * @category converting
@@ -213,7 +217,7 @@ export class ReferenceScanner {
    * import { ReferenceScanner } from "./references.ts";
    *
    * const scanner = new ReferenceScanner("abc:");
-   * console.log(scanner.match(/^[a-z]+/), scanner.pos) // abc 3
+   * void [scanner.match(/^[a-z]+/), scanner.pos]
    * ```
    *
    * @category converting
@@ -232,7 +236,7 @@ export class ReferenceScanner {
    *
    * const scanner = new ReferenceScanner("  \n label");
    * scanner.spnl();
-   * console.log(scanner.pos) // 4
+   * void (scanner.pos)
    * ```
    *
    * @category converting
@@ -250,7 +254,7 @@ export class ReferenceScanner {
    * import { ReferenceScanner } from "./references.ts";
    *
    * const scanner = new ReferenceScanner("[label]: /guide");
-   * console.log(scanner.parseLinkLabel(), scanner.pos) // 7 7
+   * void [scanner.parseLinkLabel(), scanner.pos]
    * ```
    *
    * @category converting
@@ -270,7 +274,7 @@ export class ReferenceScanner {
    * import { ReferenceScanner } from "./references.ts";
    *
    * const scanner = new ReferenceScanner("<guide page>");
-   * console.log(scanner.parseLinkDestination()) // guide page
+   * void (scanner.parseLinkDestination())
    * ```
    *
    * @category converting
@@ -349,7 +353,7 @@ export class ReferenceScanner {
    * import { ReferenceScanner } from "./references.ts";
    *
    * const scanner = new ReferenceScanner('"Guide title"');
-   * console.log(scanner.parseLinkTitle()) // Guide title
+   * void (scanner.parseLinkTitle())
    * ```
    *
    * @category converting
@@ -378,7 +382,7 @@ export class ReferenceScanner {
  * ```ts
  * import { normalizeLabelText } from "./references.ts";
  *
- * console.log(normalizeLabelText("  Straße \t guide  ")) // STRASSE GUIDE
+ * void (normalizeLabelText("  Straße \t guide  "))
  * ```
  *
  * @category converting
@@ -395,7 +399,7 @@ export const normalizeLabelText = (label: string): string =>
  * ```ts
  * import { normalizeReference } from "./references.ts";
  *
- * console.log(normalizeReference("[  Guide  Page  ]")) // GUIDE PAGE
+ * void (normalizeReference("[  Guide  Page  ]"))
  * ```
  *
  * @category converting
@@ -404,19 +408,10 @@ export const normalizeReference = (rawLabel: string): string =>
   normalizeLabelText(Str.slice(1, rawLabel.length - 1)(rawLabel))
 
 /**
- * A link reference definition, parsed but not yet placed in the tree.
- *
- * **Example** (Validate ParsedReference data)
- *
- * ```ts
- * import { ParsedReference } from "./references.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(ParsedReference)({ key: "GUIDE", identifier: "guide", label: "Guide", url: "/guide", length: 15 })); // true
- * console.log(ParsedReference.make({ key: "GUIDE", identifier: "guide", label: "Guide", url: "/guide", length: 15 }).url); // /guide
- * ```
+ * A parsed link reference definition before its placement in the markdown tree.
  *
  * @category models
+ 
  */
 export class ParsedReference extends S.Opaque<ParsedReference, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -502,8 +497,8 @@ const definitionTail = (scanner: ReferenceScanner): { readonly title: string | u
  * import * as O from "effect/Option";
  * import { parseReference } from "./references.ts";
  *
- * console.log(O.getOrUndefined(parseReference('[Guide]: /guide "Read me"'))?.title) // Read me
- * console.log(O.isNone(parseReference("paragraph text"))) // true
+ * void (O.getOrUndefined(parseReference('[Guide]: /guide "Read me"'))?.title)
+ * void (O.isNone(parseReference("paragraph text")))
  * ```
  *
  * @category converting
@@ -526,7 +521,7 @@ export const parseReference = (text: string): O.Option<ParsedReference> => {
 
   const rawLabel = Str.slice(0, labelLength)(text)
   const key = normalizeReference(rawLabel)
-  if (key === "") {
+  if (Str.isEmpty(key)) {
     // A label must hold at least one non-whitespace character.
     return O.none()
   }

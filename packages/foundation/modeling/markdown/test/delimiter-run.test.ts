@@ -10,11 +10,10 @@ import type { Definition } from "@beep/markdown/MarkdownNode"
 
 import type { InlineNode } from "../src/internal/inlineNode.ts"
 import { makeInlineNode } from "../src/internal/inlineNode.ts"
-import type { Bracket, Delimiter } from "../src/internal/inlineTypes.ts"
-import { InlineScanner } from "../src/internal/inlineTypes.ts"
+import type { Bracket, Delimiter, InlineScanner } from "../src/internal/inlineTypes.ts"
 import { DelimiterRun, scanDelims } from "../src/internal/inlines/emphasis.ts"
 
-class ScanDelimsCursorScanner extends InlineScanner {
+class ScanDelimsCursorScanner implements InlineScanner {
   readonly refmap = HashMap.empty<string, Definition>()
   readonly footnoteLabels = HashSet.empty<string>()
   delimiters: Delimiter | undefined = undefined
@@ -29,7 +28,6 @@ class ScanDelimsCursorScanner extends InlineScanner {
   pos: number
 
   constructor(subject: string, pos: number) {
-    super()
     this.subject = subject
     this.pos = pos
   }

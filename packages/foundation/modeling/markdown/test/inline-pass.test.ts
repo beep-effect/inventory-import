@@ -267,11 +267,14 @@ describe("inline pass", () => {
       assert.isAtLeast(children.length, 1)
 
       const quote = parseBlocks(source).root.children[0]
-      const paragraph = quote?.type === "blockquote" ? quote.children[0] : undefined
-      const code = paragraph?.type === "paragraph" ? paragraph.children[1] : undefined
-      assert.strictEqual(code?.type, "inlineCode")
+      if (quote === undefined || quote.type !== "blockquote") assert.fail("expected blockquote")
+      const paragraph = quote.children[0]
+      if (paragraph === undefined || paragraph.type !== "paragraph") assert.fail("expected paragraph")
+      const code = paragraph.children[1]
+      if (code === undefined) assert.fail("expected inlineCode")
+      assert.strictEqual(code.type, "inlineCode")
       assert.strictEqual(
-        Str.slice(code?.position.start.offset ?? 0, code?.position.end.offset ?? 0)(source),
+        Str.slice(code.position.start.offset, code.position.end.offset)(source),
         "`code`",
         "the inline pass sees the content with blockquote markers stripped, so a naive offset lands two characters early"
       )
@@ -527,13 +530,13 @@ describe("the delimiter stack", () => {
     it("positions inlines inside a container against the original source", () => {
       const source = "> a\n> *b*\n"
       const quote = parseBlocks(source).root.children[0]
-      const paragraph = quote?.type === "blockquote" ? quote.children[0] : undefined
-      const emphasis = paragraph?.type === "paragraph" ? paragraph.children[1] : undefined
-      assert.strictEqual(emphasis?.type, "emphasis")
-      assert.strictEqual(
-        Str.slice(emphasis?.position.start.offset ?? 0, emphasis?.position.end.offset ?? 0)(source),
-        "*b*"
-      )
+      if (quote === undefined || quote.type !== "blockquote") assert.fail("expected blockquote")
+      const paragraph = quote.children[0]
+      if (paragraph === undefined || paragraph.type !== "paragraph") assert.fail("expected paragraph")
+      const emphasis = paragraph.children[1]
+      if (emphasis === undefined) assert.fail("expected emphasis")
+      assert.strictEqual(emphasis.type, "emphasis")
+      assert.strictEqual(Str.slice(emphasis.position.start.offset, emphasis.position.end.offset)(source), "*b*")
     })
   })
 

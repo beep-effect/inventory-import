@@ -1,3 +1,9 @@
+/**
+ * Internal module `patterns` for `@beep/markdown`.
+ *
+ * @packageDocumentation
+ */
+
 import { dual } from "effect/Function"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
@@ -48,7 +54,7 @@ const clone: {
  *
  * const pattern = stickyOf(/^word/)
  * pattern.lastIndex = 2
- * console.log(pattern.exec("a word")?.[0]) // word
+ * void (pattern.exec("a word")?.[0])
  * ```
  *
  * @category combinators
@@ -71,7 +77,7 @@ export const stickyOf = (pattern: RegExp): RegExp => clone(pattern, "y", true)
  *
  * const pattern = globalOf(/word/)
  * pattern.lastIndex = 1
- * console.log(pattern.exec("a word")?.index) // 2
+ * void (pattern.exec("a word")?.index)
  * ```
  *
  * @category combinators
@@ -105,9 +111,9 @@ export const globalOf = (pattern: RegExp): RegExp => clone(pattern, "g", false)
  * ```ts
  * import { unitAt } from "./patterns.ts"
  *
- * console.log(unitAt("ab", 1)) // b
- * console.log(unitAt("ab", 2) === "") // true
- * console.log(unitAt(0)("ab")) // a
+ * void [unitAt("ab", 1)]
+ * void [unitAt("ab", 2) === ""]
+ * void (unitAt(0)("ab"))
  * ```
  *
  * @category combinators
@@ -139,8 +145,8 @@ export function unitAt(subjectOrIndex: string | number, index?: number): string 
  * import { matchFrom } from "./patterns.ts"
  *
  * const cursor = { subject: "a word", pos: 2 }
- * console.log(matchFrom(cursor, /^word/), cursor.pos) // word 6
- * console.log(matchFrom(cursor, /^word/), cursor.pos) // undefined 6
+ * void [matchFrom(cursor, /^word/), cursor.pos]
+ * void [matchFrom(cursor, /^word/), cursor.pos]
  * ```
  *
  * @category combinators

@@ -1,27 +1,26 @@
-// An offset -> unist Point (1-based line/column) index. Built once per parse
-// from the source text, iteratively (a single forward scan, no recursion),
-// then queried by binary search — MarkdownNode.ts's Point construction is the
-// consumer. Imports no public markdown modules, keeping the cycle firewall.
+/**
+ * An offset -> unist Point (1-based line/column) index. Built once per parse
+ * from the source text, iteratively (a single forward scan, no recursion),
+ * then queried by binary search — MarkdownNode.ts's Point construction is the
+ * consumer. Imports no public markdown modules, keeping the cycle firewall.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as Num from "effect/Number"
 import * as S from "effect/Schema"
+
+import { defect } from "@beep/utils/Defect"
 
 import { $I } from "./identity.ts"
 
 /**
- * A malformed line table supplied to the source-position index.
- *
- * **Example** (Describe a malformed line table)
- *
- * ```ts
- * import { InvalidLineTableError } from "./lineIndex.ts"
- *
- * const error = InvalidLineTableError.make({ message: "Missing initial offset zero" })
- * console.log(error.message) // Missing initial offset zero
- * ```
+ * Signals that a supplied line-start table is empty or does not begin at source offset zero.
  *
  * @category errors
+ 
  */
 export class InvalidLineTableError extends S.TaggedError<InvalidLineTableError, { readonly brand: unique symbol }>(
   $I.id("InvalidLineTableError")
@@ -37,21 +36,17 @@ export class InvalidLineTableError extends S.TaggedError<InvalidLineTableError, 
   {
     description: "Signals that a supplied line-start table is empty or does not begin at source offset zero."
   }
-) {}
+) {
+  static readonly decodeEffect = S.decodeEffect(this)
+  static readonly encodeEffect = S.encodeEffect(this)
+  static readonly equivalence = S.toEquivalence(this)
+}
 
 /**
- * A 1-based line/column pair, unist's `Point` shape minus the `offset` field.
- *
- * **Example** (Validate LineColumn data)
- *
- * ```ts
- * import { LineColumn } from "./lineIndex.ts";
- * import * as S from "effect/Schema";
- *
- * console.log(S.is(LineColumn)({ line: 1, column: 1 })); // true
- * ```
+ * A source position returned by the line index without an absolute offset field.
  *
  * @category models
+ 
  */
 export class LineColumn extends S.Opaque<LineColumn, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -99,7 +94,7 @@ export declare namespace LineColumn {
  * import { LineIndex } from "./lineIndex.ts"
  *
  * const point = LineIndex.make("one\ntwo").positionAt(4)
- * console.log(point.line, point.column) // 2 1
+ * void [point.line, point.column]
  * ```
  *
  * @category combinators
@@ -126,7 +121,7 @@ export class LineIndex {
    * import { LineIndex } from "./lineIndex.ts"
    *
    * const point = LineIndex.make("a\nb").positionAt(2)
-   * console.log(point.line, point.column) // 2 1
+   * void [point.line, point.column]
    * ```
    *
    * @category constructors
@@ -166,18 +161,19 @@ export class LineIndex {
    * import { LineIndex } from "./lineIndex.ts"
    *
    * const point = LineIndex.fromLineStarts("a\rb", [0, 2]).positionAt(2)
-   * console.log(point.line, point.column) // 2 1
+   * void [point.line, point.column]
    * ```
    *
-   * @throws InvalidLineTableError when the table is empty or its first offset is not zero.
    * @category constructors
    */
   static readonly fromLineStarts: {
     (text: string, starts: ReadonlyArray<number>): LineIndex
     (starts: ReadonlyArray<number>): (text: string) => LineIndex
   } = dual(2, (text: string, starts: ReadonlyArray<number>): LineIndex => {
-    if (starts.length === 0 || starts[0] !== 0) {
-      throw InvalidLineTableError.make({ message: "line index: a line table must be non-empty and start at offset 0" })
+    if (A.isReadonlyArrayEmpty(starts) || starts[0] !== 0) {
+      return defect(
+        InvalidLineTableError.make({ message: "line index: a line table must be non-empty and start at offset 0" })
+      )
     }
     return new LineIndex(text, starts)
   })
@@ -196,14 +192,14 @@ export class LineIndex {
    * import { LineIndex } from "./lineIndex.ts"
    *
    * const index = LineIndex.make("abc")
-   * console.log(index.positionAt(-1).column) // 1
-   * console.log(index.positionAt(99).column) // 4
+   * void (index.positionAt(-1).column)
+   * void (index.positionAt(99).column)
    * ```
    *
    * @category getters
    */
   positionAt(offset: number): LineColumn.Encoded {
-    const clamped = Math.min(Math.max(offset, 0), this.text.length)
+    const clamped = Num.clamp({ minimum: 0, maximum: this.text.length })(offset)
 
     let low = 0
     let high = this.lineStarts.length - 1

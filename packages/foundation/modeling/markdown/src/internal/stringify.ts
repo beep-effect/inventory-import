@@ -1,66 +1,71 @@
-// Canonical markdown serialization: an mdast-shaped tree in, markdown source
-// out. Original code (nothing here is ported verbatim); commonmark.js's
-// excluded render/commonmark.js and mdast-util-to-markdown informed the
-// escaping approach as prior art, but the operational authority is the
-// corpus-wide re-parse property in
-// `__test__/e2e/stringify-roundtrip.e2e.test.ts`: emitted text must re-parse
-// to a render-equivalent document.
-//
-// THE CANONICAL DEFAULTS TABLE — fidelity fields win when present; when
-// absent these spellings apply:
-//
-//   heading         ATX (`#` × depth); setext only via fidelity, depth <= 2
-//   emphasis        `*`     strong  `**`    (flipped to `_` at run junctions)
-//   bullet list     `-`     ordered delimiter `.`   start `1`
-//   list spread     absent reads as tight
-//   code            absent `fenceChar` reads as INDENTED (the node contract:
-//                   absence is how fenced and indented are told apart), with
-//                   a representability escape to a backtick fence when the
-//                   value has a lang/meta, is empty, or has a blank first or
-//                   last line
-//   fence length    max(3, fidelity, longest interior run + 1)
-//   thematic break  `***` (never `---`, which could read as setext under a
-//                   lazy paragraph or as frontmatter at offset 0)
-//   hard break      backslash
-//   table align     `---` / `:--` / `--:` / `:-:`, `---` when unknown
-//   frontmatter     `---` yaml, `+++` toml, `---json` json; closed by `---`
-//                   (`+++` for toml)
-//
-// Escaping strategy: an always-escape set for inline text (backslash,
-// backtick, `*`, `[`, `]`, `<`, `~`, `|`) plus line-start escapes (`#`, `>`,
-// `+`, `-`, `=`, and ordered-list-marker digit runs) applied at the start of
-// the block and after every emitted newline. Three characters escape only
-// where they could actually bind, so `parse ∘ stringify` is the identity on
-// ordinary prose: `_` is raw when both neighbours in the same text value are
-// Unicode alphanumerics (an intraword `_` can neither open nor close
-// emphasis; a value boundary counts as not alphanumeric, so an edge `_` stays
-// escaped whatever the sibling is); `&` is raw unless the rest of the value
-// is entity-shaped (the engine's own ENTITY grammar, any name-shaped run —
-// the entity map is not consulted), with a value-final `&` escaped only when
-// a sibling follows; `>` is escaped only at a line start, the one place it
-// binds. In a heading, `#` is escaped only at the head of a `#` run that a
-// space or the value start precedes and nothing but whitespace follows to the
-// value end — the closing-sequence shape — with a following sibling treated
-// as content that may still be blank, so the escape stays.
-// Autolink defense under gfm: a `.` right after a boundary-preceded `www` and
-// a `:` right after a scheme word (http/https/ftp/mailto/xmpp) are escaped so
-// raw-source literal scanners cannot fire; escapes decode away, so the text
-// is unchanged. Escape `@` too: the email postprocess retains source escape
-// provenance and leaves escaped addresses as plain text.
-//
-// Unrepresentable shapes (documented, synthesized-tree-only — the parser
-// never produces them): a tight list whose item holds multiple blocks, two
-// adjacent `Delete` siblings, a `Break` inside a heading or table cell
-// (serialized as a space), text lines starting with 4+ spaces, and a
-// `Frontmatter` node anywhere but the head of `Root`.
-//
-// Depth guard: serialization recurses over the tree, so the shared
-// `MAX_NESTING_DEPTH` cap applies (a decoded hostile tree must trip a typed
-// guard, never a RangeError). Blocks and inlines share one counter.
+/**
+ * Canonical markdown serialization: an mdast-shaped tree in, markdown source
+ * out. Original code (nothing here is ported verbatim); commonmark.js's
+ * excluded render/commonmark.js and mdast-util-to-markdown informed the
+ * escaping approach as prior art, but the operational authority is the
+ * corpus-wide re-parse property in
+ * `stringify-roundtrip.e2e.test`: emitted text must re-parse
+ * to a render-equivalent document.
+ *
+ * THE CANONICAL DEFAULTS TABLE — fidelity fields win when present; when
+ * absent these spellings apply:
+ *
+ * heading         ATX (`#` × depth); setext only via fidelity, depth <= 2
+ * emphasis        `*`     strong  `**`    (flipped to `_` at run junctions)
+ * bullet list     `-`     ordered delimiter `.`   start `1`
+ * list spread     absent reads as tight
+ * code            absent `fenceChar` reads as INDENTED (the node contract:
+ * absence is how fenced and indented are told apart), with
+ * a representability escape to a backtick fence when the
+ * value has a lang/meta, is empty, or has a blank first or
+ * last line
+ * fence length    max(3, fidelity, longest interior run + 1)
+ * thematic break  `***` (never `---`, which could read as setext under a
+ * lazy paragraph or as frontmatter at offset 0)
+ * hard break      backslash
+ * table align     `---` / `:--` / `--:` / `:-:`, `---` when unknown
+ * frontmatter     `---` yaml, `+++` toml, `---json` json; closed by `---`
+ * (`+++` for toml)
+ *
+ * Escaping strategy: an always-escape set for inline text (backslash,
+ * backtick, `*`, `[`, `]`, `<`, `~`, `|`) plus line-start escapes (`#`, `>`,
+ * `+`, `-`, `=`, and ordered-list-marker digit runs) applied at the start of
+ * the block and after every emitted newline. Three characters escape only
+ * where they could actually bind, so `parse ∘ stringify` is the identity on
+ * ordinary prose: `_` is raw when both neighbours in the same text value are
+ * Unicode alphanumerics (an intraword `_` can neither open nor close
+ * emphasis; a value boundary counts as not alphanumeric, so an edge `_` stays
+ * escaped whatever the sibling is); `&` is raw unless the rest of the value
+ * is entity-shaped (the engine's own ENTITY grammar, any name-shaped run —
+ * the entity map is not consulted), with a value-final `&` escaped only when
+ * a sibling follows; `>` is escaped only at a line start, the one place it
+ * binds. In a heading, `#` is escaped only at the head of a `#` run that a
+ * space or the value start precedes and nothing but whitespace follows to the
+ * value end — the closing-sequence shape — with a following sibling treated
+ * as content that may still be blank, so the escape stays.
+ * Autolink defense under gfm: a `.` right after a boundary-preceded `www` and
+ * a `:` right after a scheme word (http/https/ftp/mailto/xmpp) are escaped so
+ * raw-source literal scanners cannot fire; escapes decode away, so the text
+ * is unchanged. Escape `@` too: the email postprocess retains source escape
+ * provenance and leaves escaped addresses as plain text.
+ *
+ * Unrepresentable shapes (documented, synthesized-tree-only — the parser
+ * never produces them): a tight list whose item holds multiple blocks, two
+ * adjacent `Delete` siblings, a `Break` inside a heading or table cell
+ * (serialized as a space), text lines starting with 4+ spaces, and a
+ * `Frontmatter` node anywhere but the head of `Root`.
+ *
+ * Depth guard: serialization recurses over the tree, so the shared
+ * `MAX_NESTING_DEPTH` cap applies (a decoded hostile tree must trip a typed
+ * guard, never a RangeError). Blocks and inlines share one counter.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual, pipe } from "effect/Function"
 import * as Match from "effect/Match"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -69,33 +74,12 @@ import * as Str from "effect/String"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { replaceAllWith } from "@beep/utils/Str"
 
+import { defect } from "@beep/utils/Defect"
+
 import { GuardExceeded } from "./carriers.ts"
 import { $I } from "./identity.ts"
 import { MAX_NESTING_DEPTH } from "./limits.ts"
-import type {
-  Code,
-  Definition,
-  Emphasis,
-  EmphasisChar,
-  FenceChar,
-  FlowContent,
-  FootnoteDefinition,
-  Frontmatter,
-  Heading,
-  List,
-  ListItem,
-  MdxJsxAttributeContent,
-  MdxJsxFlowElement,
-  MdxJsxTextElement,
-  MdxjsEsm,
-  Paragraph,
-  PhrasingContent,
-  ReferenceType,
-  Root,
-  Strong,
-  Table,
-  TableAlign
-} from "./nodes.ts"
+import type { Code, Definition, Emphasis, EmphasisChar, FenceChar, FlowContent, FootnoteDefinition, Frontmatter, Heading, List, ListItem, MdxjsEsm, MdxJsxAttributeContent, MdxJsxFlowElement, MdxJsxTextElement, Paragraph, PhrasingContent, ReferenceType, Root, Strong, Table, TableAlign } from "../MarkdownNode.ts"
 import { ENTITY } from "./unescape.ts"
 
 /**
@@ -156,7 +140,7 @@ const guard: {
 } = dual(2, (state: StringifyState, node: { position: { start: { offset: number } } }): void => {
   state.depth += 1
   if (state.depth > MAX_NESTING_DEPTH) {
-    throw GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, state.depth, node.position.start.offset)
+    return defect(GuardExceeded.new("NestingDepthExceeded", MAX_NESTING_DEPTH, state.depth, node.position.start.offset)
   }
 })
 
@@ -244,7 +228,7 @@ const isClosingHashRun: {
   (index: number, followingText: string, nonTextFollows: boolean): (value: string) => boolean
 } = dual(4, (value: string, index: number, followingText: string, nonTextFollows: boolean): boolean => {
   const before = charAt(value, index - 1)
-  if (before !== "" && before !== " " && before !== "\t") return false
+  if (Str.isNonEmpty(before) && before !== " " && before !== "\t") return false
   if (nonTextFollows) return true
   reHashRun.lastIndex = index
   reHashRun.test(value)
@@ -272,7 +256,7 @@ const reEntityPrefixAt = /&[#a-zA-Z0-9]*/y
 
 /**
  * Whether the `&` at `value[index]` binds as a character reference, tested
- * against the contiguous text that will actually be emitted (Text("&a") +
+ * against the contiguous text that will actually be emitted (Text("&a")) +
  * Text("mp;") must not fuse). A run a non-text sibling could still complete
  * (`&`, `&am`, `&#12`) is escaped, since that sibling's bytes are unknowable
  * here. Only an entity-shaped run reaching the value end can depend on the
@@ -761,7 +745,7 @@ const literalLineStart = (cursor: EscapeCursor, char: string): boolean => {
   const marker = ORDERED_MARKER.exec(line)?.[0]
   if (marker !== undefined) {
     const after = charAt(line, marker.length)
-    if (after === "" || isSpaceOrTab(after)) {
+    if (Str.isEmpty(after) || isSpaceOrTab(after)) {
       cursor.pushOrderedMarker(marker)
       return true
     }
@@ -783,12 +767,12 @@ const literalLineStart = (cursor: EscapeCursor, char: string): boolean => {
  */
 const literalBackslash = (cursor: EscapeCursor): string => {
   const next = charAt(cursor.value, cursor.index + 1)
-  if (next !== "" && reAsciiPunctuation.test(next)) {
+  if (Str.isNonEmpty(next) && reAsciiPunctuation.test(next)) {
     cursor.index += 1
     return `\\${next}`
   }
-  const followed = cursor.followingText !== "" || cursor.nonTextFollows
-  return next === "" && followed ? "\\\\" : "\\"
+  const followed = Str.isNonEmpty(cursor.followingText) || cursor.nonTextFollows
+  return Str.isEmpty(next) && followed ? "\\\\" : "\\"
 }
 
 /**
@@ -831,15 +815,23 @@ const LITERAL_SPECIAL: Readonly<Record<string, true>> = {
  * characters up to the next one that may need an escape. The newline rules
  * are the canonical ones: they are all structural.
  */
+const pushLiteralChar = (args: { readonly cursor: EscapeCursor; readonly char: string }): void => {
+  const escape = LITERAL_ESCAPE[args.char]
+  args.cursor.push(escape === undefined ? args.char : escape(args.cursor), false)
+}
+
 const literalStep = (cursor: EscapeCursor): void => {
   const char = charAt(cursor.value, cursor.index)
   if (!cursor.lineStart && LITERAL_SPECIAL[char] !== true) {
     cursor.pushRun(cursor.nextSpecial(reLiteralSpecial))
-  } else if (char === "\n") {
+    return
+  }
+  if (char === "\n") {
     cursor.newline(cursor.adjacentNewline() || cursor.lineStart)
-  } else if (!cursor.lineStart || !literalLineStart(cursor, char)) {
-    const escape = LITERAL_ESCAPE[char]
-    cursor.push(escape === undefined ? char : escape(cursor), false)
+    return
+  }
+  if (!cursor.lineStart || !literalLineStart(cursor, char)) {
+    pushLiteralChar({ cursor, char })
   }
 }
 
@@ -924,7 +916,7 @@ const encodeReferences = (value: string): string => encodeLineFeeds(encodeCarria
  * Wrap a link/image destination, pointy-bracketed when it needs it.
  */
 const destination = (url: string): string =>
-  url === "" || A.some([...url], forcesPointy) || !balancedParens(url)
+  Str.isEmpty(url) || A.some(A.fromIterable(url), forcesPointy) || !balancedParens(url)
     ? `<${escapePointyDestination(encodeReferences(url))}>`
     : encodeAmpersands(url)
 
@@ -939,7 +931,7 @@ const balancedParens = (url: string): boolean => {
   let open = 0
   for (const char of url) {
     open += PAREN_DELTA[char] ?? 0
-    if (open < 0 || open > 32) return false
+    if (!Num.between({ minimum: 0, maximum: 32 })(open)) return false
   }
   return open === 0
 }
@@ -975,7 +967,7 @@ const inlineCode = (value: string): string => {
   // value touching a backtick at either end, or one that starts AND could
   // lose its real leading/trailing space. An all-space value is never
   // stripped, so it must NOT be padded.
-  const allSpace = value !== "" && Str.trim(value) === ""
+  const allSpace = Str.isNonEmpty(value) && Str.isEmpty(Str.trim(value))
   const padded = !allSpace && reCodeSpanEdge.test(value) ? ` ${value} ` : value
   return `${fence}${padded}${fence}`
 }
@@ -1045,7 +1037,7 @@ interface InlineRun {
 
 /** Append a (non-empty) chunk to the run's output, committing the previously pending one. */
 const emit = (run: InlineRun, text: string): void => {
-  if (text !== "") {
+  if (Str.isNonEmpty(text)) {
     run.out += run.pending
     run.previous = run.pending
     run.pending = text
@@ -1098,7 +1090,7 @@ const openTextRun = (run: InlineRun): void => {
 const nextNonEmptySibling = (run: InlineRun): PhrasingContent | undefined => {
   let nextIndex = run.index + 1
   let next = run.children[nextIndex]
-  while (next?.type === "text" && next.value === "") {
+  while (next?.type === "text" && Str.isEmpty(next.value)) {
     nextIndex += 1
     next = run.children[nextIndex]
   }
@@ -1236,7 +1228,7 @@ const reSurrogatePair = /^[\uD800-\uDBFF][\uDC00-\uDFFF]$/
 /** The last code point emitted so far, or `undefined` before any output. */
 const lastCodePoint = (out: string): string | undefined => {
   const pair = Str.slice(-2)(out)
-  return out === "" ? undefined : reSurrogatePair.test(pair) ? pair : Str.slice(-1)(out)
+  return Str.isEmpty(out) ? undefined : reSurrogatePair.test(pair) ? pair : Str.slice(-1)(out)
 }
 
 const serializeInlines: {
@@ -1279,7 +1271,7 @@ const serializeInlines: {
     }
     for (const child of children) {
       guard(state, child)
-      run.atEdge = run.pending === "" || run.index === children.length - 1
+      run.atEdge = Str.isEmpty(run.pending) || run.index === children.length - 1
       serializeInline(child)(run)
       run.index += 1
       unguard(state)
@@ -1340,7 +1332,7 @@ const treeContainsMdx = (root: WalkableNode): boolean => {
 
 /**
  * The oracle's `indentLines` line model (mdast-util-to-markdown
- * `lib/util/indent-lines.js`): lines split on every terminator spelling
+ * `indent-lines`): lines split on every terminator spelling
  * (`\r\n`, `\n`, bare `\r`), terminators preserved verbatim between the
  * mapped lines, and `blank` meaning an empty line — so a blank CRLF line
  * stays bare instead of having a retained `\r` treated as content.
@@ -1355,12 +1347,12 @@ const mapMdxLines: {
   let index = 0
   for (let match = eol.exec(value); match !== null; match = eol.exec(value)) {
     const line = Str.slice(start, match.index)(value)
-    result.push(map(line, index, line === ""), match[0])
+    result.push(map(line, index, Str.isEmpty(line)), match[0])
     start = match.index + match[0].length
     index += 1
   }
   const last = Str.slice(start)(value)
-  result.push(map(last, index, last === ""))
+  result.push(map(last, index, Str.isEmpty(last)))
   return A.join(result, "")
 })
 
@@ -1448,7 +1440,7 @@ const mdxJsxFlowOpeningTag: {
         A.map(attributes, (attribute) => `${indent}  ${attribute}`),
         "\n"
       )}\n${indent}`
-    : attributesOnOneLine === ""
+    : Str.isEmpty(attributesOnOneLine)
       ? ""
       : ` ${attributesOnOneLine}`
   const slash = selfClosing ? `${attributesOnTheirOwnLine ? "" : " "}/` : ""
@@ -1508,7 +1500,7 @@ const prefixLines: {
 } = dual(3, (content: string, prefix: string, blankPrefix: string): string =>
   pipe(
     Str.split(content, "\n"),
-    A.map((line) => (line === "" ? blankPrefix : `${prefix}${line}`)),
+    A.map((line) => (Str.isEmpty(line) ? blankPrefix : `${prefix}${line}`)),
     A.join("\n")
   )
 )
@@ -1526,7 +1518,7 @@ const hangingIndent: {
     lines,
     A.map((line, index) => {
       if (index === 0) return `${marker}${line}`
-      return line === "" ? "" : `${indent}${line}`
+      return Str.isEmpty(line) ? "" : `${indent}${line}`
     }),
     A.join("\n")
   )
@@ -1553,7 +1545,7 @@ const encodeCodeInfo: {
 /** Indent every non-blank line by four spaces; blank lines stay bare. */
 const indentCodeBlock = (lines: ReadonlyArray<string>): string =>
   A.join(
-    A.map(lines, (line) => (line === "" ? "" : `    ${line}`)),
+    A.map(lines, (line) => (Str.isEmpty(line) ? "" : `    ${line}`)),
     "\n"
   )
 
@@ -1574,7 +1566,7 @@ const indentable: {
     node.meta === undefined &&
     A.match(lines, {
       onEmpty: () => false,
-      onNonEmpty: (nonEmpty) => A.headNonEmpty(nonEmpty) !== "" && A.lastNonEmpty(nonEmpty) !== ""
+      onNonEmpty: (nonEmpty) => Str.isNonEmpty(A.headNonEmpty(nonEmpty)) && Str.isNonEmpty(A.lastNonEmpty(nonEmpty))
     })
 )
 
@@ -1588,22 +1580,24 @@ const fenceInfo: {
   return `${encodeCodeInfo(node.lang, true, char)}${meta}`
 })
 
+const renderFencedCode = (args: { readonly node: Code; readonly value: string }): string => {
+  const char = args.node.fenceChar ?? "`"
+  const longest = longestMatch(args.value, char === "`" ? reBacktickRun : reTildeRun)
+  const fence = Str.repeat(Math.max(3, args.node.fenceLength ?? 0, longest + 1))(char)
+  const body = Str.isEmpty(args.value) ? "" : `${args.value}\n`
+  return `${fence}${fenceInfo(args.node, char)}\n${body}${fence}`
+}
+
 const serializeCode: {
   (node: Code, forceFence: boolean): string
   (forceFence: boolean): (node: Code) => string
 } = dual(2, (node: Code, forceFence: boolean): string => {
-  // The parser's code values end with the block's final line terminator;
-  // it belongs to block structure, not content, on the way back out.
   const value = Str.endsWith("\n")(node.value) ? Str.slice(0, -1)(node.value) : node.value
-  const lines = value === "" ? [] : Str.split(value, "\n")
+  const lines = Str.isEmpty(value) ? [] : Str.split(value, "\n")
   if (indentable(node, lines, forceFence)) {
     return indentCodeBlock(lines)
   }
-  const char = node.fenceChar ?? "`"
-  const longest = longestMatch(value, char === "`" ? reBacktickRun : reTildeRun)
-  const fence = Str.repeat(Math.max(3, node.fenceLength ?? 0, longest + 1))(char)
-  const body = value === "" ? "" : `${value}\n`
-  return `${fence}${fenceInfo(node, char)}\n${body}${fence}`
+  return renderFencedCode({ node, value })
 })
 
 const setextUnderline: {
@@ -1623,11 +1617,11 @@ const serializeHeading: {
   // the line-start escapes apply; ATX content follows the `# ` prefix.
   const setext = heading.headingStyle === "setext" && heading.depth <= 2
   const content = serializeInlines(heading.children, HEADING_CONTEXT, state, setext)
-  if (setext && content !== "") {
+  if (setext && Str.isNonEmpty(content)) {
     return `${content}\n${setextUnderline(heading, content)}`
   }
   const hashes = Str.repeat(heading.depth)("#")
-  return content === "" ? hashes : `${hashes} ${content}`
+  return Str.isEmpty(content) ? hashes : `${hashes} ${content}`
 })
 
 const serializeDefinition = (node: Definition): string =>
@@ -1649,13 +1643,13 @@ const serializeFootnoteDefinition: {
   // paragraph. The bare-marker form starts the content on its own line.
   const bareMarker = node.children[0]?.type === "code"
   if (bareMarker) {
-    return A.join([marker, ...A.map(lines, (line) => (line === "" ? "" : `    ${line}`))], "\n")
+    return A.join([marker, ...A.map(lines, (line) => (Str.isEmpty(line) ? "" : `    ${line}`))], "\n")
   }
   return pipe(
     lines,
     A.map((line, index) => {
       if (index === 0) return `${marker} ${line}`
-      return line === "" ? "" : `    ${line}`
+      return Str.isEmpty(line) ? "" : `    ${line}`
     }),
     A.join("\n")
   )
@@ -1751,7 +1745,7 @@ const serializeListItem: {
   unguard(state)
   const checkbox = item.checked === undefined ? "" : item.checked ? "[x] " : "[ ] "
   const content = `${checkbox}${inner}`
-  if (content === "") return Str.trimEnd(marker)
+  if (Str.isEmpty(content)) return Str.trimEnd(marker)
   return hangingIndent(content, marker)
 })
 
@@ -1879,7 +1873,7 @@ const serializeBlock = Match.type<Block>().pipe(
   Match.discriminator("type")("frontmatter", (child) => (run: BlockRun) => {
     const open = child.format === "toml" ? "+++" : child.format === "json" ? "---json" : "---"
     const close = child.format === "toml" ? "+++" : "---"
-    run.parts.push(child.value === "" ? `${open}\n${close}` : `${open}\n${child.value}\n${close}`)
+    run.parts.push(Str.isEmpty(child.value) ? `${open}\n${close}` : `${open}\n${child.value}\n${close}`)
     run.previousListMarker = undefined
   }),
   Match.discriminator("type")("mdxJsxFlowElement", (child) => (run: BlockRun) => {
@@ -1946,7 +1940,7 @@ const serializeBlocks: {
  * import { Root } from "@beep/markdown/MarkdownNode";
  *
  * const root = Root.make({ children: [] });
- * console.log(JSON.stringify(stringifyTree(root))) // ""
+ * void (JSON.stringify(stringifyTree(root)))
  * ```
  *
  * @category formatting
@@ -1954,5 +1948,5 @@ const serializeBlocks: {
 export const stringifyTree = (root: Root): string => {
   const state: StringifyState = { depth: 0, jsxDepth: 0, mdx: treeContainsMdx(root) }
   const body = serializeBlocks(root.children, state)
-  return body === "" ? "" : `${body}\n`
+  return Str.isEmpty(body) ? "" : `${body}\n`
 }

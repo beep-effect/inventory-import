@@ -4,6 +4,8 @@ import * as Effect from "effect/Effect"
 import { identity } from "effect/Function"
 import * as S from "effect/Schema"
 
+import { UnknownValue } from "@beep/schema/Wire"
+
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
@@ -21,13 +23,11 @@ import { renderHtml } from "../support/htmlWriter.ts"
 import { normalizeHtml } from "../support/normalizeHtml.ts"
 import { renderOracleHtml } from "../support/oracle.ts"
 
-const UnknownJson = S.fromJsonString(S.Unknown)
-
 const prose = Arbitrary.schema(S.String).pipe(
   Arbitrary.map(
     (value) =>
       `word${A.join(
-        A.map(Array.from(value), (char) => O.getOrThrow(Str.codePointAt(char, 0)).toString(16)),
+        A.map(A.fromIterable(value), (char) => O.getOrThrow(Str.codePointAt(char, 0)).toString(16)),
         ""
       )}`
   )
@@ -59,6 +59,7 @@ describe("stringify property floor and README fidelity", () => {
 })
 
 describe("text escaping against commonmark.js 0.31.2 with fixed seeds and high run counts", () => {
+  // literal-case: CommonMark, GFM, and mdast specification spellings
   const Fragment = S.Literals([
     "a",
     "Z",
@@ -117,12 +118,12 @@ describe("text escaping against commonmark.js 0.31.2 with fixed seeds and high r
       assert.strictEqual(
         oracle(emitted),
         normalizeHtml(renderHtml(tree)),
-        `paragraph parsing strips edge whitespace, so the text is framed in x; emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+        `paragraph parsing strips edge whitespace, so the text is framed in x; emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
       )
       assert.strictEqual(
         ours(emitted),
         oracle(emitted),
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+        `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
       )
       return true
     },
@@ -138,12 +139,12 @@ describe("text escaping against commonmark.js 0.31.2 with fixed seeds and high r
       assert.deepStrictEqual(
         A.map(reparsed.children, (child) => child.type),
         ["paragraph"],
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+        `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
       )
       assert.strictEqual(
         ours(emitted),
         oracle(emitted),
-        `emitted: ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(emitted), identity)}`
+        `emitted: ${Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(emitted), identity)}`
       )
       return true
     },

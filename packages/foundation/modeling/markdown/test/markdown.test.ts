@@ -5,6 +5,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { identity } from "effect/Function"
+import * as Num from "effect/Number"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -33,7 +34,8 @@ const walk = (node: MarkdownNode, visit: (n: MarkdownNode) => void): void => {
 const throwingOptions = (): MarkdownParseOptions =>
   new Proxy(MarkdownParseOptions.make({}), {
     get(target, key, receiver) {
-      if (key === "dialect") throw new Error("boom: a programmer error, not a carrier")
+      if (key === "dialect")
+        return Result.getOrThrowWith(Result.fail(new Error("boom: a programmer error, not a carrier")), identity)
       return Reflect.get(target, key, receiver)
     }
   })
@@ -65,7 +67,6 @@ describe("Markdown.parseResult", () => {
     if (Result.isSuccess(result)) return
     const error = result.failure
     assert.instanceOf(error, MarkdownParseError)
-    assert.strictEqual(error._tag, "MarkdownParseError")
     assert.strictEqual(error.diagnostic.code, "NestingDepthExceeded")
   })
 
@@ -142,8 +143,9 @@ describe("Markdown.parseResult", () => {
 })
 
 describe("Markdown.parse", () => {
-  it.effect("succeeds with the same tree parseResult returns", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "succeeds with the same tree parseResult returns",
+    Effect.fnUntraced(function* () {
       const source = "# Title\n\n- a\n- b\n\n[x]: /u\n"
       const viaEffect = yield* Markdown.parse(source)
       const viaResult = Markdown.parseResult(source)
@@ -153,8 +155,9 @@ describe("Markdown.parse", () => {
     })
   )
 
-  it.effect("fails with the same error parseResult fails with", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails with the same error parseResult fails with",
+    Effect.fnUntraced(function* () {
       const viaEffect = yield* Effect.exit(Markdown.parse(nestingBomb))
       const viaResult = Markdown.parseResult(nestingBomb)
       assertFailure(viaResult, viaResult.pipe(Result.flip, Result.getOrThrow))
@@ -162,8 +165,9 @@ describe("Markdown.parse", () => {
     })
   )
 
-  it.effect("surfaces a non-carrier throw as a defect, not a typed failure", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "surfaces a non-carrier throw as a defect, not a typed failure",
+    Effect.fnUntraced(function* () {
       const exit = yield* Effect.exit(Markdown.parse("a paragraph\n", throwingOptions()))
       assertExitFailure(
         exit,
@@ -226,11 +230,12 @@ describe("MarkdownParseOptions", () => {
 })
 
 describe("Markdown.MarkdownFromString", () => {
-  const decode = S.decodeUnknownEffect(Markdown.MarkdownFromString)
-  const encode = S.encodeEffect(Markdown.MarkdownFromString)
+  const decode = Markdown.MarkdownFromString.decodeUnknownEffect
+  const encode = Markdown.MarkdownFromString.encodeEffect
 
-  it.effect("decodes markdown source into a Root", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes markdown source into a Root",
+    Effect.fnUntraced(function* () {
       const root = yield* decode("para *em*\n")
       assert(S.is(Root)(root))
       assert.deepStrictEqual(
@@ -240,27 +245,30 @@ describe("Markdown.MarkdownFromString", () => {
     })
   )
 
-  it.effect("fails to decode a non-string", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails to decode a non-string",
+    Effect.fnUntraced(function* () {
       const exit = yield* Effect.exit(decode(42))
       const error = Exit.findError(exit)
       assertSuccess(error, Result.getOrThrow(error))
     })
   )
 
-  it.effect("encodes a tree back to markdown source", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "encodes a tree back to markdown source",
+    Effect.fnUntraced(function* () {
       const root = yield* decode("para *em*\n")
       const emitted = yield* encode(root)
       assert.strictEqual(emitted, "para *em*\n")
     })
   )
 
-  it.effect("admits a decoded tree once, through the decode target alone", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "admits a decoded tree once, through the decode target alone",
+    Effect.fnUntraced(function* () {
       const parseResult = vi.spyOn(Markdown, "parseResult")
       const parse = vi.spyOn(Markdown, "parse")
-      try {
+      yield* Effect.gen(function* () {
         const root = yield* decode("# Title\n\n> para *em*\n")
         assert(S.is(Root)(root))
         assert.strictEqual(
@@ -269,10 +277,14 @@ describe("Markdown.MarkdownFromString", () => {
           "the decode target S.toType(Root) is the one checked admission; routing through parseResult would make, walk and copy the tree again"
         )
         assert.strictEqual(parse.mock.calls.length, 0)
-      } finally {
-        parseResult.mockRestore()
-        parse.mockRestore()
-      }
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            parseResult.mockRestore()
+            parse.mockRestore()
+          })
+        )
+      )
     })
   )
 })
@@ -334,7 +346,7 @@ describe("Markdown parse invariants", () => {
       let ok = true
       walk(result.success, (node) => {
         const { start, end } = node.position
-        if (!(start.offset >= 0 && start.offset <= end.offset && end.offset <= text.length)) {
+        if (!(Num.between({ minimum: 0, maximum: end.offset })(start.offset) && end.offset <= text.length)) {
           ok = false
         }
       })

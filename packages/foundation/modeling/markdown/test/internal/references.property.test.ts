@@ -1,14 +1,15 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
 
 import { assertNone, assertSome } from "@effect/vitest/utils"
-import * as O from "effect/Option"
 
 import {
   normalizeLabelText,
@@ -50,12 +51,12 @@ describe("reference parser property floor", () => {
     )
     assert.isTrue(S.is(ParsedReference)(untitled))
     assertNone(parseReference("paragraph text"))
-    assert.isFalse(S.is(ParsedReference)({ ...parsed, title: 1 }))
+    assert.isFalse(S.is(ParsedReference)(Struct.assign(parsed, { title: 1 })))
     for (const field of ["key", "identifier", "label", "url"]) {
-      assert.isFalse(S.is(ParsedReference)({ ...parsed, [field]: 1 }))
+      assert.isFalse(S.is(ParsedReference)(Struct.assign(parsed, { [field]: 1 })))
     }
     for (const length of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])
-      assert.isFalse(S.is(ParsedReference)({ ...parsed, length }))
+      assert.isFalse(S.is(ParsedReference)(Struct.assign(parsed, { length })))
   })
   it.effect.prop(
     "label normalization is idempotent and bracket fidelity holds",

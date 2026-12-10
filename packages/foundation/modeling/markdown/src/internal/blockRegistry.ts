@@ -1,14 +1,18 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// Port notes: upstream's `blocks` object and `blockStarts` array are module
-// globals. Here they are per-dialect tables, which is the whole point of the
-// restructuring — a dialect is a registry composition and nothing else, so
-// GFM and a future `obsidian` dialect land as new construct modules with
-// no change to any public API.
-//
-// THE ORDER OF `starts` IS THE ALGORITHM, and it is upstream's order exactly.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * Port notes: upstream's `blocks` object and `blockStarts` array are module
+ * globals. Here they are per-dialect tables, which is the whole point of the
+ * restructuring — a dialect is a registry composition and nothing else, so
+ * GFM and a future `obsidian` dialect land as new construct modules with
+ * no change to any public API.
+ *
+ * THE ORDER OF `starts` IS THE ALGORITHM, and it is upstream's order exactly.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
@@ -69,24 +73,24 @@ class UnknownBlockDialectError extends S.TaggedError<UnknownBlockDialectError, {
  * **Example** (Validate MarkdownDialect)
  *
  * ```ts
- * import { MarkdownDialect } from "./blockRegistry.ts"
+ * import { MarkdownDialectRaw } from "./blockRegistry.ts"
  * import * as S from "effect/Schema"
  *
- * S.is(MarkdownDialect)("gfm") // => true
- * S.is(MarkdownDialect)("mdx") // => false
+ * MarkdownDialectRaw.is("gfm") // => true
+ * MarkdownDialectRaw.is("mdx") // => false
  * ```
  *
  * @category models
  */
 // literal-case: CommonMark, GFM, and mdast specification spellings
-export const MarkdownDialect = LiteralKit(["commonmark", "gfm"]).pipe(
-  $I.annotate("MarkdownDialect", { description: "The grammar names shared by the block and inline registries." })
+export const MarkdownDialectRaw = LiteralKit(["commonmark", "gfm"]).pipe(
+  $I.annotate("MarkdownDialectRaw", { description: "The grammar names shared by the block and inline registries." })
 )
 
-/** The supported grammar names derived from their schema.
+/**
  * @category models
  */
-export type MarkdownDialect = typeof MarkdownDialect.Type
+export type MarkdownDialectRaw = S.Schema.Type<typeof MarkdownDialectRaw>
 
 /** A line the CommonMark fast path would hide from a GFM start: `[`, `|` or `:` first. */
 const reGfmExtensionStart = /[[|:]/y
@@ -159,7 +163,7 @@ const gfmDialect = new BlockDialect(
   )
 )
 
-const dialects = HashMap.fromIterable<MarkdownDialect, BlockDialect>([
+const dialects = HashMap.fromIterable<MarkdownDialectRaw, BlockDialect>([
   ["commonmark", commonmarkDialect],
   ["gfm", gfmDialect]
 ])
@@ -176,12 +180,13 @@ const dialects = HashMap.fromIterable<MarkdownDialect, BlockDialect>([
  * ```ts
  * import { blockDialect } from "./blockRegistry.ts"
  *
- * console.log(blockDialect("commonmark").starts.length) // 8
+ * void (blockDialect("commonmark").starts.length)
  * ```
  *
  * @category converting
  */
-export const blockDialect = (dialect: MarkdownDialect): BlockDialect =>
-  O.getOrThrowWith(HashMap.get(dialects, dialect), () =>
-    UnknownBlockDialectError.make({ message: `unknown markdown dialect: ${String(dialect)}` })
+export const blockDialect = (dialect: MarkdownDialectRaw): BlockDialect =>
+  dialects.pipe(
+    HashMap.get(dialect),
+    O.getOrThrowWith(() => UnknownBlockDialectError.make({ message: `unknown markdown dialect: ${String(dialect)}` }))
   )

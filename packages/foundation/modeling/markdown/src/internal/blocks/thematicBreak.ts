@@ -1,9 +1,13 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// Port notes: `markerChar` is a fidelity extra with no upstream counterpart —
-// upstream renders `<hr />` and forgets which character drew it.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * Port notes: `markerChar` is a fidelity extra with no upstream counterpart —
+ * upstream renders `<hr />` and forgets which character drew it.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 import * as Result from "effect/Result"
@@ -11,10 +15,11 @@ import * as S from "effect/Schema"
 
 import * as O from "@beep/utils/Option"
 
+import type { ThematicBreak } from "../../MarkdownNode.ts"
+import { ThematicBreakChar } from "../../MarkdownNode.ts"
 import type { BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
 import { BlockConstruct, BlockStart, containsNothing, leafMaterializer, neverContinues } from "../blockTypes.ts"
-import type { ThematicBreak } from "../nodes.ts"
-import { ThematicBreakChar, trustedNode } from "../nodes.ts"
+import { trustedNode } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 import { matchesAt } from "../preprocess.ts"
 
@@ -31,7 +36,7 @@ const decodeThematicBreakChar = S.decodeUnknownResult(ThematicBreakChar)
  * ```ts
  * import { thematicBreakConstruct } from "./thematicBreak.ts"
  *
- * console.log(thematicBreakConstruct.canContain("paragraph")) // false
+ * void (thematicBreakConstruct.canContain("paragraph"))
  * ```
  *
  * @category converting
@@ -59,7 +64,7 @@ export const thematicBreakConstruct = new BlockConstruct("thematicBreak", false,
  * ```ts
  * import { thematicBreakStart } from "./thematicBreak.ts"
  *
- * console.log(thematicBreakStart.name) // thematicBreak
+ * void (thematicBreakStart.name)
  * ```
  *
  * @category converting

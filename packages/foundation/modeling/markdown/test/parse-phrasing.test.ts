@@ -6,7 +6,7 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import type { MarkdownParseOptions } from "@beep/markdown/Markdown"
-import { Markdown } from "@beep/markdown/Markdown"
+import { Markdown, MarkdownParseError } from "@beep/markdown/Markdown"
 import type { PhrasingContent } from "@beep/markdown/MarkdownNode"
 
 import { MAX_NESTING_DEPTH } from "../src/internal/limits.ts"
@@ -100,13 +100,14 @@ describe("Markdown.parsePhrasingResult", () => {
     const result = Markdown.parsePhrasingResult(`${markers}a${markers}`)
     assertFailure(result, result.pipe(Result.flip, Result.getOrThrow))
     if (Result.isFailure(result)) {
-      assert.strictEqual(result.failure._tag, "MarkdownParseError")
+      assert.instanceOf(result.failure, MarkdownParseError)
       assert.strictEqual(result.failure.diagnostic.code, "NestingDepthExceeded")
     }
   })
 
-  it.effect("the Effect twin agrees with the Result primitive", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "the Effect twin agrees with the Result primitive",
+    Effect.fnUntraced(function* () {
       const nodes = yield* Markdown.parsePhrasing("x *y*")
       assert.deepStrictEqual(nodes, phrasing("x *y*"))
     })

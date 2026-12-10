@@ -1,36 +1,40 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `parseOpenBracket`, `parseBang` and `parseCloseBracket`: links and images,
-// inline and by reference.
-//
-// Port notes, three changes from upstream:
-//
-// 1. A reference that matches the refmap becomes a `linkReference` /
-//    `imageReference` carrying the identifier, the raw label and the
-//    reference type, instead of upstream's eagerly resolved link with the
-//    destination copied in. This package edits markdown, so which definition
-//    a reference points at has to survive the round trip. Formation is
-//    unchanged: a label with NO matching definition does not form a link at
-//    all and the brackets stay literal text, exactly as upstream has it and
-//    as the spec requires.
-// 2. Destinations and titles are stored DECODED — no percent-encoding — per
-//    mdast (`references.ts` carries the same note).
-// 3. An image's bracket content becomes its `alt` string rather than child
-//    nodes, because mdast images have no children. Upstream computes the same
-//    string at render time by re-rendering the children with tags disabled.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `parseOpenBracket`, `parseBang` and `parseCloseBracket`: links and images,
+ * inline and by reference.
+ *
+ * Port notes, three changes from upstream:
+ *
+ * 1. A reference that matches the refmap becomes a `linkReference` /
+ * `imageReference` carrying the identifier, the raw label and the
+ * reference type, instead of upstream's eagerly resolved link with the
+ * destination copied in. This package edits markdown, so which definition
+ * a reference points at has to survive the round trip. Formation is
+ * unchanged: a label with NO matching definition does not form a link at
+ * all and the brackets stay literal text, exactly as upstream has it and
+ * as the spec requires.
+ * 2. Destinations and titles are stored DECODED — no percent-encoding — per
+ * mdast (`references.ts` carries the same note).
+ * 3. An image's bracket content becomes its `alt` string rather than child
+ * nodes, because mdast images have no children. Upstream computes the same
+ * string at render time by re-rendering the children with tags disabled.
+ *
+ * @packageDocumentation
+ */
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Str from "effect/String"
 
+import type { ReferenceType } from "../../MarkdownNode.ts"
 import type { InlineNode, InlineNodeType } from "../inlineNode.ts"
 import { childrenOf, insertAfter, makeInlineNode, moveSiblings, unlink } from "../inlineNode.ts"
 import type { Bracket, InlineScanner } from "../inlineTypes.ts"
 import { InlineConstruct } from "../inlineTypes.ts"
-import type { ReferenceType } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 import { normalizeReference, ReferenceScanner } from "../references.ts"
 
@@ -79,7 +83,7 @@ const plainTextOf = (nodes: ReadonlyArray<InlineNode>): string => {
   let text = ""
   // A stack of node lists rather than a stack of frames: entries are
   // pushed in reverse so the walk stays left to right.
-  const pending: InlineNode[] = [...nodes].reverse()
+  const pending: InlineNode[] = A.copy(A.reverse(nodes))
 
   while (pending.length > 0) {
     // The loop proves the stack is non-empty; every entry is a real node.
@@ -122,7 +126,7 @@ const leafText = (node: InlineNode): string | undefined => {
  * ```ts
  * import { linkOpenConstruct } from "./link.ts"
  *
- * console.log(linkOpenConstruct.triggers[0]) // [
+ * void (linkOpenConstruct.triggers[0])
  * ```
  *
  * @category converting
@@ -160,7 +164,7 @@ export const linkOpenConstruct = new InlineConstruct("linkOpen", [C_OPEN_BRACKET
  * ```ts
  * import { makeImageOpenConstruct } from "./link.ts"
  *
- * console.log(makeImageOpenConstruct(false).name) // imageOpen
+ * void (makeImageOpenConstruct(false).name)
  * ```
  *
  * @category converting
@@ -190,7 +194,7 @@ export const makeImageOpenConstruct = (caretOpensImage: boolean): InlineConstruc
  * ```ts
  * import { imageOpenConstruct } from "./link.ts"
  *
- * console.log(imageOpenConstruct.triggers[0]) // !
+ * void (imageOpenConstruct.triggers[0])
  * ```
  *
  * @category converting
@@ -316,7 +320,7 @@ const referenceLabel = (
  */
 const matchReference = (scanner: InlineScanner, opener: Bracket, startpos: number): LinkTarget | undefined => {
   const found = referenceLabel(scanner, opener, startpos)
-  if (found === undefined || found.rawLabel === "") {
+  if (found === undefined || Str.isEmpty(found.rawLabel)) {
     return undefined
   }
   const key = normalizeReference(found.rawLabel)
@@ -395,11 +399,23 @@ const flattenImage = (node: InlineNode): void => {
  * ```ts
  * import { makeLinkCloseConstruct } from "./link.ts"
  *
- * console.log(makeLinkCloseConstruct().triggers[0]) // ]
+ * void (makeLinkCloseConstruct().triggers[0])
  * ```
  *
  * @category converting
  */
+const appendUnmatchedClose = (args: {
+  readonly scanner: InlineScanner
+  readonly opener: Bracket | undefined
+  readonly bracketPos: number
+}): true => {
+  args.scanner.appendText("]", args.bracketPos, args.scanner.pos)
+  if (args.opener !== undefined) {
+    args.scanner.removeBracket()
+  }
+  return true
+}
+
 export const makeLinkCloseConstruct = (onNoMatch?: LinkCloseFallback): InlineConstruct =>
   new InlineConstruct("linkClose", [C_CLOSE_BRACKET], (scanner) => {
     const bracketPos = scanner.pos
@@ -408,11 +424,7 @@ export const makeLinkCloseConstruct = (onNoMatch?: LinkCloseFallback): InlineCon
 
     const opener = scanner.brackets
     if (opener === undefined || !opener.active) {
-      scanner.appendText("]", bracketPos, scanner.pos)
-      if (opener !== undefined) {
-        scanner.removeBracket()
-      }
-      return true
+      return appendUnmatchedClose({ scanner, opener, bracketPos })
     }
 
     const target = matchInlineLink(scanner) ?? matchReference(scanner, opener, startpos)
@@ -445,7 +457,7 @@ export const makeLinkCloseConstruct = (onNoMatch?: LinkCloseFallback): InlineCon
  * ```ts
  * import { linkCloseConstruct } from "./link.ts"
  *
- * console.log(linkCloseConstruct.name) // linkClose
+ * void (linkCloseConstruct.name)
  * ```
  *
  * @category converting

@@ -1,11 +1,15 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `parseBackticks`: a run of backticks opens a code span that the next run of
-// exactly the same length closes. Line endings inside become spaces, and one
-// space of padding on each side is stripped when the content is not all
-// spaces.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `parseBackticks`: a run of backticks opens a code span that the next run of
+ * exactly the same length closes. Line endings inside become spaces, and one
+ * space of padding on each side is stripped when the content is not all
+ * spaces.
+ *
+ * @packageDocumentation
+ */
 
 import * as Str from "effect/String"
 
@@ -27,7 +31,7 @@ const reNonSpace = /[^ ]/
  * ```ts
  * import { codeSpanConstruct } from "./codeSpan.ts"
  *
- * console.log(codeSpanConstruct.triggers.join("")) // `
+ * void (codeSpanConstruct.triggers.join(""))
  * ```
  *
  * @category converting

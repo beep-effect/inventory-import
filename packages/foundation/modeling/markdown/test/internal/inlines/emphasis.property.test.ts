@@ -10,26 +10,26 @@ import { DelimiterRun, scanDelims } from "../../../src/internal/inlines/emphasis
 import { fakeScanner } from "./fakeScanner.ts"
 import { describeConstructFloor, floorRuns } from "./propertyFloor.ts"
 
-const Sample = S.Struct({
-  marker: S.Literals(["*", "_", "**", "__", "***"]),
-  content: S.Array(S.Literals(["a", "b", "é", "😀"]))
-})
-const sources = Arbitrary.schema(Sample).pipe(
-  Arbitrary.map((sample) => `prefix ${sample.marker}x${A.join(sample.content, "")}y${sample.marker} suffix`)
-)
+const sources = Arbitrary.schema(
+  S.Struct({
+    // literal-case: CommonMark, GFM, and mdast specification spellings
+    marker: S.Literals(["*", "_", "**", "__", "***"]),
+    // literal-case: CommonMark, GFM, and mdast specification spellings
+    content: S.Array(S.Literals(["a", "b", "é", "😀"]))
+  })
+).pipe(Arbitrary.map((sample) => `prefix ${sample.marker}x${A.join(sample.content, "")}y${sample.marker} suffix`))
 describeConstructFloor({ name: "emphasis", sources })
 
 it.effect.prop(
   "DelimiterRun decode(encode(x)) equals x and never fails",
   [Arbitrary.schema(DelimiterRun)],
-  ([value]) =>
-    Effect.gen(function* () {
-      const encoded = yield* S.encodeEffect(DelimiterRun)(value)
-      const decoded = yield* S.decodeEffect(DelimiterRun)(encoded)
-      assertTrue(S.toEquivalence(DelimiterRun)(decoded, value))
-      const value1 = yield* S.encodeEffect(DelimiterRun)(decoded)
-      assert.deepStrictEqual(value1, encoded)
-    }),
+  Effect.fnUntraced(function* ([value]) {
+    const encoded = yield* S.encodeEffect(DelimiterRun)(value)
+    const decoded = yield* S.decodeEffect(DelimiterRun)(encoded)
+    assertTrue(S.toEquivalence(DelimiterRun)(decoded, value))
+    const value1 = yield* S.encodeEffect(DelimiterRun)(decoded)
+    assert.deepStrictEqual(value1, encoded)
+  }),
   floorRuns
 )
 
@@ -39,8 +39,11 @@ it.effect.prop(
     Arbitrary.schema(
       S.Struct({
         count: S.Int.check(S.isBetween({ minimum: 1, maximum: 40 })),
+        // literal-case: CommonMark, GFM, and mdast specification spellings
         marker: S.Literals(["*", "_"]),
+        // literal-case: CommonMark, GFM, and mdast specification spellings
         before: S.Literals(["", " ", "!", "😀"]),
+        // literal-case: CommonMark, GFM, and mdast specification spellings
         after: S.Literals(["a", "é", "😀"])
       })
     )

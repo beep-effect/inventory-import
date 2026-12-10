@@ -2,11 +2,12 @@ import { assert, it, vi } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
+import { dual, identity } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { InlineCode, Position, Text } from "@beep/markdown/MarkdownNode"
 
@@ -26,7 +27,16 @@ const position: {
     end: { line: 1, column: end + 1, offset: end }
   })
 )
-const drive = (text: string, exercise: (scanner: InlineScanner) => void) => {
+const withCleanup = <A>(args: { readonly run: () => A; readonly cleanup: () => void }): A => {
+  const outcome = Result.try({ try: args.run, catch: identity })
+  args.cleanup()
+  return Result.getOrThrowWith(outcome, identity)
+}
+
+const drive: {
+  (text: string, exercise: (scanner: InlineScanner) => void): ReturnType<typeof parseInlines>
+  (exercise: (scanner: InlineScanner) => void): (text: string) => ReturnType<typeof parseInlines>
+} = dual(2, (text: string, exercise: (scanner: InlineScanner) => void) => {
   const spy = vi.spyOn(Registry, "inlineDialect").mockReturnValue({
     byTrigger: {},
     postprocess: [],
@@ -40,16 +50,18 @@ const drive = (text: string, exercise: (scanner: InlineScanner) => void) => {
       }
     }
   })
-  try {
-    return parseInlines(
-      { text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] },
-      HashMap.empty(),
-      position
-    )
-  } finally {
-    spy.mockRestore()
-  }
-}
+  return withCleanup({
+    run: () =>
+      parseInlines(
+        { text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] },
+        HashMap.empty(),
+        position
+      ),
+    cleanup: () => {
+      spy.mockRestore()
+    }
+  })
+})
 
 it.effect("matches ahead with observable cursor movement and preserves a failed search cursor", () =>
   Effect.sync(() => {
@@ -199,53 +211,62 @@ it.effect("bounds bracket visits when each link close leaves older image and ina
       const expected = parseInlines(source, HashMap.empty(), position)
       let visits = 0
       let deactivating = false
-      const lookup = vi.spyOn(Registry, "inlineDialect").mockReturnValue({
-        ...dialect,
-        byTrigger: R.map(dialect.byTrigger, (constructs) =>
-          A.map(constructs, (construct) => ({
-            ...construct,
-            parse(scanner: InlineScanner) {
-              const deactivate = scanner.deactivateLinkOpeners
-              scanner.deactivateLinkOpeners = () => {
-                deactivating = true
-                try {
-                  deactivate.call(scanner)
-                } finally {
-                  deactivating = false
-                }
-              }
-              try {
-                const previous = scanner.brackets
-                const matched = construct.parse(scanner)
-                const bracket = scanner.brackets
-                if (
-                  (construct.name === "linkOpen" || construct.name === "imageOpen") &&
-                  bracket !== undefined &&
-                  bracket !== previous
-                ) {
-                  const image = bracket.image
-                  scanner.brackets = {
-                    ...bracket,
-                    get image() {
-                      if (deactivating) visits += 1
-                      return image
-                    }
+      const lookup = vi.spyOn(Registry, "inlineDialect").mockReturnValue(
+        Struct.assign(dialect, {
+          byTrigger: R.map(dialect.byTrigger, (constructs) =>
+            A.map(constructs, (construct) =>
+              Struct.assign(construct, {
+                parse(scanner: InlineScanner) {
+                  const deactivate = scanner.deactivateLinkOpeners
+                  scanner.deactivateLinkOpeners = () => {
+                    deactivating = true
+                    withCleanup({
+                      run: () => deactivate.call(scanner),
+                      cleanup: () => {
+                        deactivating = false
+                      }
+                    })
                   }
+                  return withCleanup({
+                    run: () => {
+                      const previous = scanner.brackets
+                      const matched = construct.parse(scanner)
+                      const bracket = scanner.brackets
+                      if (
+                        (construct.name === "linkOpen" || construct.name === "imageOpen") &&
+                        bracket !== undefined &&
+                        bracket !== previous
+                      ) {
+                        const image = bracket.image
+                        Object.defineProperty(bracket, "image", {
+                          get() {
+                            if (deactivating) visits += 1
+                            return image
+                          },
+                          configurable: true
+                        })
+                      }
+                      return matched
+                    },
+                    cleanup: () => {
+                      scanner.deactivateLinkOpeners = deactivate
+                    }
+                  })
                 }
-                return matched
-              } finally {
-                scanner.deactivateLinkOpeners = deactivate
-              }
-            }
-          }))
-        )
+              })
+            )
+          )
+        })
+      )
+      withCleanup({
+        run: () => {
+          assert.deepStrictEqual(parseInlines(source, HashMap.empty(), position), expected)
+          assert.strictEqual(visits, repetitions, `bracket visits at scale ${repetitions}`)
+        },
+        cleanup: () => {
+          lookup.mockRestore()
+        }
       })
-      try {
-        assert.deepStrictEqual(parseInlines(source, HashMap.empty(), position), expected)
-        assert.strictEqual(visits, repetitions, `bracket visits at scale ${repetitions}`)
-      } finally {
-        lookup.mockRestore()
-      }
     }
   })
 )
@@ -297,8 +318,9 @@ it.effect("retains unmatched delimiters and pairs asymmetric delimiter runs", ()
   })
 )
 
-it.effect("reports the exact source offset and actual depth when inline nesting exceeds the guard", () =>
-  Effect.gen(function* () {
+it.effect(
+  "reports the exact source offset and actual depth when inline nesting exceeds the guard",
+  Effect.fnUntraced(function* () {
     const result = yield* Effect.result(
       Effect.try({
         try: () =>

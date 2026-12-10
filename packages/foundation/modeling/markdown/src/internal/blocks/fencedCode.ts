@@ -1,17 +1,21 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// The fenced-code block start. The construct both code spellings share lives
-// in `code.ts`, which branches on the `isFenced` flag this start sets.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * The fenced-code block start. The construct both code spellings share lives
+ * in `code.ts`, which branches on the `isFenced` flag this start sets.
+ *
+ * @packageDocumentation
+ */
 
 import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
+import { FenceChar } from "../../MarkdownNode.ts"
 import type { BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
 import { BlockStart } from "../blockTypes.ts"
-import { FenceChar } from "../nodes.ts"
 import { unitAt } from "../patterns.ts"
 
 /** An opening fence, sticky at the scan position: backticks with none in the info string, or tildes. */
@@ -27,7 +31,7 @@ const decodeFenceChar = S.decodeUnknownResult(FenceChar)
  * ```ts
  * import { fencedCodeStart } from "./fencedCode.ts";
  *
- * console.log(fencedCodeStart.name); // fencedCode
+ * void (fencedCodeStart.name)
  * ```
  *
  * @category converting

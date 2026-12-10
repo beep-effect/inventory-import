@@ -1,13 +1,17 @@
-// Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
-// Copyright (c) 2014-2023 John MacFarlane
-// License: BSD-2-Clause
-//
-// `lib/common.js`'s HTML tag grammar. Both passes need it: the block pass
-// uses OPENTAG/CLOSETAG for HTML block type 7, and the inline pass matches the
-// full HTMLTAG union (tags, comments, processing instructions, declarations
-// and CDATA) for raw inline HTML.
-//
-// Leaf module: imports nothing.
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `common`'s HTML tag grammar. Both passes need it: the block pass
+ * uses OPENTAG/CLOSETAG for HTML block type 7, and the inline pass matches the
+ * full HTMLTAG union (tags, comments, processing instructions, declarations
+ * and CDATA) for raw inline HTML.
+ *
+ * Leaf module: imports nothing.
+ *
+ * @packageDocumentation
+ */
 
 const TAGNAME = "[A-Za-z][A-Za-z0-9-]*"
 const ATTRIBUTENAME = "[a-zA-Z_:][a-zA-Z0-9:._-]*"
@@ -27,8 +31,8 @@ const ATTRIBUTE = `(?:\\s+${ATTRIBUTENAME}${ATTRIBUTEVALUESPEC}?)`
  * import { OPENTAG } from "./htmlTags.ts"
  *
  * const openingTag = new RegExp(`^${OPENTAG}$`)
- * console.log(openingTag.test('<img src="photo.png" />')) // true
- * console.log(openingTag.test("</img>")) // false
+ * void (openingTag.test('<img src="photo.png" />'))
+ * void (openingTag.test("</img>"))
  * ```
  *
  * @category converting
@@ -44,8 +48,8 @@ export const OPENTAG = `<${TAGNAME}${ATTRIBUTE}*\\s*/?>`
  * import { CLOSETAG } from "./htmlTags.ts"
  *
  * const closingTag = new RegExp(`^${CLOSETAG}$`)
- * console.log(closingTag.test("</section >")) // true
- * console.log(closingTag.test("<section>")) // false
+ * void (closingTag.test("</section >"))
+ * void (closingTag.test("<section>"))
  * ```
  *
  * @category converting
@@ -71,9 +75,9 @@ const CDATA = "<!\\[CDATA\\[[\\s\\S]*?\\]\\]>"
  * import { HTMLTAG } from "./htmlTags.ts"
  *
  * const rawHtml = new RegExp(`^${HTMLTAG}$`)
- * console.log(rawHtml.test("<!-- comment -->")) // true
- * console.log(rawHtml.test("<![CDATA[text]]>")) // true
- * console.log(rawHtml.test("plain text")) // false
+ * void (rawHtml.test("<!-- comment -->"))
+ * void (rawHtml.test("<![CDATA[text]]>"))
+ * void (rawHtml.test("plain text"))
  * ```
  *
  * @category converting
@@ -93,8 +97,8 @@ export const HTMLTAG = `(?:${OPENTAG}|${CLOSETAG}|${HTMLCOMMENT}|${PROCESSINGINS
  * ```ts
  * import { reHtmlTag } from "./htmlTags.ts"
  *
- * console.log(reHtmlTag.exec("<em>text")?.[0]) // <em>
- * console.log(reHtmlTag.test("text<em>")) // false
+ * void (reHtmlTag.exec("<em>text")?.[0])
+ * void (reHtmlTag.test("text<em>"))
  * ```
  *
  * @category converting
