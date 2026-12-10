@@ -9002,6 +9002,60 @@
       "rationale": "literalCaseCode lineComment selects `//` line comments, while tryCode docComment selects `/** */` block comments; opposite comment kinds."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:6c2b11163f8611f140737b5842a6d9c1ee2289c402d4c0d88061cfde8b25d71d",
+      "review_key": "similar-code:review:v1:d314734300da07173b83c4bdc35e1a74642eee5cd89e1dede2f4ccfa3f1a6540",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:07f936ff5b86a0c6d9da16ee42adf3843d5982a00b790b3f003b1d876d1bafed",
+      "review_key": "similar-code:review:v1:e7ffdf0ae8bf61af6eab3c739aeb674549f921a958b8bffdfe97e412a82cf929",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "drawnMarkup in packages/catalog/web/test/Result/ResultTable.test.ts is a local test helper returning empty string for non-Shown Drawn cases, whereas said in scratchpad/experiments/data-table/test/kit/CatalogValueTypes.test.ts belongs to the ungraduated scratchpad experiment and cannot be imported across the package boundary."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:94fb5282cdb29cde5a064b78e5ad49fab230df793fdd9d98ca92814bbf9a1ba8",
+      "review_key": "similar-code:review:v1:91060d60d78086c801615860fbcffa1491501ad8a8bbdfc1167b480e48963f80",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "drawnMarkup in ResultTable.test.ts is a local catalog-web test helper returning empty string for non-Shown cases, whereas markup in packages/foundation/ui-system/data-table/test/Checks.fixture.ts is an unexported internal test fixture of @inventory/data-table."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8267327d85b5acf25e3333ab96cdc5413ab5c41eae284494ad86ca1a8b258844",
+      "review_key": "similar-code:review:v1:0f8908eddc1962dc0a7f0f43276a40826e9743e628152ef7be9cfb2d580914af",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultRowOf in ResultTable.atoms.ts projects a stored RowOutcome into a browser ResultRow for HeldTable, whereas rowOutcomeOf in packages/catalog/domain/src/Draft/ImportResult.rules.ts constructs a domain RowOutcome from draft/confirm state."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:203782dcbe5e714d6c802e83dacf1071a592891089adca6236ba3749db2acade",
+      "review_key": "similar-code:review:v1:d686b652db677f8c2a759ca0934089277f7164f83ed07279196374fc4544a792",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultRowOf in ResultTable.atoms.ts is production UI code projecting RowOutcome to ResultRow, whereas outcome in packages/catalog/domain/test/ImportBatches.test.ts is a domain unit-test factory building RowOutcome fixtures."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed29641776521b5830a9a30fe92670555b43c67360746199d83dd57d33d8d0d7",
+      "review_key": "similar-code:review:v1:72eea4ce1ced404a62814aa0732f09eee6e9cde5b4b4ca09e5369d07c3876917",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultRowOf in ResultTable.atoms.ts projects RowOutcome into a browser ResultRow for HeldTable, whereas outcomeWithPart in packages/catalog/host/src/internal/importRows.ts builds host persistence RowOutcome rows."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:88c03c6e479c145dae0a5446247c10f58039b2213c6f6d849d99bb54c96b7a8f",
       "review_key": "similar-code:review:v1:c0905fb0ac69d1369f8a6ce8c6c2859bb46183431d92830a7a61fb5d6726e58d",
       "candidate_worthy": true,
@@ -11259,60 +11313,6 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "endOfYear sets December 31; endOfMonth sets the month's last day. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:6c2b11163f8611f140737b5842a6d9c1ee2289c402d4c0d88061cfde8b25d71d",
-      "review_key": "similar-code:review:v1:d314734300da07173b83c4bdc35e1a74642eee5cd89e1dede2f4ccfa3f1a6540",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:07f936ff5b86a0c6d9da16ee42adf3843d5982a00b790b3f003b1d876d1bafed",
-      "review_key": "similar-code:review:v1:e7ffdf0ae8bf61af6eab3c739aeb674549f921a958b8bffdfe97e412a82cf929",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "drawnMarkup in packages/catalog/web/test/Result/ResultTable.test.ts is a local test helper returning empty string for non-Shown Drawn cases, whereas said in scratchpad/experiments/data-table/test/kit/CatalogValueTypes.test.ts belongs to the ungraduated scratchpad experiment and cannot be imported across the package boundary."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:94fb5282cdb29cde5a064b78e5ad49fab230df793fdd9d98ca92814bbf9a1ba8",
-      "review_key": "similar-code:review:v1:91060d60d78086c801615860fbcffa1491501ad8a8bbdfc1167b480e48963f80",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "drawnMarkup in ResultTable.test.ts is a local catalog-web test helper returning empty string for non-Shown cases, whereas markup in packages/foundation/ui-system/data-table/test/Checks.fixture.ts is an unexported internal test fixture of @inventory/data-table."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:8267327d85b5acf25e3333ab96cdc5413ab5c41eae284494ad86ca1a8b258844",
-      "review_key": "similar-code:review:v1:0f8908eddc1962dc0a7f0f43276a40826e9743e628152ef7be9cfb2d580914af",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "resultRowOf in ResultTable.atoms.ts projects a stored RowOutcome into a browser ResultRow for HeldTable, whereas rowOutcomeOf in packages/catalog/domain/src/Draft/ImportResult.rules.ts constructs a domain RowOutcome from draft/confirm state."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:203782dcbe5e714d6c802e83dacf1071a592891089adca6236ba3749db2acade",
-      "review_key": "similar-code:review:v1:d686b652db677f8c2a759ca0934089277f7164f83ed07279196374fc4544a792",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "resultRowOf in ResultTable.atoms.ts is production UI code projecting RowOutcome to ResultRow, whereas outcome in packages/catalog/domain/test/ImportBatches.test.ts is a domain unit-test factory building RowOutcome fixtures."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:ed29641776521b5830a9a30fe92670555b43c67360746199d83dd57d33d8d0d7",
-      "review_key": "similar-code:review:v1:72eea4ce1ced404a62814aa0732f09eee6e9cde5b4b4ca09e5369d07c3876917",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "resultRowOf in ResultTable.atoms.ts projects RowOutcome into a browser ResultRow for HeldTable, whereas outcomeWithPart in packages/catalog/host/src/internal/importRows.ts builds host persistence RowOutcome rows."
     },
     {
       "candidate_id": "similar-code:candidate:v1:ad595335f0c559e07bea2165c47c76b0fe3ebacf2cb453cea790d7f4404b01e3",
