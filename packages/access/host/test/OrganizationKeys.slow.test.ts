@@ -9,25 +9,31 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
+import { Memory } from "@alchemy.run/better-auth/Memory"
 import { defaultKeyHasher } from "@better-auth/api-key"
-import { betterAuth } from "better-auth"
-import { memoryAdapter } from "better-auth/adapters/memory"
+import type { MemoryDB } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
+import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthSettings, PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { withStatics } from "@beep/schema/SchemaUtils"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { ApiKeyRefused, readOrganizationItems, verifyOrganizationKey } from "@inventory/access-host/ApiKeyItems"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
-import { authOptions } from "@inventory/access-host/AuthOptions"
+import { authRules } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { organizationKeyConfigId, personalKeyConfigId } from "@inventory/access-host/OrganizationKeys"
 
@@ -46,7 +52,7 @@ const keyName = "Prairie reader"
 
 const at = (millis: number) => DateTime.makeUnsafe(millis).pipe(DateTime.toDateUtc)
 
-type Store = Parameters<typeof memoryAdapter>[0]
+type Store = MemoryDB
 
 /** A key as the create route answers it, once, with the key in the clear. */
 class Created extends S.Opaque<Created, { readonly brand: unique symbol }>()(
@@ -113,14 +119,18 @@ const store = Effect.fnUntraced(function* (): Effect.fn.Return<Store, AuthCallFa
   }
 })
 
-const makeAuth = (rows: Store) =>
-  betterAuth(
+const testSettings = BetterAuthSettings.make({
+  production: false,
+  publicUrl: PublicUrl.makeOption(new URL(issuer)),
+  secret: O.some(secret)
+})
+
+const makeAuthLayer = (rows: Store) =>
+  BetterAuth.layer(testSettings, (resolved) =>
     composeAuth({
-      rules: authOptions({
+      rules: authRules({
         ...choices,
-        baseURL: O.some(issuer),
-        database: memoryAdapter(rows),
-        secret,
+        baseURL: resolved.baseURL,
         rateLimit: false
       }),
       store: AuthStore.Enum.D1,
@@ -130,19 +140,19 @@ const makeAuth = (rows: Store) =>
         usernames: O.none(),
         signInCodes: O.none(),
         directory: O.none(),
-        issuer
+        issuer: resolved.issuer
       })
     })
-  )
-
-type Auth = ReturnType<typeof makeAuth>
+  ).pipe(Layer.provide(Memory(rows)))
 
 const openAuth = Effect.fnUntraced(function* (): Effect.fn.Return<
-  { readonly auth: Auth; readonly rows: Store },
-  AuthCallFailed
+  { readonly auth: BetterAuthShape; readonly rows: Store },
+  AuthCallFailed,
+  Scope.Scope
 > {
   const rows = yield* store()
-  return { auth: makeAuth(rows), rows }
+  const context = yield* Layer.build(makeAuthLayer(rows)).pipe(Effect.mapError(rejectedAuthCall))
+  return { auth: Context.get(context, BetterAuth), rows }
 })
 
 /** The headers of a JSON request from the site, carrying the cookies of `jar`. */
@@ -160,14 +170,14 @@ const post = Effect.fnUntraced(function* ({
   path,
   body
 }: {
-  readonly auth: Auth
+  readonly auth: BetterAuthShape
   readonly jar: Cookies.Cookies
   readonly path: string
   readonly body: UnknownValue
 }): Effect.fn.Return<Response, AuthCallFailed> {
   const json = yield* UnknownValue.FromJson.encodeEffect(body).pipe(Effect.mapError(rejectedAuthCall))
   const request = new Request(`${issuer}/api/auth${path}`, { method: "POST", headers: headersFor(jar), body: json })
-  return yield* Effect.tryPromise({ try: () => auth.handler(request), catch: rejectedAuthCall })
+  return yield* auth.handle(request).pipe(Effect.mapError(rejectedAuthCall))
 })
 
 /** The cookies of `email` signed in with the shared password. */
@@ -175,7 +185,7 @@ const signedJar = Effect.fnUntraced(function* ({
   auth,
   email
 }: {
-  readonly auth: Auth
+  readonly auth: BetterAuthShape
   readonly email: string
 }): Effect.fn.Return<Cookies.Cookies, AuthCallFailed> {
   const response = yield* post({ auth, jar: Cookies.empty, path: "/sign-in/email", body: { email, password } })
@@ -215,7 +225,7 @@ const ceilingOf = (response: Response) =>
 
 /** A key created by a POST of `body` with the cookies of `jar`. */
 const createKey = Effect.fnUntraced(function* (input: {
-  readonly auth: Auth
+  readonly auth: BetterAuthShape
   readonly jar: Cookies.Cookies
   readonly body: UnknownValue
 }): Effect.fn.Return<Created, AuthCallFailed> {
@@ -237,7 +247,7 @@ const readWith = ({
   organizationId,
   calls
 }: {
-  readonly auth: Auth
+  readonly auth: BetterAuthShape
   readonly rows: Store
   readonly key: string
   readonly organizationId: string
@@ -280,7 +290,7 @@ const refusalOf = (input: Parameters<typeof readWith>[0]) =>
 describe("Organization API keys", () => {
   it.effect(
     "stores a hash and shows the key once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth, rows } = yield* openAuth()
       const jar = yield* signedJar({ auth, email: ana.email })
       const response = yield* post({
@@ -296,24 +306,22 @@ describe("Organization API keys", () => {
       expect(row["key"]).not.toBe(created.key)
       const hashed = yield* Effect.tryPromise({ try: () => defaultKeyHasher(created.key), catch: rejectedAuthCall })
       expect(row["key"]).toBe(hashed)
-      const again = yield* Effect.tryPromise({
-        try: () =>
-          auth.handler(
-            new Request(`${issuer}/api/auth/api-key/get?id=${created.id}&configId=${organizationKeyConfigId}`, {
-              headers: headersFor(jar)
-            })
-          ),
-        catch: rejectedAuthCall
-      })
+      const again = yield* auth
+        .handle(
+          new Request(`${issuer}/api/auth/api-key/get?id=${created.id}&configId=${organizationKeyConfigId}`, {
+            headers: headersFor(jar)
+          })
+        )
+        .pipe(Effect.mapError(rejectedAuthCall))
       const body = yield* textOf(again)
       expect(again.status).toBe(200)
       expect(Str.includes(body, created.key)).toBe(false)
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "reads the organization's items",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | ApiKeyRefused> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | ApiKeyRefused, Scope.Scope> {
       const { auth, rows } = yield* openAuth()
       const jar = yield* signedJar({ auth, email: ana.email })
       const created = yield* createKey({ auth, jar, body: createBody({ organizationId: prairie, ceiling: "viewer" }) })
@@ -322,12 +330,12 @@ describe("Organization API keys", () => {
       expect(items).toEqual(["prairie-bolt"])
       const listed = yield* Ref.get(calls)
       expect(listed).toEqual([prairie])
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "refuses a revoked key",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth, rows } = yield* openAuth()
       const jar = yield* signedJar({ auth, email: ana.email })
       const created = yield* createKey({ auth, jar, body: createBody({ organizationId: prairie, ceiling: "viewer" }) })
@@ -343,12 +351,12 @@ describe("Organization API keys", () => {
       assertFailure(read, "Invalid")
       const listed = yield* Ref.get(calls)
       expect(listed).toEqual([])
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "refuses an expired key",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth, rows } = yield* openAuth()
       const jar = yield* signedJar({ auth, email: ana.email })
       const created = yield* createKey({ auth, jar, body: createBody({ organizationId: prairie, ceiling: "viewer" }) })
@@ -360,12 +368,12 @@ describe("Organization API keys", () => {
       assertFailure(read, "Expired")
       const listed = yield* Ref.get(calls)
       expect(listed).toEqual([])
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "refuses a Prairie key for Northline",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth, rows } = yield* openAuth()
       const jar = yield* signedJar({ auth, email: ana.email })
       const created = yield* createKey({ auth, jar, body: createBody({ organizationId: prairie, ceiling: "viewer" }) })
@@ -381,12 +389,12 @@ describe("Organization API keys", () => {
         body: createBody({ organizationId: northline, ceiling: "viewer" })
       })
       expect(other.status).toBe(403)
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "refuses a non-admin at creation",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth } = yield* openAuth()
       const jar = yield* signedJar({ auth, email: ed.email })
       const response = yield* post({
@@ -396,12 +404,12 @@ describe("Organization API keys", () => {
         body: createBody({ organizationId: prairie, ceiling: "viewer" })
       })
       expect(response.status).toBe(403)
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "lets a member issue and use a personal key",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | ApiKeyRefused> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | ApiKeyRefused, Scope.Scope> {
       const { auth, rows } = yield* openAuth()
       const jar = yield* signedJar({ auth, email: ed.email })
       const response = yield* post({
@@ -422,12 +430,12 @@ describe("Organization API keys", () => {
       expect(items).toEqual(["prairie-bolt"])
       const other = yield* refusalOf({ auth, rows, key: created.key, organizationId: northline, calls })
       assertFailure(other, "WrongOrganization")
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "refuses a personal key after the member is removed",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth, rows } = yield* openAuth()
       const jar = yield* signedJar({ auth, email: ed.email })
       const created = yield* createKey({
@@ -441,12 +449,12 @@ describe("Organization API keys", () => {
       assertFailure(read, "MemberRemoved")
       const listed = yield* Ref.get(calls)
       expect(listed).toEqual([])
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "refuses a member revoking another member's key",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth } = yield* openAuth()
       const anaJar = yield* signedJar({ auth, email: ana.email })
       const created = yield* createKey({
@@ -462,12 +470,12 @@ describe("Organization API keys", () => {
         body: { configId: personalKeyConfigId, keyId: created.id }
       })
       expect(removed.status).toBe(404)
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "lets an admin revoke a personal key",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth, rows } = yield* openAuth()
       const edJar = yield* signedJar({ auth, email: ed.email })
       const created = yield* createKey({
@@ -486,12 +494,12 @@ describe("Organization API keys", () => {
       const calls = yield* Ref.make<ReadonlyArray<string>>([])
       const read = yield* refusalOf({ auth, rows, key: created.key, organizationId: prairie, calls })
       assertFailure(read, "Invalid")
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "stores the ceiling an admin picks",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth } = yield* openAuth()
       const jar = yield* signedJar({ auth, email: ana.email })
       const response = yield* post({
@@ -503,12 +511,12 @@ describe("Organization API keys", () => {
       expect(response.status).toBe(200)
       const stored = yield* ceilingOf(response)
       expect(stored.metadata.ceiling).toBe("editor")
-    })
+    }, Effect.scoped)
   )
 
   it.effect(
     "stores a personal key's ceiling as the member's role",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed, Scope.Scope> {
       const { auth } = yield* openAuth()
       const editor = yield* signedJar({ auth, email: ed.email })
       const editorKey = yield* post({
@@ -528,6 +536,6 @@ describe("Organization API keys", () => {
       })
       const viewerStored = yield* ceilingOf(viewerKey)
       expect(viewerStored.metadata.ceiling).toBe("viewer")
-    })
+    }, Effect.scoped)
   )
 })

@@ -908,4 +908,11 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
         )
       })
     )
+
+  /**
+   * Runs an endpoint effect returned by `BetterAuth.api` inside the driver's execution scope and runtime context,
+   * keeping Alchemy's `RuntimeContext` inside the driver seam.
+   */
+  static readonly runApi = <A, E>(effect: Effect.Effect<A, E, RuntimeContext>): Effect.Effect<A, E> =>
+    effect.pipe(Effect.provide(RuntimeContext.phantom), withExecutionScope)
 }
