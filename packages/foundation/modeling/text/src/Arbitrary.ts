@@ -22,6 +22,7 @@ import * as Arbitrary from "effect/Arbitrary";
 import * as A from "effect/Array";
 import * as Hex from "effect/encoding/Hex";
 import { dual } from "effect/Function";
+import * as N from "effect/Number"
 import * as S from "effect/Schema";
 import * as Str from "effect/String";
 import { Anchored } from "./Occurrence.ts";
@@ -72,7 +73,7 @@ export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
   codePoints,
   boundaries: {
     "Utf16CodeUnit": A.scan(codePoints, 0, (offset, codePoint) => offset + utf16Width(codePoint)),
-    "UnicodeCodePoint": A.scan(codePoints, 0, (offset) => offset + 1),
+    "UnicodeCodePoint": A.scan(codePoints, 0, N.increment),
     "Utf8Byte": A.scan(codePoints, 0, (offset, codePoint) => offset + utf8Width(codePoint)),
   } satisfies { readonly [Unit in OffsetUnit]: A.NonEmptyReadonlyArray<number> },
 });

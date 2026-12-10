@@ -97,17 +97,17 @@ const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity);
  * @since 0.0.0
  */
 export class CaptureMismatch extends S.TaggedError<CaptureMismatch, { readonly brand: unique symbol }>(
-  $I`CaptureMismatch`
+  $I.id("CaptureMismatch")
 )(
   "CaptureMismatch",
   {
     left: SourceTextIdentity,
     right: SourceTextIdentity,
   },
-  $I.annoteError<CaptureMismatch>("CaptureMismatch", {
+  {
     description:
       "Two different text captures where one was required: locator maps that do not meet, or documents to merge.",
-  })
+  }
 ) {}
 
 type SegmentList = ReadonlyArray<AlignedSegment>;
@@ -151,12 +151,12 @@ export const LocatorMapCheck = S.makeFilter(
     A.every(segments, (segment) => isUtf16(segment.from) && isUtf16(segment.to) && keepsWidth(segment)) &&
     isOrderedOn(segments, fromSide) &&
     isOrderedOn(segments, toSide),
-  $I.annote("LocatorMapCheck", {
+  {
     title: "Locator Map",
     description:
       "Checks that every position is UTF-16, the segments are ordered and disjoint on both sides, and a kept segment keeps its width.",
     message: "Expected UTF-16 segments, ordered and disjoint on both sides, with kept segments of equal width.",
-  })
+  }
 );
 
 const utf16 = (start: number, end: number): Position => Position.make({ unit: "Utf16CodeUnit", start, end });
@@ -174,9 +174,9 @@ const imageOf = (
   });
 
 const isInsideRewritten = (segments: SegmentList, side: Side, offset: number): boolean =>
-  O.exists(
-    O.flatMap(segmentStartingAt(segments, side, offset), (index) => A.get(segments, index)),
-    (segment) => AlignedSegment.guards.Rewritten(segment) && side(segment).start < offset
+  segmentStartingAt(segments, side, offset).pipe(
+    O.flatMap((index) => A.get(segments, index)),
+    O.exists((segment) => AlignedSegment.guards.Rewritten(segment) && side(segment).start < offset)
   );
 
 const edgesOn = (segments: SegmentList, side: Side): ReadonlyArray<number> =>

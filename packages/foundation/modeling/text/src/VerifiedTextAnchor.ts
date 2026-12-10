@@ -1,4 +1,3 @@
-import * as Digest from "effect/crypto/Digest"
 /**
  * Fail-closed construction of source-identity-bound text anchors.
  *
@@ -23,11 +22,11 @@ const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity);
 const WellFormedSourceText = S.String.check(
   S.isPattern(
     /^(?:[\u0000-\uD7FF\uE000-\uFFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF])*$/,
-    $I.annote("WellFormedSourceTextCheck", {
+    {
       title: "Well-Formed Source Text",
       description: "Checks that source text contains only complete UTF-16 scalar sequences.",
       message: "Expected source text without lone UTF-16 surrogates.",
-    })
+    }
   )
 ).pipe(
   $I.annotate("WellFormedSourceText", {
@@ -125,16 +124,16 @@ export type VerifiedTextAnchorErrorReason = typeof VerifiedTextAnchorErrorReason
  * @since 0.0.0
  */
 export class VerifiedTextAnchorError extends S.TaggedError<VerifiedTextAnchorError, { readonly brand: unique symbol }>(
-  $I`VerifiedTextAnchorError`
+  $I.id("VerifiedTextAnchorError")
 )(
   "VerifiedTextAnchorError",
   {
     message: S.String,
     reason: VerifiedTextAnchorErrorReason,
   },
-  $I.annoteError<VerifiedTextAnchorError>("VerifiedTextAnchorError", {
+  {
     description: "Sanitized failure emitted when an anchor cannot be proven against the expected exact source.",
-  })
+  }
 ) {
   /**
    * Construct an error without retaining source or quote text.
