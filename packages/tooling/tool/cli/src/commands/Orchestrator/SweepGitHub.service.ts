@@ -100,6 +100,9 @@ class SweepThreadsAnswerOnWire extends S.Opaque<SweepThreadsAnswerOnWire, { read
 /** The lines `gh api --paginate --jq tojson` prints, one page of JSON each. */
 const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
 
+/** A page of the REST list of open pull requests, as one line of JSON. */
+const PullsPageFromJson = S.fromJsonString(S.Array(SweepPull))
+
 /** One pull request's threads: how many are not resolved. */
 const threadsOf = (node: SweepPullNodeOnWire): SweepThreads =>
   SweepThreads.make({
@@ -129,10 +132,7 @@ export const SweepGitHubLive: Layer.Layer<SweepGitHub, never, Repo> = Layer.effe
       }).pipe(ghAgain)
       const pages = yield* Effect.forEach(
         pageLines(said),
-        (line) =>
-          S.decodeEffect(S.fromJsonString(S.Array(SweepPull)))(line).pipe(
-            Effect.mapError(RepoError.fromGhCodecError(step))
-          ),
+        (line) => S.decodeEffect(PullsPageFromJson)(line).pipe(Effect.mapError(RepoError.fromGhCodecError(step))),
         { concurrency: 1 }
       )
       return A.flatten(pages)
