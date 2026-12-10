@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:738315b521e8b11e0ab34e6a2c0d3a6ccd4b4ed96ea88ca658d0e9d95e0a99c7",
+  "review_key": "similar-code:review:v1:8e8a522231893c7b9cc97777ad3bbfb9e42ad9c9ec58cd29d1253cb81c81676f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test-only property round-trip helpers in separate modeling packages (lockfiles versus package-json) kept local to each package test suite."
+}

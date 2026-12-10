@@ -2,7 +2,7 @@
 type: Goal
 title: "workflow-table"
 description: "A customer's workflow as data: a schema transition table that names only guards and actions from a catalogue, checked when it is saved, stepped by one fixed reducer, and run as an Effect workflow on the saga engine the model Worker already runs."
-status: active
+status: done
 from: explorations/builder-runtime
 ---
 
@@ -57,27 +57,27 @@ so it starts only when an active goal has closed. The research is
 
 ## Acceptance
 
-- [ ] The schemas `WorkflowDefinition`, `WorkflowState`, `Transition`, `CatalogName`, `WorkflowEvent`,
+- [x] The schemas `WorkflowDefinition`, `WorkflowState`, `Transition`, `CatalogName`, `WorkflowEvent`,
       `DefinitionProblem`, `WorkflowSnapshot` and `StepOutcome` exist in the new package, and its tests decode a
       valid definition and refuse an invalid one; `bun run check` passes on CI.
-- [ ] `checkDefinition` returns each of the four problems of objective 2 for a definition built to have it, and
+- [x] `checkDefinition` returns each of the four problems of objective 2 for a definition built to have it, and
       none for a valid one, in the package's tests.
-- [ ] A property test holds over generated definitions and event sequences: `step` never leaves a snapshot in a
+- [x] A property test holds over generated definitions and event sequences: `step` never leaves a snapshot in a
       state its definition does not hold, and a finished workflow refuses every further event.
-- [ ] The first vertical slice passes in memory: a two-state workflow on a test catalogue is saved, a second is
+- [x] The first vertical slice passes in memory: a two-state workflow on a test catalogue is saved, a second is
       refused for an unknown action, and the first is stepped to its end through `WorkflowRunner`'s in-memory
       adapter.
-- [ ] A definition saved as version 2 while a version 1 workflow runs leaves that workflow on version 1 to its
+- [x] A definition saved as version 2 while a version 1 workflow runs leaves that workflow on version 1 to its
       end, in a test.
-- [ ] On the engine's test layer, a workflow whose action fails once and succeeds on resume runs that action's
+- [x] On the engine's test layer, a workflow whose action fails once and succeeds on resume runs that action's
       effect once: the activity's result is journaled, not run twice. The test names what it found if not.
-- [ ] A history file states what the vendored Alchemy build does with `DurableClock.InMemoryThreshold`, read from
+- [x] A history file states what the vendored Alchemy build does with `DurableClock.InMemoryThreshold`, read from
       its source, and which retries of the platform's sagas are durable after this goal.
-- [ ] The broken variants are seen to fail: a reducer that ignores a guard, and a check that skips reachability,
+- [x] The broken variants are seen to fail: a reducer that ignores a guard, and a check that skips reachability,
       each fail a named test.
-- [ ] Every pull request of the goal names `goals/workflow-table` and is merged through
+- [x] Every pull request of the goal names `goals/workflow-table` and is merged through
       `bun run beep pr merge <n> --wait --head <sha>`.
-- [ ] `bun run beep goals done workflow-table` prints `goals/workflow-table: complete`.
+- [x] `bun run beep goals done workflow-table` prints `goals/workflow-table: complete`.
 
 ## Decisions
 
