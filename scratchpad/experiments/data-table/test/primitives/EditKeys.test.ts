@@ -42,6 +42,23 @@ import { Message } from "@inventory/data-table/values/Message.value"
 import { itemsTable } from "../../DataTable.data.tsx"
 import { itemReadingOf } from "../../source/ItemReadings.data.ts"
 
+/** Whether a press holds no modifier key. */
+const isPlain = (event: KeyPress): boolean => !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+
+/** Whether a press may open an edit: a plain Enter or F2 outside an editor. */
+const opensAnEdit = (input: { readonly event: KeyPress; readonly inEditor: boolean }): boolean =>
+  !input.inEditor && isPlain(input.event) && (input.event.key === "Enter" || input.event.key === "F2")
+
+/** Whether a press may undo an edit: an editor's Ctrl+Z or Cmd+Z alone, outside an editor. */
+const undoesAnEdit = (input: {
+  readonly event: KeyPress
+  readonly inEditor: boolean
+  readonly isEditor: boolean
+}): boolean => {
+  const { event, inEditor, isEditor } = input
+  return !inEditor && isEditor && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey
+}
+
 // A key pressed alone; a press with modifiers spreads this one and sets them.
 const press = (key: string): KeyPress => ({
   key,
@@ -200,13 +217,9 @@ describe("which presses reach an edit or an undo", () => {
         onNone: () => undefined,
         onSome: (key) => {
           const intent = editIntent(outline, at(itemLine("a"), column), key, isEditor ? editor : viewer)
-          const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
           if (EditIntent.guards.Edit(intent) || EditIntent.guards.Explain(intent))
-            expect(!inEditor && plain && (event.key === "Enter" || event.key === "F2")).toBe(true)
-          if (EditIntent.guards.Undo(intent))
-            expect(!inEditor && isEditor && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey).toBe(
-              true
-            )
+            expect(opensAnEdit({ event, inEditor })).toBe(true)
+          if (EditIntent.guards.Undo(intent)) expect(undoesAnEdit({ event, inEditor, isEditor })).toBe(true)
         }
       })
     },

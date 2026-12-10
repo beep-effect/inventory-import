@@ -199,6 +199,17 @@ type LinkResolution = Data.TaggedEnum<{
 }>
 const LinkResolution = Data.taggedEnum<LinkResolution>()
 
+/** The name a `@see` tag or a `{@link X}` names, when the node is one and names something. */
+const linkNameOf = (node: ts.Node): O.Option<ts.Node> => {
+  if (ts.isJSDocSeeTag(node)) return O.map(O.fromUndefinedOr(node.name), (reference) => reference.name)
+  if (ts.isJSDocLinkLike(node)) return O.fromUndefinedOr(node.name)
+  return O.none()
+}
+
+/** The doc blocks attached to a node and owned by it, which TypeScript's walker omits. */
+const ownDocBlocksOf = (node: ts.Node): ReadonlyArray<ts.Node> =>
+  A.filter(ts.getJSDocCommentsAndTags(node), (doc) => ts.isJSDoc(doc) && doc.parent === node)
+
 /**
  * Every `{@link X}` in the file's doc blocks and every `@see` name, read to the declaration the name means. The symbol
  * at a link's name is, for an imported name, the import alias in this file; `getAliasedSymbol` follows it to the
@@ -234,18 +245,9 @@ const readLinks = ({
   }
   let reversedNames = Chunk.empty<ts.Node>()
   const visit = (node: ts.Node): void => {
-    if (ts.isJSDocSeeTag(node)) {
-      const reference = O.fromUndefinedOr(node.name)
-      if (O.isSome(reference)) reversedNames = Chunk.prepend(reversedNames, reference.value.name)
-    }
-    if (ts.isJSDocLinkLike(node)) {
-      const name = O.fromUndefinedOr(node.name)
-      if (O.isSome(name)) reversedNames = Chunk.prepend(reversedNames, name.value)
-    }
-    // The TypeScript walker omits attached blocks. Only visit the ones owned by this node.
-    for (const doc of ts.getJSDocCommentsAndTags(node)) {
-      if (ts.isJSDoc(doc) && doc.parent === node) visit(doc)
-    }
+    const name = linkNameOf(node)
+    if (O.isSome(name)) reversedNames = Chunk.prepend(reversedNames, name.value)
+    A.forEach(ownDocBlocksOf(node), visit)
     ts.forEachChild(node, visit)
   }
   visit(file.compilerNode)
