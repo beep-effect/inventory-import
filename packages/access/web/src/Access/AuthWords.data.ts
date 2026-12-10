@@ -42,6 +42,54 @@ export const signInAsRefused = "That account could not be signed in. Try again, 
 export const socialSignInRefused =
   "That provider did not sign you in. Sign in with your password, or use an account whose address is already verified here."
 
+/**
+ * Shown when single sign-on does not start for the work email given.
+ *
+ * @category constants
+ */
+export const ssoSignInRefused =
+  "Work account sign-in did not start for that email. Check the address, or ask your admin whether single sign-on is set up for it."
+
+/**
+ * The sign-in page's other ways of signing in: the quiet link or button that opens each, the title and line of its
+ * view, and the words of the work account form.
+ *
+ * @category constants
+ */
+export const signInViewWords = {
+  others: "Or",
+  moreWays: "More ways to sign in",
+  back: "Back to sign in",
+  EmailCode: {
+    open: "Email me a sign-in code instead",
+    title: "Sign in with an email code",
+    line: "A six-digit code goes to the address of your account."
+  },
+  WorkAccount: {
+    open: "Sign in with your work account (SSO)",
+    title: "Sign in with your work account",
+    line: "Your organization's own sign-in page opens for your work email."
+  },
+  ResetPassword: {
+    open: "Forgot your password?",
+    title: "Reset your password",
+    line: "A code goes to the address of your account; with it you set a new password."
+  },
+  VerifyAddress: {
+    open: "Verify your address",
+    title: "Verify your address",
+    line: "A code goes to the address, to show it is yours."
+  },
+  Handoff: {
+    open: "Use a handoff code",
+    title: "Sign in from another browser",
+    line: "Use a code from a browser where you are already signed in."
+  },
+  workEmail: "Work email",
+  workSend: "Continue with single sign-on",
+  workOpening: "Opening your organization's sign-in page…"
+}
+
 const alreadyAnAccount = "An account with this email already exists. Sign in instead, or use another email."
 
 /**
@@ -61,7 +109,7 @@ export const emailCodeWords = {
   verifyStatus: "If this address can be verified, check its inbox for a six-digit code.",
   verifyEmail: "Email to verify",
   verifyCode: "Verification code",
-  verifySend: "Email me a code",
+  verifySend: "Email me a verification code",
   verifySubmit: "Verify this address",
   verifyAgain: "Request another code",
   verifyDone: "This address is verified.",
