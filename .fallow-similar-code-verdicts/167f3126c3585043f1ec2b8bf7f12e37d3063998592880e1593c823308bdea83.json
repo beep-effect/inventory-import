@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:167f3126c3585043f1ec2b8bf7f12e37d3063998592880e1593c823308bdea83",
+  "review_key": "similar-code:review:v1:102c8837c576fa62d8d85874f7ceeadb9c31943e93a57c5d9be60f37a939f6b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "onIdentity asks whether a member's object is $I; callsHelper asks whether a callee is one of some names or namespaces. Different questions."
+}

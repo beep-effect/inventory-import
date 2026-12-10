@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0195e1be4fdc620854fbd757d343f939588945f331e9f8edead731f538929f01",
+  "review_key": "similar-code:review:v1:a88622ffb1e4d431877502928a99598256a6675a2c717451064257be2cd43c4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "localeCode countChoicePlaces finds an if-else or ternary that picks a word by a count. blockChoicePlaces finds an if without else followed by a return that does the same. Two written forms, each with its own test."
+}

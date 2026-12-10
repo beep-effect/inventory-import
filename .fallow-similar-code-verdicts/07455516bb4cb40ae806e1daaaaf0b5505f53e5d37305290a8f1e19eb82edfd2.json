@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:07455516bb4cb40ae806e1daaaaf0b5505f53e5d37305290a8f1e19eb82edfd2",
+  "review_key": "similar-code:review:v1:8f40d8702f4f7e56472c45371535ee101bdf9c6f2d29bf68fb593ea37b0c75ce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "composeRefs in vendored faceted.tsx and composeRefs in vendored sortable.tsx are the same ref-merging helper with cleanup, shipped privately by two registry components; vendored, never edited."
+}

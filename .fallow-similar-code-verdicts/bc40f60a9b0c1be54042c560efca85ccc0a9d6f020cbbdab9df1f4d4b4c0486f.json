@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bc40f60a9b0c1be54042c560efca85ccc0a9d6f020cbbdab9df1f4d4b4c0486f",
+  "review_key": "similar-code:review:v1:2e83b908e2857c29ceffb898396fe45707fdccb97a10ade8a00af934e61c5872",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "linesWritten writes one newline-terminated line per record; nulWritten writes several NUL-terminated entries per record, matching git's -z output."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0dd077292bb5e610b1aafec111454efe5f08cdfb56e1057cfa99a57830de88d9",
+  "review_key": "similar-code:review:v1:4522a3463efe25d9d877bedb2427ee94526a0e21c2d750e9e66134677bca3017",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "present wraps a value in Some and asserts it; assertedValue unwraps an Option asserting it is Some. Opposite directions."
+}

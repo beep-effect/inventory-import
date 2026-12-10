@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d8a042bcbec16ea885e06ecdbee9010f4825934e1906905fdd6a05768d470db5",
+  "review_key": "similar-code:review:v1:db4fa8e0898eebc87a5140e58a8fa8ae74239013089583f4d8b531e820a7b649",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.keptUnder is a guard family over a replaced decision and the new one kept under it; Deciding.AnActThatChangesNothingLeavesTheRow requires the decided row's change unchanged when the act changes nothing. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

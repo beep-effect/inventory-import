@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:61519f799e0b58de3d9d7e56ee0e3dc543165843593ddfbaa89e694a7372e331",
+  "review_key": "similar-code:review:v1:781fccd6aa9e7d126b172bd05f2693a046a0f999bfddf31de5b6ac0d808f2de6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "generatorsNotDual and helpersNotDual are distinct passes of the dual law over generators and plain helpers."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:25c3c6effe15c11b981cd9accaf614793ec360bcd02bf9468cd7501d42c52824",
+  "review_key": "similar-code:review:v1:129a739bfe9de27cf7e8a4dc08ee7a85727ee18f3e0b569bad9ce8abeaa5a5b0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sectionAt reads one standard section's body and its heading problems; descriptionSpacing is a parse step that checks blank-line spacing and stray prose between sections."
+}

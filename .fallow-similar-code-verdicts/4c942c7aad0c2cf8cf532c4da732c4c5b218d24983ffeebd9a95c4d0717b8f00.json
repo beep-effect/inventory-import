@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4c942c7aad0c2cf8cf532c4da732c4c5b218d24983ffeebd9a95c4d0717b8f00",
+  "review_key": "similar-code:review:v1:f9370f2511fd945ccca235d7bd9a198b05d386011fc438c6e8907deddc872df5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Distinct attribute-scanner cursor functions: nonTrailingSeparatorEnd skips horizontal separator runs and rejects trailing whitespace; closingQuoteRefusingLineBreaks scans for a closing double quote while refusing line breaks."
+}

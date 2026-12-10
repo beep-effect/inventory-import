@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26c5feb5cddd2ff2dff1856fb4ab7a306e0b97cf25abbc5b3f307d257da78c5b",
+  "review_key": "similar-code:review:v1:85d10648c700f7223f094f5a2219f2778bcbccf0ccdcc62bdb295ddedb0afb06",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReviewGridSkeleton draws fourteen loading rows and renders ReviewGridSkeletonBar, one cell's bar, in each. Caller and callee."
+}

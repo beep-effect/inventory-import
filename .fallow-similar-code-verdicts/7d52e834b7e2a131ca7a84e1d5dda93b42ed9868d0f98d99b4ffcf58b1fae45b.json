@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7d52e834b7e2a131ca7a84e1d5dda93b42ed9868d0f98d99b4ffcf58b1fae45b",
+  "review_key": "similar-code:review:v1:0d623a59baafe257fe8c3147577a018e8cd50c70eec9725dd8bb6c9c69d87983",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Command and CommandItem are two parts of command.tsx: Command renders <CommandPart> with \"flex h-full w-full flex-col overflow-hidden rounded-md ...\"; CommandItem renders <CommandItemPart> with \"relative flex cursor-default items-center gap-2 rounded-sm ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

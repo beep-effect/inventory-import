@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2d7bbc1a1831c17778a56722f7a7ba75f54c6e8a6a3dee30e03f213a2cb9ae9a",
+  "review_key": "similar-code:review:v1:52d2f73a1e7f2ce074a2a4c1520f416b268e271cff83301d19aca04dd911849c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "namedStructs finds Struct declarators; plainHelpersNotDual finds functions that take two values. Unrelated rules."
+}

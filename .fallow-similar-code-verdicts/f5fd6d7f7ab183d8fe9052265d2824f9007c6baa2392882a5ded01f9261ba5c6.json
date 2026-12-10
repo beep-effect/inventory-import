@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f5fd6d7f7ab183d8fe9052265d2824f9007c6baa2392882a5ded01f9261ba5c6",
+  "review_key": "similar-code:review:v1:b4779fb69bb51e6b54ff82ff697203dca8edd82a4bef6e42238927a2b6b4c7ea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GridRow usePrimaryAnswer chooses a row's first answer control; useProposalExplanation builds the explanation of a proposed fix. Different parts of the row."
+}

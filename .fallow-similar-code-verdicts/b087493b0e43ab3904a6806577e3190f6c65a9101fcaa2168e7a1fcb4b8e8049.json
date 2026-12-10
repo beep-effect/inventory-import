@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b087493b0e43ab3904a6806577e3190f6c65a9101fcaa2168e7a1fcb4b8e8049",
+  "review_key": "similar-code:review:v1:2200229d7e7e892d1800cc1589dce708bbb92217e9b2796dde8cd0780dcffc37",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "outcomeOf maps check exits to recorded run outcomes; dieOf asserts a test exit contains a defect and extracts it."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:abec63cfa0280956cef0197e254b1291465197d0339b790b61fc689f056e0545",
+  "review_key": "similar-code:review:v1:6fe06fed74f9278121bfa78d46d05b243e210dd96617bfd3f01571bbe818b933",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "followsRedirect decides whether a redirect may be followed (sign-in or read destinations); unsupportedReply composes it with the stream check to decide whether a reply is withheld. One is a part of the other, not a copy."
+}

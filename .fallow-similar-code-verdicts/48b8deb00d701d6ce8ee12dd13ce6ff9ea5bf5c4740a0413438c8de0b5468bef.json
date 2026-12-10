@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48b8deb00d701d6ce8ee12dd13ce6ff9ea5bf5c4740a0413438c8de0b5468bef",
+  "review_key": "similar-code:review:v1:6a4515522b09afcdb62a4534b052d9b2b01cf65e5237d95047ef70f344cbaf43",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "created and asserted in AuthTrialPasskey.command.ts are the two WebAuthn ceremonies over one shared ceremony helper: created calls navigator.credentials.create with the stage registration options, asserted calls navigator.credentials.get with its authentication options. Each already delegates to ceremony; only the page source and the refusal differ."
+}

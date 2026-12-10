@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a3430e9f962be6b37f28e47436fab34f307477bdee4c031b6b9861dbb9a76eab",
+  "review_key": "similar-code:review:v1:422e1586de3afb1e15d421e162a06ca020279672338c05cd03cca3e0ae130fef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger and Popover are two parts of popover.tsx: PopoverTrigger renders <PopoverTriggerPart>; Popover renders <PopoverPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8a38d88107e6326de5e73fe1914858974f28efd52fef7ae92c3a21b0971d017d",
+  "review_key": "similar-code:review:v1:e20cbd30a2a52b3a3a8de7436910ed8ec34e77343bd657158489c81bf6c7d5c2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SchemaIdiomHints calleeMember unwraps the callee and refuses computed members on the typed AST, returning [object, name]; promiseCode memberCalled works on the untyped Node and accepts computed string-literal properties through memberProperty."
+}

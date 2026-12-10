@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea69ca7d674a1bf3c6f4145e414e1af7514e879bc1db913bedaafa8e2741e1aa",
+  "review_key": "similar-code:review:v1:8f7eeff05d4b8e045976af519a70a018a144c6aa07222d7843aa0e2221c0ab70",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle (dialog.tsx) renders `dialog-title` as <DialogPrimitive.Title> with \"text-lg leading-none font-semibold\"; SheetTitle (sheet.tsx) renders `sheet-title` as <SheetPrimitive.Title> with \"font-semibold text-foreground\". The same Title part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2e5cbd8e2b16a204f1f512fe22f818fa7d1f476809407fa004ba1e6f753d415",
+  "review_key": "similar-code:review:v1:5f4975064e3428b90573b31f6c17432cb11e438a859151a2af528220eaf1f675",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "defaultsCode emptyLiteral counts any number, the empty string and null as an empty fallback; idiomsCode isEmptyText asks only whether a bare literal is the empty string. Different sets of values."
+}

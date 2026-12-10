@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a28f02d668a5893ceee10d80117358bba960ed2beed752cd7bedec7418d6f96d",
+  "review_key": "similar-code:review:v1:1e467eb8f79a05bee48daba777346217fead03eff75393fe837b3080ae60afd9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeAttribution encodes PROV Attribution (entity -> agent); encodeDerivation encodes PROV Derivation (generatedEntity -> usedEntity) with different PROV-O class and property IRIs."
+}

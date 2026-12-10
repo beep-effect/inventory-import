@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6fc59235e0c3279ec507edf0975b6387647644b474c0f16a20d029894a7f9850",
+  "review_key": "similar-code:review:v1:5fd5a11de18ba9e78a4f0229ff18e71d76a11d324fe437b61318969632667b04",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "bare in idiomsCode also strips ChainExpression and TSNonNullExpression over oxc ESTree objects; unwrapped in I18n Catalog.task strips only satisfies/parentheses/as over ts-morph Node. Different parsers and a different set of wrappers."
+}

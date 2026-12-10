@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1896a70f407efbb2634de2aed482ca6be96a8a25d324547b9f12ff84d4884bf6",
+  "review_key": "similar-code:review:v1:5081c3e4346ce9e42236bb19424976b533094374a2c1f44285a6b9694a710d20",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode specifiersOf builds BoundName cases with the imported name or string value, while uiHoldsCode importsOf builds Imported cases that also carry the import's source module; different unions for different laws."
+}

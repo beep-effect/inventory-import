@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1164aee629bbddd2c21b4c1d90c5d711b1e960ba64af3622aeb0512d96550cb4",
+  "review_key": "similar-code:review:v1:b9b01062f8a608f66c739c6f8c6a1cff3a9f4b01f1dde36e8c225e5a0daca42b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DropdownMenuLabel (dropdown-menu.tsx) renders `dropdown-menu-label` as <DropdownMenuPrimitive.Label> with \"px-2 py-1.5 text-sm font-medium\"; MenubarLabel (menubar.tsx) renders `menubar-label` as <MenubarPrimitive.Label> with \"px-2 py-1.5 text-sm font-medium\". The same Label wrapper over two different primitives (DropdownMenuPrimitive.Label, MenubarPrimitive.Label), kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47af4ea30c863380d94283ce5c6ea5b3fb531960f89e8b1c34ec5d8a2d61e151",
+  "review_key": "similar-code:review:v1:55a45ebf70219945bce5ee0fa83a6ca20a36b48eb13f1646d7ca41201dbb99d1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entityWriteOp sends the caller's body as it is, to create or fully update an entity. entitySparseUpdateOp sends that body with sparse set to true, so QuickBooks changes only the fields given. Two kinds of write."
+}

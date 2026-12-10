@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fdabe0a522d52408afbded51a82a94da5f29d96430be9705cbe92e63b3e16eb2",
+  "review_key": "similar-code:review:v1:f1a2a201a92217e40e9d99d2ac9daf407cb67a85d2dbb6748f6f0db80f93cc2a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTitle (popover.tsx) renders <PopoverTitlePart> with \"font-medium\"; DrawerTitle (drawer.tsx) renders <DrawerTitlePart> with \"font-semibold text-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

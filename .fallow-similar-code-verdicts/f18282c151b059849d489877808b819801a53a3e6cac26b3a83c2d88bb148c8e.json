@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f18282c151b059849d489877808b819801a53a3e6cac26b3a83c2d88bb148c8e",
+  "review_key": "similar-code:review:v1:b1b888507a85b24f24d8b376e6e602336420757e96d5267ca24db3f22ed5989c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkGrouping checks a grouping against the property type; checkMetric checks a metric is allowed for it. Different rules."
+}

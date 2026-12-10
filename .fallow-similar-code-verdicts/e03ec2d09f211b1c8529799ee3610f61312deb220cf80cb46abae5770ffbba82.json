@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e03ec2d09f211b1c8529799ee3610f61312deb220cf80cb46abae5770ffbba82",
+  "review_key": "similar-code:review:v1:8f347441e18513075ba28ebe4832ad15b8ebfc3f5c16e09b191ce8d539c1d8f9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode isSchemaCall matches `S.<name>` member callees, while atomNamesCode calledAs matches a bare identifier callee among names; one requires the S namespace, the other a plain call."
+}

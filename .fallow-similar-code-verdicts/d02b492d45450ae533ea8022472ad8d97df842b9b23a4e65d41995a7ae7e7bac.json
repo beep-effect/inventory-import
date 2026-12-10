@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d02b492d45450ae533ea8022472ad8d97df842b9b23a4e65d41995a7ae7e7bac",
+  "review_key": "similar-code:review:v1:c30dc895c002c82e21144e81fff4085d31e09e2be9fe35f7fc99ec5dc74b0d14",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseNumericIdentifier reads a run of digits and fails on a non-digit; parsePrereleaseIdentifier scans an alphanumeric identifier and keeps it as a string unless it is all digits."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e7aa494581553c4c3e4ff6c21d986052897e0e134e46068dd0dca93400803588",
+  "review_key": "similar-code:review:v1:ab22e0d74cedc2ec0c0a659ba5ab42801e38549e33f95c95a35d3ade4f240c22",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Pairs.values lists the values filed under a subject. Pairs.subjects lists the subjects filed under a value, from the other index. The two directions of one relation."
+}

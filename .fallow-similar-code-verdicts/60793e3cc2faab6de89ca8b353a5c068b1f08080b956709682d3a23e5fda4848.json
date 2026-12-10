@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:60793e3cc2faab6de89ca8b353a5c068b1f08080b956709682d3a23e5fda4848",
+  "review_key": "similar-code:review:v1:a6ed6d96443be52fa39f8616c25cf6a7efc7a0fb95e0c5f9c7ff7589733fc3eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "statementExportNames extracts exported declaration names using ts-morph; lexicalDeclarations recognizes declarations in a block using the law parser."
+}

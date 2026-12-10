@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1102cff677312f725195587fab0fc11951685b76c445b56821bd2a1cb433301a",
+  "review_key": "similar-code:review:v1:9a2ac1cdab2100b7e2fa6ff09e2a3ae566ddfadc6df9e9cffe0418ecee18c4ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "NavigationMenuItem (navigation-menu.tsx) renders <NavigationMenuItemPart> with \"relative\"; MenuShortcut (menu.tsx) renders <MenuShortcutPart> with \"ml-auto text-xs tracking-widest text-muted-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

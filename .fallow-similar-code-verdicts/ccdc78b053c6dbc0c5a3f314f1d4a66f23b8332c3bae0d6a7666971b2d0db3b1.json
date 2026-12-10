@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ccdc78b053c6dbc0c5a3f314f1d4a66f23b8332c3bae0d6a7666971b2d0db3b1",
+  "review_key": "similar-code:review:v1:6a0a3e830696d1ef0b6fb391d7cbaec8b243bfe3785c06d61859b9fd943c8742",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode typesNotDual flags function types of two values; generatorsNotDual flags Effect.fn generator helpers of two values. Different declaration forms."
+}

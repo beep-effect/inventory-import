@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2842cedf338f758a2e5781ad0d460184c278035a595df438515286b6d51b335a",
+  "review_key": "similar-code:review:v1:5460f824f5577a06936fd4ff47d8f46fdbe51b68145efa2232bba0ec01fb0404",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterJoinOperator drives TanStack Table; @inventory/data-table's FilterJoinOperator drives the schema-driven table package's own query and view state. Different packages and state models."
+}

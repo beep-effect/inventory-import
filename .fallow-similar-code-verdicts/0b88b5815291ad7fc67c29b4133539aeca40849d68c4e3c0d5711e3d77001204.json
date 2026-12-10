@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0b88b5815291ad7fc67c29b4133539aeca40849d68c4e3c0d5711e3d77001204",
+  "review_key": "similar-code:review:v1:e22c0771735578d64c7060d06b4c2569312dd0ef418df03f25b6eb7c2f8b39f2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "priorState builds a protected generic resource state; priorWorker builds a Worker state with given props and protection. Different fixtures in different patch tests."
+}

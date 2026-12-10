@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5c0765bb7c476fde934263976c0ae429d7f672feaf2ac6a8d2f4a218136cd628",
+  "review_key": "similar-code:review:v1:5aed0817c3473a5c5fcf1f875520d76767c1b43a581f0c52263242fad990a55f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change; Import.ATakeBackIsOfEverythingInForce requires a take-back to leave nothing standing or replaced and its removed+kept to equal inForce. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

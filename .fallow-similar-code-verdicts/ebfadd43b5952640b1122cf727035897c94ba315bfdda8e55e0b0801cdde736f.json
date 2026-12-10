@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ebfadd43b5952640b1122cf727035897c94ba315bfdda8e55e0b0801cdde736f",
+  "review_key": "similar-code:review:v1:f235de6c142a13ead0cc4509a7dfc3e9a8e43fddb170c1d0ba435273ee719494",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "text makes a required string with empty-string defaults; glossaryDescription makes an optional glossary description defaulting to None."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:df76578a916b71b3448f49f8fed8d07f4c499537aee016ed4cc731629b421eeb",
+  "review_key": "similar-code:review:v1:f49782bbc1ae038e36f2f9a792f46baf70b3d3754354d8f3d0a996a6c9d46ed5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "inFence consumes lines within an existing fence and decides when it ends; opensFence detects a new fence and records its state."
+}

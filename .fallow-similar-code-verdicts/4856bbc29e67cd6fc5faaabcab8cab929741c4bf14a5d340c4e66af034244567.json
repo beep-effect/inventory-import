@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4856bbc29e67cd6fc5faaabcab8cab929741c4bf14a5d340c4e66af034244567",
+  "review_key": "similar-code:review:v1:5643221e00bd09a04666e750d02e441392cada2a607ea86aabdc1ddb7292dd3c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "composeFlowSeqInner composes a flow sequence by splitting on commas and handling single-pair entries, while composeBlockSeqInner composes a block sequence by its entry indicators, indentation and comment attribution; the syntaxes differ."
+}

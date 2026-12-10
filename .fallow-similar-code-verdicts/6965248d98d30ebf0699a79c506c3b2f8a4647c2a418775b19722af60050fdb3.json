@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6965248d98d30ebf0699a79c506c3b2f8a4647c2a418775b19722af60050fdb3",
+  "review_key": "similar-code:review:v1:24beeeef843a485ee33542763782091bfaee6731976b3fa3cfbd6878df825449",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "planOf plans a census's calls where every uncached run costs one call and the listing is paid first; timesPlanOf plans reads whose cost differs run by run, fits the oldest runs into the allowance in order and subtracts what the report already spent. Both answer a CallPlan; the arithmetic differs."
+}

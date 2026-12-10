@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0551edbd08270b9def0a5b7ed9871f42a11cc5885b4a7fb0f5b22bfcfe3faaa2",
+  "review_key": "similar-code:review:v1:ab199f4d038914bb354b546f562ccda3e6f79e05821b48d69dabba03238ce3b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DrawerHeader (drawer.tsx) renders <div> (slot `drawer-header`) with \"flex flex-col gap-1.5 p-4 group-[[data-side=bottom]]/drawer-content:gap-0.5 group-[[data-side=bottom]]/drawer-content:text-center ...\"; SidebarHeader (sidebar.tsx) renders <div> (slot `sidebar-header`) with \"flex flex-col gap-2 p-2\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

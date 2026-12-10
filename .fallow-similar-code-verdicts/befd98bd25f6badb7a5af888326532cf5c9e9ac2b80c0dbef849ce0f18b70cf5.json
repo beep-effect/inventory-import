@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:befd98bd25f6badb7a5af888326532cf5c9e9ac2b80c0dbef849ce0f18b70cf5",
+  "review_key": "similar-code:review:v1:eb73e3a39448e72a9330c77197b82b38bac3b22c1ac0fe5ceffa30d3c42495f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AtomNames.test keyed builds a source with exported perKey atoms for the atom-names law; AtomBuilds.test building builds a source with local Atom.make calls and a component for the atom-builds law. Different fixtures for different laws."
+}

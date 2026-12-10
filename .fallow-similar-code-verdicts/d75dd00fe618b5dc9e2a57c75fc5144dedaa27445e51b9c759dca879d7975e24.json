@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d75dd00fe618b5dc9e2a57c75fc5144dedaa27445e51b9c759dca879d7975e24",
+  "review_key": "similar-code:review:v1:35324f895dc07d798465ca6c848f70a69cbbcc9bb1cc01c7f978f6b591a371eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getSemanticSchemaMetadataResult reads and validates the first annotation on a Schema as Result<Option<...>>; makeSemanticSchemaMetadataResult decodes a single unknown metadata object."
+}

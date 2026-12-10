@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4731c6ee3916e8e76a626ce20d74e826cffb61552f1b73fb6d2dff9716de0710",
+  "review_key": "similar-code:review:v1:df47c6d911fcb3e6f56bc80bf4e3c2df88ab50843507bc500817709c7cb5d7dd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeaderTrigger is the heading's trigger button; DataTableColumnHeader decides whether the heading has a menu and draws it. Part versus whole."
+}

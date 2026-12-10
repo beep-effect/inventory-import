@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1646c3ac18b7fb7d7e92b6cc63ebf20456e6e5f6225023a98c23c61963b06e0c",
+  "review_key": "similar-code:review:v1:11b909b43b3c4f4da8b4c42f61e033031dd8267c96b009e72f9bb2504b88f9de",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelOf builds the DocModel and calls linkResolver; linkResolver builds the lookup tables that resolve one link from a place. Caller and callee."
+}

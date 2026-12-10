@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:74b91e739c4ae1ae492fc8fa32644d3a8b3a9cb99949bd9fed904f0904b78a8c",
+  "review_key": "similar-code:review:v1:2e479fd1c649144da2456979a3b79b40b0e4ce648251f928f5ab8d2947ed95f1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tagSpacingProblem checks the separator before tags; blankLineProblems calls it and also checks leading and trailing blank lines."
+}

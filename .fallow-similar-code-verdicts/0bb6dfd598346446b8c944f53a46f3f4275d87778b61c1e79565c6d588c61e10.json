@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0bb6dfd598346446b8c944f53a46f3f4275d87778b61c1e79565c6d588c61e10",
+  "review_key": "similar-code:review:v1:7e462dfd5a0a8cedc46b6dd9a8e7abea82a8383d3300938210469363ecd0cc2c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change; UndoingGroup.ThenTheOneUnderItIsTheLastInForce requires the import's topGroup after to be the undone group's under. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

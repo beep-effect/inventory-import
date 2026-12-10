@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f0829028a9983f6557df22f063c0e2b344538bc8f04df8ee9530fc43d3e9f7ee",
+  "review_key": "similar-code:review:v1:4de8c7a8a92cc004a0622557a8d91902b54a15fb410184896b810d3a15e45c6a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import; UndoingGroup.AndTheGroupSaysWhen requires an undone group's standing.at to be the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

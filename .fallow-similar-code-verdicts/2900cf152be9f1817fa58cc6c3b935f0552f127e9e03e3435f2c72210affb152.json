@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2900cf152be9f1817fa58cc6c3b935f0552f127e9e03e3435f2c72210affb152",
+  "review_key": "similar-code:review:v1:5ba9f4238fefac0a1f109b3e16d0bc07965d3ecaa4f7c07de50e2f1fcbb914d7",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "EmptyHeader (empty.tsx) renders `empty-header` as <div> with \"flex max-w-sm flex-col items-center\"; CardTitle (card.tsx) renders `card-title` as <div> with \"leading-none font-semibold\". Different parts that only share a thin wrapper shape; vendored, never edited."
+}

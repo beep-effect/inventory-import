@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5cf982089eff05cbc6cb99f7a7ae30beb22f9a13ec95539a8d347c21c8ad5cb5",
+  "review_key": "similar-code:review:v1:54c42cef2d3c6796af55cc82e89ae8e8549f67e4723349fca99b7bf9d481c09d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportResultCounts.test told maps ImportNotFound with its decoded reason and ConsistencyTimeout; ImportReview.api.test told reads the encoded reason and also maps NotSignedIn."
+}

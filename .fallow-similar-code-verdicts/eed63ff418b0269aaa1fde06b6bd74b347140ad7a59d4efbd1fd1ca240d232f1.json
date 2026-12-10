@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eed63ff418b0269aaa1fde06b6bd74b347140ad7a59d4efbd1fd1ca240d232f1",
+  "review_key": "similar-code:review:v1:73f76fdb32b7fb04f6ff1b875203bb62d18fbfcb15182fbb80c519d7dbdbb49b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableColumnHeader and DataTableColumnHeaderTrigger are distinct sibling components with different props and responsibilities."
+}

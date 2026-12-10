@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dce2563b2d899871eb8e76017caede1a6f0550e32fe27c65fc768e1fb75ab37c",
+  "review_key": "similar-code:review:v1:e3f8f0e58757766fa3ac9cc0a4cdee1a1818aa33758b96dc89db91e696859250",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withModule sets a chosen module on the package targets that take one; placeModule validates the --module flag against the target and calls withModule on success."
+}

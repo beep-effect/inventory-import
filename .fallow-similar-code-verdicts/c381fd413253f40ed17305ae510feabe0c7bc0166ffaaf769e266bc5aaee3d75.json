@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c381fd413253f40ed17305ae510feabe0c7bc0166ffaaf769e266bc5aaee3d75",
+  "review_key": "similar-code:review:v1:334c8fbb7274352cea5c2f951bb8fe31005a6383e50d335a0e4f34c0c23c6be8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle and DialogHeader are two parts of dialog.tsx: DialogTitle renders <DialogTitlePart> with \"text-lg leading-none font-semibold\"; DialogHeader renders <div> (slot `dialog-header`) with \"flex flex-col gap-2 text-center sm:text-left\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2981d9e8bfa65cbc8bdf331a25ae7103bca689b5dd3d63aff16448e1ec1e37c7",
+  "review_key": "similar-code:review:v1:3261319b5f55c92a30006b223386292656dd8ed063a167b48fa77ef480bc35a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "claim decides what a claim writes to the role's record; mergeLeave writes nothing and only decides whether a session that does not own a pull request may merge it, by whether it holds the current generation, and says the owners and holder when it may not. Both read the same record, but one returns a record and the other a leave or a sentence."
+}

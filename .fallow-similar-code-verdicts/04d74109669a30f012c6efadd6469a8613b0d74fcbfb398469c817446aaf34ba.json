@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:04d74109669a30f012c6efadd6469a8613b0d74fcbfb398469c817446aaf34ba",
+  "review_key": "similar-code:review:v1:bd0dea1ff175eeac13caebb131365580fccb5e06791649c362145b21fb49076d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "EmailCodeSignIn holds the sign-in screen's state and renders EmailCodeSignInStepsRedeem once a code was asked for. Caller and callee."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4a3f4c6b0f20a9664f97b52690bfc19b5553f14a062d8d9e06edf56805ad6f91",
+  "review_key": "similar-code:review:v1:82d3acdc15b66c3f4c38b7f6852fe366dde75eb84250fc1b8a38be71beb7b7c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "witnessHandlers serves reader endpoints of the evidence bucket; bucketLayer implements the writer token service. Different services over one bucket."
+}

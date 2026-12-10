@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:743db6c1c463580ecf35cd2b2ed056f0cc96dc7aab82cbdf2cd6f357aadd560b",
+  "review_key": "similar-code:review:v1:eabd3a4db2e26d4f12a2913d755726563a87a4209eff64010ae512c5ee83139d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored BooleanFilterValue writes a TanStack filter value 'true'/'false'; the scratchpad's BooleanFilterValue writes a query draft of the row keyed by filterKey, in the experiment's words."
+}

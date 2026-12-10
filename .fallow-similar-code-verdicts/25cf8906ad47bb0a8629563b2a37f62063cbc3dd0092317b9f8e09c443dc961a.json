@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:25cf8906ad47bb0a8629563b2a37f62063cbc3dd0092317b9f8e09c443dc961a",
+  "review_key": "similar-code:review:v1:631586efd75c7c21fc68c76b21cf518c9b9cc39a5a4b75d8bcfd3b2552988711",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The identity chainRoot returns object and property via memberNames; the shapes chainRoot returns module and member and unwraps type wrappers. Different laws' readers."
+}

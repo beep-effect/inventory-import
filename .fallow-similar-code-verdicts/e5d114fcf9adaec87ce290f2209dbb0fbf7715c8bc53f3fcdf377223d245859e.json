@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e5d114fcf9adaec87ce290f2209dbb0fbf7715c8bc53f3fcdf377223d245859e",
+  "review_key": "similar-code:review:v1:7d8dcaa80c2e13593d74f43378d49c89e1cb14445cdebda1d39a72a6c43d6a76",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxEmpty and ComboboxClear are two parts of combobox.tsx: ComboboxEmpty renders <ComboboxEmptyPart> with \"hidden w-full justify-center py-2 text-center text-sm ...\"; ComboboxClear renders <ComboboxClearPart> with \"pointer-events-none\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

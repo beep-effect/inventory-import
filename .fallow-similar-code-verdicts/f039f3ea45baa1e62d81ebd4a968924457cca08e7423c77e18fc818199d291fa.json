@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f039f3ea45baa1e62d81ebd4a968924457cca08e7423c77e18fc818199d291fa",
+  "review_key": "similar-code:review:v1:860e797c4833c2f903979d2c751be20b95a1f088770ffb305a826f142ef60296",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importsOf reads import and re-export specifiers; importSpecifiers strips comments and includes side-effect imports for a test."
+}

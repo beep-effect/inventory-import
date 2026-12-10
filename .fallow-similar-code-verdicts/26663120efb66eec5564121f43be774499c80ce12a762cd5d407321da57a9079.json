@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26663120efb66eec5564121f43be774499c80ce12a762cd5d407321da57a9079",
+  "review_key": "similar-code:review:v1:efa919b366ac127311d6c9e9319e654cea3b598e227a5396102e12164ab953f2",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The jsonl roundTrip returns an Effect that also checks that re-encoding reproduces the encoding and returns the decoded value, while the utils expectRoundTrip decodes synchronously and checks only equivalence."
+}
