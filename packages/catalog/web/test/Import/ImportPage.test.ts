@@ -32,6 +32,7 @@ import {
   importViewOf,
   importViewShownOf
 } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { resultAnswerOf } from "@inventory/catalog-web/Result/ResultRead.atoms"
 import { serverAnswered } from "@inventory/client/Connection.browser"
 import { answersAfter, settle } from "@inventory/client/TestWorld"
 import { OrganizationId } from "@inventory/kernel/Ids"
@@ -40,6 +41,7 @@ import { emptyTable } from "../support/catalog.ts"
 import { importNo, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
 import { rendered } from "../support/render.ts"
+import { noModelRecord } from "../support/resultModel.ts"
 import { memberOf, memberStart, sessionStandIn } from "../support/session.ts"
 
 const id = importNo(98)
@@ -99,7 +101,9 @@ const world = Effect.fnUntraced(function* (
       }
     },
     signedIn: O.some(session.signedIn),
-    asked: O.some(session.asked)
+    asked: O.some(session.asked),
+    // The model has no record of the import: the Result step keeps the result today's read stored.
+    model: O.some(noModelRecord.client)
   })
   // The page is drawn: it reads the import and its rows, and follows what it mounts.
   registry.mount(importViewShownOf(id))
@@ -175,6 +179,8 @@ describe("the import page", () => {
         rows: []
       })
       const t = yield* world(Effect.succeed(viewAt({ id, revision: 4, status: "Imported", result: O.some(result) })))
+      // The step's read, as the page mounts it while the Result step is the one drawn.
+      t.registry.mount(resultAnswerOf(id))
       yield* readsAnswer
       const html = yield* drawn(t.registry)
       expect(html).toContain("THE RESULT")
