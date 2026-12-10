@@ -210,6 +210,10 @@ layer(here)("turbo's results, shared between machines", (it) => {
       expect(root.tasks["@beep/repo-cli#doc-workspace-inputs"]?.dependsOn.pipe(O.getOrThrow)).toEqual([
         "@inventory/patches#patches:installed"
       ])
+      expect(root.tasks["docs:model"]?.dependsOn.pipe(O.getOrThrow)).toEqual([
+        "@beep/repo-cli#doc-workspace-inputs",
+        "@inventory/patches#patches:installed"
+      ])
       expect(root.tasks["docs:model"]?.inputs.pipe(O.getOrThrow)).toContainEqual({
         mode: "jit",
         globs: [".data/docs/model.sha256"]

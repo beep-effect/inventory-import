@@ -319,7 +319,7 @@
     },
 
     "docs:model": {
-      "dependsOn": ["doc-inputs", "@inventory/patches#patches:installed"],
+      "dependsOn": ["@beep/repo-cli#doc-workspace-inputs", "@inventory/patches#patches:installed"],
       "inputs": ["package.json", { "mode": "jit", "globs": [".data/docs/model.sha256"] }],
       "outputs": [".data/docs/model.json", ".data/docs/targets.json"]
     },
