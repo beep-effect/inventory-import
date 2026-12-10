@@ -632,7 +632,7 @@ export declare namespace CsvFinding {
 }
 
 /**
- * The sentence a finding is described by, with 1-based positions.
+ * The sentence a finding is described by, with record and heading numbers counted from 1 and byte offsets left 0-based.
  *
  * @category formatting
  */
