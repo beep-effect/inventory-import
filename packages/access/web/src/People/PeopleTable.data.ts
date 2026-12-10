@@ -13,6 +13,7 @@ import { TableKeep } from "@beep/table-schema/TableAddress"
 import { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { checkDefinition } from "@inventory/data-table/Definition.rules"
 import { floorKit } from "@inventory/data-table/FloorKit.data"
+import type { HeldTableWords } from "@inventory/data-table/HeldTable.rules"
 import { Kit } from "@inventory/data-table/Kit.rules"
 import { Metadata } from "@inventory/data-table/Metadata.rules"
 import { NamedCell } from "@inventory/data-table/NamedCell.rules"
@@ -70,3 +71,18 @@ export const peopleDefinition = definitionFromAnnotations(PeopleRow, peopleKeep)
 export const peopleTable = Result.flatMap(peopleDefinition, (definition) =>
   withDefinition(peopleMetadata, peopleKit, (metadata) => checkDefinition(definition, metadata, peopleKit))
 )
+
+/**
+ * The words the People table shows in its search box, count line and empty states.
+ *
+ * @category constants
+ */
+export const peopleWords: HeldTableWords = {
+  noun: { one: "person", many: "people" },
+  search: "Search people",
+  noneMatch: "Nothing matches these filters.",
+  noneMatchSearch: { before: "Nothing matches “", after: "”", withFilters: " with these filters", end: "." },
+  clearSearch: "Clear the search",
+  showAll: "Show all",
+  none: "Nobody is here yet."
+}

@@ -147,8 +147,6 @@ import type { EditAccess, EditIntent } from "./values/EditorKey.value.ts"
 import { EditIntent as Intent } from "./values/EditorKey.value.ts"
 import { Level } from "./values/Level.value.ts"
 
-const isRefused = QueryRefused.is
-
 // The key a quick filter's "Not set" entry is ticked by: no value a column holds is written this way.
 const notSetKey = "\u0000not-set"
 
@@ -1503,7 +1501,7 @@ export const HeldTable = <Row,>(props: HeldTableProps<Row>) => {
       {AsyncResult.matchWithError(shown, {
         onInitial: () => <BoundSkeleton binding={binding} />,
         onError: (error) =>
-          isRefused(error) ? (
+          QueryRefused.is(error) ? (
             <>
               <RefusalNote reasons={error.reasons} table={binding} />
               {AsyncResult.match(all, {

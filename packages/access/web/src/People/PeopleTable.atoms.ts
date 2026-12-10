@@ -14,11 +14,11 @@ import * as React from "react"
 import { PeopleRow } from "@inventory/access-contract/People/values/PeopleRow.value"
 import { readerLanguage } from "@inventory/client/Reader.atoms"
 import { heldTableOf } from "@inventory/data-table/HeldTable.atoms"
-import type { DisplayColumn, HeldTableWords } from "@inventory/data-table/HeldTable.rules"
+import type { DisplayColumn } from "@inventory/data-table/HeldTable.rules"
 
 import { people, peopleRows } from "./People.atoms.ts"
 import { PeopleTableRemove } from "./PeopleTable.component.tsx"
-import { peopleTable } from "./PeopleTable.data.ts"
+import { peopleTable, peopleWords } from "./PeopleTable.data.ts"
 
 /**
  * The rows of the People table, one for each person the list shows, with each optimistic change on top.
@@ -48,16 +48,6 @@ const removeColumn: DisplayColumn<PeopleRow> = {
   pin: "End",
   cell: (row) => React.createElement(PeopleTableRemove, { memberId: row.memberId }),
   blank: () => false
-}
-
-const peopleWords: HeldTableWords = {
-  noun: { one: "person", many: "people" },
-  search: "Search people",
-  noneMatch: "Nothing matches these filters.",
-  noneMatchSearch: { before: "Nothing matches “", after: "”", withFilters: " with these filters", end: "." },
-  clearSearch: "Clear the search",
-  showAll: "Show all",
-  none: "Nobody is here yet."
 }
 
 // The page's gutters and the table's frame: what the table cannot use of the page beside its columns, as on Items.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
@@ -26,74 +26,86 @@ vi.hoisted(() => {
 })
 
 describe("People's table, read from the annotation on its row", () => {
-  it("is a definition the check finds no problem with", () => {
-    const checked = Result.flatMap(
-      Result.all({ definition: peopleDefinition, metadata: peopleMetadata }),
-      ({ definition, metadata }) => checkDefinition(definition, metadata, peopleKit)
-    )
-    assertTrue(Result.isSuccess(checked))
-  })
-
-  it("opens with today's columns, words and order", () => {
-    assertTrue(Result.isSuccess(peopleTable))
-    const table = peopleTable.success
-    expect(A.map(table.columns, ({ property, label }) => [property.name, label])).toEqual([
-      ["name", "Name"],
-      ["email", "Email"],
-      ["role", "Role"],
-      ["joined", "Joined"]
-    ])
-    expect(A.map(table.definition.columns, ({ opening }) => [opening.width, opening.pin])).toEqual([
-      [O.some(280), "Start"],
-      [O.some(280), "Start"],
-      [O.some(260), "None"],
-      [O.some(190), "None"]
-    ])
-    expect(table.definition.opening.quickFacets).toEqual(["role"])
-    expect(table.definition.opening.order).toEqual([])
-    // Remove is drawn by the screen, only in an admin's table; email is a column of the row itself.
-    const displayed = (binding: typeof peopleBinding) =>
-      Result.map(binding, ({ display }) => A.map(display, ({ id, label, pin }) => [id, label, pin]))
-    expect(displayed(peopleBinding)).toEqual(Result.succeed([]))
-    expect(displayed(adminPeopleBinding)).toEqual(Result.succeed([["actions", "Remove", "End"]]))
-  })
-
-  it("reads only: no column edits, and neither table offers editing in its cells", () => {
-    assertTrue(Result.isSuccess(peopleTable))
-    expect(marksAnEdit(peopleTable.success.definition.columns)).toBe(false)
-    expect(A.dedupe(A.map(peopleTable.success.definition.columns, ({ access }) => access))).toEqual(["Reads"])
-    for (const binding of [peopleBinding, adminPeopleBinding]) {
-      assertTrue(Result.isSuccess(binding))
-      expect(O.isNone(binding.success.edit)).toBe(true)
-    }
-  })
-
-  it("sets aside a link's page with a note and reads the rest of the link", () => {
-    assertTrue(Result.isSuccess(peopleBinding))
-    const binding = peopleBinding.success
-    const registry = AtomRegistry.make({ initialValues: [[address, "/people?page=2&perPage=50&search=sam"]] })
-    expect(registry.get(binding.query).search).toBe("sam")
-    expect(registry.get(binding.refused)).toEqual([
-      'page: "2" names a page, and the list no longer has pages',
-      'perPage: "50" names a page, and the list no longer has pages'
-    ])
-    // A link that names no page says nothing.
-    const plain = AtomRegistry.make({ initialValues: [[address, "/people?search=sam"]] })
-    expect(plain.get(binding.refused)).toEqual([])
-  })
-
-  it("holds one row for each person, keyed by the member", () => {
-    assertTrue(Result.isSuccess(peopleBinding))
-    expect(
-      peopleBinding.success.rowKey(
-        PeopleRow.make({
-          memberId: MemberId.make("mem_sam"),
-          name: "Sam",
-          email: O.none(),
-          role: "viewer",
-          joined: O.none()
-        })
+  it.effect(
+    "is a definition the check finds no problem with",
+    Effect.fnUntraced(function* () {
+      const { definition, metadata } = yield* Effect.fromResult(
+        Result.all({ definition: peopleDefinition, metadata: peopleMetadata })
       )
-    ).toBe("mem_sam")
-  })
+      yield* Effect.fromResult(checkDefinition(definition, metadata, peopleKit))
+    })
+  )
+
+  it.effect(
+    "opens with today's columns, words and order",
+    Effect.fnUntraced(function* () {
+      const table = yield* Effect.fromResult(peopleTable)
+      expect(A.map(table.columns, ({ property, label }) => [property.name, label])).toEqual([
+        ["name", "Name"],
+        ["email", "Email"],
+        ["role", "Role"],
+        ["joined", "Joined"]
+      ])
+      expect(A.map(table.definition.columns, ({ opening }) => [opening.width, opening.pin])).toEqual([
+        [O.some(280), "Start"],
+        [O.some(280), "Start"],
+        [O.some(260), "None"],
+        [O.some(190), "None"]
+      ])
+      expect(table.definition.opening.quickFacets).toEqual(["role"])
+      expect(table.definition.opening.order).toEqual([])
+      // Remove is drawn by the screen, only in an admin's table; email is a column of the row itself.
+      const displayed = (binding: typeof peopleBinding) =>
+        Result.map(binding, ({ display }) => A.map(display, ({ id, label, pin }) => [id, label, pin]))
+      expect(displayed(peopleBinding)).toEqual(Result.succeed([]))
+      expect(displayed(adminPeopleBinding)).toEqual(Result.succeed([["actions", "Remove", "End"]]))
+    })
+  )
+
+  it.effect(
+    "reads only: no column edits, and neither table offers editing in its cells",
+    Effect.fnUntraced(function* () {
+      const table = yield* Effect.fromResult(peopleTable)
+      expect(marksAnEdit(table.definition.columns)).toBe(false)
+      expect(A.dedupe(A.map(table.definition.columns, ({ access }) => access))).toEqual(["Reads"])
+      for (const binding of [peopleBinding, adminPeopleBinding]) {
+        const resolved = yield* Effect.fromResult(binding)
+        expect(O.isNone(resolved.edit)).toBe(true)
+      }
+    })
+  )
+
+  it.effect(
+    "sets aside a link's page with a note and reads the rest of the link",
+    Effect.fnUntraced(function* () {
+      const binding = yield* Effect.fromResult(peopleBinding)
+      const registry = AtomRegistry.make({ initialValues: [[address, "/people?page=2&perPage=50&search=sam"]] })
+      expect(registry.get(binding.query).search).toBe("sam")
+      expect(registry.get(binding.refused)).toEqual([
+        'page: "2" names a page, and the list no longer has pages',
+        'perPage: "50" names a page, and the list no longer has pages'
+      ])
+      // A link that names no page says nothing.
+      const plain = AtomRegistry.make({ initialValues: [[address, "/people?search=sam"]] })
+      expect(plain.get(binding.refused)).toEqual([])
+    })
+  )
+
+  it.effect(
+    "holds one row for each person, keyed by the member",
+    Effect.fnUntraced(function* () {
+      const binding = yield* Effect.fromResult(peopleBinding)
+      expect(
+        binding.rowKey(
+          PeopleRow.make({
+            memberId: MemberId.make("mem_sam"),
+            name: "Sam",
+            email: O.none(),
+            role: "viewer",
+            joined: O.none()
+          })
+        )
+      ).toBe("mem_sam")
+    })
+  )
 })

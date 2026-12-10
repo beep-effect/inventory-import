@@ -24,9 +24,41 @@ import { perKey } from "@beep/browser/PerKey"
 export interface OneTimer {
   /** Runs `run` after `delay`, in place of anything still waiting. */
   readonly start: {
-    /** Data-last: the `delay` first, for a pipe from the callback. */
+    /**
+     * Data-last: the `delay` first, for a pipe from the callback.
+     *
+     * **Example** (Start a timer data-last)
+     *
+     * ```ts
+     * import type * as Duration from "effect/Duration"
+     * import { dual, pipe } from "effect/Function"
+     * import type { OneTimer } from "@inventory/data-table/Timer.atoms"
+     *
+     * const timer: OneTimer = {
+     *   start: dual(2, (_run: () => void, _delay: Duration.Input) => {}),
+     *   cancel: () => {}
+     * }
+     * pipe(() => {}, timer.start("100 millis"))
+     * ```
+     */
     (delay: Duration.Input): (run: () => void) => void
-    /** Data-first: the callback and the `delay` before it runs. */
+    /**
+     * Data-first: the callback and the `delay` before it runs.
+     *
+     * **Example** (Start a timer data-first)
+     *
+     * ```ts
+     * import type * as Duration from "effect/Duration"
+     * import { dual } from "effect/Function"
+     * import type { OneTimer } from "@inventory/data-table/Timer.atoms"
+     *
+     * const timer: OneTimer = {
+     *   start: dual(2, (_run: () => void, _delay: Duration.Input) => {}),
+     *   cancel: () => {}
+     * }
+     * timer.start(() => {}, "100 millis")
+     * ```
+     */
     (run: () => void, delay: Duration.Input): void
   }
   /** Lets go of what is waiting, if anything. */

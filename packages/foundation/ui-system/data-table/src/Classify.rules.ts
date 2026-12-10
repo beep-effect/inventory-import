@@ -754,7 +754,7 @@ const structural: typeof classify = dual(
                           onNone: unknown,
                           onSome: (inner) =>
                             Result.flatMap(classify(inner, valueTypes, path), (classified) =>
-                              classified.dataType.type === "String" ? Result.succeed(classified) : unknown()
+                              PropertyTypes.guards.String(classified.dataType) ? Result.succeed(classified) : unknown()
                             )
                         })
                       : unknown()
