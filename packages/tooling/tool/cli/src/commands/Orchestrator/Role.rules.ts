@@ -22,6 +22,7 @@ import * as Struct from "effect/Struct"
 
 import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
+import { headline } from "../Pr/Provenance.rules.ts"
 import type { Footer } from "../Pr/Provenance.schema.ts"
 import { Harness, SessionFacts } from "../Pr/Provenance.schema.ts"
 import type { RegisterUnit } from "./Role.schema.ts"
@@ -286,15 +287,11 @@ const holderWords = (holder: RoleHolder): string => `${sessionWords(holder.sessi
 type SessionNamed = Pick<SessionFacts, "threadId" | "sessionId" | "threadTitle" | "sessionName" | "harness" | "model">
 
 /**
- * A session's title: its thread's title, else its own name, else "untitled".
+ * A session's title: its thread's title, else its own name, else "untitled", as a footer line's headline reads it.
  *
  * @category getters
  */
-export const titleOf = (session: Pick<SessionFacts, "threadTitle" | "sessionName">): string =>
-  session.threadTitle.pipe(
-    O.orElse(() => session.sessionName),
-    O.getOrElse(() => "untitled")
-  )
+export const titleOf = headline
 
 /** A session in one line: its title, its ids, and its harness and model. */
 const sessionWords = (session: SessionNamed): string => {
