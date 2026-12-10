@@ -12,9 +12,7 @@ Seeded on 2026-12-10 from the [brief](../../explorations/verification-ladder/BRI
 matches ([decision](../../explorations/verification-ladder/decisions/2026-12-10-the-brief-matches-and-the-goal-take-back-agreement-is-seeded.md)).
 New goals enter one in, one out
 ([decision](../../explorations/ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md)):
-it waited behind `goals/workflow-table`
-([decision](../../explorations/verification-ladder/decisions/2026-12-10-take-back-agreement-waits-behind-workflow-table.md))
-and began on 2026-12-10, once that goal had closed
+it waited behind `goals/workflow-table` and began on 2026-12-10, once that goal had closed
 ([decision](../../explorations/verification-ladder/decisions/2026-12-10-take-back-agreement-begins-after-workflow-table-closed.md)).
 The research is
 [report 05](../../explorations/verification-ladder/research/05-trial-4-a-take-back-stopped-midway.md).
