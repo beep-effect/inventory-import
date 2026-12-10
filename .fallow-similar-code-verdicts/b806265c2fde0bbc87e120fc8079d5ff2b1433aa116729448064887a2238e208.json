@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b806265c2fde0bbc87e120fc8079d5ff2b1433aa116729448064887a2238e208",
+  "review_key": "similar-code:review:v1:5c186247a75a756faa4fa8775beb28762e7853a2f8dc9c326174dd9bb129367b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax rootOf walks unwrapped members, callees and tags to the root identifier, while tryCode identifierName reads only the node given when it is an identifier; rootOf calls identifierName at its end."
+}

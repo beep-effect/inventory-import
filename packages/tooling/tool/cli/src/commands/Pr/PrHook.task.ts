@@ -1,7 +1,7 @@
 /**
  * The `PreToolUse` hook program on Bash: decode Claude Code's payload and say the refusal for its command, if it has
- * one: a pull request body written past the footer (`refusalFor`), a push CLAUDE.md keeps for Benjamin
- * (`pushRefusal`), or a root script that has left `package.json`, answered with the command to run instead
+ * one: a pull request body written past the footer (`refusalFor`), a push of `main`, a release branch, a force-push
+ * or a tag (`pushRefusal`), or a root script that has left `package.json`, answered with the command to run instead
  * (`redirectOf`). `hook bash` prints it on standard error and ends with exit 2, which Claude Code hands back to
  * the agent. A payload that does not decode, or any failure, says nothing: the hook never stops a command it cannot
  * read.

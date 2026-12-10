@@ -20,7 +20,7 @@ export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [
   }),
   WorkflowFingerprint.make({
     file: "ci.yml",
-    sha256: "8235938c48b8da2728aa9fdd26d4ba092b7f37e854f4cc6ad4d9621463b0b1c0"
+    sha256: "9747758fddf2f2cb887372f4a058446c87f2fbb3d1a6a73e1e806e08f600447b"
   }),
   WorkflowFingerprint.make({
     file: "deploy.yml",
@@ -28,7 +28,7 @@ export const plannedWorkflows: ReadonlyArray<WorkflowFingerprint> = [
   }),
   WorkflowFingerprint.make({
     file: "fallow.yml",
-    sha256: "c8bf3bb56103aed0f924f9950c4fc031927eb7c10a72e4e2eb50869573a4c548"
+    sha256: "6df19ffe56f5b9c8620307cfc99df64c2c8ae44c640a32ee0059993f59778c8e"
   }),
   WorkflowFingerprint.make({
     file: "hold.yml",

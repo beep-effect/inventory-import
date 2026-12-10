@@ -1,18 +1,55 @@
 /**
- * `orchestrator who`, `claim`, `renew` and `release`: the one record of who holds the orchestrator role, on the ref
- * `roleRef` of `origin`.
+ * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register`, `route`, `sweep` and `timer`: the one record
+ * of who holds the orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`, the owner of a pull
+ * request, the picture of every open pull request, and the timer that sends it to the holder.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
+import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
 
-import { example } from "../../Door.data.ts"
+import { example, examples } from "../../Door.data.ts"
+import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
-import { orchestratorClaim, orchestratorRelease, orchestratorRenew, orchestratorWho } from "./Orchestrator.task.ts"
+import { PrNumber, SessionKey } from "../Pr/Provenance.schema.ts"
+import {
+  orchestratorClaim,
+  orchestratorHandover,
+  orchestratorRegisterAdd,
+  orchestratorRegisterConvert,
+  orchestratorRegisterList,
+  orchestratorRegisterRetire,
+  orchestratorRelease,
+  orchestratorRenew,
+  orchestratorWho
+} from "./Orchestrator.task.ts"
 import { roleSentence } from "./Role.rules.ts"
+import {
+  MachineName,
+  RegisterAddress,
+  RegisterKind,
+  RegisterState,
+  RegisterText,
+  RegisterUnitId
+} from "./Role.schema.ts"
+import { routeSentence } from "./Route.rules.ts"
+import { orchestratorRoute } from "./Route.task.ts"
+import {
+  ModelSlug,
+  ProviderInstance,
+  SuccessorAccount,
+  defaultSuccessorModel,
+  defaultSuccessorProvider
+} from "./Successor.schema.ts"
+import { sweepLines } from "./Sweep.rules.ts"
+import { orchestratorSweep } from "./Sweep.task.ts"
+import { deliveryLines } from "./Wake.rules.ts"
+import { orchestratorDeliver, orchestratorTimerInstall, orchestratorTimerStatus } from "./Wake.task.ts"
 
 const say = emit(roleSentence)
 
@@ -71,14 +108,351 @@ export const orchestratorReleaseCommand = Command.make("release", {}, () =>
 )
 
 /**
+ * `orchestrator handover`.
+ *
+ * @category programs
+ */
+export const orchestratorHandoverCommand = Command.make(
+  "handover",
+  {
+    to: Flag.String("to").pipe(Flag.withDescription("The T3 thread that takes the role"), Flag.withSchema(SessionKey)),
+    machine: Flag.String("machine").pipe(
+      Flag.withDescription("The machine that thread runs on, as uname -n prints it"),
+      Flag.withSchema(MachineName),
+      Flag.withDefault("unknown")
+    )
+  },
+  (flags) => Effect.flatMap(orchestratorHandover({ thread: flags.to, machine: flags.machine }), say)
+).pipe(
+  Command.withShortDescription("Hand the orchestrator role to another thread; refused for any session but the holder"),
+  Command.withDescription(
+    "Write the thread named by --to as the holder of the next generation, in one commit on the tip read, with the sweep's interval unchanged and this session as its predecessor. The successor then runs `orchestrator claim`, which fills in its title, harness, model and machine and renews its lease; it has one whole lease to do so. Refused, naming the holder, when this session does not hold the current generation"
+  ),
+  example({ words: "--to <thread> --machine <machine>", does: "Hands the role to that thread" })
+)
+
+const unitIdFlag = Flag.String("id").pipe(
+  Flag.withDescription("The unit's name in the register: letters, digits, ., _ and -"),
+  Flag.withSchema(RegisterUnitId)
+)
+
+const kindFlag = Flag.Literals("kind", RegisterKind.literals).pipe(
+  Flag.withDescription(
+    "What the unit is: thread (a T3 thread, a lane before its pull request), child-task, background-job, timer or scheduled-task"
+  )
+)
+
+const addressFlag = Flag.String("address").pipe(
+  Flag.withDescription(
+    "Where the unit is reached: a T3 thread id, a task id, a systemd unit or a scheduled task's id; never an environment id or a host address"
+  ),
+  Flag.withSchema(RegisterAddress)
+)
+
+const unitMachineFlag = Flag.String("machine").pipe(
+  Flag.withDescription("The machine the unit runs on, as uname -n prints it"),
+  Flag.withSchema(MachineName)
+)
+
+const stateFlag = Flag.Literals("state", RegisterState.literals).pipe(
+  Flag.withDescription("Where the unit stands: running, waiting or stopped")
+)
+
+const waitsOnFlag = Flag.String("waits-on").pipe(
+  Flag.withDescription("What the unit waits on, in one public line"),
+  Flag.withSchema(RegisterText),
+  Flag.optional
+)
+
+const orphanPlanFlag = Flag.String("orphan-plan").pipe(
+  Flag.withDescription("What to do when nobody can reach the unit, in one public line"),
+  Flag.withSchema(RegisterText),
+  Flag.optional
+)
+
+/**
+ * `orchestrator register add`.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterAddCommand = Command.make(
+  "add",
+  {
+    id: unitIdFlag,
+    kind: kindFlag,
+    address: addressFlag,
+    machine: unitMachineFlag,
+    owns: Flag.String("owns").pipe(
+      Flag.withDescription("What the unit owns, in one public line"),
+      Flag.withSchema(RegisterText)
+    ),
+    state: stateFlag.pipe(Flag.withDefault("running")),
+    waitsOn: waitsOnFlag,
+    orphanPlan: orphanPlanFlag
+  },
+  (flags) =>
+    Effect.flatMap(
+      orchestratorRegisterAdd({
+        id: flags.id,
+        kind: flags.kind,
+        address: flags.address,
+        machine: flags.machine,
+        owns: flags.owns,
+        state: flags.state,
+        waitsOn: flags.waitsOn,
+        orphanPlan: flags.orphanPlan
+      }),
+      say
+    )
+).pipe(
+  Command.withShortDescription("Add a unit no pull request names to the register; the holder only"),
+  Command.withDescription(
+    "Add a unit the orchestrator coordinates that no pull request names (a lane before its pull request, a child task, a background job, a timer, a scheduled wake) to the register in the role's record, as one commit on the tip read. Its last contact is now. Refused without --orphan-plan, since a unit's first row says what to do when nobody can reach it; refused when the register already has a unit of that name; refused, naming the holder, when this session does not hold the current generation. The record is public: no free text may hold a web address, a host address or a token"
+  ),
+  example({
+    words: '--id <name> --kind thread --address <thread> --machine <machine> --owns "<what>" --orphan-plan "<plan>"',
+    does: "Adds the unit to the register"
+  })
+)
+
+/**
+ * `orchestrator register list`.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterListCommand = Command.make("list", {}, () =>
+  Effect.flatMap(orchestratorRegisterList(), say)
+).pipe(
+  Command.withShortDescription("List the units in the register, one line each"),
+  Command.withDescription(
+    "Read the role's record from origin and print each unit in its register: its name, kind, address and machine, where it stands, what it owns and waits on, when it was last heard from, and its orphan plan. Writes nothing"
+  ),
+  example({ does: "Lists the register" })
+)
+
+/**
+ * `orchestrator register retire`.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterRetireCommand = Command.make("retire", { id: unitIdFlag }, (flags) =>
+  Effect.flatMap(orchestratorRegisterRetire(flags.id), say)
+).pipe(
+  Command.withShortDescription("Take a unit that ended out of the register; the holder only"),
+  Command.withDescription(
+    "Take the unit named by --id out of the register, as one commit on the tip read; the ref's history keeps its row. Refused when the register has no such unit, and refused, naming the holder, when this session does not hold the current generation"
+  ),
+  example({ words: "--id <name>", does: "Retires the unit" })
+)
+
+/**
+ * `orchestrator register convert`.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterConvertCommand = Command.make(
+  "convert",
+  {
+    id: unitIdFlag,
+    kind: kindFlag.pipe(Flag.optional),
+    address: addressFlag.pipe(Flag.optional),
+    machine: unitMachineFlag.pipe(Flag.optional),
+    state: stateFlag.pipe(Flag.optional),
+    waitsOn: waitsOnFlag,
+    orphanPlan: orphanPlanFlag
+  },
+  (flags) =>
+    Effect.flatMap(
+      orchestratorRegisterConvert({
+        id: flags.id,
+        kind: flags.kind,
+        address: flags.address,
+        machine: flags.machine,
+        state: flags.state,
+        waitsOn: flags.waitsOn,
+        orphanPlan: flags.orphanPlan
+      }),
+      say
+    )
+).pipe(
+  Command.withShortDescription("Change where a unit is reached or where it stands; the holder only"),
+  Command.withDescription(
+    "Change the unit named by --id: the flags given replace its kind, address, machine, state, what it waits on or its orphan plan, the rest stay, and its last contact is now; one commit on the tip read. Convert a unit that would die with this session (a native sub-agent, a background shell) to a thread of its own before a handover. Refused when the register has no such unit, and refused, naming the holder, when this session does not hold the current generation"
+  ),
+  example({ words: "--id <name> --kind thread --address <thread>", does: "Moves the unit to a thread" })
+)
+
+/**
+ * The `orchestrator register` group.
+ *
+ * @category programs
+ */
+export const orchestratorRegisterCommand = Command.make("register").pipe(
+  Command.withShortDescription("The units the orchestrator coordinates that no pull request names"),
+  Command.withDescription(
+    "The register in the role's record: the units no pull request names (a lane before its pull request, a child task, a background job, a timer, a scheduled wake), each with where it is reached, what it owns, where it stands and its orphan plan. It moves with the role at a handover and a lapsed claim"
+  ),
+  example({ words: "list", does: "Lists the register" }),
+  Command.withSubcommands(
+    A.make(
+      orchestratorRegisterAddCommand,
+      orchestratorRegisterListCommand,
+      orchestratorRegisterRetireCommand,
+      orchestratorRegisterConvertCommand
+    )
+  )
+)
+
+/**
+ * `orchestrator route <pr>`.
+ *
+ * @category programs
+ */
+export const orchestratorRouteCommand = Command.make(
+  "route",
+  {
+    number: Argument.Int("number").pipe(
+      Argument.withSchema(PrNumber),
+      Argument.withDescription("The pull request's number")
+    )
+  },
+  (args) => Effect.flatMap(orchestratorRoute(args.number), emit(routeSentence))
+).pipe(
+  Command.withShortDescription(
+    "Who owns a pull request and how to reach it: from its provenance footer, else from the register"
+  ),
+  Command.withDescription(
+    "Read pull request `<n>`'s provenance footer (the one `pr open` writes) and print each session it names: its part (opened or pushed), title, harness, session id and model, its T3 thread, its machine when the role's record knows it, and the literal call that reaches the thread, `t3_thread_send({ threadId, message })` or the `t3 thread send <thread> <message>` line. A session whose footer line names no T3 thread is said to have none; no thread is guessed. When the pull request has no footer, an unreadable one or one naming no session, it reads the register in the role's record instead and prints the units whose owns names `#<n>`, saying so. The first line always says which source was used; no owner in either is said on standard error. Writes nothing"
+  ),
+  example({ words: "812", does: "Prints who owns pull request 812 and the call that reaches its thread" })
+)
+
+/**
+ * `orchestrator sweep`.
+ *
+ * @category programs
+ */
+export const orchestratorSweepCommand = Command.make(
+  "sweep",
+  {
+    deliver: Flag.Boolean("deliver").pipe(
+      Flag.withDescription(
+        "Also send the report to the T3 thread of the role's holder with `t3 thread send`, read from the record now; renews nothing. When the `t3` on disk is a newer build than the running T3 server and refuses its database, the send goes through the running server's own CLI"
+      ),
+      Flag.withDefault(false)
+    ),
+    provider: Flag.String("provider").pipe(
+      Flag.withDescription(
+        "With --deliver, the T3 Code provider instance a successor thread is started on when the lease has lapsed"
+      ),
+      Flag.withSchema(ProviderInstance),
+      Flag.withDefault(defaultSuccessorProvider)
+    ),
+    model: Flag.String("model").pipe(
+      Flag.withDescription("With --deliver, the model a successor thread runs when the lease has lapsed"),
+      Flag.withSchema(ModelSlug),
+      Flag.withDefault(defaultSuccessorModel)
+    )
+  },
+  (flags) =>
+    flags.deliver
+      ? orchestratorDeliver({
+          account: SuccessorAccount.make({ provider: flags.provider, model: flags.model })
+        }).pipe(Effect.flatMap((done) => emit<Line>(identity)(deliveryLines(done))))
+      : Effect.flatMap(orchestratorSweep(), (report) => emit<Line>(identity)(sweepLines(report)))
+).pipe(
+  Command.withShortDescription(
+    "Every open pull request as green, red introduced, red inherited, cancelled, conflicting, waiting on threads or running"
+  ),
+  Command.withDescription(
+    "Read every open pull request once (one REST list: head, body, labels), their mergeability and unresolved review threads (one GraphQL query), the workflow runs on each head (one call a head, the newest run of each workflow speaking for it), main's last push run and last night run, and the role's record, and print one line per pull request: where it stands (conflicting, red introduced, red inherited when every red job is also red on main's last push run, still running, cancelled and superseded, no run on its head, waiting on threads, or green), its owner as `orchestrator route` finds it, and the facts under that. Then the register's units not heard from for longer than the role's lease, the open pull requests per goal (a title or body naming goals/<slug>), and main's two runs. A red run's jobs are read only while main is red, at most ten a sweep; the others count as red introduced. With --deliver it then reads the role's record again and sends the report, its first line `Orchestrator sweep <instant>`, to the holder's T3 thread through the T3 CLI that T3CODE_CLI_PATH names (`t3 thread send <thread> -`, the text on standard input); an empty or released record or a lapsed lease is said and nothing is sent; a record that cannot be read, a holder with no thread, or a send the CLI refuses is said on standard error and the command fails. A lapsed lease is then filled: unless the register holds a successor row for the next generation written less than one sweep's interval ago, it writes that row (address pending) on the tip it read, without force, then starts one T3 thread in this clone with `t3 thread start --title 'Orchestrator successor (generation N)' --provider <--provider> --model <--model> . -`, whose message is `/orchestrate`, the lapsed record and its register, and the take-over procedure, then names the new thread in the row. A row write another session beat starts nothing; a start the CLI refuses is said on standard error and leaves the row pending for the next sweep after one interval. The sweep itself renews nothing, and the successor row is the only write"
+  ),
+  examples([
+    { does: "Prints the picture of every open pull request" },
+    { words: "--deliver", does: "Prints the picture and sends it to the role's holder, or starts a successor" },
+    {
+      words: "--deliver --provider codex_gmail --model gpt-6.2-sol",
+      does: "As --deliver, a successor on a ChatGPT plan"
+    }
+  ])
+)
+
+/**
+ * `orchestrator timer install`.
+ *
+ * @category programs
+ */
+export const orchestratorTimerInstallCommand = Command.make(
+  "install",
+  {
+    dryRun: Flag.Boolean("dry-run").pipe(
+      Flag.withDescription("Print both unit files and the systemctl commands, and write and run nothing"),
+      Flag.withDefault(false)
+    )
+  },
+  (flags) => orchestratorTimerInstall({ dryRun: flags.dryRun }).pipe(Effect.flatMap(emit<Line>(identity)))
+).pipe(
+  Command.withShortDescription(
+    "Install the systemd user timer that sends the sweep to the role's holder every half hour"
+  ),
+  Command.withDescription(
+    "Write beep-orchestrator-sweep.service and beep-orchestrator-sweep.timer into ~/.config/systemd/user: the service runs `bun run beep orchestrator sweep --deliver` once in the root of the clone install is run from, with mise's shims first on PATH and T3CODE_CLI_PATH carried over when set; the timer starts it every half hour and catches up a firing missed while the machine was off. A file whose text is already what install writes is left unchanged. Then `systemctl --user daemon-reload` and `systemctl --user enable --now beep-orchestrator-sweep.timer`. Run it from the clone the timer should use, never from a worktree that will be removed"
+  ),
+  example({ words: "--dry-run", does: "Prints both unit files and the commands, and writes nothing" })
+)
+
+/**
+ * `orchestrator timer status`.
+ *
+ * @category programs
+ */
+export const orchestratorTimerStatusCommand = Command.make("status", {}, () =>
+  orchestratorTimerStatus().pipe(Effect.flatMap(emit<Line>(identity)))
+).pipe(
+  Command.withShortDescription(
+    "Whether the sweep's timer is installed as install writes it, and when it last and next fires"
+  ),
+  Command.withDescription(
+    "Say whether each of the timer's unit files in ~/.config/systemd/user is missing, as install would write it from this clone, or different, then `systemctl --user show` of the timer (ActiveState, LastTriggerUSec, NextElapseUSecRealtime) and of its service (ActiveState, Result, ExecMainStatus, ExecMainExitTimestamp). Writes nothing"
+  ),
+  example({ does: "Prints the timer's files and state" })
+)
+
+/**
+ * The `orchestrator timer` group.
+ *
+ * @category programs
+ */
+export const orchestratorTimerCommand = Command.make("timer").pipe(
+  Command.withShortDescription("The systemd user timer that sends the sweep to the role's holder"),
+  Command.withDescription(
+    "The systemd user timer that runs `orchestrator sweep --deliver` every half hour on the machine it is installed on, so the sweep reaches whoever holds the role with nothing rebound at a handover"
+  ),
+  example({ words: "status", does: "Prints the timer's files and state" }),
+  Command.withSubcommands(A.make(orchestratorTimerInstallCommand, orchestratorTimerStatusCommand))
+)
+
+/**
  * The `orchestrator` group.
  *
  * @category programs
  */
 export const orchestratorCommand = Command.make("orchestrator").pipe(
-  Command.withDescription("The one record of who holds the orchestrator role, on a ref of origin"),
+  Command.withDescription(
+    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, the owner of a pull request, the sweep of every open pull request, and the timer that sends it to the holder"
+  ),
   example({ words: "--help", does: "Lists the orchestrator commands" }),
   Command.withSubcommands(
-    A.make(orchestratorWhoCommand, orchestratorClaimCommand, orchestratorRenewCommand, orchestratorReleaseCommand)
+    A.make(
+      orchestratorWhoCommand,
+      orchestratorClaimCommand,
+      orchestratorRenewCommand,
+      orchestratorReleaseCommand,
+      orchestratorHandoverCommand,
+      orchestratorRegisterCommand,
+      orchestratorRouteCommand,
+      orchestratorSweepCommand,
+      orchestratorTimerCommand
+    )
   )
 )

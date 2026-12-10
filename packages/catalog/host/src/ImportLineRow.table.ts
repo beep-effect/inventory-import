@@ -14,6 +14,11 @@ import { catalogChecks } from "./internal/catalogChecks.ts"
 /**
  * An activity line the batch projection wrote for a confirm or take-back.
  *
+ * **Details**
+ *
+ * `pressId` names the press the line says: the confirm's batch id, or the take-back's command id. It is NULL on the
+ * lines written before it was kept, and Activity shows none of those: their own `activity` lines stay.
+ *
  * @category models
  */
 export const importLineRow = sqliteTable(
@@ -26,12 +31,14 @@ export const importLineRow = sqliteTable(
     action: text("action").notNull(),
     detail: text("detail").notNull(),
     createdAt: text("createdAt").notNull(),
-    fact: text("fact")
+    fact: text("fact"),
+    pressId: text("pressId")
   },
   (t) => [
     ...catalogChecks({ table: "importLineRow", columns: t }),
     primaryKey({ columns: [t.organizationId, t.id] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
-    index("importLineRow_createdAt").on(t.organizationId, desc(t.createdAt))
+    index("importLineRow_createdAt").on(t.organizationId, desc(t.createdAt)),
+    index("importLineRow_press").on(t.organizationId, t.pressId)
   ]
 )

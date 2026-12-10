@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fe6a1f27c1498897f85fb66f1029bbc7a09f750f74da1eac34142113427c9a73",
+  "review_key": "similar-code:review:v1:1dc0fc5f55819aeab099f1ada843f668131847d7dd6bac64236c0b8543d383dc",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Separate round-trip faithfulness predicates checking object-form versus string-form Person wire encodings against their distinct field preservation rules."
+}

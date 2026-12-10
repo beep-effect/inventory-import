@@ -29,6 +29,7 @@ import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import { wallOf } from "../Check/CheckHistory.schema.ts"
 import type { CheckRecordLine } from "../Check/CheckRecord.schema.ts"
 import { HistoryRun, RunKind, RunSubject, ofAChange } from "../Check/CheckRecord.schema.ts"
+import { secondText } from "./Census.rules.ts"
 import type { CensusSpan } from "./Census.schema.ts"
 import {
   addCauses,
@@ -36,7 +37,6 @@ import {
   minutesCell,
   overlapShares,
   percentCell,
-  secondText,
   sharesByVerdict,
   taskVerdicts
 } from "./Relevance.rules.ts"

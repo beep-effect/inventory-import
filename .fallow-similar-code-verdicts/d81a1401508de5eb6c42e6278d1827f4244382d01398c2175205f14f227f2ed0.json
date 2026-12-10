@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d81a1401508de5eb6c42e6278d1827f4244382d01398c2175205f14f227f2ed0",
+  "review_key": "similar-code:review:v1:eed7792fb4dd9546bd6ec9c0aeda871036d7869c2f4058c1e68518eb1cb47558",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "assignedRoots reads export assignments; declaredRoots reads named or default function and class declarations."
+}

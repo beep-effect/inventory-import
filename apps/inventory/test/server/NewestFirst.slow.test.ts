@@ -9,18 +9,24 @@ import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as SqlClient from "effect/sql/SqlClient"
 import * as TestClock from "effect/testing/TestClock"
 
+import type { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { D1Binding } from "@beep/d1/D1"
+
 import { ChangeRole } from "@inventory/access-contract/People/People.payload"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { changeRole } from "@inventory/access-domain/People/People.handler"
 import { PeopleStore } from "@inventory/access-domain/People/PeopleStore.port"
+import { withActingHeaders } from "@inventory/access-host/AccessTest"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
+import { signIn } from "@inventory/access-host/SignIn"
 import type { FileProblem } from "@inventory/catalog-contract/Staging/values/FileProblem.value"
 import { StagedCell } from "@inventory/catalog-contract/Staging/values/StagedCell.value"
 import { StagedHead } from "@inventory/catalog-contract/Staging/values/StagedHead.value"
@@ -34,11 +40,28 @@ import { CurrentActor } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
-import { TestDatabase } from "./support/app.ts"
+import { SeededAccounts, TestDatabase, settingsLayer, signInHeaders, testSettings } from "./support/app.ts"
 import { dana } from "./support/members.ts"
 
+const authLayer = Layer.unwrap(
+  Effect.gen(function* () {
+    const db = yield* D1Binding
+    return signIn({
+      database: db,
+      production: false,
+      backgroundTasks: O.none(),
+      rateLimit: false,
+      signInCodes: O.none(),
+      configureReference: identity
+    })
+  })
+)
+
 const Audit = Layer.mergeAll(AuditTrailStoreD1, PeopleStoreD1, SecureRandom.layerWebCrypto).pipe(
-  Layer.provideMerge(TestDatabase)
+  Layer.provideMerge(authLayer),
+  Layer.provideMerge(SeededAccounts),
+  Layer.provideMerge(TestDatabase),
+  Layer.provide(settingsLayer(testSettings))
 )
 const Imports = ImportStoreD1.pipe(Layer.provideMerge(TestDatabase))
 
@@ -73,12 +96,19 @@ layer(Audit, { timeout: "60 seconds" })("the audit trail on D1", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<ReturnType<typeof changeRole>>,
-      AuditTrailStore | PeopleStore | SecureRandom.SecureRandom | SqlClient.SqlClient
+      AuditTrailStore | BetterAuth | PeopleStore | SecureRandom.SecureRandom | SqlClient.SqlClient
     > {
+      const danaHeaders = yield* signInHeaders("dana@example-works.test")
       const earlier = Date.UTC(2026, 10, 29)
       yield* TestClock.setTime(earlier)
       const member = MemberId.make("mem_marcus")
-      const asDana = Effect.provideService(CurrentActor, dana)
+      const asDana = (
+        effect: Effect.Effect<
+          Effect.Success<ReturnType<typeof changeRole>>,
+          Effect.Error<ReturnType<typeof changeRole>>,
+          PeopleStore | SecureRandom.SecureRandom | CurrentActor
+        >
+      ) => effect.pipe(Effect.provideService(CurrentActor, dana), withActingHeaders(danaHeaders))
       yield* changeRole({ member, command: ChangeRole.make({ role: "viewer" }) }).pipe(asDana)
       yield* TestClock.adjust("1 second")
       yield* changeRole({ member, command: ChangeRole.make({ role: "editor" }) }).pipe(asDana)

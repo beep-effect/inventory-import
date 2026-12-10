@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0b862be6063a3a76d7c1e91cd8c49da2d94a35064efdc6bbfb0f1cc8623b5b20",
+  "review_key": "similar-code:review:v1:f9d494ce5dd1b7b5a95af78a3721e376d6406a153eb9f42362ea9a0896043f6c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "relationClaims collects the quads belonging to one qualified PROV relation; recordClaims collects all quads owned by a typed PROV record including its rdf:type quad, own predicates, and any relationClaims."
+}

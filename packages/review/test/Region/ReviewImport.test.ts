@@ -1,16 +1,12 @@
-import { RegistryContext } from "@effect/atom-react"
 import * as O from "effect/Option"
-import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
 import * as React from "react"
-import * as ReactDOMServer from "react-dom/server"
-import { expect, it, onTestFinished, vi } from "vitest"
+import { expect, it, vi } from "vitest"
 
 import { Primary } from "@inventory/review/Draft/Confirm.rules"
 import { count } from "@inventory/review/Draft/Counts.rules"
 import { emptyState } from "@inventory/review/Draft/DraftStart.rules"
 import { fixableBy, viewRows } from "@inventory/review/Draft/Standing.rules"
-import { ReaderScope } from "@inventory/review/Region/RegionReader.atoms"
 import {
   ReviewImportAction,
   ReviewImportDownload,
@@ -20,14 +16,9 @@ import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 
+import { draw } from "../support/Markup.ts"
+
 const h = React.createElement
-const draw = (element: React.ReactElement) => {
-  const registry = AtomRegistry.make()
-  onTestFinished(() => registry.dispose())
-  return ReactDOMServer.renderToStaticMarkup(
-    h(RegistryContext.Provider, { value: registry }, h(ReaderScope.Provider, null, element))
-  )
-}
 
 const action = {
   main: Primary.Import({ label: "Import ready rows" }),

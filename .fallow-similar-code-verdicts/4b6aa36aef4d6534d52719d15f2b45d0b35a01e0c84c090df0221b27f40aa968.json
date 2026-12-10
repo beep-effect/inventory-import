@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b6aa36aef4d6534d52719d15f2b45d0b35a01e0c84c090df0221b27f40aa968",
+  "review_key": "similar-code:review:v1:a2aa9de4d9f8ee05d0b18fa0daaed5092895f99fc08064f91acaf2195509eb82",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectList and SelectLabel are two parts of select.tsx: SelectList renders <SelectListPart> with \"scroll-my-1\"; SelectLabel renders <SelectLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

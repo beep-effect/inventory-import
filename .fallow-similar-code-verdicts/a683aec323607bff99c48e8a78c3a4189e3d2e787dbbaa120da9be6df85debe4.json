@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a683aec323607bff99c48e8a78c3a4189e3d2e787dbbaa120da9be6df85debe4",
+  "review_key": "similar-code:review:v1:d1fe0f42dc48041978e163d52b7d28788bbde884b232e00fc8375aba857b3b94",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "listText in the scratchpad's TableAddress.rules.ts and joinListValue in vendored data-table-parsers.ts quote list items with comma, quote or untrimmed spaces and join with ','; joinListValue is module-private in a vendored file never edited, so the experiment keeps its copy."
+}

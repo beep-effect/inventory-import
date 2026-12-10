@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ffbbf2681c4c198a2799d62f65be4bea5f520d0672fcaf1a6c38c3b92d9bcef4",
+  "review_key": "similar-code:review:v1:e326108207e83ff29f8dca893942757f9988647e33c3f89cceb77d30b5956f4e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": true,
+  "outcome": "same-responsibility",
+  "rationale": "concatBytes copies Uint8Array chunks into one array for a multipart body. joined does the same copy for a tar member's records. effect/Bytes.concat already sums the lengths and copies each chunk, and RefusingProxy.joined calls it. Replacing these two bodies with Bytes.concat keeps the bytes."
+}

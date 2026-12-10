@@ -1,8 +1,8 @@
 /**
  * Whose the saved progress is and where it is kept: the rules this file protects are that progress belongs to one person
- * in one organization (another member, or the same person in another organization, never sees it), that two scopes
- * never share a key, and that the review's decisions are stored and read back with their history. The stored shapes
- * are in `values/`.
+ * in one organization (another member, or the same person in another organization, never sees it) and that two scopes
+ * never share a key. The review's decisions and their history are not kept here: they are the server's. The stored
+ * shapes are in `values/`.
  *
  * @packageDocumentation
  */
@@ -14,14 +14,8 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { fromDraft, toDraft } from "../Draft/DraftStart.rules.ts"
-import { DraftStep } from "../Draft/values/DraftStep.value.ts"
-import { ReviewDraft } from "../Draft/values/ReviewDraft.value.ts"
-import type { ReviewState } from "../Draft/values/ReviewState.value.ts"
 import { FileKeeping } from "./values/FileKeeping.value.ts"
 import { SavedProgress } from "./values/SavedProgress.value.ts"
-import { StoredReview } from "./values/StoredReview.value.ts"
-import { StoredStep } from "./values/StoredStep.value.ts"
 
 /**
  * Who the progress belongs to, and which screen. Every part comes from the session, never from the page's address.
@@ -81,50 +75,6 @@ export const progressWith = (input: {
  * @category models
  */
 export type NowIn = (registry: AtomRegistry.AtomRegistry) => DateTime.Utc
-
-const toStoredStep = (step: DraftStep): StoredStep =>
-  StoredStep.make({
-    label: step.label,
-    notice: step.notice,
-    before: step.before,
-    focus: step.focus
-  })
-
-const fromStoredStep = (step: StoredStep): DraftStep =>
-  DraftStep.make({
-    label: step.label,
-    notice: step.notice,
-    before: step.before,
-    focus: step.focus
-  })
-
-/**
- * The review region's decisions with their undo and redo history, as stored.
- *
- * @category converting
- */
-export const storedReview = (state: ReviewState): StoredReview => {
-  const draft = toDraft(state)
-  return StoredReview.make({
-    decisions: draft.decisions,
-    undo: A.map(draft.undo, toStoredStep),
-    redo: A.map(draft.redo, toStoredStep)
-  })
-}
-
-/**
- * A stored review as the region's decisions hold it: where the region starts again, its history with it.
- *
- * @category converting
- */
-export const restoredReview = (review: StoredReview): ReviewState =>
-  fromDraft(
-    ReviewDraft.make({
-      decisions: review.decisions,
-      undo: A.map(review.undo, fromStoredStep),
-      redo: A.map(review.redo, fromStoredStep)
-    })
-  )
 
 /**
  * No save of a chosen file current, and nothing to say: at first, and once the file is let go.

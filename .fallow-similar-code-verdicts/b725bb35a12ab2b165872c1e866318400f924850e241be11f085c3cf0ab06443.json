@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b725bb35a12ab2b165872c1e866318400f924850e241be11f085c3cf0ab06443",
+  "review_key": "similar-code:review:v1:16650e8778eba9cd2ab02cf2472b9d5eb1d574919a43674f0b9cd278f747a80a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memoryWaitingSentence says a run is waiting for memory and until when; memoryStartSentence says it started, at once, after waiting or after giving up, with how many tasks memory carries."
+}

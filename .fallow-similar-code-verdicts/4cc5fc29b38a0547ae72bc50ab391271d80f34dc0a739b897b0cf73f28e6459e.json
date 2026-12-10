@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4cc5fc29b38a0547ae72bc50ab391271d80f34dc0a739b897b0cf73f28e6459e",
+  "review_key": "similar-code:review:v1:953ee6e5d19c9709048fce371db5789efe2f475e4eb4bde1e091e79b92b8c90e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectSeparator (select.tsx) renders <SelectSeparatorPart> with \"pointer-events-none -mx-1 my-1 h-px bg-border\"; ComboboxSeparator (combobox.tsx) renders <ComboboxSeparatorPart> with \"-mx-1 my-1 h-px bg-border\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

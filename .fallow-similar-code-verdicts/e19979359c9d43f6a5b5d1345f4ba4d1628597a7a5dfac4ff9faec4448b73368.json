@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e19979359c9d43f6a5b5d1345f4ba4d1628597a7a5dfac4ff9faec4448b73368",
+  "review_key": "similar-code:review:v1:cbfcc90a5cab65aac654eb1029d58ca7dc62d0920dbc5b5a07bed22da0d12d6a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selectHeaderState (vendored data-grid.tsx) selects the header's sorting and column layout; selectTableState (vendored use-data-grid.ts) also selects row height, column filters and undo/redo for the whole grid. Both vendored, different subscriptions."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c1fbca530c27cb36943fe48bf9bb35a83908a4420689b61b943da70bbac210e6",
+  "review_key": "similar-code:review:v1:87eb6c96149fff4e8a703d9077c21f5d3f5d75cd233a853ac83ecffc6dff43fb",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "oracle.property.test.ts matches Option<string> and applies correctOracleDefect to normalize known upstream oracle bugs, while inlineRefactor.oracle.test.ts compares directly against renderOracle."
+}

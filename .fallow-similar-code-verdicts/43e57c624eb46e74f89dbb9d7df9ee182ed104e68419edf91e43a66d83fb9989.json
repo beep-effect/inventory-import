@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:43e57c624eb46e74f89dbb9d7df9ee182ed104e68419edf91e43a66d83fb9989",
+  "review_key": "similar-code:review:v1:c0d15ae0eb2e73585233620280bb5991f046f7fe9ee4a052f2ffa0bfc3b32228",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Yaml.fromString builds an S.Codec<unknown, string> over YAML parse/stringify, while Markdown.fromString builds an S.Codec<Root, string> over Markdown parsePassResult/stringifyResult; distinct format packages."
+}

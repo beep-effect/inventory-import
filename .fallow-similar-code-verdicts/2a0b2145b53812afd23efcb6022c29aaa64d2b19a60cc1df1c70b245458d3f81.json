@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2a0b2145b53812afd23efcb6022c29aaa64d2b19a60cc1df1c70b245458d3f81",
+  "review_key": "similar-code:review:v1:26a2840749a508d1df8a9e235aef9429cc87695399a8bd504cf533da8c5f9e99",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "HostBudget.test joinedWith runs a scoped join and lists the host-run files written during and after it; readingsWith only reads host.readings under a HOME. Different scenarios on the same layer."
+}

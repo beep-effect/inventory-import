@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:71730113f25fe876f6a237967f129ef551c32f1bcb58f58ead6bed557c4c2386",
+  "review_key": "similar-code:review:v1:1a16698917656a4e53c6f535f60bfbfa6fe23edb26436c2d6e025e0d0bf62146",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectionShell copies a collection's existing comment fields when YamlFormat rebuilds it, while collectionFieldsWithComments merges existing and incoming comment fields during composer comment attribution."
+}

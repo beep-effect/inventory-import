@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0f21ec9b763230c7dc168cb953f4ba08f79b52efe483f4790f2fe3c9ad1b1040",
+  "review_key": "similar-code:review:v1:61985d076e04b3d163019a796783930cdc7ea72038d64026b31fb6e3cb12d925",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "workerFailed passes an existing StorageUnavailable through and logs 'The catalog model's Worker failed' with app.step; storageUnreachable always logs 'The records could not be reached' with error.type and app.storage.during. Different messages and pass-through behaviour."
+}

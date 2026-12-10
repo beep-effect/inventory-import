@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:385d1639efa50f1d7bc4f2b6f24cc3e78e234aae0d552b55dccfa360eeab9bfc",
+  "review_key": "similar-code:review:v1:433c6392352c1a327522ba61406a91c8855fd53f14b028e6701371184fa2dac6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rowsAgainst diffs keyed table rows ignoring the status column, while proseAgainst diffs unkeyed prose lines by counting text occurrences; different matching and findings."
+}

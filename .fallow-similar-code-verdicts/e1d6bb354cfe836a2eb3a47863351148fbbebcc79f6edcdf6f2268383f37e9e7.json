@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1d6bb354cfe836a2eb3a47863351148fbbebcc79f6edcdf6f2268383f37e9e7",
+  "review_key": "similar-code:review:v1:cfa96276d822221a758ee5f30c0991ac4dd01da46f990873e6ee263d7676dbe4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeAuthLayer builds a BetterAuth.layer on Memory(rows) with no social providers for API-key tests; SocialSignIn.slow.test.ts makeAuth builds a raw betterAuth instance configured with Google/Microsoft OAuth providers and Google One Tap."
+}

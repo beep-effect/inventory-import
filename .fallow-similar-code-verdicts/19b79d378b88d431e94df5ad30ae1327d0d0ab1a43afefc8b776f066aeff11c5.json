@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:19b79d378b88d431e94df5ad30ae1327d0d0ab1a43afefc8b776f066aeff11c5",
+  "review_key": "similar-code:review:v1:c811934b078f8c9b7467a548621407e78c34af6ff4852159b74816e519b63a5e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unionsCode isSchemaCall asks whether a callee is S. followed by one of a list. calledAs, now in tryCode, asks whether a callee is a bare identifier named one of a list. Member of S against a bare name."
+}

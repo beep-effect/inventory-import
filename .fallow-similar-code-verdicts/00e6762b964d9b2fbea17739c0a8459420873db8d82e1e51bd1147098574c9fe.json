@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:00e6762b964d9b2fbea17739c0a8459420873db8d82e1e51bd1147098574c9fe",
+  "review_key": "similar-code:review:v1:ebeb1a8bd0d0daa96435e76e8b0cb541b6cc4fed20c6735c3d24d5bb2fcbc4a1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "entitySendOp emails an entity by id. readNoIdOp reads a singleton with no id. Different requests and purposes."
+}

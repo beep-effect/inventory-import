@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9519272e849a23aacfd8984483935b554ec50ef6d5a2835a93bd7bd181b5c34f",
+  "review_key": "similar-code:review:v1:1042a956dce70d7c6d22e73f815164b79b2ca9c6e7b25e730dcca9d646a308eb",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test-only fixture directory walkers in separate modeling packages (yaml versus lockfiles) with package-local filtering rules."
+}

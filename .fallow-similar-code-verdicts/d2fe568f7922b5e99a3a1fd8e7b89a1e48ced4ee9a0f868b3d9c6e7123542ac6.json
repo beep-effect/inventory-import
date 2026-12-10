@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2fe568f7922b5e99a3a1fd8e7b89a1e48ced4ee9a0f868b3d9c6e7123542ac6",
+  "review_key": "similar-code:review:v1:22d3c3eb04aedc7d7e8e58f193de4356666491d4be5bab2139b62676ee7e65c6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unnamedComponent finds an unnamed default-exported component that draws JSX; declarationOf returns a statement's declaration. Different questions."
+}

@@ -12,6 +12,8 @@ options:
 recommended: "Keep our removal, named as ours"
 answer: "Keep our removal, named as ours"
 decides: goals/better-auth-api#4
+governs:
+  - packages/access/host/src/PeopleStore.adapter.ts
 ---
 
 # Removing a member stays our own write

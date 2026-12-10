@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7555a29c0a9a4e0abedf4db55a5a67d82321137021f3cfef03293f73302513c2",
+  "review_key": "similar-code:review:v1:26980cd11086d7dcd50e20a828f70011aa693c74d40164bde6bf43924a33ff91",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's slider filter (data-table) (DataTableSliderFilterContent) reads its range from a TanStack column's faceted min and max; the scratchpad's slider filter (DataTableSliderFilter) is handed its bounds and unit and keeps a bounds draft. The scratchpad experiment stays apart from the kit until it graduates."
+}

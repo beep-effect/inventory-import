@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9a202125eade11b058789f4b94967589f4a803b8ded2b1557fde7b91d5150977",
+  "review_key": "similar-code:review:v1:fb82bd84c393e60b84b2df6a251f5f873ada4b77ba3c7e1faf62cf3b9f4752c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PaginationPrevious (pagination.tsx) renders <PaginationPreviousPart> with \"hidden sm:block\"; CarouselPrevious (carousel.tsx) renders <CarouselPreviousPart> with \"absolute top-1/2 -left-12 size-8 -translate-y-1/2 rounded-full\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

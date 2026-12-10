@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5670406192d1f549ef5fe58426dd2511a5047551d18504ea097d60fe9c1228a",
+  "review_key": "similar-code:review:v1:2bcd8691108f8f84503299f2797200121fb9a8de3cdb781354587fddb0d8b291",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "planLines formats plain-text terminal log lines with partition weights and reasons. planSummaryMarkdown renders a GitHub Actions Markdown summary with computed marks and pipe-escaped tables showing the stage or job of each partition."
+}

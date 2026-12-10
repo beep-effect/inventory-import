@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:44ecaa05b882ebf07aac4e846bf44c4ed0935a6abe252a89051443a382aaa855",
+  "review_key": "similar-code:review:v1:d659443bf8ebb1b444d4e8fe0648c439e6c3ef3e2890b1bae0e219832297ee19",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PaginationFirst and PaginationPrevious are two parts of pagination.tsx: PaginationFirst renders <PaginationFirstPart>; PaginationPrevious renders <PaginationPreviousPart> with \"hidden sm:block\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

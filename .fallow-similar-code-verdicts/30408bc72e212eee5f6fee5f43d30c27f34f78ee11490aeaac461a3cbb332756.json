@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:30408bc72e212eee5f6fee5f43d30c27f34f78ee11490aeaac461a3cbb332756",
+  "review_key": "similar-code:review:v1:86161b19a9a66906c9dc17aebffe143a52e7c20282e36e3612081de47a2af4fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SheetFooter (sheet.tsx) renders `sheet-footer` as <div> with \"mt-auto flex flex-col gap-2\"; DrawerFooter (drawer.tsx) renders `drawer-footer` as <div> with \"mt-auto flex flex-col gap-2\". The same Footer part with the same markup in two vendored components, kept as shadcn ships them."
+}

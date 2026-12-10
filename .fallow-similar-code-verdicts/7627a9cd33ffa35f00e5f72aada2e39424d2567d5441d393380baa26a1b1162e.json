@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7627a9cd33ffa35f00e5f72aada2e39424d2567d5441d393380baa26a1b1162e",
+  "review_key": "similar-code:review:v1:56ece640b0406d9ed3e2208433372a0c773875fc3526f83eb3e49c537e0867c0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode specifierName reads an import specifier's name from a string literal or identifier, while blocksCode identifierOf reads only an unwrapped identifier's name."
+}

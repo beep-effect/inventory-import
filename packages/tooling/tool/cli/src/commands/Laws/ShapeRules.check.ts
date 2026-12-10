@@ -346,6 +346,16 @@ export const secretFieldsSpec: ListedSpec = {
       file: "packages/access/contract/src/Session/values/TestAccountsOffer.value.ts",
       places: 1,
       reason: "the public local-only test password is offered on the sign-in page"
+    },
+    {
+      file: "packages/foundation/modeling/package-json/src/Person.schema.ts",
+      places: 2,
+      reason: "public package.json author and contributor email metadata is published text, not a credential"
+    },
+    {
+      file: "packages/foundation/modeling/sbom/src/SbomDocument.ts",
+      places: 1,
+      reason: "public SPDX and CycloneDX SBOM contact email metadata is published text, not a credential"
     }
   ]
 }

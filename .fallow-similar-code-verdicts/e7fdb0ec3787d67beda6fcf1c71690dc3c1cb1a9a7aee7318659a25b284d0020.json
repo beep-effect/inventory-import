@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e7fdb0ec3787d67beda6fcf1c71690dc3c1cb1a9a7aee7318659a25b284d0020",
+  "review_key": "similar-code:review:v1:c245a7ee7af537ce2a0186dc4146d3a8d4c107215ce6ec9dc7ff50d65a7456b2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuContextTrigger and MenuTrigger are two parts of menu.tsx: MenuContextTrigger renders <MenuContextTriggerPart>; MenuTrigger renders <MenuTriggerPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

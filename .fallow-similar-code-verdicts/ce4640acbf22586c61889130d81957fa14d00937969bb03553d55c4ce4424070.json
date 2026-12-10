@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce4640acbf22586c61889130d81957fa14d00937969bb03553d55c4ce4424070",
+  "review_key": "similar-code:review:v1:862b0fc744595e4df0963ee082296d85b86deefb374c8eb2bc009c4f5aed7394",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableFilterItem draws one TanStack filter row; the scratchpad's DataTableFilterMenu is the whole popover over query rows. One row versus the menu, different models."
+}

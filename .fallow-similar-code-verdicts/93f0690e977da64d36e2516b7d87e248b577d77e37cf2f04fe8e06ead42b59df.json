@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:93f0690e977da64d36e2516b7d87e248b577d77e37cf2f04fe8e06ead42b59df",
+  "review_key": "similar-code:review:v1:4b3f50e4fd82beb4a653200429ca6be88f591610ddde8edfeb26cc652e3c158c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one; Deciding.WithItsText requires the decided row's flags to be the command's flags. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

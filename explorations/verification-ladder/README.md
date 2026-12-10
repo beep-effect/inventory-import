@@ -4,7 +4,7 @@ title: Verification ladder
 description: Which of the techniques that turn agent judgment into deterministic checks this repository holds, which it lacks, and which gap is worth a goal, from a census of seven rungs and four scratch trials.
 status: graduated
 stage: graduated
-next: "the goal take-back-agreement is seeded, not yet started; it starts when an active goal has closed."
+next: "the goal take-back-agreement began on 2026-12-10; step 1 is recorded, and step 2 (say the split or mend it) is with the orchestrator."
 ---
 
 # Verification ladder
@@ -93,6 +93,8 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 - [A take-back cut off between its two writes gets a goal](decisions/2026-12-10-a-hung-up-take-back-gets-a-goal.md)
 - [The take-back's D1 batch gets a slow test now](decisions/2026-12-10-the-take-backs-batch-gets-a-slow-test-now.md)
 - [The brief matches, and the goal take-back-agreement is seeded](decisions/2026-12-10-the-brief-matches-and-the-goal-take-back-agreement-is-seeded.md)
+- [take-back-agreement waits behind workflow-table](decisions/2026-12-10-take-back-agreement-waits-behind-workflow-table.md) (superseded)
+- [take-back-agreement begins after workflow-table closed](decisions/2026-12-10-take-back-agreement-begins-after-workflow-table-closed.md)
 
 Two decisions of the [architecture log](../ideal-architecture/README.md) bound this packet: new goals enter
 [one in, one out](../ideal-architecture/decisions/2026-12-08-packets-open-now-and-goals-go-one-in-one-out.md), and
@@ -128,3 +130,10 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 - 2026-12-10 — Benjamin chose a goal for the hang-up and a slow test of D1's batch now (two decisions). The
   [brief](BRIEF.md) written, and confirmed by Benjamin to match: the packet graduates to the goal
   [take-back-agreement](../../goals/take-back-agreement/SPEC.md), seeded, not begun.
+- 2026-12-10 — The orchestrator, deciding for Benjamin while he is away, held take-back-agreement behind
+  workflow-table: 28 goals are active against a cap of 26
+  ([decision](decisions/2026-12-10-take-back-agreement-waits-behind-workflow-table.md)).
+- 2026-12-10 — workflow-table closed and 26 goals were active: the orchestrator began take-back-agreement
+  ([decision](decisions/2026-12-10-take-back-agreement-begins-after-workflow-table-closed.md)). Its step 1 put an
+  import into the split on three fresh stacks and recorded what five actions do
+  ([history](../../goals/take-back-agreement/history/2026-12-10-an-import-in-the-split.md)).

@@ -5,11 +5,13 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 
+import type { BetterAuthDriverApi } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { itemsReadPermission, organizationKeyConfigId, personalKeyConfigId } from "./OrganizationKeys.config.ts"
@@ -114,23 +116,6 @@ declare namespace VerifyResult {
   }
 }
 
-/** Better Auth's server API, read only for its `verifyApiKey` route, which the API key plugin adds. */
-class KeyApi extends S.Opaque<KeyApi, { readonly brand: unique symbol }>()(
-  S.Struct({
-    verifyApiKey: S.declare(P.isFunction).pipe(
-      S.annotateKey({ description: "Better Auth's server route that verifies a key" })
-    )
-  }).pipe($I.annotate("KeyApi", { description: "Better Auth's server API with the API key plugin" }))
-) {
-  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
-}
-
-declare namespace KeyApi {
-  export interface Encoded {
-    readonly verifyApiKey: Function
-  }
-}
-
 /** Better Auth's code for an expired key. */
 const expired = "KEY_EXPIRED"
 
@@ -185,22 +170,26 @@ export const readOrganizationItems = Effect.fn("apiKey.readOrganizationItems")(f
 const notInConfiguration = "INVALID_API_KEY"
 
 /**
- * Verifies `key` for the items-read permission through Better Auth's server API, `auth.api`: first as an organization
- * key, then, when it is not one, as a personal key. Neither configuration is Better Auth's default, so each call names
- * one. An API without the API key plugin's route, or a rejected call, refuses the key as invalid.
+ * Verifies `key` for the items-read permission through the driver's typed server API, `auth.api`: first as an
+ * organization key, then, when it is not one, as a personal key. Neither configuration is Better Auth's default, so
+ * each call names one. An API without the API key plugin's route, or a rejected call, refuses the key as invalid.
  *
  * @category constructors
  */
-export const verifyOrganizationKey = (api: unknown) =>
+export const verifyOrganizationKey = (api: Pick<BetterAuthDriverApi, "verifyApiKey">) =>
   Effect.fnUntraced(function* (key: string): Effect.fn.Return<unknown, ApiKeyRefused> {
-    const { verifyApiKey } = yield* KeyApi.decodeUnknownEffect(api).pipe(
+    const verifyApiKey = yield* O.fromUndefinedOr(api.verifyApiKey).pipe(
+      Effect.fromOption,
       Effect.mapError(() => ApiKeyRefused.make({ reason: "Invalid" }))
     )
+    const permissions: Record<string, Array<string>> = {
+      items: A.fromIterable<string>(itemsReadPermission.items)
+    }
     const verifyIn = (configId: string) =>
-      Effect.tryPromise({
-        try: () => verifyApiKey({ body: { key, configId, permissions: itemsReadPermission } }),
-        catch: () => ApiKeyRefused.make({ reason: "Invalid" })
-      })
+      verifyApiKey({ body: { key, configId, permissions } }).pipe(
+        BetterAuth.runApi,
+        Effect.mapError(() => ApiKeyRefused.make({ reason: "Invalid" }))
+      )
     const organization = yield* verifyIn(organizationKeyConfigId)
     const read = yield* VerifyResult.decodeUnknownEffect(organization).pipe(
       Effect.mapError(() => ApiKeyRefused.make({ reason: "Invalid" }))

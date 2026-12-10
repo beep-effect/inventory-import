@@ -7,6 +7,10 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./CheckDocument": "./src/CheckDocument.ts",
+    "./CheckState": "./src/CheckState.ts",
+    "./GitHubMarkdown": "./src/GitHubMarkdown.ts",
+    "./ManagedDocument": "./src/ManagedDocument.schema.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,11 +25,18 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/managed-section": "workspace:*",
+    "@beep/markdown": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@beep/test-throw": "workspace:*",
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "micromark": "4.0.3",
+    "micromark-extension-gfm": "3.0.0",
     "vitest": "catalog:"
   },
   "beep": {

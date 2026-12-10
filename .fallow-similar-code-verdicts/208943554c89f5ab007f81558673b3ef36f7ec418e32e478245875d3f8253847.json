@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:208943554c89f5ab007f81558673b3ef36f7ec418e32e478245875d3f8253847",
+  "review_key": "similar-code:review:v1:14420729552874fff2e18d4d4d6829125668cb43978368b5cd1cea53bbe5f093",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
+}

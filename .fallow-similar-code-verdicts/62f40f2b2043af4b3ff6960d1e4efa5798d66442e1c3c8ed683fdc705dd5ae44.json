@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:62f40f2b2043af4b3ff6960d1e4efa5798d66442e1c3c8ed683fdc705dd5ae44",
+  "review_key": "similar-code:review:v1:383165b9015ef925e7d667973233c954359adead0edbf1d0d1682dddf661e6b4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The package's DataTableFilterMenu is the menu itself; the experiment's FilterMenuRows binds it to the experiment's query state and draft rows. One renders the other."
+}

@@ -275,9 +275,16 @@ export const HelpGap = S.TaggedUnion({
     /**
      * A gap as one sentence: the line, what it lacks, and the call that gives it.
      *
-     * @param gap - The gap.
-     * @returns The sentence.
-     * @category rules
+     * **Example** (Saying a command has no description)
+     *
+     * ```ts
+     * import { HelpGap } from "@beep/cli-help/HelpTree"
+     *
+     * HelpGap.gapSentence(HelpGap.cases.CommandDescription.make({ line: "bun run beep check" }))
+     * // => "`bun run beep check` has no description: give it one with Command.withDescription"
+     * ```
+     *
+     * @category formatting
      */
     gapSentence: schema.match({
       CommandDescription: ({ line }) => `\`${line}\` has no description: give it one with Command.withDescription`,

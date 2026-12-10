@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2dd35a5a41a9e5c32dbd593b6534fbfb0bc7ef8cc306b2bc8eac97884899024d",
+  "review_key": "similar-code:review:v1:5ffdc584cd197b623d128c1c5664515e3503092da529ca69888623d03b54b616",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "strayLines returns env-file lines that are neither empty, comments nor NAME=op:// references, while leakingLines returns lines carrying an @effect-leakable-service directive; different line tests."
+}

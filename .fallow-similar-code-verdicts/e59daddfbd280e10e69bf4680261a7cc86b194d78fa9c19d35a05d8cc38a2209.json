@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e59daddfbd280e10e69bf4680261a7cc86b194d78fa9c19d35a05d8cc38a2209",
+  "review_key": "similar-code:review:v1:aaf12049f6b25f6933514c6dc72363dd8a82a4c46d015b7831c08552d406c8cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CalendarMonthSelect and CalendarYearSelect are two parts of calendar.tsx: CalendarMonthSelect renders <CalendarMonthSelectPart>; CalendarYearSelect renders <CalendarYearSelectPart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

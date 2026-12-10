@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9dcff92a38c6ef6866de288c960b1f65fa3f84eb5e64f667de877c1df5214fd6",
+  "review_key": "similar-code:review:v1:59a75a4b0b44cf2ae61f94aeaef10730fb8ade4cbbd78595ef374c2bbd56b120",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "identitySyntax memberNames reads one member with an identifier object and a property from memberProperty (bracketed strings and plain templates included), while shapesCode chainRoot walks calls and TS instantiation, as and satisfies wrappers down to the first member on an identifier and reads its property with nameOf, as module and member."
+}

@@ -36,6 +36,7 @@ import type { ImportCommandsShape } from "@inventory/catalog-domain/Import/Impor
 import { ImportCommands } from "@inventory/catalog-domain/Import/ImportCommands.port"
 import type { ImportStore } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { importsEndpoints } from "@inventory/catalog-domain/Import/Imports.handler"
+import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import type { SuggestionStore } from "@inventory/catalog-domain/Suggestion/SuggestionStore.port"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -44,7 +45,7 @@ import { as, confirmPress, fiveLines, marcus, stage, tableOf, takeBackPress } fr
 
 /** The catalog's model while it still walks the take-back: every send goes through, a reopen is refused. */
 const press: ImportCommandsShape["press"] = () => Effect.succeedNone
-const confirm: ImportCommandsShape["confirm"] = () => Effect.void
+const confirm: ImportCommandsShape["confirm"] = () => Effect.succeed(LineKept.Enum.ByTheModel)
 const takeBack: ImportCommandsShape["takeBack"] = () => Effect.void
 const reopen: ImportCommandsShape["reopen"] = () => Effect.fail(StillBeingTakenBack.make({}))
 const remove: ImportCommandsShape["remove"] = () => Effect.void

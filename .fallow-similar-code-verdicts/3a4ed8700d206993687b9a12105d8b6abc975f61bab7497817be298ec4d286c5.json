@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3a4ed8700d206993687b9a12105d8b6abc975f61bab7497817be298ec4d286c5",
+  "review_key": "similar-code:review:v1:4f2e96b90d71a09dbd124eebb69771b3dc91be2e057d272fa2440de5d770c988",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PaginationLink (vendored pagination.tsx) is the anchor styled by buttonVariants with active state; PaginationNext composes it with a 'Next' label and right chevron."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f68197218e4a1fcf082d7a01c7c19bc9934274de756d288981b1ba6036600cc",
+  "review_key": "similar-code:review:v1:af8aa903cfd092af917473bbf3e706f0abd1446eb45b0d3031b73a3b5b7015ae",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "identityChains preservesName decides whether one call keeps a schema's identifier (withStatics or a listed effect/Schema verb), while identityCode makerIn builds a test for any node that reaches an identity module's make (a member, a destructured make or a named import); they share only the import lookup."
+}

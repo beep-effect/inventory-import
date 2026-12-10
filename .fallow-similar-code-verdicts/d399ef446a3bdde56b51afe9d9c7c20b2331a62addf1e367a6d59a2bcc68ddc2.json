@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d399ef446a3bdde56b51afe9d9c7c20b2331a62addf1e367a6d59a2bcc68ddc2",
+  "review_key": "similar-code:review:v1:8f9367ffd24e87c37a96248dda6f7e5275d4d1440c0da53926e72e50030b0de5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "entries returns key-value pairs of any struct; keysNonEmpty returns keys and asserts they are non-empty. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

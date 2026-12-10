@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e6aab535c44dffd3161bc1b3b852a5c13a1217a767681b469f55120eac6d98dd",
+  "review_key": "similar-code:review:v1:a3b58aadf1de623e4e14c9d74af3bbab690efa01854a84930a8be7159f1d3fa2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Undoing.NothingIsBelowWhatWasTheLastKept requires an empty below after undoing a decision with nothing kept below; Deciding.WithItsText requires the decided row's flags to be the command's flags. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4ffb6bbeffba95d102804ec96c35f5b58d80157aaaea2f76fd65151acdd0efb6",
+  "review_key": "similar-code:review:v1:7f6d843b8705da94aefdd4f9d4e3c044b02591257ae75e1b21e7d33bb1662126",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableFilterMenuContent drives TanStack Table; @inventory/data-table's DataTableFilterItem drives the schema-driven table package's own query and view state. Different packages and state models."
+}

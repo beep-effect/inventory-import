@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3c30bf3adbc8be2a2d86f2d6d53aafefb843defb1da6aab37f3f6a87a2448144",
+  "review_key": "similar-code:review:v1:fbf0abaff7d64be32871c84c17a55f0c53dab71d408b57fff5a4a02824d3701d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "holdsTables says whether a file's UI package layer may hold data tables (kinds 'data' heldBy), while atomBuildsRead selects non-test UI sources for the atom-builds law; a layer permission versus a file filter."
+}

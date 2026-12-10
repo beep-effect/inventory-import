@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3a80b65808d9b6836dc210b0e31319845727fff542f3dae799bffee2d8c3711d",
+  "review_key": "similar-code:review:v1:8754a595a57ac6608c95ac964b88586aed4aafd62a9484c34ca650ea8297f1b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reportOp runs a report through invokeReport with its parameters in the query string. genericQueryPostOp posts an arbitrary query as the body of invokeQuery. A report and a query page."
+}

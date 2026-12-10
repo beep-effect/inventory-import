@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4b35619063e7885566f414acd1b1e9839951ecfe73b1c39778915097d4945282",
+  "review_key": "similar-code:review:v1:8923ee9e37a5125f32183f26f0efda604f4c4cb9e0bdb859818a0f7623c1c187",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders <PopoverTriggerPart>; TooltipTrigger (tooltip.tsx) renders <TooltipTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

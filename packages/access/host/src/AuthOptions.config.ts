@@ -33,15 +33,17 @@ import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth"
 import { APIError, createAuthMiddleware } from "better-auth/api"
 import { verifyPassword } from "better-auth/crypto"
 import { lastLoginMethod } from "better-auth/plugins"
+import type { Statements } from "better-auth/plugins/access"
+import { createAccessControl } from "better-auth/plugins/access"
 import { emailOTP } from "better-auth/plugins/email-otp"
 import { haveIBeenPwned } from "better-auth/plugins/haveibeenpwned"
 import type { OrganizationOptions } from "better-auth/plugins/organization"
 import { organization } from "better-auth/plugins/organization"
-import { memberAc, ownerAc } from "better-auth/plugins/organization/access"
+import { defaultStatements, memberAc, ownerAc } from "better-auth/plugins/organization/access"
 
 import { LoginMethod, lastLoginMethodCookie } from "@beep/better-auth/ClientSchema"
 import type { AuthBackgroundTasks } from "@beep/better-auth/Hooks"
-import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import { HookRefused, hook, hookBackgroundTask, hookSync } from "@beep/better-auth/Hooks"
 import type { Translation } from "@beep/locale/Catalog"
 import * as Formatters from "@beep/locale/Formatters"
 import type { Translated } from "@beep/locale/LocaleTag"
@@ -70,6 +72,7 @@ import { socialAuthOptions } from "./SocialSignIn.config.ts"
 import { ssoSession } from "./SsoSession.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
+import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
 
 /**
  * The configured sign-in address is invalid
@@ -233,6 +236,15 @@ const earliestOrganization = Effect.fnUntraced(function* (
   )
   return O.none()
 })
+
+const organizationStatements: Statements = defaultStatements
+const organizationAc = createAccessControl(organizationStatements)
+
+const runAuditHook = <Id, Hooks>(options: {
+  readonly tag: Context.Service<Id, Hooks>
+  readonly run: (hooks: Hooks) => Effect.Effect<void, HookRefused>
+}): Effect.Effect<void, HookRefused> =>
+  options.tag.pipe(Effect.serviceOption, Effect.flatMap(O.match({ onNone: () => Effect.void, onSome: options.run })))
 
 /**
  * The app's roles as organisation-plugin roles. An admin holds every plugin permission (the plugin's owner), so
@@ -457,8 +469,6 @@ type AuthOptionsInput = {
   readonly rateLimit: boolean
   /** Where email codes and organization invitations go. None sends neither. */
   readonly outbound?: O.Option<SignInCodeDeliveryShape> | undefined
-  /** The host runtime for the SDK’s bounded diagnostics. */
-  readonly logContext: Context.Context<never>
   /**
    * Google and Microsoft, each only when its client id and secret are both set. Absent: neither provider is
    * registered, which is how staging and tests run.
@@ -510,7 +520,7 @@ export const authRules = (input: AuthRulesInput) => {
     }))
   })
   const backgroundOptions: Pick<NonNullable<BetterAuthOptions["advanced"]>, "backgroundTasks"> = R.getSomes({
-    backgroundTasks: O.map(settings.backgroundTasks, (handler) => ({ handler }))
+    backgroundTasks: O.map(settings.backgroundTasks, (defer) => ({ handler: hookBackgroundTask(defer) }))
   })
   const window = Duration.toSeconds(sharedRateLimit.window)
   return {
@@ -518,10 +528,7 @@ export const authRules = (input: AuthRulesInput) => {
     // SDK messages can embed an email, and their arguments can hold raw driver errors.
     logger: {
       level: "warn",
-      log: (level) =>
-        Effect.runSyncWith(settings.logContext)(
-          Effect.logWithLevel(authLevels[level])("Better Auth reported a diagnostic")
-        )
+      log: (level) => hookSync(Effect.logWithLevel(authLevels[level])("Better Auth reported a diagnostic"))
     },
     // Let our driver handle unexpected failures. Better Call otherwise prints the entire error.
     onAPIError: { throw: true },
@@ -653,11 +660,12 @@ export const authRules = (input: AuthRulesInput) => {
         customPasswordCompromisedMessage: pwnedPasswordMessage
       }),
       organization({
+        ac: organizationAc,
         roles: organizationRoles,
         creatorRole: "admin",
         allowUserToCreateOrganization: true,
         organizationLimit: 5,
-        teams: { enabled: true },
+        teams: { enabled: true, allowRemovingAllTeams: true },
         dynamicAccessControl: { enabled: true },
         schema: {
           organization: {
@@ -688,7 +696,26 @@ export const authRules = (input: AuthRulesInput) => {
           }
         },
         organizationHooks: {
-          beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } }))
+          beforeAddMember: ({ member, user }) => hook(Effect.succeed({ data: { ...member, name: user.name } })),
+          afterAddMember: ({ member, user }) =>
+            hook(runAuditHook({ tag: OrganizationAuditHooks, run: (hooks) => hooks.onMemberAdded({ member, user }) })),
+          afterUpdateMemberRole: ({ member, previousRole, user }) =>
+            hook(
+              runAuditHook({
+                tag: OrganizationAuditHooks,
+                run: (hooks) => hooks.onMemberRoleUpdated({ member, previousRole, user })
+              })
+            ),
+          afterCreateTeam: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Created") })),
+          afterUpdateTeam: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Updated") })),
+          afterDeleteTeam: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Deleted") })),
+          afterAddTeamMember: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("MemberAdded") })),
+          afterRemoveTeamMember: () =>
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("MemberRemoved") }))
         },
         ...invitationSender(O.fromUndefinedOr(settings.outbound).pipe(O.flatten))
       }),
@@ -1001,14 +1028,13 @@ export const withSignInCodes: {
    *
    * ```ts
    * import * as A from "effect/Array"
-   * import * as Context from "effect/Context"
    * import * as Effect from "effect/Effect"
    * import * as O from "effect/Option"
    * import { authRules, withSignInCodes } from "./AuthOptions.config.ts"
    *
    * const rules = authRules({
    *   baseURL: O.none(), secureCookies: true, pwnedPasswordCheck: false,
-   *   mayCreateAccount: O.none(), passwordToVerify: O.none(), backgroundTasks: O.none(), rateLimit: true, logContext: Context.empty()
+   *   mayCreateAccount: O.none(), passwordToVerify: O.none(), backgroundTasks: O.none(), rateLimit: true
    * })
    * const configured = withSignInCodes(rules, { deliver: () => Effect.void, deliverInvitation: () => Effect.void })
    * A.some(configured.plugins, (plugin) => plugin.id === "email-otp")

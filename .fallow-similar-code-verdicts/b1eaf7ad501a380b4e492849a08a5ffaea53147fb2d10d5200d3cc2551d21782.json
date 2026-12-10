@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1eaf7ad501a380b4e492849a08a5ffaea53147fb2d10d5200d3cc2551d21782",
+  "review_key": "similar-code:review:v1:66d3eb5eb36920033d4d6e90eed4f1c81f6cac75640ea32813271312d8f86c6b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnTheRowToo requires the decided row's change to equal the import's last change; Deciding.WithItsText requires the decided row's flags to be the command's flags. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

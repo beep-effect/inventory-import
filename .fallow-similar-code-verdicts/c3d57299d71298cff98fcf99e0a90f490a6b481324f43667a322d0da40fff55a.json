@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c3d57299d71298cff98fcf99e0a90f490a6b481324f43667a322d0da40fff55a",
+  "review_key": "similar-code:review:v1:8cda5d2039a857022d93dd7f2ab8bab47977f2f5a629336bedcfd55116a14bd4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readLine handles quoting, blank lines and code before calling placeLine, which gathers prose and opens ordinary blocks."
+}

@@ -119,7 +119,7 @@ const pluginPrefixes = [
   "/api/auth/admin/",
   "/api/auth/mcp/",
   "/api/auth/oauth2/",
-  "/api/auth/.well-known/",
+  "/.well-known/",
   "/api/auth/api-key/"
 ]
 const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])
@@ -190,14 +190,9 @@ export const trialSignIn = (input: {
   Layer.effect(
     BetterAuth,
     Effect.gen(function* () {
-      const logContext = yield* Effect.context()
       const { settings, operators, providers, usernames, oneTap, billing, dub, keys } = yield* authStartup({
         production: input.production
       })
-      const authority = Layer.merge(AccessAdaptersD1, SecureRandom.layerWebCrypto).pipe(
-        Layer.provideMerge(D1.layer({ db: input.d1 }))
-      )
-      const services = yield* Layer.build(authority)
       // As on D1: a stage with its own test-account password refuses the repository's, which the seeded accounts'
       // hashes hold. Staging keeps that rule when its accounts move to PostgreSQL; a stage without one (the
       // integration stage) verifies what was typed, as before.
@@ -260,7 +255,6 @@ export const trialSignIn = (input: {
           passwordToVerify: verifiedPassword,
           backgroundTasks: O.none(),
           outbound: args.outbound,
-          logContext,
           providers
         })
         const composed = composeAuth({
@@ -299,6 +293,31 @@ export const trialSignIn = (input: {
               })
           })
         )
+      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+      const resolved = BetterAuth.publicSettings(keys)
+      const publicOrigin: BetterAuthShape["publicOrigin"] = resolved.baseURL
+      const browserDatabase = Layer.sync(Database, () => {
+        const provider: DatabaseShape["provider"] = "postgres"
+        const runtime: DatabaseShape["runtime"] = Effect.map(input.connection, (pool) =>
+          trialBrowserDatabase({ pool, binding: input.d1 })
+        )
+        return Database.of({ provider, runtime })
+      })
+      const randomContext = yield* Layer.build(SecureRandom.layerWebCrypto)
+      const random = Context.get(randomContext, SecureRandom.SecureRandom)
+      const apiSecret = yield* trialApiSecret({ keys, random })
+      const apiContext = yield* Layer.build(
+        BetterAuth.sessionsFrom({
+          ...composeOptions({ resolved, outbound: input.delivery, plugins: browserPlugins, reference: false }),
+          secret: apiSecret
+        }).pipe(Layer.provide(browserDatabase))
+      )
+      const api: BetterAuthShape["api"] = Context.get(apiContext, BetterAuth).api
+      const authority = Layer.merge(AccessAdaptersD1, SecureRandom.layerWebCrypto).pipe(
+        Layer.provide(Layer.succeedContext(apiContext)),
+        Layer.provideMerge(D1.layer({ db: input.d1 }))
+      )
+      const services = yield* Layer.build(authority)
       const session: BetterAuthShape["session"] = Effect.fn("Trial.session")(function* (
         headers: Headers
       ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError, Scope.Scope> {
@@ -354,26 +373,7 @@ export const trialSignIn = (input: {
         const response = yield* auth.handle(request)
         return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
-      const resolved = BetterAuth.publicSettings(keys)
-      const publicOrigin: BetterAuthShape["publicOrigin"] = resolved.baseURL
-      const browserDatabase = Layer.sync(Database, () => {
-        const provider: DatabaseShape["provider"] = "postgres"
-        const runtime: DatabaseShape["runtime"] = Effect.map(input.connection, (pool) =>
-          trialBrowserDatabase({ pool, binding: input.d1 })
-        )
-        return Database.of({ provider, runtime })
-      })
-      const random = Context.get(services, SecureRandom.SecureRandom)
-      const apiSecret = yield* trialApiSecret({ keys, random })
-      const apiContext = yield* Layer.build(
-        BetterAuth.sessionsFrom({
-          ...composeOptions({ resolved, outbound: input.delivery, plugins: browserPlugins, reference: false }),
-          secret: apiSecret
-        }).pipe(Layer.provide(browserDatabase))
-      )
-      const api: BetterAuthShape["api"] = Context.get(apiContext, BetterAuth).api
       // The request opens the selected driver. Until then there is no registered route to report.
-      const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
       return BetterAuth.of({ publicOrigin, handle, endpoint, session, api })
     })
   )

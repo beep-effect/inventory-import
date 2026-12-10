@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2177ee0dd7382fca49d8ac23b6b5383bc890a186d168f5bb9c3516c4f088942",
+  "review_key": "similar-code:review:v1:f881d331f9812638efb02cddccb38d13156596792914db1287b6960ad3785fd0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "barrelLink and selfLink are two rules of the public-surface law with different conditions."
+}

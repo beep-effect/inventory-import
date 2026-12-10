@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47d3b92ee57ed6eb8eaf71bfcabeb00cdf475810dfb7432f65acca23c763b981",
+  "review_key": "similar-code:review:v1:2ededbf7bee663e6b742ee2686e47a1e424491cb08ef08253152eb53ab5fd30f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "autoResetHistory (vendored data-grid-features.ts) clears history only when it is stale; clearHistory empties both undo and redo stacks unconditionally. One calls the other."
+}

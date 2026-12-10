@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a5a649c742154943d74db910dc74eea62dae9b39cb2c89e9f88cb4ee49f522dc",
+  "review_key": "similar-code:review:v1:56e6e8d7a45771caa8bb20afc9ffb40e67808921a9d2ef283b9104954908d5d4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "PaginationContent (pagination.tsx) renders `pagination-content` as <ul> with \"flex flex-row items-center gap-1\"; PaginationItem (pagination.tsx) renders `pagination-item` as <li>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

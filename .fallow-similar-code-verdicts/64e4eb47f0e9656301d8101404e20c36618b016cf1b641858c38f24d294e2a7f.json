@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:64e4eb47f0e9656301d8101404e20c36618b016cf1b641858c38f24d294e2a7f",
+  "review_key": "similar-code:review:v1:7c020382384f0129f78d67a9a1535688e0f87608518ba9c36be9467ce681ac82",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "In the kit's filter menu, DataTableFilterItem draws one filter row and DataTableFilterMenuContent the whole popover with its rows, add and reset. One row versus the menu."
+}

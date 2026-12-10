@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0bafc02988ca9cb4083353ccfacf06086e14de73d19abef14f5f938fd9a5f5f9",
+  "review_key": "similar-code:review:v1:44d8df62cad64d200c6af512f1496869a1c9cde9c4870e0b002bd3c2a876fa7c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import; DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

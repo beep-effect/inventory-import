@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9e9b40f15145747cdca45cf32225ae787a49d409189552b1825e4e2d53f84296",
+  "review_key": "similar-code:review:v1:7d3b32baac1375ba02991362fd38f068b75295c11e4c845c0d9ac645c1eb12ac",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test-only recursive directory walkers in separate modeling packages (lockfiles fixture collector versus sbom TypeScript source-graph reader)."
+}

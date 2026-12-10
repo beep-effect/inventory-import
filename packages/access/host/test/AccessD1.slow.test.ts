@@ -7,21 +7,37 @@
 import { expect, layer } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
+import * as Cookies from "effect/http/Cookies"
 import * as Headers from "effect/http/Headers"
 import * as SqlClient from "effect/sql/SqlClient"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { D1Binding } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
+import {
+  DefinedRoleRefused,
+  GroupNotFound,
+  TeamMemberRefused
+} from "@inventory/access-contract/People/Groups.rejection"
+import { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/People/values/DefinedRole.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
+import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
+import type { Team } from "@inventory/access-contract/People/values/Team.value"
+import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
+import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import {
   AddPersonWrite,
   PeopleStore,
@@ -35,18 +51,22 @@ import { RemoveWrite } from "@inventory/access-domain/People/values/RemoveWrite.
 import { RoleWrite } from "@inventory/access-domain/People/values/RoleWrite.value"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
-import { HeaderSessions } from "@inventory/access-host/AccessTest"
+import { HeaderSessions, withActingHeaders } from "@inventory/access-host/AccessTest"
 import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
+import { GroupStoreD1 } from "@inventory/access-host/GroupStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
+import { signIn } from "@inventory/access-host/SignIn"
+import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
+import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import type { Role } from "@inventory/kernel/Role"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
-import { Instant } from "@inventory/kernel/Text"
+import { StorageUnavailable } from "@inventory/kernel/Storage"
+import { DisplayName, Instant } from "@inventory/kernel/Text"
 
 const app = new URL("../../../../apps/inventory/", import.meta.url)
 const database = D1Test.layer(
@@ -55,7 +75,45 @@ const database = D1Test.layer(
     seeds: [new URL("seeds/organizations.sql", app), new URL("seeds/accounts.sql", app)]
   })
 )
-const adapters = Layer.mergeAll(PeopleStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(Layer.provideMerge(database))
+const signInLayer = Layer.unwrap(
+  Effect.gen(function* () {
+    const db = yield* D1Binding
+    return signIn({
+      database: db,
+      production: false,
+      backgroundTasks: O.none(),
+      rateLimit: false,
+      signInCodes: O.none(),
+      configureReference: identity
+    })
+  })
+)
+const adapters = Layer.mergeAll(PeopleStoreD1, GroupStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(
+  Layer.provideMerge(signInLayer),
+  Layer.provideMerge(database),
+  Layer.provide(
+    ConfigProvider.layer(
+      ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters" })
+    )
+  )
+)
+
+const signInAs = Effect.fnUntraced(function* (email: string): Effect.fn.Return<globalThis.Headers, never, BetterAuth> {
+  const auth = yield* BetterAuth
+  const body = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect({ email, password: testAccountPassword }))
+  const response = yield* Effect.orDie(
+    auth.handle(
+      new Request("http://localhost/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: "http://localhost" },
+        body
+      })
+    )
+  )
+  expect(response.status).toBe(200)
+  const cookie = Cookies.toCookieHeader(Cookies.fromSetCookie(response.headers.getSetCookie()))
+  return new globalThis.Headers({ cookie, origin: "http://localhost" })
+})
 
 const prairie = OrganizationId.make("org_prairie")
 const northline = OrganizationId.make("org_northline")
@@ -121,6 +179,16 @@ const everyLine = ({
     ]
   })
 const lineId = (n: number) => ActivityId.make(`00000000-0000-4000-8000-0000000001${n}0`)
+
+const groupAudit = ({
+  id,
+  action,
+  detail
+}: {
+  readonly id: ActivityId
+  readonly action: string
+  readonly detail: string
+}) => Activity.make(Struct.assign(audit(id), { action, detail }))
 
 layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
   it.effect(
@@ -219,34 +287,45 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "lets only one of two linked admins be demoted concurrently and audits only that change",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      BetterAuth | PeopleStore | AuditTrailStore
+    > {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
-      const promoted = yield* people.setRole(
-        SetRoleWrite.make({
-          member: marcus,
-          role: "admin",
-          lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
-        })
-      )
+      const danaHeaders = yield* signInAs("dana@example-works.test")
+      const promoted = yield* people
+        .setRole(
+          SetRoleWrite.make({
+            member: marcus,
+            role: "admin",
+            lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
+          })
+        )
+        .pipe(withActingHeaders(danaHeaders))
       expect(RoleWrite.guards.Changed(promoted)).toBe(true)
       const countBefore = yield* activity.count(prairie)
       const [danaResult, marcusResult] = yield* Effect.all(
         [
-          people.setRole(
-            SetRoleWrite.make({
-              member: dana,
-              role: "editor",
-              lines: [RoleLine.make({ from: "admin", audit: audit(secondId) })]
-            })
-          ),
-          people.setRole(
-            SetRoleWrite.make({
-              member: marcus,
-              role: "editor",
-              lines: [RoleLine.make({ from: "admin", audit: audit(thirdId) })]
-            })
-          )
+          people
+            .setRole(
+              SetRoleWrite.make({
+                member: dana,
+                role: "editor",
+                lines: [RoleLine.make({ from: "admin", audit: audit(secondId) })]
+              })
+            )
+            .pipe(withActingHeaders(danaHeaders)),
+          people
+            .setRole(
+              SetRoleWrite.make({
+                member: marcus,
+                role: "editor",
+                lines: [RoleLine.make({ from: "admin", audit: audit(thirdId) })]
+              })
+            )
+            .pipe(withActingHeaders(danaHeaders))
         ],
         { concurrency: 2 }
       )
@@ -275,9 +354,14 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "keeps the person and audit count unchanged for a same-role write, including the sole linked admin",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      BetterAuth | PeopleStore | AuditTrailStore
+    > {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
+      const danaHeaders = yield* signInAs("dana@example-works.test")
       for (const [person, auditId] of [
         [seededMarcus, firstId],
         [seededDana, secondId]
@@ -287,9 +371,11 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         const original = yield* people.find(target)
         assertSome(original, person)
         const countBefore = yield* activity.count(prairie)
-        const answer = yield* people.setRole(
-          SetRoleWrite.make({ member: memberId, role, lines: [RoleLine.make({ from: role, audit: audit(auditId) })] })
-        )
+        const answer = yield* people
+          .setRole(
+            SetRoleWrite.make({ member: memberId, role, lines: [RoleLine.make({ from: role, audit: audit(auditId) })] })
+          )
+          .pipe(withActingHeaders(danaHeaders))
         expect(answer).toEqual(RoleWrite.cases.Changed.make({ person }))
         const stored = yield* people.find(target)
         assertSome(stored, person)
@@ -301,17 +387,24 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "removes a linked admin when another linked admin remains and adds exactly one audit line",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      BetterAuth | PeopleStore | AuditTrailStore
+    > {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
+      const danaHeaders = yield* signInAs("dana@example-works.test")
       const marcusAdmin = Person.make(Struct.assign(seededMarcus, { role: "admin" } as const))
-      const promoted = yield* people.setRole(
-        SetRoleWrite.make({
-          member: marcus,
-          role: "admin",
-          lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
-        })
-      )
+      const promoted = yield* people
+        .setRole(
+          SetRoleWrite.make({
+            member: marcus,
+            role: "admin",
+            lines: [RoleLine.make({ from: "editor", audit: audit(firstId) })]
+          })
+        )
+        .pipe(withActingHeaders(danaHeaders))
       expect(promoted).toEqual(RoleWrite.cases.Changed.make({ person: marcusAdmin }))
       const countBefore = yield* activity.count(prairie)
 
@@ -335,11 +428,12 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       StorageUnavailable,
-      PeopleStore | AuditTrailStore | SqlClient.SqlClient
+      BetterAuth | PeopleStore | AuditTrailStore | SqlClient.SqlClient
     > {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
       const sql = yield* SqlClient.SqlClient
+      const danaHeaders = yield* signInAs("dana@example-works.test")
       yield* sql`INSERT INTO member (id, organizationId, name, role, createdAt)
         VALUES ('mem_unlinked_admin', ${prairie}, 'Unlinked admin', 'admin', '2026-11-14T00:00:00.000Z')`.pipe(
         Effect.orDie
@@ -349,13 +443,15 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       assertSome(original, seededDana)
       assertSome(original.value.email, danaEmail)
       const countBefore = yield* activity.count(prairie)
-      const demoted = yield* people.setRole(
-        SetRoleWrite.make({
-          member: dana,
-          role: "editor",
-          lines: [RoleLine.make({ from: "admin", audit: audit(firstId) })]
-        })
-      )
+      const demoted = yield* people
+        .setRole(
+          SetRoleWrite.make({
+            member: dana,
+            role: "editor",
+            lines: [RoleLine.make({ from: "admin", audit: audit(firstId) })]
+          })
+        )
+        .pipe(withActingHeaders(danaHeaders))
       expect(demoted).toEqual(RoleWrite.cases.LastAdmin.make({}))
       const removed = yield* people.remove(RemovePersonWrite.make({ member: dana, audit: audit(secondId) }))
       expect(removed).toEqual(RemoveWrite.cases.LastAdmin.make({}))
@@ -442,15 +538,22 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "a role change that lands after the member's removal changes nothing and records nothing",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      BetterAuth | PeopleStore | AuditTrailStore
+    > {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
+      const danaHeaders = yield* signInAs("dana@example-works.test")
       const removed = yield* people.remove(RemovePersonWrite.make({ member: marcus, audit: audit(firstId) }))
       expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
       const countBefore = yield* activity.count(prairie)
-      const changed = yield* people.setRole(
-        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
-      )
+      const changed = yield* people
+        .setRole(
+          everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+        )
+        .pipe(withActingHeaders(danaHeaders))
       expect(changed).toEqual(RoleWrite.cases.Missing.make({}))
       const countAfter = yield* activity.count(prairie)
       expect(countAfter).toBe(countBefore)
@@ -459,16 +562,25 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "two requests for the same change record it once",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      BetterAuth | PeopleStore | AuditTrailStore
+    > {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
+      const danaHeaders = yield* signInAs("dana@example-works.test")
       const countBefore = yield* activity.count(prairie)
-      const first = yield* people.setRole(
-        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
-      )
-      const second = yield* people.setRole(
-        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
-      )
+      const first = yield* people
+        .setRole(
+          everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+        )
+        .pipe(withActingHeaders(danaHeaders))
+      const second = yield* people
+        .setRole(
+          everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
+        )
+        .pipe(withActingHeaders(danaHeaders))
       const viewer = RoleWrite.cases.Changed.make({
         person: Person.make(Struct.assign(seededMarcus, { role: "viewer" } as const))
       })
@@ -482,20 +594,326 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
   it.effect(
     "a change made in between is named by the role it really replaced",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, PeopleStore | AuditTrailStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      BetterAuth | PeopleStore | AuditTrailStore
+    > {
       const people = yield* PeopleStore
       const activity = yield* AuditTrailStore
+      const danaHeaders = yield* signInAs("dana@example-works.test")
       // Marcus was read as an editor; another admin makes him an admin before this request to make him a viewer lands.
-      yield* people.setRole(
-        everyLine({ member: marcus, role: "admin", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
-      )
-      yield* people.setRole(
-        everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
-      )
+      yield* people
+        .setRole(
+          everyLine({ member: marcus, role: "admin", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+        )
+        .pipe(withActingHeaders(danaHeaders))
+      yield* people
+        .setRole(
+          everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(4), editor: lineId(5), admin: lineId(6) } })
+        )
+        .pipe(withActingHeaders(danaHeaders))
       const recent = yield* activity.recent(prairie)
       const recorded = A.map(recent, (line) => line.id)
       expect(recorded).toEqual(expect.arrayContaining([lineId(2), lineId(6)]))
       expect(recorded).not.toContain(lineId(5))
+    })
+  )
+
+  it.effect(
+    "adds a user through BetterAuth.api and records PersonAdded via the after-hook",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      StorageUnavailable,
+      PeopleStore | AuditTrailStore | SqlClient.SqlClient
+    > {
+      const people = yield* PeopleStore
+      const activity = yield* AuditTrailStore
+      const sql = yield* SqlClient.SqlClient
+      const newUser = UserId.make("usr_sam")
+      yield* sql`INSERT INTO user (id, name, email, emailVerified, createdAt, updatedAt)
+        VALUES (${newUser}, 'Sam Okafor', 'sam@example.test', 1, '2026-11-13T00:00:00.000Z', '2026-11-13T00:00:00.000Z')`.pipe(
+        Effect.orDie
+      )
+      const countBefore = yield* activity.count(prairie)
+      const answer = yield* people.add(
+        AddPersonWrite.make({
+          member: MemberId.make("mem_sam_ignored"),
+          account: Account.make({ userId: newUser, name: DisplayName.make("Sam Okafor") }),
+          role: "editor",
+          audit: audit(firstId)
+        })
+      )
+      expect(AddWrite.guards.Added(answer)).toBe(true)
+      const countAfter = yield* activity.count(prairie)
+      expect(countAfter).toBe(countBefore + 1)
+      const lines = yield* activity.recent(prairie)
+      expect(A.findFirst(lines, (line) => line.id === firstId)).toEqual(
+        O.some(expect.objectContaining({ action: "AddedPerson", detail: "Sam Okafor as editor" }))
+      )
+    })
+  )
+
+  it.effect(
+    "fails closed as a write when acting person headers are absent on setRole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, PeopleStore> {
+      const people = yield* PeopleStore
+      const refused = yield* people
+        .setRole(
+          everyLine({ member: marcus, role: "viewer", ids: { viewer: lineId(1), editor: lineId(2), admin: lineId(3) } })
+        )
+        .pipe(Effect.flip)
+      expect(refused).toEqual(StorageUnavailable.make({ during: "Write" }))
+      const still = yield* Effect.orDie(people.find({ organization: prairie, member: marcus }))
+      assertSome(still, seededMarcus)
+    })
+  )
+
+  it.effect(
+    "manages teams through BetterAuth.api, records team audit lines, and allows removing the last team",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      GroupNotFound | StorageUnavailable | TeamMemberRefused | Team | void,
+      BetterAuth | GroupStore | AuditTrailStore | SqlClient.SqlClient
+    > {
+      const groups = yield* GroupStore
+      const activity = yield* AuditTrailStore
+      const sql = yield* SqlClient.SqlClient
+      const danaHeaders = yield* signInAs("dana@example-works.test")
+      const asDana = withActingHeaders(danaHeaders)
+      yield* sql`INSERT INTO member (id, organizationId, name, role, createdAt)
+        VALUES ('mem_unlinked', ${prairie}, 'Unlinked member', 'viewer', '2026-11-14T00:00:00.000Z')`.pipe(Effect.orDie)
+      const countBefore = yield* activity.count(prairie)
+      const created = yield* groups.createTeam({
+        organization: prairie,
+        id: TeamId.make("team_ignored"),
+        name: DisplayName.make("Floor"),
+        line: groupAudit({ id: firstId, action: "CreatedTeam", detail: "Floor" }),
+        fact: ActivityFact.cases.TeamCreated.make({ team: DisplayName.make("Floor") })
+      })
+      expect(created.name).toBe("Floor")
+      expect(created.members).toEqual([])
+
+      const renamed = yield* groups
+        .renameTeam({
+          organization: prairie,
+          id: created.id,
+          name: DisplayName.make("Warehouse"),
+          line: groupAudit({ id: secondId, action: "RenamedTeam", detail: "Floor to Warehouse" }),
+          fact: ActivityFact.cases.TeamRenamed.make({
+            from: DisplayName.make("Floor"),
+            to: DisplayName.make("Warehouse")
+          })
+        })
+        .pipe(asDana)
+      expect(renamed.name).toBe("Warehouse")
+
+      const added = yield* groups
+        .addMember({
+          organization: prairie,
+          id: created.id,
+          member: marcus,
+          line: groupAudit({ id: thirdId, action: "AddedTeamMember", detail: "Marcus Oyelaran to Warehouse" }),
+          fact: ActivityFact.cases.TeamMemberAdded.make({
+            name: DisplayName.make("Marcus Oyelaran"),
+            team: DisplayName.make("Warehouse")
+          })
+        })
+        .pipe(asDana)
+      expect(added.members).toEqual([marcus])
+
+      const noAccount = yield* groups
+        .addMember({
+          organization: prairie,
+          id: created.id,
+          member: MemberId.make("mem_unlinked"),
+          line: groupAudit({ id: lineId(9), action: "AddedTeamMember", detail: "Unlinked member to Warehouse" }),
+          fact: ActivityFact.cases.TeamMemberAdded.make({
+            name: DisplayName.make("Unlinked member"),
+            team: DisplayName.make("Warehouse")
+          })
+        })
+        .pipe(asDana, Effect.flip)
+      expect(TeamMemberRefused.is(noAccount)).toBe(true)
+
+      const crossOrg = yield* groups
+        .addMember({
+          organization: prairie,
+          id: created.id,
+          member: MemberId.make("mem_elena"),
+          line: groupAudit({ id: lineId(8), action: "AddedTeamMember", detail: "Elena Sokolova to Warehouse" }),
+          fact: ActivityFact.cases.TeamMemberAdded.make({
+            name: DisplayName.make("Elena Sokolova"),
+            team: DisplayName.make("Warehouse")
+          })
+        })
+        .pipe(asDana, Effect.flip)
+      expect(GroupNotFound.is(crossOrg)).toBe(true)
+
+      const removed = yield* groups
+        .removeMember({
+          organization: prairie,
+          id: created.id,
+          member: marcus,
+          line: groupAudit({ id: lineId(1), action: "RemovedTeamMember", detail: "Marcus Oyelaran from Warehouse" }),
+          fact: ActivityFact.cases.TeamMemberRemoved.make({
+            name: DisplayName.make("Marcus Oyelaran"),
+            team: DisplayName.make("Warehouse")
+          })
+        })
+        .pipe(asDana)
+      expect(removed.members).toEqual([])
+
+      const removedAgain = yield* groups
+        .removeMember({
+          organization: prairie,
+          id: created.id,
+          member: marcus,
+          line: groupAudit({ id: lineId(2), action: "RemovedTeamMember", detail: "Marcus Oyelaran from Warehouse" }),
+          fact: ActivityFact.cases.TeamMemberRemoved.make({
+            name: DisplayName.make("Marcus Oyelaran"),
+            team: DisplayName.make("Warehouse")
+          })
+        })
+        .pipe(asDana)
+      expect(removedAgain.members).toEqual([])
+
+      yield* groups.deleteTeam({
+        organization: prairie,
+        id: created.id,
+        line: groupAudit({ id: lineId(3), action: "DeletedTeam", detail: "Warehouse" }),
+        fact: ActivityFact.cases.TeamDeleted.make({ team: DisplayName.make("Warehouse") })
+      })
+      const remainingTeams = yield* groups.listTeams(prairie)
+      expect(remainingTeams).toEqual([])
+
+      const missingDelete = yield* groups
+        .deleteTeam({
+          organization: prairie,
+          id: created.id,
+          line: groupAudit({ id: lineId(4), action: "DeletedTeam", detail: "Warehouse" }),
+          fact: ActivityFact.cases.TeamDeleted.make({ team: DisplayName.make("Warehouse") })
+        })
+        .pipe(Effect.flip)
+      expect(GroupNotFound.is(missingDelete)).toBe(true)
+
+      const countAfter = yield* activity.count(prairie)
+      expect(countAfter).toBe(countBefore + 5)
+      const recentActivity = yield* activity.recent(prairie)
+      const recorded = A.map(recentActivity, (line) => line.id)
+      expect(recorded).toEqual(expect.arrayContaining([firstId, secondId, thirdId, lineId(1), lineId(3)]))
+      expect(recorded).not.toContain(lineId(2))
+      expect(recorded).not.toContain(lineId(4))
+    })
+  )
+
+  it.effect(
+    "defines roles through BetterAuth.api, enforces constraints, and persists grants on member.definedRole",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      DefinedRoleRefused | GroupNotFound | StorageUnavailable | DefinedRole | DefinedRoleGrant,
+      BetterAuth | GroupStore | AuditTrailStore
+    > {
+      const groups = yield* GroupStore
+      const activity = yield* AuditTrailStore
+      const danaHeaders = yield* signInAs("dana@example-works.test")
+      const asDana = withActingHeaders(danaHeaders)
+      const beyond = yield* groups
+        .defineRole({
+          organization: prairie,
+          id: "role_ignored_beyond",
+          role: DefinedRole.make({ name: "bad-editor", base: "editor", permissions: adminPluginPermissions })
+        })
+        .pipe(asDana, Effect.flip)
+      expect(DefinedRoleRefused.is(beyond)).toBe(true)
+
+      const reduced = Struct.assign(adminPluginPermissions, { team: ["create", "update"] as const })
+      const role = DefinedRole.make({ name: "floor-lead", base: "admin", permissions: reduced })
+      const created = yield* groups.defineRole({ organization: prairie, id: "role_ignored", role }).pipe(asDana)
+      expect(created).toEqual(role)
+      const roles = yield* groups.listRoles(prairie)
+      expect(roles).toEqual([role])
+
+      const duplicate = yield* groups
+        .defineRole({ organization: prairie, id: "role_dup", role })
+        .pipe(asDana, Effect.flip)
+      expect(DefinedRoleRefused.is(duplicate)).toBe(true)
+
+      const wrongBase = yield* groups
+        .grant({
+          organization: prairie,
+          member: marcus,
+          name: "floor-lead",
+          line: groupAudit({ id: firstId, action: "GrantedDefinedRole", detail: "Marcus Oyelaran: floor-lead" }),
+          fact: ActivityFact.cases.DefinedRoleGranted.make({
+            name: DisplayName.make("Marcus Oyelaran"),
+            role: "floor-lead"
+          })
+        })
+        .pipe(asDana, Effect.flip)
+      expect(DefinedRoleRefused.is(wrongBase)).toBe(true)
+
+      const granted = yield* groups.grant({
+        organization: prairie,
+        member: dana,
+        name: "floor-lead",
+        line: groupAudit({ id: firstId, action: "GrantedDefinedRole", detail: "Dana Whitfield: floor-lead" }),
+        fact: ActivityFact.cases.DefinedRoleGranted.make({
+          name: DisplayName.make("Dana Whitfield"),
+          role: "floor-lead"
+        })
+      })
+      const expectedGrant = DefinedRoleGrant.make({ memberId: dana, name: "floor-lead" })
+      expect(granted).toEqual(expectedGrant)
+      const grantsAfterGrant = yield* groups.listGrants(prairie)
+      expect(grantsAfterGrant).toEqual([expectedGrant])
+
+      yield* groups.revoke({
+        organization: prairie,
+        member: dana,
+        line: groupAudit({ id: secondId, action: "RevokedDefinedRole", detail: "Dana Whitfield: floor-lead" }),
+        fact: ActivityFact.cases.DefinedRoleRevoked.make({
+          name: DisplayName.make("Dana Whitfield"),
+          role: "floor-lead"
+        })
+      })
+      const grantsAfterRevoke = yield* groups.listGrants(prairie)
+      expect(grantsAfterRevoke).toEqual([])
+      const recentActivity = yield* activity.recent(prairie)
+      const recorded = A.map(recentActivity, (line) => line.id)
+      expect(recorded).toEqual(expect.arrayContaining([firstId, secondId]))
+    })
+  )
+
+  it.effect(
+    "fails closed as a write when acting person headers are absent on session-scoped GroupStore methods",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, GroupStore> {
+      const groups = yield* GroupStore
+      const teamId = TeamId.make("team_missing_headers")
+      const fact = ActivityFact.cases.TeamCreated.make({ team: DisplayName.make("Floor") })
+      const line = groupAudit({ id: firstId, action: "CreatedTeam", detail: "Floor" })
+      const refusals = yield* Effect.all(
+        [
+          groups
+            .renameTeam({ organization: prairie, id: teamId, name: DisplayName.make("Floor"), line, fact })
+            .pipe(Effect.asVoid, Effect.flip),
+          groups
+            .addMember({ organization: prairie, id: teamId, member: marcus, line, fact })
+            .pipe(Effect.asVoid, Effect.flip),
+          groups
+            .removeMember({ organization: prairie, id: teamId, member: marcus, line, fact })
+            .pipe(Effect.asVoid, Effect.flip),
+          groups
+            .defineRole({
+              organization: prairie,
+              id: "role_missing_headers",
+              role: DefinedRole.make({ name: "floor-lead", base: "admin", permissions: adminPluginPermissions })
+            })
+            .pipe(Effect.asVoid, Effect.flip)
+        ],
+        { concurrency: 1 }
+      )
+      expect(refusals).toEqual(A.makeBy(4, () => StorageUnavailable.make({ during: "Write" })))
     })
   )
 })

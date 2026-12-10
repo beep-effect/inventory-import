@@ -1310,7 +1310,9 @@ export interface ImportStoreShape {
    * Writes a confirm: the confirming person's unsaved decisions, the close of the import (one revision on, with what
    * its matches took back let go: there is nothing left to name), its new items, the stored items it replaces (each with a kept copy), every row's outcome, the changed values and the
    * audit line, in one atomic batch, and only while the draft is open at `expected` and the stored items, created
-   * rows and suggestions `read` names are as the confirm's judgement read them. `closed` when the import was no longer open, `moved` when its
+   * rows and suggestions `read` names are as the confirm's judgement read them. The audit line is written only when the
+   * write's `line` says it is kept with the write; when the catalog's model took the confirm, Activity reads its line
+   * from the model's import lines instead. `closed` when the import was no longer open, `moved` when its
    * draft is at another revision, `itemsChanged` when one of those items changed (the confirm is judged again): in
    * each nothing was written.
    */
@@ -1319,7 +1321,8 @@ export interface ImportStoreShape {
    * Takes back the confirms named that are still in force, in one atomic batch: removes their items nobody has
    * changed since, puts back the stored items they replaced that nobody has changed since, keeps the ones someone
    * changed, marks the rows of the removed and restored items, records who took them back with the counts, and
-   * writes the audit line. `nothingInForce`, having written nothing, when none of them is in force any more.
+   * writes the audit line when the write's `line` says it is kept with the write (the catalog's model keeps it when it
+   * recorded the take-back). `nothingInForce`, having written nothing, when none of them is in force any more.
    */
   readonly takeBack: (write: TakeBackWrite) => Effect.Effect<TookBack, StorageUnavailable>
   /**

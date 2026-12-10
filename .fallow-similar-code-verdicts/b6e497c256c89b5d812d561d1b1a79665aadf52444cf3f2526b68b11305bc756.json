@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b6e497c256c89b5d812d561d1b1a79665aadf52444cf3f2526b68b11305bc756",
+  "review_key": "similar-code:review:v1:4a18deef4ab23f7c4130276debb057efccd36a1a94b9f95d2d9f133659dfa0c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refsIn in app-map EffectSchema.rules collects the definition keys named by $ref (through definitionKey); localReferences in AuthReference.slow.test collects the raw #/ pointers as written, as the test's own reading of the generated document."
+}

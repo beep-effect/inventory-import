@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:01fadda2ecd8aadd9dd8e836da6ae443807ccfeefb9a9a64502327a8a36ec7ab",
+  "review_key": "similar-code:review:v1:769389aa29af01b8ed532046fd40edc1bcf43e2916a0f080621172657cbedb20",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode calleeName returns a callee's name; refCallbacksCode elementCallback finds an iterator call's callback and list (data-first or data-last). elementCallback does far more than read a name."
+}

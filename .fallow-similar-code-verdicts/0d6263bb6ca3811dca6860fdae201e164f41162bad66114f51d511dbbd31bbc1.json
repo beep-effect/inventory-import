@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0d6263bb6ca3811dca6860fdae201e164f41162bad66114f51d511dbbd31bbc1",
+  "review_key": "similar-code:review:v1:372d2166d161b55b486443d37647af1a3821c8edc363ad128e92d100acd1ff89",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "graphFindings reports type counts, unparsed files and missing link targets of the document graph, while okfFindings checks OKF conformance per document, folder counts and root index declarations; different checks over the same graph."
+}

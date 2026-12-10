@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5bc21d822d6c6aa472434e152dc619e872a780f97ee0c344a81e9f1895d7c3c2",
+  "review_key": "similar-code:review:v1:58082d285a944f515336b30dbbfb7cdd8c0c683e47da8546c44d8cda7e8cf7fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "range joins value bounds; lengthWithin joins length bounds. Different SQL parts."
+}

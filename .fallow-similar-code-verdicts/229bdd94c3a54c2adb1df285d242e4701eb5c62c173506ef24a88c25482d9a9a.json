@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:229bdd94c3a54c2adb1df285d242e4701eb5c62c173506ef24a88c25482d9a9a",
+  "review_key": "similar-code:review:v1:00c975920de6328fdf678e48ad7019343342200e514ec0ce7a98dad73d1746d5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's DataTableFacetedFilter takes entries with keys and row counts from the query's facets and calls onChange; vendored DataTableFacetedFilterContent reads and writes a TanStack column's filter value."
+}

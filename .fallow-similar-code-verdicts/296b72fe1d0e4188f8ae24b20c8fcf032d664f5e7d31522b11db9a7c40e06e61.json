@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:296b72fe1d0e4188f8ae24b20c8fcf032d664f5e7d31522b11db9a7c40e06e61",
+  "review_key": "similar-code:review:v1:b53a2ca3b241983f6520a6436389c5d71b48262196c9a14423b7194fbd4a45e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MenubarSubContent (menubar.tsx) renders `menubar-sub-content` as <MenubarPrimitive.SubContent> with \"z-50 min-w-[8rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden\"; MenubarContent (menubar.tsx) renders `menubar-content` as <MenubarPortal> with \"z-50 min-w-[12rem] origin-(--radix-menubar-content-transform-origin) overflow-hidden\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

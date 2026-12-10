@@ -15,6 +15,18 @@ import { sayRequestIssue } from "@inventory/client/SayError.rules"
 export const tooManyAttempts = "Too many attempts. Wait a minute, then try again."
 
 /**
+ * The same email validation message appears on the sign-in form and in Add person, whether the browser or the
+ * server detects the malformed address.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-29-what-a-malformed-email-says-in-add-person
+ *
+ * @category constants
+ */
+export const emailRefused = sayRequestIssue(["email"], { fields: {} })
+
+/**
  * Said for a sign-up the server closed to the email given: the sentence the server's own hook gives
  * (`signUpClosedMessage` in the access domain), written here, since Better Auth sends it with no code.
  *
@@ -149,7 +161,7 @@ export const byCode: Readonly<Record<string, string>> = {
   MISSING_RESPONSE: "Complete the verification before submitting the form.",
   VERIFICATION_FAILED: "Verification expired or was refused. Complete the new challenge and try again.",
   INVALID_EMAIL_OR_PASSWORD: "The email or password is wrong. Check both, then sign in again.",
-  INVALID_EMAIL: sayRequestIssue(["email"], { fields: {} }),
+  INVALID_EMAIL: emailRefused,
   USER_ALREADY_EXISTS: alreadyAnAccount,
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: alreadyAnAccount,
   PASSWORD_COMPROMISED: "This password has appeared in a data breach. Choose another one.",

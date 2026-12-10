@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf8d84a1b6152418637081892f12b7b0ad062f10be7bb18dc40745fb8be8ced9",
+  "review_key": "similar-code:review:v1:3e549462c7e33a562c97546d5aee15bb767a09b3daad9fad3a9aff8d91b46b03",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode importedNames lists the local name of every import specifier in a file. fixReads declarationsFrom returns the import declarations from one module, value imports only unless types are asked for. Every local name against the declarations of one module."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:39616ab818a19bcd20d7a6c510abd0638b94322ec052f1b81c243fd1199c4f65",
+  "review_key": "similar-code:review:v1:1ceacd34a53415a33cdefc7202f3ddc36c273c92e33c636b740c033afa8d5d74",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Complementary dualized Package map-field mutation factories: mapEntryRemover removes a key with HashMap.remove while mapEntrySetter inserts or updates a key/value pair with HashMap.set."
+}

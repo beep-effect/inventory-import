@@ -76,6 +76,7 @@ import {
 import { importReviewOf } from "@inventory/catalog-web/Import/Imports.atoms"
 import {
   followLiveReviewOf,
+  liveReviewHistoryOf,
   liveReviewLinesOf,
   liveReviewNotSavedOf,
   liveReviewPressOf,
@@ -92,6 +93,7 @@ import { MemberId, OrganizationId, RequestId } from "@inventory/kernel/Ids"
 import { Member } from "@inventory/kernel/Member"
 import { Act } from "@inventory/review/Draft/values/Act.value"
 import { ReviewDecision } from "@inventory/review/Draft/values/ReviewDecision.value"
+import type { ReviewHistory } from "@inventory/review/Draft/values/ReviewHistory.value"
 import { progressStorage } from "@inventory/review/SavedProgress/ProgressWrites.browser"
 
 import { textFile } from "../support/files.ts"
@@ -724,6 +726,44 @@ it.effect(
     expect(A.some(writes, (saved) => Str.includes('"state":"Waiting"')(saved))).toBe(true)
     expect(A.some(writes, (saved) => Str.includes('"state":"Sent"')(saved))).toBe(true)
     expect(warnings).toEqual([0])
+  })
+)
+
+const threeRows = StagedTable.make(
+  Struct.assign(table, {
+    rows: A.map([2, 3, 4], (rowNumber) => ({
+      rowNumber,
+      cells: [StagedCell.make({ text: `HB-${rowNumber}`, shown: O.none() })]
+    }))
+  })
+)
+
+it.effect(
+  "after a reload the undo stack holds the three steps the server recorded, with nothing kept in the browser",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    const { writes, storage } = yield* installTabStorage()
+    const world = yield* modelWorld({ importId, table: threeRows, owner: ana, members: [ana] })
+    const before = yield* world.memberAs(ana)
+    const steps = A.map(["first", "second", "third"], (step: string, at: number) => ({
+      ...press,
+      step,
+      row: RowId.make(`row-${at + 2}`)
+    }))
+    yield* Effect.forEach(steps, (step) => before.DecideRow(step).pipe(Effect.andThen(world.drain)), {
+      concurrency: 1,
+      discard: true
+    }).pipe(Effect.orDie)
+    // The page after the reload: a new registry, and the stacks read only from the model's history.
+    const reloaded = yield* world.registryAs(ana)
+    const shown = yield* AtomRegistry.toStream(reloaded, liveReviewHistoryOf(importId).stacks).pipe(
+      Stream.filter((history: ReviewHistory) => A.isReadonlyArrayNonEmpty(history.undo)),
+      Stream.runHead,
+      Effect.flatMap(Effect.fromOption),
+      Effect.orDie
+    )
+    expect(A.map(shown.undo, (step) => step.step)).toEqual(["third", "second", "first"])
+    expect(shown.redo).toEqual([])
+    expect([storage.length, writes]).toEqual([0, []])
   })
 )
 

@@ -108,10 +108,10 @@ export type ReviewRegionProps = {
   readonly rows: Atom.Atom<ReadonlyArray<ReviewRow>>
   /**
    * The person's decisions with their undo history, as the caller holds them: the region reads this atom and never
-   * writes it. Start it with `restored(saved)` for kept decisions (handed back as the very object `saved` gave, or as
-   * `fromDraft` rebuilt it after a refresh, they bring "Undo last step" back with them), with `proposing(rows)` where
-   * the rules' fixes are proposals, or with `emptyState`. A new atom, with a new `key` on the region, starts the
-   * review again.
+   * writes it. Start it with `restored(saved)` for kept decisions (a new history; handed back as the very object
+   * `saved` gave, they keep "Undo last step" with them), with `proposing(rows)` where the rules' fixes are proposals,
+   * or with `emptyState`. After a refresh "Undo last step" comes from the steps the caller recorded (`history`). A new
+   * atom, with a new `key` on the region, starts the review again.
    */
   readonly decisions: Atom.Atom<ReviewState>
   /**

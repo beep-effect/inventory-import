@@ -16,7 +16,17 @@ import * as R from "effect/Record"
 import * as Str from "effect/String"
 
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes, preorder, sourceOf, specifierName, syntaxNodeTypes } from "./tryCode.ts"
+import {
+  child,
+  isNode,
+  keyedChildren,
+  nameOf,
+  nodes,
+  preorder,
+  sourceOf,
+  specifierName,
+  syntaxNodeTypes
+} from "./tryCode.ts"
 
 /**
  * A node, the field of its parent it sits in, and that parent.
@@ -118,11 +128,7 @@ const declaredBy = (pattern: Node): ReadonlyArray<Node> =>
 
 /** Every node of a node's fields, with the field and the node, its parent left out. */
 const edgesOf = (parent: Node): ReadonlyArray<Edge> =>
-  A.flatMap(R.toEntries(parent), ([key, value]) =>
-    key === "parent"
-      ? A.empty()
-      : A.map(A.appendAll(nodes(value), O.toArray(O.liftPredicate(value, isNode))), (node) => ({ parent, key, node }))
-  )
+  A.map(keyedChildren(parent), ([key, node]) => ({ parent, key, node }))
 
 /**
  * Every node under `program` with its parent and the field it sits in, in the order of the source.

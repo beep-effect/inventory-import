@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a529f9b2ae78a8a17ef31223e2aed6e93009952219acd43519a1667b7f87b358",
+  "review_key": "similar-code:review:v1:59ae0d80c3feb87261f396b4d2e45ae72349b14ddbf4fd8bb5fb63cd5bd12443",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableCell draws a body cell; DataTableSubhead draws a cell of the second heading row, a small muted line. Different rows, alike in the place style every cell of the table takes."
+}

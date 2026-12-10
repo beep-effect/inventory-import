@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2653ed9470ec7b0a20510b503be52cd5fc1197ca0b0b0a2ad90906803b15e18",
+  "review_key": "similar-code:review:v1:e1cfe666e0313b8a8ac2704b426561ef74769bc665ed120540ca67cd66635373",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MultiSelectCell edits a list of options with badges, a search box and a draft; SelectCell edits one option. Different values and editors."
+}

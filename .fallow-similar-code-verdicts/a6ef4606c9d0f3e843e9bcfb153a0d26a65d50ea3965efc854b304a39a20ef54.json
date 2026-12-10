@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6ef4606c9d0f3e843e9bcfb153a0d26a65d50ea3965efc854b304a39a20ef54",
+  "review_key": "similar-code:review:v1:8d01a0eda88339bc5dce1af5d144fdd6a66478cff023ed97f3964e7f7038268b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "effectImportsCode boundNames lists every top-level name a file binds outside its Effect imports. processExitsCode lexicalDeclarations gives one statement's block-scoped declaration node. Names in scope against declaration nodes."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:088d56ba53f0f3387bc0f70e4f0d3c3d2efdbf98e6be127e256b6fb19c9df72c",
+  "review_key": "similar-code:review:v1:1f71c7355dbfbe58cb98164b39ffbb676b4de00ecd48d0d7562191e22eea4268",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Groups headingOf picks the heading kind of a gathered fix; FixGroup headingValue reads the text a heading shows. Choose vs read."
+}
