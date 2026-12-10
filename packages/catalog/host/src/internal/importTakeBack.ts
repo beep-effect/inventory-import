@@ -37,6 +37,7 @@ import { ConfirmId } from "@inventory/catalog-contract/values/ConfirmId.id"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import { takeBackCounts as sumTakeBackHistory } from "@inventory/catalog-domain/Import/TakeBackHistory.rules"
 import type { TakeBackPreviewStoreShape } from "@inventory/catalog-domain/Import/TakeBackPreviewStore.port"
+import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { TakeBackCounts } from "@inventory/catalog-domain/Import/values/TakeBackCounts.value"
 import { TakeBackPreviewRead } from "@inventory/catalog-domain/Import/values/TakeBackPreviewRead.value"
 import type { TakeBackWrite } from "@inventory/catalog-domain/Import/values/TakeBackWrite.value"
@@ -455,7 +456,11 @@ export const takeBackOf = Effect.fnUntraced(function* (
         markConfirms(scope),
         ...passes,
         countTakeBack(scope),
-        takenBackLine(Struct.assign(scope, { activity: audit.id, fileName: write.fileName, operator })),
+        // The take-back's line, where it is kept with the write; where the model recorded the take-back, its
+        // `ImportBatches` keeps it, and none is written here.
+        ...(LineKept.is.WithTheWrite(write.line)
+          ? [takenBackLine(Struct.assign(scope, { activity: audit.id, fileName: write.fileName, operator }))]
+          : []),
         markOutcomes(scope),
         markReplacedOutcomes(scope),
         removeItems(scope),

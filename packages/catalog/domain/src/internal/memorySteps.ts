@@ -41,6 +41,7 @@ import type { ConfirmWrite } from "../Import/values/ConfirmWrite.value.ts"
 import { Confirmed } from "../Import/values/Confirmed.value.ts"
 import { DraftStamp } from "../Import/values/DraftStamp.value.ts"
 import { DraftStatus } from "../Import/values/DraftStatus.value.ts"
+import { LineKept } from "../Import/values/LineKept.value.ts"
 import type { TakeBackWrite } from "../Import/values/TakeBackWrite.value.ts"
 import { TookBack } from "../Import/values/TookBack.value.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
@@ -88,7 +89,8 @@ const withFields: {
  * const write = ConfirmWrite.make({
  *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
  *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
- *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit
+ *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
+ *   line: "WithTheWrite"
  * })
  * const after = Effect.gen(function* () {
  *   const store = yield* ImportStore
@@ -136,7 +138,8 @@ export const commitStep: {
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
    *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
-   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit
+   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
+   *   line: "WithTheWrite"
    * })
    * const after = commitStep(write, [])(state)
    *
@@ -175,7 +178,8 @@ export const commitStep: {
    * const write = ConfirmWrite.make({
    *   draft, fileName: "bolts.csv", confirm: ConfirmId.make("10000000-0000-4000-8000-000000000020"),
    *   stamp: stampFor("en"), expected: 0, unsaved: DecisionDelta.make({ set: {}, clear: [] }),
-   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit
+   *   read: noItemsRead, plan: ConfirmPlan.make({ draft, rows: [] }), itemIds: [], audit,
+   *   line: "WithTheWrite"
    * })
    * const after = commitStep(state, write, [])
    *
@@ -406,7 +410,8 @@ export const commitStep: {
         outcomes,
         changes,
         confirms: A.append(state.confirms, confirm),
-        activity: A.append(state.activity, said)
+        // The confirm's line, where it is kept with the write: the model's `ImportBatches` keeps it otherwise.
+        activity: LineKept.is.WithTheWrite(write.line) ? A.append(state.activity, said) : state.activity
       }),
       org,
       write.draft,
@@ -585,7 +590,8 @@ export const withSaved: {
  *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
  * })
  * const write = TakeBackWrite.make({
- *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit
+ *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit,
+ *   line: "WithTheWrite"
  * })
  * const after = Effect.gen(function* () {
  *   const store = yield* ImportStore
@@ -626,7 +632,8 @@ export const takeBackStep: {
    *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
    * })
    * const write = TakeBackWrite.make({
-   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit
+   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit,
+   *   line: "WithTheWrite"
    * })
    * const after = takeBackStep(state, write)
    *
@@ -658,7 +665,8 @@ export const takeBackStep: {
    *   agent: O.none(), createdAt: DateTime.makeUnsafe(0)
    * })
    * const write = TakeBackWrite.make({
-   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit
+   *   draft, fileName: "bolts.csv", takeBack: "10000000-0000-4000-8000-000000000020", confirms: [], audit,
+   *   line: "WithTheWrite"
    * })
    * const after = takeBackStep(write)(state)
    *
@@ -815,7 +823,8 @@ export const takeBackStep: {
       replaced: put.replaced,
       confirms,
       outcomes,
-      activity: A.append(state.activity, said)
+      // The take-back's line, where it is kept with the write: the model's `ImportBatches` keeps it otherwise.
+      activity: LineKept.is.WithTheWrite(write.line) ? A.append(state.activity, said) : state.activity
     }),
     org,
     write.draft,

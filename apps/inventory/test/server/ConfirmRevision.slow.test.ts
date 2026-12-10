@@ -190,6 +190,7 @@ layer(TypedApp)("a confirm names the revision its screen showed", (it) => {
       const now = yield* DateTime.now
       const write = (expected: number) =>
         ConfirmWrite.make({
+          line: "WithTheWrite",
           stamp: stampFor(English.words.tag),
           draft: staged.id,
           fileName: staged.fileName,

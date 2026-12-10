@@ -28,6 +28,7 @@ import { plannedItems } from "@inventory/catalog-domain/Confirm/Confirm.rules"
 import type { ImportStoreShape } from "@inventory/catalog-domain/Import/ImportStore.port"
 import type { ConfirmWrite } from "@inventory/catalog-domain/Import/values/ConfirmWrite.value"
 import { Confirmed } from "@inventory/catalog-domain/Import/values/Confirmed.value"
+import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { PlannedRow } from "@inventory/catalog-domain/values/PlannedRow.value"
 import { withActingOperator } from "@inventory/kernel/Activity"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
@@ -628,13 +629,19 @@ export const confirmOf = Effect.fnUntraced(function* (
         ...A.map(outcomes, (chunk) => insertOutcomes(Struct.assign(scope, { outcomes: chunk }))),
         ...A.map(changes, (chunk) => insertChanges(Struct.assign(scope, { changes: chunk }))),
         countBatch(scope),
-        importedLine(
-          Struct.assign(scope, {
-            activity: audit.id,
-            fileName: write.fileName,
-            operator: audit.operator
-          })
-        ),
+        // The confirm's line, where it is kept with the write; where the model took the press, its `ImportBatches`
+        // keeps it, and none is written here.
+        ...(LineKept.is.WithTheWrite(write.line)
+          ? [
+              importedLine(
+                Struct.assign(scope, {
+                  activity: audit.id,
+                  fileName: write.fileName,
+                  operator: audit.operator
+                })
+              )
+            ]
+          : []),
         dropLists(lists)
       ])
       // Only the confirm's own row and the close answer one, and only when this batch confirmed the import.

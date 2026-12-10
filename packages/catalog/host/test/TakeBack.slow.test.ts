@@ -145,6 +145,7 @@ layer(stores)("D1 take-back", (it) => {
       const line = yield* audit("TookBackAnImport")
       const outcome = yield* store.takeBack(
         TakeBackWrite.make({
+          line: "WithTheWrite",
           draft: replacement,
           fileName: head.fileName,
           takeBack,
@@ -247,6 +248,7 @@ layer(stores)("D1 take-back", (it) => {
       const line = yield* audit("TookBackAnImport")
       const outcome = yield* imports.takeBack(
         TakeBackWrite.make({
+          line: "WithTheWrite",
           draft,
           fileName: head.fileName,
           takeBack: line.id,
