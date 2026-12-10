@@ -185,8 +185,7 @@ export const payloadsOf = (payload: string): ReadonlyArray<string> => {
 export const cursorContextLimit = 10_000
 
 /**
- * What `hook edit` answers Cursor after an edit: the words for the agent, which Cursor's `postToolUse` adds to the
- * agent's context.
+ * What hook edit answers Cursor after an edit: the words Cursor adds to the agent's context.
  *
  * **Details**
  *
