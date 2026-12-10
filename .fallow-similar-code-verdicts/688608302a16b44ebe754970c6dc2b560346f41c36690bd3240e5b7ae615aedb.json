@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:688608302a16b44ebe754970c6dc2b560346f41c36690bd3240e5b7ae615aedb",
+  "review_key": "similar-code:review:v1:a508e9c58553461e35749f89ceeddd0f806930632af74a29f12fdac5f667892b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StepperItem registers a step (value, completed, disabled) and gives it its context; StepperIndicator draws the step's number or check from that context. Registration versus display."
+}

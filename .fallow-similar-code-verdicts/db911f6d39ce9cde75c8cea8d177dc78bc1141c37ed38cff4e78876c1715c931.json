@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:db911f6d39ce9cde75c8cea8d177dc78bc1141c37ed38cff4e78876c1715c931",
+  "review_key": "similar-code:review:v1:5944417a9515136ed3700a7d613dd038db5900aa247813cc34f2a89bdde6aa4b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "lawsHeldBy already calls namedLaws: namedLaws lists the laws the other partitions of one half name; lawsHeldBy answers one partition's laws, filtering by its own names or, for the rest, removing what namedLaws returned. One is the helper of the other, not a second implementation."
+}

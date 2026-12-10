@@ -48,10 +48,8 @@ const namesOf = (filter: ObjectFilter): ReadonlyArray<string> =>
     })
   )
 
-// PROVISIONAL, not asked: the facet decisions leave out "this facet's own choice" without saying what a condition
-// naming several properties is. It assumes only a condition every leaf of which is on the property is the property's
-// own and is left out of its facet; a condition that mixes properties (an `Or` of a category and a quantity) stays,
-// as one of the others.
+// Only a condition every leaf of which is on the property is the property's own choice and is left out of its facet;
+// a condition that mixes properties (an `Or` of a category and a quantity) stays among the other filters.
 /**
  * The query's conditions that are not on a property: every condition but those whose every leaf names it.
  *

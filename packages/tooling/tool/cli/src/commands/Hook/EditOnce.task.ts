@@ -26,11 +26,15 @@
  */
 
 import * as A from "effect/Array"
+import * as ByteSize from "effect/ByteSize"
 import * as Clock from "effect/Clock"
+import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import type * as FileSystem from "effect/FileSystem"
+import * as FileSystem from "effect/FileSystem"
+import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as Num from "effect/Number"
@@ -44,10 +48,11 @@ import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { HookRefused } from "../../Cli.errors.ts"
-import { RepoError, Unencodable } from "../../Cli.errors.ts"
+import { HookRefused, RepoError, Unencodable } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
+import { PeakBytes, PressureHarness } from "../Check/Pressure.schema.ts"
+import { procMemoryOf } from "../Check/ProcessTable.schema.ts"
 import type { FixOutcome, ImportRepair } from "../Fix/Fix.schema.ts"
 import { FixEnd } from "../Fix/Fix.schema.ts"
 import { ImportRepairs } from "../Fix/ImportRepairs.service.ts"
@@ -55,9 +60,19 @@ import { SafeFixes } from "../Fix/SafeFixes.service.ts"
 import { formatHook, formatted } from "../Laws/FormatHook.task.ts"
 import { readProgram } from "../Laws/internal/tryCode.ts"
 import type { Edited, LawHookAnswer } from "./EditHook.task.ts"
-import { askItsCheckout, editedIn, fromHere, idiomHints, lawHooksAnswerOn, sayAnswer } from "./EditHook.task.ts"
+import {
+  answerWords,
+  askItsCheckout,
+  editedIn,
+  fromHere,
+  idiomHints,
+  lawHooksAnswerOn,
+  sayAnswer,
+  sayOnStandardOutput
+} from "./EditHook.task.ts"
 import type { EditOutcome, FixStageEnd } from "./EditOnce.schema.ts"
 import { EditDone, EditEnding, EditRecord, EditTimes, LawFixed, editNotice, lawCountsOf } from "./EditOnce.schema.ts"
+import { cursorReplyOf, payloadsOf } from "./EditPayload.schema.ts"
 import type { EditRecordsShape } from "./EditRecords.service.ts"
 import { EditRecords } from "./EditRecords.service.ts"
 import { codeFile } from "./Hook.rules.ts"
@@ -428,11 +443,36 @@ const editHookCall = Effect.fn("EditOnce.editHookCall")(function* (input: {
   return { answer, done: O.some(done), ending, outcome }
 })
 
-/** The record line of one call: its counts, its ending and its times, and no path, name or code. */
+/**
+ * The harness this call runs in: `BEEP_EDIT_HARNESS` when it names one of the five, none when it is set and does not,
+ * and Claude Code when it is unset. A failure of the read is Claude Code, so the record never fails the hook.
+ */
+const harnessOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PressureHarness>> {
+  const raw = yield* Config.option(Config.String("BEEP_EDIT_HARNESS"))
+    .parse(ConfigProvider.fromEnv({ preserveEmptyStrings: true }))
+    .pipe(Effect.orElseSucceed(() => O.none<string>()))
+  return O.match(raw, {
+    onNone: () => O.some(PressureHarness.Enum["claude-code"]),
+    onSome: (word) => (PressureHarness.is(word) ? O.some(word) : O.none())
+  })
+})
+
+/** The call's peak resident memory from `/proc/self/status`, none where that file is missing or the size is 0. */
+const peakOf = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<PeakBytes>, never, FileSystem.FileSystem> {
+  const fs = yield* FileSystem.FileSystem
+  const text = yield* fs.readFileString("/proc/self/status").pipe(Effect.orElseSucceed(() => ""))
+  const kib = procMemoryOf(text).peakKib
+  if (kib <= 0) return O.none()
+  return O.flatMap(ByteSize.toNumber(ByteSize.kibibytes(kib)), (bytes) => S.decodeOption(PeakBytes)(bytes))
+})
+
+/** The record line of one call: its counts, its ending, its times, its harness and its peak, and no path, name or code. */
 const recordOf = (at: {
   readonly began: DateTime.Utc
   readonly call: EditCall
   readonly total: number
+  readonly harness: O.Option<PressureHarness>
+  readonly peak: O.Option<PeakBytes>
 }): EditRecord => {
   const fixEnd = O.match(at.call.done, { onNone: (): FixStageEnd => "NotRun", onSome: (done) => done.fixEnd })
   const refused = O.match(at.call.answer, { onNone: A.empty, onSome: (answer) => answer.refused })
@@ -451,7 +491,9 @@ const recordOf = (at: {
     ms: EditTimes.make({
       fix: O.match(at.call.done, { onNone: () => 0, onSome: (done) => done.fixMs }),
       total: at.total
-    })
+    }),
+    harness: at.harness,
+    peak: at.peak
   })
 }
 
@@ -489,8 +531,10 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
   )
   const total = yield* msSince(started)
   const records = yield* recordsHere
+  const harness = yield* harnessOf()
+  const peak = yield* peakOf()
   const line = yield* Effect.try({
-    try: () => recordOf({ began, call, total }),
+    try: () => recordOf({ began, call, total, harness, peak }),
     catch: () => Unencodable.make({ message: "The edit hook's record line" })
   }).pipe(Effect.option)
   yield* O.match(line, { onNone: () => Effect.void, onSome: records.append })
@@ -498,14 +542,43 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
 })
 
 /**
+ * Cursor's answer: the words of every file's answer, as the JSON whose `additional_context` reaches the agent, on
+ * standard output with exit 0, because Cursor gives the agent nothing of standard error. Nothing when no file said
+ * anything.
+ */
+const replyToCursor = Effect.fn("EditOnce.replyToCursor")(function* (
+  answers: ReadonlyArray<O.Option<LawHookAnswer>>
+): Effect.fn.Return<void, never, Stdio.Stdio> {
+  const line = cursorReplyOf(A.filterMap(A.getSomes(answers), Filter.fromPredicateOption(answerWords)))
+  yield* sayOnStandardOutput({ line, what: "The reply to Cursor" })
+})
+
+/**
  * The program of `hook edit`: the refusals on standard error with exit 2, the notice and the idioms hint after them;
- * else the notice and the idioms hint on standard output with exit 0; else nothing with exit 0.
+ * else the notice and the idioms hint on standard output with exit 0; else nothing with exit 0. A payload that names
+ * several files is judged one file at a time, and the call refuses at the end when any of them refused. For Cursor
+ * (`BEEP_EDIT_HARNESS=cursor`) the same words go out as one `CursorEditReply` on standard output, with exit 0.
  *
  * @category programs
  */
 export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
   payload: string
 ): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
-  const answer = yield* fromHere((here) => recordedCall({ payload, here, fixes: hereFixes }))
-  yield* sayAnswer(answer)
+  const answers = yield* Effect.forEach(
+    payloadsOf(payload),
+    (one) => fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes })),
+    { concurrency: 1 }
+  )
+  const harness = yield* harnessOf()
+  if (O.contains(harness, PressureHarness.Enum.cursor)) return yield* replyToCursor(answers)
+  const refused = yield* Effect.forEach(
+    answers,
+    (answer) =>
+      sayAnswer(answer).pipe(
+        Effect.as(false),
+        Effect.catchTag("HookRefused", () => Effect.succeed(true))
+      ),
+    { concurrency: 1 }
+  )
+  if (A.some(refused, (one) => one)) return yield* HookRefused.make({})
 })

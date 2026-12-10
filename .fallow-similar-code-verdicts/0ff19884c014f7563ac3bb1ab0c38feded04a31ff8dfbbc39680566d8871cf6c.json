@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ff19884c014f7563ac3bb1ab0c38feded04a31ff8dfbbc39680566d8871cf6c",
+  "review_key": "similar-code:review:v1:50ed375bcde88693ff417de663f9f1fb23fab4b5a52719ebedf2c73343c61508",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemHeader (item.tsx) renders `item-header` as <div> with \"flex basis-full items-center justify-between\"; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

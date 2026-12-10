@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3107f7dac87138cf80b62a0f507e734b0d38022dce0a1f6ff3f87fef8a65cd70",
+  "review_key": "similar-code:review:v1:ca7369a3cb71ba158a0aa78fc105d4d3a2b6aaa7a39344c4516c620ed0e8c034",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "QuickBooksCredentialsStatic serves credentials fixed when the layer is made. QuickBooksCredentialsFromOAuth resolves them for a connection through QuickBooksOAuth, refreshing as needed. Two layers of one service, from different sources."
+}

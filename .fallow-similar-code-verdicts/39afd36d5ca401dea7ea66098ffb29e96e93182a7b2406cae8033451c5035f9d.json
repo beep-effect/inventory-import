@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:39afd36d5ca401dea7ea66098ffb29e96e93182a7b2406cae8033451c5035f9d",
+  "review_key": "similar-code:review:v1:7b668a59030d4d7c2b0a35f9e05bd7282cd2acaaeabfda36e7c6360a8f0bef78",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SidebarSeparator (sidebar.tsx) renders `sidebar-separator` as <Separator> with \"mx-2 w-auto bg-sidebar-border\"; ItemSeparator (item.tsx) renders `item-separator` as <Separator>. The same Separator part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

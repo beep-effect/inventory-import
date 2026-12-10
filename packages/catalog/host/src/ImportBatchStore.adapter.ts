@@ -125,6 +125,12 @@ class Found extends S.Opaque<Found, { readonly brand: unique symbol }>()(
   S.Struct({ one: S.Int }).pipe($I.annotate("Found", { description: "A row found, whatever it holds" }))
 ) {}
 
+class Reversed extends S.Opaque<Reversed, { readonly brand: unique symbol }>()(
+  S.Struct({
+    takeBackId: S.String.pipe(S.annotateKey({ description: "The take-back's command id, the press its line says" }))
+  }).pipe($I.annotate("Reversed", { description: "A confirm a take-back reversed, by the take-back's command id" }))
+) {}
+
 class BatchAsked extends S.Opaque<BatchAsked, { readonly brand: unique symbol }>()(
   S.Struct({ organizationId: S.String, importId: S.String, id: S.String }).pipe(
     $I.annotate("BatchAsked", {
@@ -302,11 +308,11 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
       })
       const findReversed = SqlSchema.findAll({
         Request: ReversedAsked,
-        Result: Found,
+        Result: Reversed,
         execute: ({ organizationId, importId, change }) =>
           query((db) =>
             db
-              .select({ one: sql<number>`1` })
+              .select({ takeBackId: importBatchRow.takeBackId })
               .from(importBatchRow)
               .where(
                 and(
@@ -494,7 +500,8 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
                   action: sql`${l.action}`.as("action"),
                   detail: sql`${l.detail}`.as("detail"),
                   createdAt: sql`${l.at}`.as("createdAt"),
-                  fact: sql`${l.fact}`.as("fact")
+                  fact: sql`${l.fact}`.as("fact"),
+                  pressId: sql`${l.press}`.as("pressId")
                 })
                 .from(sql`(SELECT 1)`)
                 .where(fresh({ db, at }))
@@ -678,6 +685,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
               organizationId,
               by: confirmer.value.confirmedById,
               byName: confirmer.value.confirmedByName,
+              press: plan.id,
               ...importedLine({ created: counts.created, updated: counts.updated, fileName: file.value.fileName }),
               at: write.at
             })
@@ -741,15 +749,19 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
           })
           const stored = yield* decodeOutcomes(findOutcomes(Asked.make({ organizationId, importId })))
           const after = A.map(stored, (row) => afterWalk(BatchOutcome.make({ ...row }), walk))
-          const line = O.map(batchLineId(place), (id) =>
-            BatchLine.make({
-              id,
-              organizationId,
-              by: write.by,
-              byName: write.byName,
-              ...takenBackLine(Struct.assign(counts, { fileName: file.value.fileName })),
-              at: write.at
-            })
+          // Every confirm the take-back reversed holds its command id: the press its line says.
+          const line = O.flatMap(A.head(reversed), ({ takeBackId }) =>
+            O.map(batchLineId(place), (id) =>
+              BatchLine.make({
+                id,
+                organizationId,
+                by: write.by,
+                byName: write.byName,
+                press: takeBackId,
+                ...takenBackLine(Struct.assign(counts, { fileName: file.value.fileName })),
+                at: write.at
+              })
+            )
           )
           const outcomes = yield* outcomeRows({ at, outcomes: after })
           yield* batch(

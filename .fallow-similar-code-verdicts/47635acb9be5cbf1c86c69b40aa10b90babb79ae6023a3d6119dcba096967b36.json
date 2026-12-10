@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:47635acb9be5cbf1c86c69b40aa10b90babb79ae6023a3d6119dcba096967b36",
+  "review_key": "similar-code:review:v1:b27b494683281039e80021850a3724426e4457ee6792c9432c2e9748603a0693",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "blocksCode identifierOf names an unwrapped expression only when it is itself an identifier, while identitySyntax rootOf walks through member objects, callees and template tags down to the identifier a chain starts from."
+}

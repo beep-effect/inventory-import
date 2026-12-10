@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:51884a91cc1fe79e24d4984f250c22a21c38e088c5c3a88757c8b760ecd339e5",
+  "review_key": "similar-code:review:v1:8aa8af9d0c82e1e0ae3e8b841ded46bd5704ecc910a2c9ca5f7fd66617bcfe9d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "atomNamesCode boundBy collects the identifiers a binding pattern binds, while atomBuildsCode defaultsIn collects the default-value and computed-key expressions in a pattern; same walk, different nodes returned."
+}

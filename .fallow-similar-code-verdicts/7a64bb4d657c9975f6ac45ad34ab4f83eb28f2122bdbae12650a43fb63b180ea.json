@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a64bb4d657c9975f6ac45ad34ab4f83eb28f2122bdbae12650a43fb63b180ea",
+  "review_key": "similar-code:review:v1:3a03ae96c6f74111dbdb7659bd56ce090e16e35664a9a3b3cd09bf39baefa7f9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnItsMatching requires the decided row to hold the command's madeOn; Deciding.WithItsText requires the decided row's flags to be the command's flags. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

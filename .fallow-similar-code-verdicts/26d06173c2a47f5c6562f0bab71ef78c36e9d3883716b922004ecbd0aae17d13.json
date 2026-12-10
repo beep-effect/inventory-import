@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26d06173c2a47f5c6562f0bab71ef78c36e9d3883716b922004ecbd0aae17d13",
+  "review_key": "similar-code:review:v1:18952bdd9860d1abca6b07458f64e81c3e872f91fa7e588713ca2e9873b3e3f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "undo and redo in vendored data-grid-features.ts are mirror images: undo pops the undo stack and applies the entry backwards, pushing to redo; redo pops redo and applies forwards. Vendored, never edited."
+}

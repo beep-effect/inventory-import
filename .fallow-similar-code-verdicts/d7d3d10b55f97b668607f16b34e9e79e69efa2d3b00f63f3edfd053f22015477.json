@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d7d3d10b55f97b668607f16b34e9e79e69efa2d3b00f63f3edfd053f22015477",
+  "review_key": "similar-code:review:v1:f612de3e29eca0b403fc172f3455eca0c77750ce914df91a5bc7b3af16d27716",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classifyStandardAction derives standard action classifications; compileEntityEntry calls it when no special classification applies and builds the full inventory entry."
+}

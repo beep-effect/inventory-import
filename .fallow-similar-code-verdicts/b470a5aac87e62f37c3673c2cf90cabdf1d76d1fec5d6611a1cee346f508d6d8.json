@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b470a5aac87e62f37c3673c2cf90cabdf1d76d1fec5d6611a1cee346f508d6d8",
+  "review_key": "similar-code:review:v1:f48b38e1d9550b165742e2f3b03e41c9f71e7503e03c4a281f388acba4a95a0b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle (dialog.tsx) renders <DialogTitlePart> with \"text-lg leading-none font-semibold\"; DrawerTitle (drawer.tsx) renders <DrawerTitlePart> with \"font-semibold text-foreground\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

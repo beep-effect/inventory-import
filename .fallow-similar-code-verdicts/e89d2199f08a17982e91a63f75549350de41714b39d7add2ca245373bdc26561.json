@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e89d2199f08a17982e91a63f75549350de41714b39d7add2ca245373bdc26561",
+  "review_key": "similar-code:review:v1:07d8e95f7b9f812bbf3ade2552271319858b5a695e5e85bdc735aaf6fd76a3f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's FilterOperatorSelector drives TanStack Table; @inventory/data-table's FilterOperatorSelector drives the schema-driven table package's own query and view state. Different packages and state models."
+}

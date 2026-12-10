@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:671f11057220b3a957b7ebe00d2171b21b10e956e5bb371520ad401772ab7e93",
+  "review_key": "similar-code:review:v1:45045f325b1843e553609a324aa5d16e9505494efd2ad4982e1b387ffd0d6654",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TooltipContent (tooltip.tsx) renders <TooltipContentPart> with \"w-fit origin-(--transform-origin) rounded-md bg-foreground px-3 py-1.5 ...\"; HoverCardContent (hover-card.tsx) renders <HoverCardContentPart> with \"w-64 origin-(--transform-origin) rounded-md border bg-popover p-4 ...\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

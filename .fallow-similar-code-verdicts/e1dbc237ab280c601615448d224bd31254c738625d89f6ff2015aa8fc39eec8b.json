@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e1dbc237ab280c601615448d224bd31254c738625d89f6ff2015aa8fc39eec8b",
+  "review_key": "similar-code:review:v1:b1171d152a082df6f76d45c07dae83a6542a556660e0d5bfa21666029709c0af",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Census.test jobOf builds a WorkflowJob with start and completion times; runOf builds a WorkflowRun with event, branch and attempt. Fixtures of two different records."
+}

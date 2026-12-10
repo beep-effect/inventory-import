@@ -2,7 +2,7 @@
 type: Goal
 title: "data-table"
 description: "The data-table experiment graduates into two packages made with create-package, a schemas package with no React and a design-system library with the kit, the registries, checkDefinition, the primitives and the editing code; CalendarDay in @beep/schema carries the day's brand; and People, then Result and Match, move onto the new table, read only, looking as today's and doing more."
-status: active
+status: done
 from: explorations/data-table
 ---
 
@@ -11,7 +11,7 @@ from: explorations/data-table
 Seeded on 2026-12-05 from the [data-table brief](../../explorations/data-table/BRIEF.md), which Benjamin confirmed
 matches ([decision](../../explorations/data-table/decisions/2026-12-05-the-revised-brief-matches-and-the-goals-are-seeded-from-it.md)).
 The brief holds the sketch, the design as built and the rabbit holes; the experiment's record is
-[NOTE.md](../../scratchpad/experiments/data-table/NOTE.md), and its parity with today's table is
+`scratchpad/experiments/data-table/NOTE.md` (graduated; in git history at `901422e2ad`), and its parity with today's table is
 [report 09](../../explorations/data-table/research/09-parity-checklist.md). This goal is the brief's Map row for Goal
 `data-table`; the Map's second goal, `data-table-items`, opens later, when this one is done and move 4 of
 alchemy-domain opens. [PLAN.md](PLAN.md) has the steps.
@@ -105,35 +105,35 @@ Found by searching for imports of `@inventory/ui/components/data-table/*`, `@inv
 
 ## Acceptance
 
-- [ ] Both packages were made with `bun run beep create-package`: each step's pull request quotes the command it ran,
+- [x] Both packages were made with `bun run beep create-package`: each step's pull request quotes the command it ran,
       and the command's parity test holds each package's files to its family.
-- [ ] The schemas package depends on no React and imports nothing from the table package: its `package.json` names
+- [x] The schemas package depends on no React and imports nothing from the table package: its `package.json` names
       no `react`, and `rg 'from "react' <its src>` prints nothing.
-- [ ] A contract package can annotate a row by importing the schemas package alone: People's, Result's and Match's
+- [x] A contract package can annotate a row by importing the schemas package alone: People's, Result's and Match's
       default definitions are annotations on their row schemas, and the type-check passes.
-- [ ] The port's concept names are unchanged: `rg` finds `ObjectType`, `Property`, `DataType` and `ValueType`
+- [x] The port's concept names are unchanged: `rg` finds `ObjectType`, `Property`, `DataType` and `ValueType`
       exported by the schemas package under those names.
-- [ ] The experiment's tests run in the two packages and pass in the step's CI run; each step's pull request lists
+- [x] The experiment's tests run in the two packages and pass in the step's CI run; each step's pull request lists
       any test of the experiment it did not move, with the reason.
-- [ ] `CalendarDay` decodes to a branded day: a type test refuses a plain string where a `CalendarDay` is asked,
+- [x] `CalendarDay` decodes to a branded day: a type test refuses a plain string where a `CalendarDay` is asked,
       `bun run beep vendor check` passes with the patch and its reason, and the schemas package declares no `Day`.
-- [ ] `checkDefinition` returns no problem for People's, Result's and Match's definitions: a test for each.
-- [ ] People, Result and Match each look as today's on screen and do more: seen at 1440 by 900 and 390 by 844, beside
+- [x] `checkDefinition` returns no problem for People's, Result's and Match's definitions: a test for each.
+- [x] People, Result and Match each look as today's on screen and do more: seen at 1440 by 900 and 390 by 844, beside
       a screenshot of today's from `main`, with the same columns, rows, words and order on opening, and the column
       menu, facet counts, the totals row, a grouping and the Format menu each used once and written down.
-- [ ] Result still tells the whole truth after Confirm: on a fresh import of the messy sample its five outcomes add up
+- [x] Result still tells the whole truth after Confirm: on a fresh import of the messy sample its five outcomes add up
       to the rows in the file and match what `main` shows, read on screen.
-- [ ] No cell of People, Result or Match opens an editor: a test that their definitions mark no column to edit, and on
+- [x] No cell of People, Result or Match opens an editor: a test that their definitions mark no column to edit, and on
       screen Enter, F2 and a double-click on a cell open nothing.
-- [ ] People, Result and Match import nothing from the old table: a search of their folders for the imports listed
+- [x] People, Result and Match import nothing from the old table: a search of their folders for the imports listed
       under "Who uses the old table today" prints nothing, and the plan's closing note lists the users left.
-- [ ] The Items page is untouched: no pull request of the goal changes `packages/catalog/web/src/Items` or
+- [x] The Items page is untouched: no pull request of the goal changes `packages/catalog/web/src/Items` or
       `packages/catalog/host/src/ItemStore.adapter.ts`.
-- [ ] Every provisional rule and known fault of the brief's Deferred that People, Result or Match meets is settled:
+- [x] Every provisional rule and known fault of the brief's Deferred that People, Result or Match meets is settled:
       each has a decision file answered by Benjamin or a fix with its test, listed in the plan.
-- [ ] The experiment has ended: `scratchpad/experiments/data-table/` does not exist and `bun run beep scratch list`
+- [x] The experiment has ended: `scratchpad/experiments/data-table/` does not exist and `bun run beep scratch list`
       shows `data-table` in the log, with where it went.
-- [ ] `docs/kit.md` names the new table for a list, and `bun run beep docs check` passes.
+- [x] `docs/kit.md` names the new table for a list, and `bun run beep docs check` passes.
 
 ## Benjamin's
 

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7a73dd44ad4d60d381eb340dc78c27e4b2b108f4207d534bdd685c83183b9a0e",
+  "review_key": "similar-code:review:v1:3cafc68c4ddc37ada134e33f762336efa87b574412e7c950ac6a30e2b2283918",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode importedNames lists every local name any import binds (named, default or namespace), while tryCode namespaceImports lists only the namespace aliases."
+}

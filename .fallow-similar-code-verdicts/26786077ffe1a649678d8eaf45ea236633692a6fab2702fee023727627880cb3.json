@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:26786077ffe1a649678d8eaf45ea236633692a6fab2702fee023727627880cb3",
+  "review_key": "similar-code:review:v1:1bdf5fd7f0f0621ed2cd988af0872440d27b75164a7575a8d73c5d513815bab8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fixImports emptiedEdit replaces a declaration that lost every specifier with the declarations appended to it, or removes it with its line break. appendedEdit inserts the appended declarations after the declaration's line. Replace against insert."
+}

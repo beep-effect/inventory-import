@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:50c034754f81be10e11a3442168ac251dceb7c9c6358efe2b63ffd2e0fc4a9e4",
+  "review_key": "similar-code:review:v1:b456f7c8f7183c0be720e12a4e7c43511f7816215cdd02cea43e48fc810c6b77",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import; Import.AnImportNeverChangesOrganization compares an import's organizationId across two staged ImportStates. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03dc4ffab7208be86afe3b49fb63311ddea9b615ae64c12cfada81c5eed6be3f",
+  "review_key": "similar-code:review:v1:f1b45bc5d62292f752fabea86c9199beea773ba81918d8abeb06f3f3d4b3e84e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "packetPaths lists a goal packet's paths, while supersededDependencies reports active goals' body citations of superseded decisions across the whole graph."
+}

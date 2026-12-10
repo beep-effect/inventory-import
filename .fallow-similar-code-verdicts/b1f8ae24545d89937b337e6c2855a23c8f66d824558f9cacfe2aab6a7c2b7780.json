@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b1f8ae24545d89937b337e6c2855a23c8f66d824558f9cacfe2aab6a7c2b7780",
+  "review_key": "similar-code:review:v1:6266c97fe83d51b5f0d51fb9138f495ffa08fb54c9965a6e9ad379b269c8aa3a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DerivedToolbar renders search, quick facets, range filters, and view menus; DerivedTable orchestrates the full table state and frame."
+}

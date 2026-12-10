@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:67f0cc2f3c7979baa4b241f2f4d82e4dd8d53e3e59f6afd8f2d5b3b5ba6d34ae",
+  "review_key": "similar-code:review:v1:e90c1163c9cb234baa6cff7599c014630952388ac5e09f7f321cf8e5743c0ed7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "syntaxChildren follows parser visitor keys including type arguments; childrenOf walks own properties excluding type keys in the spec checker."
+}

@@ -30,16 +30,22 @@ import { packingCeiling, partitions } from "../src/commands/Check/CiPartitions.d
 import {
   MAIN_BASE,
   firstStage,
+  isPlanMarkLabel,
   jobOf,
   jobsFor,
+  lawPartFlags,
   lawsHeldBy,
   leftOut,
+  markLabelDiff,
   matrixFor,
   packByWeight,
   packageFilters,
   planBase,
   planFor,
   planLines,
+  planMarks,
+  planSummaryMarkdown,
+  runsLawsInPlan,
   skippedFor,
   startedFor,
   startedOf
@@ -267,13 +273,13 @@ describe("the root laws' partitions", () => {
 })
 
 describe("the plan of a run", () => {
-  it("a documents-only pull request allocates the root laws alone, the rest left out as documents", () => {
+  it("a documents-only pull request allocates `laws-root` alone, the rest left out as documents", () => {
     const plan = planFor({
       event: "pull_request",
       change: changeOf(["docs/ci.md", "goals/x/PLAN.md"]),
       table: partitions
     })
-    expect(ids(plan)).toEqual(["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"])
+    expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
     expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(23)
     expect(startedFor({ plan, table: partitions })).toEqual([])
@@ -394,12 +400,18 @@ describe("the plan of a run", () => {
 describe("the first stage of a plan", () => {
   const rootLaws = ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root"]
 
-  it("is the law partitions of each half the plan allocates, for a documents change and a code change alike", () => {
-    for (const files of [["docs/ci.md"], ["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]]) {
-      const plan = planFor({ event: "pull_request", change: changeOf(files), table: partitions })
-      expect(firstStage({ plan, table: partitions, shard: "Root" })).toEqual(rootLaws)
-      expect(firstStage({ plan, table: partitions, shard: "Documentation" })).toEqual(["laws-documentation"])
-    }
+  it("is `laws-root` alone for a documents-only pull request, and all five law partitions for a code pull request", () => {
+    const docsPlan = planFor({ event: "pull_request", change: changeOf(["docs/ci.md"]), table: partitions })
+    expect(firstStage({ plan: docsPlan, table: partitions, shard: "Root" })).toEqual(["laws-root"])
+    expect(firstStage({ plan: docsPlan, table: partitions, shard: "Documentation" })).toEqual([])
+
+    const codePlan = planFor({
+      event: "pull_request",
+      change: changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
+      table: partitions
+    })
+    expect(firstStage({ plan: codePlan, table: partitions, shard: "Root" })).toEqual(rootLaws)
+    expect(firstStage({ plan: codePlan, table: partitions, shard: "Documentation" })).toEqual(["laws-documentation"])
   })
 
   it("leaves out a law partition the plan does not allocate, and holds no other partition", () => {
@@ -514,16 +526,31 @@ describe("the jobs of the workflow", () => {
     )
   })
 
-  it("gives a documents-only pull request's work to `laws` alone and says what it left out of each required name", () => {
-    const plan = planFor({ event: "pull_request", change: changeOf(["docs/ci.md"]), table: partitions })
-    expect(jobsFor({ plan, table: partitions })).toEqual(["laws"])
+  it("runs a documents-only pull request's laws in `plan` (no matrix jobs) and says what it left out of each required name", () => {
+    const change = changeOf(["docs/ci.md"])
+    const plan = planFor({ event: "pull_request", change, table: partitions })
+    const lawsInPlan = runsLawsInPlan({ plan, change })
+    expect(lawsInPlan).toBe(true)
+    expect(jobsFor({ plan, table: partitions, lawsInPlan })).toEqual([])
     expect(rowsOf({ plan: plan, job: "parts" })).toEqual([])
     expect(skippedFor({ plan, table: partitions, required: "Proofs" })).toContain("The model's proofs (documents only")
     expect(skippedFor({ plan: all, table: partitions, required: "Check" })).toBe("nothing")
   })
 
+  it("keeps the 5-runner `laws` matrix for code pull requests and merge groups", () => {
+    const appChange = changeOf(["apps/inventory/src/web/main.tsx"])
+    const appPlan = planFor({ event: "pull_request", change: appChange, table: partitions })
+    expect(runsLawsInPlan({ plan: appPlan, change: appChange })).toBe(false)
+    expect(jobsFor({ plan: appPlan, table: partitions, lawsInPlan: false })).toContain("laws")
+
+    const cliChange = changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"])
+    const cliPlan = planFor({ event: "pull_request", change: cliChange, table: partitions })
+    expect(runsLawsInPlan({ plan: cliPlan, change: cliChange })).toBe(false)
+    expect(jobsFor({ plan: cliPlan, table: partitions, lawsInPlan: false })).toEqual(["laws", "parts"])
+  })
+
   it("gives a merge group work in every job", () => {
-    expect(jobsFor({ plan: all, table: partitions })).toEqual(["laws", "parts", "model", "reason"])
+    expect(jobsFor({ plan: all, table: partitions, lawsInPlan: false })).toEqual(["laws", "parts", "model", "reason"])
   })
 
   it("writes a selection as turbo's filters", () => {
@@ -584,5 +611,62 @@ describe("packing by weight", () => {
     expect(A.map(together, (bin) => bin.weight)).toEqual([595])
     const apart = packByWeight({ partitions: short, ceiling: 480 })
     expect(A.map(apart, (bin) => bin.partitions)).toEqual([["web"], ["two-reviewers"]])
+  })
+})
+
+describe("pull request marks and summary from the plan", () => {
+  it("formats first-stage law partition ids as --part flags", () => {
+    expect(lawPartFlags(["laws-ledgers", "laws-root"])).toBe("--part laws-ledgers --part laws-root")
+    expect(lawPartFlags([])).toBe("")
+  })
+
+  it("computes lane:documents and every skipped:* mark for a documents-only pull request", () => {
+    const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
+    expect(planMarks({ plan, table: partitions })).toEqual([
+      "lane:documents",
+      "skipped:parts",
+      "skipped:model",
+      "skipped:reason",
+      "skipped:preview",
+      "skipped:fallow"
+    ])
+  })
+
+  it("computes lane:selected and only the unallocated skipped:* groups for a scoped code pull request", () => {
+    const plan = planFor({
+      event: "pull_request",
+      change: changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
+      table: partitions
+    })
+    expect(planMarks({ plan, table: partitions })).toEqual([
+      "lane:selected",
+      "skipped:model",
+      "skipped:reason",
+      "skipped:preview"
+    ])
+  })
+
+  it("diffs managed marks without touching human workflow labels", () => {
+    expect(isPlanMarkLabel("lane:documents")).toBe(true)
+    expect(isPlanMarkLabel("skipped:model")).toBe(true)
+    expect(isPlanMarkLabel("hold")).toBe(false)
+    expect(
+      markLabelDiff({
+        current: ["hold", "lane:documents", "skipped:parts", "skipped:model"],
+        desired: ["lane:selected", "skipped:model", "skipped:preview"]
+      })
+    ).toEqual({
+      toAdd: ["lane:selected", "skipped:preview"],
+      toRemove: ["lane:documents", "skipped:parts"]
+    })
+  })
+
+  it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
+    const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
+    const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
+    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 23 partitions allocated")
+    expect(markdown).toContain("Marks: `lane:documents`")
+    expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
+    expect(markdown).toContain("### Left out")
   })
 })

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9203c9fd89862c129a3c90811bd54de290f373c479501f8729bab826902f374b",
+  "review_key": "similar-code:review:v1:511ff797fe891385ab384f71b67928f8b69f5238a35b17e210620098f4515268",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "toServerDecision converts the review screen's decision into the server's RowDecision; firstDecisions derives the decisions a fresh review starts with from the lossless proposals. One converts a person's decision, the other makes the first ones."
+}

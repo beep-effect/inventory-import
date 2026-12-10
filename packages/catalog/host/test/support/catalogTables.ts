@@ -347,6 +347,7 @@ export const catalogFixtures = {
     fact: null,
     action: "ImportedItems",
     detail: "detail",
-    createdAt: at
+    createdAt: at,
+    pressId: "00000000-0000-4000-8000-000000000001"
   }
 } satisfies { readonly [K in keyof typeof catalogTables]: (typeof catalogTables)[K]["$inferSelect"] }

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b5461a58de85bc17789b26eaac193be6edf2ee1128bba455c191c82466a443c3",
+  "review_key": "similar-code:review:v1:d675a04f10926788114aad8aabbd961d88d7bf9c406852b172dace6f926a5a1e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders <PopoverTriggerPart>; AlertDialogTrigger (alert-dialog.tsx) renders <AlertDialogTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

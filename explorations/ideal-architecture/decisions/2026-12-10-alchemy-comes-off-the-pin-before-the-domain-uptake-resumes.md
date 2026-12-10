@@ -2,7 +2,7 @@
 type: Decision
 title: "Alchemy comes off the pin before the domain uptake resumes"
 date: 2026-12-10
-state: answered
+state: superseded
 chose: benjamin
 asked: dialog
 decides: goals/alchemy-off-the-pin
@@ -13,6 +13,8 @@ options:
   - "Hold both"
 recommended: "Off the pin first"
 answer: "Off the pin first"
+superseded_by:
+  - "explorations/ideal-architecture/decisions/2026-12-10-the-off-pin-move-waits-for-a-release-that-reads-the-v11-store"
 ---
 
 # Alchemy comes off the pin before the domain uptake resumes

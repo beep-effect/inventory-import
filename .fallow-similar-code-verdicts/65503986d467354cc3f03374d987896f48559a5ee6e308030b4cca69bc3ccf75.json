@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:65503986d467354cc3f03374d987896f48559a5ee6e308030b4cca69bc3ccf75",
+  "review_key": "similar-code:review:v1:052d593dc48bf25369988ddf9d4e8ece2bb4b8c88516d775b56f647b7e4eb49f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "allocatedFor already calls planFor: it turns a pull request read by the census into a ChangeRead (unread when its paths were not all read), asks planFor as a pull request is asked, and keeps the allocated partition ids. planFor is the plan of any event. One is an adapter over the other, not a second implementation."
+}

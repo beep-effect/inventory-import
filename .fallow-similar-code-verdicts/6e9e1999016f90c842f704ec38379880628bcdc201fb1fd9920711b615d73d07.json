@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6e9e1999016f90c842f704ec38379880628bcdc201fb1fd9920711b615d73d07",
+  "review_key": "similar-code:review:v1:b6eccbda4b1444f703a3db0b23ab47feec18c4f0550a547fa9d49b66e6c41bce",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runOf in ProcessTable.schema keeps the recorded processes that are not dead and adds their live descendants started after them; stackOf in Leftovers.rules lists one root's process tree from a snapshot of seen processes. Different inputs and liveness rules."
+}

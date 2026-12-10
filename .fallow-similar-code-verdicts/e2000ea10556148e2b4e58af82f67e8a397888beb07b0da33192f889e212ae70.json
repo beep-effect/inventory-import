@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e2000ea10556148e2b4e58af82f67e8a397888beb07b0da33192f889e212ae70",
+  "review_key": "similar-code:review:v1:ff9e85e156e9db2371a74a2abf850da202699877e1f5f53226211f60ff1f3470",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectSemanticSchemaMetadataResult traverses a schema and returns all validated metadata entries as an array; getSemanticSchemaMetadataResult calls it and maps A.head to return Option of the first entry."
+}

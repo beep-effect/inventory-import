@@ -278,6 +278,182 @@ export const exemptions: ReadonlyArray<DefaultsExemption> = [
     why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
   },
   {
+    file: "packages/foundation/modeling/markdown/src/internal/blockParser.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blockTypes.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/atxHeading.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/code.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/fencedCode.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/footnoteDefinition.ts",
+    kinds: ["Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/frontmatter.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/htmlBlock.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/linkReferenceDefinition.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/list.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/setextHeading.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/table.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/blocks/thematicBreak.ts",
+    kinds: ["Fallback"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/entityMap.ts",
+    kinds: ["Fallback"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlineNode.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlineParser.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlineRegistry.ts",
+    kinds: ["Fallback", "Absence", "Unwrap"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/autolink.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/autolinkLiteral.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/codeSpan.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/emphasis.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/entity.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/footnoteReference.ts",
+    kinds: ["Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/link.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/rawHtml.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/strikethrough.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/inlines/text.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/lineIndex.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/patterns.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/preprocess.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/rawInline.ts",
+    kinds: ["Fallback", "Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/references.ts",
+    kinds: ["Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/segments.ts",
+    kinds: ["Absence"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/stringify.ts",
+    kinds: ["Fallback", "Absence", "Normalise"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+  {
+    file: "packages/foundation/modeling/markdown/src/internal/unescape.ts",
+    kinds: ["Fallback"],
+    why: "a reader of a file's bytes and markup: an Option for each byte, capture or position would cost the loop that reads every cell (Benjamin, 2026-11-26)"
+  },
+
+  {
     file: "packages/catalog/domain/src/Reading/values/Cell.value.ts",
     kinds: ["Absence"],
     why: "Cell.shown and Cell.formula stay keys left out because the table crosses the worker by postMessage, where an Option loses its prototype; shownOf and formulaOf read them as Options (Benjamin, 2026-11-25)"

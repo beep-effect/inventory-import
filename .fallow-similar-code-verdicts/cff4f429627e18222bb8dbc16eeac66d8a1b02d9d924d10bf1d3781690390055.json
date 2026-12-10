@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cff4f429627e18222bb8dbc16eeac66d8a1b02d9d924d10bf1d3781690390055",
+  "review_key": "similar-code:review:v1:cc1e670d09f8bdd2616cb7a04bf0f47afb9761a8b2ca422c71ac67e041f87e6a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SheetDescription (sheet.tsx) renders `sheet-description` as <SheetPrimitive.Description> with \"text-sm text-muted-foreground\"; AlertDialogDescription (alert-dialog.tsx) renders `alert-dialog-description` as <AlertDialogPrimitive.Description> with \"text-sm text-muted-foreground\". The same Description wrapper over two different primitives (SheetPrimitive.Description, AlertDialogPrimitive.Description), kept as shadcn ships them."
+}

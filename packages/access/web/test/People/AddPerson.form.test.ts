@@ -39,6 +39,7 @@ import { AddPersonProblem } from "@inventory/access-contract/People/values/AddPe
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { submitForm } from "@inventory/access-web/Access/AccessForms.runtime"
+import { emailRefused } from "@inventory/access-web/Access/AuthWords.data"
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
 import { addOpen, people } from "@inventory/access-web/People/People.atoms"
 import { notSentElsewhere } from "@inventory/client/Member.runtime"
@@ -54,7 +55,7 @@ import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import type { AddPersonForm } from "../../src/People/AddPerson.form.ts"
-import { addPersonForm, emailMissing, emailRefused, roleRefused } from "../../src/People/AddPerson.form.ts"
+import { addPersonForm, emailMissing, roleRefused } from "../../src/People/AddPerson.form.ts"
 import { accessRegistry, mount } from "../Fixtures.ts"
 
 // The form toasts through the kit and the client's `Toast.browser.ts` through ui-sdk's own: both get the same stub,

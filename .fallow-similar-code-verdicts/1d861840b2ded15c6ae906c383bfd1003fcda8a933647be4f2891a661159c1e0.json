@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d861840b2ded15c6ae906c383bfd1003fcda8a933647be4f2891a661159c1e0",
+  "review_key": "similar-code:review:v1:725acbdab2b6021e97534b46cb110e54bee778c3b211dd928014b49efb3287b2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readWithProject reads waiting files with a loaded project; scanProject loads the project and calls it. Caller and callee."
+}

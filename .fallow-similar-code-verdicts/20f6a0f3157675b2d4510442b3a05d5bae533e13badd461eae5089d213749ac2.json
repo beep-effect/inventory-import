@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:20f6a0f3157675b2d4510442b3a05d5bae533e13badd461eae5089d213749ac2",
+  "review_key": "similar-code:review:v1:42bf5bfbe250c6393ebf711f67ac2ea4be353230c37bd87bad33e63465e0526d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change; UndoingGroup.AndTheGroupSaysWhen requires an undone group's standing.at to be the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f247f041b2274f5debe3f6206a6d0dbcc2bc44028bd2c1fd25486c45e768a1f",
+  "review_key": "similar-code:review:v1:6eed67c3578cd1c9351f60ae543a3a75525201ec3a70d684631bbd11b6922c06",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode generatorsNotDual flags two-value Effect.fn helpers that are not dual; htmlViewHelperOffsets flags Html-to-View helper functions. Different laws."
+}

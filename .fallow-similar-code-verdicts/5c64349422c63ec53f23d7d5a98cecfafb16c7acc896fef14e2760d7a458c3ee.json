@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5c64349422c63ec53f23d7d5a98cecfafb16c7acc896fef14e2760d7a458c3ee",
+  "review_key": "similar-code:review:v1:a7d4ac78e99bf83722552474fe7c12e9ca563876eb49ef1c67b0811d13479445",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "headline gives a session's title (thread title, else harness name, else untitled) for display; keyOf gives the key a footer line is found by (t3:<thread> else session:<id>), None when a session has neither. Both fall back from the thread to the harness, but over different fields and with different results."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8f04037393604fcd74f43e7a2b9a6c2e357a00f31ec2b77b97013e2e7610a7f2",
+  "review_key": "similar-code:review:v1:0d6e08963cfde3342de131cb1defd570fa7461dfc1187c96444fb6455124e88b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "assertStructHasStringKeys checks non-empty string keys; assertStructHasStringEntries checks non-empty entries. Both sides are vendored from beep-effect (listed in the package's vendor.json, never edited here)."
+}

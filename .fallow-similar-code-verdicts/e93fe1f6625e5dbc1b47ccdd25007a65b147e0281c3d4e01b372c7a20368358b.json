@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e93fe1f6625e5dbc1b47ccdd25007a65b147e0281c3d4e01b372c7a20368358b",
+  "review_key": "similar-code:review:v1:e2642826a9655032d4d50b1272423e02f80ea80b4bafb046e34b593a9821d72b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "classifyRegistry returns a RegistryKind union literal from a hostname classification, whereas registryDisplayName accepts nullish input and delegates to classifyRegistry to render human-readable display labels."
+}

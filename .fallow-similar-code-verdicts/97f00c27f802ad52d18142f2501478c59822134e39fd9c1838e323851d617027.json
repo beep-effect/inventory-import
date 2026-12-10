@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:97f00c27f802ad52d18142f2501478c59822134e39fd9c1838e323851d617027",
+  "review_key": "similar-code:review:v1:13fd143b6f7930e3cc6f2802246a71d6453665787abee686611c98ac9e223a07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "YamlDiagnostic.isFatal is the public predicate on the diagnostic class and already delegates to the internal isFatalCode, which internal modules call without importing the public schema; there is no second body to merge."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:10b04e839173655bdfb6a9cdb7b5c295494cd9f4f0000cbcd9630f37c33ceef3",
+  "review_key": "similar-code:review:v1:5b2ce5ed486449b2b0f67098d51a80768098522b80c1ab9a4da0f0c060524224",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode typeNamesUnder collects referenced type names under any node, while memberNames collects them for one class member's type annotation and function value via under; caller and callee."
+}

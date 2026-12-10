@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3300daaf5ffc0bc70889c945d7c419ab68e798024e0a90b485e42b2cf9f94ce9",
+  "review_key": "similar-code:review:v1:76c0ff1a89ea762f8b4f0b297e5625fd238d8f1145fe035a1cf60955e45e1ed7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed). Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

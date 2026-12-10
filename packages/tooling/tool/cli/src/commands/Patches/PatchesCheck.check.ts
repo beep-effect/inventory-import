@@ -1,5 +1,5 @@
 /**
- * `patches check`: every patch to a dependency is one the repository can stand behind (docs/patches.md).
+ * `patches check`: every patch to a dependency is one the repository can stand behind (Patching a dependency).
  *
  * **Details**
  *

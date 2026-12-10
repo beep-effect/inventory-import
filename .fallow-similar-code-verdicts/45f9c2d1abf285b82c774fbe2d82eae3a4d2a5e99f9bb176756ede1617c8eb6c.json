@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:45f9c2d1abf285b82c774fbe2d82eae3a4d2a5e99f9bb176756ede1617c8eb6c",
+  "review_key": "similar-code:review:v1:2e3b599f8af284fc78ae46a1e579a622d08c913ea487ae82cd16d845227fa2f6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sessionWords names a session in a refusal in one quoted line; ownerWords is the route's line for a footer owner, adding whether it opened or pushed, the T3 thread or that the footer names none, and the machine from the record. Same title source, different sentences."
+}

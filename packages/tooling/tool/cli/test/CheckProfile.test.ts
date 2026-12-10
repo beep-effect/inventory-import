@@ -602,7 +602,7 @@ layer(here)("on this repository", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
-      expect(Str.includes('run: bun run beep ci plan --github "$BASE"')(text)).toBe(true)
+      expect(Str.includes("run: bun run beep ci plan --github")(text)).toBe(true)
       for (const job of MatrixJob.literals) {
         expect(Str.includes(`contains(fromJSON(needs.plan.outputs.jobs), '${job}')`)(text), job).toBe(true)
         expect(Str.includes(`matrix: \${{ fromJSON(needs.plan.outputs.${job}) }}`)(text), job).toBe(true)
@@ -629,15 +629,11 @@ layer(here)("on this repository", (it) => {
         expect(Str.includes(`contains(fromJSON(needs.plan.outputs.started || '[]'), '${job}')`)(ci), job).toBe(true)
         expect(Str.includes(`run: bun run beep ci plan --verify ${partition} "$BASE"`)(ci), job).toBe(true)
       }
-      // A plan job that failed or was cancelled on its own leaves neither fallow job unrun: a review a broken plan
-      // left out cannot pass the required check unrun. The preview needs the plan to succeed.
-      expect(
-        Str.split("(needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), ")(ci)
-      ).toHaveLength(3)
-      // The required review in particular: a failed or cancelled plan job starts it, on a pull request and a group.
+      // Heavy jobs wait for `plan` (and its first-stage laws) to succeed; `similar-code-review` also runs on the
+      // nightly events (`schedule`, `workflow_dispatch`) as the backstop for skipped pull-request reviews.
       expect(
         Str.includes(
-          "if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && (needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review')) }}"
+          "if: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review') }}"
         )(ci)
       ).toBe(true)
       // Every `ci plan` of a merge group reads the group's whole change from the main it was built on.

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:10803ad757be765db160864ed041253e4f58a13f6f911ca205fa93d448f3b072",
+  "review_key": "similar-code:review:v1:7f15f1a9af09a15ccb807fcf1ea68d83b361cebf4ced8962718496b25c86f740",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxStatus (combobox.tsx) renders <ComboboxStatusPart> with \"w-full py-2 text-center text-sm text-muted-foreground empty:hidden\"; SelectStatus (select.tsx) renders <SelectStatusPart> with \"px-2 py-1.5 text-xs text-muted-foreground empty:hidden\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

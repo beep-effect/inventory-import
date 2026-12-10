@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:848c2260b55a0ed34e126c85c30811482a0e1a5a66f90841a0aff156324881b7",
+  "review_key": "similar-code:review:v1:5c789b2835a87f3328e27a31a6f1df8f8ec97ac2824c4eff70b363970d2fb38f",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test-only property round-trip helpers in separate modeling packages (github-reporting versus package-json) with different responsibilities (inner assertion versus it.effect.prop test registration)."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf86dde4a9ab4f53c7763ca25df180e24c375732e918c73ca3e42b40b52bead1",
+  "review_key": "similar-code:review:v1:54a97dc7d22669f56c1c3b42a19aa4a63ab367de93f048ee19ca503e8af56876",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "escapeAttributeValue writes HTML character entities (&amp; &lt; &gt; &quot;) for the Markdown tests' HTML normaliser; the ontology's quoted writes a backslash-escaped string literal. Different escaping languages."
+}

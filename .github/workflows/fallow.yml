@@ -4,7 +4,8 @@ name: Fallow
 # the audit ("Fallow audit") and the similar code review ("Fallow similar code review", a required check on main), are
 # jobs of ci.yml since goals/check-relevance's step 4: its plan starts them, the review in the merge queue's groups
 # too, so a change that reaches no code takes no runner for them. A push to main writes the health badge to the `badges`
-# branch (decision 7), since the rule on main takes no commit but a pull request's. Each night, and on request, fallow's
+# branch (decision 7), since the rule on main takes no commit but a pull request's, and saves main's similar-code
+# vectors for the review of every change built on it. Each night, and on request, fallow's
 # mutation testing samples the two domain packages (decision 5; `beep-cli mutants` stays the gate), similar-code
 # discovery runs over the whole repository in slices, every pair compared (decision 6), and the complexity report lists
 # every function over the limits. Each keeps its JSON as an artifact and never fails. The fallow
@@ -20,6 +21,10 @@ on:
         description: Run only the complexity report, to measure a branch
         type: boolean
         default: false
+      coverage:
+        description: 'Packages whose CRAP to measure from their tests, as a JSON list of folders (["apps/model"])'
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -59,6 +64,59 @@ jobs:
           git -C "$RUNNER_TEMP/badges" add health.svg
           git -C "$RUNNER_TEMP/badges" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "chore: fallow health badge for ${GITHUB_SHA::7}"
           git -C "$RUNNER_TEMP/badges" push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" badges
+
+  # The vectors of main as it now is, saved under its commit on main's ref, the one ref whose caches every pull request
+  # and every merge queue group can read: the similar code review (ci.yml) of a change built on this commit then
+  # finds them by its exact key and embeds only the functions the change touched. It restores the newest vectors
+  # main has, so a push embeds only what it changed. It never fails main.
+  similar-code-vectors:
+    name: Fallow similar code vectors
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache/restore@v6
+        id: model
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+          restore-keys: fallow-similar-code-model-
+      - run: bunx fallow similar-code setup --local --yes
+      - uses: actions/cache/save@v6
+        if: steps.model.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/fallow/similar-code/models
+          key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
+      - uses: actions/cache/restore@v6
+        id: vectors
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
+          restore-keys: |
+            fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+            fallow-similar-code-vectors-
+      # The scan a merge queue group runs, of main's last five merges: fallow embeds every function of the repository
+      # to compare the changed ones with, and the scan runs again while any lacks a vector. A scan of the push alone
+      # embeds nothing when the push touched no function, and `fallow similar-code --file` embedded only a part
+      # (6 MB of the 21 MB a group's scan leaves, 2026-12-10).
+      - name: Every function's vector
+        continue-on-error: true
+        run: bun run beep ci similar-code-scan HEAD~5 "$RUNNER_TEMP/similar-code.json"
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
+        with:
+          path: ~/.cache/fallow/similar-code/vectors
+          key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
 
   mutation:
     name: Fallow mutation sample, ${{ matrix.package }}
@@ -129,11 +187,59 @@ jobs:
       - name: Functions over the limits
         continue-on-error: true
         run: bunx fallow health --complexity --format json --quiet > "$RUNNER_TEMP/complexity.json"
+      # The other two of the five measures goals/fallow-burndown compares on main: unused code and clone groups.
+      - name: Unused code
+        continue-on-error: true
+        run: bunx fallow dead-code --format json --quiet > "$RUNNER_TEMP/dead-code.json"
+      - name: Clone groups
+        continue-on-error: true
+        run: bunx fallow dupes --format json --quiet > "$RUNNER_TEMP/dupes.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: fallow-complexity
-          path: ${{ runner.temp }}/complexity.json
+          path: |
+            ${{ runner.temp }}/complexity.json
+            ${{ runner.temp }}/dead-code.json
+            ${{ runner.temp }}/dupes.json
+          if-no-files-found: warn
+
+  # CRAP from measured coverage (goals/fallow-burndown, step 7; decision 2026-12-04-fallow-crap-proof): a package's own
+  # tests run with V8 coverage, and fallow scores that package's functions from it, every score listed so a flagged
+  # function's measured value shows beside its estimate. On request only, for the packages named.
+  crap:
+    name: Fallow measured CRAP, ${{ matrix.package }}
+    if: github.event_name == 'workflow_dispatch' && inputs.coverage != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(inputs.coverage || '[]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - name: The package's tests, every vitest project (the slow ones too), with coverage
+        continue-on-error: true
+        working-directory: ${{ matrix.package }}
+        run: bunx vitest run --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - name: Its functions' CRAP from that coverage
+        continue-on-error: true
+        run: bunx fallow health ${{ matrix.package }} --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/crap.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fallow-crap-${{ strategy.job-index }}
+          path: |
+            ${{ runner.temp }}/crap.json
+            ${{ runner.temp }}/coverage/coverage-final.json
           if-no-files-found: warn
 
   similar-code:
@@ -169,7 +275,9 @@ jobs:
         with:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.sha }}
-          restore-keys: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+          restore-keys: |
+            fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
+            fallow-similar-code-vectors-
       # The whole repository in slices of source files, so every pair of functions is compared under fallow's fixed
       # limit of 1,000,000 comparisons a run (Benjamin's decision of 2026-12-10, explorations/fallow), then a verdict
       # asked for every candidate. Neither fails the night; the artifact keeps each slice's discovery and its review.

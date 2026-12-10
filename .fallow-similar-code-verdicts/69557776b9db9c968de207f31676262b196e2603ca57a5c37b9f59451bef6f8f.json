@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69557776b9db9c968de207f31676262b196e2603ca57a5c37b9f59451bef6f8f",
+  "review_key": "similar-code:review:v1:f17168c9187bcfa9af5fb870793864b53709bacb6c1cd2aa137dd1ebdbeeaac2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "reviewModelFold patchesFor is the test oracle's own reading of a press; review Act.rules act is the production rule it checks. The oracle must not share the rule it checks."
+}

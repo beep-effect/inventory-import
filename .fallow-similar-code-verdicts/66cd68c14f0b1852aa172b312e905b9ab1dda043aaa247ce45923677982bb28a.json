@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:66cd68c14f0b1852aa172b312e905b9ab1dda043aaa247ce45923677982bb28a",
+  "review_key": "similar-code:review:v1:c00a814970f3465c5e0308abf4acd93dedee9ac34670a556444722a0f8ff96eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test counted makes a row act's ActCounted event; Group.story.test groupDecided makes a GroupDecided event. Different events."
+}

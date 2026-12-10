@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3a4d736a738ce573aa665e1ba6939305cd0b96e44b11569e634284a76565b31a",
+  "review_key": "similar-code:review:v1:933a9b3c3f0ff8930b5103fd8ece17b71d49e4f194fe90c1a49dff138b0d5ce2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeGeneration encodes PROV Generation (entity -> activity with optional atTime); encodeAttribution encodes PROV Attribution (entity -> agent) with distinct PROV-O predicates."
+}

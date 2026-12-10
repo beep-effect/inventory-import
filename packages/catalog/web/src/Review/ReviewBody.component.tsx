@@ -17,6 +17,7 @@ import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { ReviewNotice, reviewNotices } from "@inventory/catalog-contract/Import/ReviewNotice.catalog"
 import { CatalogStamp, importCatalogBooks } from "@inventory/catalog-contract/Import/values/CatalogStamp.value"
 import type { StagedTable } from "@inventory/catalog-contract/Staging/Staged.read"
+import type { Suggestion } from "@inventory/catalog-contract/Suggestion/values/Suggestion.value"
 import { Field } from "@inventory/catalog-contract/values/Field.value"
 import type { Review } from "@inventory/catalog-domain/Review/Review.rules"
 import { offersSuggestions } from "@inventory/catalog-domain/Suggestion/Suggest.rules"
@@ -146,11 +147,12 @@ const reviewDownloadCatalogHash = catalogEditionOf({
 export type ReviewBodyProps = { readonly view: ImportView; readonly table: StagedTable; readonly canImport: boolean }
 
 /**
- * The loaded review: its import, staged table, permissions and the review worked out from them.
+ * The loaded review: its import, staged table, permissions, the review worked out from them and the stored suggestions
+ * of the model's read it was worked out with.
  *
  * @category models
  */
-type LoadedProps = ReviewBodyProps & { readonly current: Review }
+type LoadedProps = ReviewBodyProps & { readonly current: Review; readonly suggestions: ReadonlyArray<Suggestion> }
 
 /**
  * The lines above the review: what to settle, what was refused or held back, what was not saved, the matches taken
@@ -192,7 +194,7 @@ function SummaryAction(props: SummaryActionProps) {
   const { view, current } = props
   const local = useAtomValue(reviewLocalOf(view.id))
   // A file column suggested for a field that still has none: offered, matched only when the person presses it.
-  const columnSuggestions = columnSuggestionsOf({ suggestions: view.suggestions, mapping: current.mapping })
+  const columnSuggestions = columnSuggestionsOf({ suggestions: props.suggestions, mapping: current.mapping })
   // Offered for a row that cannot be imported, and for a heading no field reads while a field has no column.
   const canSuggest = offersSuggestions({
     cannot: current.counts.cannot,
@@ -331,10 +333,10 @@ export function ReviewBody(props: ReviewBodyProps) {
         title={reader.say(reviewScreen)(ReviewScreen.cases.Title.make({ fileName: view.fileName }))}
       />
     )
-  const current = worked.value.current
+  const { current, suggestions } = worked.value
   return (
-    <AboveReview lines={<Lines {...props} current={current} />}>
-      <Region {...props} current={current} />
+    <AboveReview lines={<Lines {...props} current={current} suggestions={suggestions} />}>
+      <Region {...props} current={current} suggestions={suggestions} />
     </AboveReview>
   )
 }

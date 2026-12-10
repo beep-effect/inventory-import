@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:35edecf8a43b0a4cfaff2f2a4f542e0583f9e5c38a5e6b6801f2dc655b6f3c48",
+  "review_key": "similar-code:review:v1:86f890b7c7e572caec938094d90431afec8c7e0e5940cd5f81516b1af96ab83f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ScrollAreaScrollbar and ScrollArea are two parts of scroll-area.tsx: ScrollAreaScrollbar renders <ScrollAreaScrollbarPart> with \"flex touch-none p-px opacity-0 transition-[opacity,color] select-none ...\"; ScrollArea renders <ScrollAreaPart> with \"relative\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

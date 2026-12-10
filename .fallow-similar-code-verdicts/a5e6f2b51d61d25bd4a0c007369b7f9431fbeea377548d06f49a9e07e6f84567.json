@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a5e6f2b51d61d25bd4a0c007369b7f9431fbeea377548d06f49a9e07e6f84567",
+  "review_key": "similar-code:review:v1:a785b5ad2284b62ec4b99f59d601df59bfaaeedf02fcd5668959b663e8f41662",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tryCode memberProperty also reads a bracketed string or plain template and needs an identifier node after a dot, while dottedProperty refuses every bracketed member, takes any value and reads any `name` field, a private #name included."
+}

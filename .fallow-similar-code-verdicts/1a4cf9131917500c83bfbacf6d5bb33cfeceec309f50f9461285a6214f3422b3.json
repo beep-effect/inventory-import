@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a4cf9131917500c83bfbacf6d5bb33cfeceec309f50f9461285a6214f3422b3",
+  "review_key": "similar-code:review:v1:419ac6f31e6050289bf5a2147e91a033674ac6e099eb2a2a505bc03384f18ab1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxChipsOverflow and ComboboxList are two parts of combobox.tsx: ComboboxChipsOverflow renders <ComboboxChipsOverflowPart> with \"text-xs font-medium whitespace-nowrap text-muted-foreground\"; ComboboxList renders <ComboboxListPart> with \"max-h-[min(calc(--spacing(96)---spacing(9)),calc(var(--list-height)---spacing(9)))] scroll-py-1 overflow-y-auto p-1 data-empty:p-0\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

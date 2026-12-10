@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b40bec016b08d54d02055f1c321e9ec5d70afe1aff00d722cd91e1852851ae96",
+  "review_key": "similar-code:review:v1:b10b01b7b27db3c6d5d324a69113eaa89ea40e3751c2f001523982c18062e0df",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "makeAuth in the organization keys test builds Better Auth with an issuer for API keys; makeAuth in the SSO test builds it on Postgres with an account check and a trusted identity provider. Different options for different flows."
+}

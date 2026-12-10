@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8b5df1906453a802554d754bf3aa5d59a6f0cee29922023b255b8a047cae4e7c",
+  "review_key": "similar-code:review:v1:c6f814cc7aa09f3509e8265ac9f1e81d58660c2588b518a4c4d9a6a730e7c59e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Separate package-local test helpers: runtimeImportsOf extracts runtime-only static/dynamic import specifiers after comment stripping for bundle reachability, whereas importSpecifiers inspects yaml lint test imports."
+}

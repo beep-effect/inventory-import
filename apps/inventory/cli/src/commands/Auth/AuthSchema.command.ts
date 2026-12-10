@@ -16,7 +16,6 @@ import { DatabaseSync } from "node:sqlite"
 
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
-import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
@@ -91,7 +90,6 @@ const planned = Effect.fn("auth.planned")(function* (
     mayCreateAccount: O.none(),
     passwordToVerify: O.none(),
     backgroundTasks: O.none(),
-    logContext: Context.empty(),
     database,
     secret: Redacted.make(Str.repeat(32)("x"))
   })

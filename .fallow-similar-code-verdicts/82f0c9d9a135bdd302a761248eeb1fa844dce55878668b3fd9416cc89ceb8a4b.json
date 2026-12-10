@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:82f0c9d9a135bdd302a761248eeb1fa844dce55878668b3fd9416cc89ceb8a4b",
+  "review_key": "similar-code:review:v1:8892d934c7b6c00f9178ad7d88866eb4ed37abe65d3f61337e59842ade3f4687",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Endpoints.test request builds a ViewRequest over the test's `columns`; wideRequest builds one over `wideColumns`. The column catalog under test is the difference."
+}

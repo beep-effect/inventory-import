@@ -119,7 +119,7 @@ const pluginPrefixes = [
   "/api/auth/admin/",
   "/api/auth/mcp/",
   "/api/auth/oauth2/",
-  "/api/auth/.well-known/",
+  "/.well-known/",
   "/api/auth/api-key/"
 ]
 const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])
@@ -190,7 +190,6 @@ export const trialSignIn = (input: {
   Layer.effect(
     BetterAuth,
     Effect.gen(function* () {
-      const logContext = yield* Effect.context()
       const { settings, operators, providers, usernames, oneTap, billing, dub, keys } = yield* authStartup({
         production: input.production
       })
@@ -260,7 +259,6 @@ export const trialSignIn = (input: {
           passwordToVerify: verifiedPassword,
           backgroundTasks: O.none(),
           outbound: args.outbound,
-          logContext,
           providers
         })
         const composed = composeAuth({

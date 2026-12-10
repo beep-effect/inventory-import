@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:eb382d93a4bf7100da4ef1370fd0e6a1d5e4ffbc5ae8f604797cc31fe8931cb2",
+  "review_key": "similar-code:review:v1:1c92963eaf3d6c8666caed3150e2745c3eb317c4dfb3269114b9f3d05ebeb097",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "renderOperationsServiceTs generates executable operation wrappers and factories; renderOperationsSchemaTs generates operation specs and schema declarations."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8e17cc3d7d3373b5e310c9bd601cba0a6f27e67da80631b6070b9573089b7f2a",
+  "review_key": "similar-code:review:v1:21690d1d75f64d5bda77da83df453c3e66322243c911a03cf1393054c1a16223",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "onePasswordUnreachable detects only the desktop-app connection failure in op's stderr, while onePasswordSaid detects any op error line including '[ERROR] ' and the agent-backend credential message; different line sets decide different next steps."
+}

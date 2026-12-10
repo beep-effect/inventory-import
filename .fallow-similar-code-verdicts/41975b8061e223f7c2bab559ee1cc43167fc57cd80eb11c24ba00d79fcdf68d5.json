@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:41975b8061e223f7c2bab559ee1cc43167fc57cd80eb11c24ba00d79fcdf68d5",
+  "review_key": "similar-code:review:v1:7576994e4e5b67ff6a10efc5d769d2326ea162928d4811cb4f3d67bbffe7ff47",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAnImportWithAConfirmStandingIsTakenBack requires standing >= 1 before a TakeBackImport; Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

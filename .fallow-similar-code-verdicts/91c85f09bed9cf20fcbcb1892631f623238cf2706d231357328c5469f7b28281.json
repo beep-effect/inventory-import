@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:91c85f09bed9cf20fcbcb1892631f623238cf2706d231357328c5469f7b28281",
+  "review_key": "similar-code:review:v1:d87c92373529ea3de68d3298e6a77d963f4cec40d5bad75e6aee02d1c72737c6",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Separate package-local test helpers across @beep/github-reporting and @beep/jsonl for scoping a test layer."
+}

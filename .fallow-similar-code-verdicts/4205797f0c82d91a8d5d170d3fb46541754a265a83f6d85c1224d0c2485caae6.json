@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4205797f0c82d91a8d5d170d3fb46541754a265a83f6d85c1224d0c2485caae6",
+  "review_key": "similar-code:review:v1:b5883619a70bfdb5e999888c1565747c467e2d89b098a8c5a728fcd7e36079db",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "planFor is the plan of one run from an event and a change; allocatedFor builds the change of a merged pull request from its recorded paths, calls planFor as a pull request and keeps the allocated ids. The rule and a caller that prepares its input."
+}

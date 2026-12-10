@@ -566,7 +566,10 @@ export const inventory = Effect.gen(function* () {
     }
   }
   yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })
-  const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
+  const assets = {
+    notFoundHandling: "single-page-application" as const,
+    runWorkerFirst: ["/api/*", "/.well-known/*", "/mcp"]
+  }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
         ...websiteProps,

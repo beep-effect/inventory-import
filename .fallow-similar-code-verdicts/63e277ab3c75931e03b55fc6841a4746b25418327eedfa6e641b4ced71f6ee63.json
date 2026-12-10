@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:63e277ab3c75931e03b55fc6841a4746b25418327eedfa6e641b4ced71f6ee63",
+  "review_key": "similar-code:review:v1:dbb16f2ee7a0e0c57f0d1a685989d5aecc8e76ec4263a75e52617e0ceadbd0d3",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tsconfig roundTrips supports an optional canonicalize hook, whereas github-reporting roundTrips checks exact codec round-trips with a separate package-local harness."
+}

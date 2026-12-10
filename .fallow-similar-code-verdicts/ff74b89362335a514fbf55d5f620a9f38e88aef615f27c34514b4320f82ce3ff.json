@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ff74b89362335a514fbf55d5f620a9f38e88aef615f27c34514b4320f82ce3ff",
+  "review_key": "similar-code:review:v1:16928e6a50b4eae64eef9e6c3f44acf2d0f27b7cdd0e18920098d3a8541963fa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getIsEditableTarget in the kit's data-table-utils.ts tests instanceof for each field type, for the kit's menus and TableSearch; typingIn is the new search box's own narrow check by tag name. The kit's copy stays while Items draws it, until Items moves in the second goal, data-table-items."
+}

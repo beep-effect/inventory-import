@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f58b89cd54c02a3fce1939869a4120628f6203180c2de03588df3a60e35b6c61",
+  "review_key": "similar-code:review:v1:79a17efae8c27ad81f39f5e7a6e069cc889092500e4901c56aee39e08131a1a5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}
