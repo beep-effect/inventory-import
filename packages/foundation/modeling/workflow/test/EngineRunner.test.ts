@@ -12,6 +12,7 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Schedule from "effect/Schedule"
 import * as S from "effect/Schema"
+import * as Workflow from "effect/workflow/Workflow"
 import type * as WorkflowEngine from "effect/workflow/WorkflowEngine"
 
 import { InMemory } from "@alchemy.run/domain"
@@ -89,7 +90,7 @@ const awaitComplete = (id: string) =>
     Effect.flatMap((result) =>
       O.match(result, {
         onNone: () => Effect.fail("still running"),
-        onSome: (value) => (value._tag === "Complete" ? Effect.succeed(value) : Effect.fail("still running"))
+        onSome: (value) => (S.is(Workflow.Suspended)(value) ? Effect.fail("still running") : Effect.succeed(value))
       })
     ),
     Effect.retry({ schedule: Schedule.spaced("20 millis"), times: 100 })
