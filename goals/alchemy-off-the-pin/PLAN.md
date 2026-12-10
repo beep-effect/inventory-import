@@ -1,13 +1,13 @@
 ---
 type: Plan
 title: "alchemy-off-the-pin, plan"
-description: The steps of the alchemy-off-the-pin goal, the five of the way out of the Alchemy pin, run after reference-grade's open steps.
+description: The steps of the alchemy-off-the-pin goal, the five of vendor/alchemy/README.md's way out, run after reference-grade's open steps.
 ---
 
 # Plan
 
-[SPEC](SPEC.md) holds the objective and acceptance. The steps are the five of the way out, in that order; each is one
-pull request, or one with the next where the tree does not pass between them.
+[SPEC](SPEC.md) holds the objective and acceptance. The steps are those of `vendor/alchemy/README.md`, "The way out",
+in its order; each is one pull request, or one with the next where the tree does not pass between them.
 
 | # | Step | Owner | Status |
 | --- | --- | --- | --- |
@@ -21,5 +21,5 @@ Steps 2 to 4 land together if the tree does not pass between them: a pull reques
 
 ## Current blocker
 
-Benjamin chose on 2026-12-10 to run this before alchemy-domain-uptake resumes. Nothing here is his until a deploy
-on the new packages, which is not a step of this goal.
+The goal runs after reference-grade's open steps (Benjamin, 2026-12-03). Nothing here is his until a deploy on the
+new packages, which is not a step of this goal.

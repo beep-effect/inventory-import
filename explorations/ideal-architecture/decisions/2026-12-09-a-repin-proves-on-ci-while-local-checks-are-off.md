@@ -10,8 +10,6 @@ options:
   - "One-time carve-out: run all"
 recommended: "Installs here, proof on CI"
 answer: "Installs here, proof on CI"
-governs:
-  - packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts
 ---
 
 On 2026-12-09 at 20:25Z Benjamin stopped local checks of every kind on every machine (no tests, laws, type-checks,

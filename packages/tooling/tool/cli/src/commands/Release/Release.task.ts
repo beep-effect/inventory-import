@@ -110,7 +110,7 @@ export { versionOf } from "./ReleaseVersion.rules.ts"
 export const CommitSha = S.String.check(
   S.isPattern(/^[0-9a-f]{40}$/, { expected: "a commit's full hash: forty lowercase hexadecimal digits" })
 ).pipe(
-  $I.annotate("ReleaseCommitSha", { description: "A commit's full hash" }),
+  $I.annotate("CommitSha", { description: "A commit's full hash" }),
   withStatics((schema) => ({
     is: S.is(schema)
   }))

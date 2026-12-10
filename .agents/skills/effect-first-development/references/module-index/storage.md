@@ -8,7 +8,6 @@ Generated from effect 4.2.1 by `bun run beep effect-idioms index --write`. Do no
 | `@effect/platform-node` | Platform specific implementations for the Node.js runtime |  |
 | `@effect/sql-d1` | A Cloudflare D1 integration for Effect | `@beep/d1` |
 | `@effect/sql-libsql` | A libSQL toolkit for Effect |  |
-| `@effect/sql-sqlite-do` | A SQLite toolkit for Effect |  |
 | `effect/cluster/MessageRetention` | Deletes a persisted cluster entity's completed requests from message storage once they are older than a retention. |  |
 | `effect/cluster/MessageStorage` | Stores Effect Cluster messages and replies behind a pluggable backend. |  |
 | `effect/cluster/RunnerStorage` | Stores runner registration and shard-lock state for cluster sharding. |  |

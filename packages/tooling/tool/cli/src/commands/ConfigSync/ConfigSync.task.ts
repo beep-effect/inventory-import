@@ -89,7 +89,7 @@ import { ToolOutcome, lastLines, outcomeOf } from "../Scratch/ScratchTools.task.
  * @category models
  */
 export class PackageManifest extends S.Class<PackageManifest, { readonly brand: unique symbol }>(
-  $I.id("ConfigSyncPackageManifest")
+  $I.id("PackageManifest")
 )(
   {
     name: S.String.pipe(S.annotateKey({ description: "The package's name" }), S.OptionFromOptionalKey),

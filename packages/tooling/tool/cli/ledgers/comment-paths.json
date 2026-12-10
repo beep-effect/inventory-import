@@ -79,7 +79,7 @@
   "packages/tooling/tool/cli/src/commands/Vendor/Vendor.command.ts": 1,
   "packages/tooling/tool/cli/src/commands/Vendor/VendorSubset.data.ts": 1,
   "packages/tooling/tool/cli/src/commands/Vendor/VendorSync.task.ts": 3,
-  "packages/tooling/tool/cli/src/commands/VersionSync/VersionSync.task.ts": 6,
+  "packages/tooling/tool/cli/src/commands/VersionSync/VersionSync.task.ts": 5,
   "packages/tooling/tool/cli/test/BlockFiles.test.ts": 10,
   "packages/tooling/tool/cli/test/Boundaries.test.ts": 16,
   "packages/tooling/tool/cli/test/CheckAffects.test.ts": 1,
