@@ -2,8 +2,8 @@
   "schema_version": "1",
   "verdicts": [
     {
-      "candidate_id": "similar-code:candidate:v1:b60c793f996ac4655f90c598d2af5cd7c1337b95a1773bb0c406fe8d0c7e490f",
-      "review_key": "similar-code:review:v1:16ccd9bb904b75678ddda7401393a096a81e6104d3b9edc04cc0191b327cf942",
+      "candidate_id": "similar-code:candidate:v1:1f66d2a4b9224262644b9063d36d62e0590bd30641751b5d025c77cf8f5e400f",
+      "review_key": "similar-code:review:v1:6eca8a66b14d85bd81fec4acfb4f608b8c2143bd1ae9a2873128c884d8e6a053",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
