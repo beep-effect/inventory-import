@@ -141,6 +141,7 @@
         "fallow-similar-code",
         "fallow-type-aware",
         "input-otp",
+        "jsdom",
         "lucide-react",
         "oxfmt",
         "oxlint",
