@@ -61,6 +61,7 @@ import { TypedApp, as, logMark, loggedSince } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import { itemsTakenBack, itemsWritten, recorded } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
+import { trailHolding } from "./support/trail.ts"
 import { upload } from "./support/upload.ts"
 
 layer(TypedApp)("a take-back after two confirms", (it) => {
@@ -140,7 +141,11 @@ layer(TypedApp)("a take-back after two confirms", (it) => {
       // Still listed, so its result stays one click away, with nothing of it left in the system.
       const after = yield* client.imports.past().pipe(marcus)
       expect(A.map(after.imports, (past) => [past.status, past.items])).toEqual([["TakenBack", 0]])
-      const trail = yield* client.activity.recent().pipe(marcus)
+      // The model recorded the take-back: its line is written once the walk is recorded.
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, (entry) => entry.action === "TookBackAnImport")
+      })
       const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
@@ -335,7 +340,11 @@ layer(TypedApp)("a take-back of an import that replaced a stored item", (it) => 
         1,
         25
       ])
-      const trail = yield* client.activity.recent().pipe(marcus)
+      // The model recorded the take-back: its line is written once the walk is recorded.
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, (entry) => entry.action === "TookBackAnImport")
+      })
       const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
@@ -419,7 +428,11 @@ layer(TypedApp)("a take-back of an import whose replaced item was edited since",
       assertTrue(O.isSome(afterOption), "expected after to be present")
       const after = afterOption.value
       expect([after.name, digits(after.unitCost), after.revision]).toEqual(["Oak Foam Insert, edited", "14.1", 3])
-      const trail = yield* client.activity.recent().pipe(marcus)
+      // The model recorded the take-back: its line is written once the walk is recorded.
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, (entry) => entry.action === "TookBackAnImport")
+      })
       const lineOption = A.findFirst(trail, (entry) => entry.action === "TookBackAnImport")
       assertTrue(O.isSome(lineOption), "expected line to be present")
       const line = lineOption.value
@@ -617,7 +630,10 @@ layer(TypedApp)("a take-back sent to the catalog's model (host-18)", (it) => {
       ])
       const left = yield* client.items.list().pipe(marcus)
       expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
-      const trail = yield* client.activity.recent().pipe(marcus)
+      const trail = yield* trailHolding({
+        read: client.activity.recent().pipe(marcus),
+        holds: (lines) => A.some(lines, (entry) => entry.action === "TookBackAnImport")
+      })
       expect(A.filter(trail, (entry) => entry.action === "TookBackAnImport")).toHaveLength(1)
       const after = yield* recorded({ importId: staged.id, memberId: "mem_marcus" })
       expect(A.map(after, (event) => event.tag)).toEqual(tags)
