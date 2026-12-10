@@ -1498,7 +1498,10 @@ const unprovenOf = ({
 const baselineFailure = Effect.fnUntraced(function* (input: {
   readonly baseline: boolean
   readonly ready: ReadonlyArray<Mutant>
-  readonly runCopy: (name: string, mutant: O.Option<Mutant>, proof: O.Option<string>) => Effect.Effect<Trial, RepoError>
+  readonly runCopy: {
+    (mutant: O.Option<Mutant>, proof: O.Option<string>): (name: string) => Effect.Effect<Trial, RepoError>
+    (name: string, mutant: O.Option<Mutant>, proof: O.Option<string>): Effect.Effect<Trial, RepoError>
+  }
   readonly say: Say
 }): Effect.fn.Return<O.Option<MutantsFinding>, RepoError> {
   const { ready, runCopy, say } = input

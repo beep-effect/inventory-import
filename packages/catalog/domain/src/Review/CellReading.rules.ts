@@ -268,6 +268,11 @@ const DimensionsCell = S.fromJsonString(
     encodeOption: S.encodeOption(schema)
   }))
 )
+type DimensionsCell = typeof DimensionsCell.Type
+declare namespace DimensionsCell {
+  /** The dimensions cell as the JSON text the file writes. */
+  export type Encoded = string
+}
 
 const numericToken = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/
 const NumericVendorCost = S.Tuple([S.String.check(S.isPattern(numericToken))]).pipe(
@@ -550,7 +555,7 @@ export const named = (value: string): string => {
 }
 
 /** What is wrong with a dimensions cell that lacks a measurement: the measurements it lacks, by name. */
-const missingMeasurements = (cell: typeof DimensionsCell.Type): Read<O.Option<Dimensions>> => {
+const missingMeasurements = (cell: DimensionsCell): Read<O.Option<Dimensions>> => {
   const missing = A.filter(MeasurementKey.literals, (key) => O.isNone(cell[key]))
   return A.isReadonlyArrayNonEmpty(missing)
     ? bad(RowReason.cases.MissingMeasurements.make({ missing }))

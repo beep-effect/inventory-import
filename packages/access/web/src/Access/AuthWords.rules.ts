@@ -92,4 +92,8 @@ export const authSentence = ({
 }: {
   readonly refused: BetterAuthRefused
   readonly step: AuthStep
-}): string => O.getOrElse(sentenceOfAnswer({ refused, step }), () => sentenceOfStatus({ refused, step }))
+}): string => {
+  const answered = sentenceOfAnswer({ refused, step })
+  if (O.isSome(answered)) return answered.value
+  return sentenceOfStatus({ refused, step })
+}

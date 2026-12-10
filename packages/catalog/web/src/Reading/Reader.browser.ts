@@ -35,20 +35,29 @@ const propertyOf =
  * load the worker's code: after a deploy, its file is no longer served, so it is a chunk that did not load.
  */
 const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName: string }): ReadMessage => {
-  const where = propertyOf("filename")(event).pipe(
-    O.filter(P.isString),
-    O.getOrElse(() => "")
-  )
-  const message = propertyOf("message")(event).pipe(
-    O.filter(P.isString),
-    O.getOrElse(() => "")
-  )
-  const line = propertyOf("lineno")(event).pipe(
-    O.filter(P.isNumber),
-    O.getOrElse(() => 0)
-  )
-  if (Str.isEmpty(message)) {
-    const unloaded = ChunkNotLoaded.make({ cause: { message: "The reader's code did not load", where } })
+  const where = O.filter(propertyOf("filename")(event), P.isString)
+  const message = O.filter(propertyOf("message")(event), P.isString)
+  const line = O.filter(propertyOf("lineno")(event), P.isNumber)
+  const located = (text: string): string =>
+    O.match(where, {
+      onNone: () =>
+        O.match(line, {
+          onNone: () => `${text} (:0)`,
+          onSome: (lineno) => `${text} (:${lineno})`
+        }),
+      onSome: (filename) =>
+        O.match(line, {
+          onNone: () => `${text} (${filename}:0)`,
+          onSome: (lineno) => `${text} (${filename}:${lineno})`
+        })
+    })
+  if (O.isNone(message) || Str.isEmpty(message.value)) {
+    const unloaded = ChunkNotLoaded.make({
+      cause: O.match(where, {
+        onNone: () => ({ message: "The reader's code did not load", where: "" }),
+        onSome: (filename) => ({ message: "The reader's code did not load", where: filename })
+      })
+    })
     return unloaded.pipe(
       ChunkNotLoaded.encodeOption,
       O.match({
@@ -58,7 +67,10 @@ const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName
     )
   }
   const error = O.filter(propertyOf("error")(event), P.isError)
-  const defect = O.match(error, { onNone: () => ({ message: `${message} (${where}:${line})` }), onSome: identity })
+  const defect = O.match(error, {
+    onNone: () => ({ message: located(message.value) }),
+    onSome: identity
+  })
   return ReadMessage.Crashed({
     message: stoppedSentence(fileName),
     cause: Cause.die(defect).pipe(ReaderCause.encodeOption, O.match({ onNone: () => [], onSome: identity }))

@@ -575,7 +575,11 @@ const runQueue = apiRuntime.fn<Input>()(
     }: {
       readonly request: RunRequest
       readonly read: ReviewRead
-    }) {
+    }): Effect.fn.Return<
+      void,
+      ReviewQueueNotKept | S.SchemaError | Effect.Error<ReturnType<typeof queueHistoryPress>>,
+      never
+    > {
       const commandId = RequestId.make(SecureRandom.uuidV4Unsafe())
       const act = yield* RunRequest.match(request, {
         Press: ({ press }) => queuePressOnReview({ importId: id, read, commandId, press }).pipe(Effect.asSome),
@@ -621,7 +625,7 @@ const runQueue = apiRuntime.fn<Input>()(
     }: {
       readonly picks: RunSettle["picks"]
       readonly read: ReviewRead
-    }) {
+    }): Effect.fn.Return<void, ReviewQueueNotKept | S.SchemaError, never> {
       for (const pick of picks) {
         yield* lock.withPermit(
           Effect.gen(function* () {
@@ -678,7 +682,13 @@ const runQueue = apiRuntime.fn<Input>()(
     })
 
     /** Try each held act again on a fresh read, now that the review is open or the person asked. */
-    const retryHeld = Effect.fnUntraced(function* (read: ReviewRead) {
+    const retryHeld = Effect.fnUntraced(function* (
+      read: ReviewRead
+    ): Effect.fn.Return<
+      void,
+      ReviewQueueNotKept | S.SchemaError | Effect.Error<ReturnType<typeof retryQueuedReviewAct>>,
+      never
+    > {
       for (const entry of queueIn({ registry, key })) {
         if (!ReviewActEntry.guards.Held(entry)) continue
         const { refusal } = entry
@@ -714,7 +724,7 @@ const runQueue = apiRuntime.fn<Input>()(
     }: {
       readonly request: RunRequest
       readonly read: O.Option<ReviewRead>
-    }) {
+    }): Effect.fn.Return<void, QueueFailure, never> {
       if (O.isSome(read)) yield* queueRequest({ request, read: read.value })
       if (RunRequest.guards.Dismiss(request)) yield* dismiss(request.dismissed)
       if (O.isNone(read)) return
@@ -744,7 +754,11 @@ const runQueue = apiRuntime.fn<Input>()(
     }
 
     /** Claim and send the next act of the queue: true to go on, false when the queue is done or this tab must stop. */
-    const sendNext = Effect.fnUntraced(function* () {
+    const sendNext = Effect.fnUntraced(function* (): Effect.fn.Return<
+      boolean,
+      ReviewQueueNotKept | S.SchemaError,
+      ModelClient
+    > {
       const next = yield* lock.withPermit(
         Effect.gen(function* () {
           const next = yield* claimReviewAct({ key, queue: queueIn({ registry, key }), storage: queueStorage })

@@ -310,6 +310,11 @@ export declare namespace ProposedSuggestion {
 const SuggestedName = S.String.check(S.isMinLength(1), S.isMaxLength(maxNameLength)).pipe(
   withStatics((schema) => ({ decodeResult: S.decodeResult(schema) }))
 )
+type SuggestedName = typeof SuggestedName.Type
+declare namespace SuggestedName {
+  /** A suggested name as text, before the length check. */
+  export type Encoded = string
+}
 
 /**
  * Checks every answer before it is stored, and keeps only what the file supports: a name for a row that was asked
@@ -362,7 +367,7 @@ export const guard = (input: {
   } = dual(2, (what: string, why: string): Judged => Result.fail(Refused.make({ what, why })))
 
   /** A name that passed the guard, proposed with how much of it the row's description says. */
-  const proposedName = (named: { readonly row: ReviewedRow; readonly to: typeof SuggestedName.Type }): ProposedName => {
+  const proposedName = (named: { readonly row: ReviewedRow; readonly to: SuggestedName }): ProposedName => {
     const { row, to } = named
     const description = cellValue(row.file.description)
     const told = wordsIn(description)

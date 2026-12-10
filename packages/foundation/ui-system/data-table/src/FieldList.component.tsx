@@ -31,14 +31,16 @@ export interface FieldListProps {
   readonly noneWords: string
 }
 
+type FieldListGroupProps = {
+  readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
+}
+
 /**
  * One group of selectable field items, each showing its label and a check indicator.
  *
  * @category constructors
  */
-export const FieldListGroup = (props: {
-  readonly columns: ReadonlyArray<{ readonly id: string; readonly label: string }>
-}) => (
+export const FieldListGroup = (props: FieldListGroupProps) => (
   <FacetedGroup>
     {A.map(props.columns, (column) => (
       <FacetedItem key={column.id} value={column.id} label={column.label}>

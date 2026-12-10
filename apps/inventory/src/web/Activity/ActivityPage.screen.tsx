@@ -83,8 +83,14 @@ export function ActivityPage() {
   const askEventsAgain = useAtomRefresh(auditEvents)
   const events = shapeOf(eventsRead, askEventsAgain)
   const past = shapeOf(pastRead, askPastAgain)
-  const view = O.getOrElse(chosen, () => openingView({ changes, events }))
-  const shown = ActivityView.match(view, { Decisions: () => changes, Events: () => events, Imports: () => past })
+  const screenOf = (selected: ActivityView) => ({
+    view: selected,
+    shown: ActivityView.match(selected, { Decisions: () => changes, Events: () => events, Imports: () => past })
+  })
+  const { view, shown } = O.match(chosen, {
+    onNone: () => screenOf(openingView({ changes, events })),
+    onSome: screenOf
+  })
   const loading = O.isNone<unknown>(shown.data)
   return (
     <div className="flex h-full flex-col">

@@ -590,7 +590,7 @@ class Run {
   }
 
   /** Whether the configured blank-line rule skips a finished record. */
-  private readonly skipsBlank = (cells: readonly [FinishedCell, ...FinishedCell[]]): boolean =>
+  private readonly skipsBlank = (cells: readonly [FinishedCell, ...ReadonlyArray<FinishedCell>]): boolean =>
     CsvBlankLineRule.is.Skip(this.config.blankLines) &&
     cells.length === 1 &&
     !cells[0].quoted &&
@@ -598,7 +598,7 @@ class Run {
 
   /** Reports a ragged record and pads it when the configured rule permits it. */
   private readonly padRecord = (input: {
-    readonly cells: [FinishedCell, ...FinishedCell[]]
+    readonly cells: readonly [FinishedCell, ...ReadonlyArray<FinishedCell>]
     readonly span: CsvTextSpan
     readonly recordIndex: number
   }) => {

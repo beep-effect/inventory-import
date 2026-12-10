@@ -112,13 +112,17 @@ describe("the words of a search", () => {
 
 const letters = ["a", "b", "e", "k", "s", "w", "1", "8", "-", "%", "_", '"'] as const
 const Letter = S.Literals(letters)
+type Letter = typeof Letter.Type
+declare namespace Letter {
+  export type Encoded = (typeof letters)[number]
+}
 
 /** A word typed with one slip at position `i`. */
 type Slip = (slip: {
-  readonly stored: ReadonlyArray<typeof Letter.Type>
+  readonly stored: ReadonlyArray<Letter>
   readonly i: number
-  readonly letter: typeof Letter.Type
-}) => ReadonlyArray<typeof Letter.Type>
+  readonly letter: Letter
+}) => ReadonlyArray<Letter>
 
 /** The stored word as typed, by its slip: a letter left out, one too many, one wrong, or two side by side swapped. */
 const slips: Readonly<Record<"Missing" | "Extra" | "Wrong" | "Swapped", Slip>> = {
