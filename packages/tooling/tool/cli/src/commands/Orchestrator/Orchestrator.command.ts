@@ -337,7 +337,7 @@ export const orchestratorSweepCommand = Command.make(
   {
     deliver: Flag.Boolean("deliver").pipe(
       Flag.withDescription(
-        "Also send the report to the T3 thread of the role's holder with `t3 thread send`, read from the record now; renews nothing"
+        "Also send the report to the T3 thread of the role's holder with `t3 thread send`, read from the record now; renews nothing. When the `t3` on disk is a newer build than the running T3 server and refuses its database, the send goes through the running server's own CLI"
       ),
       Flag.withDefault(false)
     ),
