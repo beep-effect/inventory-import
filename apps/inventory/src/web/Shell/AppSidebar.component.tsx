@@ -264,7 +264,7 @@ function UserMenu() {
   const actor = member.value
   const who = (
     <>
-      <Avatar>
+      <Avatar aria-hidden="true">
         <AvatarFallback>
           {O.match(Initials.decodeOption(actor.name), { onNone: () => null, onSome: (initials) => initials })}
         </AvatarFallback>

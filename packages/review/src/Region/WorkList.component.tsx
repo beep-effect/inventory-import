@@ -72,9 +72,10 @@ export function WorkList(props: WorkListProps) {
   if (ListMode.is.Rail(props.mode)) {
     return (
       <nav aria-label={say(c.Problems.make({}))} className="flex w-44 flex-none flex-col border-r">
-        <ScrollArea className="min-h-0 flex-1">
+        <ScrollArea aria-label={say(c.Problems.make({}))} className="min-h-0 flex-1">
           <div className="p-2">
             <ToggleGroup
+              aria-label={say(c.Problems.make({}))}
               deselectable={false}
               orientation="vertical"
               size="sm"
@@ -93,6 +94,7 @@ export function WorkList(props: WorkListProps) {
   return (
     <Strip label={say(c.Problems.make({}))}>
       <ToggleGroup
+        aria-label={say(c.Problems.make({}))}
         deselectable={false}
         variant="outline"
         size="sm"
@@ -132,7 +134,7 @@ function StripBody(props: { readonly label: string; readonly children: React.Rea
   return (
     <nav ref={strip.follow} aria-label={props.label} className="relative flex-none border-b">
       {/* The horizontal scrollbar is mounted so the line scrolls sideways; it is never drawn. */}
-      <ScrollArea className="w-full" scrollbars="horizontal" scrollbarClassName="hidden">
+      <ScrollArea aria-label={props.label} className="w-full" scrollbars="horizontal" scrollbarClassName="hidden">
         <div className="w-max px-3 py-2">{props.children}</div>
       </ScrollArea>
       {more.left ? (
