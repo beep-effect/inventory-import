@@ -8,7 +8,7 @@ description: Nine duplicate schema blocks folded in three packages, and what the
 
 Measured on `778ae54691`, the same commit as `main` when this branch started. `doc-loop` step 3 had already landed in pull request 1620. Step 1 of this goal is the first step nothing else blocks.
 
-`bun run beep docs fix leads` reported 0 places in every package. `bun run beep docs fix categories` reported twin blocks in three packages and nowhere else: `@inventory/model-app` 1, `@inventory/access-domain` 7, `@beep/infra` 1. `--write` on those three removed the nine blocks. A second look at the value declarations shows the same sentences still sitting on the schema value, which is where DOC-1 keeps them. The `Encoded` members inside the namespaces kept their own blocks. They are not copies of the value.
+`bun run beep docs fix leads` reported 0 places in every package. `bun run beep docs fix categories` reported twin blocks in three packages and nowhere else: `@inventory/model-app` 1, `@inventory/access-domain` 7, `@beep/infra` 1. `--write` on those three removed the nine blocks. The pull request is [#1638](https://github.com/beep-effect/inventory-import/pull/1638). A second look at the value declarations shows the same sentences still sitting on the schema value, which is where DOC-1 keeps them. The `Encoded` members inside the namespaces kept their own blocks. They are not copies of the value.
 
 | Package | File | Twin removed |
 | --- | --- | --- |
