@@ -33,7 +33,7 @@ interface AdmissionCountShape {
 }
 
 class AdmissionCount extends Context.Service<AdmissionCount, AdmissionCountShape>()(
-  "@beep/github-reporting/test/AdmissionCount"
+  "@beep/github-reporting/test/GitHubMarkdown.admission.test/AdmissionCount"
 ) {
   static readonly layer = Layer.effect(
     AdmissionCount,
@@ -42,9 +42,12 @@ class AdmissionCount extends Context.Service<AdmissionCount, AdmissionCountShape
       yield* Effect.acquireRelease(
         Effect.sync(() => {
           const original = admission.admit
-          admission.admit = <Self extends S.Top>(schema: Self, input: Self["~type.make.in"]): Self["Type"] => {
-            MutableRef.update(tally, (count) => count + subtreeSize(input))
-            return original(schema, input)
+          admission.admit = <Self extends S.Top>(params: {
+            readonly schema: Self
+            readonly input: Self["~type.make.in"]
+          }): Self["Type"] => {
+            MutableRef.update(tally, (count) => count + subtreeSize(params.input))
+            return original(params)
           }
           return original
         }),
@@ -69,11 +72,19 @@ class AdmissionCount extends Context.Service<AdmissionCount, AdmissionCountShape
 
 const quadraticTable = (rows: ReadonlyArray<ReadonlyArray<string>>): Table => {
   const row = (values: ReadonlyArray<string>): TableRow =>
-    admission.admit(TableRow, {
-      children: A.map(values, (value) => admission.admit(TableCell, { children: [admission.admit(Html, { value })] }))
+    admission.admit({
+      schema: TableRow,
+      input: {
+        children: A.map(values, (value) =>
+          admission.admit({
+            schema: TableCell,
+            input: { children: [admission.admit({ schema: Html, input: { value } })] }
+          })
+        )
+      }
     })
-  return A.reduce(rows, admission.admit(Table, { children: [row(HEADERS)] }), (table, values) =>
-    admission.admit(Table, { children: [...table.children, row(values)] })
+  return A.reduce(rows, admission.admit({ schema: Table, input: { children: [row(HEADERS)] } }), (table, values) =>
+    admission.admit({ schema: Table, input: { children: [...table.children, row(values)] } })
   )
 }
 
@@ -81,7 +92,7 @@ describe("GitHubMarkdown admission", () => {
   it.layer(AdmissionCount.layer, { timeout: "5 seconds" })((it) => {
     it.effect(
       "table admission work is exactly affine in rows: 30 node admissions per row on a fixed seed",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AdmissionCount> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError, AdmissionCount> {
         const { admissionsOf } = yield* AdmissionCount
         const rows = yield* Arbitrary.sampleEffect(Arbitrary.schema(Row), { count: 10_000, seed: 31 })
         const tableOf = (input: ReadonlyArray<ReadonlyArray<string>>) =>
@@ -101,7 +112,7 @@ describe("GitHubMarkdown admission", () => {
 
     it.effect(
       "the counter flags a builder that re-admits the growing table per row",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, never, AdmissionCount> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, Arbitrary.SampleError, AdmissionCount> {
         const { admissionsOf } = yield* AdmissionCount
         const rows = yield* Arbitrary.sampleEffect(Arbitrary.schema(Row), { count: 40, seed: 31 })
         const tableOf = (input: ReadonlyArray<ReadonlyArray<string>>) => admissionsOf(() => quadraticTable(input))

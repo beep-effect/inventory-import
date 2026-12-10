@@ -18,9 +18,9 @@ const Text = S.String.check(S.isPattern(/^[A-Za-z0-9 \t]*$/u))
 const encodeJsonString = S.encodeEffect(S.fromJsonString(S.String))
 
 describe("ManagedDocument schema property floor", () => {
-  roundTrips("RejectedRegionDialectError", RejectedRegionDialectError)
-  roundTrips("ManagedDocumentError", ManagedDocumentError)
-  roundTrips("ManagedDocument", ManagedDocument)
+  roundTrips({ name: "RejectedRegionDialectError", schema: RejectedRegionDialectError })
+  roundTrips({ name: "ManagedDocumentError", schema: ManagedDocumentError })
+  roundTrips({ name: "ManagedDocument", schema: ManagedDocument })
 })
 
 describe("ManagedDocument properties", () => {

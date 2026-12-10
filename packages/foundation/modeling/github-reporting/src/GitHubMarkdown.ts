@@ -137,7 +137,7 @@ export type GitHubRowSchema = S.Constraint & { readonly fields: S.Struct.Fields 
  * @category models
  */
 export type GitHubSchemaTableFormatRequiredKeys<Fields extends S.Struct.Fields> = {
-  [K in keyof Fields]: [Fields[K]["Encoded"]] extends [string | undefined]
+  readonly [K in keyof Fields]: [Fields[K]["Encoded"]] extends [string | undefined]
     ? [Fields[K]["EncodingServices"]] extends [never]
       ? never
       : K
@@ -246,14 +246,18 @@ const LINK_LABEL_TOKENS = /\\[\s\S]|(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)|[[\]]/g
 const STRIP_TRAILING_WHITESPACE = Str.replace(/\s+$/u, "")
 const INLINE_BREAKS = Str.replace(/\r\n|\r|\n/g, "<br>")
 
-const passthrough = (value: string): Html => admission.admit(Html, { value })
+const passthrough = (value: string): Html => admission.admit({ schema: Html, input: { value } })
 
 const stepBracketScan: {
-  (token: RegExpExecArray): (state: BracketScan) => BracketScan
-  (state: BracketScan, token: RegExpExecArray): BracketScan
-} = dual(2, (state: BracketScan, token: RegExpExecArray): BracketScan => {
+  (token: RegExpMatchArray): (state: BracketScan) => BracketScan
+  (state: BracketScan, token: RegExpMatchArray): BracketScan
+} = dual(2, (state: BracketScan, token: RegExpMatchArray): BracketScan => {
+  if (P.isUndefined(token.index)) {
+    return state
+  }
+  const index = token.index
   if (token[0] === "[") {
-    return { openings: A.append(state.openings, token.index), unmatchedClosings: state.unmatchedClosings }
+    return { openings: A.append(state.openings, index), unmatchedClosings: state.unmatchedClosings }
   }
   if (token[0] !== "]") {
     return state
@@ -261,7 +265,7 @@ const stepBracketScan: {
   return A.matchRight(state.openings, {
     onEmpty: () => ({
       openings: state.openings,
-      unmatchedClosings: A.append(state.unmatchedClosings, token.index)
+      unmatchedClosings: A.append(state.unmatchedClosings, index)
     }),
     onNonEmpty: (init) => ({ openings: init, unmatchedClosings: state.unmatchedClosings })
   })
@@ -302,12 +306,13 @@ const render = (root: Root): string =>
     onSuccess: STRIP_TRAILING_WHITESPACE
   })
 
-const block = (node: Root["children"][number]): string => render(admission.admit(Root, { children: [node] }))
+const block = (node: Root["children"][number]): string =>
+  render(admission.admit({ schema: Root, input: { children: [node] } }))
 
 const resolveHeader: {
-  (key: string, field: S.Top): (column: O.Option<unknown>) => string
-  (column: O.Option<unknown>, key: string, field: S.Top): string
-} = dual(3, (column: O.Option<unknown>, key: string, field: S.Top): string => {
+  (key: string, field: S.Constraint): (column: O.Option<unknown>) => string
+  (column: O.Option<unknown>, key: string, field: S.Constraint): string
+} = dual(3, (column: O.Option<unknown>, key: string, field: S.Constraint): string => {
   if (O.isSome(column) && P.hasProperty(column.value, "header") && P.isString(column.value.header)) {
     return column.value.header
   }
@@ -316,9 +321,9 @@ const resolveHeader: {
 })
 
 const buildColumn: {
-  (key: string, field: S.Top): (overrides: O.Option<unknown>) => ColumnRuntime
-  (overrides: O.Option<unknown>, key: string, field: S.Top): ColumnRuntime
-} = dual(3, (overrides: O.Option<unknown>, key: string, field: S.Top): ColumnRuntime => {
+  (key: string, field: S.Constraint): (overrides: O.Option<unknown>) => ColumnRuntime
+  (overrides: O.Option<unknown>, key: string, field: S.Constraint): ColumnRuntime
+} = dual(3, (overrides: O.Option<unknown>, key: string, field: S.Constraint): ColumnRuntime => {
   const column = O.flatMap(overrides, (map) => (P.hasProperty(map, key) ? O.some(map[key]) : O.none()))
   const format = O.flatMap(column, (entry) =>
     P.hasProperty(entry, "format") && P.isFunction(entry.format) ? O.some(entry.format) : O.none()
@@ -391,7 +396,7 @@ const buildColumn: {
  *   [
  *     GitHubMarkdown.heading("Release Validation"),
  *     GitHubMarkdown.table(["Check", "Outcome"], [["build", "passed"]]),
- *     GitHubMarkdown.details("Logs", GitHubMarkdown.codeBlock("build passed", "text"))
+ *     GitHubMarkdown.details("Logs", GitHubMarkdown.codeBlock("build passed", { language: "text" }))
  *   ],
  *   "\n\n"
  * )
@@ -444,19 +449,25 @@ export abstract class GitHubMarkdown {
     (rows: ReadonlyArray<ReadonlyArray<string>>): (headers: ReadonlyArray<string>) => string
   } = dual(2, (headers: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): string => {
     const cells = (values: ReadonlyArray<string>): TableRow =>
-      admission.admit(TableRow, {
-        children: A.map(headers, (_, index) =>
-          admission.admit(TableCell, {
-            children: [
-              O.match(A.get(values, index), {
-                onNone: () => passthrough(""),
-                onSome: flow(INLINE_BREAKS, passthrough)
-              })
-            ]
-          })
-        )
+      admission.admit({
+        schema: TableRow,
+        input: {
+          children: A.map(headers, (_, index) =>
+            admission.admit({
+              schema: TableCell,
+              input: {
+                children: [
+                  O.match(A.get(values, index), {
+                    onNone: () => passthrough(""),
+                    onSome: flow(INLINE_BREAKS, passthrough)
+                  })
+                ]
+              }
+            })
+          )
+        }
       })
-    return block(admission.admit(Table, { children: [cells(headers), ...A.map(rows, cells)] }))
+    return block(admission.admit({ schema: Table, input: { children: [cells(headers), ...A.map(rows, cells)] } }))
   })
 
   /**
@@ -484,48 +495,83 @@ export abstract class GitHubMarkdown {
    * rows produce identical output. Only string-keyed fields become columns;
    * symbol keys are not enumerable table columns.
    *
-   * **Example** (Render check rows using schema-defined columns)
-   *
-   * ```ts
-   * import * as S from "effect/Schema"
-   * import * as Str from "effect/String"
-   *
-   * import { GitHubMarkdown } from "@beep/github-reporting/GitHubMarkdown"
-   *
-   * const checks = GitHubMarkdown.tableFor(
-   *   S.Struct({
-   *     name: S.String.annotate({ title: "Check" }),
-   *     outcome: S.Literals(["Passed", "Failed"])
-   *   })
-   * )
-   * Str.includes("build")(checks.render([{ name: "build", outcome: "Passed" }])) // => true
-   * ```
-   *
    * @category formatting
    */
-  static tableFor<RowSchema extends GitHubRowSchema>(
-    schema: RowSchema,
-    ...options: [GitHubSchemaTableFormatRequiredKeys<RowSchema["fields"]>] extends [never]
-      ? [options?: GitHubSchemaTableOptions<RowSchema["fields"]>]
-      : [options: GitHubSchemaTableOptions<RowSchema["fields"]>]
-  ): GitHubSchemaTable<RowSchema["Type"]> {
-    const overrides: O.Option<unknown> = O.flatMap(A.head(options), (bag) =>
-      O.flatMap(O.fromUndefinedOr(bag), (defined) => O.fromUndefinedOr(defined.columns))
-    )
-    const columns: ReadonlyArray<ColumnRuntime> = A.map(R.toEntries(schema.fields), ([key, field]) =>
-      buildColumn(overrides, key, field)
-    )
-    const headers = A.map(columns, (column) => column.header)
-    return {
-      render: (rows: ReadonlyArray<RowSchema["Type"]>): string =>
-        GitHubMarkdown.table(
-          headers,
-          A.map(rows, (row) =>
-            A.map(columns, (column) => column.cell(P.hasProperty(row, column.key) ? row[column.key] : undefined))
+  static readonly tableFor: {
+    /**
+     * Data-first: pass the row schema and optional column overrides.
+     *
+     * **Example** (Render check rows using schema-defined columns)
+     *
+     * ```ts
+     * import * as S from "effect/Schema"
+     * import * as Str from "effect/String"
+     *
+     * import { GitHubMarkdown } from "@beep/github-reporting/GitHubMarkdown"
+     *
+     * const checks = GitHubMarkdown.tableFor(
+     *   S.Struct({
+     *     name: S.String.annotate({ title: "Check" }),
+     *     outcome: S.Literals(["Passed", "Failed"])
+     *   }),
+     *   { columns: { name: { header: "Step" } } }
+     * )
+     * Str.includes("build")(checks.render([{ name: "build", outcome: "Passed" }])) // => true
+     * ```
+     */
+    <RowSchema extends GitHubRowSchema>(
+      schema: RowSchema,
+      ...options: [GitHubSchemaTableFormatRequiredKeys<RowSchema["fields"]>] extends [never]
+        ? [options?: GitHubSchemaTableOptions<RowSchema["fields"]>]
+        : [options: GitHubSchemaTableOptions<RowSchema["fields"]>]
+    ): GitHubSchemaTable<RowSchema["Type"]>
+    /**
+     * Data-last: supply column overrides first for use in a pipe.
+     *
+     * **Example** (Pipe a row schema into tableFor)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as S from "effect/Schema"
+     * import * as Str from "effect/String"
+     *
+     * import { GitHubMarkdown } from "@beep/github-reporting/GitHubMarkdown"
+     *
+     * const Row = S.Struct({
+     *   name: S.String.annotate({ title: "Check" }),
+     *   outcome: S.Literals(["Passed", "Failed"])
+     * })
+     * const checks = pipe(Row, GitHubMarkdown.tableFor({ columns: { name: { header: "Step" } } }))
+     * Str.includes("Step")(checks.render([{ name: "build", outcome: "Passed" }])) // => true
+     * ```
+     */
+    <RowSchema extends GitHubRowSchema>(options: {
+      readonly columns: GitHubSchemaTableColumns<RowSchema["fields"]>
+    }): (schema: RowSchema) => GitHubSchemaTable<RowSchema["Type"]>
+  } = dual(
+    (args) => S.isSchema(args[0]),
+    <RowSchema extends GitHubRowSchema>(
+      schema: RowSchema,
+      options?: GitHubSchemaTableOptions<RowSchema["fields"]>
+    ): GitHubSchemaTable<RowSchema["Type"]> => {
+      const overrides: O.Option<unknown> = O.flatMap(O.fromUndefinedOr(options), (defined) =>
+        O.fromUndefinedOr(defined.columns)
+      )
+      const columns: ReadonlyArray<ColumnRuntime> = A.map(R.toEntries(schema.fields), ([key, field]) =>
+        buildColumn(overrides, key, field)
+      )
+      const headers = A.map(columns, (column) => column.header)
+      return {
+        render: (rows: ReadonlyArray<RowSchema["Type"]>): string =>
+          GitHubMarkdown.table(
+            headers,
+            A.map(rows, (row) =>
+              A.map(columns, (column) => column.cell(P.hasProperty(row, column.key) ? row[column.key] : undefined))
+            )
           )
-        )
+      }
     }
-  }
+  )
 
   /**
    * An ATX heading; the level defaults to `2`.
@@ -541,7 +587,7 @@ export abstract class GitHubMarkdown {
      * ```ts
      * import { GitHubMarkdown } from "@beep/github-reporting/GitHubMarkdown"
      *
-     * GitHubMarkdown.heading("Checks") // => "## Checks"
+     * GitHubMarkdown.heading("Checks", 2) // => "## Checks"
      * ```
      */
     (text: string, level?: GitHubHeadingDepth): string
@@ -601,8 +647,11 @@ export abstract class GitHubMarkdown {
     (url: string): (text: string) => string
   } = dual(2, (text: string, url: string): string =>
     block(
-      admission.admit(Paragraph, {
-        children: [admission.admit(Link, { url, children: [passthrough(escapeLinkLabel(text))] })]
+      admission.admit({
+        schema: Paragraph,
+        input: {
+          children: [admission.admit({ schema: Link, input: { url, children: [passthrough(escapeLinkLabel(text))] } })]
+        }
       })
     )
   )
@@ -621,34 +670,64 @@ export abstract class GitHubMarkdown {
    * @category formatting
    */
   static code(text: string): string {
-    return block(admission.admit(Paragraph, { children: [admission.admit(InlineCode, { value: text })] }))
+    return block(
+      admission.admit({
+        schema: Paragraph,
+        input: { children: [admission.admit({ schema: InlineCode, input: { value: text } })] }
+      })
+    )
   }
 
   /**
    * A fenced code block. Content containing a fence lengthens the fence.
    *
-   * **Example** (Fence a text log)
-   *
-   * ```ts
-   * import * as Str from "effect/String"
-   *
-   * import { GitHubMarkdown } from "@beep/github-reporting/GitHubMarkdown"
-   *
-   * Str.includes("build passed")(GitHubMarkdown.codeBlock("build passed", "text")) // => true
-   * ```
-   *
    * @category formatting
    */
-  static codeBlock(content: string, language?: string): string {
-    return block(
-      admission.admit(
-        Code,
-        P.isString(language) && Str.isNonEmpty(language)
-          ? { value: content, fenceChar: "`", lang: language }
-          : { value: content, fenceChar: "`" }
+  static readonly codeBlock: {
+    /**
+     * Data-first: pass the code block content and optional language options.
+     *
+     * **Example** (Fence a text log)
+     *
+     * ```ts
+     * import * as Str from "effect/String"
+     *
+     * import { GitHubMarkdown } from "@beep/github-reporting/GitHubMarkdown"
+     *
+     * Str.includes("build passed")(GitHubMarkdown.codeBlock("build passed", { language: "text" })) // => true
+     * ```
+     */
+    (content: string, options?: { readonly language?: string | undefined }): string
+    /**
+     * Data-last: configure the code block options first for use in a pipe.
+     *
+     * **Example** (Pipe a log into a fenced code block)
+     *
+     * ```ts
+     * import { pipe } from "effect/Function"
+     * import * as Str from "effect/String"
+     *
+     * import { GitHubMarkdown } from "@beep/github-reporting/GitHubMarkdown"
+     *
+     * Str.includes("build passed")(pipe("build passed", GitHubMarkdown.codeBlock({ language: "text" }))) // => true
+     * ```
+     */
+    (options: { readonly language?: string | undefined }): (content: string) => string
+  } = dual(
+    (args) => P.isString(args[0]),
+    (content: string, options?: { readonly language?: string | undefined }): string => {
+      const language = options?.language
+      return block(
+        admission.admit({
+          schema: Code,
+          input:
+            P.isString(language) && Str.isNonEmpty(language)
+              ? { value: content, fenceChar: "`", lang: language }
+              : { value: content, fenceChar: "`" }
+        })
       )
-    )
-  }
+    }
+  )
 
   /**
    * A list of pre-rendered markdown items.
@@ -694,10 +773,13 @@ export abstract class GitHubMarkdown {
     (items: ReadonlyArray<string>, options?: GitHubListOptions.Encoded): string => {
       const ordered = options?.ordered === true
       const children = A.map(items, (item) =>
-        admission.admit(ListItem, { children: [passthrough(Str.replace(/\r\n|\r/g, "\n")(item))] })
+        admission.admit({ schema: ListItem, input: { children: [passthrough(Str.replace(/\r\n|\r/g, "\n")(item))] } })
       )
       return block(
-        admission.admit(List, ordered ? { ordered: true, start: 1, children } : { ordered: false, children })
+        admission.admit({
+          schema: List,
+          input: ordered ? { ordered: true, start: 1, children } : { ordered: false, children }
+        })
       )
     }
   )

@@ -19,7 +19,7 @@ import * as Str from "effect/String"
 import { readFileSync, readdirSync } from "@beep/utils/FileSystem"
 
 const COMMENT_OR_STRING =
-  /"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g
+  /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`|(?<=[=(\[,:!&|?;{]\s*)\/(?:\\.|\[(?:\\.|[^\]\n])*\]|[^/\\\n])+\/[a-z]*/g
 
 const RUNTIME_IMPORT =
   /\b(?:import|export)\s+(?!type\b)(?:\*\s+as\s+[A-Za-z_$][\w$]*|\{[^}]*\}|[A-Za-z_$][\w$]*(?:\s*,\s*(?:\*\s+as\s+[A-Za-z_$][\w$]*|\{[^}]*\}))?|\*)\s+from\s*["']([^"']+)["']|\bimport\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)/g
@@ -47,6 +47,9 @@ export const stripComments = (source: string): string => {
         return state
       }
       const start = match.index
+      if (P.isUndefined(start)) {
+        return state
+      }
       return {
         cursor: start + token.length,
         chunks: A.append(state.chunks, Str.slice(state.cursor, start)(source))
@@ -76,19 +79,23 @@ const readTreeLoop = Effect.fnUntraced(function* (input: {
   readonly root: string
 }): Effect.fn.Return<ReadonlyArray<readonly [string, string]>, PlatformError.PlatformError> {
   const entries = yield* readdirSync(input.dirPath, { withFileTypes: true })
-  const collected = yield* Effect.forEach(entries, (entry) => {
-    const fullPath = `${input.dirPath}/${entry.name}`
-    const relPath = Str.isEmpty(input.relativePrefix) ? entry.name : `${input.relativePrefix}/${entry.name}`
-    if (entry.isDirectory()) {
-      return readTreeLoop({ dirPath: fullPath, relativePrefix: relPath, root: input.root })
-    }
-    if (!Str.endsWith(".ts")(entry.name)) {
-      return Effect.succeed(A.empty<readonly [string, string]>())
-    }
-    return Effect.map(readFileSync(fullPath), (bytes): ReadonlyArray<readonly [string, string]> => [
-      [`${input.root}${relPath}`, decoder.decode(bytes)]
-    ])
-  })
+  const collected = yield* Effect.forEach(
+    entries,
+    (entry) => {
+      const fullPath = `${input.dirPath}/${entry.name}`
+      const relPath = Str.isEmpty(input.relativePrefix) ? entry.name : `${input.relativePrefix}/${entry.name}`
+      if (entry.isDirectory()) {
+        return readTreeLoop({ dirPath: fullPath, relativePrefix: relPath, root: input.root })
+      }
+      if (!Str.endsWith(".ts")(entry.name)) {
+        return Effect.succeed(A.empty<readonly [string, string]>())
+      }
+      return Effect.map(readFileSync(fullPath), (bytes): ReadonlyArray<readonly [string, string]> => [
+        [`${input.root}${relPath}`, decoder.decode(bytes)]
+      ])
+    },
+    { concurrency: 1 }
+  )
   return A.flatten(collected)
 })
 
@@ -153,25 +160,28 @@ const walkModule = (params: {
     visited: HashSet.add(state.visited, moduleKey),
     packages: state.packages
   }
-  return O.match(HashMap.get(input.sources, moduleKey), {
-    onNone: () => marked,
-    onSome: (source) =>
-      A.reduce(runtimeImportsOf(source), marked, (current, specifier) => {
-        if (isRelative(specifier)) {
-          return walkModule({ state: current, moduleKey: resolveRelative(moduleKey, specifier), input })
-        }
-        const withPackage: WalkState = {
-          visited: current.visited,
-          packages: HashSet.add(current.packages, specifier)
-        }
-        if (P.isUndefined(input.enter)) {
-          return withPackage
-        }
-        return A.reduce(input.enter(specifier), withPackage, (acc, target) =>
-          walkModule({ state: acc, moduleKey: target, input })
-        )
-      })
-  })
+  return input.sources.pipe(
+    HashMap.get(moduleKey),
+    O.match({
+      onNone: () => marked,
+      onSome: (source) =>
+        A.reduce(runtimeImportsOf(source), marked, (current, specifier) => {
+          if (isRelative(specifier)) {
+            return walkModule({ state: current, moduleKey: resolveRelative(moduleKey, specifier), input })
+          }
+          const withPackage: WalkState = {
+            visited: current.visited,
+            packages: HashSet.add(current.packages, specifier)
+          }
+          if (P.isUndefined(input.enter)) {
+            return withPackage
+          }
+          return A.reduce(input.enter(specifier), withPackage, (acc, target) =>
+            walkModule({ state: acc, moduleKey: target, input })
+          )
+        })
+    })
+  )
 }
 
 /**

@@ -75,7 +75,7 @@ describe("GitHubMarkdown under the micromark GFM reference", () => {
     ([content]) =>
       Effect.sync(() => {
         assert.strictEqual(
-          renderLikeGitHub(GitHubMarkdown.codeBlock(content, "text")),
+          renderLikeGitHub(GitHubMarkdown.codeBlock(content, { language: "text" })),
           `<pre><code class="language-text">${escapeHtml(content)}\n</code></pre>`
         )
       }),

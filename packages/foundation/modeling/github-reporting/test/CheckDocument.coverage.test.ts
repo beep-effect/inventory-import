@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as Effect from "effect/Effect"
 
+import type { CheckFlushOutcome } from "@beep/github-reporting/CheckDocument"
 import { CheckDocument, CheckDocumentError, CheckDocumentStamp } from "@beep/github-reporting/CheckDocument"
 import type { ManagedDocumentError } from "@beep/github-reporting/ManagedDocument"
 import { ManagedDocument } from "@beep/github-reporting/ManagedDocument"
@@ -24,7 +25,7 @@ describe("CheckDocument gaps", () => {
 
   it.effect(
     "malformed persisted markers fail in the Render phase",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, ManagedDocumentError> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ManagedDocumentError | CheckFlushOutcome> {
       const valid = yield* ManagedDocument.parse({ namespace: "ns", key: "doc", text: "" })
       const rendered = yield* valid.withRegions([["region", "body"]])
       yield* Effect.gen(function* () {
@@ -65,7 +66,7 @@ describe("CheckDocument gaps", () => {
             initial: initial.text,
             stamp: CheckDocumentStamp.make({ at: "2026-01-15", runId: "15" }),
             render: () => [],
-            sink: () => Effect.die("stale passes must not write")
+            sink: () => Effect.die(CheckDocumentError.make({ kind: "Sink" }))
           })
         )
       )

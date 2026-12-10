@@ -24,12 +24,13 @@ import type * as S from "effect/Schema"
  *
  * import { admission } from "./admission.ts"
  *
- * const node = admission.admit(Html, { value: "<b>Hi</b>" })
+ * const node = admission.admit({ schema: Html, input: { value: "<b>Hi</b>" } })
  * node.value // => "<b>Hi</b>"
  * ```
  *
  * @category constructors
  */
 export const admission = {
-  admit: <Self extends S.Top>(schema: Self, input: Self["~type.make.in"]): Self["Type"] => schema.make(input)
+  admit: <Self extends S.Top>(params: { readonly schema: Self; readonly input: Self["~type.make.in"] }): Self["Type"] =>
+    params.schema.make(params.input)
 }

@@ -90,7 +90,7 @@ describe("GitHubMarkdown", () => {
     it("a short row pads to the header width instead of shifting", () => {
       assert.strictEqual(
         GitHubMarkdown.table(["A", "B", "C"], [["only"]]),
-        "| A | B | C |\n| --- | --- |\n| only |  |  |"
+        "| A | B | C |\n| --- | --- | --- |\n| only |  |  |"
       )
     })
 
@@ -109,7 +109,7 @@ describe("GitHubMarkdown", () => {
     })
 
     it("a code block whose content contains a fence lengthens the fence", () => {
-      assert.strictEqual(GitHubMarkdown.codeBlock("a\n```\nb", "ts"), "````ts\na\n```\nb\n````")
+      assert.strictEqual(GitHubMarkdown.codeBlock("a\n```\nb", { language: "ts" }), "````ts\na\n```\nb\n````")
     })
 
     it("a code block without a language carries a bare fence", () => {
@@ -286,7 +286,7 @@ describe("GitHubMarkdown", () => {
       ).render([{ third: "3", first: "1", second: "2" }])
       assert.strictEqual(
         out,
-        "| first | second | third |\n| --- | --- |\n| 1 | 2 | 3 |",
+        "| first | second | third |\n| --- | --- | --- |\n| 1 | 2 | 3 |",
         "the row spells its keys in another order, and a typed row still cannot transpose columns"
       )
     })
@@ -300,7 +300,7 @@ describe("GitHubMarkdown", () => {
             outcome: S.Literals(["Passed", "Failed"])
           })
         ).render([{ name: "build", at: DateTime.makeUnsafe("2026-07-26T12:30:00Z"), outcome: "Passed" }]),
-        "| name | When | outcome |\n| --- | --- |\n| build | 2026-07-26T12:30:00.000Z | Passed |"
+        "| name | When | outcome |\n| --- | --- | --- |\n| build | 2026-07-26T12:30:00.000Z | Passed |"
       )
     })
 
@@ -382,7 +382,7 @@ describe("GitHubMarkdown", () => {
     it("every serializing member survives input that is pathological for its own construct", () => {
       const hostile = `${Str.repeat(300)("`")}\n\`\`\`\n| a | b |\n`
       assert.isString(
-        GitHubMarkdown.codeBlock(hostile, "text"),
+        GitHubMarkdown.codeBlock(hostile, { language: "text" }),
         "fences, pipes, newlines, backticks and URL parens at size never reach the serializer's failure arm"
       )
       assert.isString(GitHubMarkdown.code(hostile))

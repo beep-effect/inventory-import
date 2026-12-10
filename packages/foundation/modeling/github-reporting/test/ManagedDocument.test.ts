@@ -338,7 +338,7 @@ describe("ManagedDocument", () => {
   describe("the Effect variants", () => {
     it.effect(
       "TrailingCarriageReturn stays in the typed Effect error channel",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, ManagedDocumentError> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ManagedDocumentError | ManagedDocument> {
         const doc = yield* ManagedDocument.parse({ namespace: NS, key: KEY, text: "Human notes\n" })
         const error = yield* Effect.flip(doc.withRegions([["body", "hello\r"]]))
         assert.instanceOf(error, ManagedDocumentError)
@@ -359,7 +359,7 @@ describe("ManagedDocument", () => {
 
     it.effect(
       "both keep the TYPED error channel — a wrapper regression would defect instead",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, ManagedDocumentError> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, ManagedDocumentError | ManagedDocument> {
         const parseError = yield* Effect.flip(
           ManagedDocument.parse({
             namespace: NS,

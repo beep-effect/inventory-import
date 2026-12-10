@@ -8,7 +8,6 @@ import { assert, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 
 /**
@@ -18,39 +17,37 @@ import * as S from "effect/Schema"
  */
 export const fcRuns = (runs: number): Arbitrary.CheckOptions & { readonly runs: number } => ({ runs })
 
-const defaultRuns = { arbitrary: fcRuns(100) }
+const assertCodecRoundTrip = <T, E>(params: {
+  readonly schema: S.Codec<T, E>
+  readonly sample: T
+}): Effect.Effect<void, S.SchemaError> => {
+  const equivalent = S.toEquivalence(params.schema)
+  return S.encodeEffect(params.schema)(params.sample).pipe(
+    Effect.flatMap((encoded) =>
+      S.decodeEffect(params.schema)(encoded).pipe(
+        Effect.flatMap((decoded) => {
+          assertTrue(equivalent(decoded, params.sample))
+          return S.encodeEffect(params.schema)(decoded).pipe(
+            Effect.map((reencoded) => {
+              assert.deepStrictEqual(reencoded, encoded)
+            })
+          )
+        })
+      )
+    )
+  )
+}
 
 /**
  * Assert that `decode(encode(x))` round-trips and re-encodes identically.
  *
  * @category combinators
  */
-export const roundTrips: {
-  <T, E>(name: string, schema: S.Codec<T, E>): void
-  <T, E>(schema: S.Codec<T, E>): (name: string) => void
-} = dual(2, <T, E>(name: string, schema: S.Codec<T, E>): void => {
-  const equivalent = S.toEquivalence(schema)
-  const checkSample = ([sample]: readonly [T]): Effect.Effect<void, S.SchemaError> =>
-    Effect.Do.pipe(
-      Effect.bind("wire", () => S.encodeEffect(schema)(sample)),
-      Effect.bind("decoded", ({ wire }) => S.decodeEffect(schema)(wire)),
-      Effect.tap(({ decoded }) =>
-        Effect.sync(() => {
-          assertTrue(equivalent(decoded, sample))
-        })
-      ),
-      Effect.bind("rewired", ({ decoded }) => S.encodeEffect(schema)(decoded)),
-      Effect.tap(({ rewired, wire }) =>
-        Effect.sync(() => {
-          assert.deepStrictEqual(rewired, wire)
-        })
-      ),
-      Effect.asVoid
-    )
+export const roundTrips = <T, E>(params: { readonly name: string; readonly schema: S.Codec<T, E> }): void => {
   it.effect.prop(
-    `${name}: decode(encode(x)) equals x and never fails`,
-    [Arbitrary.schema(schema)],
-    checkSample,
-    defaultRuns
+    `${params.name}: decode(encode(x)) equals x and never fails`,
+    [Arbitrary.schema(params.schema)],
+    ([sample]) => assertCodecRoundTrip({ schema: params.schema, sample }),
+    { arbitrary: fcRuns(100) }
   )
-})
+}

@@ -9,6 +9,7 @@ import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as Logger from "effect/Logger"
 import * as MutableRef from "effect/MutableRef"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Ref from "effect/Ref"
@@ -108,7 +109,7 @@ describe("CheckDocument", () => {
           const exit = yield* Effect.exit(
             doc.report("build", deliberatelyInvalid<CheckReport>({ state: "not-a-state" }))
           )
-          assertTrue(Exit.hasDies(exit))
+          exit.pipe(Exit.hasDies, assertTrue)
           yield* doc.report("lint", CheckReport.make({ state: "Pass" }))
           assert.deepStrictEqual(
             (yield* doc.checks).order,
@@ -313,15 +314,24 @@ describe("CheckDocument", () => {
           assertTrue(HashMap.isHashMap(checks))
           assert.deepStrictEqual(order, ["alpha", "beta"])
           assert.deepStrictEqual(
-            O.map(HashMap.get(checks, "alpha"), (entry) => entry.state),
+            checks.pipe(
+              HashMap.get("alpha"),
+              O.map((entry) => entry.state)
+            ),
             O.some("Fail")
           )
           assert.deepStrictEqual(
-            O.map(HashMap.get(checks, "alpha"), (entry) => entry.outcome),
+            checks.pipe(
+              HashMap.get("alpha"),
+              O.map((entry) => entry.outcome)
+            ),
             O.some("boom")
           )
           assert.deepStrictEqual(
-            O.map(HashMap.get(before.checks, "alpha"), (entry) => entry.state),
+            before.checks.pipe(
+              HashMap.get("alpha"),
+              O.map((entry) => entry.state)
+            ),
             O.some("Running")
           )
           assert.deepStrictEqual(before.order, ["alpha", "beta"])
@@ -342,7 +352,7 @@ describe("CheckDocument", () => {
   describe("typed failures — every kind fires", () => {
     it.effect(
       "kind Render: a reported detail carrying a region marker is refused",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CheckFlushOutcome> {
         const { layer } = yield* harnessWith({
           render: () => [["body", `<!-- --- END ${NS}.${KEY}.body MANAGED REGION --- -->`]]
         })
@@ -358,7 +368,7 @@ describe("CheckDocument", () => {
 
     it.effect(
       "kind Sink: the write path's failure surfaces from flush",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CheckFlushOutcome> {
         const { layer } = yield* harnessWith({ sink: () => Effect.fail("403: resource not accessible") })
         yield* Effect.gen(function* () {
           const doc = yield* CheckDocument
@@ -371,12 +381,12 @@ describe("CheckDocument", () => {
 
     it.effect(
       "kind Sink: a HUNG sink fails at the timeout bound instead of stalling the reconciler",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CheckFlushOutcome> {
         const calls = yield* Ref.make(0)
         const sinkHangingOnFirstCall = () =>
-          Effect.flatMap(
-            Ref.updateAndGet(calls, (n) => n + 1),
-            (n) => (n === 1 ? Effect.never : Effect.void)
+          calls.pipe(
+            Ref.updateAndGet(Num.increment),
+            Effect.flatMap((n) => (n === 1 ? Effect.never : Effect.void))
           )
         const { layer } = yield* harnessWith({
           sink: sinkHangingOnFirstCall,
@@ -640,7 +650,8 @@ describe("CheckDocument", () => {
           assert.strictEqual(flush13, "Written")
         }).pipe(withLayer(newer.layer))
 
-        const final = O.getOrThrow(O.fromUndefinedOr(yield* Ref.get(remote)))
+        const rawFinal = yield* Ref.get(remote)
+        const final = O.getOrThrow(O.fromUndefinedOr(rawFinal))
         const parsed = Result.getOrThrow(ManagedDocument.parseResult({ namespace: NS, key: KEY, text: final }))
         assert.deepStrictEqual(parsed.region("check-build"), O.some("Pass — newer run"))
         assert.deepStrictEqual(
@@ -671,7 +682,8 @@ describe("CheckDocument", () => {
           assert.strictEqual(flush15, "Written")
         }).pipe(withLayer(second.layer))
 
-        const final = O.getOrThrow(O.fromUndefinedOr(yield* Ref.get(remote)))
+        const rawFinal = yield* Ref.get(remote)
+        const final = O.getOrThrow(O.fromUndefinedOr(rawFinal))
         assert.include(final, "Pass")
       })
     )
@@ -718,7 +730,7 @@ describe("CheckDocument", () => {
 
     it.effect(
       "kind Read: a failing read-back surfaces from flush",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, CheckFlushOutcome> {
         const layer = CheckDocument.layer({
           namespace: NS,
           key: KEY,
@@ -760,7 +772,7 @@ describe("CheckDocument", () => {
         yield* Effect.gen(function* () {
           const doc = yield* CheckDocument
           const exit = yield* Effect.exit(doc.report("build", CheckReport.make({ state: "Pass" })))
-          assertTrue(Exit.hasDies(exit))
+          exit.pipe(Exit.hasDies, assertTrue)
         }).pipe(withLayer(CheckDocument.layerTest()))
       })
     )
@@ -772,7 +784,7 @@ describe("CheckDocument", () => {
           const doc = yield* CheckDocument
           yield* doc.report("build", CheckReport.make({ state: "Pass" }))
         }).pipe(
-          withLayer(CheckDocument.layerTest({ report: dual(2, (_check: string, _report: CheckReport) => Effect.void) }))
+          withLayer(CheckDocument.layerTest({ report: dual(2, (_self: string, _report: CheckReport) => Effect.void) }))
         )
       })
     )

@@ -1802,6 +1802,87 @@
       "rationale": "entityWriteOp writes an entity's body. readNoIdOp reads a singleton and sends no body. Both go through invokeEntity; only the write changes a record."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:e28c44f6438491827351f51d2fd6c8299dda1f97b2b63bd8e1dd5693ed985994",
+      "review_key": "similar-code:review:v1:9f26a3a2adb3e8972aefa48e4250f202639e40326182db1909f574575b214bf6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Package-local test helpers across separate modeling packages; github-reporting tests do not import private test support modules from @beep/markdown."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:12fe2595d89569207217d3822b670f8351131a14cc3ba27c9288e26b42944089",
+      "review_key": "similar-code:review:v1:57169d2793df555ebd67be5ecfc80b6ee259ca3459d525058621f7f9f8fe7e7c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "escapeAttributeValue escapes HTML attribute values inside @beep/markdown's HTML normalizer, whereas escapeHtml is a local test helper in @beep/github-reporting's GFM test suite."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5003d68f2bd8bfdf353df184a3885665e5997dfa248f29eb0167bbb067bb6cb9",
+      "review_key": "similar-code:review:v1:906fe182fe9caf726e5d6820679d2bdc36a4c8e48c1b0c082aad5e7db87398f6",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "extractExportedConstNames parses exported const declarations for QuickBooks CLI tooling, whereas runtimeImportsOf extracts runtime module specifiers for github-reporting reachability tests."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:aec49a5a5157b0e28d39940c4eed6974a6027235d716e12728329a549c481fc0",
+      "review_key": "similar-code:review:v1:3ba64da2b134028f3903b2fb56ae4c74652df8c09495e6a3929fcde249def29f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "wireKey and regionKeyOf are inverse operations on ManagedDocument: wireKey prepends this.wirePrefix to a region key, while regionKeyOf strips this.wirePrefix from a declared wire key."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:c5cc20cd5a047e55a35a19797353e1d94e3bcaabb1ba28999bffd2059ea28e57",
+      "review_key": "similar-code:review:v1:ba7a727dff757ff3a9b3d9579688df281035375e47f652b368e152d974d0a1e7",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Separate package-local test helpers across @beep/github-reporting and @beep/jsonl for scoping a test layer."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8b5df1906453a802554d754bf3aa5d59a6f0cee29922023b255b8a047cae4e7c",
+      "review_key": "similar-code:review:v1:c6f814cc7aa09f3509e8265ac9f1e81d58660c2588b518a4c4d9a6a730e7c59e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Separate package-local test helpers: runtimeImportsOf extracts runtime-only static/dynamic import specifiers after comment stripping for bundle reachability, whereas importSpecifiers inspects yaml lint test imports."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5fe814bb783d6f57dc5d629022dbad9de0fe25305891fdc1ead342d4edb95506",
+      "review_key": "similar-code:review:v1:3bc9a5e9c4614c6f41533ad84b05950d5fe3d65b0784283f1d50e23412c32994",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ManagedDocument.entry returns Option<{ content, meta }> with full section metadata, whereas ManagedDocument.region returns Option<string> with only the region body."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:cb3a2d830da90f56dde9fe8e615a7d180029d58aeb9cc4a736cd7f5ec689daec",
+      "review_key": "similar-code:review:v1:d29aceaf52a7b84d5ef70f18ede64657ae35f2266fa2741df03524c1c698c969",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Corpus.rules.ts normalized belongs to @beep/repo-cli documentation checks, whereas normalizeSegments is a test-only relative path helper in @beep/github-reporting with no dependency on the CLI."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1bc8916856225c8603b099016463ae8e6c490d4d68d7a2dee90c9de2dc6869bc",
+      "review_key": "similar-code:review:v1:2393379d973443ba4299493c1cb797f1238bd65d485c7fa53e9a6e01bfd968b4",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "withRegionsResult is the synchronous Result-returning reconciliation method, while withRegions is the Effect-returning adapter wrapping withRegionsResult."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:57ce0d525c4d10e3b5ca977bce962a41656e68b66edb5ce0d7a19d6d525dbf5b",
       "review_key": "similar-code:review:v1:ee6cd00ffd491c715ac0f977ea87bf892c5b948275abfc8a69453c689630c32e",
       "candidate_worthy": true,
@@ -9218,87 +9299,6 @@
       "rationale": "llmsTxt (scratchpad documentation-site experiment) lists one package's modules and APIs as links; rootLlms (apps/docs) lists the packages of the whole reference with absolute llms.txt links under an origin. Different documents from different reference shapes."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:98503d1d1e6c8860fcb218ffb03c2db5e675aa5bfb1e4ae8bfbefadb148ede96",
-      "review_key": "similar-code:review:v1:eb07b49efc8baacdafe2cfa5d2b42ea22498806883298a9142df42809a6f72d2",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "slowTests and packageChecks are distinct named RunnerSettings presets in CiPartitions.data.ts (25m/2-worker/Full vs 15m/1-worker/ShortWhileNoCache); merging them would recreate RunnerSettings.make."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:0d9476a1a2bf1be25a86aa5844f20f1054f78703124498fb1d026abf902c7c4b",
-      "review_key": "similar-code:review:v1:9d236a9bc0929e3def9552a841c4a6b5bb6587ca303516e9fb8198cf7c8837b6",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "laws and slowTests are distinct named RunnerSettings presets in CiPartitions.data.ts (15m/readsRuns/fail-fast/variable-concurrency vs 25m/2-worker/continueOnFailure)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:a2809ed717150f23ec389f437f119934066dd4bb1eb4c301f436b9e8597899cb",
-      "review_key": "similar-code:review:v1:805233399f8995c0172ff9969d4167ac29b3e43b099469fa5cf4d837a46bd573",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "laws and packageChecks are distinct named RunnerSettings presets in CiPartitions.data.ts (readsRuns/fail-fast/Full/variable-concurrency vs continueOnFailure/ShortWhileNoCache/concurrency-2)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:f68c1976134fec935fda1fd1c8eec25737dac2c3127f14ae6b0a7bc621f54d15",
-      "review_key": "similar-code:review:v1:e754cab8e6265e1939d28a2b50ed6a4e9190a601f1a2f229b906a3e951035455",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "modelPart and slowTests are distinct named RunnerSettings presets in CiPartitions.data.ts (60m/unforced/no-vitestWorkers/variable-propertyRuns vs 25m/forced/2-workers/continueOnFailure)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:7030da50397af5404cba1d9bcb6785ce74d6a27424e930c1dd55a08bbc0b9dda",
-      "review_key": "similar-code:review:v1:b32a969fc88beef27bc6b1a303c581b618413e8bb13f21b9194c2da3e3326f29",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "modelPart and packageChecks are distinct named RunnerSettings presets in CiPartitions.data.ts (60m/unforced/fail-fast/no-vitestWorkers vs 15m/forced/continueOnFailure/1-worker)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:c186602af7ee9dd8e919e47a83372fe1dce0486b210bea472dfde86c56a49e6c",
-      "review_key": "similar-code:review:v1:8eb46bb3d68c476afd33a8a0c1985bfbbd88d5f8b94d8430947ae95bc0d0b855",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "plain and packageChecks are distinct named RunnerSettings presets in CiPartitions.data.ts (no-turbo/no-shared-cache/no-times vs 15m/forced/sharedCache/times)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:9a457f1f424b7348bc53762bfd58176cf6fd2c1ed3230506ceb3ccd240244438",
-      "review_key": "similar-code:review:v1:eedf4edaaf63e67c4d2ebe09c2704fab27240a068bc011dda46577c20cf8b1b9",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "plain and slowTests are distinct named RunnerSettings presets in CiPartitions.data.ts (no-turbo/no-shared-cache/variable-timeout vs 25m/forced/2-workers/sharedCache/times)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:0ce9eb24eef8dee89a13ffd9ebdeb19a5c12a44ffd1d24e264dee8693fa89049",
-      "review_key": "similar-code:review:v1:f49ab8ef5c685bcd0e7dced49dcb22067af47f42b8b67b709a75f425659e2860",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "plain and laws are distinct named RunnerSettings presets in CiPartitions.data.ts (no-turbo/no-shared-cache/readsRuns-false vs 15m/forced/sharedCache/readsRuns-true/times)."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:6e9927fa82b747b5c744b03d0cf043738c55907f49bfe80fa498fc9b58dbed82",
-      "review_key": "similar-code:review:v1:9f7950cb5f6ffdc07907910a78fd23b98268b4b919caaf47f8db13583d4fb82a",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "plain and modelPart are distinct named RunnerSettings presets in CiPartitions.data.ts (no-turbo/no-shared-cache/variable-timeout vs 60m/concurrency-2/sharedCache/times)."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:525c5326b3204e2cd9c4f3d68538036bad880745ac097f5d0cf652d5b149f1f8",
       "review_key": "similar-code:review:v1:7c34cbe143ccd00bbe15adbe62877495f4bcdc36e27b4212fbdf5049feacb7cf",
       "candidate_worthy": true,
@@ -10791,15 +10791,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "blocksCode exportedBy returns only exported names including local `export { }` specifiers, while commentsCode declaredBy returns the names any top-level statement declares, plus 'default' for a default export."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:2cf1a65fd76825842fde309be53a997671f274e7efd86f3bc00fb7492cf85de2",
-      "review_key": "similar-code:review:v1:16117a6def5d8ff63f0b16696b6a48ef19f8bc33a34b2077688f3cc2071a5a21",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
     },
     {
       "candidate_id": "similar-code:candidate:v1:fa3b19e87c67f43e1b659e49da675e47c511d846e38efb1d0d5d19c3345f4087",
@@ -14879,15 +14870,6 @@
       "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:5cc854fc34b993b1ba90ab7a1fb88d224672c3d106f68d348fbe9be6b75e3e08",
-      "review_key": "similar-code:review:v1:406cfeafbacd71428b8774daf3998d7faf9b16383e94b57d055e2aa2e33e576f",
-      "candidate_worthy": false,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "unrelated",
-      "rationale": "given provides a command group's loaded layers to the CLI's call; provideLayerThroughScope is a test helper of the JSONL journal that builds a layer in a scope for an integration test. They share only Layer plumbing, in different packages and for different callers."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:a6b00d56dbd478973b87a158eddba5dcb20136eb299295aae7014b49b3401443",
       "review_key": "similar-code:review:v1:43108ccbcaacfb35cda069cfa54efcd3cbc486bd1b77026a92f045cb053001a7",
       "candidate_worthy": true,
@@ -17381,15 +17363,6 @@
       "rationale": "catalog-contract ItemQuery facetsOf counts facets of FacetItem values with their own countsOf/rangeOf over BigDecimal costs; catalog-domain Catalog.memory facetsOf computes facets of StoredItems in the in-memory store, reading stocking and cost digits."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:f5b151584cd42e8b40ae251a98fdce163cef183efdacfd776f2e4d2f20c10b3b",
-      "review_key": "similar-code:review:v1:3835e82ebb0d0318356938cd314928013e3bb030b8b873caf33f43ac6760c27b",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "built writes a temporary app folder and provides the CLI's App service, file system and console for one command-line case; provideLayerThroughScope gives the jsonl journal's layer to an integration test through its scope. Both provide a layer in a test, for different services and packages."
-    },
-    {
       "candidate_id": "similar-code:candidate:v1:8c5fb57243aa53b721ffdab2da0943be0beb8fab856f38d7a4a4b6d3b15121af",
       "review_key": "similar-code:review:v1:11d7e67e23f06d3fa74bc1368f22cf021b79abecc1e5c580da8781e924dc3704",
       "candidate_worthy": true,
@@ -17397,15 +17370,6 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Both now hand their record to the one verdictJson; what remains in each is the shape of its own journey's reading. recordJson nulls the import-sample Seen's rowsRead and confirmed; tookBackJson nulls the take-back's nested imported reading and its Activity line, and takes differences it is given."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:2fd7bbc9e5a80eb4bdee199034a05e2ebf2607030b1f8c960ac22e38545d0ffc",
-      "review_key": "similar-code:review:v1:3ac4191d72f336511e4c0d6e1cc73e6cc3aab365b7f76632fa510573f163224a",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "resultAgrees checks the Result step's Imported plus Updated against the confirm's number, and says when either is missing; confirmAgrees checks the confirm's number against the Review's Ready count and says nothing when either is missing. Two different steps compared, with different rules for an absent count."
     },
     {
       "candidate_id": "similar-code:candidate:v1:d5e1ffe6ffd33aba1b4032fb6768b01a6b504b73ba92c6cf7df8481bd31a441a",
@@ -19034,7 +18998,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -22248,15 +22212,6 @@
       "refactor_safe": false,
       "outcome": "intentional-duplication",
       "rationale": "FacetedClear (faceted.tsx) renders <SelectClearPart> with \"relative mt-1 flex w-full cursor-default items-center ...\"; SelectClear (select.tsx) renders <SelectClearPart> with \"inline-flex size-4 shrink-0 items-center justify-center rounded-xs ...\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:c168131f5f3746848e1529922855ee1a9218de24090ec0dfca22db6633fcec8f",
-      "review_key": "similar-code:review:v1:deb4fd8dca5cc4d23e93fbb677485dfd0901caf5e97f627c66decc232fd245a8",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "isTyping treats a key target in a field, or inside a dialog, an alert dialog or a menu, as taken, so the review's undo chord stays with that surface. typingIn treats only a field as taken, so the table's slash search still opens from a cell; a dialog is a separate check there and does not include a menu or an alert dialog. Sharing one check would change which keys each surface keeps."
     },
     {
       "candidate_id": "similar-code:candidate:v1:73b5d03f0533e3249aaaf486ec2e2c9d512d5f79469acd7d037f1859621edf18",

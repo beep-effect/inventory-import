@@ -17,10 +17,10 @@ import { fcRuns, roundTrips } from "./support/fcRuns.ts"
 const runs = { arbitrary: fcRuns(100) }
 
 describe("CheckDocument property floor", () => {
-  roundTrips("CheckReport", CheckReport)
-  roundTrips("CheckDocumentSnapshot", CheckDocumentSnapshot)
-  roundTrips("CheckDocumentError", CheckDocumentError)
-  roundTrips("CheckDocumentStamp", CheckDocumentStamp)
+  roundTrips({ name: "CheckReport", schema: CheckReport })
+  roundTrips({ name: "CheckDocumentSnapshot", schema: CheckDocumentSnapshot })
+  roundTrips({ name: "CheckDocumentError", schema: CheckDocumentError })
+  roundTrips({ name: "CheckDocumentStamp", schema: CheckDocumentStamp })
 })
 
 describe("CheckDocument properties", () => {
@@ -36,8 +36,8 @@ describe("CheckDocument properties", () => {
         render: () => [["report", report.state]],
         sink: (text) => Ref.update(writes, (all) => [...all, text])
       })
-      yield* Effect.scopedWith((scope) =>
-        Effect.gen(function* () {
+      yield* Effect.scopedWith(
+        Effect.fnUntraced(function* (scope): Effect.fn.Return<void, CheckDocumentError> {
           const context = yield* Layer.buildWithScope(layer, scope)
           yield* Effect.gen(function* () {
             const document = yield* CheckDocument

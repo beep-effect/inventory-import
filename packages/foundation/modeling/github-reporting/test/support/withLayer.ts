@@ -17,6 +17,9 @@ export const withLayer = <ROut, EIn, RIn>(layer: Layer.Layer<ROut, EIn, RIn>) =>
     self: Effect.Effect<A, E, R>
   ): Effect.fn.Return<A, E | EIn, RIn | Exclude<R, ROut>> {
     return yield* Effect.scopedWith((scope) =>
-      Effect.flatMap(Layer.buildWithScope(layer, scope), (context) => Effect.provideContext(self, context))
+      layer.pipe(
+        Layer.buildWithScope(scope),
+        Effect.flatMap((context) => Effect.provideContext(self, context))
+      )
     )
   })

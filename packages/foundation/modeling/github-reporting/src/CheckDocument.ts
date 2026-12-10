@@ -7,7 +7,7 @@
  */
 
 import * as A from "effect/Array"
-import * as BigInt from "effect/BigInt"
+import * as BI from "effect/BigInt"
 import * as Bool from "effect/Boolean"
 import * as Clock from "effect/Clock"
 import * as Context from "effect/Context"
@@ -451,12 +451,12 @@ const compareRunId: {
 } = dual(2, (left: string, right: string): number =>
   O.match(
     O.all([
-      O.flatMap(DecimalRunId.decodeUnknownOption(left), BigInt.fromString),
-      O.flatMap(DecimalRunId.decodeUnknownOption(right), BigInt.fromString)
+      O.flatMap(DecimalRunId.decodeUnknownOption(left), BI.fromString),
+      O.flatMap(DecimalRunId.decodeUnknownOption(right), BI.fromString)
     ]),
     {
       onNone: () => compareNumericOrLexical(left, right),
-      onSome: ([leftId, rightId]) => BigInt.Order(leftId, rightId)
+      onSome: ([leftId, rightId]) => BI.Order(leftId, rightId)
     }
   )
 )
@@ -670,15 +670,16 @@ export interface CheckDocumentShape {
      * import * as Effect from "effect/Effect"
      * import { dual } from "effect/Function"
      *
+     * import type { CheckDocumentShape } from "@beep/github-reporting/CheckDocument"
      * import { CheckDocument, CheckReport } from "@beep/github-reporting/CheckDocument"
      *
-     * const double = CheckDocument.makeTest({
-     *   report: dual(2, (_check: string, _report: CheckReport) => Effect.void)
+     * const double: CheckDocumentShape = CheckDocument.makeTest({
+     *   report: dual(2, (_self: string, _report: CheckReport) => Effect.void)
      * })
      * Effect.isEffect(double.report("build", CheckReport.make({ state: "Pass" }))) // => true
      * ```
      */
-    (check: string, report: CheckReport): Effect.Effect<void>
+    (self: string, report: CheckReport): Effect.Effect<void>
     /**
      * Data-last: supply the report first for use in a pipe.
      *
@@ -688,15 +689,16 @@ export interface CheckDocumentShape {
      * import * as Effect from "effect/Effect"
      * import { dual, pipe } from "effect/Function"
      *
+     * import type { CheckDocumentShape } from "@beep/github-reporting/CheckDocument"
      * import { CheckDocument, CheckReport } from "@beep/github-reporting/CheckDocument"
      *
-     * const double = CheckDocument.makeTest({
-     *   report: dual(2, (_check: string, _report: CheckReport) => Effect.void)
+     * const double: CheckDocumentShape = CheckDocument.makeTest({
+     *   report: dual(2, (_self: string, _report: CheckReport) => Effect.void)
      * })
      * Effect.isEffect(pipe("build", double.report(CheckReport.make({ state: "Pass" })))) // => true
      * ```
      */
-    (report: CheckReport): (check: string) => Effect.Effect<void>
+    (report: CheckReport): (self: string) => Effect.Effect<void>
   }
 }
 
@@ -727,6 +729,7 @@ export interface CheckDocumentShape {
  * import * as A from "effect/Array"
  * import * as Effect from "effect/Effect"
  * import * as HashMap from "effect/HashMap"
+ * import * as Layer from "effect/Layer"
  * import * as P from "effect/Predicate"
  *
  * import { CheckDocument, CheckReport } from "@beep/github-reporting/CheckDocument"
@@ -755,8 +758,8 @@ export interface CheckDocumentShape {
  *   yield* doc.report("build", CheckReport.make({ state: "Running" }))
  *   yield* doc.report("build", CheckReport.make({ state: "Pass", outcome: "clean" }))
  *   yield* doc.flush
- * }).pipe(Effect.provide(layer))
- * Effect.isEffect(program) // => true
+ * })
+ * Effect.isEffect(program) && Layer.isLayer(layer) // => true
  * ```
  *
  * @category services
@@ -812,14 +815,13 @@ export class CheckDocument extends Context.Service<CheckDocument, CheckDocumentS
    *
    * @category constructors
    */
-  static readonly makeTest = (overrides?: Partial<CheckDocumentShape>): CheckDocumentShape => {
-    const base: CheckDocumentShape = {
-      report: dual(2, (_check: string, _report: CheckReport): Effect.Effect<void> => dies("report")),
-      checks: dies("checks"),
-      flush: dies("flush")
-    }
-    return P.isUndefined(overrides) ? base : { ...base, ...overrides }
-  }
+  static readonly makeTest = (overrides?: Partial<CheckDocumentShape>): CheckDocumentShape => ({
+    report: P.isUndefined(overrides?.report)
+      ? dual(2, (_self: string, _report: CheckReport): Effect.Effect<void> => dies("report"))
+      : overrides.report,
+    checks: P.isUndefined(overrides?.checks) ? dies("checks") : overrides.checks,
+    flush: P.isUndefined(overrides?.flush) ? dies("flush") : overrides.flush
+  })
 
   /**
    * {@link CheckDocument.makeTest} behind a `Layer`.
@@ -838,8 +840,14 @@ export class CheckDocument extends Context.Service<CheckDocument, CheckDocumentS
    *
    * @category layers
    */
-  static readonly layerTest = (overrides?: Partial<CheckDocumentShape>): Layer.Layer<CheckDocument> =>
-    Layer.succeed(CheckDocument, CheckDocument.makeTest(overrides))
+  static readonly layerTest = (overrides?: Partial<CheckDocumentShape>): Layer.Layer<CheckDocument> => {
+    const service = CheckDocument.makeTest(overrides)
+    return Layer.succeed(CheckDocument, {
+      report: service.report,
+      checks: service.checks,
+      flush: service.flush
+    })
+  }
 }
 
 type NormalizedSink<E> = Exclude<CheckDocumentSink<E>, (rendered: string) => Effect.Effect<unknown, E>>
@@ -873,16 +881,10 @@ const dropStale = Effect.fnUntraced(function* (input: {
   readonly existing: CheckDocumentStamp.Encoded
 }): Effect.fn.Return<CheckFlushOutcome> {
   const alreadyLogged = yield* Ref.getAndSet(input.staleLoggedRef, true)
-  const message = "CheckDocument pass dropped: the document carries a more recent run's regions"
-  const fields = {
-    incomingAt: input.incoming.at,
-    incomingRunId: input.incoming.runId,
-    existingAt: input.existing.at,
-    existingRunId: input.existing.runId
-  }
+  const message = `CheckDocument pass dropped: the document carries a more recent run's regions (incoming ${input.incoming.at}/${input.incoming.runId}, existing ${input.existing.at}/${input.existing.runId})`
   yield* Bool.match(alreadyLogged, {
-    onTrue: () => Effect.logDebug(message, fields),
-    onFalse: () => Effect.logInfo(message, fields)
+    onTrue: () => Effect.logDebug(message),
+    onFalse: () => Effect.logInfo(message)
   })
   return CheckFlushOutcome.Enum.Stale
 })
@@ -984,57 +986,59 @@ const debounceLoop = Effect.fnUntraced(function* (input: {
     })
     yield* input.flush.pipe(
       Effect.catch((failure) =>
-        Effect.logWarning("CheckDocument reconcile failed; retrying on the next report", {
-          kind: failure.kind
-        })
+        Effect.logWarning(`CheckDocument reconcile failed (${failure.kind}); retrying on the next report`)
       )
     )
   }
 })
 
+const resolveDebounce = (debounce: CheckDocumentOptions<unknown>["debounce"]) => {
+  const quietMillis = Duration.toMillis(P.isUndefined(debounce?.quiet) ? "500 millis" : debounce.quiet)
+  const maxWaitMillis = Num.max(
+    Duration.toMillis(P.isUndefined(debounce?.maxWait) ? "3 seconds" : debounce.maxWait),
+    quietMillis
+  )
+  return { quietMillis, maxWaitMillis }
+}
+
 const makeCheckDocument = Effect.fnUntraced(function* <E>(
   options: CheckDocumentOptions<E>
 ): Effect.fn.Return<CheckDocumentShape, never, Scope.Scope> {
-  const quietInput: Duration.Input = P.isUndefined(options.debounce?.quiet) ? "500 millis" : options.debounce.quiet
-  const maxWaitInput: Duration.Input = P.isUndefined(options.debounce?.maxWait) ? "3 seconds" : options.debounce.maxWait
-  const quietMillis = Duration.toMillis(quietInput)
-  const maxWaitMillis = Num.max(Duration.toMillis(maxWaitInput), quietMillis)
+  const { quietMillis, maxWaitMillis } = resolveDebounce(options.debounce)
   const checksRef = yield* Ref.make<UnadmittedRegistryState>({ checks: HashMap.empty(), order: [] })
   const versionRef = yield* Ref.make(0)
   const signal = yield* Latch.make(false)
   const passPermit = yield* Semaphore.make(1)
-  const passTimeout: Duration.Input = P.isUndefined(options.sinkTimeout) ? "30 seconds" : options.sinkTimeout
-  const initialText = P.isUndefined(options.initial) ? "" : options.initial
   const context: ReconcileContext<E> = {
     checksRef,
     options,
-    passTimeout,
+    passTimeout: P.isUndefined(options.sinkTimeout) ? "30 seconds" : options.sinkTimeout,
     sink: P.isFunction(options.sink) ? { write: options.sink } : options.sink,
     staleLoggedRef: yield* Ref.make(false),
     stampMeta: O.map(O.fromUndefinedOr(options.stamp), (stamp) => ({ at: stamp.at, runId: stamp.runId })),
-    writtenRef: yield* Ref.make(initialText)
+    writtenRef: yield* Ref.make(P.isUndefined(options.initial) ? "" : options.initial)
   }
 
   const flush: CheckDocumentShape["flush"] = passPermit.withPermits(1)(reconcileOnce(context))
 
   yield* Effect.addFinalizer(() =>
-    flush.pipe(Effect.catch((failure) => Effect.logWarning("CheckDocument final flush failed", { kind: failure.kind })))
+    flush.pipe(Effect.catch((failure) => Effect.logWarning(`CheckDocument final flush failed (${failure.kind})`)))
   )
   yield* Effect.forkScoped(debounceLoop({ signal, versionRef, quietMillis, maxWaitMillis, flush }))
 
   const report: CheckDocumentShape["report"] = dual(
     2,
-    Effect.fn("CheckDocument.report")(function* (check: string, entry: CheckReport): Effect.fn.Return<void> {
+    Effect.fn("CheckDocument.report")(function* (self: string, entry: CheckReport): Effect.fn.Return<void> {
       const admitted = CheckReport.make(entry)
       yield* Ref.update(checksRef, (current) => ({
-        checks: HashMap.set(current.checks, check, admitted),
-        order: HashMap.has(current.checks, check) ? current.order : A.append(current.order, check)
+        checks: HashMap.set(current.checks, self, admitted),
+        order: HashMap.has(current.checks, self) ? current.order : A.append(current.order, self)
       }))
-      yield* Ref.update(versionRef, (count) => count + 1)
+      yield* Ref.update(versionRef, Num.increment)
       yield* signal.open
     })
   )
 
-  const checks: CheckDocumentShape["checks"] = Effect.map(Ref.get(checksRef), CheckDocumentSnapshot.make)
+  const checks: CheckDocumentShape["checks"] = checksRef.pipe(Ref.get, Effect.map(CheckDocumentSnapshot.make))
   return CheckDocument.of({ report, checks, flush })
 })

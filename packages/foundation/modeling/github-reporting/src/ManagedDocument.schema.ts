@@ -454,7 +454,10 @@ export class ManagedDocument extends S.Class<ManagedDocument, { readonly brand: 
       onNone: () => ManagedDocument.make({ namespace: source.namespace, key: source.key, text: "" }),
       onSome: (text) => ManagedDocument.make({ namespace: source.namespace, key: source.key, text })
     })
-    return Result.map(Result.mapError(document.scan(), corruptLayoutError), () => document)
+    return document.scan().pipe(
+      Result.mapError(corruptLayoutError),
+      Result.map(() => document)
+    )
   }
 
   /**
@@ -686,7 +689,7 @@ export class ManagedDocument extends S.Class<ManagedDocument, { readonly brand: 
     if (Result.isFailure(reconciled)) {
       return Result.fail(mapRenderError(this.regionKeyOf(reconciled.failure.key), reconciled.failure))
     }
-    const withSentinel = this.ensureSentinel(reconciled.success.text, parsed.success.eol)
+    const withSentinel = this.ensureSentinel({ text: reconciled.success.text, eol: parsed.success.eol })
     return Result.succeed(ManagedDocument.make({ namespace: this.namespace, key: this.key, text: withSentinel }))
   }
 
@@ -763,12 +766,12 @@ export class ManagedDocument extends S.Class<ManagedDocument, { readonly brand: 
     )
   }
 
-  private ensureSentinel(text: string, eol: Eol): string {
-    if (Str.includes(this.sentinel)(text)) {
-      return text
+  private ensureSentinel(params: { readonly text: string; readonly eol: Eol }): string {
+    if (Str.includes(this.sentinel)(params.text)) {
+      return params.text
     }
-    const separator = Str.isEmpty(text) || Str.endsWith("\n")(text) ? "" : eol
-    return `${text}${separator}${this.sentinel}${eol}`
+    const separator = Str.isEmpty(params.text) || Str.endsWith("\n")(params.text) ? "" : params.eol
+    return `${params.text}${separator}${this.sentinel}${params.eol}`
   }
 }
 

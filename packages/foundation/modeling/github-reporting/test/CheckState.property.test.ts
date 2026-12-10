@@ -5,6 +5,6 @@ import { CheckState, UnhandledCheckStateError } from "@beep/github-reporting/Che
 import { roundTrips } from "./support/fcRuns.ts"
 
 describe("CheckState property floor", () => {
-  roundTrips("UnhandledCheckStateError", UnhandledCheckStateError)
-  roundTrips("CheckState", CheckState)
+  roundTrips({ name: "UnhandledCheckStateError", schema: UnhandledCheckStateError })
+  roundTrips({ name: "CheckState", schema: CheckState })
 })

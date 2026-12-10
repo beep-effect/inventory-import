@@ -362,7 +362,7 @@ const completed = (conclusion: CheckRunConclusion): CheckRunProjection => CheckR
  * ```ts
  * import { projectCheckState } from "@beep/github-reporting/CheckState"
  *
- * projectCheckState("Warn") // => { status: "completed", conclusion: "neutral" }
+ * projectCheckState("Warn").status // => "completed"
  * ```
  *
  * @category converting

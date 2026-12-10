@@ -14,7 +14,7 @@ import { SectionDocument } from "@beep/managed-section/SectionDocument"
 describe("ManagedDocument coverage", () => {
   it.effect(
     "raw corrupt documents expose no regions and refuse writes with the structural error",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ManagedDocument> {
       const doc = ManagedDocument.make({
         namespace: "test",
         key: "body",
