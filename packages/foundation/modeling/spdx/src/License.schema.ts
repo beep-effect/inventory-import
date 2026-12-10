@@ -84,6 +84,17 @@ export class InvalidSpdxExpressionError extends S.TaggedError<
     return `Invalid SPDX expression: "${this.input}"`
   }
 }
+export declare namespace InvalidSpdxExpressionError {
+  /**
+   * `InvalidSpdxExpressionError` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "InvalidSpdxExpressionError"
+    readonly input: string
+  }
+}
 
 const LICENSE_REF_PATTERN = /^(?:DocumentRef-[A-Za-z0-9.-]+:)?LicenseRef-[A-Za-z0-9.-]+$/
 const LicenseRefId = S.String.check(
@@ -472,5 +483,16 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    */
   override toString(): string {
     return this.id
+  }
+}
+export declare namespace License {
+  /**
+   * `License` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly deprecated: boolean
   }
 }

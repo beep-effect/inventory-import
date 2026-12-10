@@ -93,8 +93,7 @@ const INVALID = [
 
 describe("SpdxExpression", () => {
   for (const s of VALID) {
-    it.effect(`parses ${s}`, () =>
-      Effect.gen(function* () {
+    it.effect(`parses ${s}`, Effect.fnUntraced(function* () {
         const expr = yield* SpdxExpression.parse(s)
         assert.isDefined(expr)
       })
@@ -104,8 +103,7 @@ describe("SpdxExpression", () => {
   for (const s of INVALID) {
     it.effect(
       `rejects ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(s), identity)} as a typed error`,
-      () =>
-        Effect.gen(function* () {
+      Effect.fnUntraced(function* () {
           const exit = yield* Effect.exit(SpdxExpression.parse(s))
           const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
           assertExitFailure(
@@ -118,21 +116,18 @@ describe("SpdxExpression", () => {
     it(`invalidates ${Result.getOrThrowWith(S.encodeUnknownResult(UnknownJson)(s), identity)} synchronously`, () =>
       assert.isFalse(isValidExpression(s)))
   }
-  it.effect("fails invalid input with the typed InvalidSpdxExpressionError", () =>
-    Effect.gen(function* () {
+  it.effect("fails invalid input with the typed InvalidSpdxExpressionError", Effect.fnUntraced(function* () {
       const error = yield* Effect.flip(SpdxExpression.parse("NOPE-1.0"))
       assert.instanceOf(error, InvalidSpdxExpressionError)
       assert.strictEqual(error.input, "NOPE-1.0")
     })
   )
-  it.effect("round-trips through toString", () =>
-    Effect.gen(function* () {
+  it.effect("round-trips through toString", Effect.fnUntraced(function* () {
       const expr = yield* SpdxExpression.parse("(MIT OR Apache-2.0)")
       assert.strictEqual(expr.toString(), "(MIT OR Apache-2.0)")
     })
   )
-  it.effect("FromString decodes a string to the AST that re-serializes to canonical form", () =>
-    Effect.gen(function* () {
+  it.effect("FromString decodes a string to the AST that re-serializes to canonical form", Effect.fnUntraced(function* () {
       const ast = yield* S.decodeEffect(SpdxExpression.FromString)("(MIT OR Apache-2.0)")
       assert.strictEqual(ast._tag, "Or")
       assert.strictEqual(ast.toString(), "(MIT OR Apache-2.0)", "the decoded AST is the tree the sync parser produces")
@@ -146,8 +141,7 @@ describe("SpdxExpression", () => {
     "DocumentRef-spdx-tool-1.2:LicenseRef-MIT-Style-2 WITH Classpath-exception-2.0",
     "(MIT AND (Apache-2.0 OR BSD-3-Clause))"
   ]) {
-    it.effect(`FromString encode round-trips ${s} to its canonical string, never "[object Object]"`, () =>
-      Effect.gen(function* () {
+    it.effect(`FromString encode round-trips ${s} to its canonical string, never "[object Object]"`, Effect.fnUntraced(function* () {
         const ast = yield* S.decodeEffect(SpdxExpression.FromString)(s)
         const encoded = yield* S.encodeEffect(SpdxExpression.FromString)(ast)
         assert.strictEqual(encoded, s, "encode emits the canonical string the input already is")
@@ -157,8 +151,7 @@ describe("SpdxExpression", () => {
       })
     )
   }
-  it.effect("binds WITH to a LicenseRef reference", () =>
-    Effect.gen(function* () {
+  it.effect("binds WITH to a LicenseRef reference", Effect.fnUntraced(function* () {
       const expr = yield* SpdxExpression.parse("LicenseRef-Foo WITH Bison-exception-2.2")
       assert.instanceOf(expr, WithExceptionNode)
       if (S.is(WithExceptionNode)(expr)) {
@@ -168,14 +161,12 @@ describe("SpdxExpression", () => {
       assert.strictEqual(expr.toString(), "LicenseRef-Foo WITH Bison-exception-2.2")
     })
   )
-  it.effect("preserves the + marker", () =>
-    Effect.gen(function* () {
+  it.effect("preserves the + marker", Effect.fnUntraced(function* () {
       const expr = yield* SpdxExpression.parse("Apache-2.0+")
       assert.strictEqual(expr.toString(), "Apache-2.0+")
     })
   )
-  it.effect("does not overflow on deeply nested input", () =>
-    Effect.gen(function* () {
+  it.effect("does not overflow on deeply nested input", Effect.fnUntraced(function* () {
       const deep = `${Str.repeat(5000)("(")}MIT${Str.repeat(5000)(")")}`
       const exit = yield* Effect.exit(SpdxExpression.parse(deep))
       const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
@@ -187,8 +178,7 @@ describe("SpdxExpression", () => {
       assert.isTrue(Cause.hasFails(exit.cause))
     })
   )
-  it.effect("caps a long AND chain as a typed failure, not a defect", () =>
-    Effect.gen(function* () {
+  it.effect("caps a long AND chain as a typed failure, not a defect", Effect.fnUntraced(function* () {
       const chain = A.join(A.replicate("MIT", 6000), " AND ")
       const exit = yield* Effect.exit(SpdxExpression.parse(chain))
       const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
@@ -202,8 +192,7 @@ describe("SpdxExpression", () => {
   it.effect.prop(
     "FromString round-trips decode(encode(e)) on ASTs over known ids, since schema-derived leaf strings are not grammatical",
     [knownIdExpressionArb],
-    ([e]) =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* ([e]) {
         const encoded = yield* S.encodeUnknownEffect(SpdxExpression.FromString)(e)
         const decoded = yield* S.decodeEffect(SpdxExpression.FromString)(encoded)
         assert.isTrue(Equal.equals(decoded, e), `expected ${decoded.toString()} to equal ${e.toString()}`)

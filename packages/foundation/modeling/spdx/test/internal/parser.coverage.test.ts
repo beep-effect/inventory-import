@@ -11,8 +11,7 @@ import { MAX_NESTING_DEPTH, RawExpression, parse } from "../../src/internal/pars
 const isRawExpression = S.is(RawExpression)
 
 describe("SPDX parser rejection paths", () => {
-  it.effect("raw schema validates recursive parser output without changing its plain records", () =>
-    Effect.gen(function* () {
+  it.effect("raw schema validates recursive parser output without changing its plain records", Effect.fnUntraced(function* () {
       for (const input of [
         "MIT",
         "GPL-2.0+",
@@ -30,8 +29,7 @@ describe("SPDX parser rejection paths", () => {
       }
     })
   )
-  it.effect("raw schema requires reference keys and restricts WITH to simple operands", () =>
-    Effect.gen(function* () {
+  it.effect("raw schema requires reference keys and restricts WITH to simple operands", Effect.fnUntraced(function* () {
       assert.strictEqual(isRawExpression({ kind: "LicenseRef", ref: "local", documentRef: undefined }), true)
       assert.strictEqual(isRawExpression({ kind: "LicenseRef", ref: "local" }), false)
       assert.strictEqual(isRawExpression({ kind: "License", id: "MIT", plus: "true" }), false)
@@ -53,8 +51,7 @@ describe("SPDX parser rejection paths", () => {
       )
     })
   )
-  it.effect("rejects scanner errors and malformed document and license references", () =>
-    Effect.gen(function* () {
+  it.effect("rejects scanner errors and malformed document and license references", Effect.fnUntraced(function* () {
       for (const input of [
         "MIT +",
         "+",
@@ -81,8 +78,7 @@ describe("SPDX parser rejection paths", () => {
   it("reads an operator word inside a maximal idstring run as part of the id, not as an operator", () => {
     assert.deepStrictEqual(parse("GPL-2.0-or-later"), O.some({ kind: "License", id: "GPL-2.0-or-later", plus: false }))
   })
-  it.effect("bounds recursion at each grammar entry and recovers on a fresh parse", () =>
-    Effect.gen(function* () {
+  it.effect("bounds recursion at each grammar entry and recovers on a fresh parse", Effect.fnUntraced(function* () {
       for (const operator of ["OR", "AND"])
         assertNone(parse(A.join(A.replicate("MIT", MAX_NESTING_DEPTH + 1), ` ${operator} `)))
       const paddingThatTripsTheOrAndOrAtomGuard = ["MIT OR ", "MIT AND ", ""]

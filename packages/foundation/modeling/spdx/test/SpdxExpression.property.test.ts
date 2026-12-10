@@ -21,8 +21,7 @@ const roundTrips = <T, E>(name: string, schema: S.Codec<T, E>): void => {
   it.effect.prop(
     `${name}: decode(encode(x)) equals x without failure`,
     [Arbitrary.schema(schema)],
-    ([value]) =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* ([value]) {
         const encoded = yield* S.encodeEffect(schema)(value)
         const decoded = yield* S.decodeEffect(schema)(encoded)
         assertTrue(S.toEquivalence(schema)(decoded, value))
@@ -82,8 +81,7 @@ describe("SpdxExpression property floor", () => {
   it.effect.prop(
     "FromString codec round-trips valid arbitrary expression trees without decode failure",
     [Arbitrary.schema(SpdxExpression.FromString).pipe(Arbitrary.map(projectLeafIdsOntoGrammarKeepingShape))],
-    ([value]) =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* ([value]) {
         const encoded = yield* S.encodeEffect(SpdxExpression.FromString)(value)
         const decoded = yield* S.decodeEffect(SpdxExpression.FromString)(encoded)
         assertTrue(S.toEquivalence(SpdxExpression.Schema)(decoded, value))
@@ -96,8 +94,7 @@ describe("SpdxExpression property floor", () => {
   it.effect.prop(
     "every node formatter is idempotent and parsing preserves its AST and written license order",
     [Arbitrary.schema(SpdxExpression.Schema).pipe(Arbitrary.map(projectLeafIdsOntoGrammarKeepingShape))],
-    ([value]) =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* ([value]) {
         const text = value.toString()
         const parsed = yield* SpdxExpression.parse(text)
         const reparsed = yield* SpdxExpression.parse(parsed.toString())

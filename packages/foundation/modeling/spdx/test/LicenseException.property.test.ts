@@ -15,8 +15,7 @@ describe("LicenseException property floor", () => {
   it.effect.prop(
     "schema round-trips without decode failure",
     [Arbitrary.schema(LicenseException)],
-    ([value]) =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* ([value]) {
         const encoded = yield* S.encodeEffect(LicenseException)(value)
         const decoded = yield* S.decodeEffect(LicenseException)(encoded)
         assertTrue(S.toEquivalence(LicenseException)(decoded, value))
@@ -29,8 +28,7 @@ describe("LicenseException property floor", () => {
   it.effect.prop(
     "catalog parsing and display are faithful and idempotent",
     [Arbitrary.schema(S.Literals([...ACTIVE_EXCEPTION_IDS, ...DEPRECATED_EXCEPTION_ID_LIST]))],
-    ([id]) =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* ([id]) {
         const value = yield* LicenseException.parse(id)
         const reparsed = yield* LicenseException.parse(value.toString())
         assertTrue(S.toEquivalence(LicenseException)(reparsed, value))

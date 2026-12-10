@@ -9,15 +9,13 @@ import * as S from "effect/Schema"
 import { AndNode, LicenseNode, LicenseRefNode, SpdxExpression } from "@beep/spdx/SpdxExpression"
 
 describe("SpdxExpression coverage", () => {
-  it.effect("FromString rejects malformed input through the schema failure channel", () =>
-    Effect.gen(function* () {
+  it.effect("FromString rejects malformed input through the schema failure channel", Effect.fnUntraced(function* () {
       const failure = yield* Effect.result(S.decodeEffect(SpdxExpression.FromString)("MIT AND"))
       assertFailure(failure, failure.pipe(Result.getFailure, O.getOrThrow))
       assert.strictEqual(failure.failure.message, 'Invalid SPDX expression: "MIT AND"')
     })
   )
-  it.effect("license collection includes valid references and skips directly constructed invalid leaves", () =>
-    Effect.gen(function* () {
+  it.effect("license collection includes valid references and skips directly constructed invalid leaves", Effect.fnUntraced(function* () {
       const known = LicenseNode.make({ id: "MIT", plus: false })
       const reference = LicenseRefNode.make({ ref: "custom" })
       const invalid = LicenseNode.make({ id: "unknown", plus: false })

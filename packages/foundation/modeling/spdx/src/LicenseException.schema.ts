@@ -274,3 +274,14 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
     return this.id
   }
 }
+export declare namespace LicenseException {
+  /**
+   * `LicenseException` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly id: string
+    readonly deprecated: boolean
+  }
+}

@@ -5,7 +5,6 @@
  */
 
 import * as A from "effect/Array"
-import type * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import * as Match from "effect/Match"
 import * as MutableHashSet from "effect/MutableHashSet"
@@ -20,19 +19,12 @@ import { $I } from "./internal/identity.ts"
 import type { RawExpression, RawSimpleLicense } from "./internal/parser.ts"
 import { parse as parseRaw } from "./internal/parser.ts"
 
-type InstanceOrEncodedNode = Data.TaggedEnum<{
-  License: { readonly id: string; readonly plus: boolean }
-  LicenseRef: {
-    readonly documentRef?: string
-    readonly ref: string
-  }
-  WithException: {
-    readonly license: typeof LicenseNode.Encoded | typeof LicenseRefNode.Encoded
-    readonly exception: string
-  }
-  And: { readonly left: InstanceOrEncodedNode; readonly right: InstanceOrEncodedNode }
-  Or: { readonly left: InstanceOrEncodedNode; readonly right: InstanceOrEncodedNode }
-}>
+type InstanceOrEncodedNode =
+  | LicenseNode.Encoded
+  | LicenseRefNode.Encoded
+  | WithExceptionNode.Encoded
+  | AndNode.Encoded
+  | OrNode.Encoded
 
 const serializeCanonical: (node: InstanceOrEncodedNode) => string = Match.type<InstanceOrEncodedNode>().pipe(
   Match.tagsExhaustive({
@@ -244,6 +236,18 @@ export class WithExceptionNode extends S.TaggedClass<
     return serializeCanonical(this)
   }
 }
+export declare namespace WithExceptionNode {
+  /**
+   * `WithExceptionNode` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "WithException"
+    readonly license: LicenseNode.Encoded | LicenseRefNode.Encoded
+    readonly exception: string
+  }
+}
 
 const expressionOperand = S.suspend((): S.Codec<SpdxExpression, InstanceOrEncodedNode> => SpdxExpressionUnion)
 const binaryOperands = {
@@ -302,6 +306,18 @@ export class AndNode extends S.TaggedClass<
     return serializeCanonical(this)
   }
 }
+export declare namespace AndNode {
+  /**
+   * `AndNode` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "And"
+    readonly left: InstanceOrEncodedNode
+    readonly right: InstanceOrEncodedNode
+  }
+}
 
 /**
  * The disjunction (`OR`) of two sub-expressions. Recursive: its children are any (SpdxExpression:type), expressed via `Schema.suspend`.
@@ -352,6 +368,18 @@ export class OrNode extends S.TaggedClass<
    */
   override toString(): string {
     return serializeCanonical(this)
+  }
+}
+export declare namespace OrNode {
+  /**
+   * `OrNode` as it is encoded.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "Or"
+    readonly left: InstanceOrEncodedNode
+    readonly right: InstanceOrEncodedNode
   }
 }
 
@@ -445,7 +473,7 @@ const FromString: S.Codec<SpdxExpression, string> = S.String.pipe(
           ? Effect.succeed(result.success)
           : Effect.fail(new SchemaIssue.InvalidValue({ message: result.failure.message }, input))
       },
-      encode: (unionEncodedTaggedPojo: typeof SpdxExpressionUnion.Encoded) =>
+      encode: (unionEncodedTaggedPojo: InstanceOrEncodedNode) =>
         Effect.succeed(serializeCanonical(unionEncodedTaggedPojo))
     })
   ),

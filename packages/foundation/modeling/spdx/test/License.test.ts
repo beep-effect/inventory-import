@@ -11,35 +11,30 @@ import { typedFailurePreservingTraceAnnotations } from "./support/typedFailure.t
 
 
 describe("License", () => {
-  it.effect("makes a known license id", () =>
-    Effect.gen(function* () {
+  it.effect("makes a known license id", Effect.fnUntraced(function* () {
       const mit = yield* License.parse("MIT")
       assert.strictEqual(mit.id, "MIT")
       assert.isFalse(mit.deprecated)
     })
   )
-  it.effect("marks a deprecated id", () =>
-    Effect.gen(function* () {
+  it.effect("marks a deprecated id", Effect.fnUntraced(function* () {
       const gpl = yield* License.parse("GPL-3.0")
       assert.isTrue(gpl.deprecated)
     })
   )
-  it.effect("accepts a LicenseRef", () =>
-    Effect.gen(function* () {
+  it.effect("accepts a LicenseRef", Effect.fnUntraced(function* () {
       const ref = yield* License.parse("LicenseRef-MyProprietary")
       assert.strictEqual(ref.id, "LicenseRef-MyProprietary")
       assert.isFalse(ref.deprecated)
     })
   )
-  it.effect("accepts a DocumentRef-scoped LicenseRef", () =>
-    Effect.gen(function* () {
+  it.effect("accepts a DocumentRef-scoped LicenseRef", Effect.fnUntraced(function* () {
       const ref = yield* License.parse("DocumentRef-spdx-tool:LicenseRef-MyProprietary")
       assert.strictEqual(ref.id, "DocumentRef-spdx-tool:LicenseRef-MyProprietary")
       assert.isFalse(ref.deprecated)
     })
   )
-  it.effect("fails typed on an unknown id", () =>
-    Effect.gen(function* () {
+  it.effect("fails typed on an unknown id", Effect.fnUntraced(function* () {
       const exit = yield* Effect.exit(License.parse("NOT-A-LICENSE"))
       const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
       assertExitFailure(
@@ -54,8 +49,7 @@ describe("License", () => {
   )
   it.effect(
     "rejects a malformed LicenseRef (a space is not an idstring character) as a typed failure, never a defect",
-    () =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* () {
         const exit = yield* Effect.exit(License.parse("LicenseRef-has spaces"))
         const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
         assertExitFailure(

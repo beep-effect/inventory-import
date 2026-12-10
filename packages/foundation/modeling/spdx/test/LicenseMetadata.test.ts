@@ -16,8 +16,7 @@ describe("License metadata", () => {
     for (const id of DEPRECATED_LICENSE_IDS) assert.isTrue(HashMap.has(LICENSE_META, id), `missing metadata for ${id}`)
   })
 
-  it.effect("carries reference url, name and both approval flags for a known license", () =>
-    Effect.gen(function* () {
+  it.effect("carries reference url, name and both approval flags for a known license", Effect.fnUntraced(function* () {
       const mit = yield* License.parse("MIT")
       assertSome(mit.referenceUrl, "https://spdx.org/licenses/MIT.html")
       assertSome(mit.name, "MIT License")
@@ -26,8 +25,7 @@ describe("License metadata", () => {
     })
   )
 
-  it.effect("keeps metadata on a deprecated id", () =>
-    Effect.gen(function* () {
+  it.effect("keeps metadata on a deprecated id", Effect.fnUntraced(function* () {
       const gpl = yield* License.parse("GPL-3.0")
       assert.isTrue(gpl.deprecated)
       assertSome(gpl.referenceUrl, "https://spdx.org/licenses/GPL-3.0.html")
@@ -47,8 +45,7 @@ describe("License metadata", () => {
     assert.isTrue(apache1.fsfLibre)
   })
 
-  it.effect("yields None and false for a LicenseRef", () =>
-    Effect.gen(function* () {
+  it.effect("yields None and false for a LicenseRef", Effect.fnUntraced(function* () {
       const ref = yield* License.parse("LicenseRef-MyProprietary")
       assertNone(ref.referenceUrl)
       assertNone(ref.name)
@@ -57,8 +54,7 @@ describe("License metadata", () => {
     })
   )
 
-  it.effect("yields None and false for a DocumentRef-scoped LicenseRef", () =>
-    Effect.gen(function* () {
+  it.effect("yields None and false for a DocumentRef-scoped LicenseRef", Effect.fnUntraced(function* () {
       const ref = yield* License.parse("DocumentRef-spdx-tool:LicenseRef-MyProprietary")
       assertNone(ref.referenceUrl)
       assertNone(ref.name)

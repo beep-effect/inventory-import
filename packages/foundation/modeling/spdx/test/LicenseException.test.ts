@@ -11,15 +11,13 @@ import { typedFailurePreservingTraceAnnotations } from "./support/typedFailure.t
 
 
 describe("LicenseException", () => {
-  it.effect("makes a known exception id", () =>
-    Effect.gen(function* () {
+  it.effect("makes a known exception id", Effect.fnUntraced(function* () {
       const e = yield* LicenseException.parse("Classpath-exception-2.0")
       assert.strictEqual(e.id, "Classpath-exception-2.0")
       assert.isFalse(e.deprecated)
     })
   )
-  it.effect("fails typed on an unknown exception", () =>
-    Effect.gen(function* () {
+  it.effect("fails typed on an unknown exception", Effect.fnUntraced(function* () {
       const exit = yield* Effect.exit(LicenseException.parse("Not-An-Exception"))
       const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
       assertExitFailure(
@@ -32,8 +30,7 @@ describe("LicenseException", () => {
       assert.strictEqual(error.input, "Not-An-Exception")
     })
   )
-  it.effect("rejects a LicenseRef-shaped id (exceptions require catalog membership)", () =>
-    Effect.gen(function* () {
+  it.effect("rejects a LicenseRef-shaped id (exceptions require catalog membership)", Effect.fnUntraced(function* () {
       const exit = yield* Effect.exit(LicenseException.parse("LicenseRef-Foo"))
       const cause = exit.pipe(Exit.filterCause, Result.getOrThrow)
       assertExitFailure(

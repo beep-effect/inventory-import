@@ -22,8 +22,7 @@ describe("raw SPDX parser property floor", () => {
   it.effect.prop(
     "parse/stringify/parse fidelity and canonical format idempotence preserve precedence",
     [Arbitrary.schema(ExpressionText)],
-    ([parts]) =>
-      Effect.gen(function* () {
+    Effect.fnUntraced(function* ([parts]) {
         const input = `${parts.left} ${parts.operator} ${parts.right} AND MIT`
         const expression = yield* SpdxExpression.parse(input)
         const formatted = expression.toString()
