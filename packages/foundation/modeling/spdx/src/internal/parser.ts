@@ -225,7 +225,6 @@ function isIdChar(char: string): boolean {
 }
 
 const ONLY_TOKEN_SEPARATOR_ASCII_SPACE = " "
-const REJECTED_INDEX = -1
 
 const KEYWORD_AND = /^and$/i
 const KEYWORD_OR = /^or$/i
@@ -252,33 +251,28 @@ function punctuationToken(char: string): Token | undefined {
 }
 
 type TokenScanner = {
-  (i: number, tokens: Array<Token>): (source: string) => number
-  (source: string, i: number, tokens: Array<Token>): number
+  (i: number): (source: string) => readonly [number, Token] | undefined
+  (source: string, i: number): readonly [number, Token] | undefined
 }
 
-const scanMaximalIdStringAfterIdChar: TokenScanner = dual(
-  3,
-  (source: string, i: number, tokens: Array<Token>): number => {
-    const n = source.length
-    let j = i + 1
-    while (j < n && isIdChar(Str.slice(j, j + 1)(source))) j++
-    const wholeToken = Str.slice(i, j)(source)
-    tokens.push({ type: keywordType(wholeToken), value: wholeToken })
-    return j
-  }
-)
+const scanMaximalIdStringAfterIdChar: TokenScanner = dual(2, (source: string, i: number): readonly [number, Token] => {
+  const n = source.length
+  let j = i + 1
+  while (j < n && isIdChar(Str.slice(j, j + 1)(source))) j++
+  const wholeToken = Str.slice(i, j)(source)
+  return [j, { type: keywordType(wholeToken), value: wholeToken }]
+})
 
-const scanToken: TokenScanner = dual(3, (source: string, i: number, tokens: Array<Token>): number => {
+const scanToken: TokenScanner = dual(2, (source: string, i: number): readonly [number, Token] | undefined => {
   const char = Str.slice(i, i + 1)(source)
   const plusDetachedFromItsId = char === "+" && i > 0 && source[i - 1] === ONLY_TOKEN_SEPARATOR_ASCII_SPACE
-  if (plusDetachedFromItsId) return REJECTED_INDEX
+  if (plusDetachedFromItsId) return undefined
   const punctuation = punctuationToken(char)
   if (P.isNotUndefined(punctuation)) {
-    tokens.push(punctuation)
-    return i + 1
+    return [i + 1, punctuation]
   }
-  if (!isIdChar(char)) return REJECTED_INDEX
-  return scanMaximalIdStringAfterIdChar(source, i, tokens)
+  if (!isIdChar(char)) return undefined
+  return scanMaximalIdStringAfterIdChar(source, i)
 })
 
 function scan(source: string): ReadonlyArray<Token> | undefined {
@@ -290,9 +284,10 @@ function scan(source: string): ReadonlyArray<Token> | undefined {
       i++
       continue
     }
-    const next = scanToken(source, i, tokens)
-    if (next === REJECTED_INDEX) return undefined
-    i = next
+    const scanned = scanToken(source, i)
+    if (P.isUndefined(scanned)) return undefined
+    tokens.push(scanned[1])
+    i = scanned[0]
   }
   return tokens
 }
