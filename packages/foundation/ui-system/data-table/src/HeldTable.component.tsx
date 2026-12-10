@@ -104,6 +104,7 @@ import {
 } from "./QueryEdit.rules.ts"
 import { queryWords } from "./QueryWords.data.ts"
 import type { CountNoun } from "./QueryWords.rules.ts"
+import { countSentence } from "./QueryWords.rules.ts"
 import { RefusalNote } from "./RefusalNote.component.tsx"
 import type { ResolvedColumn } from "./Resolve.rules.ts"
 import { saidOf } from "./Said.rules.ts"
@@ -146,7 +147,7 @@ import type { EditAccess, EditIntent } from "./values/EditorKey.value.ts"
 import { EditIntent as Intent } from "./values/EditorKey.value.ts"
 import { Level } from "./values/Level.value.ts"
 
-const isRefused = S.is(QueryRefused)
+const isRefused = QueryRefused.is
 
 // The key a quick filter's "Not set" entry is ticked by: no value a column holds is written this way.
 const notSetKey = "\u0000not-set"
@@ -210,10 +211,10 @@ const QuickFacet = <Row,>(props: { readonly binding: HeldTableBinding<Row>; read
   const chosen = facetChosen(query, props.property)
   // In the facet's order, the one the filter menu lists too (`facetValues`: a code by the words shown, a yes or no
   // Yes first).
-  const listed = A.map(values, (entry) => ({
+  const listed: ReadonlyArray<FacetOption> = A.map(values, (entry) => ({
     label: O.match(column, { onNone: () => String(entry.value), onSome: (found) => saidOf(found, entry.value).text }),
     value: String(entry.value),
-    count: entry.count
+    count: O.some(entry.count)
   }))
   // The rows with none ("Not set") first, and only where a held row is blank (or it is ticked, so it can be unticked).
   const notSetShown = chosen.blank || O.exists(facet, (found) => found.held > 0)
@@ -221,7 +222,7 @@ const QuickFacet = <Row,>(props: { readonly binding: HeldTableBinding<Row>; read
     ? A.prepend(listed, {
         label: queryWords.notSet,
         value: notSetKey,
-        count: O.match(facet, { onNone: () => undefined, onSome: (found) => found.blank })
+        count: O.map(facet, (found) => found.blank)
       })
     : listed
   const selected = A.appendAll(A.map(chosen.values, String), chosen.blank ? [notSetKey] : [])
@@ -318,8 +319,7 @@ const rowCount = (input: {
   readonly count: number
   readonly noun: CountNoun
   readonly reading: ReaderSettings
-}): string =>
-  `${formatWhole(input.count, input.reading.formatters)} ${input.count === 1 ? input.noun.one : input.noun.many}`
+}): string => countSentence({ matching: input.count, held: input.count }, input.noun)
 
 // The empty row's words when the table holds rows and the query leaves none: the filters', or the search's with a
 // button that clears it.
@@ -535,7 +535,7 @@ const DerivedToolbar = <Row,>(props: {
               (entry) => setView(toggleColumn(view, entry.property))
             )
           }
-          onReorder={(listed) =>
+          onReorder={O.some((listed) =>
             O.map(
               reorderColumns(
                 view,
@@ -544,18 +544,18 @@ const DerivedToolbar = <Row,>(props: {
               ),
               (next) => setView(next)
             )
-          }
-          coverage={{
+          )}
+          coverage={O.some({
             label: totalsWords.coverage,
             on: view.coverage,
             onSwitch: () => setView(switchCoverage(view))
-          }}
-          typeIcons={{
+          })}
+          typeIcons={O.some({
             label: columnWords.typeIcons,
             on: view.typeIcons,
             onSwitch: () => setView(switchTypeIcons(view))
-          }}
-          {...(laidOutApart(view, opened) ? { onReset: () => setView(resetColumns(view, opened)) } : {})}
+          })}
+          onReset={laidOutApart(view, opened) ? O.some(() => setView(resetColumns(view, opened))) : O.none()}
         />
       }
     >

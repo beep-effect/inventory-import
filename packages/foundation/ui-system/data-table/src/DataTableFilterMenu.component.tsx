@@ -26,6 +26,7 @@ import { PropertyApiName } from "@beep/table-schema/Identifier"
 
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
+import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
 import { useDirection } from "@inventory/ui/components/direction"
 import {
   Faceted,

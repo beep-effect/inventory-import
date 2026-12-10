@@ -95,7 +95,7 @@ export declare namespace PeopleRow {
   export interface Encoded {
     readonly memberId: MemberId.Encoded
     readonly name: DisplayName.Encoded
-    readonly email: O.Option<AccountEmail>
+    readonly email: O.Option<AccountEmail.Encoded>
     readonly role: Role.Encoded
     readonly joined: O.Option<DateTime.Utc>
   }

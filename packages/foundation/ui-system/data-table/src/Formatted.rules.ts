@@ -103,7 +103,7 @@ const textOf = (value: unknown): O.Option<string> =>
   P.isString(value)
     ? O.liftPredicate(value, Str.isNonEmpty)
     : Redacted.isRedacted(value)
-      ? textOf(Redacted.value(value))
+      ? value.pipe(Redacted.value, textOf)
       : O.isOption(value)
         ? O.flatMap(value, textOf)
         : O.none()

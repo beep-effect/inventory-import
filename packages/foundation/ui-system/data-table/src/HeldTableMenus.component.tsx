@@ -11,6 +11,7 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
+import * as Struct from "effect/Struct"
 import * as S from "effect/Schema"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import type * as Atom from "effect/reactivity/Atom"
@@ -194,7 +195,7 @@ const filterColumns: {
     facets: AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>
   ): ReadonlyArray<FilterMenuColumn> =>
     A.filterMap(
-      menuFields(table.columns, (column) => kindOf(table, column)),
+      menuFields(table.columns, (column) => R.get(table.filterKinds, column.property.name)),
       ({ column, kind, operators: offered }) => {
         const operators = A.filterMap(offered, (operator) =>
           operatorWord(kind, operator).pipe(
@@ -243,27 +244,30 @@ const FilterMenuRows = (props: { readonly table: MenuBinding }) => {
       align="end"
       onAdd={() =>
         O.map(A.head(columns), (column) =>
-          setState((now) => ({
-            ...now,
-            made: now.made + 1,
-            rows: A.append(
-              now.rows,
-              rowOf(`row-${now.made}`, {
-                property: PropertyApiName.make(column.id),
-                operator: A.headNonEmpty(column.operators).value,
-                texts: []
-              })
-            )
-          }))
+          setState((now) =>
+            Struct.assign(now, {
+              made: now.made + 1,
+              rows: A.append(
+                now.rows,
+                rowOf(`row-${now.made}`, {
+                  property: PropertyApiName.make(column.id),
+                  operator: A.headNonEmpty(column.operators).value,
+                  texts: []
+                })
+              )
+            })
+          )
         )
       }
       onChange={dual(2, (key: string, draft: RowDraft): void =>
-        setState((now) => ({ ...now, rows: replaceRow(now.rows, rowOf(key, draft)) }))
+        setState((now) => Struct.assign(now, { rows: replaceRow(now.rows, rowOf(key, draft)) }))
       )}
-      onRemove={(key) => setState((now) => ({ ...now, rows: A.filter(now.rows, (row) => row.key !== key) }))}
-      onReorder={(rows) => setState((now) => ({ ...now, rows }))}
-      onJoin={(join) => setState((now) => ({ ...now, join }))}
-      onReset={() => setState((now) => ({ ...now, rows: [] }))}
+      onRemove={(key) =>
+        setState((now) => Struct.assign(now, { rows: A.filter(now.rows, (row) => row.key !== key) }))
+      }
+      onReorder={(rows) => setState((now) => Struct.assign(now, { rows }))}
+      onJoin={(join) => setState((now) => Struct.assign(now, { join }))}
+      onReset={() => setState((now) => Struct.assign(now, { rows: [] }))}
     />
   )
 }

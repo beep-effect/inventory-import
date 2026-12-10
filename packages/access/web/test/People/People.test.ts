@@ -276,31 +276,31 @@ it.effect.each([
       assert(O.isSome(row), `${person.name} is listed`)
       return row.value
     }
-    const cellOf = (id: string, row: PeopleRow) => {
-      const column = A.findFirst(binding.columns, ({ property }) => property.name === id)
-      assert(O.isSome(column), `The ${id} column is present`)
-      return column.value.draw(row, reading)
+    const cellOf = (at: { readonly id: string; readonly row: PeopleRow }) => {
+      const column = A.findFirst(binding.columns, ({ property }) => property.name === at.id)
+      assert(O.isSome(column), `The ${at.id} column is present`)
+      return column.value.draw(at.row, reading)
     }
-    const shownOf = (id: string, row: PeopleRow) => {
-      const cell = cellOf(id, row)
-      assert(Drawn.$is("Shown")(cell), `The ${id} cell shows its value`)
+    const shownOf = (at: { readonly id: string; readonly row: PeopleRow }) => {
+      const cell = cellOf(at)
+      assert(Drawn.$is("Shown")(cell), `The ${at.id} cell shows its value`)
       return drawn(cell.element)
     }
     const displayOf = (id: string) => A.findFirst(binding.display, (display) => display.id === id)
-    expect(shownOf("role", rowOf(withoutEmail))).toBe("Viewer")
+    expect(shownOf({ id: "role", row: rowOf(withoutEmail) })).toBe("Viewer")
     // The name and email cells, drawn for anyone: the signed-in person's own row says so, and no email is blank.
-    expect(shownOf("name", rowOf(dana))).toContain("Dana Whitfield <span")
-    expect(shownOf("name", rowOf(dana))).toContain("(you)")
-    expect(shownOf("name", rowOf(sam))).toBe("Sam Okafor")
-    assert(Drawn.$is("Blank")(cellOf("email", rowOf(withoutEmail))), "No email is blank")
-    expect(shownOf("email", rowOf(sam))).toContain(">sam@example.test<")
+    expect(shownOf({ id: "name", row: rowOf(dana) })).toContain("Dana Whitfield <span")
+    expect(shownOf({ id: "name", row: rowOf(dana) })).toContain("(you)")
+    expect(shownOf({ id: "name", row: rowOf(sam) })).toBe("Sam Okafor")
+    assert(Drawn.$is("Blank")(cellOf({ id: "email", row: rowOf(withoutEmail) })), "No email is blank")
+    expect(shownOf({ id: "email", row: rowOf(sam) })).toContain(">sam@example.test<")
     // No joining time is a blank cell, which the table draws as Not set.
-    assert(Drawn.$is("Blank")(cellOf("joined", rowOf(sam))), "No joining time is blank")
+    assert(Drawn.$is("Blank")(cellOf({ id: "joined", row: rowOf(sam) })), "No joining time is blank")
     const removeColumn = displayOf("actions")
     if (canEdit) {
       expect(page).toContain("Add a person")
       // The role cell the table draws is a select; its props are what the cell is given.
-      expect(shownOf("role", rowOf(sam))).toContain('aria-label="Role of Sam Okafor"')
+      expect(shownOf({ id: "role", row: rowOf(sam) })).toContain('aria-label="Role of Sam Okafor"')
       const roleOf = (person: Person) => {
         const props = registry.get(roleCellOf(person.memberId))
         assert(O.isSome(props), "The member is still listed")
