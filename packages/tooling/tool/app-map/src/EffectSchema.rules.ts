@@ -8,6 +8,7 @@
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Formatter from "effect/Formatter"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
@@ -178,7 +179,11 @@ const union = (members: A.NonEmptyReadonlyArray<string>): string =>
 const printRef = Effect.fnUntraced(function* ({ node, keys, walk }: Keywords): Effect.fn.Return<string, ShapeRefused> {
   if (keys.length > 1) return yield* refused(walk)("$ref beside another keyword")
   const name = O.flatMap(definitionKey(node.$ref), (key) => HashMap.get(walk.names, key))
-  return O.isSome(name) ? name.value : yield* refused(into(walk)(["$ref"]))(`$ref ${quoted(String(node.$ref))}`)
+  return O.isSome(name)
+    ? name.value
+    : yield* refused(into(walk)(["$ref"]))(
+        `$ref ${quoted(P.isString(node.$ref) ? node.$ref : Formatter.format(node.$ref))}`
+      )
 })
 
 const printAnyOf = Effect.fnUntraced(function* ({

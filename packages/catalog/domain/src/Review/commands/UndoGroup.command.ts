@@ -12,8 +12,7 @@ import * as S from "effect/Schema"
 
 import * as Domain from "@alchemy.run/domain"
 
-import { withStatics } from "@beep/schema/SchemaUtils"
-
+import type { Actor } from "../../Actor/Actor.context.ts"
 import { CurrentActor } from "../../Actor/Actor.context.ts"
 import { Session } from "../../Actor/Session.middleware.ts"
 import { Group } from "../../Group/Group.aggregate.ts"
@@ -28,8 +27,10 @@ import {
   NotPermitted,
   ReviewMovedOn
 } from "../../Import/Import.rejection.ts"
+import type * as ImportState from "../../Import/Import.state.ts"
 import * as GroupCounted from "../../Import/events/GroupCounted.event.ts"
 import { $I } from "../../internal/identity.ts"
+import { rejectionUnion } from "../../internal/rejectionUnion.ts"
 import { ActStanding } from "../../values/ActStanding.value.ts"
 import { Change } from "../../values/Change.value.ts"
 import { ImportKey } from "../../values/ImportKey.id.ts"
@@ -77,7 +78,7 @@ export class Command extends Domain.Command(
   })
 ) {
   /** The rejection schemas this command declares, checked together at its caller. */
-  static readonly Rejection = S.Union(this.rejects).pipe(withStatics((schema) => ({ is: S.is(schema) })))
+  static readonly Rejection = rejectionUnion(this.rejects)
 }
 
 export declare namespace Command {
@@ -117,6 +118,27 @@ export type Decided = ReadonlyArray<
  * @category errors
  */
 export type Refusal = ReviewRefusal | DecidedBeforeTheConfirm | GroupedAfter | NotYourStep | ReviewMovedOn
+
+/**
+ * The decided group an undo names, as its sender may take it back: of this import and this organization, the step
+ * the undo names and still standing, and decided by the sender.
+ */
+const requireOwnGroup = Effect.fnUntraced(function* (act: {
+  readonly group: GroupState.Decided
+  readonly cmd: Command
+  readonly actor: Actor
+  readonly life: { readonly state: ImportState.Open }
+}): Effect.fn.Return<void, ImportNotFound | NotYourStep> {
+  const { group, cmd, actor, life } = act
+  // A group instance belongs to one import of one organization, for good.
+  if (group.importId !== cmd.importId || group.organizationId !== life.state.organizationId) {
+    return yield* ImportNotFound.make({ reason: NoImportThere })
+  }
+  if (group.change !== cmd.undo || ActStanding.guards.Undone(group.standing)) {
+    return yield* NotYourStep.make({ otherAuthor: false })
+  }
+  if (group.by !== actor.memberId) return yield* NotYourStep.make({ otherAuthor: true })
+})
 
 /**
  * What `UndoingGroup` decides of `UndoGroup`: the events to record on the import and on the group, or a refusal.
@@ -211,14 +233,7 @@ export const decide: {
     const { actor, life } = yield* openReview(read)
     if (cmd.opening !== life.state.confirms) return yield* ConfirmedSince.make({})
     if (!GroupState.guards.Decided(group.state)) return yield* NotYourStep.make({ otherAuthor: false })
-    // A group instance belongs to one import of one organization, for good.
-    if (group.state.importId !== cmd.importId || group.state.organizationId !== life.state.organizationId) {
-      return yield* ImportNotFound.make({ reason: NoImportThere })
-    }
-    if (group.state.change !== cmd.undo || ActStanding.guards.Undone(group.state.standing)) {
-      return yield* NotYourStep.make({ otherAuthor: false })
-    }
-    if (group.state.by !== actor.memberId) return yield* NotYourStep.make({ otherAuthor: true })
+    yield* requireOwnGroup({ group: group.state, cmd, actor, life })
     // What a standing confirm wrote is taken back with the import, not here.
     if (group.state.change <= life.state.confirmedAt) return yield* DecidedBeforeTheConfirm.make({})
     // A later group is still in force: what that one did was drawn on a screen that had this one. Once it is taken

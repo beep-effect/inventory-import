@@ -34,7 +34,7 @@ import { termOf } from "./Expression.ts"
 import type { Entry, Handled, Sourcing } from "./Facts.ts"
 import { statedBy, subjectOf } from "./Facts.ts"
 import type { Executor } from "./Sql.ts"
-import { NotCompilable, dialectOf, executorOf, make, setupFor } from "./Sql.ts"
+import { NotCompilable, dialectOf, executorOf, make, setupFor, withDialect } from "./Sql.ts"
 import type { Compiled, Table } from "./SqlCompile.ts"
 import {
   Dialect,
@@ -1290,19 +1290,10 @@ export const Store: {
   ): Layer.Layer<StoreKey<Name>, NotCompilable, SqlClient.SqlClient> =>
     Layer.effect(
       ontology.Store,
-      SqlClient.SqlClient.pipe(
-        Effect.flatMap((sql) =>
-          O.match(dialectOf(sql), {
-            onNone: () =>
-              Effect.fail(
-                NotCompilable.make({
-                  message: `The ontology ${termOf(ontology).name} has a compiler for Postgres, MySQL and SQLite, and the SqlClient speaks none of them.`
-                })
-              ),
-            onSome: (dialect) => over(ontology, { dialect, executor: executorOf(sql, dialect), options })
-          })
-        )
-      )
+      withDialect({
+        name: termOf(ontology).name,
+        build: ({ sql, dialect }) => over(ontology, { dialect, executor: executorOf(sql, dialect), options })
+      })
     )
 )
 

@@ -122,10 +122,7 @@ export const checkSummary = Effect.fn("Check.summary")(function* (
         (line) => line.text
       )
       const fromFile = A.isReadonlyArrayEmpty(printed) ? task.logFile : O.none()
-      const log = O.match(fromFile, {
-        onNone: () => repo.relative(companion, repo.root),
-        onSome: (file) => file
-      })
+      const log = O.getOrElse(fromFile, () => repo.relative(companion, repo.root))
       const text = yield* O.match(fromFile, {
         onNone: () => Effect.succeed(A.join(printed, "\n")),
         onSome: () => repo.text(repo.join(repo.root, log)).pipe(Effect.orElseSucceed(() => "Log could not be read"))

@@ -52,40 +52,38 @@ export const configuredProviders = (input: {
 })
 
 const googleProvider = (client: ProviderClient) => ({
-  google: {
-    clientId: client.clientId,
-    clientSecret: Redacted.value(client.clientSecret),
-    disableSignUp: true
-  }
+  clientId: client.clientId,
+  clientSecret: Redacted.value(client.clientSecret),
+  disableSignUp: true
 })
 
 const microsoftProvider = (client: ProviderClient) => ({
-  microsoft: {
-    clientId: client.clientId,
-    clientSecret: Redacted.value(client.clientSecret),
-    disableSignUp: true,
-    disableProfilePhoto: true
-  }
+  clientId: client.clientId,
+  clientSecret: Redacted.value(client.clientSecret),
+  disableSignUp: true,
+  disableProfilePhoto: true
 })
 
 /**
- * Better Auth's social providers and its verified-email linking rule, or nothing when neither provider is configured.
+ * Better Auth's social providers and its verified-email linking rule, or nothing when no provider is configured.
  * Linking stays on Better Auth's own rule: the provider must say the address is verified, and the Inventory account's
- * address must already be verified. Providers are not marked trusted, which would skip that check.
+ * address must already be verified (Better Auth's default, which its next minor makes unconditional). Providers are
+ * not marked trusted, which would skip that check.
  *
  * @category constructors
  */
 export const socialAuthOptions = (
-  providers: SocialProviders
+  configured: O.Option<SocialProviders>
 ): Pick<BetterAuthOptions, "socialProviders" | "account"> | Record<string, never> => {
-  const socialProviders = {
-    ...O.match(providers.google, { onNone: () => ({}), onSome: googleProvider }),
-    ...O.match(providers.microsoft, { onNone: () => ({}), onSome: microsoftProvider })
-  }
-  if (R.isEmptyRecord(socialProviders)) return {}
+  const google = O.flatMap(configured, (providers) => providers.google)
+  const microsoft = O.flatMap(configured, (providers) => providers.microsoft)
+  if (O.isNone(google) && O.isNone(microsoft)) return {}
   return {
-    socialProviders,
-    account: { accountLinking: { enabled: true, requireLocalEmailVerified: true } }
+    socialProviders: R.getSomes({
+      google: O.map(google, googleProvider),
+      microsoft: O.map(microsoft, microsoftProvider)
+    }),
+    account: { accountLinking: { enabled: true } }
   }
 }
 

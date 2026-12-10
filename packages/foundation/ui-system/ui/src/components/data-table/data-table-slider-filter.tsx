@@ -173,12 +173,14 @@ function DataTableSliderFilterContent<TData extends RowData>({
     if (event.key === "Enter") onDraftCommit()
   }
 
-  function onSliderValueChange(value: RangeValue) {
-    if (A.isArray(value) && value.length === 2) {
-      setDrafts([null, null])
-      onInvalidChange(false)
-      setRangeFilter([value[0], value[1]])
-    }
+  // A range slider hands back both thumbs' numbers; a single number (one thumb) is not this filter's.
+  function onSliderValueChange(value: unknown) {
+    if (!A.isArray(value) || value.length !== 2) return
+    const [start, end] = value
+    if (!P.isNumber(start) || !P.isNumber(end)) return
+    setDrafts([null, null])
+    onInvalidChange(false)
+    setRangeFilter([start, end])
   }
 
   function onReset(event: React.MouseEvent) {
@@ -190,34 +192,39 @@ function DataTableSliderFilterContent<TData extends RowData>({
 
   return (
     <Popover onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className="max-w-full shrink"
-          disabled={hasNoValues && columnFilterValue === undefined}
-        >
-          {columnFilterValue !== undefined ? (
-            <span
-              aria-hidden="true"
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              onClick={onReset}
-            >
-              <XCircle />
-            </span>
-          ) : (
-            <PlusCircle />
-          )}
-          <bdi className="truncate">{title}</bdi>
-          {columnFilterValue !== undefined ? (
-            <>
-              <Separator orientation="vertical" className="mx-0.5 data-vertical:h-4 data-vertical:self-center" />
-              <bdi className="truncate">
-                {formatValue(columnFilterValue[0])} - {formatValue(columnFilterValue[1])}
-                {unit !== undefined && Str.isNonEmpty(unit) ? ` ${unit}` : ""}
-              </bdi>
-            </>
-          ) : null}
-        </Button>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="outline"
+            className="max-w-full shrink"
+            disabled={hasNoValues && columnFilterValue === undefined}
+          />
+        }
+      >
+        {columnFilterValue !== undefined ? (
+          <span
+            aria-hidden="true"
+            className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+            onClick={onReset}
+          >
+            <XCircle />
+          </span>
+        ) : (
+          <PlusCircle />
+        )}
+        <bdi className="truncate">{title}</bdi>
+        {columnFilterValue !== undefined ? (
+          <>
+            <Separator
+              orientation="vertical"
+              className="mx-0.5 data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
+            />
+            <bdi className="truncate">
+              {formatValue(columnFilterValue[0])} - {formatValue(columnFilterValue[1])}
+              {unit !== undefined && Str.isNonEmpty(unit) ? ` ${unit}` : ""}
+            </bdi>
+          </>
+        ) : null}
       </PopoverTrigger>
       <PopoverContent aria-label={`${title} filter`} dir={dir} align="start" className="flex w-auto flex-col gap-4">
         <div className="flex flex-col gap-3">
@@ -267,11 +274,11 @@ function DataTableSliderFilterContent<TData extends RowData>({
               />
             </InputGroup>
           </div>
-          <Label htmlFor={`${id}-slider`} className="sr-only">
-            {title} slider
-          </Label>
+          {/* The slider is a group of two thumbs, named here and each by its own label; a label pointing at the group
+              would name nothing. */}
           <Slider
-            id={`${id}-slider`}
+            aria-label={`${title} slider`}
+            thumbLabels={["Minimum", "Maximum"]}
             min={min}
             max={max}
             step={step}

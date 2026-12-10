@@ -120,9 +120,7 @@ export const concealInPage = `(selector, value) => {
 const PageAnswer = S.Union([
   S.Struct({
     kind: S.tag("One"),
-    value: S.RedactedFromValue(
-      S.String.check(S.isPattern(/^[^\u0000-\u001f\u007f]+$/u), S.isMinLength(5), S.isMaxLength(4096))
-    )
+    value: S.RedactedFromValue(S.String.check(S.isPattern(/^\P{Cc}+$/u), S.isMinLength(5), S.isMaxLength(4096)))
   }),
   S.Struct({ kind: S.tag("None") }),
   S.Struct({ kind: S.tag("Many") }),
@@ -204,6 +202,9 @@ export const pageSecretSourceLive = Layer.effect(
     return PageSecretSource.of({ read, conceal })
   })
 )
+
+// literal-case: the DevTools endpoint names its target kind
+const isPageTarget = S.is(S.Literal("page"))
 
 const PagesAnswer = DevToolsPage.pipe(
   S.Array,
@@ -296,7 +297,7 @@ export const devToolsLive = Layer.effect(
     const pages: DevToolsShape["pages"] = Effect.gen(function* () {
       const response = yield* client.get(`http://127.0.0.1:${yield* port}/json/list`)
       const targets = yield* response.text.pipe(Effect.flatMap(PagesAnswer.decodeEffect))
-      return A.filter(targets, (target) => target.type === "page")
+      return A.filter(targets, (target) => isPageTarget(target.type))
     }).pipe(Effect.timeout("10 seconds"), secretFailure(browserUnavailable))
     const evaluate: DevToolsShape["evaluate"] = Effect.fnUntraced(
       function* ({

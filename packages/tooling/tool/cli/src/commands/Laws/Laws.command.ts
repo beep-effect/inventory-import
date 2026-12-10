@@ -83,6 +83,7 @@ import { ModuleFoldersFinding, moduleFolders } from "./ModuleFolders.check.ts"
 import { OrDieFinding, orDie } from "./OrDie.check.ts"
 import { PatternKeysFinding, patternKeys } from "./PatternKeys.check.ts"
 import { PrivatePathsFinding, privatePaths } from "./PrivatePaths.check.ts"
+import { processExits, processExitsSentence } from "./ProcessExits.check.ts"
 import { PropsTypesFinding, propsTypes } from "./PropsTypes.check.ts"
 import { withReach } from "./Reach.schema.ts"
 import { ScreensFinding, screens } from "./Screens.check.ts"
@@ -118,6 +119,7 @@ import {
 } from "./ToolLaws.command.ts"
 import { TrackedIgnoredFinding, trackedIgnored } from "./TrackedIgnored.check.ts"
 import { TryFinding, tryStatements } from "./Try.check.ts"
+import { TypedLintFinding, typedLint } from "./TypedLint.check.ts"
 import { UncheckedFinding, unchecked } from "./Unchecked.check.ts"
 import { UnionsFinding, unions } from "./Unions.check.ts"
 import { unrunExamples } from "./UnrunExamples.check.ts"
@@ -494,6 +496,24 @@ export const exportsCommand = Command.make("exports", {}, () =>
 )
 
 /**
+ * `laws clones`: `fallow dupes` finds no clone group in the repository.
+ *
+ * @category programs
+ */
+export const clonesCommand = Command.make("clones", {}, () =>
+  Effect.flatMap(
+    Effect.promise(() => import("./Clones.check.ts")),
+    ({ clones, clonesSentence }) => Effect.flatMap(clones(), emit(clonesSentence))
+  )
+).pipe(
+  Command.withShortDescription("fallow dupes finds no clone group in the repository"),
+  Command.withDescription(
+    "fallow dupes finds no clone group in the repository: each group is consolidated into one shared implementation, or, where a trace shows the copies must stay apart, given a reasoned duplicates.ignore entry in .fallowrc.jsonc"
+  ),
+  example({ does: "Checks that fallow dupes finds no clone group" })
+)
+
+/**
  * `laws fallow-projects`: every TypeScript project that compiles files is named for fallow's type-aware pass.
  *
  * @category programs
@@ -717,7 +737,7 @@ export const loggingPrivacyCommand = Command.make("logging-privacy", { files }, 
  * @category programs
  */
 export const lowerCommand = Command.make("lower", {}, () =>
-  Effect.flatMap(sweepLower(), emit(SweepFinding.sweepSentence))
+  Effect.flatMap(sweepLower, emit(SweepFinding.sweepSentence))
 ).pipe(
   Command.withDescription(
     "Lower any ledger of a dual or shape-rules law to what the tree holds; since the sweep there is none"
@@ -773,6 +793,24 @@ export const misusedSpreadCommand = Command.make("misused-spread", {}, () =>
     "No class instance, iterable or string is spread where the spread loses what it copies, in any code file git would commit outside .agents, the scratchpad included, read from every file's types: a class instance is copied with Struct.assign (`docs/standards/misused-spread.md`)"
   ),
   example({ does: "Checks that no committed code file spreads a class instance, an iterable or a string" })
+)
+
+/**
+ * `laws typed-lint`: the type-aware oxlint rules of its profile find nothing, in any code file git would commit outside
+ * `.agents`, in one type-aware run.
+ *
+ * @category programs
+ */
+export const typedLintCommand = Command.make("typed-lint", {}, () =>
+  Effect.flatMap(typedLint(), emit(TypedLintFinding.typedLintSentence))
+).pipe(
+  Command.withShortDescription(
+    "The typed lint rules find nothing, in any code file git would commit outside .agents, in one typed run"
+  ),
+  Command.withDescription(
+    "The type-aware oxlint rules of .oxlintrc.typed-lint.jsonc (typescript/no-base-to-string: no value is written as [object Object]; typescript/no-useless-default-assignment: no default where the value is always there; typescript/no-implied-eval: no code run from text) find nothing, in any code file git would commit outside .agents (and, for no-implied-eval, app-map's Shapes.test.ts), the scratchpad included, read from every file's types in one run, with no rule turned off"
+  ),
+  example({ does: "Checks that no committed code file breaks a typed lint rule" })
 )
 
 /**
@@ -1159,6 +1197,22 @@ export const privatePathsCommand = Command.make("private-paths", {}, () =>
 ).pipe(
   Command.withDescription("Check every repository file for private home paths and the scratchpad for private folders"),
   example({ does: "Checks repository files for private paths" })
+)
+
+/**
+ * `laws process-exits [file...]`: no code ends the process itself or writes its exit status, through any binding of
+ * the process. Given files it reads only those, which is how an edit is answered at once.
+ *
+ * @category programs
+ */
+export const processExitsCommand = Command.make("process-exits", { files }, (flags) =>
+  Effect.flatMap(processExits(flags.files), emit(processExitsSentence))
+).pipe(
+  Command.withShortDescription("No process.exit and no write to process.exitCode, in any first-party code file"),
+  Command.withDescription(
+    "No process.exit and no write to process.exitCode, through any binding of the process (the global, globalThis.process, an import of node:process under any name, its exit imported by name, require), in any first-party code file git would commit, tests and fixtures included; the skill bundles an upstream owner holds and the kit's hashed files are not read. An expected failure carries its status on the typed failure ([Runtime.errorExitCode]) and runMain applies it (`docs/standards/no-throw.md`)"
+  ),
+  example({ does: "Checks that no code ends the process itself or writes its exit status" })
 )
 
 /**
@@ -1653,7 +1707,7 @@ export const ciPartitionsCommand = Command.make("ci-partitions", {}, () =>
   Effect.flatMap(ciPartitions(), emit(CiPartitionsFinding.ciPartitionsSentence))
 ).pipe(
   Command.withDescription(
-    "Every workspace's task of the full tier and each half of the root laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every name and profile rule a partition gives exists"
+    "Every workspace's task of the full tier, each root law and the documentation laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every workspace, law and profile rule a partition names exists"
   ),
   example({ does: "Checks that the partition table holds each of CI's units of work once" })
 )
@@ -1792,6 +1846,7 @@ export const lawsCommand = Command.make("laws").pipe(
     boundariesCommand.pipe(withReach("offered to beep-effect")),
     causeStringCommand.pipe(withReach("offered to beep-effect")),
     ciPartitionsCommand.pipe(withReach("own")),
+    clonesCommand.pipe(withReach("own")),
     collectionsCommand.pipe(withReach("offered to beep-effect")),
     commentPathsCommand.pipe(withReach("offered to beep-effect")),
     componentNamesCommand.pipe(withReach("own")),
@@ -1849,6 +1904,7 @@ export const lawsCommand = Command.make("laws").pipe(
     placesCommand.pipe(withReach("own")),
     pluralLawCommand.pipe(withReach("own")),
     privatePathsCommand.pipe(withReach("offered to the kit")),
+    processExitsCommand.pipe(withReach("offered to beep-effect")),
     promisesCommand.pipe(withReach("offered to beep-effect")),
     propsTypesCommand.pipe(withReach("own")),
     provenanceCommand.pipe(withReach("offered to beep-effect")),
@@ -1879,6 +1935,7 @@ export const lawsCommand = Command.make("laws").pipe(
     trackedIgnoredCommand.pipe(withReach("offered to the kit")),
     tryCommand.pipe(withReach("offered to beep-effect")),
     typeImportsCommand.pipe(withReach("offered to beep-effect")),
+    typedLintCommand.pipe(withReach("offered to beep-effect")),
     uncheckedCommand.pipe(withReach("offered to beep-effect")),
     unionsCommand.pipe(withReach("offered to beep-effect")),
     unrunExamplesCommand.pipe(withReach("offered to beep-effect")),

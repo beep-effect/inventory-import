@@ -22,7 +22,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { serveCleanup } from "./CleanupControl.task.ts"
 import type { DriverEndpoint } from "./DriverEndpoint.schema.ts"
 import { cleanupHttpRecords } from "./HttpCleanup.task.ts"
-import { driverEndpoint, openOwnedBrowser } from "./OwnedBrowser.task.ts"
+import { driverEndpoint, launchSettings, openOwnedBrowser, resumeProfile } from "./OwnedBrowser.task.ts"
 import { makeRawFolder } from "./RawFolder.task.ts"
 import type { RecordJournalError, RecordJournalShape } from "./RecordJournal.service.ts"
 import { RecordJournal } from "./RecordJournal.service.ts"
@@ -62,9 +62,16 @@ interface Landing {
 }
 
 /**
- * Install the caller's request policy while offline on both launches. Keep the target lease as the
- * first browser closes and the second launch reuses its private profile. The raw directory retains
- * the small verification receipt even when the signed-in state was lost.
+ * Run a session that the person signs in to in one browser and that records in a second, verified on its landing page
+ *
+ * **Details**
+ *
+ * The caller's request policy is installed while offline on both launches. The target lease is kept as the first
+ * browser closes, and the second launch reuses its private profile. The raw directory retains the small verification
+ * receipt even when the signed-in state was lost.
+ *
+ * Only the sign-in browser may open on the person's own screen (`signInOnScreen`); the recording browser opens on the
+ * hidden display, and a run that cannot open it there is refused before the sign-in browser opens.
  *
  * @category programs
  */
@@ -72,9 +79,12 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   readonly target: Target
   readonly targetDirectory: string
   readonly headless: boolean
+  readonly signInOnScreen?: boolean
   /** Open a loopback debugging port on the recording launch only; the sign-in launch never has one. */
   readonly driverEndpoint?: boolean
   readonly onDirectory?: (directory: string) => void
+  /** An earlier run of the same target whose browser profile, and the session it holds, this run starts from. */
+  readonly resume?: string | undefined
   readonly installGuard: (session: JournaledSession) => Effect.Effect<void, E, R>
   readonly signIn: (session: BrowserSession) => Effect.Effect<void, E, R>
   readonly inspect: (session: BrowserSession) => Effect.Effect<Landing, E, R>
@@ -84,15 +94,23 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
   E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
   FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
 > {
+  // The recording browser always opens hidden: a run that cannot open it there stops before the person signs in.
+  yield* launchSettings({ headless: input.headless, onScreen: false })
   const fs = yield* FileSystem.FileSystem
   const paths = yield* Path.Path
   const directory = yield* makeRawFolder({ raw: input.target.folders.raw, targetDirectory: input.targetDirectory })
   input.onDirectory?.(directory)
   const pace = yield* makeSessionPace(input.target)
   const lease = yield* sessionLock({ lock: input.target.folders.lock, targetDirectory: input.targetDirectory })
-  const open = Effect.fnUntraced(function* (
-    recording: boolean
-  ): Effect.fn.Return<
+  // Under the lock: no other run of this target has the earlier profile open while it is copied.
+  if (input.resume !== undefined) yield* resumeProfile({ run: input.resume, directory })
+  const open = Effect.fnUntraced(function* ({
+    recording,
+    onScreen
+  }: {
+    readonly recording: boolean
+    readonly onScreen: boolean
+  }): Effect.fn.Return<
     JournaledSession,
     E | string | ReadonlyArray<string> | PlatformError.PlatformError | RecordJournalError,
     FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner | Scope.Scope | R
@@ -104,7 +122,8 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
       lease,
       lock: input.target.folders.lock,
       offline: true,
-      headless: input.headless
+      headless: input.headless,
+      onScreen
     })
     const journal =
       input.target.folders.records === undefined || input.target.prefix === undefined
@@ -120,13 +139,14 @@ export const withVerifiedSession = Effect.fn("Map.withVerifiedSession")(function
     })
     return { context, pace, journal }
   })
-  yield* open(false).pipe(
+  // Only the sign-in browser may open on the person's own screen, and only when they asked for it.
+  yield* open({ recording: false, onScreen: input.signInOnScreen ?? false }).pipe(
     Effect.flatMap(({ context }) => input.signIn({ context, pace })),
     Effect.scoped
   )
   return yield* Effect.scoped(
     Effect.gen(function* () {
-      const { context, journal } = yield* open(true)
+      const { context, journal } = yield* open({ recording: true, onScreen: false })
       const landing = yield* input.inspect({ context, pace })
       const now = yield* DateTime.now
       const encoded = yield* SessionCheckFromJson.encodeEffect({

@@ -7,6 +7,7 @@
 "use client"
 
 import * as A from "effect/Array"
+import * as Formatter from "effect/Formatter"
 import * as P from "effect/Predicate"
 import * as Str from "effect/String"
 
@@ -214,7 +215,7 @@ function DataTableToolbarFilter<TData extends RowData>({ column }: DataTableTool
   })
 }
 
-interface DataTableFilterInputProps<TData extends RowData> extends React.ComponentProps<"input"> {
+interface DataTableFilterInputProps<TData extends RowData> extends React.ComponentProps<typeof Input> {
   column: Column<DataTableFeatures, TData>
   unit?: string | undefined
 }
@@ -258,9 +259,9 @@ function readFilterInputValue(value: unknown) {
   }
 
   if (A.isArray(value)) {
-    // As the native join: a missing item is empty, any other is its string.
+    // As the native join: a missing item is empty, a text is itself, any other is written out.
     return A.join(
-      A.map(value, (item) => (P.isNullish(item) ? "" : String(item))),
+      A.map(value, (item) => (P.isNullish(item) ? "" : P.isString(item) ? item : Formatter.format(item))),
       ","
     )
   }

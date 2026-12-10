@@ -26,6 +26,7 @@ export const Group = LiteralKit([
   "changes",
   "check",
   "ci",
+  "commits",
   "config-sync",
   "conflicts",
   "create-package",
@@ -49,6 +50,7 @@ export const Group = LiteralKit([
   "purge",
   "push",
   "quality",
+  "quickbooks-online",
   "release",
   "schema-idioms",
   "scratch",
@@ -75,6 +77,7 @@ export declare namespace Group {
     | "changes"
     | "check"
     | "ci"
+    | "commits"
     | "config-sync"
     | "conflicts"
     | "create-package"
@@ -98,6 +101,7 @@ export declare namespace Group {
     | "purge"
     | "push"
     | "quality"
+    | "quickbooks-online"
     | "release"
     | "schema-idioms"
     | "scratch"

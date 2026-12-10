@@ -11,7 +11,6 @@ options:
   - "List only, remove on request"
 recommended: "Remove if only build outputs"
 answer: "Remove if only build outputs"
-decides: goals/check-footprint#16
 ---
 
 I chose what the clean-up does with an

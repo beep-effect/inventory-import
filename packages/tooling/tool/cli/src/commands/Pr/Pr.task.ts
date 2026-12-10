@@ -27,6 +27,8 @@ import { readRemoteRefs } from "../../GitAnswer.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readLine, readLines, readRepoPath } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { withRolledUpTrailers } from "../Commits/Commits.rules.ts"
+import { rollupRange } from "../Commits/Commits.task.ts"
 import { GitHub, SWEEP_LABEL, bodyUpdate, newPullRequest } from "./GitHub.service.ts"
 import { KeptRef, keptRef } from "./PrHook.schema.ts"
 import type { StampContext, TwinState } from "./Provenance.rules.ts"
@@ -347,6 +349,18 @@ const openingLabels = (request: OpenRequest): ReadonlyArray<string> => [
   ...(request.agentLoop ? [loopLabel] : [])
 ]
 
+/** Appends the branch's rolled-up Change-Class and Advances trailers to `body`, leaving `body` untouched on git error. */
+const rolledUpBody = Effect.fnUntraced(function* (input: {
+  readonly body: string
+  readonly base: string
+}): Effect.fn.Return<string, never, Repo> {
+  const rolled = yield* rollupRange(`origin/${input.base}..HEAD`).pipe(Effect.option)
+  return O.match(rolled, {
+    onNone: () => input.body,
+    onSome: (record) => withRolledUpTrailers({ body: input.body, record })
+  })
+})
+
 /**
  * `pr open`: refuses unless the branch's head is on origin, a branch that puts a file back to its copy before a change
  * its base has (unless `revert`), and a sweep while another sweep is open; opens the pull
@@ -380,7 +394,8 @@ export const openPr = Effect.fn("Pr.open")(function* (
       message: `pr open: no pull request is open for ${branch}; opening one needs --title and --body-file.`
     })
   }
-  const body = yield* bodyText(asked.value.bodyFile)
+  const rawBody = yield* bodyText(asked.value.bodyFile)
+  const body = yield* rolledUpBody({ body: rawBody, base: request.base })
   const number = yield* github.create(
     newPullRequest({
       title: asked.value.title,

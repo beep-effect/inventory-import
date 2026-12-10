@@ -182,22 +182,22 @@ export const applyChange = (input: {
     Hide: (change) => visible(change.column, false),
     Show: (change) => visible(change.column, true),
     Clear: (change) => {
-      const all = change.what === "Everything"
+      /** Whether this clear empties one part of the view: its own part, or every part when it clears everything. */
+      const clears = (part: typeof change.what): boolean => change.what === "Everything" || change.what === part
       return {
         state: ViewState.make({
-          sorting: all || change.what === "Sorting" ? [] : state.sorting,
-          filters: all || change.what === "Filters" ? [] : state.filters,
-          search: all || change.what === "Search" ? "" : state.search,
-          visibility: all || change.what === "Columns" ? opened.visibility : state.visibility
+          sorting: clears("Sorting") ? [] : state.sorting,
+          filters: clears("Filters") ? [] : state.filters,
+          search: clears("Search") ? "" : state.search,
+          visibility: clears("Columns") ? opened.visibility : state.visibility
         }),
         patch: Patch.make({
-          sorting: O.liftPredicate(state.sorting, () => all || change.what === "Sorting"),
-          filterRestore:
-            all || change.what === "Filters"
-              ? FilterRestore.cases.All.make({ filters: state.filters })
-              : FilterRestore.cases.None.make({}),
-          search: O.liftPredicate(state.search, () => all || change.what === "Search"),
-          visibility: O.liftPredicate(state.visibility, () => all || change.what === "Columns")
+          sorting: O.liftPredicate(state.sorting, () => clears("Sorting")),
+          filterRestore: clears("Filters")
+            ? FilterRestore.cases.All.make({ filters: state.filters })
+            : FilterRestore.cases.None.make({}),
+          search: O.liftPredicate(state.search, () => clears("Search")),
+          visibility: O.liftPredicate(state.visibility, () => clears("Columns"))
         })
       }
     }

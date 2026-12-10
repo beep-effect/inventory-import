@@ -12,8 +12,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/component
  *
  * @category models
  */
-export type ToolButtonProps = Omit<React.ComponentProps<typeof Button>, "variant" | "size"> & {
+export type ToolButtonProps = Omit<React.ComponentProps<typeof Button>, "variant" | "size" | "children"> & {
   readonly label: string
+  /** The icon. */
+  readonly children?: React.ReactNode
   /** The tooltip, when it says more than the label (a shortcut, the step it would undo). */
   readonly tip?: string
   readonly narrow: boolean
@@ -38,20 +40,23 @@ export function ToolButton({
   ...rest
 }: ToolButtonProps) {
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          variant={variant}
-          size={narrow ? "icon-touch" : "icon-sm"}
-          aria-label={label}
-          aria-disabled={disabled === true ? true : undefined}
-          onClick={(event) => {
-            if (disabled !== true) onClick?.(event)
-          }}
-          {...rest}
-        >
-          {children}
-        </Button>
+    // A tip that repeats the button's name names it; one that says more describes it.
+    <Tooltip type={tip === label ? "label" : "description"}>
+      <TooltipTrigger
+        render={
+          <Button
+            variant={variant}
+            size={narrow ? "icon-touch" : "icon-sm"}
+            aria-label={label}
+            aria-disabled={disabled === true ? true : undefined}
+            onClick={(event) => {
+              if (disabled !== true) onClick?.(event)
+            }}
+            {...rest}
+          />
+        }
+      >
+        {children}
       </TooltipTrigger>
       <TooltipContent>{tip}</TooltipContent>
     </Tooltip>

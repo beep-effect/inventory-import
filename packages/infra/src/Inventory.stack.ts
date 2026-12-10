@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import * as Config from "effect/Config"
+import * as ConfigProvider from "effect/ConfigProvider"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -54,6 +55,8 @@ import {
   Hostname,
   PlanSource,
   StagePlan,
+  StagingAuthStore,
+  StagingStageName,
   TelemetrySource,
   TestPassword
 } from "./Stage.schema.ts"
@@ -70,7 +73,14 @@ import {
   testPasswordOf,
   withoutModelKeyFlag
 } from "./StagePlan.rules.ts"
-import { authIntegration, trialEmail, trialResend, trialTurnstile } from "./internal/authIntegration.ts"
+import {
+  authIntegration,
+  integrationSiteWorker,
+  integrationSwitchRefusal,
+  integrationSwitches,
+  trialEmail,
+  trialResend
+} from "./internal/authIntegration.ts"
 import { exactTrueOf, inWorkflow, refusalsAsConfig, secretOf, signUpListOf, textOf } from "./internal/deployment.ts"
 import { $I } from "./internal/identity.ts"
 import {
@@ -79,6 +89,7 @@ import {
   stagingCloudflareConfigLayer,
   stagingTokenVariable
 } from "./internal/staging.ts"
+import { stagingAuthNeonOrgVariable, stagingAuthStore, stagingAuthStorePhase } from "./internal/stagingAuthStore.ts"
 
 const DocumentationHostname = Hostname.pipe(
   S.check(
@@ -114,6 +125,9 @@ const providerSecretNames = [
   "MICROSOFT_CLIENT_SECRET"
 ] as const
 
+/** What staging's PostgreSQL store needs from 1Password on a workstation: Neon's key and the organization. */
+const stagingAuthStoreSecretNames = ["NEON_API_KEY", stagingAuthNeonOrgVariable] as const
+
 const configuredTestPassword = (stage: string) => {
   const source = givenPasswordSource(stage)
   return secretOf(source.variable).pipe(
@@ -136,8 +150,8 @@ export const GivenSignInSecret = Context.Reference<O.Option<Redacted.Redacted<st
 /**
  * The settings a personal stage's site is given from the app's `.dev.vars` (`localSettingNames`), each as a secret,
  * since some are: the local stack (`InventoryLocal.stack.ts`) reads them, and they are held in memory, never in
- * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` won over
- * `wrangler.jsonc` when Vite ran the Worker alone. A deployed stage never reads them.
+ * Alchemy's state on disk. Each one given wins over the stack's own setting of that name, as `.dev.vars` wins over
+ * `cloudflare.config.ts` when Vite runs the Worker alone. A deployed stage never reads them.
  *
  * @category services
  */
@@ -187,9 +201,51 @@ const trialResources = Effect.gen(function* () {
   const email = inbox && O.isNone(resend) ? yield* Effect.asSome(trialEmail) : O.none()
   const accessOnly = StagePlan.guards.AuthAccess(plan)
   const trial = accessOnly || inbox ? yield* Effect.asSome(authIntegration) : O.none()
-  const widget = O.isSome(resend) ? yield* trialTurnstile : O.none()
-  return { resend, widget, email, accessOnly, trial }
+  // The integration stage on workers.dev turns on its own two switches: the Turnstile test keys and the plugin routes.
+  const switches = O.isSome(resend)
+  return { resend, switches, email, accessOnly, trial }
 })
+
+/**
+ * Staging's PostgreSQL store for Better Auth, by the phase its deploy names: none on D1, declared from `Standby`, and
+ * bound to both Workers on `Postgres` with a directory token minted for it. Every other stage declares none.
+ */
+const standingAuthStore = Effect.gen(function* () {
+  const plan = yield* InfraStage
+  const phase = StagePlan.guards.Staging(plan) ? yield* stagingAuthStorePhase : StagingAuthStore.Enum.D1
+  const store = StagingAuthStore.is.D1(phase) ? O.none() : yield* Effect.asSome(stagingAuthStore)
+  // The site's PostgreSQL composition serves the directory too; nobody is given this token, so it opens nothing.
+  const bound = StagingAuthStore.is.Postgres(phase)
+    ? yield* O.match(store, {
+        onNone: () => Effect.succeedNone,
+        onSome: (declared) =>
+          Alchemy.Random("StagingDirectoryToken", { bytes: 32 }).pipe(
+            Effect.map((token) => O.some({ ...declared, credential: token.text }))
+          )
+      })
+    : O.none()
+  return { phase, store, bound }
+})
+
+/**
+ * What the integration stage's own switches add to the site: its pinned Worker name, its bindings and its output.
+ * Every other stage gets nothing.
+ */
+const integrationSite = (switches: boolean) =>
+  switches
+    ? {
+        pinnedName: O.some(integrationSiteWorker),
+        bindings: integrationSwitches,
+        outputs: { authTurnstileSiteKey: integrationSwitches.AUTH_TURNSTILE_SITE_KEY }
+      }
+    : { pinnedName: O.none<string>(), bindings: {}, outputs: {} }
+
+/** Refuse a stage other than the integration stage whose site bindings carry its switches. */
+const refuseSwitches = (input: Parameters<typeof integrationSwitchRefusal>[0]) =>
+  O.match(integrationSwitchRefusal(input), {
+    onNone: () => Effect.void,
+    onSome: (message) => Effect.fail(new Config.ConfigError(new ConfigProvider.SourceError({ message })))
+  })
 
 const workerSignInSecret = Effect.gen(function* () {
   const plan = yield* InfraStage
@@ -244,6 +300,24 @@ const workerSettings = Effect.gen(function* () {
 })
 
 /**
+ * Production sends a plain-HTTP request for its address to the same address over HTTPS, path and query kept. The
+ * zone is looked up, never managed. A Page Rule matches the production host alone and is a record of its own: the
+ * zone's redirect phase holds the beep-effect website's rule for www, which a Ruleset would own and overwrite, and
+ * the zone-wide setting would change the zone's other hosts too. Every other stage declares nothing.
+ */
+const httpsRedirect = Effect.gen(function* () {
+  // decision: 2026-12-06-the-https-redirect-is-added-as-code-and-benjamin-approves-the-apply
+  const plan = yield* InfraStage
+  if (!StagePlan.guards.Production(plan)) return
+  const zone = Cloudflare.Zone.Zone.lookup({ name: plan.address.zone })
+  yield* Cloudflare.PageRule.PageRule("HttpsRedirect", {
+    zoneId: zone.zoneId,
+    target: `http://${plan.address.hostname}/*`,
+    actions: [{ id: "always_use_https" }]
+  })
+})
+
+/**
  * What the app is made of, for the stage whose plan it is given: the database, the sign-in secret, and the website and model Workers. The deployed stack below gives it a deployed stage's plan; the trial of `alchemy dev`
  * (`InventoryDev.stack.ts`) gives it a personal stage's, on a person's own machine.
  *
@@ -255,7 +329,9 @@ export const inventory = Effect.gen(function* () {
   const path = yield* Path.Path
   const app = path.resolve(import.meta.dirname, "../../../apps/inventory")
 
-  const { resend, widget, email, accessOnly, trial } = yield* trialResources
+  const { resend, switches, email, accessOnly, trial } = yield* trialResources
+  const integration = integrationSite(switches)
+  const standing = yield* standingAuthStore
 
   const database = yield* Cloudflare.D1.Database("Database", {
     migrations: path.join(app, "migrations"),
@@ -372,7 +448,10 @@ export const inventory = Effect.gen(function* () {
         secret: signInSecret,
         secureCookies: site.secureCookies,
         ...O.getSomesStruct({
-          authDatabase: O.map(trial, ({ connection }) => connection),
+          authDatabase: trial.pipe(
+            O.map(({ connection }) => connection),
+            O.orElse(() => O.map(standing.bound, ({ connection }) => connection))
+          ),
           localTelemetry: localCollector
         })
       })
@@ -386,8 +465,10 @@ export const inventory = Effect.gen(function* () {
     )
   )
 
+  // decision: 2026-12-09-pin-the-integration-worker-name
+  const websiteName = O.orElse(integration.pinnedName, () => named("website"))
   const websiteProps = {
-    ...O.match(named("website"), { onNone: () => ({}), onSome: (name) => ({ name }) }),
+    ...O.match(websiteName, { onNone: () => ({}), onSome: (name) => ({ name }) }),
     // Written out: `enable_request_signal` exposes client disconnects through `Request.signal`. Better Auth's password hashing needs `nodejs_compat`, and Alchemy does not add it for this date.
     compatibility: { date: "2026-11-01", flags: ["nodejs_compat" as const, "enable_request_signal" as const] },
     observability: O.match(destinations, {
@@ -421,7 +502,7 @@ export const inventory = Effect.gen(function* () {
       // Standalone Vite development uses in-memory models when the binding is absent.
       MODEL: models,
       // The coarse limit in front of sign-in and the model (the app's `AddressLimit.service.ts`): the same two numbers as
-      // `wrangler.jsonc`. The namespace is one for the account, so the app keys each count by its own host.
+      // `cloudflare.config.ts`. The namespace is one for the account, so the app keys each count by its own host.
       ABUSE_LIMIT: Cloudflare.RateLimit("ABUSE_LIMIT", { namespaceId: 1001, simple: { limit: 30, period: 60 } }),
       // Each stage trusts its own address; none is kept by hand.
       BETTER_AUTH_URL: O.match(email, {
@@ -441,6 +522,15 @@ export const inventory = Effect.gen(function* () {
         })
       }),
       ...(accessOnly ? { AUTH_TRIAL_ACCESS_ONLY: "true" } : {}),
+      // Staging on PostgreSQL runs the site's PostgreSQL composition with no sender: sign-in codes stay off, as on D1.
+      ...O.match(standing.bound, {
+        onNone: () => ({}),
+        onSome: ({ connection, credential }) => ({
+          AUTH_DATABASE: connection,
+          AUTH_SCIM_TOKEN: credential,
+          AUTH_TRIAL_ACCESS_ONLY: "true"
+        })
+      }),
       ...O.match(email, {
         onNone: () => ({}),
         onSome: ({ mail, sender }) => ({ AUTH_EMAIL: mail, AUTH_EMAIL_FROM: sender })
@@ -449,10 +539,8 @@ export const inventory = Effect.gen(function* () {
         onNone: () => ({}),
         onSome: ({ from, mailbox, key }) => ({ AUTH_EMAIL_FROM: from, AUTH_RESEND_TO: mailbox, AUTH_RESEND_KEY: key })
       }),
-      ...O.match(widget, {
-        onNone: () => ({}),
-        onSome: (widget) => ({ AUTH_TURNSTILE_SITE_KEY: widget.sitekey, AUTH_TURNSTILE_SECRET: widget.secret })
-      }),
+      // decision: 2026-12-09-integration-stage-test-keys-and-routes
+      ...integration.bindings,
       BETTER_AUTH_SECRET: signInSecret,
       ...googleEnv,
       ...microsoftEnv,
@@ -477,12 +565,14 @@ export const inventory = Effect.gen(function* () {
       ...localSettings
     }
   }
+  yield* refuseSwitches({ integration: StagePlan.guards.AuthIntegration(plan), bindings: websiteProps.env })
   const assets = { notFoundHandling: "single-page-application" as const, runWorkerFirst: ["/api/*"] }
   const website = yield* previewBuild
     ? Cloudflare.Worker("Website", {
         ...websiteProps,
-        main: path.join(app, "dist/inventory/index.js"),
-        assets: { ...assets, directory: path.join(app, "dist/client") },
+        // What the app's `vite build` wrote: the Cloudflare plugin's build output, the Worker's code and its assets.
+        main: path.join(app, ".cloudflare/output/v1/workers/default/bundle/index.js"),
+        assets: { ...assets, directory: path.join(app, ".cloudflare/output/v1/workers/default/assets") },
         dev: { port: 4174 }
       })
     : Cloudflare.Website.Vite("Website", {
@@ -492,6 +582,8 @@ export const inventory = Effect.gen(function* () {
         main: "src/server/worker.main.ts",
         assets
       })
+
+  yield* httpsRedirect
 
   const docsHost = StagePlan.guards.Staging(plan) ? yield* textOf("DOCS_PUBLIC_HOSTNAME") : O.none()
   const docs = yield* docsHost.pipe(
@@ -518,7 +610,7 @@ export const inventory = Effect.gen(function* () {
     stage: plan.stage,
     url: website.url,
     ...O.match(docs, { onNone: () => ({}), onSome: ({ url }) => ({ docs: url }) }),
-    ...O.getSomesStruct({ authTurnstileSiteKey: O.map(widget, (widget) => widget.sitekey) }),
+    ...integration.outputs,
     ...O.match(trial, {
       onNone: () => ({}),
       onSome: ({ branch, project, connection }) => ({
@@ -534,6 +626,19 @@ export const inventory = Effect.gen(function* () {
     ...O.match(email, {
       onNone: () => ({}),
       onSome: ({ subdomain }) => ({ authSenderId: subdomain.subdomainId, authSenderReady: subdomain.enabled })
+    }),
+    // What `auth store copy` and `auth store readback` read as AUTH_STORE_*: ids only.
+    ...O.match(standing.store, {
+      onNone: () => ({}),
+      onSome: ({ project, branch, connection }) => ({
+        authStore: standing.phase,
+        authSiteWorker: website.workerName,
+        authModelWorker: models.workerName,
+        authProjectId: project.projectId,
+        authBranchId: branch.branchId,
+        authHyperdriveId: connection.hyperdriveId,
+        authRosterId: database.databaseId
+      })
     }),
     model: O.match(modelKey, { onNone: () => "the rules answer", onSome: () => "a model answers" }),
     signUp: O.match(signUp, { onNone: () => "closed", onSome: () => "the named emails" }),
@@ -563,12 +668,18 @@ export const inventory = Effect.gen(function* () {
  */
 export const stackProviders = Layer.mergeAll(Cloudflare.providers(), DomainCloudflare.providers()).pipe(
   Layer.provideMerge(
-    Alchemy.Stage.pipe(
-      Effect.map((stage) =>
-        AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) ? Neon.providers() : Layer.empty
-      ),
-      Layer.unwrap
-    )
+    Effect.gen(function* () {
+      const stage = yield* Alchemy.Stage
+      // Staging asks for Neon only once its deploy names a PostgreSQL phase, so a deploy on D1 needs no Neon key. An
+      // unreadable phase loads Neon too: the stack reads the same variable and stops there, naming it.
+      const declared = yield* stagingAuthStorePhase.pipe(
+        Effect.match({ onFailure: () => true, onSuccess: (phase) => !StagingAuthStore.is.D1(phase) })
+      )
+      const standing = StagingStageName.is(stage) && declared
+      return AuthIntegrationStageName.is(stage) || AuthAccessPlan.isStage(stage) || standing
+        ? Neon.providers()
+        : Layer.empty
+    }).pipe(Layer.unwrap)
   )
 )
 
@@ -594,6 +705,7 @@ export default Alchemy.Stack(
               ? [
                   ...secretNamesOf(plan),
                   ...providerSecretNames,
+                  ...stagingAuthStoreSecretNames,
                   stagingAccountVariable,
                   stagingTokenVariable,
                   previewAccountVariable,

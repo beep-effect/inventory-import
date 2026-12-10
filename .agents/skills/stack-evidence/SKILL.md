@@ -26,6 +26,7 @@ into `~/.cache/app-map/stack` (change it with `--cache`, never to a folder insid
 | Host list (third-party-web) | the hosts the capture requested outside the target's own | Inferred |
 | Library signatures (retire.js at a pinned commit) | the text of each saved script, with the known vulnerabilities of the version found | Observed |
 | Page keys | public keys in a page or script: a publishable key that encodes a host, a public token with no subject and its issuer, a keyed error-reporting address | Inferred |
+| Framework markers (this package's `StackMarkers.data.ts`) | the text of each saved script: strings a UI framework writes into its own build and a minifier keeps (`Symbol.for` keys, `__reactFiber$`, the version it exports), for React, React DOM and Radix UI | Observed |
 
 Session values never reach the report: `set-cookie` headers are skipped, cookies are read by name only, a key is
 shown by its first twelve characters, and a token that carries a subject (a person's) is not decoded.

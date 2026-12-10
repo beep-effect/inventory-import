@@ -45,6 +45,14 @@ export declare namespace SchemaWireType {
   export type Encoded = "string" | "number" | "bigint" | "date" | "other"
 }
 
+/** The first sentence of an export's documentation and its `@category`, each when present. */
+const documentedFields = {
+  summary: S.Option(S.String).pipe(
+    S.annotateKey({ description: "The first prose sentence in the declaration documentation, when present" })
+  ),
+  category: S.Option(S.String).pipe(S.annotateKey({ description: "The documentation category, when present" }))
+}
+
 /**
  * A shipped schema value: its decoded and encoded type text, the first sentence of its JSDoc and its `@category`.
  *
@@ -60,10 +68,7 @@ export class SchemaIndexCodec extends S.Opaque<SchemaIndexCodec, { readonly bran
     name: S.String.pipe(S.annotateKey({ description: "The exported schema or helper name" })),
     decoded: S.String.pipe(S.annotateKey({ description: "The decoded type as printed by TypeScript" })),
     encoded: S.String.pipe(S.annotateKey({ description: "The encoded type as printed by TypeScript" })),
-    summary: S.Option(S.String).pipe(
-      S.annotateKey({ description: "The first prose sentence in the declaration documentation, when present" })
-    ),
-    category: S.Option(S.String).pipe(S.annotateKey({ description: "The documentation category, when present" }))
+    ...documentedFields
   }).pipe(
     $I.annotate("SchemaIndexCodec", {
       description:
@@ -102,10 +107,7 @@ export class SchemaIndexCheck extends S.Opaque<SchemaIndexCheck, { readonly bran
     kind: S.tag("Check").pipe(S.annotateKey({ description: "The kind this value represents" })),
     name: S.String.pipe(S.annotateKey({ description: "The exported schema or helper name" })),
     input: S.String.pipe(S.annotateKey({ description: "The type this check accepts" })),
-    summary: S.Option(S.String).pipe(
-      S.annotateKey({ description: "The first prose sentence in the declaration documentation, when present" })
-    ),
-    category: S.Option(S.String).pipe(S.annotateKey({ description: "The documentation category, when present" }))
+    ...documentedFields
   }).pipe(
     $I.annotate("SchemaIndexCheck", {
       description:
@@ -142,10 +144,7 @@ export class SchemaIndexCombinator extends S.Opaque<SchemaIndexCombinator, { rea
   S.Struct({
     kind: S.tag("Combinator").pipe(S.annotateKey({ description: "The kind this value represents" })),
     name: S.String.pipe(S.annotateKey({ description: "The exported schema or helper name" })),
-    summary: S.Option(S.String).pipe(
-      S.annotateKey({ description: "The first prose sentence in the declaration documentation, when present" })
-    ),
-    category: S.Option(S.String).pipe(S.annotateKey({ description: "The documentation category, when present" }))
+    ...documentedFields
   }).pipe(
     $I.annotate("SchemaIndexCombinator", {
       description:
@@ -249,10 +248,7 @@ export class SchemaGetterEntry extends S.Opaque<SchemaGetterEntry, { readonly br
   S.Struct({
     module: SchemaGetterModule.pipe(S.annotateKey({ description: "The Effect module that exports this value" })),
     name: S.String.pipe(S.annotateKey({ description: "The exported schema or helper name" })),
-    summary: S.Option(S.String).pipe(
-      S.annotateKey({ description: "The first prose sentence in the declaration documentation, when present" })
-    ),
-    category: S.Option(S.String).pipe(S.annotateKey({ description: "The documentation category, when present" }))
+    ...documentedFields
   }).pipe(
     $I.annotate("SchemaGetterEntry", {
       description:

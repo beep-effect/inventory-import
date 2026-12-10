@@ -5,12 +5,10 @@
  */
 
 import { sql } from "drizzle-orm"
-import { check, foreignKey, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { check, integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core"
 
-import { organization } from "@inventory/access-host/Organization.table"
-
-import { importDraft } from "./ImportDraft.table.ts"
 import { catalogChecks } from "./internal/catalogChecks.ts"
+import { draftLinks } from "./internal/draftLinks.ts"
 
 /**
  * The outcome of one source row or split part, with the reason and attribution.
@@ -35,11 +33,7 @@ export const importOutcome = sqliteTable(
   (t) => [
     ...catalogChecks({ table: "importOutcome", columns: t }),
     primaryKey({ columns: [t.organizationId, t.importId, t.rowNumber, t.part] }),
-    foreignKey({
-      columns: [t.organizationId, t.importId],
-      foreignColumns: [importDraft.organizationId, importDraft.id]
-    }),
-    foreignKey({ columns: [t.organizationId], foreignColumns: [organization.id] }),
+    ...draftLinks(t),
     check(
       "importOutcome_outcome_known",
       sql`${t.outcome} IN ('Created', 'Updated', 'Already', 'NotImported', 'TakenBack')`

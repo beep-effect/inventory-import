@@ -9,19 +9,18 @@ import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
 import * as Atom from "effect/reactivity/Atom"
 
-import { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { withStatics } from "@beep/schema/SchemaUtils"
-import { UnknownValue } from "@beep/schema/Wire"
 
-import { request } from "@inventory/client/Http.browser"
+import { readScalarForm } from "@inventory/form/ScalarForm.browser"
 
 import { $I } from "../internal/identity.ts"
+import { authAnswer } from "./AuthAnswer.browser.ts"
 import { refreshSession } from "./Session.atoms.ts"
 
 class HandoffCode extends S.Opaque<HandoffCode, { readonly brand: unique symbol }>()(
-  S.Struct({ token: S.NonEmptyString.pipe(S.RedactedFromValue) }).pipe(
-    $I.annotate("HandoffCode", { description: "The code the issuing browser displays for handoff" })
-  )
+  S.Struct({
+    token: S.NonEmptyString.pipe(S.RedactedFromValue, S.annotateKey({ description: "One-time browser handoff token" }))
+  }).pipe($I.annotate("HandoffCode", { description: "The code the issuing browser displays for handoff" }))
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 
@@ -29,6 +28,13 @@ class HandoffCode extends S.Opaque<HandoffCode, { readonly brand: unique symbol 
     withStatics((wire) => ({ encodeUnknownEffect: S.encodeUnknownEffect(wire) }))
   )
 }
+
+/**
+ * Read the token entered in the receiving browser with the same schema as the issued code.
+ *
+ * @category constructors
+ */
+export const readHandoff = readScalarForm(HandoffCode)
 
 class HandoffAccepted extends S.Opaque<HandoffAccepted, { readonly brand: unique symbol }>()(
   S.Struct({ status: S.Literal(true) }).pipe(
@@ -39,24 +45,7 @@ class HandoffAccepted extends S.Opaque<HandoffAccepted, { readonly brand: unique
 }
 
 const post = ({ path, body }: { readonly path: string; readonly body: string }) =>
-  request(path, {
-    method: "POST",
-    body,
-    headers: { "content-type": "application/json" },
-    credentials: "same-origin",
-    cache: "no-store",
-    redirect: "error",
-    referrerPolicy: "same-origin"
-  }).pipe(
-    Effect.mapError(BetterAuthRefused.unanswered),
-    Effect.flatMap((response) =>
-      response.ok
-        ? Effect.tryPromise({ try: () => response.text(), catch: BetterAuthRefused.unanswered }).pipe(
-            Effect.flatMap(UnknownValue.FromJson.decodeUnknownEffect)
-          )
-        : Effect.fail(BetterAuthRefused.unanswered())
-    )
-  )
+  authAnswer({ path, init: { method: "POST", body, headers: { "content-type": "application/json" } } })
 
 /**
  * Whether the signed-in browser is showing the handoff dialog.

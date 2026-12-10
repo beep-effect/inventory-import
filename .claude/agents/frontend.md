@@ -26,17 +26,21 @@ with no pipeable signature: write `A`, `Str` and `R` (`import * as A from "effec
 
 ## What is already here: use it, do not build it
 
-Every component below is installed in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`). Compose them. Never add another UI library and never
-write a raw `button`, `input`, `select`, `textarea`, `label` or table.
+Every component below is installed in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`), our wrappers
+on ui-sdk (`@ui-sdk/react`). Compose them, imported from `@inventory/ui/components/<name>`, never from `@ui-sdk/*`.
+Never add another UI library and never write a raw `button`, `input`, `select`, `textarea`, `label` or table.
 
 - **Layout and navigation:** sidebar, breadcrumb, tabs, navigation-menu, menubar, separator, resizable, scroll-area,
-  sheet, drawer, collapsible, accordion, card, aspect-ratio, carousel, direction.
+  drawer (also the side sheet: `Drawer side="right"`), collapsible, accordion, card, aspect-ratio, carousel,
+  direction.
 - **Tables and data:** table, sticky-table, data-table (sort, filter, hide columns, facets), data-grid (editable
   cells), pagination, faceted, action-bar, chart, badge, marker, progress, skeleton, spinner, empty.
-- **Forms:** form, field, input, input-group, input-otp, textarea, select, native-select, combobox, checkbox,
-  radio-group, switch, slider, toggle, toggle-group, calendar, file-upload, label, button, button-group.
-- **Overlays and feedback:** dialog, alert-dialog, popover, hover-card, tooltip, dropdown-menu, context-menu,
-  command, sonner (toasts), alert, tour, stepper, kbd.
+- **Forms:** form, field, input, input-group, otp-input, textarea, select, combobox, checkbox, radio (`RadioGroup`
+  and `Radio`), switch, slider, toggle (`Toggle`, and `ToggleGroup` around them), calendar, file-upload, label,
+  button, button-group.
+- **Overlays and feedback:** dialog, alert-dialog, popover, hover-card, tooltip, menu (a dropdown menu, and a context
+  menu with `MenuContextTrigger`), command, toast (`toast()` from `@inventory/ui/components/toast`), alert, tour,
+  stepper, kbd.
 - **Conversation:** message, message-scroller, bubble, attachment, avatar, item.
 
 The app's own parts are in `src/web/Shell`: `AppShell` and `AppSidebar` (the frame; a new page is one line in
@@ -59,8 +63,13 @@ nothing), `sayError` from `@inventory/client/SayError.rules` (words for any fail
 (one write per press), and the kit's skeletons
 (`@inventory/ui/TableSkeleton.component`, `@inventory/ui/TablePageSkeleton.component`) (loading in the real boxes). Use them before writing your own.
 
-For how a component is meant to be used, ask the shadcn tools (`mcp__shadcn`) or the `shadcn` skill before guessing
-at props. For a screen people work in all day, the `design-taste-frontend` skill has the house rules
+For how a component is meant to be used, read ui-sdk's docs before guessing at props: they ship in the installed
+package, so they match its version. `node_modules/@ui-sdk/react/docs/llms.txt` first, then only the component's page
+(`node_modules/@ui-sdk/react/docs/components/<name>.md`), and the kit's wrapper for our props and variants. Write
+ui-sdk's shapes: `render` draws a part as another element (`<DialogTrigger render={<Button />}>`),
+`onValueChange(value, details)` gives `null` for no value, a toggle group's or an accordion's value is an array, and
+`initialFocus` and `finalFocus` go on a popup's content. `docs/kit.md`, "Finding and adding a component", says how to
+add one. For a screen people work in all day, the `design-taste-frontend` skill has the house rules
 (`references/app-screens.md`).
 
 ## What a screen does with a value that may be missing

@@ -12,27 +12,23 @@
  * @packageDocumentation
  */
 
-import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
-import * as Eq from "effect/Equal"
 import * as O from "effect/Option"
 
 // The one exception to the atoms lint: the fields and the form read TanStack's store here (the package's `.oxlintrc.json`).
 import { useSelector } from "@tanstack/react-form"
-import * as React from "react"
 
 import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 import { Field, FieldDescription, FieldError, FieldLabel } from "@inventory/ui/components/field"
 import { Input } from "@inventory/ui/components/input"
-import { NativeSelect, NativeSelectOption } from "@inventory/ui/components/native-select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@inventory/ui/components/select"
 import { Spinner } from "@inventory/ui/components/spinner"
 import { Switch } from "@inventory/ui/components/switch"
 import { Textarea } from "@inventory/ui/components/textarea"
 
-import { boxRefOf } from "./Form.atoms.ts"
-import { useFieldContext, useFormContext } from "./Form.hook.ts"
+import { useBoxRef, useFieldContext, useFormContext } from "./Form.hook.ts"
 import { errorSentence, formSentence } from "./Form.rules.ts"
 
 /** The first thing wrong with the box this is drawn in, as TanStack holds it. */
@@ -41,6 +37,18 @@ const useProblem = (): O.Option<string> => {
   return useSelector(field.store, (state) => A.findFirst(state.meta.errors, (error) => errorSentence(error)))
 }
 
+/**
+ * What every bound box is drawn with: its field from TanStack's context and the first thing wrong with it. The kit's
+ * `Field` gives its control and label their ids, so a box passes none. Each box reads the ref that says where the form
+ * is drawn with `useBoxRef`, at the element it gives it to.
+ */
+const useBox = <Value,>() => {
+  const field = useFieldContext<Value>()
+  return { field, problem: useProblem() }
+}
+
+// The field marks its control invalid from `invalid` on `Field`; the control says so too, so the form's ref finds the
+// first one to focus (`[aria-invalid="true"]`) whatever the field writes.
 const invalid = (problem: O.Option<string>) => (O.isSome(problem) ? { "aria-invalid": true as const } : {})
 
 const Said = (props: { readonly problem: O.Option<string> }) =>
@@ -78,16 +86,12 @@ export type FormTextFieldProps = {
  * @category constructors
  */
 export const FormTextField = (props: FormTextFieldProps) => {
-  const field = useFieldContext<string>()
-  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
-  const problem = useProblem()
-  const id = React.useId()
+  const { field, problem } = useBox<string>()
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+    <Field invalid={O.isSome(problem)}>
+      <FieldLabel>{props.label}</FieldLabel>
       <Input
-        id={id}
-        ref={boxRefs.ref}
+        ref={useBoxRef(field.form)}
         name={field.name}
         value={field.state.value}
         type={props.type}
@@ -120,16 +124,12 @@ export type FormLongTextFieldProps = { readonly label: string; readonly rows?: n
  * @category constructors
  */
 export const FormLongTextField = (props: FormLongTextFieldProps) => {
-  const field = useFieldContext<string>()
-  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
-  const problem = useProblem()
-  const id = React.useId()
+  const { field, problem } = useBox<string>()
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+    <Field invalid={O.isSome(problem)}>
+      <FieldLabel>{props.label}</FieldLabel>
       <Textarea
-        id={id}
-        ref={boxRefs.ref}
+        ref={useBoxRef(field.form)}
         name={field.name}
         rows={props.rows}
         value={field.state.value}
@@ -162,34 +162,39 @@ export type FormChoiceFieldProps<Choice extends string> = {
  * @category constructors
  */
 export const FormChoiceField = <Choice extends string>(props: FormChoiceFieldProps<Choice>) => {
-  const field = useFieldContext<Choice>()
-  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
-  const problem = useProblem()
-  const id = React.useId()
+  const { field, problem } = useBox<Choice>()
+  const labelOf = (choice: Choice) => (props.labelOf === undefined ? choice : props.labelOf(choice))
   return (
-    <Field>
-      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
-      <NativeSelect
-        id={id}
-        ref={boxRefs.ref}
+    <Field invalid={O.isSome(problem)}>
+      <FieldLabel>{props.label}</FieldLabel>
+      {/* The choices go on the root as data too, so the trigger shows the chosen one's words before the list opens. */}
+      <Select
+        items={A.map(props.choices, (choice) => ({ value: choice, label: labelOf(choice) }))}
         name={field.name}
         value={field.state.value}
-        className={props.touch === true ? "max-md:h-11" : undefined}
-        onChange={(event) =>
+        onValueChange={(next) =>
           O.map(
-            A.findFirst(props.choices, (choice) => choice === event.target.value),
+            A.findFirst(props.choices, (choice) => choice === next),
             (choice) => field.handleChange(choice)
           )
         }
-        onBlur={field.handleBlur}
-        {...invalid(problem)}
       >
-        {A.map(props.choices, (choice) => (
-          <NativeSelectOption key={choice} value={choice}>
-            {props.labelOf === undefined ? choice : props.labelOf(choice)}
-          </NativeSelectOption>
-        ))}
-      </NativeSelect>
+        <SelectTrigger
+          ref={useBoxRef(field.form)}
+          className={props.touch === true ? "max-md:h-11" : ""}
+          onBlur={field.handleBlur}
+          {...invalid(problem)}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {A.map(props.choices, (choice) => (
+            <SelectItem key={choice} value={choice}>
+              {labelOf(choice)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <Said problem={problem} />
     </Field>
   )
@@ -207,21 +212,17 @@ export type FormSwitchFieldProps = { readonly label: string }
  * @category constructors
  */
 export const FormSwitchField = (props: FormSwitchFieldProps) => {
-  const field = useFieldContext<boolean>()
-  const boxRefs = useAtomValue(boxRefOf(Eq.byReferenceUnsafe(field.form)))
-  const problem = useProblem()
-  const id = React.useId()
+  const { field, problem } = useBox<boolean>()
   return (
-    <Field>
+    <Field invalid={O.isSome(problem)}>
       <div className="flex items-center gap-2">
         <Switch
-          id={id}
-          ref={boxRefs.ref}
+          ref={useBoxRef(field.form)}
           checked={field.state.value}
-          onCheckedChange={field.handleChange}
+          onCheckedChange={(checked) => field.handleChange(checked)}
           {...invalid(problem)}
         />
-        <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+        <FieldLabel>{props.label}</FieldLabel>
       </div>
       <Said problem={problem} />
     </Field>

@@ -16,7 +16,6 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
-import { toast } from "sonner"
 import { vi } from "vitest"
 
 import { readerTags } from "@beep/locale/LocaleTag"
@@ -75,6 +74,7 @@ import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { ReviewWords } from "@inventory/review/Region/values/ReviewWords.value"
 import { sourceLead, sourceWordsFor } from "@inventory/ui/ProposalSource.rules"
 import { saveCsv } from "@inventory/ui/SaveFile.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import { ReviewScreen, reviewScreen } from "../../src/Review/ReviewScreen.catalog.ts"
 // What the review says must be true and must be enough to act on. Each test is a sentence that was wrong on a screen
@@ -83,7 +83,8 @@ import { ReviewScreen, reviewScreen } from "../../src/Review/ReviewScreen.catalo
 // shown as "31.4", and the same status word kept in two places. A table wider than the screen is the review package's
 // own layout check.
 import { registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
-import { sample, stage } from "../support/files.ts"
+import { sample } from "../support/files.ts"
+import { stage } from "../support/stage.ts"
 
 vi.mock("@inventory/ui/SaveFile.browser", () => ({ saveCsv: vi.fn() }))
 

@@ -2,7 +2,7 @@
  * The empty shell passes the laws (goals/create-package, step 3; round two, "How is the generator held?"): one package
  * of every family and layer or kind is made through the command's own task, with its root registration, and then the
  * repository's laws, `config-sync --check`, the formatter's check, and each package's own `check`, `lint` and `test`
- * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of thirteen packages. The
+ * scripts run over them. Slow, because it starts the compiler, the linter and vitest for each of fourteen packages. The
  * web and review packages are made with a first module, as a package with module folders is, and their shells write
  * its data file (decisions of 2026-11-30): `laws module-folders` and the other laws of the UI grammar pass them clean.
  *
@@ -19,7 +19,6 @@ import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
@@ -30,13 +29,14 @@ import { targetOf } from "../src/commands/CreatePackage/CreatePackage.rules.ts"
 import { PackageRequest, PackageTarget } from "../src/commands/CreatePackage/CreatePackage.schema.ts"
 import type { Tools } from "../src/commands/CreatePackage/CreatePackage.task.ts"
 import { createPackage, rootFormat } from "../src/commands/CreatePackage/CreatePackage.task.ts"
+import { requestOf } from "./support/createPackage.ts"
 import { lines } from "./support/sync.ts"
 import { inTree, json, onMain } from "./support/tree.ts"
 
 const here = new URL("../../../../../", import.meta.url).pathname
 const cli = `${here}packages/tooling/tool/cli/src/bin.main.ts`
 
-/** One package of every family and layer or kind, each named apart so all thirteen sit in one repository. */
+/** One package of every family and layer or kind, each named apart so all fourteen sit in one repository. */
 const requests: ReadonlyArray<PackageRequest.Encoded> = [
   { name: "pricing", family: "context", layer: "contract" },
   { name: "pricing", family: "context", layer: "domain" },
@@ -44,6 +44,7 @@ const requests: ReadonlyArray<PackageRequest.Encoded> = [
   { name: "pricing", family: "context", layer: "web", module: "Prices" },
   { name: "stripe", family: "drivers" },
   { name: "clipboard", family: "foundation", kind: "browser" },
+  { name: "walker", family: "foundation", kind: "capability" },
   { name: "shapes", family: "foundation", kind: "modeling" },
   { name: "money", family: "foundation", kind: "primitive" },
   { name: "fakes", family: "foundation", kind: "testing" },
@@ -52,15 +53,6 @@ const requests: ReadonlyArray<PackageRequest.Encoded> = [
   { name: "charts", family: "ui-system", layer: "review", module: "Charts" },
   { name: "gauges", family: "ui-system", layer: "library" }
 ]
-
-const requestOf = (encoded: PackageRequest.Encoded): PackageRequest =>
-  PackageRequest.make({
-    name: encoded.name,
-    family: encoded.family,
-    layer: O.fromUndefinedOr(encoded.layer),
-    kind: O.fromUndefinedOr(encoded.kind),
-    module: O.fromUndefinedOr(encoded.module)
-  })
 
 /** The laws a package's files can break; the ones about other things (ledgers, decisions, hooks) read none of them. */
 const laws = [
@@ -100,6 +92,7 @@ const laws = [
   "tags",
   "throw",
   "try",
+  "typed-lint",
   "words"
 ]
 
@@ -138,6 +131,7 @@ const copied = [
   ".oxlintrc.shadcn.jsonc",
   ".oxlintrc.sort-imports.jsonc",
   ".oxlintrc.type-imports.jsonc",
+  ".oxlintrc.typed-lint.jsonc",
   ".oxlintrc.web.jsonc"
 ]
 
@@ -175,9 +169,6 @@ const root = {
   }),
   "apps/inventory/vite.config.ts": lines(["const screenPackages = {", "}"]),
   "apps/inventory/src/web/index.css": lines(['@import "tailwindcss";', '@source "./";']),
-  // The theme a web package's components.json names: the kit's, which this repository holds and the temporary one
-  // does not otherwise.
-  "packages/foundation/ui-system/ui/src/theme.css": "\n",
   // The package whose source exports perKey, where laws atom-builds lets Atom.family be called: this repository's is
   // @beep/browser (packages/foundation/browser/browser/src/PerKey.runtime.ts), which the temporary one does not hold,
   // so a stand-in at the same path declares it as that file does. The browser shell the test makes is named clipboard,

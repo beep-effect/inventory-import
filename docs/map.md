@@ -80,6 +80,7 @@ A file's ending says what it is. Each row is one ending: what a file of it decla
 | `.browser.ts` | a browser API, as calls that answer an Option or an Effect | web, client, review, app, library | [`packages/access/web/src/Session/Session.browser.ts`](../packages/access/web/src/Session/Session.browser.ts) | `block-files`, `boundaries`, `runs` |
 | `.check.ts` | one check of the repository: its finding's schema, the Effect that reports and its sentence | tool | [`packages/tooling/tool/cli/src/commands/Docs/Help.check.ts`](../packages/tooling/tool/cli/src/commands/Docs/Help.check.ts) | `block-files`, `boundaries` |
 | `.task.ts` | the Effects a command of the terminal runs, with the schemas of what they report | tool | [`packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.task.ts`](../packages/tooling/tool/cli/src/commands/Alchemy/AlchemyCeiling.task.ts) | `block-files`, `boundaries` |
+| `.fixture.ts` | a third-party test runner's fixtures, adapted so its tests run behind the tool's own checks; only under a package's src/, so a test's own fixtures keep no kind | tool | [`packages/tooling/tool/app-map/src/Playwright.fixture.ts`](../packages/tooling/tool/app-map/src/Playwright.fixture.ts) | `block-files`, `boundaries` |
 
 ## Laws
 
@@ -93,7 +94,8 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `block-files` | Every block of a model is in a file of its own ending, and .command.ts and .external.ts hold only their block | offered to beep-effect |
 | `boundaries` | Every workspace imports only what it declares and what its family and layer allow | offered to beep-effect |
 | `cause-string` | No String(cause) or ${cause} outside a test: a cause is made text by Formatter.format | offered to beep-effect |
-| `ci-partitions` | Every workspace's task of the full tier and each half of the root laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every name and profile rule a partition gives exists | own |
+| `ci-partitions` | Every workspace's task of the full tier, each root law and the documentation laws is held exactly once by the partition table (CiPartitions.data.ts), whole or in every part, and every workspace, law and profile rule a partition names exists | own |
+| `clones` | fallow dupes finds no clone group in the repository | own |
 | `collections` | Every collection is HashMap, HashSet, MutableHashMap or MutableHashSet, never the native Map or Set | offered to beep-effect |
 | `comment-paths` | No comment names a repository path: code is named in backticks or linked with {@link} | offered to beep-effect |
 | `component-names` | A .screen.tsx declares one component named for its stem; every component a .component.tsx exports starts with its stem | own |
@@ -151,6 +153,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `places` | Every place under a path that breaks the dual or a shape-rules law, excepted or not | own |
 | `plural-helpers` | Plural words come from the catalog | own |
 | `private-paths` | Check every repository file for private home paths and the scratchpad for private folders | offered to the kit |
+| `process-exits` | No process.exit and no write to process.exitCode, in any first-party code file | offered to beep-effect |
 | `promises` | No Promise is written: no async, await, new Promise, Promise.*, Promise type or .then chain | offered to beep-effect |
 | `props-types` | Every exported component takes its props as <Component>Props, a type declared in its own file | own |
 | `provenance` | No comment carries a date, a person's name, a goal's path or name, a plan step or a pull request number | offered to beep-effect |
@@ -181,6 +184,7 @@ Each law of `bun run beep laws`, what it checks and its reach: what another proj
 | `tracked-ignored` | No tracked file is one .gitignore names | offered to the kit |
 | `try` | No try statement is written, in any code file git would commit or its doc comments' examples | offered to beep-effect |
 | `type-imports` | Every type-only import is its own import type statement, never import { type A }; --fix rewrites them and formats | offered to beep-effect |
+| `typed-lint` | The typed lint rules find nothing, in any code file git would commit outside .agents, in one typed run | offered to beep-effect |
 | `unchecked` | No disableChecks outside a schema's decode in source: a value typed as a schema's class is decoded or proved | offered to beep-effect |
 | `unions` | No discriminator compared by hand and no S.Union of structs without S.toTaggedUnion in source (SF-6) | offered to beep-effect |
 | `unrun-examples` | Every ts fence of a doc block runs as a test: one opened ts check only where its ledger lists it, none ts broken | offered to beep-effect |

@@ -76,11 +76,38 @@ export declare namespace NotListable {
 }
 
 /**
+ * The answers an ontology's expressions have over its facts.
+ *
+ * @category models
+ */
+export interface StoreReads {
+  /** The individuals of a class. */
+  readonly members: (expression: ClassExpression) => Effect.Effect<ReadonlyArray<unknown>, StoreError | NotListable>
+  /** Whether an individual, or a data value, is of a class. */
+  readonly has: {
+    (individual: unknown): (expression: ClassExpression) => Effect.Effect<boolean, StoreError>
+    (expression: ClassExpression, individual: unknown): Effect.Effect<boolean, StoreError>
+  }
+  /** A subject's values of a property. */
+  readonly values: {
+    (subject: unknown): (property: PropertyExpression) => Effect.Effect<ReadonlyArray<unknown>, StoreError>
+    (property: PropertyExpression, subject: unknown): Effect.Effect<ReadonlyArray<unknown>, StoreError>
+  }
+  /** The subjects with a value of a property. */
+  readonly subjects: {
+    (value: unknown): (property: PropertyExpression) => Effect.Effect<ReadonlyArray<unknown>, StoreError>
+    (property: PropertyExpression, value: unknown): Effect.Effect<ReadonlyArray<unknown>, StoreError>
+  }
+  /** Every rule of the ontology the facts break. */
+  readonly violations: Effect.Effect<ReadonlyArray<Violation>, StoreError>
+}
+
+/**
  * An ontology's facts, and the answers its expressions have over them.
  *
  * @category models
  */
-export interface Store {
+export interface Store extends StoreReads {
   /** State a pair of a property. For a functional property it replaces the subject's value; otherwise it adds one. */
   readonly assert: {
     (subject: unknown, value: unknown): (property: NamedProperty<string, any, any>) => Effect.Effect<void, StoreError>
@@ -108,25 +135,33 @@ export interface Store {
     (individual: unknown): (cls: NamedClass<string, any>) => Effect.Effect<void, StoreError>
     (cls: NamedClass<string, any>, individual: unknown): Effect.Effect<void, StoreError>
   }
-  /** The individuals of a class. */
-  readonly members: (expression: ClassExpression) => Effect.Effect<ReadonlyArray<unknown>, StoreError | NotListable>
-  /** Whether an individual, or a data value, is of a class. */
-  readonly has: {
-    (individual: unknown): (expression: ClassExpression) => Effect.Effect<boolean, StoreError>
-    (expression: ClassExpression, individual: unknown): Effect.Effect<boolean, StoreError>
-  }
-  /** A subject's values of a property. */
-  readonly values: {
-    (subject: unknown): (property: PropertyExpression) => Effect.Effect<ReadonlyArray<unknown>, StoreError>
-    (property: PropertyExpression, subject: unknown): Effect.Effect<ReadonlyArray<unknown>, StoreError>
-  }
-  /** The subjects with a value of a property. */
-  readonly subjects: {
-    (value: unknown): (property: PropertyExpression) => Effect.Effect<ReadonlyArray<unknown>, StoreError>
-    (property: PropertyExpression, value: unknown): Effect.Effect<ReadonlyArray<unknown>, StoreError>
-  }
-  /** Every rule of the ontology the facts break. */
-  readonly violations: Effect.Effect<ReadonlyArray<Violation>, StoreError>
+}
+
+/**
+ * The answers over an evaluation of the facts, which `evaluation` makes when each answer is asked for.
+ *
+ * @category constructors
+ * @internal
+ */
+export const readsOver = (evaluation: Effect.Effect<Evaluation, StoreError>): StoreReads => {
+  const members: StoreReads["members"] = (expression) =>
+    Effect.flatMap(evaluation, (answers) =>
+      answers.members(expression).pipe(
+        Effect.fromOption,
+        Effect.mapError(() => NotListable.make({}))
+      )
+    )
+  const has: StoreReads["has"] = dual(2, (expression: ClassExpression, individual: unknown) =>
+    Effect.map(evaluation, (answers) => answers.has(expression, individual))
+  )
+  const values: StoreReads["values"] = dual(2, (property: PropertyExpression, subject: unknown) =>
+    Effect.map(evaluation, (answers) => answers.values(property, subject))
+  )
+  const subjects: StoreReads["subjects"] = dual(2, (property: PropertyExpression, value: unknown) =>
+    Effect.map(evaluation, (answers) => answers.subjects(property, value))
+  )
+  const violations: StoreReads["violations"] = Effect.map(evaluation, (answers) => answers.violations())
+  return { members, has, values, subjects, violations }
 }
 
 /**
@@ -244,24 +279,6 @@ export const MemoryStore = <Name extends string>(ontology: Ontology<Name, any>):
           individuals.pipe(MutableHashMap.get(cls.name), O.map(MutableHashMap.remove(keyOf(individual))))
         })
       ),
-      members: (expression) =>
-        Effect.suspend(() =>
-          evaluation()
-            .members(expression)
-            .pipe(
-              Effect.fromOption,
-              Effect.mapError(() => NotListable.make({}))
-            )
-        ),
-      has: dual(2, (expression: ClassExpression, individual: unknown) =>
-        Effect.sync(() => evaluation().has(expression, individual))
-      ),
-      values: dual(2, (property: PropertyExpression, subject: unknown) =>
-        Effect.sync(() => evaluation().values(property, subject))
-      ),
-      subjects: dual(2, (property: PropertyExpression, value: unknown) =>
-        Effect.sync(() => evaluation().subjects(property, value))
-      ),
-      violations: Effect.sync(() => evaluation().violations())
+      ...readsOver(Effect.sync(evaluation))
     })
   })

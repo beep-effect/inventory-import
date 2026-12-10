@@ -23,9 +23,9 @@ import * as Str from "effect/String"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { RepoError } from "../../Cli.errors.ts"
+import { gitPaths } from "../../Git.task.ts"
 import { Repo } from "../../Repo.service.ts"
 import { err, out, render } from "../../Report.schema.ts"
-import { readEntries } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 
 /**
@@ -95,17 +95,6 @@ export declare namespace LockfileStagedFinding {
     | { readonly _tag: "LeftAlone" }
     | { readonly _tag: "Unresolved"; readonly output: string }
 }
-
-/** The paths a git command lists with `-z`, or a `RepoError` naming what git said. */
-const gitPaths = Effect.fn("DepsLockfileStaged.gitPaths")(function* (
-  args: ReadonlyArray<string>
-): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
-  const repo = yield* Repo
-  const answer = yield* repo.run("git", ["--literal-pathspecs", ...args])
-  if (answer.code !== 0)
-    return yield* RepoError.make({ path: "git", message: `git ${A.join(args, " ")} failed: ${answer.stderr}` })
-  return yield* readEntries(answer.stdout)
-})
 
 /**
  * Brings bun.lock along with the staged package.json files and adds it to the commit.

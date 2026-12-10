@@ -385,7 +385,7 @@ export const columnAt = (input: {
  * the SKU (`fields`, in the item's order) were matched again since it was made. Each names the revision its column is
  * looked up on: the one the decision was made on, or one before it when the column the field read is not known.
  * `decided` tells one making of the decision from another: the revision a request names for the row (the same on every
- * try of it), or for a stored decision the revision it was saved at. `then` is the decision as the person made it;
+ * try of it), or for a stored decision the revision it was saved at. `asMade` is the decision as the person made it;
  * `now` is the same decision with the parts the re-match takes back in any case (accepts and undone fixes of a field
  * matched again) already taken out: what the row reads as now.
  *
@@ -396,7 +396,7 @@ export class ComparisonQuestion extends S.Opaque<ComparisonQuestion, { readonly 
     rowId: S.String,
     fields: S.Array(S.Struct({ field: Field, made: S.Finite })),
     decided: S.Finite,
-    then: RowDecision,
+    asMade: RowDecision,
     now: RowDecision
   }).pipe(
     $I.annotate("ComparisonQuestion", {
@@ -414,7 +414,7 @@ export declare namespace ComparisonQuestion {
     readonly rowId: string
     readonly fields: ReadonlyArray<{ readonly field: Field.Encoded; readonly made: number }>
     readonly decided: number
-    readonly then: RowDecision.Encoded
+    readonly asMade: RowDecision.Encoded
     readonly now: RowDecision.Encoded
   }
 }
@@ -452,6 +452,26 @@ export declare namespace ComparisonChanged {
 
 const otherFields = A.filter(fields, (field) => field !== "sku")
 
+/**
+ * The field that takes back a row's choice about its stored item, if any: the SKU when it moved, else the first other
+ * field that moved and changed the comparison. None when the row had no choice to take back.
+ */
+const storedByOf = (row: {
+  readonly decision: RowDecision
+  readonly skuMoved: boolean
+  readonly stale: (field: string) => boolean
+  readonly changed: (field: Field) => boolean
+}): O.Option<Field> =>
+  StoredChoice.guards.Undecided(row.decision.stored)
+    ? O.none()
+    : row.skuMoved
+      ? O.some("sku")
+      : A.findFirst(otherFields, (field) => row.stale(field) && row.changed(field))
+
+/** Where a row whose kept twin was taken back stands: left out still, no longer as kept, or open again. */
+const placeOfTwin = (place: RowDecision["place"]): RowDecision["place"] =>
+  RowPlace.guards.LeftOut(place) ? RowPlace.cases.LeftOut.make({ wasKept: false }) : RowPlace.cases.Open.make({})
+
 // One row judged: what of its decision stands, and what was taken back, in the order the screen names them.
 const judgeRow = (input: {
   readonly rowId: string
@@ -461,11 +481,7 @@ const judgeRow = (input: {
 }): { readonly decision: RowDecision; readonly taken: ReadonlyArray<StaleAccept> } => {
   const { rowId, decision, stale } = input
   const skuMoved = stale("sku")
-  const storedBy: O.Option<Field> = StoredChoice.guards.Undecided(decision.stored)
-    ? O.none()
-    : skuMoved
-      ? O.some("sku")
-      : A.findFirst(otherFields, (field) => stale(field) && input.changed(field))
+  const storedBy = storedByOf({ decision, skuMoved, stale, changed: input.changed })
   const twin = skuMoved && hasKeep(decision)
   const taken: ReadonlyArray<StaleAccept> = [
     ...A.map(A.filter(decision.accepted, stale), (field) => StaleAccept.make({ rowId, field, kind: "Accept" })),
@@ -481,11 +497,7 @@ const judgeRow = (input: {
       accepted: A.filter(decision.accepted, (field) => !stale(field)),
       reverted: A.filter(decision.reverted, (field) => !stale(field)),
       stored: O.isSome(storedBy) ? StoredChoice.cases.Undecided.make({}) : decision.stored,
-      place: twin
-        ? RowPlace.guards.LeftOut(decision.place)
-          ? RowPlace.cases.LeftOut.make({ wasKept: false })
-          : RowPlace.cases.Open.make({})
-        : decision.place
+      place: twin ? placeOfTwin(decision.place) : decision.place
     }),
     taken
   }
@@ -517,7 +529,7 @@ export const comparisonQuestions = (input: {
         rowId,
         fields: A.map(moved, (field) => ({ field, made })),
         decided: made,
-        then: decision,
+        asMade: decision,
         now
       })
     ]
@@ -623,11 +635,11 @@ const beforeOnly: {
 } = dual(2, (question: ComparisonQuestion, field: Field): RowDecision =>
   Struct.assign(question.now, {
     accepted: A.filter(
-      question.then.accepted,
+      question.asMade.accepted,
       (accepted) => accepted === field || A.contains(question.now.accepted, accepted)
     ),
     reverted: A.filter(
-      question.then.reverted,
+      question.asMade.reverted,
       (reverted) => reverted === field || A.contains(question.now.reverted, reverted)
     )
   })
@@ -664,7 +676,11 @@ export const comparisonsChanged = (input: {
   readonly questions: ReadonlyArray<ComparisonQuestion>
 }): ReadonlyArray<ComparisonChanged> => {
   const now = columnsOf({ head: StagedHead.make(input.table), choices: input.choices })
-  return changedComparisons({ ...input, now, then: columnAt({ choices: input.choices, moves: input.moves, now }) })
+  return changedComparisons({
+    ...input,
+    now,
+    columnThen: columnAt({ choices: input.choices, moves: input.moves, now })
+  })
 }
 
 /** What a comparison with the stored items is worked out from: the file, and what the review reads beside it. */
@@ -677,20 +693,21 @@ type ComparedWith = {
 }
 
 // The one judgement of a comparison, whichever way the columns are known: `choices` and `now` say what every field
-// reads after the match, `then` the column a field read on a past revision or matching (none when it is not known).
+// reads after the match, `columnThen` the column a field read on a past revision or matching (none when it is not
+// known).
 const changedComparisons = (
   input: ComparedWith & {
     readonly choices: ReadonlyArray<MappingChoice>
     readonly now: (field: Field) => O.Option<number>
-    readonly then: ColumnThen
+    readonly columnThen: ColumnThen
     readonly questions: ReadonlyArray<ComparisonQuestion>
   }
 ): ReadonlyArray<ComparisonChanged> => {
-  const { now, then } = input
+  const { now, columnThen } = input
   const read = A.map(input.questions, (question) => ({
     question,
     moved: A.filter(
-      A.map(question.fields, ({ field, made }) => ({ field, was: then(field, made) })),
+      A.map(question.fields, ({ field, made }) => ({ field, was: columnThen(field, made) })),
       ({ field, was }) => !O.exists(was, (column) => sameColumn(column, now(field)))
     )
   }))
@@ -769,7 +786,7 @@ const changedComparisons = (
       )
     })
   )
-  const changed = otherwise(asked, ({ question }) => question.then)
+  const changed = otherwise(asked, ({ question }) => question.asMade)
   // Only to name a row two or more fields moved under: which of them changes the comparison alone.
   const alone = otherwise(
     A.flatMap(changed, ({ question, pins }) =>
@@ -988,7 +1005,7 @@ const atMatch = (
         )
       ],
       // What the row read as when the match landed, from what stood then.
-      then: row.own.pipe(
+      asLanded: row.own.pipe(
         O.filter(ownJudged),
         O.map((own) => own.decision),
         readThrough(judgedLaid)
@@ -1009,19 +1026,19 @@ const atMatch = (
       : A.flatMap(R.toEntries(byColumns), ([rowId, judged]): ReadonlyArray<ComparisonQuestion> =>
           // A row with a Replace or Keep-stored judged has a decision judged, so it reads as one on both sides.
           storedJudged(judged.row)
-            ? judged.then.pipe(
+            ? judged.asLanded.pipe(
                 O.zipWith(
                   judged.row.own.pipe(
                     O.filter(ownJudged),
                     O.map((own) => own.decision),
                     readThrough(A.filter(judged.row.laid, (part) => groupJudged(part.group)))
                   ),
-                  (then, now) =>
+                  (asMade, now) =>
                     ComparisonQuestion.make({
                       rowId,
                       fields: A.map(others, (field) => ({ field, made: before.matching })),
                       decided: before.matching,
-                      then,
+                      asMade,
                       now
                     })
                 ),
@@ -1037,7 +1054,7 @@ const atMatch = (
             ...input,
             choices: choicesOf(now),
             now,
-            then: dual(2, (field: Field, _made: number): O.Option<O.Option<number>> => O.some(was(field))),
+            columnThen: dual(2, (field: Field, _made: number): O.Option<O.Option<number>> => O.some(was(field))),
             questions
           }),
           (row) => [row.rowId, row.field] as const
@@ -1066,7 +1083,7 @@ const atMatch = (
               : Result.failVoid
           )
         ],
-        then: judged.then
+        asLanded: judged.asLanded
       })
     })
   )
@@ -1386,7 +1403,7 @@ const sameQuestion: {
     && a.decided === b.decided
     && a.fields.length === b.fields.length
     && A.every(a.fields, ({ field }, index) => field === b.fields[index]?.field)
-    && sameDecision(a.then, b.then)
+    && sameDecision(a.asMade, b.asMade)
 )
 
 /**
@@ -1407,7 +1424,7 @@ const sameQuestion: {
  *
  * const decision = RowDecision.fromFlags({ stored: "Replace" })
  * const question = ComparisonQuestion.make({
- *   rowId: "row-2", fields: [{ field: "unitCost", made: 1 }], decided: 2, then: decision, now: decision
+ *   rowId: "row-2", fields: [{ field: "unitCost", made: 1 }], decided: 2, asMade: decision, now: decision
  * })
  * const changed = [ComparisonChanged.make({ rowId: "row-2", field: "unitCost" })]
  * const retried = answeredAcrossTries({
@@ -1527,7 +1544,7 @@ export declare namespace HeldTries {
  * })
  * const decision = RowDecision.fromFlags({ stored: "Replace" })
  * const question = ComparisonQuestion.make({
- *   rowId: "row-2", fields: [{ field: "unitCost", made: 1 }], decided: 2, then: decision, now: decision
+ *   rowId: "row-2", fields: [{ field: "unitCost", made: 1 }], decided: 2, asMade: decision, now: decision
  * })
  * const changed = [ComparisonChanged.make({ rowId: "row-2", field: "unitCost" })]
  * const first = heldToTries({ earlier: O.none(), head, choices: [], moves: [], questions: [question], changed: [] })

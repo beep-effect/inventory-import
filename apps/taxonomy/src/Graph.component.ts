@@ -141,6 +141,10 @@ const Graph = Html.component({
         link(edge.to)
       )
 
+    // One kind of relation as a list under its heading, or a line that says there is none.
+    const relations = (list: { readonly title: string; readonly none: string; readonly edges: ReadonlyArray<Edge> }) =>
+      A.isReadonlyArrayEmpty(list.edges) ? h.p(list.none) : h.div(h.h4(list.title), h.ul(A.map(list.edges, row)))
+
     const drawNode = ({
       target,
       position,
@@ -282,16 +286,10 @@ const Graph = Html.component({
           .class("taxonomy-graph-links")
           .children(
             h.h3("Relationships"),
-            A.isReadonlyArrayEmpty(parents)
-              ? h.p("No direct parents.")
-              : h.div(h.h4("Parents"), h.ul(A.map(parents, row))),
-            A.isReadonlyArrayEmpty(children)
-              ? h.p("No direct subclasses.")
-              : h.div(h.h4("Subclasses"), h.ul(A.map(children, row))),
+            relations({ title: "Parents", none: "No direct parents.", edges: parents }),
+            relations({ title: "Subclasses", none: "No direct subclasses.", edges: children }),
             model.properties &&
-              (A.isReadonlyArrayEmpty(properties)
-                ? h.p("No property connections.")
-                : h.div(h.h4("Property connections"), h.ul(A.map(properties, row))))
+              relations({ title: "Property connections", none: "No property connections.", edges: properties })
           )
       )
   }

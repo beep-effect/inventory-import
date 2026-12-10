@@ -15,6 +15,7 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
+import type * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -22,11 +23,13 @@ import type { RepoError } from "../src/Cli.errors.ts"
 import { Pin, PinnedPackage, TarMember } from "../src/commands/Alchemy/Alchemy.schema.ts"
 import type { PinState } from "../src/commands/Alchemy/AlchemyPin.rules.ts"
 import {
+  PinTarget,
   lockWritten,
   manifestEdit,
   needs,
   noticeOf,
   overridesWritten,
+  pinTarget,
   pinnedFile,
   problems,
   pythonJson,
@@ -143,6 +146,31 @@ describe("vendor alchemy, Python's printing", () => {
 
 const address = (name: string) => `https://pkg.alchemy.run/${name}/-/${Str.repeat(64)("a")}.tgz`
 
+describe("vendor alchemy, what a move is asked for", () => {
+  it("reads main, a commit, and a pull request's head or named commit in the registry's spelling", () => {
+    expect(pinTarget("main")).toEqual(Result.succeed(PinTarget.Main()))
+    expect(pinTarget("62821d8")).toEqual(Result.succeed(PinTarget.Commit({ commit: "62821d8" })))
+    expect(pinTarget("pr:3873")).toEqual(Result.succeed(PinTarget.PullRequest({ number: 3873, commit: O.none() })))
+    expect(pinTarget("pr:3873:62821d867c5720dae16e48f3ee50a5cf16ae6c79")).toEqual(
+      Result.succeed(
+        PinTarget.PullRequest({ number: 3873, commit: O.some("62821d867c5720dae16e48f3ee50a5cf16ae6c79") })
+      )
+    )
+  })
+
+  it("refuses what is none of them, saying the three forms", () => {
+    const refused = (asked: string) =>
+      Result.fail(
+        `${pythonRepr(asked)} is not a commit: give at least its first seven characters, "main", or a pull request as pr:<number> or pr:<number>:<commit>`
+      )
+    expect(pinTarget("62821d")).toEqual(refused("62821d"))
+    expect(pinTarget("pr:0")).toEqual(refused("pr:0"))
+    expect(pinTarget("pr:3873:62821")).toEqual(refused("pr:3873:62821"))
+    expect(pinTarget("pr:3873:")).toEqual(refused("pr:3873:"))
+    expect(pinTarget("PR:3873")).toEqual(refused("PR:3873"))
+  })
+})
+
 describe("vendor alchemy, the manifest", () => {
   it("needs the dependencies and the peers that are not optional, named by the registry", () => {
     const manifest = {
@@ -184,7 +212,8 @@ const source = PinnedPackage.make({
   registryBytes: 1,
   addressesRewritten: 1
 })
-const pin = Pin.make({ commit: "449ba5c", pinnedOn: DateTime.makeUnsafe("2026-11-29"), packages: [source] })
+const pinFields = { commit: "449ba5c", pinnedOn: DateTime.makeUnsafe("2026-11-29"), packages: [source] }
+const pin = Pin.make(pinFields)
 const entry = `["@alchemy.run/sql@vendor/alchemy/alchemy.run-sql-449ba5c.tgz", {}, "sha512-old"]`
 const readme = (part: string) =>
   `# Alchemy\n\n<!-- pin:start (written from sources.json) -->\n${part}<!-- pin:end -->\n`
@@ -197,6 +226,15 @@ describe("vendor alchemy, what asks for the files", () => {
         `{\n  "overrides": {\n    "@alchemy.run/sql": "file:vendor/alchemy/alchemy.run-sql-449ba5c.tgz",\n    "z": "1"\n  }\n}\n`
       )
     )
+    // The root asks for what it uses itself as a workspace does; its override, a file, is left as it is.
+    expect(
+      workspaceWritten({
+        raw: '{"devDependencies": {"@alchemy.run/sql": "2.0.0-1234567"}, "overrides": {"@alchemy.run/sql": "file:vendor/alchemy/x.tgz"}}',
+        pin
+      })
+    ).toBe(
+      '{"devDependencies": {"@alchemy.run/sql": "2.0.0-449ba5c"}, "overrides": {"@alchemy.run/sql": "file:vendor/alchemy/x.tgz"}}'
+    )
     expect(workspaceWritten({ raw: '{"dependencies": {"@alchemy.run/sql": "1.0.0-1234567"}}', pin })).toBe(
       '{"dependencies": {"@alchemy.run/sql": "2.0.0-449ba5c"}}'
     )
@@ -204,7 +242,11 @@ describe("vendor alchemy, what asks for the files", () => {
       lock: `["@alchemy.run/sql@vendor/alchemy/alchemy.run-sql-449ba5c.tgz", {}, "sha512-new"]`,
       count: 1
     })
+    expect(section(pin)).toContain("The commit is `449ba5c` of the library's `main`, pinned on 2026-11-29")
     expect(section(pin)).toContain("pinned on 2026-11-29: 1 packages, 1.2 MB as files.")
+    expect(section(Pin.make({ ...pinFields, commit: "62821d8", pullRequest: O.some(3873) }))).toContain(
+      "The commit is `62821d8` of the library's pull request [#3873](https://github.com/alchemy-run/alchemy/pull/3873), pinned on 2026-11-29"
+    )
     expect(readmeWritten({ text: readme("stale\n"), pin })).toEqual(O.some(readme(section(pin))))
     expect(readmeWritten({ text: "# no marks\n", pin })).toEqual(O.none())
   })
@@ -235,7 +277,8 @@ describe("vendor alchemy, the check", () => {
         kept: [{ file: source.file, sha256: Str.repeat(64)("c"), integrity: "sha512-other" }],
         root: {
           overrides: { "@alchemy.run/sql": "it's", other: "file:vendor/alchemy/other.tgz" },
-          patchedDependencies: { "@alchemy.run/sql@vendor/alchemy/alchemy.run-sql-1234567.tgz": "a.patch" }
+          patchedDependencies: { "@alchemy.run/sql@vendor/alchemy/alchemy.run-sql-1234567.tgz": "a.patch" },
+          devDependencies: { "@alchemy.run/sql": "2.0.0-1234567" }
         },
         workspaces: [{ path: "packages/a/package.json", manifest: { dependencies: { "@alchemy.run/sql": "1.0.0" } } }],
         lock: `${entry}\nhttps://pkg.alchemy.run\n"vendor/alchemy/gone.tgz"`,
@@ -247,6 +290,7 @@ describe("vendor alchemy, the check", () => {
       `package.json: overrides[@alchemy.run/sql] is "it's", not 'file:vendor/alchemy/alchemy.run-sql-449ba5c.tgz'`,
       "package.json: overrides[other] names a file of a package that is not pinned",
       "package.json: patchedDependencies names @alchemy.run/sql@vendor/alchemy/alchemy.run-sql-1234567.tgz, which is not the pinned build: bun installs @alchemy.run/sql unpatched. `bun run beep patches check` says what to do with its patches",
+      "package.json: asks for @alchemy.run/sql 2.0.0-1234567, not 2.0.0-449ba5c",
       "packages/a/package.json: asks for @alchemy.run/sql 1.0.0, not 2.0.0-449ba5c",
       "bun.lock: names pkg.alchemy.run, so an install would fetch from the registry",
       "bun.lock: names vendor/alchemy/gone.tgz, which is not the pinned build",
@@ -254,4 +298,18 @@ describe("vendor alchemy, the check", () => {
       "vendor/alchemy/README.md: the part between pin:start and pin:end is missing"
     ])
   })
+})
+
+layer(Layer.empty)("vendor alchemy, sources.json", (it) => {
+  it.effect(
+    "writes a pull request only when the pin has one, and reads each back",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+      const onMain = yield* Pin.FromJson.encodeEffect(pin)
+      expect(Str.includes('"pullRequest"')(onMain)).toBe(false)
+      expect((yield* Pin.FromJson.decodeEffect(onMain)).pullRequest).toEqual(O.none())
+      const fromPull = yield* Pin.FromJson.encodeEffect(Pin.make({ ...pinFields, pullRequest: O.some(3873) }))
+      expect(Str.includes('"pullRequest":3873')(fromPull)).toBe(true)
+      expect((yield* Pin.FromJson.decodeEffect(fromPull)).pullRequest).toEqual(O.some(3873))
+    })
+  )
 })

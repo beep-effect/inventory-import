@@ -3,7 +3,8 @@
  * prints the newest runs first with wall time, CPU, peak memory, tasks replayed, widths and how each ended, says "not
  * measured" in words with the reason, tells a run that goes from one cut off by its pid and its start time, filters by
  * kind, worktree, label and time, hides a push's steps unless asked, summarizes by kind and label with medians, prints
- * JSON lines that decode, and counts the lines it cannot read.
+ * JSON lines that decode, counts the lines it cannot read, and says how many paths a run's change covered, whether they
+ * were documents only, and each path of one run.
  *
  * @packageDocumentation
  */
@@ -24,25 +25,23 @@ import * as Struct from "effect/Struct"
 import { Repo } from "../src/Repo.service.ts"
 import { checkHistory } from "../src/commands/Check/CheckHistory.command.ts"
 import {
+  coveredLines,
   historySummary,
   historyTable,
   overlapOf,
+  pathsText,
   selectRuns,
   wallOf
 } from "../src/commands/Check/CheckHistory.schema.ts"
 import {
   CheckRecordLine,
   CheckRecordText,
-  CpuUsage,
   HistoryFilter,
   HistoryRun,
-  HostSpan,
   MemoryUsage,
   RecordId,
-  RecordWidth,
   RunOutcome,
   RunSubject,
-  TurboCounts,
   TurboNote,
   historyRuns,
   recordWidthOf
@@ -51,39 +50,10 @@ import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import { Width } from "../src/commands/Check/HostBudget.schema.ts"
 import { ProcessMeter } from "../src/commands/Check/ProcessMeter.service.ts"
 import { ProcessTable } from "../src/commands/Check/ProcessTable.service.ts"
+import { at, endedLine, startedLine } from "./support/checkRecord.ts"
 import { consoleMark, linesSince } from "./support/console.ts"
 import { procFiles, writeProc } from "./support/proc.ts"
 import { inTree } from "./support/tree.ts"
-
-/** A time a test names, in minutes after a fixed start. */
-const at = (minutes: number) => DateTime.makeUnsafe(Date.UTC(2026, 11, 5, 2, 0) + minutes * 60_000)
-
-/** A `Started` line of a test's run. */
-const startedLine = (run: {
-  readonly id: string
-  readonly minute: number
-  readonly subject?: RunSubject
-  readonly pid?: number
-  readonly startTicks?: number
-  readonly worktree?: string
-  readonly label?: string
-}) =>
-  CheckRecordLine.cases.Started.make({
-    v: 1,
-    id: RecordId.make(run.id),
-    pid: run.pid ?? 100,
-    startTicks: O.fromUndefinedOr(run.startTicks),
-    host: "test",
-    ci: false,
-    label: O.fromUndefinedOr(run.label),
-    subject: run.subject ?? RunSubject.cases.Tier.make({ tier: "loop" }),
-    worktree: run.worktree ?? "/w/baseline-1",
-    commit: O.some("6648fd245aa"),
-    args: [],
-    at: at(run.minute),
-    beside: 0,
-    load: O.none()
-  })
 
 /** A measured memory reading of a test's run. */
 const measured = (gib: { readonly anon: number; readonly resident: number }) =>
@@ -97,65 +67,6 @@ const measured = (gib: { readonly anon: number; readonly resident: number }) =>
     every: Duration.seconds(2),
     leftRunning: 0,
     heaviest: []
-  })
-
-/** A turbo run's note: four tasks at once from the caller, four vitest workers from the environment. */
-const note = TurboNote.make({
-  words: ["check"],
-  turbo: O.some(
-    RecordWidth.make({
-      text: "4",
-      count: O.some(4),
-      source: "Caller",
-      variable: O.none(),
-      runs: O.none(),
-      lanes: O.none(),
-      threads: O.none()
-    })
-  ),
-  vitest: O.some(
-    RecordWidth.make({
-      text: "4",
-      count: O.some(4),
-      source: "Environment",
-      variable: O.some("VITEST_MAX_WORKERS"),
-      runs: O.none(),
-      lanes: O.none(),
-      threads: O.none()
-    })
-  ),
-  runs: O.some(1),
-  counts: O.some(TurboCounts.make({ attempted: 795, cached: 311, failed: 0 }))
-})
-
-/** An `Ended` line of a test's run. */
-const endedLine = (run: {
-  readonly id: string
-  readonly minute: number
-  readonly outcome?: RunOutcome
-  readonly cpuSeconds?: number
-  readonly memory?: MemoryUsage
-  readonly turbo?: ReadonlyArray<TurboNote>
-}) =>
-  CheckRecordLine.cases.Ended.make({
-    v: 1,
-    id: RecordId.make(run.id),
-    at: at(run.minute),
-    outcome: run.outcome ?? RunOutcome.cases.Passed.make({}),
-    cpu:
-      run.cpuSeconds === undefined
-        ? CpuUsage.cases.NotMeasured.make({ reason: "there is no /proc on this host" })
-        : CpuUsage.cases.Measured.make({ time: Duration.seconds(run.cpuSeconds) }),
-    memory: run.memory ?? MemoryUsage.cases.NotMeasured.make({ reason: "there is no /proc on this host" }),
-    host: O.some(
-      HostSpan.make({
-        leastAvailable: ByteSize.gibibytes(61),
-        mostSwapUsed: ByteSize.gibibytes(0),
-        mostMemoryPressure10: O.none()
-      })
-    ),
-    besideMost: 1,
-    turbo: run.turbo ?? [note]
   })
 
 /** The fields of a filter of everything, the newest twenty, steps hidden; a test changes what it tests. */
@@ -229,15 +140,17 @@ describe("check history's table", () => {
       now: at(60),
       zone: DateTime.zoneMakeOffset(0)
     })
-    expect(lines[0]).toMatch(/^Started +Run +Worktree +Commit +Wall +CPU +Peak private \/ resident +Tasks \(replayed\)/)
+    expect(lines[0]).toMatch(
+      /^Started +Run +Worktree +Commit +Paths +Wall +CPU +Peak private \/ resident +Tasks \(replayed\)/
+    )
     expect(lines[1]).toMatch(
-      /^2026-12-05 02:10 +check changed +baseline-1 +6648fd24 +2m +8\.4 s +2 GiB \/ 3 GiB +795 \(311\)/
+      /^2026-12-05 02:10 +check changed +baseline-1 +6648fd24 +- +2m +8\.4 s +2 GiB \/ 3 GiB +795 \(311\)/
     )
     expect(lines[1]).toMatch(
       /turbo 4 \(--concurrency\), vitest 4 \(VITEST_MAX_WORKERS\) +1 +0 +61 GiB +failed, exit 1$/
     )
     expect(lines[2]).toMatch(
-      /^2026-12-05 02:00 +check \(loop\) +baseline-1 +6648fd24 +5m +1,840 s +9\.4 GiB \/ 14\.1 GiB/
+      /^2026-12-05 02:00 +check \(loop\) +baseline-1 +6648fd24 +- +5m +1,840 s +9\.4 GiB \/ 14\.1 GiB/
     )
     expect(lines[2]).toMatch(/passed$/)
     expect(lines).toHaveLength(3)
@@ -319,6 +232,45 @@ describe("check history's table", () => {
     expect(O.map(push, (run) => overlapOf({ run, all: runs, now: at(60) }))).toEqual(O.some(1))
     expect(O.map(step, (run) => overlapOf({ run, all: runs, now: at(60) }))).toEqual(O.some(0))
     expect(O.flatMap(push, wallOf)).toEqual(O.some(Duration.minutes(30)))
+  })
+})
+
+describe("the paths a run covered, in history", () => {
+  const changed = (run: { readonly id: string; readonly covered?: ReadonlyArray<string> }) => [
+    startedLine({ id: run.id, minute: 0, subject: RunSubject.cases.Changed.make({ base: O.none() }) }),
+    endedLine({ id: run.id, minute: 1, ...(run.covered === undefined ? {} : { covered: run.covered }) })
+  ]
+  const many = A.makeBy(150, (index) => `docs/page-${Str.padStart(3, "0")(`${index}`)}.md`)
+  const runs = runsOf([
+    ...changed({ id: "docs-1", covered: ["goals/x/PLAN.md", "docs/index.md"] }),
+    ...changed({ id: "code-1", covered: ["docs/index.md", "packages/a/src/x.ts", "README.md"] }),
+    ...changed({ id: "wide-1", covered: many }),
+    ...changed({ id: "none-1", covered: [] }),
+    ...changed({ id: "tree-1" }),
+    startedLine({ id: "cut-1", minute: 2, subject: RunSubject.cases.Changed.make({ base: O.none() }) })
+  ])
+  const byId = (id: string) => A.findFirst(runs, (run) => run.started.id === id).pipe(O.getOrThrow)
+
+  it("counts the paths, says documents only by the profile's rule, and says how many a wide change kept", () => {
+    expect(A.map(runs, pathsText)).toEqual(["2, documents only", "3", "150, 100 kept", "0", "-", "-"])
+  })
+
+  it("prints the column in the table, in the run's row", () => {
+    const lines = historyTable({ runs: [byId("docs-1")], all: runs, now: at(60), zone: DateTime.zoneMakeOffset(0) })
+    expect(lines[0]).toMatch(/ Commit +Paths +Wall /)
+    expect(lines[1]).toMatch(/ 6648fd24 +2, documents only +1m /)
+  })
+
+  it("lists one run's paths, then the rest it did not keep, or says why it has none", () => {
+    expect(coveredLines(byId("code-1"))).toEqual(["README.md", "docs/index.md", "packages/a/src/x.ts"])
+    const wide = coveredLines(byId("wide-1"))
+    expect(wide).toHaveLength(101)
+    expect(A.last(wide)).toEqual(O.some("and 50 more paths the record did not keep, of 150."))
+    expect(coveredLines(byId("none-1"))).toEqual(["Run none-1 covered a change of no paths."])
+    expect(coveredLines(byId("tree-1"))).toEqual([
+      "Run tree-1 kept no paths: it ran over the whole tree, ended before it read its change, or was recorded before runs kept them."
+    ])
+    expect(coveredLines(byId("cut-1"))).toEqual(["Run cut-1 has no end, so it kept no paths."])
   })
 })
 
@@ -452,7 +404,7 @@ describe("the history command", () => {
               startedLine({ id: "a-1", minute: 0, pid: livePid, startTicks: liveStart }),
               startedLine({ id: "b-1", minute: 1, pid: livePid, startTicks: 12 }),
               startedLine({ id: "c-1", minute: 2, pid: 9999, startTicks: 1 }),
-              endedLine({ id: "c-1", minute: 3, cpuSeconds: 4 })
+              endedLine({ id: "c-1", minute: 3, cpuSeconds: 4, covered: ["packages/a/src/x.ts", "docs/index.md"] })
             ],
             (line) => CheckRecordText.encodeEffect(line),
             { concurrency: 1 }
@@ -475,7 +427,8 @@ describe("the history command", () => {
             label: O.none<string>(),
             steps: false,
             summary: false,
-            json: false
+            json: false,
+            paths: O.none<string>()
           }
           const mark = yield* consoleMark
           yield* checkHistory(flags).pipe(Effect.provideContext(built))
@@ -505,6 +458,14 @@ describe("the history command", () => {
             ["Unended", "b-1"],
             ["Going", "a-1"]
           ])
+          const pathsMark = yield* consoleMark
+          yield* checkHistory({ ...flags, paths: O.some("c-1") }).pipe(Effect.provideContext(built))
+          const [paths] = yield* linesSince(pathsMark)
+          expect(A.map(paths, String)).toEqual(["docs/index.md", "packages/a/src/x.ts"])
+          const unknown = yield* Effect.flip(
+            checkHistory({ ...flags, paths: O.some("z-9") }).pipe(Effect.provideContext(built))
+          )
+          expect(unknown.message).toMatch(/^No recorded run has the id z-9/)
         })
       )
   )

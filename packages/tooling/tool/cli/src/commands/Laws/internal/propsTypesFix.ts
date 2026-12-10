@@ -23,7 +23,7 @@ import type { ListedSource } from "./listed.ts"
 import type { PropsTypesFound } from "./propsTypesCode.ts"
 import { PropsFault, propsNameOf, propsTypesIn } from "./propsTypesCode.ts"
 import type { Node } from "./tryCode.ts"
-import { child, isNode, nameOf, nodes } from "./tryCode.ts"
+import { child, declarationOf, isNode, nameOf, nodes } from "./tryCode.ts"
 
 /** What the fix reads of one file: its text, its comments, every name its nodes carry, its statements, its line break. */
 interface Facts {
@@ -97,12 +97,6 @@ const queriedIn = (type: Node): ReadonlyArray<string> =>
 const readsOwnName = (place: Place): boolean =>
   place.fn.type === "FunctionExpression" &&
   O.exists(child(place.fn, "id"), (id) => A.contains(queriedIn(place.type), nameOf(id)))
-
-/** The declaration a top-level statement holds: an export's declaration, or the statement itself. */
-const declarationOf = (statement: Node): O.Option<Node> =>
-  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
-    ? child(statement, "declaration")
-    : O.some(statement)
 
 /** Whether a declaration is an overload signature of the function `name`, which its body must follow at once. */
 const signatureOf =

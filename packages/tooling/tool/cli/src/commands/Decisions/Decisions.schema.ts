@@ -1293,6 +1293,16 @@ export declare namespace SupersessionEnds {
   }
 }
 
+/** The cases of a check against main that compared nothing: main could not be read, or nothing needed comparing. */
+const comparedWithMain = {
+  Uncompared: {
+    problem: S.String.pipe(S.annotateKey({ description: "Why the decisions could not be compared with main" }))
+  },
+  NotCompared: {
+    why: S.String.pipe(S.annotateKey({ description: "Why nothing needed comparing" }))
+  }
+}
+
 /**
  * What the freeze finds of the decisions main holds
  *
@@ -1344,12 +1354,7 @@ export const FreezeFinding = S.TaggedUnion({
       S.annotateKey({ description: "The commit the decision was compared with: where the branch left main" })
     )
   },
-  Uncompared: {
-    problem: S.String.pipe(S.annotateKey({ description: "Why the decisions could not be compared with main" }))
-  },
-  NotCompared: {
-    why: S.String.pipe(S.annotateKey({ description: "Why nothing needed comparing" }))
-  },
+  ...comparedWithMain,
   Held: {
     decisions: S.Int.pipe(S.annotateKey({ description: "How many answered decisions this branch changes, each held" }))
   }
@@ -1489,12 +1494,7 @@ export const ChoiceFinding = S.TaggedUnion({
     chose: WhoChose.pipe(S.annotateKey({ description: "Who the decision says chose" })),
     asked: HowAsked.pipe(S.annotateKey({ description: "How it says the question was put" }))
   },
-  Uncompared: {
-    problem: S.String.pipe(S.annotateKey({ description: "Why the decisions could not be compared with main" }))
-  },
-  NotCompared: {
-    why: S.String.pipe(S.annotateKey({ description: "Why nothing needed comparing" }))
-  },
+  ...comparedWithMain,
   Held: {
     fresh: S.Natural.pipe(
       S.annotateKey({ description: "How many decisions main does not hold, each carrying its fields" })

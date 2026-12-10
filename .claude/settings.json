@@ -21,7 +21,6 @@
       "Bash(wc:*)",
       "Bash(head:*)",
       "Bash(python3:*)",
-      "mcp__shadcn",
       "mcp__playwright",
       "mcp__playwright-qa",
       "mcp__fallow",
@@ -61,11 +60,11 @@
     ]
   },
   "enabledMcpjsonServers": [
-    "shadcn",
     "playwright",
     "better-auth",
     "fallow",
-    "traits"
+    "traits",
+    "firecrawl"
   ],
   "hooks": {
     "PreToolUse": [

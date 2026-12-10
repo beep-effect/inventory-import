@@ -15,6 +15,7 @@ import * as P from "effect/Predicate"
 import * as References from "effect/References"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
+import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Atom from "effect/reactivity/Atom"
@@ -171,7 +172,7 @@ const page = vi.hoisted(() => {
     requestAnimationFrame: (next: () => void) => frames.push(next)
   })
   const toasts: Array<{
-    readonly id: number
+    readonly id: string
     readonly label: string
     readonly actionLabel: string | undefined
     readonly undo: () => void
@@ -189,15 +190,16 @@ const page = vi.hoisted(() => {
     dismissed
   }
 })
-vi.mock("sonner", () => ({
+vi.mock("@inventory/ui/components/toast", () => ({
   toast: Object.assign(
-    (label: string, options?: { readonly action?: { readonly label: string; readonly onClick: () => void } }) => {
-      const id = page.toasts.length + 1
-      page.toasts.push({ id, label, actionLabel: options?.action?.label, undo: () => options?.action?.onClick() })
+    (label: string, options?: { readonly action?: { readonly label: string; readonly onAction: () => void } }) => {
+      const id = `${page.toasts.length + 1}`
+      page.toasts.push({ id, label, actionLabel: options?.action?.label, undo: () => options?.action?.onAction() })
       return id
     },
-    { dismiss: (id: unknown) => page.dismissed.push(id), error: vi.fn(() => 1) }
-  )
+    { dismiss: (id: unknown) => page.dismissed.push(id), error: vi.fn(() => "1") }
+  ),
+  Toaster: () => null
 }))
 
 beforeEach(page.resetFrames)
@@ -436,19 +438,18 @@ const firstGroup = (at: ReturnType<typeof world>) => {
 }
 
 describe("the review region's atoms", () => {
-  it.effect("leaves frames and the key listener to the case that mounted them", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const at = yield* Effect.acquireRelease(
-          Effect.sync(() => attach(makeWorld(startWorld))),
-          (at) => at.dispose()
-        )
-        at.release.push(at.registry.mount(at.regionTable.keys))
-        requestAnimationFrame(() => expect.unreachable("a finished case's frame ran"))
-        expect(page.frames.length).toBeGreaterThan(0)
-        expect(page.keys).toHaveLength(1)
-      })
-    )
+  it.effect(
+    "leaves frames and the key listener to the case that mounted them",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const at = yield* Effect.acquireRelease(
+        Effect.sync(() => attach(makeWorld(startWorld))),
+        (at) => at.dispose()
+      )
+      at.release.push(at.registry.mount(at.regionTable.keys))
+      requestAnimationFrame(() => expect.unreachable("a finished case's frame ran"))
+      expect(page.frames.length).toBeGreaterThan(0)
+      expect(page.keys).toHaveLength(1)
+    }, Effect.scoped)
   )
 
   it("starts the next case with no queued frames or inherited key listener", () => {
@@ -762,30 +763,29 @@ describe("the review region's atoms", () => {
     expect(at.registry.get(at.region.opened)).toBe(opening)
   })
 
-  it.effect("selects the three layouts at the existing breakpoints", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const width = window.innerWidth
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            window.innerWidth = width
-          })
+  it.effect(
+    "selects the three layouts at the existing breakpoints",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const width = window.innerWidth
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          window.innerWidth = width
+        })
+      )
+      for (const [pixels, layout] of [
+        [1357, "Wide"],
+        [1356, "Medium"],
+        [1024, "Medium"],
+        [1023, "Narrow"]
+      ] as const) {
+        window.innerWidth = pixels
+        const registry = yield* Effect.acquireRelease(
+          Effect.sync(() => AtomRegistry.make()),
+          (registry) => Effect.sync(() => registry.dispose())
         )
-        for (const [pixels, layout] of [
-          [1357, "Wide"],
-          [1356, "Medium"],
-          [1024, "Medium"],
-          [1023, "Narrow"]
-        ] as const) {
-          window.innerWidth = pixels
-          const registry = yield* Effect.acquireRelease(
-            Effect.sync(() => AtomRegistry.make()),
-            (registry) => Effect.sync(() => registry.dispose())
-          )
-          expect(registry.get(regionLayout)).toBe(layout)
-        }
-      })
-    )
+        expect(registry.get(regionLayout)).toBe(layout)
+      }
+    }, Effect.scoped)
   )
 
   it("does nothing before its section is on the page either", () => {

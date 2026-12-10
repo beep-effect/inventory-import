@@ -22,12 +22,14 @@ import type * as FileSystem from "effect/FileSystem"
 import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import type * as Path from "effect/Path"
 import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
@@ -246,6 +248,11 @@ interface PassingPushQuery {
 export interface CiGitHubShape {
   /** Recent successful push commits for `ci.yml` on `branch`, newest push first. */
   readonly passingPushHeads: (query: PassingPushQuery) => Effect.Effect<ReadonlyArray<string>, RepoError>
+  /**
+   * The commit of the last green nightly run of everything (`ci.yml` on `schedule`, or on `workflow_dispatch` when the
+   * night was asked for again) on `branch`, when there is one.
+   */
+  readonly greenNightHead: (branch: string) => Effect.Effect<O.Option<string>, RepoError>
   /** The current labels on a pull request. A missing pull request fails the lookup. */
   readonly pullRequestLabels: (pull: IssueRef) => Effect.Effect<PullRequestLabels, RepoError>
   /** Every comment on an issue or a pull request, oldest first, every page. */
@@ -264,9 +271,11 @@ export interface CiGitHubShape {
   readonly runsIn: (query: RunsQuery) => Effect.Effect<SpanListing, RepoError>
   /** A run's jobs, every page of a hundred, for its latest attempt, always read fresh. */
   readonly jobsOf: (run: RunRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
+  /** How many completed runs of `ci.yml` GitHub says were made in a window: one call, a page of one run. */
+  readonly runsCount: (query: RunsQuery) => Effect.Effect<number, RepoError>
   /**
-   * An attempt's jobs, every page of a hundred, through the census's cache: the kept ones when there are, else read
-   * and kept once every job has ended.
+   * The jobs of an attempt of a completed run, every page of a hundred, through the census's cache: the kept ones
+   * when there are, else read and kept.
    */
   readonly attemptJobs: (attempt: AttemptRef) => Effect.Effect<ReadonlyArray<WorkflowJob>, RepoError>
   /** The account's core quota, from `gh api rate_limit`, which costs no call of it. */
@@ -282,15 +291,12 @@ export class CiGitHub extends Context.Service<CiGitHub, CiGitHubShape>()($I.id("
 
 /** One run as `gh run list --json headSha` gives it. */
 class RunOnWire extends S.Opaque<RunOnWire, { readonly brand: unique symbol }>()(
-  S.Struct({ headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" })) }).pipe(
-    $I.annotate("RunOnWire", { description: "A workflow run as gh lists it" })
-  )
+  S.Struct({
+    databaseId: S.Int.pipe(S.annotateKey({ description: "The run's id, which grows with each run made" })),
+    headSha: S.String.pipe(S.annotateKey({ description: "The commit the run checked" }))
+  }).pipe($I.annotate("RunOnWire", { description: "A workflow run as gh lists it" }))
 ) {
-  static readonly Collection = S.Array(RunOnWire).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-    }))
-  )
+  static readonly Collection = jsonCollection(RunOnWire)
 }
 
 /** One issue as GitHub's list gives it: a pull request carries `pull_request`. */
@@ -315,11 +321,7 @@ const OpenIssueFromWire = IssueOnWire.pipe(
     })
   ),
   withStatics((schema) => ({
-    Collection: S.Array(schema).pipe(
-      withStatics((collection) => ({
-        FromJson: S.fromJsonString(collection).pipe(withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) })))
-      }))
-    )
+    Collection: jsonCollection(schema)
   }))
 )
 
@@ -361,6 +363,20 @@ class RateLimitOnWire extends S.Opaque<RateLimitOnWire, { readonly brand: unique
  * since an older `gh` (2.46 on one of the machines) does not have it.
  */
 const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
+
+/** `gh api`'s arguments for a page of the completed runs of `ci.yml` made in a window. */
+const completedRunsArgs = (asked: { readonly query: RunsQuery; readonly perPage: number }): ReadonlyArray<string> => [
+  "api",
+  "-X",
+  "GET",
+  `repos/${asked.query.repository}/actions/workflows/ci.yml/runs`,
+  "-f",
+  `created=${spanQuery(asked.query.span)}`,
+  "-f",
+  "status=completed",
+  "-f",
+  `per_page=${asked.perPage}`
+]
 
 /** The document that sets a comment's body. */
 class CommentDocument extends S.Opaque<CommentDocument, { readonly brand: unique symbol }>()(
@@ -430,10 +446,13 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       })
     })
 
-    const passingPushHeads: CiGitHubShape["passingPushHeads"] = Effect.fn("CiGitHub.passingPushHeads")(function* (
-      query: PassingPushQuery
-    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
-      const step = `Listing the passing pushes of ${query.branch}`
+    /** The successful runs of `ci.yml` one event made on a branch, newest first. */
+    const passingRuns = Effect.fn("CiGitHub.passingRuns")(function* (query: {
+      readonly branch: string
+      readonly event: string
+      readonly limit: number
+    }): Effect.fn.Return<ReadonlyArray<RunOnWire>, RepoError> {
+      const step = `Listing the passing ${query.event} runs of ${query.branch}`
       const said = yield* gh({
         step,
         args: [
@@ -444,20 +463,41 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
           "--branch",
           query.branch,
           "--event",
-          "push",
+          query.event,
           "--status",
           "success",
           "--limit",
           `${query.limit}`,
           "--json",
-          "headSha"
+          "databaseId,headSha"
         ],
         stdin: ""
       })
-      const runs = yield* RunOnWire.Collection.FromJson.decodeEffect(said).pipe(
+      return yield* RunOnWire.Collection.FromJson.decodeEffect(said).pipe(
         Effect.mapError(RepoError.fromGhCodecError(step))
       )
+    })
+
+    const passingPushHeads: CiGitHubShape["passingPushHeads"] = Effect.fn("CiGitHub.passingPushHeads")(function* (
+      query: PassingPushQuery
+    ): Effect.fn.Return<ReadonlyArray<string>, RepoError> {
+      const runs = yield* passingRuns({ branch: query.branch, event: "push", limit: query.limit })
       return A.map(runs, (run) => run.headSha)
+    })
+
+    // A run's id grows with each run made, so the larger is the later night.
+    const greenNightHead: CiGitHubShape["greenNightHead"] = Effect.fn("CiGitHub.greenNightHead")(function* (
+      branch: string
+    ): Effect.fn.Return<O.Option<string>, RepoError> {
+      const scheduled = yield* passingRuns({ branch, event: "schedule", limit: 1 })
+      const asked = yield* passingRuns({ branch, event: "workflow_dispatch", limit: 1 })
+      const latest = A.last(
+        A.sort(
+          A.appendAll(scheduled, asked),
+          Order.mapInput(Order.Number, (run: RunOnWire) => run.databaseId)
+        )
+      )
+      return O.map(latest, (run) => run.headSha)
     })
 
     const pullRequestLabels: CiGitHubShape["pullRequestLabels"] = Effect.fn("CiGitHub.pullRequestLabels")(function* (
@@ -561,21 +601,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       const step = `Listing the completed runs of ci.yml made ${spanQuery(query.span)}`
       const said = yield* gh({
         step,
-        args: [
-          "api",
-          "-X",
-          "GET",
-          `repos/${query.repository}/actions/workflows/ci.yml/runs`,
-          "-f",
-          `created=${spanQuery(query.span)}`,
-          "-f",
-          "status=completed",
-          "-f",
-          "per_page=100",
-          "--paginate",
-          "--jq",
-          "tojson"
-        ],
+        args: A.appendAll(completedRunsArgs({ query, perPage: 100 }), ["--paginate", "--jq", "tojson"]),
         stdin: ""
       })
       const pages = yield* Effect.forEach(
@@ -588,6 +614,19 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
         total: A.reduce(pages, 0, (most, page) => Math.max(most, page.total_count)),
         runs: A.flatMap(pages, (page) => page.workflow_runs)
       })
+    })
+
+    const runsCount: CiGitHubShape["runsCount"] = Effect.fn("CiGitHub.runsCount")(function* (
+      query: RunsQuery
+    ): Effect.fn.Return<number, RepoError> {
+      const step = `Counting the completed runs of ci.yml made ${spanQuery(query.span)}`
+      const said = yield* gh({
+        step,
+        args: A.appendAll(completedRunsArgs({ query, perPage: 1 }), ["--jq", "tojson"]),
+        stdin: ""
+      })
+      const page = yield* RunsPage.FromJson.decodeEffect(said).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
+      return page.total_count
     })
 
     const jobsOf: CiGitHubShape["jobsOf"] = Effect.fn("CiGitHub.jobsOf")(function* (
@@ -625,6 +664,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
 
     return CiGitHub.of({
       passingPushHeads,
+      greenNightHead,
       pullRequestLabels,
       comments,
       editComment,
@@ -633,6 +673,7 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       openIssue,
       repository,
       runsIn,
+      runsCount,
       jobsOf,
       attemptJobs,
       coreQuota

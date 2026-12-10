@@ -87,14 +87,7 @@ export const Database = <E = never, R = never>(options: BoltOptions<E, R>): Laye
   Layer.effect(
     PropertyGraph.Database,
     Effect.gen(function* () {
-      const login = yield* options.login.pipe(
-        O.map(({ user, password }) =>
-          (Effect.isEffect(password) ? password : Effect.succeed(password)).pipe(
-            Effect.map((secret) => ({ user, password: secret }))
-          )
-        ),
-        Effect.transposeOption
-      )
+      const login = yield* PropertyGraph.loginOf(options.login)
       const query: PropertyGraph.DatabaseShape["query"] = Effect.fn("Bolt.query")(function* ({
         statement,
         parameters

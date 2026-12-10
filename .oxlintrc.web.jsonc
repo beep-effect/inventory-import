@@ -5,6 +5,31 @@
     "react/rules-of-hooks": "error",
     // Off in every config, as the root .oxlintrc.json says why.
     "typescript/unbound-method": "off",
+    "typescript/restrict-template-expressions": "off",
+    "typescript/no-redundant-type-constituents": "off",
+    "typescript/no-duplicate-type-constituents": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "unicorn/no-thenable": "off",
+    "unicorn/no-useless-spread": "off",
+    "unicorn/no-new-array": "off",
+    "react/no-children-prop": "off",
+    "react/refs": "off",
+    "eslint/no-control-regex": "off",
+    "eslint/require-yield": "off",
+    "oxc/number-arg-out-of-range": "off",
+    // Errors in every config, as the root .oxlintrc.json says why.
+    "eslint/no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_"
+      }
+    ],
+    "eslint/no-useless-escape": "error",
+    "eslint/no-loss-of-precision": "error",
+    "eslint/no-extra-boolean-cast": "error",
     // Hand-rolling: a native control or table in feature code where a component from @inventory/ui exists.
     // Packages extend this config; @inventory/ui ignores its vendored components, which may still render these elements.
     "react/forbid-elements": [
@@ -21,7 +46,7 @@
           },
           {
             "element": "select",
-            "message": "Hand-rolled <select>. Use <NativeSelect> from @inventory/ui/components/native-select, or <Select> for a styled list."
+            "message": "Hand-rolled <select>. Use <Select> from @inventory/ui/components/select, with its choices as items."
           },
           {
             "element": "textarea",
@@ -73,7 +98,7 @@
           },
           {
             "element": "dialog",
-            "message": "Hand-rolled <dialog>. Use <Dialog>, <AlertDialog> or <Sheet> from @inventory/ui/components."
+            "message": "Hand-rolled <dialog>. Use <Dialog>, <AlertDialog> or <Drawer> from @inventory/ui/components."
           },
           {
             "element": "details",

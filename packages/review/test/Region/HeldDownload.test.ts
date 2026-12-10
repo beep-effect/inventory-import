@@ -14,7 +14,6 @@ import * as Effect from "effect/Effect"
 import * as Fiber from "effect/Fiber"
 import * as Logger from "effect/Logger"
 
-import { toast } from "sonner"
 import { vi } from "vitest"
 
 import * as English from "@beep/locale/English"
@@ -27,6 +26,7 @@ import { throwInTest } from "@beep/test-throw"
 import type { HeldWriter } from "@inventory/review/Region/HeldDownload.browser"
 import { HeldWriterNotLoaded, saveHeldRows } from "@inventory/review/Region/HeldDownload.browser"
 import { defaultReviewWords } from "@inventory/review/Region/ReviewWords.data"
+import { toast } from "@inventory/ui/components/toast"
 
 const held = { views: [], columns: [], problemKinds: [], words: defaultReviewWords }
 
@@ -36,7 +36,7 @@ const logger = Logger.make(({ logLevel, message }) => {
 })
 
 /** Each toast.error call, with its title, sentence and button, and no toast drawn. */
-const toasts = () => vi.spyOn(toast, "error").mockImplementation(() => 1)
+const toasts = () => vi.spyOn(toast, "error").mockImplementation(() => "1")
 
 layer(Logger.layer([logger]))("the download of the rows not imported (answer 9)", (it) => {
   it.effect(

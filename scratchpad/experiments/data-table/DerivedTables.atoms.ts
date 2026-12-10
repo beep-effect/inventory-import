@@ -8,9 +8,10 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Atom from "effect/reactivity/Atom"
 
+import type { Held } from "@inventory/data-table/HoldInPlace.rules"
+
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import type { ItemRow } from "./source/ItemsSource.service.ts"
-import type { Held } from "./table/HoldInPlace.rules.ts"
 
 /**
  * Refusals from the current query followed by refusals from the current view.

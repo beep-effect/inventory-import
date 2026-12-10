@@ -26,12 +26,12 @@ import * as Str from "effect/String"
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
 import type { RepositoryName } from "@beep/agent-record-model/Common"
 import type { Enrollment } from "@beep/agent-record-model/Evidence"
-import { AppendOnly, CaptureMethod, Cursor, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
+import { AppendOnly, CaptureMethod, Rewritten, Source, WholeFile } from "@beep/agent-record-model/Evidence"
 import type { ReadRequest, SourceReaderShape } from "@beep/agent-record-model/SourceReader"
 import { Chunk, SourceFiles, SourceReader } from "@beep/agent-record-model/SourceReader"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
-import { readLines } from "./CaptureFile.task.ts"
+import { bytesCaptured, readLines } from "./CaptureFile.task.ts"
 import type { LocalEnrollment } from "./LocalEnrollment.schema.ts"
 
 /** How far into a transcript the reader looks for the working directory before it counts the session unjudged. */
@@ -189,13 +189,7 @@ export const makeClaudeCodeReader = Effect.fn("makeClaudeCodeReader")(function* 
   ): Effect.fn.Return<O.Option<Chunk>, SourceUnreadable> {
     const file = path.join(request.source.root, request.file)
     if (CaptureMethod.guards.AppendOnly(request.source.capture)) {
-      const from = request.after.pipe(
-        O.filter(Cursor.guards.Bytes),
-        O.match({
-          onNone: () => 0,
-          onSome: (cursor) => cursor.to
-        })
-      )
+      const from = bytesCaptured(request.after)
       return yield* readLines({ file, from }).pipe(Effect.provideService(FileSystem.FileSystem, fs))
     }
     const bytes = yield* fs.readFile(file).pipe(Effect.mapError(SourceUnreadable.fromError(file)))

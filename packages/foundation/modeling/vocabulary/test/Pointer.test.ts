@@ -396,7 +396,7 @@ describe("reading a Model.Class", () => {
 
   it("keeps the insert variant's generated id: make still takes a row with no id", () => {
     const row = LoanRow.insert.make({ status: "Open", lender: O.none(), hidden: O.none() })
-    expect(S.is(S.String.check(S.isUUID(4)))(row.id)).toBe(true)
+    assertTrue(S.is(S.String.check(S.isUUID(4)))(row.id))
   })
 })
 
@@ -630,7 +630,7 @@ describe("every reading schema generates only valid values", () => {
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       { arbitrary: { runs: 30 } }
     )

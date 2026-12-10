@@ -134,7 +134,7 @@ describe("check affects, on a small graph", () => {
     }
     expect(AffectsVerdict.affectsRun(verdict(["vendorish/file"], {}))).toBe(false)
   })
-  it("selects what decides a skip: a workspace's manifest, a workflow and the commands that answer", () => {
+  it("selects what decides a skip: a workspace's manifest, a workflow and the rule files", () => {
     for (const file of [
       "packages/other/package.json",
       ".github/workflows/ci.yml",

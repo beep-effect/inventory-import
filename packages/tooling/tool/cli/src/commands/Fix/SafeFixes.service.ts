@@ -185,4 +185,16 @@ export class SafeFixes extends Context.Service<SafeFixes, SafeFixesShape>()($I.i
    * @category layers
    */
   static readonly layer: Layer.Layer<SafeFixes, RepoError, Repo> = SafeFixes.layerOf(safeFixSpecs)
+
+  /**
+   * The fixes of every law listed in `safeFixSpecs` with no ledger guarded: for a sweep, which fixes the files the
+   * ledgers hold places for and then lowers the ledgers.
+   *
+   * @category layers
+   */
+  static readonly layerSweep: Layer.Layer<SafeFixes, RepoError, Repo> = SafeFixes.layerWith({
+    specs: safeFixSpecs,
+    uiRoots: uiPackageRoots,
+    guard: "Bypassed"
+  })
 }

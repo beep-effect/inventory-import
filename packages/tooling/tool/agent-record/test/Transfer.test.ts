@@ -180,13 +180,18 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       strictEqual((yield* put("replacement")).status, 409)
       strictEqual((yield* call({ method: "DELETE", target: evidence, credential: token })).status, 403)
       const bucket = yield* Effect.promise(() => worker.getR2Bucket("EVIDENCE"))
-      const kept = yield* Effect.promise(() => bucket.get(`evidence/octocat/studio/${run}/receipts.json`))
-      assertTrue(kept !== null)
-      strictEqual(kept?.customMetadata?.person, "octocat")
-      strictEqual(kept?.customMetadata?.machine, "studio")
-      assertTrue(Boolean(kept?.customMetadata?.receivedAt))
-      const original = kept === null ? undefined : yield* Effect.promise(() => kept.text())
-      strictEqual(original, "first")
+      /** The first receipt is kept under the enrolled person and machine, stamped, with its first body. */
+      const assertFirstReceiptKept = Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+        const kept = yield* Effect.promise(() => bucket.get(`evidence/octocat/studio/${run}/receipts.json`))
+        assertTrue(kept !== null)
+        if (kept === null) return
+        strictEqual(kept.customMetadata?.person, "octocat")
+        strictEqual(kept.customMetadata?.machine, "studio")
+        assertTrue(Boolean(kept.customMetadata?.receivedAt))
+        const original = yield* Effect.promise(() => kept.text())
+        strictEqual(original, "first")
+      })
+      yield* assertFirstReceiptKept()
       const folder = path.join(root, "outbox", run)
       const segmentHash = yield* Effect.promise(() =>
         crypto.subtle.digest("SHA-256", new TextEncoder().encode("bytes"))
@@ -323,14 +328,21 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       const pointer = yield* Effect.promise(() => bucket.get("witness/current"))
       assertTrue(pointer !== null)
       const generation = pointer === null ? "" : yield* Effect.promise(() => pointer.text())
-      const stored = yield* Effect.promise(() => bucket.list({ prefix: `witness/${generation}/briefings/` }))
-      strictEqual(stored.objects.length, 1)
-      const objectKey = A.head(stored.objects)
-      if (O.isNone(objectKey)) return
-      const storedBriefing = yield* Effect.promise(() => bucket.get(objectKey.value.key))
-      assertTrue(storedBriefing !== null)
-      if (storedBriefing === null) return
-      const briefingBody = yield* Effect.promise(() => storedBriefing.text())
+      /** The body of the one briefing the generation stored, when it stored one. */
+      const storedBriefingBody = Effect.fnUntraced(function* (): Effect.fn.Return<O.Option<string>> {
+        const stored = yield* Effect.promise(() => bucket.list({ prefix: `witness/${generation}/briefings/` }))
+        strictEqual(stored.objects.length, 1)
+        const objectKey = A.head(stored.objects)
+        if (O.isNone(objectKey)) return O.none()
+        const storedBriefing = yield* Effect.promise(() => bucket.get(objectKey.value.key))
+        assertTrue(storedBriefing !== null)
+        if (storedBriefing === null) return O.none()
+        const text = yield* Effect.promise(() => storedBriefing.text())
+        return O.some(text)
+      })
+      const storedBody = yield* storedBriefingBody()
+      if (O.isNone(storedBody)) return
+      const briefingBody = storedBody.value
       assertTrue(!Str.includes(marker)(briefingBody))
       const git = yield* spawner.spawn(
         ChildProcess.make("git", ["grep", "-F", "-q", "-e", marker, "HEAD"], {
@@ -339,31 +351,39 @@ layer(Layer.merge(NodeServices.layer, FetchHttpClient.layer))("local ingest", (i
       )
       const grepExit = yield* git.exitCode
       strictEqual(grepExit, 1)
-      const partitions = yield* Effect.promise(() =>
-        bucket.list({ prefix: `witness/${generation}/session/date=2031-01-01/` })
-      )
-      strictEqual(partitions.objects.length, 1)
-      const partition = partitions.objects[0]
-      assertTrue(partition !== undefined)
-      const parquet = partition === undefined ? null : yield* Effect.promise(() => bucket.get(partition.key))
-      assertTrue(parquet !== null)
-      if (parquet !== null) {
-        const physical = path.join(root, "witness.parquet")
-        const contents = yield* Effect.promise(() => parquet.arrayBuffer())
-        yield* fs.writeFile(physical, new Uint8Array(contents))
-        const db = yield* Effect.acquireRelease(
-          Effect.promise(() => DuckDBInstance.create(":memory:")),
-          (db) => Effect.sync(() => db.closeSync())
+      /** The generation's one session partition names the enrolled writer and the parser that read it. */
+      const assertSessionPartition = Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        PlatformError.PlatformError,
+        Scope.Scope
+      > {
+        const partitions = yield* Effect.promise(() =>
+          bucket.list({ prefix: `witness/${generation}/session/date=2031-01-01/` })
         )
-        const connection = yield* Effect.acquireRelease(
-          Effect.promise(() => db.connect()),
-          (connection) => Effect.sync(() => connection.closeSync())
-        )
-        const identities = yield* Effect.promise(() =>
-          connection.runAndReadAll("SELECT writer.person, writer.machine, parsedBy FROM read_parquet(?)", [physical])
-        )
-        deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@2"]])
-      }
+        strictEqual(partitions.objects.length, 1)
+        const partition = partitions.objects[0]
+        assertTrue(partition !== undefined)
+        const parquet = partition === undefined ? null : yield* Effect.promise(() => bucket.get(partition.key))
+        assertTrue(parquet !== null)
+        if (parquet !== null) {
+          const physical = path.join(root, "witness.parquet")
+          const contents = yield* Effect.promise(() => parquet.arrayBuffer())
+          yield* fs.writeFile(physical, new Uint8Array(contents))
+          const db = yield* Effect.acquireRelease(
+            Effect.promise(() => DuckDBInstance.create(":memory:")),
+            (db) => Effect.sync(() => db.closeSync())
+          )
+          const connection = yield* Effect.acquireRelease(
+            Effect.promise(() => db.connect()),
+            (connection) => Effect.sync(() => connection.closeSync())
+          )
+          const identities = yield* Effect.promise(() =>
+            connection.runAndReadAll("SELECT writer.person, writer.machine, parsedBy FROM read_parquet(?)", [physical])
+          )
+          deepStrictEqual(identities.getRows(), [["octocat", "studio", "claude-code@2"]])
+        }
+      })
+      yield* assertSessionPartition()
       const stale = `${url}/rebuild/current?generation=${generation}`
       strictEqual((yield* call({ method: "PUT", target: stale, credential: rebuildSecret })).status, 409)
       const hashed = yield* Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)))

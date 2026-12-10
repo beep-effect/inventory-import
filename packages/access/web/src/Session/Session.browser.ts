@@ -18,6 +18,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 
 import type { BetterAuthRefused } from "@beep/better-auth/ClientSchema"
 import { Credentials } from "@beep/better-auth/ClientSchema"
+import type { BrowserStorage } from "@beep/browser/Storage"
 import { sharedStorage, tabStorage } from "@beep/browser/Storage"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -63,6 +64,18 @@ const StoredFlag = S.Option(S.String).pipe(
 export const wasSignedIn = (): boolean =>
   sharedStorage.read(signedInKey).pipe(StoredFlag.decodeOption, O.contains(true))
 
+/** Keeps a flag under its key in one storage: written while it encodes, removed when it does not. */
+const rememberedFlag =
+  ({ storage, key }: { readonly storage: BrowserStorage; readonly key: string }) =>
+  (flag: boolean) =>
+    StoredFlag.encodeOption(flag).pipe(
+      O.flatten,
+      O.match({
+        onNone: () => storage.remove(key),
+        onSome: (text) => storage.write(key, text)
+      })
+    )
+
 /**
  * Keeps whether someone is signed in, for the next page load. Private windows can refuse storage: the placeholder is
  * then drawn until the answer comes. Outside this file, for `Session.runtime.ts` only: the app reads who is signed in
@@ -70,14 +83,7 @@ export const wasSignedIn = (): boolean =>
  *
  * @category programs
  */
-export const rememberSignedIn = (signedIn: boolean) =>
-  StoredFlag.encodeOption(signedIn).pipe(
-    O.flatten,
-    O.match({
-      onNone: () => sharedStorage.remove(signedInKey),
-      onSome: (text) => sharedStorage.write(signedInKey, text)
-    })
-  )
+export const rememberSignedIn = rememberedFlag({ storage: sharedStorage, key: signedInKey })
 
 /**
  * Whether the person signed out in this tab. Development signs a visitor in as the first test account on its own
@@ -89,14 +95,7 @@ export const signedOutHere = (): boolean =>
   tabStorage.read(signedOutKey).pipe(StoredFlag.decodeOption, O.contains(true))
 
 // Without storage a sign-out in development is followed by the first test account again: nothing is lost.
-const rememberSignedOut = (signedOut: boolean) =>
-  StoredFlag.encodeOption(signedOut).pipe(
-    O.flatten,
-    O.match({
-      onNone: () => tabStorage.remove(signedOutKey),
-      onSome: (text) => tabStorage.write(signedOutKey, text)
-    })
-  )
+const rememberSignedOut = rememberedFlag({ storage: tabStorage, key: signedOutKey })
 
 /**
  * Tells the other tabs of this browser that who is signed in may have changed. Outside this file, for

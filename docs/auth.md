@@ -8,7 +8,7 @@ status: draft
 
 # Sign-in
 
-Better Auth 1.7.29 (pinned) handles sign-up, sign-in, sign-out, sessions and organizations. Handlers do not know it
+Better Auth 1.7.30 (pinned) handles sign-up, sign-in, sign-out, sessions and organizations. Handlers do not know it
 exists: they read `CurrentActor` and call `requireRole`, as before. The rules it meets, each with its check, are in
 [the sign-in standard](standards/sign-in.md).
 
@@ -179,6 +179,16 @@ Better Auth's command line cannot reach D1, so its tables are migrations like an
 Run `bun run beep app auth schema --store postgres --check` for the integration store. It starts a temporary PostgreSQL cluster on a private socket, applies each checked-in migration, and compares Better Auth's plugin requirements with the resulting database and Drizzle declarations. A missing column or an outdated snapshot fails the check. The cluster closes when the command finishes.
 
 Better Auth's tables come first in `20261118191225_0001_init/migration.sql`, because `member.userId` references `user`.
+
+Staging can move its Better Auth tables to PostgreSQL by a deploy phase, `STAGING_AUTH_STORE` (`D1`, `Standby` or
+`Postgres`). `bun run beep app auth store copy` copies them from D1 into the empty Neon store in one transaction, and
+`bun run beep app auth store readback [--bound]` compares the two stores by counts, ids and digests and refuses on any
+difference except differing values in transient `rateLimit` (its count and ids are still compared). Because D1 is read
+table by table over HTTP with no write lock, a pre-switch readback is a quiet-window observation rather than a
+standalone cutover gate; the authoritative check is `readback --bound` after both Workers bind PostgreSQL and stop
+writing to D1, paired with a sign-in check before persisting `Postgres`. Both print ids, counts and digests only. The
+order of the deploys, the readbacks and the rollback is in
+[the step's history](../goals/better-auth-plugins/history/2026-12-09-staging-postgres-cutover.md).
 
 ## Test accounts and a deployed database
 

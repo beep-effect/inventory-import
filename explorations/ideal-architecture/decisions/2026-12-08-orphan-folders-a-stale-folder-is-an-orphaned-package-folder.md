@@ -11,7 +11,6 @@ options:
   - "Any untracked-only folder"
 recommended: "Orphaned package folders"
 answer: "Orphaned package folders"
-decides: goals/check-footprint#16
 ---
 
 I chose what the automatic clean-up counts as a stale folder: an orphaned package folder, which is a folder under one

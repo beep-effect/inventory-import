@@ -109,6 +109,7 @@ erDiagram
     TEXT discontinuedOn
     TEXT dimensions "JSON text"
     TEXT vendors "JSON text"
+    TEXT aisleLabel "set by an edit, never an import"
     TEXT importId FK
     TEXT batchId FK
     INTEGER sourceRow
@@ -332,7 +333,7 @@ table and the stored rows agree.
 ## Layout
 
 ```
-apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own package.json, tsconfigs, wrangler.jsonc.
+apps/inventory/         The app: the Worker and the SPA, one Vite build. Its own package.json, tsconfigs, cloudflare.config.ts.
   src/api/v1/           The assembled HTTP contract (Effect HttpApi), served at /api/v1: the contexts' groups, the
                         system group, the OpenAPI document. Shared by server and browser.
   src/server/           Cloudflare Worker: the composition (App.layer.ts), the group Layers (App.handlers.ts), settings, the model
@@ -352,7 +353,9 @@ apps/taxonomy/          The standalone Effect UI reference app. Its build runs t
                         embeds that snapshot. Hash links open a selected term without an API or an ERP session.
 apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026-11-26), a second Worker that hosts the
                         Usage and Catalog models on Durable Objects. `src/ModelWorker.main.ts` is the Worker, its one
-                        export to the stack (`@inventory/model-app/Worker`); `src/Model.route.ts` sends a path under
+                        export to the stack (`@inventory/model-app/Worker`). It holds only the class and its bindings:
+                        its first event loads `src/ModelRuntime.host.ts`, the models, the sweep and the sign-in code, so
+                        Cloudflare's one second of startup CPU never evaluates them. `src/Model.route.ts` sends a path under
                         `/<model>/member` to that model's member Api and one under `/<model>/server` to its server's,
                         for each model of `src/HostedModel.schema.ts`, and any other to a 404. The
                         site's Worker forwards a page's `/api/model/<model>/member` there.
@@ -364,8 +367,8 @@ apps/model/             @inventory/model-app: the model's Worker (Benjamin, 2026
                         by the site's rule (`src/Telemetry.ts`, host-05); its platform states how long receipts are
                         kept (`src/Retention.data.ts`) and how long a deploy waits for a new view (`src/BackfillWait.data.ts`).
                         Its tests call it through its own `fetch` in process; `*.slow.test.ts` needs D1.
-packages/foundation/ui-system/ui/             @inventory/ui: the vendored shadcn, Dice UI and tablecn components and hooks (as published, one
-                        exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces,
+packages/foundation/ui-system/ui/             @inventory/ui: the kit's components and hooks, wrappers on ui-sdk (`@ui-sdk/react`) with
+                        tablecn's data table and data grid (one exact export each), the theme (`theme.css`, the Tailwind entry) and the shared screen pieces,
                         flat, each file named for its kind and read by its kind's pattern key
                         (`@inventory/ui/TableSkeleton.component`, `@inventory/ui/Route.browser`).
 packages/foundation/ui-system/form/  @inventory/form: the layer between TanStack Form and Effect (a form declared once from
@@ -405,7 +408,7 @@ packages/usage/          The usage context (the day's model calls), as two packa
                         allowance as a model of `@alchemy.run/domain`: its aggregate, view, Apis, proof, stories and
                         mutants, hosted by apps/model).
 packages/agent-briefings/host/  @inventory/agent-briefings-host, the local stdio MCP process for enrolled Witness readers.
-packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest). The kernel
+packages/kernel/, packages/drivers/   @inventory/kernel and the @beep drivers (d1, better-auth, openrouter, duckdb, agent-record-ingest, quickbooks-online). The kernel
                         also holds the ERP vocabulary (`Terms.vocab.ts`: the one place a term's facts are written) and
                         the typed helpers a record is marked with (`Terms.rules.ts`, `@inventory/kernel/TermsPointer`).
 packages/ontology/       @inventory/ontology: what is made from the vocabulary and what checks it. The projector and the
@@ -434,7 +437,13 @@ packages/patches/        @inventory/patches: the repository's patches to its dep
                         dropping one, read docs/patches.md. Nothing imports it.
 packages/foundation/     Product-neutral packages: this repository's own @beep/csv and @beep/xlsx (modeling/), which read
                         and write a CSV and an Excel workbook as Effect Schema codecs, and beep-effect's kit, vendored:
-                        @beep/types (primitive/), @beep/schema and @beep/utils (modeling/). Also this repository's own
+                        @beep/types (primitive/), @beep/schema and @beep/utils (modeling/). Ported from beep-effect as
+                        this repository's own (modeling/), with no caller yet: @beep/semver, @beep/npm-spec,
+                        @beep/lockfiles, @beep/sbom, @beep/yaml, @beep/toml, @beep/jsonc, @beep/jsonl, @beep/tsconfig,
+                        @beep/glob, @beep/rdf, @beep/github-commands, @beep/github-references and
+                        @beep/github-reporting, and the files they reach of @beep/spdx, @beep/text, @beep/package-json,
+                        @beep/managed-section and @beep/markdown, with @beep/iri, the RFC 3987 IRI schemas jsonc, text
+                        and rdf share. Also this repository's own
                         @beep/vocabulary (modeling/vocabulary): the model a vocabulary is written in, its coherence
                         rules and the makers of the typed helpers; it knows no term of the ERP. And
                         @beep/agent-record-model (modeling/agent-record-model): the coding-agent record's five layers
@@ -453,7 +462,10 @@ packages/foundation/     Product-neutral packages: this repository's own @beep/c
                         @beep/identity (modeling/identity) supplies each package’s composer (docs/standards/identity.md). And
                         `@beep/browser` (browser/browser): the browser's APIs as calls that answer an Option or an
                         Effect, the page's one runtime and `perKey` (goals/ui-grammar, step 7); every family may
-                        import it, and it imports only `@beep/identity` and `effect`. Each vendored package's vendor.json
+                        import it, and it imports only `@beep/identity` and `effect`. capability/ holds technical
+                        capabilities with behaviour at run time, made with `create-package --kind capability`; none
+                        is made yet. One may run in any runtime, and one whose code uses Node is never imported by
+                        Worker or browser code. Each vendored package's vendor.json
                         records its beep-effect commit, file hashes and local patches. Apply those patches through
                         `bun run beep vendor sync` and check them with `bun run beep vendor check`.
 docs/                   Standards, the kit, patterns, the glossary and sign-in (`docs/index.md` lists them); qa/ is evidence.
@@ -527,10 +539,10 @@ A technique that reads the same in another product fails the test. It goes to a 
 | `packages/kernel/` | Language that the contexts share. | `MemberId`, `Role`, `CurrentActor`, the ERP terms |
 | `packages/foundation/modeling/` | Schemas and helpers that have no behavior at run time. | `@beep/schema`, `@beep/csv`, `@beep/identity` |
 | `packages/foundation/browser/` | The browser's APIs, read once and answered as an Option or an Effect, and what every package that runs in the browser shares. | `@beep/browser` |
-| `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. | `@beep/same-origin` |
+| `packages/foundation/capability/` | A technical capability that has behavior at run time. It has no product semantics, it wraps no external engine, and two or more named packages import it. It may run in any runtime; one that uses Node is never imported by Worker or browser code ([decision](../explorations/ideal-architecture/decisions/2026-12-09-a-capability-package-may-run-anywhere-node-ones-stay-out-of-the-worker.md)). | `@beep/same-origin` |
 | `packages/tooling/tool/doc-model/` | Documentation records consumed by the extractor and the reference site. | `DocModel.schema.ts` |
 | `packages/agent-briefings/host/` | A local MCP host process launched by the agent-record CLI. | `Witness.mcp.ts` |
-| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker) |
+| `packages/drivers/` | An external engine, SDK or service. | `@beep/d1`, `@beep/duckdb` (the Witness tables), `@beep/agent-record-ingest` (the R2 ingest Worker), `@beep/quickbooks-online` (Intuit QuickBooks Online Accounting API v3 driver) |
 
 The agent record keeps shared capture evidence under `evidence/` in its private R2 bucket.
 `bun run beep agents rebuild --worker <origin>` reads it through the Worker with the independently revocable

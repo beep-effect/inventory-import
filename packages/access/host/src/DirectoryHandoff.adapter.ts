@@ -104,6 +104,13 @@ type Link = typeof directoryLink.$inferSelect
 const notBound = () => new APIError("FORBIDDEN", { message: "Directory identity has no approved organization binding" })
 
 /**
+ * The role a directory user's state requests. A missing or inactive assignment is held closed. Only the specifically
+ * mapped group requests a role.
+ */
+const requestedRole = (input: SCIMProjectedUserState) =>
+  input.active && A.some(input.grants, (grant) => grant.role === "viewer") ? "viewer" : null
+
+/**
  * Only an operator-bound directory subject may link an existing account. Its email is never a lookup key.
  *
  * @category constants
@@ -156,8 +163,7 @@ export const linkedDirectory: Pick<SCIMOptions, "identity" | "projection"> = {
         if (P.isNull(link)) return yield* Effect.fail(notBound())
         const ours = A.every(input.sources, (source) => source.connectionId === link.connectionId)
         if (!ours) return yield* Effect.fail(notBound())
-        // A missing or inactive assignment is held closed. Only the specifically mapped group requests a role.
-        const role = input.active && A.some(input.grants, (grant) => grant.role === "viewer") ? "viewer" : null
+        const role = requestedRole(input)
         if (role === link.desiredRole && input.active === link.active) return
         const next = yield* Effect.promise(() =>
           database.incrementOne({
@@ -320,7 +326,7 @@ const relinkRemoved = Effect.fn("Access.relinkRemoved")(function* (
 /** The directory connection, as a current member of the organization the intent names. */
 const directoryActor = Effect.fn("Access.directoryActor")(function* (
   row: Link
-): Effect.fn.Return<Member, APIError, MemberDirectory> {
+): Effect.fn.Return<Member, APIError | StorageUnavailable, MemberDirectory> {
   const directory = yield* MemberDirectory
   return yield* directory
     .stillIn({
@@ -362,8 +368,9 @@ const openMembership = Effect.fn("Access.openMembership")(function* (input: {
   D1Binding | PeopleStore | SecureRandom.SecureRandom
 > {
   if (input.removed) yield* relinkRemoved(input.row)
-  if (input.row.desiredRole === null) return
-  if (input.row.desiredRole !== "viewer") return yield* Effect.fail(notBound())
+  const desiredRole = O.fromNullOr(input.row.desiredRole)
+  if (O.isNone(desiredRole)) return
+  if (desiredRole.value !== "viewer") return yield* Effect.fail(notBound())
   const member = MemberId.make(input.row.memberId)
   yield* accessHandlers
     .changeRole({ member, command: ChangeRole.make({ role: "viewer" }) })

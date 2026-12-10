@@ -22,18 +22,16 @@ import * as Struct from "effect/Struct"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { SQL } from "drizzle-orm"
-import { and, eq, isNull, notExists, sql } from "drizzle-orm"
+import { and, eq, isNull, sql } from "drizzle-orm"
 
 import type { D1Query } from "@beep/d1/D1"
 import { D1, NoRows } from "@beep/d1/D1"
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
 import type { DrizzleBuilders } from "@beep/d1/Drizzle"
-import { Drizzle } from "@beep/d1/Drizzle"
+import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 
 import { StoredJsonChange } from "@inventory/catalog-contract/Import/values/Change.value"
-import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
-import { OutcomeReason } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
 import { ConfirmPlanStore } from "@inventory/catalog-domain/Confirm/ConfirmPlanStore.port"
 import type { ImportBatchStoreShape } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
 import { ImportBatchStore } from "@inventory/catalog-domain/Draft/ImportBatchStore.port"
@@ -67,10 +65,11 @@ import { importOutcomeRow } from "./ImportOutcomeRow.table.ts"
 import { projectionMarker } from "./ProjectionMarker.table.ts"
 import { auditColumns } from "./internal/auditLine.ts"
 import { $I } from "./internal/identity.ts"
+import { outcomeRowsOf } from "./internal/outcomeRows.ts"
 import { jsonPieces, piece } from "./internal/pieces.ts"
-import { drizzleReads } from "./internal/reads.ts"
+import { marking, unmarked } from "./internal/projectionMarkers.ts"
 import { decodeStoredRows, storageRefused } from "./internal/storage.ts"
-import { storedFormat } from "./internal/storedFormat.ts"
+import { currentStoredOutcome, earlierStoredOutcome } from "./internal/storedOutcome.ts"
 
 type LookupError = S.SchemaError | D1Error
 
@@ -151,12 +150,6 @@ class ReversedAsked extends S.Opaque<ReversedAsked, { readonly brand: unique sym
 ) {}
 
 /**
- * An outcome as importOutcomeRow holds it: who left the row out as the JSON of `DecidedBy`.
- *
- * @category models
- */
-const outcomeColumns = { ...BatchOutcome.fields, decidedBy: S.fromJsonString(DecidedBy) }
-/**
  * The recorded outcome and the original English on earlier rows
  *
  * **Details**
@@ -165,14 +158,7 @@ const outcomeColumns = { ...BatchOutcome.fields, decidedBy: S.fromJsonString(Dec
  *
  * @category models
  */
-export const StoredOutcome = S.Union([
-  S.Struct({ ...outcomeColumns, reasonFormat: storedFormat.current, reason: S.fromJsonString(OutcomeReason) }),
-  S.Struct({
-    ...outcomeColumns,
-    reasonFormat: storedFormat.earlier,
-    reason: S.String
-  })
-]).pipe(
+export const StoredOutcome = S.Union([S.Struct(currentStoredOutcome()), S.Struct(earlierStoredOutcome())]).pipe(
   S.toTaggedUnion("reasonFormat"),
   $I.annotate("StoredOutcome", { description: "The recorded outcome and the original English on earlier rows" })
 )
@@ -335,24 +321,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
       const findOutcomes = SqlSchema.findAll({
         Request: Asked,
         Result: S.Unknown,
-        execute: ({ organizationId, importId }) =>
-          query((db) =>
-            db
-              .select({
-                importId: importOutcomeRow.importId,
-                rowNumber: importOutcomeRow.rowNumber,
-                part: importOutcomeRow.part,
-                sku: importOutcomeRow.sku,
-                name: importOutcomeRow.name,
-                outcome: importOutcomeRow.outcome,
-                reason: importOutcomeRow.reason,
-                reasonFormat: importOutcomeRow.reasonFormat,
-                decidedBy: importOutcomeRow.decidedBy
-              })
-              .from(importOutcomeRow)
-              .where(and(eq(importOutcomeRow.organizationId, organizationId), eq(importOutcomeRow.importId, importId)))
-              .orderBy(importOutcomeRow.rowNumber, importOutcomeRow.part)
-          )
+        execute: (asked) => query(outcomeRowsOf(asked))
       })
       const decodeOutcomes = decodeStoredRows({ row: StoredOutcome, step: "ImportBatchStore.walked" })
 
@@ -372,41 +341,12 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
 
       /** The condition every statement of a write is under: its event's marker is not there. */
       const fresh = ({ db, at }: { readonly db: DrizzleBuilders; readonly at: MarkedAt.Encoded }): SQL =>
-        notExists(
-          db
-            .select({ one: sql`1` })
-            .from(projectionMarker)
-            .where(
-              and(
-                eq(projectionMarker.organizationId, at.organizationId),
-                eq(projectionMarker.projection, projection),
-                eq(projectionMarker.stream, at.place.stream),
-                eq(projectionMarker.seq, at.place.seq)
-              )
-            )
-        )
+        unmarked({ db, projection, at })
 
       const mark = yield* Drizzle.statement({
         Request: MarkedAt,
         Result: NoRows,
-        build: ({ request: at, db }) =>
-          db
-            .insert(projectionMarker)
-            .values({
-              organizationId: at.organizationId,
-              projection,
-              stream: at.place.stream,
-              seq: at.place.seq,
-              importId: at.importId
-            })
-            .onConflictDoNothing({
-              target: [
-                projectionMarker.organizationId,
-                projectionMarker.projection,
-                projectionMarker.stream,
-                projectionMarker.seq
-              ]
-            })
+        build: ({ request: at, db }) => marking({ db, projection, at, key: at.importId })
       })
 
       /** The statements of one write, each conditional on its event's marker, then the marker. */
@@ -414,6 +354,20 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
         readonly at: MarkedAt
         readonly made: ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>>
       }): ReadonlyArray<Effect.Effect<D1Query<NoRows>, D1Error>> => [...input.made, mark(input.at)]
+
+      // A write's marker place under the organization its import is kept in, and the batch that writes the marker
+      // alone, for a write that has nothing else to write.
+      const markedOf = Effect.fnUntraced(function* (write: {
+        readonly importId: string
+        readonly place: InputPlace
+      }): Effect.fn.Return<
+        { readonly organizationId: string; readonly at: MarkedAt; readonly onlyMark: Effect.Effect<void, D1Error> },
+        LookupError
+      > {
+        const organizationId = yield* organizationOf(write.importId)
+        const at = MarkedAt.make({ organizationId, importId: write.importId, place: write.place })
+        return { organizationId, at, onlyMark: Effect.asVoid(batch(marked({ at, made: [] }))) }
+      })
 
       const outcomeInsert = yield* Drizzle.statement({
         Request: S.Struct({ at: MarkedAt, rows: piece(BatchOutcome) }),
@@ -693,9 +647,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
       const written: ImportBatchStoreShape["written"] = Effect.fn("ImportBatchStore.written")(
         function* (write: BatchWritten): Effect.fn.Return<void, D1Error | LookupError | StorageUnavailable> {
           const { importId, place } = write
-          const organizationId = yield* organizationOf(importId)
-          const at = MarkedAt.make({ organizationId, importId, place })
-          const onlyMark = Effect.asVoid(batch(marked({ at, made: [] })))
+          const { organizationId, at, onlyMark } = yield* markedOf(write)
           // Written before: only the mark, as the marker is all such a batch writes, and the plan, which a sweep may have
           // removed since, is not read again.
           const mark = yield* findMark(MarkAsked.make({ organizationId, stream: place.stream, seq: place.seq }))
@@ -774,9 +726,7 @@ export const ImportBatchStoreD1: Layer.Layer<ImportBatchStore, never, D1Client.D
       const walked: ImportBatchStoreShape["walked"] = Effect.fn("ImportBatchStore.walked")(
         function* (write: BatchWalked): Effect.fn.Return<void, D1Error | LookupError | StorageUnavailable> {
           const { importId, place, walk } = write
-          const organizationId = yield* organizationOf(importId)
-          const at = MarkedAt.make({ organizationId, importId, place })
-          const onlyMark = Effect.asVoid(batch(marked({ at, made: [] })))
+          const { organizationId, at, onlyMark } = yield* markedOf(write)
           // No read of the marker first: the walk reads nothing a sweep removes, so its marker condition alone keeps a
           // walk handed again, after a later confirm, from taking that confirm's rows back.
           const reversed = yield* findReversed(ReversedAsked.make({ organizationId, importId, change: write.change }))

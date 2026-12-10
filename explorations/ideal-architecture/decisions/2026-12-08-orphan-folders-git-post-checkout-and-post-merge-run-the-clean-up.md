@@ -12,7 +12,6 @@ options:
   - "Both git hooks and SessionStart"
 recommended: "Git post-checkout and post-merge"
 answer: "Git post-checkout and post-merge"
-decides: goals/check-footprint#16
 superseded_by:
   - "explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-gits-configured-hooks-run-the-clean-up"
 ---

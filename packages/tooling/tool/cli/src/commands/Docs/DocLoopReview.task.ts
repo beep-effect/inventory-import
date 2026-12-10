@@ -144,6 +144,49 @@ class ClaudeEnvelope extends S.Opaque<ClaudeEnvelope, { readonly brand: unique s
   )
 }
 
+// Refuses unless Claude Code is signed in with the subscription: claude.ai on the first-party service.
+const subscriptionSignIn = Effect.fn("DocLoop.subscriptionSignIn")(function* (
+  cwd: string
+): Effect.fn.Return<void, ModelError, ModelRequirements> {
+  const auth = yield* claudeProcess({ cwd, args: ["auth", "status", "--json"] }).pipe(
+    Effect.timeout("30 seconds"),
+    Effect.mapError((error) =>
+      Cause.isTimeoutError(error) ? unavailable("Claude Code authentication status timed out after 30 seconds.") : error
+    )
+  )
+  if (auth.code !== 0) return yield* unavailable(`Claude Code authentication status exited ${auth.code}.`)
+  const status = yield* ClaudeSubscription.FromJson.decodeEffect(auth.stdout).pipe(
+    Effect.mapError(() => unavailable("Claude Code authentication status returned an invalid response."))
+  )
+  if (!status.loggedIn || status.authMethod !== "claude.ai" || status.apiProvider !== "firstParty") {
+    return yield* unavailable("The documentation loop requires the Claude Code subscription sign-in.")
+  }
+})
+
+// The structured output of a finished Claude Code run, or the refusal that names why the run gave none.
+const structuredAnswer = Effect.fn("DocLoop.structuredAnswer")(function* (run: {
+  readonly purpose: string
+  readonly answer: { readonly code: number; readonly stdout: string; readonly stderr: string }
+}): Effect.fn.Return<unknown, RepoError> {
+  const { purpose, answer } = run
+  const diagnostic = Str.trim(answer.stderr)
+  // Claude may return a JSON error alongside a nonzero exit.
+  const envelope = ClaudeEnvelope.FromJson.decodeOption(answer.stdout)
+  if (answer.code !== 0 || O.exists(envelope, (received) => received.is_error || received.subtype !== "success")) {
+    const failure = envelope.pipe(
+      O.map((received) => O.getOrElse(received.result, () => received.subtype)),
+      O.getOrElse(() => diagnostic)
+    )
+    return yield* unavailable(`The ${purpose} failed (Claude Code exit ${answer.code}). ${Str.slice(0, 1000)(failure)}`)
+  }
+  if (O.isNone(envelope)) return yield* unavailable(`The ${purpose} returned invalid Claude Code JSON.`)
+  const received = envelope.value
+  if (O.isNone(received.structured_output)) {
+    return yield* unavailable(`The ${purpose} returned no structured output (${received.subtype}).`)
+  }
+  return received.structured_output.value
+})
+
 /**
  * Runs one tool-free Opus session on the Claude Code subscription and returns its structured answer, not yet decoded.
  *
@@ -163,19 +206,7 @@ export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* 
   readonly output: S.Constraint
 }): Effect.fn.Return<unknown, ModelError, ModelRequirements> {
   yield* docLoopWorkstation
-  const auth = yield* claudeProcess({ cwd: call.cwd, args: ["auth", "status", "--json"] }).pipe(
-    Effect.timeout("30 seconds"),
-    Effect.mapError((error) =>
-      Cause.isTimeoutError(error) ? unavailable("Claude Code authentication status timed out after 30 seconds.") : error
-    )
-  )
-  if (auth.code !== 0) return yield* unavailable(`Claude Code authentication status exited ${auth.code}.`)
-  const status = yield* ClaudeSubscription.FromJson.decodeEffect(auth.stdout).pipe(
-    Effect.mapError(() => unavailable("Claude Code authentication status returned an invalid response."))
-  )
-  if (!status.loggedIn || status.authMethod !== "claude.ai" || status.apiProvider !== "firstParty") {
-    return yield* unavailable("The documentation loop requires the Claude Code subscription sign-in.")
-  }
+  yield* subscriptionSignIn(call.cwd)
   const output = S.toJsonSchemaDocument(call.output)
   const outputSchema = yield* UnknownValue.FromJson.encodeEffect({ ...output.schema, $defs: output.definitions }).pipe(
     Effect.mapError(() => unavailable(`The ${call.purpose} response schema could not be encoded.`))
@@ -215,24 +246,7 @@ export const structuredReview = Effect.fn("DocLoop.structuredReview")(function* 
       Cause.isTimeoutError(error) ? unavailable(`The ${call.purpose} timed out after five minutes.`) : error
     )
   )
-  const diagnostic = Str.trim(answer.stderr)
-  // Claude may return a JSON error alongside a nonzero exit.
-  const envelope = ClaudeEnvelope.FromJson.decodeOption(answer.stdout)
-  if (answer.code !== 0 || O.exists(envelope, (received) => received.is_error || received.subtype !== "success")) {
-    const failure = envelope.pipe(
-      O.map((received) => O.getOrElse(received.result, () => received.subtype)),
-      O.getOrElse(() => diagnostic)
-    )
-    return yield* unavailable(
-      `The ${call.purpose} failed (Claude Code exit ${answer.code}). ${Str.slice(0, 1000)(failure)}`
-    )
-  }
-  if (O.isNone(envelope)) return yield* unavailable(`The ${call.purpose} returned invalid Claude Code JSON.`)
-  const received = envelope.value
-  if (O.isNone(received.structured_output)) {
-    return yield* unavailable(`The ${call.purpose} returned no structured output (${received.subtype}).`)
-  }
-  return received.structured_output.value
+  return yield* structuredAnswer({ purpose: call.purpose, answer })
 })
 
 const categoryGuidance = `The documentation standard uses constructors for creation, getters for looking up without changing,

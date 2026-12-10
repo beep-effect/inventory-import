@@ -11,7 +11,6 @@ options:
   - "No hook; run it from bun install"
 recommended: "Git's configured hooks"
 answer: "Git's configured hooks"
-decides: goals/check-footprint#16
 supersedes:
   - "explorations/ideal-architecture/decisions/2026-12-08-orphan-folders-git-post-checkout-and-post-merge-run-the-clean-up"
 ---

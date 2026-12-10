@@ -54,12 +54,35 @@ interface ScanInput {
   readonly templates?: ReadonlyArray<{ readonly file: string; readonly source: string }>
 }
 
-interface Access {
+/**
+ * A member read by a name: `object.key`, or `object["key"]` with a string written in the brackets.
+ *
+ * @category models
+ */
+export interface Access {
   readonly object: ts.Expression
   readonly key: string
 }
 
-const access = (node: ts.Expression): Access | undefined => {
+/**
+ * The receiver and the name of a member read by a name (`a.b`, `a["b"]`); undefined for any other node, a computed
+ * key included.
+ *
+ * **Example** (Reading a member written in brackets)
+ *
+ * ```ts
+ * import { ts } from "ts-morph"
+ * import { memberAccess } from "./schemaOperationsCode.ts"
+ *
+ * const file = ts.createSourceFile("a.ts", 'S["String"]', ts.ScriptTarget.Latest)
+ * const [statement] = file.statements
+ * statement !== undefined && ts.isExpressionStatement(statement) ? memberAccess(statement.expression)?.key : undefined
+ * // => "String"
+ * ```
+ *
+ * @category getters
+ */
+export const memberAccess = (node: ts.Node): Access | undefined => {
   if (ts.isPropertyAccessExpression(node)) return { object: node.expression, key: node.name.text }
   if (
     ts.isElementAccessExpression(node) &&
@@ -210,7 +233,7 @@ const reader = ({
 
   const symbolOf = (node: ts.Expression): ts.Symbol | undefined => {
     const expression = unwrapped(node)
-    const member = access(expression)
+    const member = memberAccess(expression)
     const at = ts.isPropertyAccessExpression(expression) ? expression.name : expression
     const symbol = checker.getSymbolAtLocation(at)
     return P.isUndefined(symbol) && P.isNotUndefined(member) ? memberSymbol(member) : resolved(symbol)
@@ -225,12 +248,57 @@ const reader = ({
       ? declaration.initializer
       : undefined
 
+  /** Following only earlier initializers in the same file keeps a chain of immutable aliases finite. */
+  const localConstValue = (expression: ts.Expression): ts.Expression => {
+    const node = unwrapped(expression)
+    const initializer = constInitializer(checker.getSymbolAtLocation(node)?.valueDeclaration)
+    return initializer !== undefined &&
+      initializer.getSourceFile() === node.getSourceFile() &&
+      initializer.end < node.getStart()
+      ? localConstValue(initializer)
+      : node
+  }
+
+  const browserGlobal = (node: ts.Expression): boolean => {
+    const declarationFile = pathOf(checker.getSymbolAtLocation(node))
+    return Str.isEmpty(declarationFile) || /\/lib\.dom\.d\.ts$/.test(declarationFile)
+  }
+
+  /** Recognize the browser constructor by its binding, including a qualified reference. */
+  const nativeFormConstructor = (expression: ts.Expression): boolean => {
+    const node = localConstValue(expression)
+    if (ts.isIdentifier(node)) return node.text === "FormData" && browserGlobal(node)
+    const member = memberAccess(node)
+    return (
+      member?.key === "FormData" &&
+      ts.isIdentifier(member.object) &&
+      /^(?:window|globalThis)$/.test(member.object.text) &&
+      browserGlobal(member.object)
+    )
+  }
+
+  const hasFormArgument = (node: ts.NewExpression): boolean => {
+    const argument = node.arguments?.[0]
+    return (
+      argument !== undefined &&
+      !ts.isVoidExpression(argument) &&
+      !(ts.isIdentifier(argument) && argument.text === "undefined")
+    )
+  }
+
+  const submittedFormData = (expression: ts.Expression): boolean => {
+    const node = localConstValue(expression)
+    return ts.isNewExpression(node) && hasFormArgument(node) && nativeFormConstructor(node.expression)
+  }
+
   /** The symbol a `const` alias names: `const x = y` or `const x = y.z`. */
   const constAlias = (declaration: ts.Declaration | undefined): O.Option<ts.Symbol | undefined> => {
     const initializer = constInitializer(declaration)
     if (P.isUndefined(initializer)) return O.none()
     const expression = unwrapped(initializer)
-    return ts.isIdentifier(expression) || P.isNotUndefined(access(expression)) ? O.some(symbolOf(expression)) : O.none()
+    return ts.isIdentifier(expression) || P.isNotUndefined(memberAccess(expression))
+      ? O.some(symbolOf(expression))
+      : O.none()
   }
 
   const bindingName = (declaration: ts.BindingElement): string | undefined => {
@@ -315,7 +383,7 @@ const reader = ({
     const expression = unwrapped(input.node)
     if (!ts.isCallExpression(expression)) return librarySchema(target({ symbol: symbolOf(expression) }))
     if (librarySchema(target({ symbol: symbolOf(expression.expression) }))) return true
-    const method = access(expression.expression)
+    const method = memberAccess(expression.expression)
     return P.isNotUndefined(method) && combinators.test(method.key) && closedOrigin({ node: method.object, depth })
   }
 
@@ -364,7 +432,7 @@ const reader = ({
 
   const fixedSchema = (node: ts.Expression): ts.Declaration | undefined => {
     const expression = unwrapped(node)
-    if (!ts.isIdentifier(expression) && P.isUndefined(access(expression))) return undefined
+    if (!ts.isIdentifier(expression) && P.isUndefined(memberAccess(expression))) return undefined
     return ownedSchema({ declaration: target({ symbol: symbolOf(expression) })?.valueDeclaration, expression })
   }
 
@@ -430,7 +498,7 @@ const reader = ({
     const expression = unwrapped(input.expression)
     if (depth > 8) return undefined
     if (!ts.isCallExpression(expression)) return aliasedView({ expression, depth })
-    const pipe = access(expression.expression)
+    const pipe = memberAccess(expression.expression)
     return P.isNotUndefined(pipe) && pipe.key === "pipe"
       ? pipedView({ pipe, call: expression, depth })
       : appliedView({ call: expression, depth })
@@ -481,7 +549,7 @@ const reader = ({
   }
 
   const guardMember = (member: Access): boolean => {
-    const guard = access(member.object)
+    const guard = memberAccess(member.object)
     return (
       P.isNotUndefined(guard) &&
       (guard.key === "guards" || guard.key === "is") &&
@@ -585,7 +653,7 @@ const reader = ({
   const constructorRead = (node: ts.Expression | undefined) => {
     const call = makeCall(node)
     if (P.isUndefined(call)) return undefined
-    const receiver = access(call.expression)
+    const receiver = memberAccess(call.expression)
     const [input] = call.arguments
     if (P.isUndefined(receiver) || P.isUndefined(input)) return undefined
     const fields = flatLiterals(unwrapped(input))
@@ -671,7 +739,7 @@ const reader = ({
   const plainOperation = ({ node, factory }: { readonly node: ts.CallExpression; readonly factory: string }): boolean =>
     operations.test(factory) && (node.arguments.length === 1 || factory === "asserts")
 
-  return (source: ts.SourceFile) => {
+  return (source: ts.SourceFile, file: string) => {
     const issues: Array<{ readonly node: ts.Node; readonly message: string }> = []
     const report = (issue: { readonly node: ts.Node; readonly message: string }): void => {
       issues.push(issue)
@@ -736,7 +804,23 @@ const reader = ({
       const message = inlineMessage({ factory, operand, owner })
       if (P.isNotUndefined(message)) report({ node, message })
     }
+    const checkFormRead = (node: ts.CallExpression): void => {
+      const member = memberAccess(node.expression)
+      if (
+        member !== undefined &&
+        (member.key === "get" || member.key === "getAll") &&
+        file !== "packages/foundation/ui-system/form/src/ScalarForm.browser.ts" &&
+        submittedFormData(member.object)
+      ) {
+        report({
+          node,
+          message:
+            "Decode the submission with S.fromFormData and its field schema. For scalar text use readScalarForm(Fields)(event.currentTarget)."
+        })
+      }
+    }
     const atCall = (node: ts.CallExpression): void => {
+      checkFormRead(node)
       const factory = factoryOf(node.expression)
       if (P.isUndefined(factory)) return
       const [operand] = node.arguments
@@ -751,7 +835,7 @@ const reader = ({
       readonly node: ts.VariableDeclaration
       readonly initializer: ts.Expression
     }): boolean => {
-      const member = access(unwrapped(initializer))
+      const member = memberAccess(unwrapped(initializer))
       return P.isNotUndefined(member) && canonicalMember(member) && !nativeFacade({ node, member })
     }
     const atDeclaration = (node: ts.VariableDeclaration): void => {
@@ -813,7 +897,7 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
   const candidates = A.filter([...files, ...A.map(templates, ({ file }) => file)], (file) => {
     if (!readsSchemaOperations(file) || isVendoredUi(file) || HashSet.has(excluded, file)) return false
     const source = host.readFile(`${root}/${file}`)
-    return P.isNotUndefined(source) && (names.test(source) || /\bimport\b/.test(source))
+    return P.isNotUndefined(source) && (names.test(source) || /\b(?:FormData|import)\b/.test(source))
   })
   if (A.isReadonlyArrayEmpty(candidates)) return []
   const program = ts.createProgram(
@@ -831,7 +915,7 @@ export const scanSchemaOperations = (input: ScanInput): ReadonlyArray<SchemaOper
   return A.flatMap(candidates, (file) => {
     const source = program.getSourceFile(`${root}/${file}`)
     return P.isNotUndefined(source)
-      ? A.map(assignments(source), ({ node, message }) => ({
+      ? A.map(assignments(source, file), ({ node, message }) => ({
           file,
           line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
           message

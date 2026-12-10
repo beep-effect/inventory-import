@@ -19,8 +19,14 @@ import { Kbd } from "./components/kbd.tsx"
 import { Spinner } from "./components/spinner.tsx"
 
 type TableSearchProps<Row extends RowData> = {
-  /** The table whose rows are searched: the box shows the search it holds, and asks it for the typed one. */
-  readonly table: Pick<Table<DataTableFeatures, Row>, "atoms" | "setGlobalFilter">
+  /**
+   * The table whose rows are searched, or anything that holds a search as a table does: the box shows the search it
+   * holds, and asks it for the typed one.
+   */
+  readonly table: {
+    readonly atoms: Pick<Table<DataTableFeatures, Row>["atoms"], "globalFilter">
+    readonly setGlobalFilter: Table<DataTableFeatures, Row>["setGlobalFilter"]
+  }
   readonly placeholder: string
   /**
    * The table is fetching rows (for this search, or again for a return to the page): the box shows it is working, the
@@ -91,17 +97,35 @@ function SearchBox<Row extends RowData>(props: TableSearchProps<Row> & { readonl
         }}
       />
       <InputGroupAddon align="inline-end">
-        {busy ? <Spinner aria-label={waiting ? "Searching" : "Updating"} /> : null}
-        {Str.isEmpty(draft) ? (
-          props.shortcutHint ? (
-            <Kbd aria-hidden>/</Kbd>
-          ) : null
-        ) : (
-          <InputGroupButton size="icon-xs" aria-label="Clear the search" title="Clear the search" onClick={box.clear}>
-            <X />
-          </InputGroupButton>
-        )}
+        <SearchEnd busy={busy} waiting={waiting} draft={draft} shortcutHint={props.shortcutHint} onClear={box.clear} />
       </InputGroupAddon>
     </InputGroup>
+  )
+}
+
+/**
+ * The end of the box: a spinner while the search is asked for or the rows are fetched, then the cross that empties a
+ * box with text in it, or the "/" hint in an empty one.
+ */
+function SearchEnd(props: {
+  readonly busy: boolean
+  readonly waiting: boolean
+  readonly draft: string
+  readonly shortcutHint: boolean
+  readonly onClear: () => void
+}) {
+  return (
+    <>
+      {props.busy ? <Spinner aria-label={props.waiting ? "Searching" : "Updating"} /> : null}
+      {Str.isEmpty(props.draft) ? (
+        props.shortcutHint ? (
+          <Kbd aria-hidden>/</Kbd>
+        ) : null
+      ) : (
+        <InputGroupButton size="icon-xs" aria-label="Clear the search" title="Clear the search" onClick={props.onClear}>
+          <X />
+        </InputGroupButton>
+      )}
+    </>
   )
 }

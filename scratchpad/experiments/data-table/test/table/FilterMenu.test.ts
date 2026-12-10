@@ -5,11 +5,12 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as TestSchema from "effect/testing/TestSchema"
 
-import { itemsTable } from "../../DataTable.data.tsx"
-import * as Filter from "../../core/Filter/index.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import type { ConditionOperator } from "../../table/Condition.ts"
-import { FacetChoice } from "../../table/Facet.ts"
+import type { ConditionOperator } from "@beep/table-schema/Condition"
+import { FacetChoice } from "@beep/table-schema/Facet"
+import * as Filter from "@beep/table-schema/FilterBehavior"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+
 import {
   draftOf,
   menuFields,
@@ -19,11 +20,12 @@ import {
   replaceRow,
   rowFrom,
   textsFor
-} from "../../table/FilterMenu.rules.ts"
-import type { RowDraft } from "../../table/FilterMenu.ts"
-import { FilterMenuRow, RowKey } from "../../table/FilterMenu.ts"
-import { conditionsOf, joinOf, setFacet } from "../../table/QueryEdit.rules.ts"
-import { TableQuery } from "../../table/TableQuery.ts"
+} from "@inventory/data-table/FilterMenu.rules"
+import { conditionsOf, joinOf, setFacet } from "@inventory/data-table/QueryEdit.rules"
+import type { RowDraft } from "@inventory/data-table/values/FilterMenuState.value"
+import { FilterMenuRow, RowKey } from "@inventory/data-table/values/FilterMenuState.value"
+
+import { itemsTable } from "../../DataTable.data.tsx"
 
 const table = Result.getOrThrow(itemsTable)
 const name = (text: string) => PropertyApiName.make(text)

@@ -33,7 +33,8 @@ export const user = sqliteTable(
     role: text("role"),
     banned: integer("banned").default(0),
     banReason: text("banReason"),
-    banExpires: date("banExpires")
+    banExpires: date("banExpires"),
+    stripeCustomerId: text("stripeCustomerId")
   },
   (t) => [
     ...authChecks({ table: "user", columns: t }),

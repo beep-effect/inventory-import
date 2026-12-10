@@ -83,7 +83,7 @@ import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup, SessionVerdict } from "@inventory/kernel/SessionLookup"
 import { HostedModel } from "@inventory/model-app/HostedModel"
 import { HostedModels, modelsOn } from "@inventory/model-app/Models"
-import { SessionSaidPerCall } from "@inventory/usage-domain/Actor/Session.middleware"
+import { saidPerCall } from "@inventory/model-app/TestBinding"
 import { AllowanceNotFound } from "@inventory/usage-domain/Allowance/Allowance.rejection"
 import { DayUsedUp, NotPermitted } from "@inventory/usage-domain/Allowance/commands/TakeCall.command"
 import { UsageServerApi } from "@inventory/usage-domain/Usage.api"
@@ -370,16 +370,6 @@ const sessionsOverSite = (url: string) => {
 /** An answer as the two runs are compared: a receipt is "accepted" (its ids are the host's own), a refusal itself. */
 const comparable = <A, E, R>(call: Effect.Effect<A, E, R>) =>
   Effect.match(call, { onFailure: (refusal) => refusal, onSuccess: () => "accepted" as const })
-
-/**
- * Runs `effect` with the client half of the usage model's `Session` that adds nothing: every call here says who acts
- * in its own headers, the cookie. A client cannot be built without a half.
- */
-const saidPerCall = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  SessionSaidPerCall.pipe(
-    Layer.build,
-    Effect.flatMap((half) => Effect.provideContext(effect, half))
-  )
 
 /** What a call was refused with, or what it answered, as a value a test compares. */
 const answerOf = <A, E, R>(call: Effect.Effect<A, E, R>): Effect.Effect<E | { readonly accepted: A }, never, R> =>

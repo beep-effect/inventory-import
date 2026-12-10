@@ -41,7 +41,7 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
-import { dual, identity } from "effect/Function"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
@@ -60,6 +60,7 @@ import { literally } from "../../Sync.rules.ts"
 import { CodeFile, RepoPath, TypeScriptFile, decodeJsonc } from "../../Text.schema.ts"
 import { TurboGlob, TurboInput, TurboInputText } from "../../Turbo.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { plural } from "../../internal/reportFormatting.ts"
 import { MutantsFile, mutantsFile } from "../Mutants/Mutants.schema.ts"
 import { encodedTestFile } from "./Encoded.check.ts"
 import { readImports } from "./internal/importsCode.ts"
@@ -94,6 +95,14 @@ export declare namespace ReachedBy {
   export type Encoded = "Imports" | "Names"
 }
 
+/** A file a walk reached, where from and how, and the turbo.json of the task that reads it. */
+const reached = {
+  file: S.String.pipe(S.annotateKey({ description: "The file reached, from the root" })),
+  from: S.String.pipe(S.annotateKey({ description: "The file the walk that reaches it started from" })),
+  by: ReachedBy.pipe(S.annotateKey({ description: "Whether that file imports it or names it" })),
+  turbo: S.String.pipe(S.annotateKey({ description: "The turbo.json that declares the task" }))
+}
+
 /**
  * Every file a model imports in the inputs of each task that reads it, or each one missing
  *
@@ -119,10 +128,7 @@ export const ModelInputsFinding = S.TaggedUnion({
   Refused: {},
   Unmatched: {
     task: S.String.pipe(S.annotateKey({ description: "The task whose inputs do not read the file" })),
-    file: S.String.pipe(S.annotateKey({ description: "The file reached, from the root" })),
-    from: S.String.pipe(S.annotateKey({ description: "The file the walk that reaches it started from" })),
-    by: ReachedBy.pipe(S.annotateKey({ description: "Whether that file imports it or names it" })),
-    turbo: S.String.pipe(S.annotateKey({ description: "The turbo.json that declares the task" })),
+    ...reached,
     glob: S.String.pipe(S.annotateKey({ description: "The input to add, by the file's ending" }))
   },
   Outside: {
@@ -136,10 +142,7 @@ export const ModelInputsFinding = S.TaggedUnion({
   },
   TakenOut: {
     task: S.String.pipe(S.annotateKey({ description: "The task whose inputs take the file out" })),
-    file: S.String.pipe(S.annotateKey({ description: "The file reached, from the root" })),
-    from: S.String.pipe(S.annotateKey({ description: "The file the walk that reaches it started from" })),
-    by: ReachedBy.pipe(S.annotateKey({ description: "Whether that file imports it or names it" })),
-    turbo: S.String.pipe(S.annotateKey({ description: "The turbo.json that declares the task" })),
+    ...reached,
     glob: S.String.pipe(S.annotateKey({ description: "The ! glob that takes it out, as written" }))
   },
   Unresolved: {
@@ -383,12 +386,6 @@ export declare namespace ModelInputsFinding {
 
 /** Every file inside the package, as turbo reads it: what a task with no `inputs` reads. */
 const turboDefault = "$TURBO_DEFAULT$"
-
-/** A count and its noun, one or many. */
-const plural: {
-  (one: string, many: string): (count: number) => string
-  (count: number, one: string, many: string): string
-} = dual(3, (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`)
 
 /** One task's inputs: the globs, or none written, which reads every file. */
 class TaskInputs extends S.Opaque<TaskInputs, { readonly brand: unique symbol }>()(
@@ -787,7 +784,7 @@ export const modelInputs = Effect.fn("ModelInputs.modelInputs")(function* (): Ef
       // with no inputs reads what turbo reads then: every file of its package.
       const planned = A.map(held, ({ task, side, runsMutants: mutantsTask, declared }) => {
         const globs = O.flatMap(declared, (one) => one.inputs)
-        const inputs = O.match(globs, { onNone: () => A.of(turboDefault), onSome: identity })
+        const inputs = O.getOrElse(globs, () => A.of(turboDefault))
         const own = A.filter(code, (file) => Reading.guards.Read(readingFor(inputs, file)))
         const extra = mutantsTask ? mutantsStarts : A.empty<string>()
         return {

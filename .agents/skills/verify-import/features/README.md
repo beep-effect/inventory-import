@@ -1,0 +1,35 @@
+# Inventory verification map
+
+The user-facing features of Inventory an agent verifies most often, each with how a person reaches it, how to drive
+it, and what proves it works. Read [the skill](../SKILL.md) first: its Launch, Doctor and Cleanup hold for every
+feature here.
+
+## Baseline preconditions
+
+- A fresh Dev stack of this checkout (`bun run beep infra dev`), Doctor passing, its origin read from the ready line.
+- The browser is signed in as Dana Whitfield, Admin of Example Works (test), with no import yet.
+- Never drive a stack this run did not start.
+
+## Driving conventions
+
+- Prefer a journey (`bun run beep app journey <name>`): it is code, typed and tested, and prints its verdict.
+- A feature without a journey is driven by hand in the headless browser (the `mcp__playwright__*` tools), by ARIA
+  roles and accessible names, never by coordinates.
+- Screenshots go to `.scratch/shots/`; what they showed is written down as text.
+
+## Proof and skip reporting
+
+- Capture the action and the resulting state, not only the last screen.
+- A change to stored items is proved by a second view of them (the Items page, or the Result step after a reload).
+- Report a feature you could not reach with the command tried and the precondition missing; never report it verified
+  through another feature.
+
+## Features
+
+| Feature | Journey |
+| --- | --- |
+| [Import the sample file](import-sample.md) | `import-sample`, on the skill's stack |
+| [Settle a row in the Review](settle-in-review.md) | `two-reviewers`, which starts its own stack |
+| [Take back an import](take-back.md) | None |
+| [Edit an item](item-editor.md) | `item-editor`, on a stack with `items_clean.csv` imported |
+| [Sign in and switch accounts](sign-in.md) | `browser-accounts`, `username`, `browser-handoff`, each starting its own stack |

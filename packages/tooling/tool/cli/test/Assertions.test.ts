@@ -1033,7 +1033,7 @@ describe("laws assertions", () => {
         Effect.gen(function* () {
           const repo = yield* Repo
           yield* onMain()
-          const lowered = yield* sweepLower()
+          const lowered = yield* sweepLower
           return {
             lowered: printed(render(SweepFinding.sweepSentence)(lowered)),
             part: yield* repo.text(repo.join(repo.root, unsafeAssertionsLedger))

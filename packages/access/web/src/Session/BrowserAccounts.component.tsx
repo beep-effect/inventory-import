@@ -51,14 +51,15 @@ function AccountAction({
 function AccountChoices() {
   const result = useAtomValue(browserAccounts)
   const retry = useAtomRefresh(browserAccounts)
-  if (AsyncResult.isFailure(result))
-    return (
+  return AsyncResult.match(result, {
+    onInitial: () => <p role="status">Loading accounts…</p>,
+    onFailure: () => (
       <div role="alert">
         Could not read these accounts. <Button onClick={retry}>Try again</Button>
       </div>
-    )
-  if (!AsyncResult.isSuccess(result)) return <p role="status">Loading accounts…</p>
-  return <AvailableAccounts shown={result.value} />
+    ),
+    onSuccess: (success) => <AvailableAccounts shown={success.value} />
+  })
 }
 
 function AvailableAccounts({ shown }: { readonly shown: Atom.Success<typeof browserAccounts> }) {

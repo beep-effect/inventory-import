@@ -6,9 +6,12 @@
  */
 
 import * as A from "effect/Array"
+import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
+import { DefinedRoleRefused } from "@inventory/access-contract/People/Groups.rejection"
+import type { DefinedRole } from "@inventory/access-contract/People/values/DefinedRole.value"
 import type {
   PluginPermissions,
   TeamActionName
@@ -18,6 +21,7 @@ import {
   pluginPermissionsOf
 } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Role } from "@inventory/kernel/Role"
+import { Sentence } from "@inventory/kernel/Text"
 
 /** The asked actions that the allowed list also holds. */
 const kept: {
@@ -72,6 +76,24 @@ export const permissionsFitBase = (input: {
     && same(fitted.ac, input.permissions.ac)
   )
 }
+
+/**
+ * The defined role when it keeps nothing beyond its base, or the refusal that says which base it oversteps.
+ *
+ * **When to use**
+ *
+ * Before a store saves a defined role: the D1 store and its in-memory twin refuse the same roles in the same words.
+ *
+ * @category predicates
+ */
+export const roleWithinBase = (role: DefinedRole): Effect.Effect<DefinedRole, DefinedRoleRefused> =>
+  permissionsFitBase({ base: role.base, permissions: role.permissions })
+    ? Effect.succeed(role)
+    : Effect.fail(
+        DefinedRoleRefused.make({
+          reason: Sentence.make(`A ${role.base} role can only keep permissions that ${role.base} already has.`)
+        })
+      )
 
 /**
  * The refusal when a defined role's base is not the member's stored role.

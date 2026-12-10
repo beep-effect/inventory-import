@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
@@ -167,7 +168,7 @@ describe("public review schemas generate valid values (Counts and group acts che
       name,
       [Arbitrary.schema(schema)],
       ([value]) => {
-        expect(S.is(schema)(value)).toBe(true)
+        assertTrue(S.is(schema)(value))
       },
       runs
     )
@@ -315,7 +316,7 @@ describe("stored forms round-trip", () => {
     [Arbitrary.schema(ReviewDecision)],
     Effect.fnUntraced(function* ([decision]): Effect.fn.Return<void, S.SchemaError> {
       const flags = yield* ReviewDecisionFromFlags.encodeEffect(decision)
-      expect(S.is(S.toEncoded(DecisionFlags))(flags)).toBe(true)
+      assertTrue(S.is(S.toEncoded(DecisionFlags))(flags))
       expect(toFlags(decision)).toEqual(flags)
       const back = yield* ReviewDecisionFromFlags.decodeEffect(flags)
       const again = yield* ReviewDecisionFromFlags.encodeEffect(back)

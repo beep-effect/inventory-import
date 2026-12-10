@@ -7,8 +7,6 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
-import * as Redacted from "effect/Redacted"
-import * as Str from "effect/String"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
 import * as HttpApiError from "effect/http-api/HttpApiError"
 
@@ -19,7 +17,7 @@ import { EvidencePage, WitnessGeneration } from "@beep/agent-record-model/Rebuil
 import { briefingKey, witnessRepositoryPrefix } from "@beep/agent-record-model/WitnessReadApi"
 
 import type { IngestBindings } from "./bucket.ts"
-import { authorizeCredential } from "./bucket.ts"
+import { authorizeBearer } from "./bucket.ts"
 
 const failed = () => HttpApiError.InternalServerError.make({})
 const pointer = "witness/current"
@@ -30,17 +28,7 @@ const pointer = "witness/current"
  * @category constructors
  */
 export const rebuildHandlers = (env: IngestBindings) => {
-  const authorize = Effect.fn("rebuild.authorize")(function* (
-    header: string | undefined
-  ): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
-    const secret = O.fromUndefinedOr(env.AGENT_RECORD_REBUILD).pipe(O.filter(Str.isNonEmpty))
-    const authorization = O.fromUndefinedOr(header)
-    if (O.isNone(secret) || O.isNone(authorization)) return yield* HttpApiError.Unauthorized.make({})
-    yield* authorizeCredential({
-      expected: Redacted.make(`Bearer ${secret.value}`),
-      supplied: Redacted.make(authorization.value)
-    })
-  })
+  const authorize = authorizeBearer({ name: "rebuild.authorize", secret: env.AGENT_RECORD_REBUILD })
   const bucket = env.EVIDENCE
   const storeOnce = Effect.fn("rebuild.storeOnce")(function* (input: {
     readonly key: string

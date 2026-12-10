@@ -68,6 +68,23 @@ class ProviderErrorBody extends S.Opaque<ProviderErrorBody, { readonly brand: un
 }
 
 /**
+ * What a call's span and its log line say of the answer, in OpenTelemetry's names: the model that answered, whether
+ * it was a fallback, the tokens and the cost when the provider gave one. Never the prompt or the answer.
+ *
+ * @category getters
+ */
+export const answeredAttributes = (answered: ModelAnswered) => ({
+  "gen_ai.response.model": answered.model,
+  "app.ai.fallback": answered.fallback,
+  "gen_ai.usage.input_tokens": answered.usage.inputTokens,
+  "gen_ai.usage.output_tokens": answered.usage.outputTokens,
+  ...O.match(answered.usage.costMicroUsd, {
+    onNone: () => ({}),
+    onSome: (cost) => ({ "app.ai.cost_micro_usd": cost })
+  })
+})
+
+/**
  * Codecs for the provider's cost and HTTP error body.
  *
  * @category constants
@@ -219,17 +236,7 @@ export const ask = Effect.fnUntraced(
   (effect, options) =>
     effect.pipe(
       Effect.tap(({ answered }) =>
-        Span.line("Model answered", {
-          "gen_ai.request.model": options.model,
-          "gen_ai.response.model": answered.model,
-          "app.ai.fallback": answered.fallback,
-          "gen_ai.usage.input_tokens": answered.usage.inputTokens,
-          "gen_ai.usage.output_tokens": answered.usage.outputTokens,
-          ...O.match(answered.usage.costMicroUsd, {
-            onNone: () => ({}),
-            onSome: (cost) => ({ "app.ai.cost_micro_usd": cost })
-          })
-        })
+        Span.line("Model answered", { "gen_ai.request.model": options.model, ...answeredAttributes(answered) })
       ),
       Effect.tap(({ answered }) => {
         const model = { "gen_ai.request.model": options.model, "app.ai.fallback": `${answered.fallback}` }

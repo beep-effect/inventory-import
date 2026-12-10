@@ -419,6 +419,86 @@ type ReadNow = {
 // What a judgement's read is checked against now: the organization's items, and the import's created rows and its
 // suggestions, as `createdRows` and the suggestion store's `list` read them.
 /**
+ * The rows of the file an import's confirm created an item for, by their place in the file.
+ *
+ * @category getters
+ */
+export const createdRowsOf: {
+  /**
+   * Data-last: the organization and the import first, for a pipe.
+   *
+   * **Example** (Finding no created rows for another organization)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemOutcome } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { createdRowsOf } from "./memoryState.ts"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const row = { organizationId, importId, part: 0, name: "Bolt", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }
+   * const state = CatalogState.make({
+   *   outcomes: [
+   *     MemOutcome.make({ ...row, rowNumber: 2, sku: "BOLT-01", outcome: "Created" }),
+   *     MemOutcome.make({ ...row, rowNumber: 3, sku: "BOLT-02", outcome: "Already" })
+   *   ]
+   * })
+   *
+   * pipe(state, createdRowsOf(OrganizationId.make("org-2"), importId))
+   * // => []
+   * ```
+   */
+  (
+    organizationId: OrganizationId,
+    importId: string
+  ): (state: CatalogState) => ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>
+  /**
+   * Data-first: the state, then the organization and the import.
+   *
+   * **Example** (Listing the rows a confirm created an item for)
+   *
+   * ```ts
+   * import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+   * import { ImportId } from "@inventory/catalog-contract/values/ImportId.id"
+   * import { CatalogState } from "@inventory/catalog-domain/Catalog.memory"
+   * import { MemOutcome } from "@inventory/catalog-domain/CatalogRows.memory"
+   * import { createdRowsOf } from "./memoryState.ts"
+   * import { OrganizationId } from "@inventory/kernel/Ids"
+   *
+   * const organizationId = OrganizationId.make("org-1")
+   * const importId = ImportId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c55")
+   * const row = { organizationId, importId, part: 0, name: "Bolt", reason: "", decidedBy: DecidedBy.cases.Nobody.make({}) }
+   * const state = CatalogState.make({
+   *   outcomes: [
+   *     MemOutcome.make({ ...row, rowNumber: 2, sku: "BOLT-01", outcome: "Created" }),
+   *     MemOutcome.make({ ...row, rowNumber: 3, sku: "BOLT-02", outcome: "Already" })
+   *   ]
+   * })
+   *
+   * createdRowsOf(state, organizationId, importId)
+   * // => [{ rowNumber: 2, part: 0 }]
+   * ```
+   */
+  (
+    state: CatalogState,
+    organizationId: OrganizationId,
+    importId: string
+  ): ReadonlyArray<{ readonly rowNumber: number; readonly part: number }>
+} = dual(3, (state: CatalogState, organizationId: OrganizationId, importId: string) =>
+  A.map(
+    A.filter(
+      state.outcomes,
+      (row) => row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.Created(row.outcome)
+    ),
+    (row) => ({ rowNumber: row.rowNumber, part: row.part })
+  )
+)
+
+/**
  * Read the current matching and revision of the organization's import.
  *
  * **Example** (An empty read still agrees with a draft that has no linked items)
@@ -523,13 +603,7 @@ export const readNow: {
     A.filter(state.items, (entry) => entry.organizationId === organizationId),
     (entry) => entry.item
   ),
-  created: A.map(
-    A.filter(
-      state.outcomes,
-      (row) => row.organizationId === organizationId && row.importId === importId && OutcomeKind.is.Created(row.outcome)
-    ),
-    (row) => ({ rowNumber: row.rowNumber, part: row.part })
-  ),
+  created: createdRowsOf(state, organizationId, importId),
   suggestions: A.map(
     A.filter(state.suggestions, (entry) => entry.organizationId === organizationId && entry.importId === importId),
     (entry) => entry.suggestion.id

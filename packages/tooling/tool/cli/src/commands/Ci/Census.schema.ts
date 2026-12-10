@@ -310,7 +310,13 @@ export declare namespace RunRead {
   }
 }
 
-const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
+/**
+ * A count a census reports: a whole number, never below zero, its key described as given.
+ *
+ * @category constructors
+ */
+export const count = (description: string) =>
+  S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
 // A time a percentile gives: finite, which its JSON can hold. A generated one is drawn as whole milliseconds, so it
 // is finite as made: left to the decoded `Duration`, half of the draws are infinite and the filter discards them.
@@ -322,7 +328,14 @@ const finiteTime = S.DurationFromMillis.annotate({
     )
 }).check(S.makeFilter((time: Duration.Duration) => Duration.isFinite(time), { expected: "a finite duration" }))
 
-const percentileKey = (description: string) => finiteTime.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
+/**
+ * A percentile a census reports: a finite time, none when nothing was measured, its key described as given; whole
+ * milliseconds or `null` in JSON.
+ *
+ * @category constructors
+ */
+export const percentileKey = (description: string) =>
+  finiteTime.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
 
 /**
  * A p50 and a p95

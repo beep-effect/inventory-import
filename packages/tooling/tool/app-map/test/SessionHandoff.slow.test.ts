@@ -11,8 +11,10 @@ import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import * as Formatter from "effect/Formatter"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -24,6 +26,7 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { interceptBrowser } from "../src/BrowserGuard.task.ts"
 import { Decision, pass, refuse } from "../src/Guard.rules.ts"
 import { recordHar } from "../src/Har.task.ts"
 import { makeRawFolder } from "../src/RawFolder.task.ts"
@@ -123,7 +126,18 @@ layer(NodeServices.layer)("recording handoff", (it) => {
                     )
                   )
                 })
-              }),
+              }).pipe(
+                // The owned browser is sealed at launch: it goes online only once the guard holds it with a judge. The
+                // judge passes the fixture's own host; the route above keeps the test's policy and its counts.
+                Effect.andThen(
+                  interceptBrowser({
+                    owner: context,
+                    judge: (request) =>
+                      Effect.succeed(new URL(request.url).host === host ? pass : refuse("Outside loopback fixture")),
+                    onRefusal: () => undefined
+                  })
+                )
+              ),
             signIn: Effect.fnUntraced(function* ({ context }): Effect.fn.Return<void> {
               phases.push("sign in")
               context.on("close", () => {
@@ -168,7 +182,13 @@ layer(NodeServices.layer)("recording handoff", (it) => {
             })
           })
         )
-        expect(landingCounts).toHaveLength(2)
+        // A session that stopped before the landing page says where, in the phases it reached and its failure.
+        const stoppedAt =
+          "phases " +
+          A.join(phases, ", ") +
+          "; " +
+          Result.match(outcomeResult, { onFailure: Formatter.format, onSuccess: () => "the session completed" })
+        expect(landingCounts, stoppedAt).toHaveLength(2)
         expect(landingCounts[1]).toBeGreaterThan(landingCounts[0] ?? 0)
         const runs = yield* fs.readDirectory(target.folders.raw)
         expect(runs).toHaveLength(1)

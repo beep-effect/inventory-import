@@ -230,7 +230,7 @@
       "kind": "Field",
       "file": "src/Draft/Act.rules.ts",
       "anchors": ["const travel: {"],
-      "until": "const without: {",
+      "until": "const rivalsLeftOut: {",
       "old": "focus: step.focus",
       "new": "focus: O.none()",
       "expect": "Story",

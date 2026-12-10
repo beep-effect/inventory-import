@@ -32,6 +32,7 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
+import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -48,7 +49,7 @@ import { readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
 import { readImports } from "../Laws/internal/importsCode.ts"
 import type { VendorFile } from "./Vendor.schema.ts"
-import { ExportsOnly, VendorRecord } from "./Vendor.schema.ts"
+import { ExportsOnly, SourcePatch, VendorRecord } from "./Vendor.schema.ts"
 import type { KitPackage } from "./VendorSubset.data.ts"
 import {
   RewriteTarget,
@@ -483,6 +484,20 @@ export const vendorSync: {
     const exportsOf = (pkgName: string): Readonly<Record<string, unknown>> =>
       O.match(R.get(manifests, pkgName), { onNone: () => R.empty(), onSome: (manifest) => manifest.exports })
 
+    /** Tests whether the target matches both sides of an export wildcard. */
+    const matchesWildcard = ({
+      subpath,
+      prefix,
+      suffix
+    }: {
+      readonly subpath: string
+      readonly prefix: string
+      readonly suffix: string
+    }): boolean =>
+      Str.startsWith(prefix)(subpath) &&
+      Str.endsWith(suffix)(subpath) &&
+      subpath.length >= prefix.length + suffix.length
+
     /** The package-relative file an export subpath names, or none (null entries and misses). */
     const resolveSubpath: {
       (subpath: string): (pkgName: string) => O.Option<string>
@@ -502,13 +517,7 @@ export const vendorSync: {
           const star = starAt.value
           const prefix = Str.slice(0, star)(key)
           const suffix = Str.slice(star + 1)(key)
-          if (
-            !Str.startsWith(prefix)(subpath) ||
-            !Str.endsWith(suffix)(subpath) ||
-            subpath.length < prefix.length + suffix.length
-          ) {
-            return found
-          }
+          if (!matchesWildcard({ subpath, prefix, suffix })) return found
           if (O.isSome(found) && found.value.prefix.length >= prefix.length) return found
           const middle = Str.slice(prefix.length, subpath.length - suffix.length)(subpath)
           return O.some({
@@ -624,7 +633,7 @@ export const vendorSync: {
           A.appendAll(sources, A.filter(kept, Str.startsWith("src/")))
         )
         const dependencies = R.fromEntries(
-          A.sort(A.append(versioned(sourceDependencies), ["effect", "4.2.0"] as const), byLocale)
+          A.sort(A.append(versioned(sourceDependencies), ["effect", "4.2.1"] as const), byLocale)
         )
         const testDependencies = yield* dependenciesOf(pkg, testFiles)
         const testTexts = yield* Effect.forEach(testFiles, (file) => repo.text(repo.join(target, file)), {
@@ -634,8 +643,8 @@ export const vendorSync: {
           A.sort(
             A.flatten<ReadonlyArray<ReadonlyArray<readonly [string, string]>>>([
               versioned(A.filter(testDependencies, (name) => !R.has(dependencies, name))),
-              A.some(testTexts, Str.includes('"@effect/vitest')) ? [["@effect/vitest", "4.2.0"]] : [],
-              A.some(testTexts, Str.includes("@effect/platform-node/")) ? [["@effect/platform-node", "4.2.0"]] : [],
+              A.some(testTexts, Str.includes('"@effect/vitest')) ? [["@effect/vitest", "4.2.1"]] : [],
+              A.some(testTexts, Str.includes("@effect/platform-node/")) ? [["@effect/platform-node", "4.2.1"]] : [],
               [["@types/node", "^22.20.7"]],
               [["vitest", "^5.1.2"]]
             ]),
@@ -763,6 +772,21 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
     )
     const keptByName = R.fromEntries(keptPackages)
 
+    /** A workspace outside the kit or an export retained locally supplies the import. */
+    const suppliesKeptExport = ({ name, key }: { readonly name: string; readonly key: string }): boolean =>
+      !R.has(byName, name) || A.some(keptByName[name]?.exports ?? [], ([exported]) => exported === key)
+
+    /** Tests whether a package import resolves to copied or explicitly approved code. */
+    const suppliesPackageImport = (specifier: string): boolean => {
+      const external = O.filter(readModuleSpecifier(specifier), ModuleSpecifierParts.guards.Package)
+      if (O.isNone(external)) return false
+      const { name, subpath } = external.value
+      const key = O.match(subpath, { onNone: () => ".", onSome: (inside) => `./${inside}` })
+      if (O.exists(resolveSubpath(name, key), (target) => isChosen(name, target))) return true
+      if (allowedOutside[specifier] !== "Workspace") return false
+      return suppliesKeptExport({ name, key })
+    }
+
     /** The additional import must resolve in the output, or name an explicitly approved dependency. */
     const suppliesPatchImport = ({ pkg, file, specifier }: PatchImport): boolean => {
       if (isEffectImport(specifier) || allowedOutside[specifier] === "External") return true
@@ -770,13 +794,7 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
         const target = repo.normalize(repo.join(repo.dirname(file), specifier))
         return isChosen(pkg, target) || A.some(keptByName[pkg]?.files ?? [], ({ path }) => path === target)
       }
-      const external = O.filter(readModuleSpecifier(specifier), ModuleSpecifierParts.guards.Package)
-      if (O.isNone(external)) return false
-      const { name, subpath } = external.value
-      const key = O.match(subpath, { onNone: () => ".", onSome: (inside) => `./${inside}` })
-      if (O.exists(resolveSubpath(name, key), (target) => isChosen(name, target))) return true
-      if (allowedOutside[specifier] !== "Workspace") return false
-      return !R.has(byName, name) || A.some(keptByName[name]?.exports ?? [], ([exported]) => exported === key)
+      return suppliesPackageImport(specifier)
     }
     const unsupported = A.findFirst(introduced, (imported) => !suppliesPatchImport(imported))
     if (O.isSome(unsupported)) {
@@ -861,15 +879,14 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
         Effect.fnUntraced(function* (file): Effect.fn.Return<VendorFile.Encoded, RepoError> {
           const source = yield* show(`${pkg.dir}/${file}`)
           const patches = A.filter(sourcePatches, (patch) => patch.pkg === pkg.name && patch.file === file)
-          const original = decoder.decode(source)
-          const gone = A.findFirst(patches, (patch) => !Str.includes(patch.from)(original))
-          if (O.isSome(gone)) {
+          // The patches apply in order, each to the text the one before it left.
+          const patched = SourcePatch.applyAll(decoder.decode(source), patches)
+          if (Result.isFailure(patched)) {
             return yield* stop(
               `${pkg.name} ${file}: the text a patch replaces is gone upstream; remove or update the patch`
             )
           }
-          // The patches apply in order, each to the text the one before it left.
-          const text = A.reduce(patches, original, (so, patch) => Str.replace(patch.from, patch.to)(so))
+          const text = patched.success
           const body = encoder.encode(text)
           const lead = encoder.encode(header(pkg.dir, file, A.isReadonlyArrayNonEmpty(patches)))
           const whole = new Uint8Array(lead.length + body.length)
@@ -924,13 +941,13 @@ ${A.join(ownLines, "")}- Licensed under MIT, as the package's own LICENSE file i
           }
           // A test's patches apply to the text its rewrites left, in order, as a source file's do.
           const patches = A.filter(sourcePatches, (patch) => patch.pkg === pkg.name && patch.file === file)
-          const gone = A.findFirst(patches, (patch) => !Str.includes(patch.from)(rewritten.body))
-          if (O.isSome(gone)) {
+          const patched = SourcePatch.applyAll(rewritten.body, patches)
+          if (Result.isFailure(patched)) {
             return yield* stop(
               `${pkg.name} ${file}: the text a patch replaces is gone upstream; remove or update the patch`
             )
           }
-          const body = A.reduce(patches, rewritten.body, (so, patch) => Str.replace(patch.from, patch.to)(so))
+          const body = patched.success
           yield* repo.write(repo.join(target, file), header(pkg.dir, file, A.isReadonlyArrayNonEmpty(patches)) + body)
           const sourceSha256 = yield* repo.sha256(source)
           const sha256 = yield* repo.sha256(encoder.encode(body))

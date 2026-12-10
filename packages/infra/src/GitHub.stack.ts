@@ -104,10 +104,15 @@ const repositorySecrets: ReadonlyArray<string> = [
 ]
 
 /**
- * Required pull request checks cover the build, the model proofs and the merge hold. The ruleset matches these
- * names exactly. Renaming a job requires updating the deployed ruleset as well.
+ * Required pull request checks cover the build, the model proofs, the merge hold and the similar-code review. The
+ * ruleset matches these names exactly. Renaming a job requires updating the deployed ruleset as well.
  */
-const requiredChecks = ["Check, test and build", "Proofs and search of the model", "Not held"] as const
+const requiredChecks = [
+  "Check, test and build",
+  "Proofs and search of the model",
+  "Not held",
+  "Fallow similar code review"
+] as const
 
 /** GitHub's id of the repository role "admin", the one actor that may bypass the release rules. */
 const adminRole = 5
@@ -154,10 +159,13 @@ const account = (accountId: string): Cloudflare.ApiToken.Policy => ({
   resources: { [`com.cloudflare.api.account.${accountId}`]: "*" }
 })
 
-/** What production's job needs on top: to attach the one host name on the zone. Every zone in the account. */
+/**
+ * What production's job needs on top: to attach the one host name on the zone, and to keep the Page Rule that sends
+ * its plain-HTTP requests to HTTPS. Every zone in the account.
+ */
 const zones = (accountId: string): Cloudflare.ApiToken.Policy => ({
   effect: "allow",
-  permissionGroups: ["Zone Read", "Workers Routes Write", "DNS Write"],
+  permissionGroups: ["Zone Read", "Workers Routes Write", "DNS Write", "Page Rules Write"],
   resources: { [`com.cloudflare.api.account.${accountId}`]: { "com.cloudflare.api.account.zone.*": "*" } }
 })
 

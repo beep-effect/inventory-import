@@ -9,10 +9,11 @@
 
 import * as Effect from "effect/Effect"
 import { flow } from "effect/Function"
+import type * as Redacted from "effect/Redacted"
 
 import type { BetterAuthClient } from "@beep/better-auth/Client"
-import { betterAuthClient, signInSocial as startSocial } from "@beep/better-auth/Client"
-import type { BetterAuthClientNotLoaded, BetterAuthRefused } from "@beep/better-auth/ClientSchema"
+import { betterAuthClient, signInSocial as startSocial, signInSso as startSso } from "@beep/better-auth/Client"
+import type { BetterAuthClientNotLoaded, BetterAuthRefused, SocialProviderName } from "@beep/better-auth/ClientSchema"
 import { ChallengeResponse } from "@beep/better-auth/ClientSchema"
 
 import { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
@@ -28,8 +29,19 @@ const asChunk = <A>(
 const protectedRequest = <A>(step: Effect.Effect<A, BetterAuthRefused | BetterAuthClientNotLoaded>) =>
   asChunk(step).pipe(Effect.provideServiceEffect(ChallengeResponse, takeChallenge))
 
-/** Starts Google or Microsoft sign-in, sending the page's challenge when the site shows one. */
-export const signInSocial = (provider: "google" | "microsoft") => protectedRequest(startSocial(provider))
+/**
+ * Starts Google or Microsoft sign-in, sending the page's challenge when the site shows one.
+ *
+ * @category programs
+ */
+export const signInSocial = (provider: SocialProviderName) => protectedRequest(startSocial(provider))
+
+/**
+ * Starts single sign-on for a work email; the page then goes to the organization's own sign-in.
+ *
+ * @category programs
+ */
+export const signInSso = (email: Redacted.Redacted<string>) => startSso(email).pipe(protectedRequest)
 
 /**
  * The page's Better Auth client, for the access screens.

@@ -10,21 +10,22 @@ import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
+import type { ColumnLayout, TableView } from "@beep/table-schema/TableView"
+
+import { columnFormats } from "@inventory/data-table/FormatChoice.rules"
+import { groupableColumns } from "@inventory/data-table/Group.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+import type { ViewChoices } from "@inventory/data-table/TableKeep.atoms"
+import { keptView } from "@inventory/data-table/TableKeep.atoms"
+import { layoutOf } from "@inventory/data-table/TableOpening.rules"
+import { initialView } from "@inventory/data-table/TableView.rules"
+import { calculationsOf } from "@inventory/data-table/TotalChoice.rules"
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 
 import { itemsKeep, summaryOf } from "./DataTable.atoms.ts"
 import { itemsAround, itemsTable } from "./DataTable.data.tsx"
 import { everyTypeKeep, everyTypeSummaryOf } from "./EveryType.atoms.ts"
 import { everyTypeAround, everyTypeTable } from "./EveryType.data.tsx"
-import { columnFormats } from "./table/FormatChoice.rules.ts"
-import { groupableColumns } from "./table/Group.rules.ts"
-import type { ResolvedColumn } from "./table/Resolve.ts"
-import type { ViewChoices } from "./table/TableKeep.atoms.ts"
-import { keptView } from "./table/TableKeep.atoms.ts"
-import { layoutOf } from "./table/TableOpening.rules.ts"
-import { initialView } from "./table/TableView.rules.ts"
-import type { ColumnLayout, TableView } from "./table/TableView.ts"
-import { calculationsOf } from "./table/TotalChoice.rules.ts"
 
 // Each column's format choices, by id, its calculations and the columns that may be grouped, which an address's
 // `format`, `total` and `group` are read against; none when the table failed.
@@ -61,3 +62,6 @@ export const everyTypeViewBinding = Result.map(everyTypeTable, (table) => {
   const { view, refused } = keptView(everyTypeKeep, opened, choicesOf(table.columns))
   return { table, opened, view, refused, summary: everyTypeSummaryOf(view) }
 })
+
+/** Whether a table's list is being asked again: never, as the experiment holds its rows. */
+export const notWorking = Atom.make(false)

@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as ErrorReporter from "effect/ErrorReporter"
 import type * as LogLevel from "effect/LogLevel"
 import * as S from "effect/Schema"
@@ -12,6 +13,7 @@ import * as S from "effect/Schema"
 import type { Book } from "@beep/locale/Catalog"
 import * as English from "@beep/locale/English"
 import { modelEntry } from "@beep/locale/Entry"
+import * as Span from "@beep/observability/Span"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
@@ -140,3 +142,36 @@ export declare namespace StorageUnavailable {
     readonly during: StorageStep.Encoded
   }
 }
+
+/**
+ * The refusal of a read or a write the database failed, after one warning that names the driver error's type and the
+ * step.
+ *
+ * **Details**
+ *
+ * The warning carries no message and no cause of the driver's failure: they can include bound values.
+ *
+ * **Example** (Refusing a failed write)
+ *
+ * ```ts
+ * import * as Effect from "effect/Effect"
+ * import { storageUnreachable } from "@inventory/kernel/Storage"
+ *
+ * const refusal = await storageUnreachable({ during: "Write", failure: new Error("Unavailable") }).pipe(
+ *   Effect.flip,
+ *   Effect.runPromise
+ * )
+ * refusal.during
+ * // => "Write"
+ * ```
+ *
+ * @category programs
+ */
+export const storageUnreachable = (input: {
+  readonly during: StorageStep
+  readonly failure: unknown
+}): Effect.Effect<never, StorageUnavailable> =>
+  Effect.logWarning("The records could not be reached").pipe(
+    Effect.annotateLogs({ "error.type": Span.errorType(input.failure), "app.storage.during": input.during }),
+    Effect.andThen(Effect.fail(StorageUnavailable.make({ during: input.during })))
+  )

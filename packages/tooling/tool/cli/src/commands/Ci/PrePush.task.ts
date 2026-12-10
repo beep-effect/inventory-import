@@ -24,6 +24,8 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
 import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
+import { readEntries } from "../../Text.schema.ts"
+import type { LocalStage } from "../Check/CheckChanged.schema.ts"
 import type { PushCheckout, PushVia } from "../Check/CheckRecord.schema.ts"
 import {
   RunStart,
@@ -34,7 +36,7 @@ import {
   noteWords,
   recordWidthOf
 } from "../Check/CheckRecord.schema.ts"
-import { CurrentRecording, recordedWhenGiven } from "../Check/CheckRecorder.service.ts"
+import { CurrentRecording, coverRecording, recordedWhenGiven } from "../Check/CheckRecorder.service.ts"
 import { CheckRunFailed } from "../Check/CheckSummary.schema.ts"
 import { Width, hostVariables } from "../Check/HostBudget.schema.ts"
 import type { HostBudget } from "../Check/HostBudget.service.ts"
@@ -68,6 +70,17 @@ interface PushRow {
 const objectId = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
 const zero = /^0+$/
 
+/** Whether both object IDs and the destination have Git's expected ref-record format. */
+const validRefFields = ({
+  head,
+  destination,
+  previous
+}: {
+  readonly head: string
+  readonly destination: string
+  readonly previous: string
+}): boolean => objectId.test(head) && objectId.test(previous) && Str.startsWith("refs/")(destination)
+
 const pushRows = Effect.fn("PrePush.rows")(function* (
   input: string
 ): Effect.fn.Return<ReadonlyArray<PushRow>, RepoError> {
@@ -82,9 +95,7 @@ const pushRows = Effect.fn("PrePush.rows")(function* (
         destination === undefined ||
         previous === undefined ||
         extra !== undefined ||
-        !objectId.test(head) ||
-        !objectId.test(previous) ||
-        !Str.startsWith("refs/")(destination)
+        !validRefFields({ head, destination, previous })
       )
         return yield* RepoError.make({ path: "pre-push", message: "Git sent a malformed pre-push ref record." })
       return { head, destination }
@@ -503,8 +514,15 @@ const checkDraftSteps = Effect.fn("PrePush.draftSteps")(function* (input: {
   const baseline = yield* clonedInto({ from: cwd, into: lease.baseline })
   yield* gitAt(baseline)(["update-ref", "refs/remotes/origin/main", base])
   yield* gitAt(baseline)(["checkout", "--quiet", "--detach", base])
-  yield* verifyPrePushWorkflows(baseline)
   yield* installCheckout({ cwd: baseline, lease })
+  // Main's workflows are held to the fingerprints main holds, by main's own law: this push's own fingerprints name the
+  // workflows it changes, which main does not have yet.
+  yield* mustPrePushProcess({
+    cwd: baseline,
+    command: "bun",
+    args: ["run", "--silent", "beep", "laws", "workflow-fingerprints"],
+    env: { TMPDIR: lease.tmp }
+  })
   const controlCache = yield* prepareStepCache(lease.tmp)
   yield* Console.log(`UNTOUCHED MAIN ${base} for draft exception ${draft.repair}`)
   return yield* Effect.forEach(
@@ -589,7 +607,27 @@ interface CheckoutUnderTest {
   readonly lease: HeldLease
   readonly remote: string
   readonly started: number
+  /** How much of the change it checks: the hook its first stage; `ci preflight` what it is asked. */
+  readonly stage: LocalStage
 }
+
+/**
+ * Tells the push's recording the paths the checked merge changes against main: what the push covers, paths only. A
+ * diff git cannot give leaves the record without them, and the push goes on.
+ */
+const coverPush = Effect.fnUntraced(function* (input: {
+  readonly cwd: string
+  readonly base: string
+}): Effect.fn.Return<void, never, ChildProcessSpawner.ChildProcessSpawner> {
+  const diff = yield* prePushProcess({
+    cwd: input.cwd,
+    command: "git",
+    args: ["diff", "--name-only", "-z", input.base, "HEAD", "--"]
+  }).pipe(Effect.option)
+  if (O.isNone(diff) || diff.value.code !== 0) return
+  const changed = yield* readEntries(diff.value.stdout)
+  yield* coverRecording(changed)
+})
 
 /** The checks of a prospective merge once it is checked out: the workflows, the install, the plan and its steps. */
 const checkCheckout = Effect.fn("PrePush.checkout")(function* (
@@ -597,9 +635,10 @@ const checkCheckout = Effect.fn("PrePush.checkout")(function* (
 ): Effect.fn.Return<void, PrePushError, Repo | CheckoutServices | Scope.Scope> {
   const { cwd, root, base, head, tree, destination, draft, lease } = checkout
   const fs = yield* FileSystem.FileSystem
+  yield* coverPush({ cwd, base })
   yield* verifyPrePushWorkflows(cwd)
   yield* installCheckout({ cwd, lease })
-  const steps = yield* prePushPlan({ cwd, base })
+  const steps = yield* prePushPlan({ cwd, base, stage: checkout.stage })
   if (O.isSome(draft)) {
     const receipts = yield* checkDraftSteps({ cwd, root, head, base, steps, draft: draft.value, lease })
     yield* fs.writeFileString(
@@ -637,6 +676,7 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   lease,
   remote,
   started,
+  stage,
   draft = O.none()
 }: {
   readonly root: string
@@ -644,6 +684,7 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   readonly head: string
   readonly destination: string
   readonly via: PushVia
+  readonly stage: LocalStage
   readonly lease: HeldLease
   readonly remote: string
   readonly started: number
@@ -676,7 +717,7 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
   yield* gitAt(cwd)(["checkout", "--quiet", "--detach", commit])
   yield* Console.log(`PREFLIGHT ${destination}: head=${head} base=${base} tree=${tree}`)
   // The push is one recorded run from here (the hook's own process is its tree's root), each step a part of it.
-  yield* checkCheckout({ cwd, root, base, head, tree, destination, draft, lease, remote, started }).pipe(
+  yield* checkCheckout({ cwd, root, base, head, tree, destination, draft, lease, remote, started, stage }).pipe(
     recordedWhenGiven(
       RunStart.make({
         subject: RunSubject.cases.Push.make({ via, destination, head, base }),
@@ -686,6 +727,13 @@ const checkHead = Effect.fn("PrePush.head")(function* ({
     )
   )
 })
+
+/** Whether a draft request names a branch other than the one feature branch the push updates. */
+const draftElsewhere = (input: {
+  readonly draft: O.Option<DraftEvidence>
+  readonly heads: ReadonlyArray<PushRow>
+}): boolean =>
+  O.exists(input.draft, (draft) => input.heads.length !== 1 || input.heads[0]?.destination !== draft.destination)
 
 /**
  * Runs the prospective merge checks for the exact commits in Git's stdin. One fetch pins main for the whole push.
@@ -709,7 +757,7 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
     return yield* RepoError.make({ path: "pre-push", message: kept.value })
   const heads = A.filter(rows, ({ head, destination }) => !zero.test(head) && isFeatureBranch(destination))
   const draft = yield* draftRequest
-  if (O.isSome(draft) && (heads.length !== 1 || heads[0]?.destination !== draft.value.destination))
+  if (draftElsewhere({ draft, heads }))
     return yield* RepoError.make({
       path: "pre-push",
       message: "A draft request must update exactly its named feature branch."
@@ -726,7 +774,18 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
         unique,
         ({ head, destination }) =>
           Effect.scoped(
-            checkHead({ root: repo.root, base, head, destination, via: "Hook", lease, remote, started, draft })
+            checkHead({
+              root: repo.root,
+              base,
+              head,
+              destination,
+              via: "Hook",
+              stage: "first",
+              lease,
+              remote,
+              started,
+              draft
+            })
           ),
         { concurrency: 1, discard: true }
       )
@@ -744,16 +803,19 @@ export const prePush = Effect.fn("PrePush.hook")(function* ({
 })
 
 /**
- * Runs the same check explicitly for a commit resolved in this checkout.
+ * Runs the check explicitly for a commit resolved in this checkout: the hook's own first stage, or every step CI
+ * selects for the change (`reached`), to diagnose a failed run.
  *
  * @category programs
  */
 export const preflight = Effect.fn("PrePush.preflight")(function* ({
   ref,
-  remote
+  remote,
+  stage
 }: {
   readonly ref: string
   readonly remote: string
+  readonly stage: LocalStage
 }): Effect.fn.Return<void, PrePushError, PrePushServices> {
   const repo = yield* Repo
   yield* Effect.scoped(
@@ -762,7 +824,17 @@ export const preflight = Effect.fn("PrePush.preflight")(function* ({
       const started = yield* Clock.currentTimeMillis
       const lease = yield* leased()
       const base = yield* prePushBase({ cwd: repo.root, remote, ref: lease.ref })
-      yield* checkHead({ root: repo.root, base, head, destination: ref, via: "Preflight", lease, remote, started })
+      yield* checkHead({
+        root: repo.root,
+        base,
+        head,
+        destination: ref,
+        via: "Preflight",
+        stage,
+        lease,
+        remote,
+        started
+      })
     }).pipe(asPush)
   )
 })

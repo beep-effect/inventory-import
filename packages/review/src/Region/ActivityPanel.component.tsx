@@ -11,7 +11,7 @@ import { CheckIcon } from "lucide-react"
 import * as React from "react"
 
 import { AgentRun } from "@inventory/ui/AgentRun.component"
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@inventory/ui/components/sheet"
+import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@inventory/ui/components/drawer"
 
 import { PhoneDrawerLazy } from "./PhoneDrawerLazy.component.tsx"
 import { RegionControl } from "./RegionControls.catalog.ts"
@@ -79,17 +79,14 @@ export function ActivityPanel(props: ActivityPanelProps) {
     </div>
   )
   // Opened from a plain button, so the panel has no trigger of its own to give focus back to.
-  const giveBack = (event: Event) => {
-    event.preventDefault()
-    props.returnFocus.current?.focus()
-  }
+  const giveBack = () => props.returnFocus.current
   if (props.narrow) {
     return (
       <React.Suspense fallback={null}>
         <PhoneDrawerLazy
           open={props.open}
           onOpenChange={props.onOpenChange}
-          onCloseAutoFocus={giveBack}
+          finalFocus={giveBack}
           title={title}
           description={description}
           quietDescription
@@ -100,14 +97,14 @@ export function ActivityPanel(props: ActivityPanelProps) {
     )
   }
   return (
-    <Sheet open={props.open} onOpenChange={props.onOpenChange}>
-      <SheetContent onCloseAutoFocus={giveBack} closeLabel={say(c.Close.make({}))}>
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-          <SheetDescription className="sr-only">{description}</SheetDescription>
-        </SheetHeader>
+    <Drawer side="right" open={props.open} onOpenChange={props.onOpenChange}>
+      <DrawerContent finalFocus={giveBack} closeLabel={say(c.Close.make({}))}>
+        <DrawerHeader>
+          <DrawerTitle>{title}</DrawerTitle>
+          <DrawerDescription className="sr-only">{description}</DrawerDescription>
+        </DrawerHeader>
         {body}
-      </SheetContent>
-    </Sheet>
+      </DrawerContent>
+    </Drawer>
   )
 }

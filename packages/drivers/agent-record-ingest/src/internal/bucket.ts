@@ -55,6 +55,29 @@ export const authorizeCredential = Effect.fn("agentRecord.authorizeCredential")(
 })
 
 /**
+ * The check of a route group's bearer header against the group's own secret, traced under `name`.
+ *
+ * **Details**
+ *
+ * No secret configured, or no header, is unauthorized; otherwise the header must be `Bearer <secret>`, compared with
+ * `authorizeCredential`.
+ *
+ * @category constructors
+ */
+export const authorizeBearer = (input: { readonly name: string; readonly secret: string | undefined }) =>
+  Effect.fn(input.name)(function* (
+    header: string | undefined
+  ): Effect.fn.Return<void, HttpApiError.Unauthorized | HttpApiError.InternalServerError> {
+    const secret = O.fromUndefinedOr(input.secret).pipe(O.filter(Str.isNonEmpty))
+    const authorization = O.fromUndefinedOr(header)
+    if (O.isNone(secret) || O.isNone(authorization)) return yield* HttpApiError.Unauthorized.make({})
+    yield* authorizeCredential({
+      expected: Redacted.make(`Bearer ${secret.value}`),
+      supplied: Redacted.make(authorization.value)
+    })
+  })
+
+/**
  * List keys in bucket order, following the continuation cursor even after an empty page.
  *
  * @category programs

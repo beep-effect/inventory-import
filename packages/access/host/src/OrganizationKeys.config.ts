@@ -4,6 +4,8 @@
  * Both are stored hashed, returned once, and read items only. Requests made with either are counted on the same
  * window and maximum as the other authentication routes.
  *
+ * **Details**
+ *
  * Better Auth 1.7.29 ships this plugin. It does not ship Agent Auth: the tag's guide names `@better-auth/agent-auth`,
  * and that package is not among the tagged packages.
  *

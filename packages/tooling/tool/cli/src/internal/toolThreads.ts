@@ -12,7 +12,12 @@ import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
-const rayonWidth = Config.option(
+/**
+ * The workers one task may use, as its runner hands them on (`RAYON_NUM_THREADS`), when it does.
+ *
+ * @category programs
+ */
+export const rayonWidth = Config.option(
   Config.schema(S.FiniteFromString.check(S.isInt(), S.isGreaterThan(0)), "RAYON_NUM_THREADS")
 ).pipe(Effect.orElseSucceed(() => O.none<number>()))
 

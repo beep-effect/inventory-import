@@ -4,8 +4,9 @@
  * turbo step, with the four settings word for word, and names the write environment only for a merge group and a push
  * to main the merge queue did not make, once the repository's stack wrote the settings. A job that runs turbo and is
  * in neither list fails here, so a new job is given the cache or a reason it has none. Each expression is also read as
- * GitHub reads it, for a pull request, a merge group, the queue's push to main, another push to main and a release
- * branch: the group forces and writes, the queue's push replays. What the command does with the settings, with them
+ * GitHub reads it, for a pull request, a merge group, the queue's push to main, another push to main, a release
+ * branch and the nightly run of everything on main: the group forces and writes, the queue's push replays, and the
+ * night forces every job's turbo steps, the model's too, and writes nothing. What the command does with the settings, with them
  * and without, is `Ci.test.ts`'s.
  *
  * @packageDocumentation
@@ -60,17 +61,26 @@ const ciWorkflow = Effect.fn("ciWorkflow")(function* (): Effect.fn.Return<Workfl
 
 /** The jobs that run cached turbo tasks: each takes the shared cache. */
 // literal-case: job names of the CI workflow
-const shared = ["rest", "laws", "web", "slow", "model"] as const
+const shared = ["laws", "parts", "model"] as const
 
-/** The jobs whose turbo step runs with `--force` when the run writes. `model` writes and never forces. */
+/**
+ * The jobs whose turbo steps run with `--force`: `laws` and `parts` when the run writes and on the nightly run of
+ * everything on main, `model` on the nightly run alone.
+ */
 // literal-case: job names of the CI workflow
-const forced = ["rest", "laws", "web", "slow"] as const
+const forced = ["laws", "parts", "model"] as const
 
 /**
  * The jobs that run turbo and take no shared cache. `reason`: its one task is never cached (packages/ontology/
  * turbo.json), and no run forces it, so a write there could keep a workstation's result.
  */
 const localOnly = ["reason"] as const
+
+/**
+ * The turbo steps of a forcing job that do not force: the ledgers' laws, run again against the last passing push,
+ * replay what the root laws above them wrote.
+ */
+const unforcedSteps: ReadonlyArray<string> = ["The bans' ledgers against the last passing push"]
 
 /** The runs that write the shared cache: a merge group, and a push to main the merge queue did not make. */
 const writes =
@@ -83,7 +93,15 @@ const settings = {
   TOKEN: `\${{ ${writes} && secrets.TURBO_CACHE_WRITE_TOKEN || secrets.TURBO_CACHE_READ_TOKEN }}`,
   MODE: `\${{ ${writes} && 'local:rw,remote:rw' || 'local:rw,remote:r' }}`
 }
-const force = `\${{ ${writes} && '--force' || '' }}`
+/** The nightly run of everything on main: scheduled, or asked for again. */
+const night = "(github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')"
+/** The runs that force `laws` and `parts`: those that write, and the night, which writes nothing. */
+const forcing =
+  "(github.event_name == 'merge_group' || github.event_name == 'schedule' || " +
+  "github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && " +
+  "github.event.pusher.name != 'github-merge-queue[bot]')"
+/** The expression that adds `--force` to a forcing job's turbo steps: the model's forces on the night alone. */
+const forceOfJob = (name: string) => `\${{ ${name === "model" ? night : forcing} && '--force' || '' }}`
 
 /** A step that runs turbo: directly, or through the check's `packages` and `laws` groups. */
 const runsTurbo = (step: Step) =>
@@ -120,12 +138,15 @@ const cacheOf = (job: Job) => {
 const expressionsIn = (run: string): ReadonlyArray<string> =>
   A.map(A.fromIterable(Str.matchAll(/\$\{\{.*?\}\}/g)(run)), (found) => found[0])
 
-/** The expression that adds `--force` to a job's turbo step, if the job has one. */
-const forceOf = (job: Job) =>
-  A.findFirst(
+/** The expressions that add `--force` to a job's turbo steps, one a step. */
+const forcesOf = (job: Job) =>
+  A.filter(
     A.flatMap(job.steps ?? [], (step) => expressionsIn(step.run ?? "")),
     Str.includes("'--force'")
   )
+
+/** The expression that adds `--force` to a job's turbo steps, if the job has one. */
+const forceOf = (job: Job) => A.head(forcesOf(job))
 
 /**
  * A reading of a GitHub Actions expression, as far as this workflow's cache expressions go: quoted strings, `null`,
@@ -195,33 +216,55 @@ const evaluate = (context: unknown) => (expression: string) =>
     return O.flatMap(either(0), ([value, next]) => (next === words.length ? O.some(value) : O.none()))
   })
 
-/** The runs that reach the expressions, and whether each writes the shared cache. */
+/** The runs that reach the expressions, whether each writes the shared cache, and whether it is the night. */
 const runs = [
-  { run: "a pull request", github: { event_name: "pull_request", ref: "refs/pull/7/merge", event: {} }, writes: false },
+  {
+    run: "a pull request",
+    github: { event_name: "pull_request", ref: "refs/pull/7/merge", event: {} },
+    writes: false,
+    night: false
+  },
   {
     run: "a merge group",
     github: { event_name: "merge_group", ref: "refs/heads/gh-readonly-queue/main/pr-7-0123abc", event: {} },
-    writes: true
+    writes: true,
+    night: false
   },
   {
     run: "the merge queue's push to main",
     github: { event_name: "push", ref: "refs/heads/main", event: { pusher: { name: "github-merge-queue[bot]" } } },
-    writes: false
+    writes: false,
+    night: false
   },
   {
     run: "a push to main the queue did not make",
     github: { event_name: "push", ref: "refs/heads/main", event: { pusher: { name: "someone" } } },
-    writes: true
+    writes: true,
+    night: false
   },
   {
     run: "a push to main that names no pusher",
     github: { event_name: "push", ref: "refs/heads/main", event: {} },
-    writes: true
+    writes: true,
+    night: false
   },
   {
     run: "a push to a release branch",
     github: { event_name: "push", ref: "refs/heads/release/1.0", event: { pusher: { name: "someone" } } },
-    writes: false
+    writes: false,
+    night: false
+  },
+  {
+    run: "the nightly run of everything on main",
+    github: { event_name: "schedule", ref: "refs/heads/main", event: {} },
+    writes: false,
+    night: true
+  },
+  {
+    run: "the night asked for again",
+    github: { event_name: "workflow_dispatch", ref: "refs/heads/main", event: {} },
+    writes: false,
+    night: true
   }
 ] as const
 
@@ -246,17 +289,23 @@ const seenOn = (run: Run) => (job: Job) => {
   }
 }
 
-const writing = { environment: "turbo-cache-write", token: "write", mode: "local:rw,remote:rw", force: "--force" }
-const reading = { environment: null, token: "read", mode: "local:rw,remote:r", force: "" }
+const writing = { environment: "turbo-cache-write", token: "write", mode: "local:rw,remote:rw" }
+const reading = { environment: null, token: "read", mode: "local:rw,remote:r" }
 
-/** What they should read: the write settings on a run that writes, the read settings on any other. */
+/** Whether a job forces on a run: the model on the night alone, the others on the night and on a run that writes. */
+const forcesOn = (run: Run) => (name: string) => run.night || (name !== "model" && run.writes)
+
+/**
+ * What they should read: the write settings on a run that writes, the read settings on any other, and `--force` where
+ * the job forces on the run.
+ */
 const expectedOn = (run: Run) => (name: string) => {
   const side = run.writes ? writing : reading
   return {
     environment: O.some(side.environment),
     token: O.some(side.token),
     mode: O.some(side.mode),
-    force: A.contains(forced, name) ? O.some(side.force) : O.none()
+    force: A.contains(forced, name) ? O.some(forcesOn(run)(name) ? "--force" : "") : O.none()
   }
 }
 
@@ -282,17 +331,31 @@ layer(here)("the shared cache in ci.yml", (it) => {
   )
 
   it.effect(
-    "the jobs that force do so on the runs that write, and no other job forces",
+    "the jobs that force do so on the runs that write and on the night, the model on the night alone, and no other job forces",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* ciWorkflow()
       const forcing = R.keys(R.filter(jobs, (job) => O.isSome(forceOf(job))))
       expect(A.sort(forcing, byName)).toEqual(A.sort([...forced], byName))
-      for (const name of forced) expect(O.flatMap(R.get(jobs, name), forceOf), name).toEqual(O.some(force))
+      for (const name of forced) {
+        // Every turbo step of a forcing job but the ledgers' replay forces, each by the same expression: a step that
+        // lost its expression is named here, though the job's other steps still force.
+        const job = R.get(jobs, name)
+        const steps = job.pipe(
+          O.match({ onNone: () => A.empty<Step>(), onSome: (found) => found.steps ?? [] }),
+          A.filter((step) => runsTurbo(step) && !A.contains(unforcedSteps, step.name ?? ""))
+        )
+        expect(A.isReadonlyArrayNonEmpty(steps), name).toBe(true)
+        for (const step of steps) expect(expressionsIn(step.run ?? ""), step.name ?? name).toContain(forceOfJob(name))
+        expect(
+          O.map(job, (found) => A.every(forcesOf(found), (one) => one === forceOfJob(name))),
+          name
+        ).toEqual(O.some(true))
+      }
     })
   )
 
   it.effect(
-    "a merge group and a push to main the queue did not make force and write; every other run replays and reads",
+    "a merge group and a push to main the queue did not make force and write; the night forces and reads; every other run replays and reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const cached = R.toEntries(R.filter((yield* ciWorkflow()).jobs, (_, name) => A.contains(shared, name)))
       expect(
@@ -339,7 +402,8 @@ layer(here)("the shared cache in ci.yml", (it) => {
       const others = R.filter(jobs, (_, name) => !A.contains(shared, name))
       expect(R.keys(others).length).toBeGreaterThan(0)
       for (const [name, job] of R.toEntries(others)) {
-        expect(job.environment, name).toBeUndefined()
+        // The preview deploys in its own environment, whose secrets are the preview account's, never the cache's.
+        expect(job.environment, name).toEqual(name === "preview" ? "preview" : undefined)
         expect(A.some(job.steps ?? [], isSharedCache), name).toBe(false)
       }
     })

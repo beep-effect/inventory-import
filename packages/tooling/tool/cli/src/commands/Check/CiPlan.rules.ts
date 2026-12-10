@@ -1,6 +1,6 @@
 /**
  * The plan a run of CI allocates from the partition table, the check each allocated job runs again on it, the packing
- * of short partitions by weight, and the plan's lines for a person and for the workflow.
+ * of short partitions by weight into each job's matrix, and the plan's lines for a person and for the workflow.
  *
  * @packageDocumentation
  */
@@ -10,20 +10,38 @@ import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as Result from "effect/Result"
 
-import type { CiEvent } from "../Ci/Census.schema.ts"
-import type { ChangeRead } from "./CheckProfile.schema.ts"
+import { isDocLedgerTask } from "../../Turbo.schema.ts"
+import type { ChangeRead, ProfileJob } from "./CheckProfile.schema.ts"
 import { ChangeKind, profileOfRead, skipsWork } from "./CheckProfile.schema.ts"
-import type { Partition, PartitionId, RequiredName } from "./CiPartition.schema.ts"
+import type { LawsShard, Partition, PartitionId, PlanEvent, RequiredName } from "./CiPartition.schema.ts"
 import {
   Allocation,
   CiPlan,
+  LawSelection,
   LeftOut,
   LeftOutReason,
+  MatrixJob,
   MatrixRow,
+  PackageSelection,
   PartitionBin,
   PartitionReach,
-  PlanGap
+  PartitionWork,
+  PlanGap,
+  StartedJob
 } from "./CiPartition.schema.ts"
+
+/** The allocation of one partition by a job's profile rule, or its leaving out with the profile's reason. */
+const byProfile =
+  (input: { readonly change: ChangeRead; readonly partition: Partition }) =>
+  (job: ProfileJob): Result.Result<Allocation, LeftOut> => {
+    const profile = profileOfRead(job)(input.change)
+    if (!skipsWork(profile))
+      return Result.succeed(Allocation.make({ partition: input.partition.id, why: profile.sentence }))
+    const reason = ChangeKind.guards.Documents(profile.change)
+      ? LeftOutReason.cases.DocumentsOnly.make({ files: profile.change.files })
+      : LeftOutReason.cases.NotReached.make({ sentence: profile.sentence })
+    return Result.fail(LeftOut.make({ partition: input.partition.id, reason }))
+  }
 
 /** The allocation of one partition on a pull request, or its leaving out, by its profile rule. */
 const onPullRequest =
@@ -32,36 +50,76 @@ const onPullRequest =
     PartitionReach.match({
       Every: (): Result.Result<Allocation, LeftOut> =>
         Result.succeed(Allocation.make({ partition: partition.id, why: "every change runs it, documents included" })),
-      Profiled: ({ job }): Result.Result<Allocation, LeftOut> => {
-        const profile = profileOfRead(job)(change)
-        if (!skipsWork(profile))
-          return Result.succeed(Allocation.make({ partition: partition.id, why: profile.sentence }))
-        const reason = ChangeKind.guards.Documents(profile.change)
-          ? LeftOutReason.cases.DocumentsOnly.make({ files: profile.change.files })
-          : LeftOutReason.cases.NotReached.make({ sentence: profile.sentence })
-        return Result.fail(LeftOut.make({ partition: partition.id, reason }))
-      }
+      Profiled: ({ job }) => byProfile({ change, partition })(job),
+      PullRequests: ({ job }) => byProfile({ change, partition })(job),
+      GroupChange: ({ job }) => byProfile({ change, partition })(job)
     })(partition.reach)
 
 /**
+ * The allocation of one partition on a merge group, a push or the nightly run: every one, but those that start on a
+ * pull request alone, and on a merge group a partition its rule asks of the group's whole change.
+ */
+const onOtherEvent =
+  (input: { readonly event: PlanEvent; readonly change: ChangeRead }) =>
+  (partition: Partition): Result.Result<Allocation, LeftOut> => {
+    const { event, change } = input
+    if (PartitionReach.guards.PullRequests(partition.reach))
+      return Result.fail(
+        LeftOut.make({ partition: partition.id, reason: LeftOutReason.cases.PullRequestsOnly.make({ event }) })
+      )
+    if (PartitionReach.guards.GroupChange(partition.reach) && event === "merge_group")
+      return byProfile({ change, partition })(partition.reach.job)
+    return Result.succeed(Allocation.make({ partition: partition.id, why: `a ${event} event runs every partition` }))
+  }
+
+/**
+ * `main` as the checkout fetched it: the base of a merge group's change.
+ *
+ * @category constants
+ */
+export const MAIN_BASE = "origin/main"
+
+/**
+ * The commit a run's change is read against: the base the step gives, except for a merge group, whose base is `main`
+ * (`MAIN_BASE`), never the group ahead of it.
+ *
+ * **Details**
+ *
+ * The queue builds a group stacked on another as the merge of its pull request onto the group ahead, so the group's
+ * `HEAD^1` is that group's head. Read against it, the change would leave out what the group ahead changed, and that
+ * group may yet leave the queue without landing. Read against `main`, it holds both.
+ *
+ * **Example** (A stacked group's base)
+ *
+ * ```ts
+ * import { planBase } from "./CiPlan.rules.ts"
+ *
+ * planBase({ event: "merge_group", given: "HEAD^1" }) // => "origin/main"
+ * planBase({ event: "pull_request", given: "HEAD^1" }) // => "HEAD^1"
+ * ```
+ *
+ * @category getters
+ */
+export const planBase = (input: { readonly event: PlanEvent; readonly given: string }): string =>
+  input.event === "merge_group" ? MAIN_BASE : input.given
+
+/**
  * The plan of one run: a pull request allocates each partition its change reaches by the partition's profile rule,
- * the rule `check profile` answers each job with today, and leaves out the rest with the reason; a merge group and a
- * push allocate every partition, whatever the change.
+ * the rule `check profile` answers each job with today, and leaves out the rest with the reason; a merge group, a
+ * push and the nightly run (`schedule`, or `workflow_dispatch` when asked for again) allocate every partition,
+ * whatever the change, but those that start on a pull request alone; a merge group asks a partition that reads the
+ * group's whole change (`GroupChange`) its rule.
  *
  * @category getters
  */
 export const planFor = (input: {
-  readonly event: CiEvent
+  readonly event: PlanEvent
   readonly change: ChangeRead
   readonly table: ReadonlyArray<Partition>
 }): CiPlan => {
   const { event, change, table } = input
   const entries: ReadonlyArray<Result.Result<Allocation, LeftOut>> =
-    event === "pull_request"
-      ? A.map(table, onPullRequest(change))
-      : A.map(table, (partition) =>
-          Result.succeed(Allocation.make({ partition: partition.id, why: `a ${event} event runs every partition` }))
-        )
+    event === "pull_request" ? A.map(table, onPullRequest(change)) : A.map(table, onOtherEvent({ event, change }))
   const allocated = A.flatMap(entries, (entry) => entry.pipe(Result.getSuccess, O.toArray))
   const leftOut = A.flatMap(entries, (entry) => entry.pipe(Result.getFailure, O.toArray))
   return CiPlan.make({ event, allocated, leftOut })
@@ -188,21 +246,256 @@ export const allocatedFor = (input: {
     O.exists(partitionIn(input.table)(id), (partition) => partition.required === input.required)
   )
 
+/** The job each required name's partitions run in, the root laws' halves apart. */
+const jobOfRequired: { readonly [Name in RequiredName]: MatrixJob } = {
+  Check: "parts",
+  Proofs: "model",
+  Itself: "reason",
+  Neither: "reason"
+}
+
 /**
- * The rows of a run's matrix, one for each partition the plan allocates, in the table's order: what a workflow's
- * `strategy.matrix.include` takes.
+ * The job of `ci.yml` whose matrix holds a partition: none for a started job, which runs its own steps; the root laws'
+ * halves in `laws`, which alone reads the workflow runs; every other partition by the required name it answers to,
+ * "Check, test and build" in `parts`, "Proofs and search of the model" in `model`, no other name in `reason`.
  *
  * @category getters
  */
-export const matrixRows = (input: {
+export const jobOf = (partition: Partition): O.Option<MatrixJob> => {
+  if (PartitionWork.guards.Started(partition.work)) return O.none()
+  return O.some(PartitionWork.guards.Laws(partition.work) ? "laws" : jobOfRequired[partition.required])
+}
+
+/**
+ * The started job a partition is, none for a partition a matrix holds.
+ *
+ * @category getters
+ */
+export const startedOf = (partition: Partition): O.Option<StartedJob> =>
+  PartitionWork.guards.Started(partition.work) ? O.some(partition.work.job) : O.none()
+
+/**
+ * The started jobs a plan allocates, in the table's order: each starts when it is listed, and is left out otherwise.
+ *
+ * @category getters
+ */
+export const startedFor = (input: {
   readonly plan: CiPlan
   readonly table: ReadonlyArray<Partition>
-}): ReadonlyArray<MatrixRow> =>
+}): ReadonlyArray<StartedJob> =>
+  A.flatMap(held(input.plan), (id) => partitionIn(input.table)(id).pipe(O.flatMap(startedOf), O.toArray))
+
+/** The partitions of the table a plan allocates to one job, in the table's order. */
+const allocatedTo = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly job: MatrixJob
+}): ReadonlyArray<Partition> =>
   A.flatMap(held(input.plan), (id) =>
     partitionIn(input.table)(id).pipe(
-      O.map((partition) =>
-        MatrixRow.make({ partition: partition.id, name: partition.name, required: partition.required })
-      ),
+      O.filter((partition) => O.contains(jobOf(partition), input.job)),
       O.toArray
     )
+  )
+
+/** The longest a job may be given, in minutes: GitHub's own limit for a hosted runner. */
+const longestTimeout = 360
+
+/** The artifact a bin's turbo times are kept under: its one partition's that keeps times, or one named by them all. */
+const timesOf = (bin: ReadonlyArray<Partition>): string => {
+  const kept = A.flatMap(bin, (partition) => O.toArray(partition.runner.times))
+  return kept.length === 1 && A.isReadonlyArrayNonEmpty(kept)
+    ? A.headNonEmpty(kept)
+    : `turbo-runs-${A.join(
+        A.map(bin, (partition) => partition.id),
+        "-"
+      )}`
+}
+
+/**
+ * The rows of one job's matrix: the partitions the plan allocates to it, packed onto runners by weight up to the
+ * ceiling (`packByWeight`), a row a runner. A row of one partition carries its name, timeout and artifact as the job
+ * had them; a row of several names them all, joined by " + ", and adds their timeouts.
+ *
+ * @category getters
+ */
+export const matrixFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly job: MatrixJob
+  readonly ceiling: number
+}): ReadonlyArray<MatrixRow> => {
+  const bins = packByWeight({ partitions: allocatedTo(input), ceiling: input.ceiling })
+  return A.map(bins, (bin) => {
+    const members = A.flatMap(bin.partitions, (id) => O.toArray(partitionIn(input.table)(id)))
+    return MatrixRow.make({
+      partitions: bin.partitions,
+      name: A.join(
+        A.map(members, (partition) => partition.name),
+        " + "
+      ),
+      timeoutMinutes: Math.min(
+        longestTimeout,
+        A.reduce(members, 0, (total, partition) => total + partition.runner.timeoutMinutes)
+      ),
+      times: timesOf(members)
+    })
+  })
+}
+
+/**
+ * The jobs of `ci.yml` a plan gives work, in the order `MatrixJob` lists them: a job it gives none is skipped by the
+ * plan, and the required name that waits for it passes that skip.
+ *
+ * @category getters
+ */
+export const jobsFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+}): ReadonlyArray<MatrixJob> =>
+  A.filter(MatrixJob.literals, (job) =>
+    A.isReadonlyArrayNonEmpty(allocatedTo({ plan: input.plan, table: input.table, job }))
+  )
+
+/**
+ * What the plan left out of one required name's work, in words: each partition's name and the reason, or "nothing"
+ * where it left out none. The required name's job prints it beside the results it waited for.
+ *
+ * @category formatting
+ */
+export const skippedFor = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly required: RequiredName
+}): string => {
+  const skipped = A.filter(input.plan.leftOut, (entry) =>
+    O.exists(partitionIn(input.table)(entry.partition), (partition) => partition.required === input.required)
+  )
+  return A.isReadonlyArrayNonEmpty(skipped)
+    ? A.join(
+        A.map(
+          skipped,
+          (entry) => `${nameIn(input.table)(entry.partition)} (${LeftOutReason.leftOutSentence(entry.reason)})`
+        ),
+        "; "
+      )
+    : "nothing"
+}
+
+/**
+ * The turbo filters of a selection of workspaces: none for every workspace, `--filter=<name>` for each named one and
+ * `--filter=!<name>` for each left out, as words handed to turbo with no shell between.
+ *
+ * @category getters
+ */
+export const packageFilters: (selection: PackageSelection) => ReadonlyArray<string> = PackageSelection.match({
+  All: (): ReadonlyArray<string> => [],
+  Named: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=${name}`),
+  AllBut: ({ packages }): ReadonlyArray<string> => A.map(packages, (name) => `--filter=!${name}`)
+})
+
+/**
+ * The partition of the table by id, none where the table does not hold it.
+ *
+ * @category getters
+ */
+export const partitionOf = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly partition: PartitionId
+}): O.Option<Partition> => partitionIn(input.table)(input.partition)
+
+/**
+ * The workspaces a partition's turbo run takes, none where its work is not a turbo run (the laws, the journeys).
+ *
+ * @category getters
+ */
+export const selectionOf = (partition: Partition): O.Option<PackageSelection> =>
+  PartitionWork.guards.Packages(partition.work) || PartitionWork.guards.Turbo(partition.work)
+    ? O.some(partition.work.selection)
+    : O.none()
+
+/**
+ * Whether a plan allocates a partition.
+ *
+ * @category predicates
+ */
+export const allocates = (input: { readonly plan: CiPlan; readonly partition: PartitionId }): boolean =>
+  A.contains(held(input.plan), input.partition)
+
+/**
+ * Whether a plan left a partition out because the change is documents only.
+ *
+ * @category predicates
+ */
+export const documentsOnlyFor = (input: { readonly plan: CiPlan; readonly partition: PartitionId }): boolean =>
+  A.some(
+    input.plan.leftOut,
+    (entry) => entry.partition === input.partition && LeftOutReason.guards.DocumentsOnly(entry.reason)
+  )
+
+/**
+ * The laws a partition names: none where it takes the rest of its half or runs no laws.
+ *
+ * @category getters
+ */
+export const lawNamesOf = (partition: Partition): ReadonlyArray<string> =>
+  PartitionWork.guards.Laws(partition.work) && LawSelection.guards.Named(partition.work.laws)
+    ? partition.work.laws.laws
+    : A.empty<string>()
+
+/** The laws the partitions of one half name, but the one partition given. */
+const namedLaws = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly shard: LawsShard
+  readonly except: PartitionId
+}): ReadonlyArray<string> =>
+  A.flatMap(input.table, (partition) =>
+    PartitionWork.guards.Laws(partition.work) && partition.work.shard === input.shard && partition.id !== input.except
+      ? lawNamesOf(partition)
+      : A.empty<string>()
+  )
+
+/**
+ * The laws a partition runs, among the laws turbo runs for the check (`lawTasks`): none where its work is not laws;
+ * the laws of its half it names; or, where it takes the rest, every law of its half no other partition of the table
+ * names. A name that is not a law of its half is passed over here and refused by the partition table's law.
+ *
+ * @category getters
+ */
+export const lawsHeldBy = (input: {
+  readonly table: ReadonlyArray<Partition>
+  readonly laws: ReadonlyArray<string>
+  readonly partition: Partition
+}): ReadonlyArray<string> => {
+  const { table, laws, partition } = input
+  if (!PartitionWork.guards.Laws(partition.work)) return A.empty<string>()
+  const shard = partition.work.shard
+  const ofHalf = A.filter(laws, (law) => isDocLedgerTask(law) === (shard === "Documentation"))
+  return LawSelection.match({
+    Named: ({ laws: names }): ReadonlyArray<string> => A.filter(ofHalf, (law) => A.contains(names, law)),
+    Rest: (): ReadonlyArray<string> => {
+      const named = namedLaws({ table, shard, except: partition.id })
+      return A.filter(ofHalf, (law) => !A.contains(named, law))
+    }
+  })(partition.work.laws)
+}
+
+/**
+ * The first stage of a plan for one half of the laws: the law partitions of that half the plan allocates, in the
+ * table's order. It is what a change is checked with before any heavy job: the laws it touches, each replayed by turbo
+ * while the files it reads are unchanged. The local commands run it, and every other partition stays CI's.
+ *
+ * @category getters
+ */
+export const firstStage = (input: {
+  readonly plan: CiPlan
+  readonly table: ReadonlyArray<Partition>
+  readonly shard: LawsShard
+}): ReadonlyArray<PartitionId> =>
+  A.flatMap(input.table, (partition) =>
+    PartitionWork.guards.Laws(partition.work) &&
+    partition.work.shard === input.shard &&
+    allocates({ plan: input.plan, partition: partition.id })
+      ? A.of(partition.id)
+      : A.empty<PartitionId>()
   )

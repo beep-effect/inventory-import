@@ -1,4 +1,4 @@
-// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/schema/src/LocalDate/LocalDate.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aeeca4c81468:packages/foundation/modeling/schema/src/LocalDate/LocalDate.schema.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 /**
  * LocalDate - Date without timezone value object
  *
@@ -656,7 +656,7 @@ export const daysInMonth: {
 export const LocalDateFromString = CalendarDay.pipe(
   S.decodeTo(LocalDate, {
     decode: SchemaGetter.transform(calendarDayToParts),
-    encode: SchemaGetter.transform(encodeLocalDateFromString),
+    encode: SchemaGetter.transformEffect((localDate) => CalendarDay.makeEffect(encodeLocalDateFromString(localDate))),
   }),
   $I.annotate("LocalDateFromString", {
     description: "LocalDateFromString - Schema that transforms ISO date strings (YYYY-MM-DD) to LocalDate",

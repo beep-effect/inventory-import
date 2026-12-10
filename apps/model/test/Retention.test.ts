@@ -17,19 +17,24 @@ import { vi } from "vitest"
 
 import ModelWorker, { ModelWorkerEnv, modelWorkerEnv } from "@inventory/model-app/Worker"
 
+import { confirmPlanSweepCron } from "../src/ConfirmPlanSweep.host.ts"
+
 vi.mock("@alchemy.run/domain/Cloudflare", { spy: true })
 
-// Record the platform options used by the real Worker declaration.
-const platformOptions = vi.mocked(DomainCloudflare.layerDurableObjects).mock.lastCall
-
 describe("the model Worker's deployment", () => {
-  it("keeps receipts forever and leaves deliveries and cancelled rows at seven days", () => {
-    assertDefined(platformOptions)
-    const windows = retentionWindows(platformOptions[0]?.retention)
-    const week = Duration.toMillis(Duration.days(7))
-    expect(windows.receipts).toBeUndefined()
-    expect([windows.deliveries, windows.cancelled]).toEqual([week, week])
-  })
+  it.effect(
+    "keeps receipts forever and leaves deliveries and cancelled rows at seven days",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      // The Worker's runtime declares the platform when the Worker loads it, as its first event does.
+      yield* Effect.promise(() => import("../src/ModelRuntime.host.ts"))
+      const platformOptions = vi.mocked(DomainCloudflare.layerDurableObjects).mock.lastCall
+      assertDefined(platformOptions)
+      const windows = retentionWindows(platformOptions[0]?.retention)
+      const week = Duration.toMillis(Duration.days(7))
+      expect(windows.receipts).toBeUndefined()
+      expect([windows.deliveries, windows.cancelled]).toEqual([week, week])
+    })
+  )
 
   for (const flag of ["true", "false"])
     it.effect(
@@ -64,8 +69,11 @@ describe("the model Worker's deployment", () => {
         expect(worker.Props).not.toHaveProperty("routes")
         const workflows = A.filter(R.values(stack.resources), isWorkflowResource)
         expect(A.map(workflows, (workflow) => workflow.Props)).toContainEqual(
-          expect.objectContaining({ className: "ConfirmPlanSweep", schedules: ["0 * * * *"] })
+          expect.objectContaining({ className: "ConfirmPlanSweep", schedules: [] })
         )
+        const bindings = stack.bindings[worker.FQN]
+        assertDefined(bindings)
+        expect(A.map(bindings, (binding) => binding.data)).toContainEqual({ crons: [confirmPlanSweepCron] })
       })
     )
 })

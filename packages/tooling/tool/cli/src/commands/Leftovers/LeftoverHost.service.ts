@@ -34,6 +34,7 @@ import { Manifest } from "../../Repo.schema.ts"
 import { Repo } from "../../Repo.service.ts"
 import { readEntries } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
+import { argvOf } from "../Check/ProcessTable.schema.ts"
 import { ProcessTable } from "../Check/ProcessTable.service.ts"
 import type { LeftoverKind, LeftoverProcess, LeftoverTarget } from "./Leftover.schema.ts"
 import {
@@ -81,15 +82,6 @@ export interface LeftoverHostShape {
   readonly removeFolder: (target: LeftoverTarget.Folder) => Effect.Effect<void, RepoError>
 }
 
-/** A command line as `/proc/<pid>/cmdline` holds it, word by word: each word is ended by a NUL. */
-const wordsOf = (cmdline: string): ReadonlyArray<string> => {
-  const words = Str.split("\u0000")(cmdline)
-  return O.match(A.last(words), {
-    onNone: () => words,
-    onSome: (last) => (Str.isEmpty(last) ? A.dropRight(words, 1) : words)
-  })
-}
-
 /** How long a stack's processes have to end after `SIGTERM` before each left gets `SIGKILL`. */
 const endGrace = Duration.seconds(5)
 
@@ -124,7 +116,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
           ({ cmdline, cwd }) =>
             SeenProcess.make({
               stat,
-              args: O.match(cmdline, { onNone: () => [], onSome: wordsOf }),
+              args: O.match(cmdline, { onNone: () => [], onSome: argvOf }),
               cwd,
               residentKib: O.none()
             })
@@ -176,6 +168,10 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
     )
   })
 
+  /** A requested, present and non-bare worktree can be checked for a merge. */
+  const usableWorktree = (input: { readonly entry: WorktreeEntry; readonly asked: boolean }): boolean =>
+    input.asked && !input.entry.bare && !input.entry.prunable
+
   /** What git says of one worktree: merged, its changes when merged, and when it was last touched. */
   const seenWorktree = Effect.fnUntraced(function* (input: {
     readonly entry: WorktreeEntry
@@ -183,7 +179,7 @@ const hostLive = Effect.fnUntraced(function* (): Effect.fn.Return<
     readonly asked: boolean
   }): Effect.fn.Return<SeenWorktree, RepoError> {
     const { entry } = input
-    const usable = input.asked && !entry.bare && !entry.prunable
+    const usable = usableWorktree(input)
     const merged =
       usable && O.isSome(entry.head)
         ? yield* Effect.map(

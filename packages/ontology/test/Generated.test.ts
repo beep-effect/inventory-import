@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
+import { assertNone, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
@@ -680,13 +680,13 @@ describe("the writer", () => {
         }
       }
     })
-    expect(O.isNone(iri("https://example.org/a\u0001b"))).toBe(true)
+    assertNone(iri("https://example.org/a\u0001b"))
     expect(O.isSome(iri("https://example.org/a-b"))).toBe(true)
     expect(
       O.map(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "en-US" }), (text) => text.language)
     ).toStrictEqual(O.some("en-us"))
     expect(O.isSome(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "en-us" }))).toBe(true)
-    expect(O.isNone(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "english_us" }))).toBe(true)
+    assertNone(TextNode.decodeUnknownOption({ kind: "Text", value: "Hi", language: "english_us" }))
   })
 
   it.effect(

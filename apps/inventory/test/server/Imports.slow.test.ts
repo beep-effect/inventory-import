@@ -134,7 +134,8 @@ layer(TypedApp)("an import of items", (it) => {
         O.some([
           { kind: "Nobody" },
           OutcomeReason.cases.RowReasons.make({
-            reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })]
+            reasons: [RowReason.cases.InvalidUnit.make({ cell: "bx", units: ["EA", "BX", "KG", "M", "L"] })],
+            unsettled: O.some("Decision")
           })
         ])
       )
@@ -265,7 +266,8 @@ layer(TypedApp)("an import of items", (it) => {
             reorderPoint: crate.reorderPoint,
             stocking: crate.stocking,
             lotTracked: crate.lotTracked,
-            firstReceivedOn: crate.firstReceivedOn
+            firstReceivedOn: crate.firstReceivedOn,
+            aisleLabel: crate.aisleLabel
           })
         })
         .pipe(marcus)

@@ -10,6 +10,7 @@
 import { threadCpuUsage } from "node:process"
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFalse } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -82,7 +83,7 @@ describe("the SQL part sentinel", () => {
     new TestSchema.Asserts(optionalPart(S.Int)).decoding().succeedEffect(-1, O.some(-1))
   )
   it("rejects a decoded Some of the zero sentinel", () => {
-    expect(S.is(part)(O.some(0))).toBe(false)
+    O.some(0).pipe(S.is(part), assertFalse)
   })
 })
 

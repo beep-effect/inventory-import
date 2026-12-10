@@ -18,31 +18,24 @@ import * as Duration from "effect/Duration"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { alignedRows, groupedCount } from "../../internal/reportFormatting.ts"
 import { isDocument } from "../Check/CheckProfile.schema.ts"
-import { percentile, requiredNames } from "./Census.rules.ts"
-import type { CensusSpan, Conclusion, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
+import { endedAs, percentile, requiredNames, secondText, secondsCell } from "./Census.rules.ts"
+import type { CensusSpan, RunRead, WorkflowJob, WorkflowRun } from "./Census.schema.ts"
 import { CiEvent } from "./Census.schema.ts"
 import type { FilesPage, PullRequestNode } from "./CensusPulls.schema.ts"
 import {
-  ChangeClass,
   ClassGates,
   EventCost,
   GateTimes,
   PerMerged,
+  PullChangeClass,
   PullRequestRead,
   PullsCensus,
   RunCost,
   Spread90
 } from "./CensusPulls.schema.ts"
-
-/** Whether something ended with one of these conclusions. */
-const endedAs = (input: {
-  readonly conclusion: O.Option<Conclusion>
-  readonly as: ReadonlyArray<Conclusion>
-}): boolean => O.exists(input.conclusion, (said) => A.contains(input.as, said))
 
 /**
  * The minutes GitHub bills for a job: its length rounded up to a whole minute.
@@ -76,12 +69,12 @@ const runMinutes = (read: RunRead): number => Num.sumAll(A.map(read.jobs, billed
  *
  * @category getters
  */
-export const classOf = (pull: PullRequestRead): ChangeClass =>
+export const classOf = (pull: PullRequestRead): PullChangeClass =>
   !A.every(pull.paths, isDocument)
-    ? ChangeClass.Enum.Code
+    ? PullChangeClass.Enum.Code
     : O.contains(pull.fileCount, pull.paths.length)
-      ? ChangeClass.Enum.Documents
-      : ChangeClass.Enum.Unread
+      ? PullChangeClass.Enum.Documents
+      : PullChangeClass.Enum.Unread
 
 /** Whether an instant falls in a pull request's life, from its opening to its closing, open-ended while open. */
 const inLife = (input: { readonly pull: PullRequestRead; readonly at: DateTime.Utc }): boolean =>
@@ -116,7 +109,7 @@ export const pullRequestOf = (input: {
 export const runClass = (input: {
   readonly run: WorkflowRun
   readonly pulls: ReadonlyArray<PullRequestRead>
-}): ChangeClass => O.match(pullRequestOf(input), { onNone: () => ChangeClass.Enum.Unread, onSome: classOf })
+}): PullChangeClass => O.match(pullRequestOf(input), { onNone: () => PullChangeClass.Enum.Unread, onSome: classOf })
 
 /**
  * Some runs' count, cancellations and billed job-minutes, and each over the pull requests merged.
@@ -235,7 +228,7 @@ export const pullsCensusOf = (input: {
   const readsOf = (event: CiEvent) => A.filter(reads, (read) => O.contains(eventOf(read.run), event))
   const pullRuns = readsOf("pull_request")
   const firstPullRuns = A.filter(pullRuns, (read) => read.run.run_attempt === 1)
-  const ofClass = (changeClass: ChangeClass) =>
+  const ofClass = (changeClass: PullChangeClass) =>
     A.filter(firstPullRuns, (read) => runClass({ run: read.run, pulls: input.pulls }) === changeClass)
   return PullsCensus.make({
     span: input.span,
@@ -249,7 +242,7 @@ export const pullsCensusOf = (input: {
     otherEvents: runCostOf({ reads: A.filter(reads, (read) => O.isNone(eventOf(read.run))), merged }),
     total: runCostOf({ reads, merged }),
     gateRerunsLeftOut: pullRuns.length - firstPullRuns.length,
-    gates: A.map(ChangeClass.literals, (changeClass) =>
+    gates: A.map(PullChangeClass.literals, (changeClass) =>
       ClassGates.make({ changeClass, gates: gateTimesOf(ofClass(changeClass)) })
     ),
     allGates: gateTimesOf(firstPullRuns)
@@ -295,14 +288,6 @@ export const pullRequestRead = (input: {
     fileCount: O.map(input.node.files, (files) => files.totalCount)
   })
 
-/** A time to the second, as an ISO 8601 instant. */
-const secondText = (at: DateTime.Utc): string =>
-  at.pipe(DateTime.startOf("second"), DateTime.formatIso, Str.replace(/\.\d{3}Z$/, "Z"))
-
-/** A time in whole seconds, or a dash for none measured. */
-const secondsCell = (time: O.Option<Duration.Duration>): string =>
-  O.match(time, { onNone: () => "-", onSome: (some) => some.pipe(Duration.toSeconds, groupedCount) })
-
 /** A ratio to one decimal, or a dash when no pull request merged. */
 const ratioCell = (ratio: O.Option<number>): string =>
   O.match(ratio, { onNone: () => "-", onSome: (some) => `${Num.round(some, 1)}` })
@@ -345,7 +330,7 @@ const gateRow = ({ label, gates }: { readonly label: string; readonly gates: Gat
 ]
 
 /** A class of change as the table names it. */
-const classWord = ChangeClass.match({ Code: () => "code", Documents: () => "documents", Unread: () => "unread" })
+const classWord = PullChangeClass.match({ Code: () => "code", Documents: () => "documents", Unread: () => "unread" })
 
 /** The sentence on the merged pull requests, which says what the ratios divide by. */
 const mergedLine = (census: PullsCensus): string =>

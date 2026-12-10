@@ -30,7 +30,7 @@
     "@effect/vitest": "catalog:",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "catalog:",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "catalog:"
   }
 }

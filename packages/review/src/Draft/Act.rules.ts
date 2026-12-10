@@ -212,13 +212,6 @@ const travel: {
   })
 })
 
-const without: {
-  (item: string): (list: ReadonlyArray<string>) => ReadonlyArray<string>
-  (list: ReadonlyArray<string>, item: string): ReadonlyArray<string>
-} = dual(2, (list: ReadonlyArray<string>, item: string): ReadonlyArray<string> =>
-  A.filter(list, (entry) => entry !== item)
-)
-
 /**
  * How many of a row's rivals its keep leaves out: the ones on screen that are not left out already and that nobody
  * kept or typed a value on. These are the rows `build` then shows as left out for the kept row.
@@ -295,13 +288,13 @@ const decide: {
               wasApplied
                 ? ReviewDecision.make(
                     Struct.assign(decision, {
-                      reverted: without(decision.reverted, fix.column),
-                      accepted: [...without(decision.accepted, fix.column), fix.column]
+                      reverted: A.difference(decision.reverted, [fix.column]),
+                      accepted: [...A.difference(decision.accepted, [fix.column]), fix.column]
                     })
                   )
                 : ReviewDecision.make(
                     Struct.assign(decision, {
-                      accepted: [...without(decision.accepted, fix.column), fix.column]
+                      accepted: [...A.difference(decision.accepted, [fix.column]), fix.column]
                     })
                   )
           }),
@@ -352,8 +345,8 @@ const reverting: {
     onSome: (decision) =>
       ReviewDecision.make(
         Struct.assign(decision, {
-          reverted: [...without(decision.reverted, column), column],
-          accepted: without(decision.accepted, column)
+          reverted: [...A.difference(decision.reverted, [column]), column],
+          accepted: A.difference(decision.accepted, [column])
         })
       )
   })

@@ -32,7 +32,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { decodeJsonc } from "../../Text.schema.ts"
 import { ProjectFiles } from "../Laws/FallowProjects.check.ts"
-import { generatedTestSources } from "../Laws/internal/generatedTestSources.ts"
+import { askedSources } from "../Laws/internal/generatedTestSources.ts"
 import { linesOf } from "../Laws/internal/lines.ts"
 import { parsedAs } from "../Laws/internal/tryCode.ts"
 import type { FenceAt } from "./Examples.rules.ts"
@@ -138,6 +138,19 @@ const untestedWhy = Effect.fnUntraced(function* (input: {
   return O.none()
 })
 
+// One package's fences counted as a clean finding, or nothing when the package has none.
+const countedOf = (all: Wanted): ReadonlyArray<ExamplesFinding> =>
+  all.run + all.checked + all.broken === 0
+    ? []
+    : [
+        ExamplesFinding.cases.Clean.make({
+          packages: 1,
+          run: all.run,
+          checked: all.checked,
+          broken: all.broken
+        })
+      ]
+
 /**
  * Writes, or checks, the generated examples of every package git would commit, or of the one `run.only` names: each
  * file missing or stale is written, and one no longer needed removed.
@@ -148,14 +161,14 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
   run: ExamplesRun
 ): Effect.fn.Return<ReadonlyArray<ExamplesFinding>, RepoError, Repo> {
   const repo = yield* Repo
-  const only = O.map(run.only, (folder) => repo.relative(repo.resolve(folder), repo.root))
-  const inventory = yield* generatedTestSources()
-  if (Result.isFailure(inventory)) return [ExamplesFinding.cases.Unlisted.make({ why: inventory.failure })]
-  const { tracked, everyPackage, sourcesFor } = inventory.success
-  if (O.isSome(only) && !A.contains(everyPackage, only.value)) {
-    return [ExamplesFinding.cases.NoPackage.make({ folder: only.value })]
-  }
-  const packages = O.match(only, { onNone: () => everyPackage, onSome: A.of })
+  const asked = yield* askedSources<ExamplesFinding>({
+    only: run.only,
+    unlisted: (why) => ExamplesFinding.cases.Unlisted.make({ why }),
+    noPackage: (folder) => ExamplesFinding.cases.NoPackage.make({ folder })
+  })
+  if (Result.isFailure(asked)) return [asked.failure]
+  const { packages, sources } = asked.success
+  const { tracked, sourcesFor } = sources
   // Only workspaces that run the Turbo task need an output when they have no examples.
   const workspaces = yield* repo.workspaces
   const configured = A.map(
@@ -267,18 +280,7 @@ export const docsExamples = Effect.fn("Docs.examples")(function* (
       )
       // Remove an obsolete output folder when the workspace no longer runs the task.
       if (run.write && R.isEmptyRecord(files) && (yield* repo.exists(target))) yield* repo.remove(target)
-      const counted =
-        all.run + all.checked + all.broken === 0
-          ? []
-          : [
-              ExamplesFinding.cases.Clean.make({
-                packages: 1,
-                run: all.run,
-                checked: all.checked,
-                broken: all.broken
-              })
-            ]
-      return [...all.refused, ...A.flatten(changes), ...A.flatten(extra), ...counted]
+      return [...all.refused, ...A.flatten(changes), ...A.flatten(extra), ...countedOf(all)]
     }),
     { concurrency: 1 }
   )

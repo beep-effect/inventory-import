@@ -80,36 +80,12 @@ export declare namespace FailedWrite {
         readonly kind: "Confirm"
         readonly draft: string
         readonly confirms: ReadonlyArray<string>
-        readonly line: {
-          readonly id: string
-          readonly organizationId: string
-          readonly actorId: string
-          readonly actorName: string
-          readonly action: string
-          readonly actionLabel?: string
-          readonly detail: string
-          readonly agent: string | null
-          readonly operator: string | null
-          readonly reference: string | null
-          readonly createdAt: string
-        }
+        readonly line: Activity.Encoded
       }
     | {
         readonly kind: "TakeBack"
         readonly draft: string
         readonly takeBack: string
-        readonly line: {
-          readonly id: string
-          readonly organizationId: string
-          readonly actorId: string
-          readonly actorName: string
-          readonly action: string
-          readonly actionLabel?: string
-          readonly detail: string
-          readonly agent: string | null
-          readonly operator: string | null
-          readonly reference: string | null
-          readonly createdAt: string
-        }
+        readonly line: Activity.Encoded
       }
 }

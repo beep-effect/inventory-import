@@ -9,12 +9,12 @@
 import * as A from "effect/Array"
 import * as Order from "effect/Order"
 import * as S from "effect/Schema"
-import * as Str from "effect/String"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { $I } from "../../internal/identity.ts"
+import { contextStem } from "../Laws/internal/moduleFoldersCode.ts"
 
 /**
  * What an experiment starts from
@@ -84,19 +84,8 @@ export const templateFile = (input: (typeof TemplateFile)["~type.make.in"]) => T
 
 const lines = (all: ReadonlyArray<string>): string => `${A.join(all, "\n")}\n`
 
-/**
- * An experiment's name as a type's: `stock-count` is `StockCount`.
- *
- * @category converting
- */
-export const typeName = (slug: string): string =>
-  A.join(
-    A.map(Str.split("-")(slug), (word) => `${Str.toUpperCase(Str.slice(0, 1)(word))}${Str.slice(1)(word)}`),
-    ""
-  )
-
 const probe = (slug: string): ReadonlyArray<TemplateFile> => {
-  const name = typeName(slug)
+  const name = contextStem(slug)
   return [
     TemplateFile.make({
       name: `${name}.ts`,
@@ -151,7 +140,7 @@ const probe = (slug: string): ReadonlyArray<TemplateFile> => {
 }
 
 const service = (slug: string): ReadonlyArray<TemplateFile> => {
-  const name = typeName(slug)
+  const name = contextStem(slug)
   return [
     TemplateFile.make({
       name: `${name}.ts`,
@@ -243,7 +232,7 @@ const service = (slug: string): ReadonlyArray<TemplateFile> => {
 }
 
 const screen = (slug: string): ReadonlyArray<TemplateFile> => {
-  const name = typeName(slug)
+  const name = contextStem(slug)
   return [
     TemplateFile.make({
       name: `${name}.atoms.ts`,
@@ -424,7 +413,7 @@ const diagnosticsWord = "diagnostics"
 export const diagnosticDirective = `@effect-${diagnosticsWord}`
 
 const verify = (slug: string): ReadonlyArray<TemplateFile> => {
-  const name = typeName(slug)
+  const name = contextStem(slug)
   return [
     TemplateFile.make({
       name: `${name}.aggregate.ts`,
@@ -590,7 +579,7 @@ const verify = (slug: string): ReadonlyArray<TemplateFile> => {
 }
 
 const served = (slug: string): ReadonlyArray<TemplateFile> => {
-  const name = typeName(slug)
+  const name = contextStem(slug)
   return [
     TemplateFile.make({
       name: `${name}.model.ts`,

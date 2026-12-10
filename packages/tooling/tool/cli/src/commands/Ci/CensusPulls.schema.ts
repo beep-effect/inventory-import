@@ -12,19 +12,15 @@
  * @packageDocumentation
  */
 
-import * as Duration from "effect/Duration"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { $I } from "../../internal/identity.ts"
-import { CensusSpan, CiEvent } from "./Census.schema.ts"
+import { CensusSpan, CiEvent, count, percentileKey } from "./Census.schema.ts"
 import { RunsWithJobs } from "./CensusQuota.schema.ts"
 
 const repository = S.String.pipe(S.annotateKey({ description: "The repository, <owner>/<name>" }))
-
-const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).pipe(S.annotateKey({ description }))
 
 /**
  * What a pull request's files make it: code, documents only, or not known
@@ -36,15 +32,17 @@ const count = (description: string) => S.Int.check(S.isGreaterThanOrEqualTo(0)).
  *
  * @category models
  */
-export const ChangeClass = LiteralKit(["Code", "Documents", "Unread"]).pipe(
-  $I.annotate("ChangeClass", { description: "What a pull request's files make it: code, documents only, or not known" })
+export const PullChangeClass = LiteralKit(["Code", "Documents", "Unread"]).pipe(
+  $I.annotate("PullChangeClass", {
+    description: "What a pull request's files make it: code, documents only, or not known"
+  })
 )
 
-export type ChangeClass = typeof ChangeClass.Type
+export type PullChangeClass = typeof PullChangeClass.Type
 
-export declare namespace ChangeClass {
+export declare namespace PullChangeClass {
   /**
-   * `ChangeClass` on the wire.
+   * `PullChangeClass` on the wire.
    *
    * @category models
    */
@@ -75,6 +73,25 @@ export declare namespace PullsQuery {
   }
 }
 
+// The keys of a pull request that its read and GitHub's node share, in the order each schema keeps them: when it
+// was opened and from which branch, then when it closed and whether it merged.
+const opened = {
+  number: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The pull request's number" })),
+  headRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges from" })),
+  createdAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it was opened" }))
+}
+
+const closing = {
+  closedAt: S.DateTimeUtcFromString.pipe(
+    S.annotateKey({ description: "When it was closed or merged; null while open" }),
+    S.OptionFromNullOr
+  ),
+  mergedAt: S.DateTimeUtcFromString.pipe(
+    S.annotateKey({ description: "When it was merged; null when it was not" }),
+    S.OptionFromNullOr
+  )
+}
+
 /**
  * A pull request with its file paths
  *
@@ -88,17 +105,8 @@ export declare namespace PullsQuery {
  */
 export class PullRequestRead extends S.Opaque<PullRequestRead, { readonly brand: unique symbol }>()(
   S.Struct({
-    number: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The pull request's number" })),
-    headRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges from" })),
-    createdAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it was opened" })),
-    closedAt: S.DateTimeUtcFromString.pipe(
-      S.annotateKey({ description: "When it was closed or merged; null while open" }),
-      S.OptionFromNullOr
-    ),
-    mergedAt: S.DateTimeUtcFromString.pipe(
-      S.annotateKey({ description: "When it was merged; null when it was not" }),
-      S.OptionFromNullOr
-    ),
+    ...opened,
+    ...closing,
     paths: S.Array(S.String).pipe(S.annotateKey({ description: "The file paths read" })),
     fileCount: S.OptionFromNullOr(S.Int.check(S.isGreaterThanOrEqualTo(0))).pipe(
       S.annotateKey({ description: "How many files GitHub says it changes; null when it gave no file list" })
@@ -205,18 +213,9 @@ export declare namespace FilesPage {
  */
 export class PullRequestNode extends S.Opaque<PullRequestNode, { readonly brand: unique symbol }>()(
   S.Struct({
-    number: S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(S.annotateKey({ description: "The pull request's number" })),
-    headRefName: S.String.pipe(S.annotateKey({ description: "The branch it merges from" })),
-    createdAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it was opened" })),
+    ...opened,
     updatedAt: S.DateTimeUtcFromString.pipe(S.annotateKey({ description: "When it was last updated" })),
-    closedAt: S.DateTimeUtcFromString.pipe(
-      S.annotateKey({ description: "When it was closed or merged; null while open" }),
-      S.OptionFromNullOr
-    ),
-    mergedAt: S.DateTimeUtcFromString.pipe(
-      S.annotateKey({ description: "When it was merged; null when it was not" }),
-      S.OptionFromNullOr
-    ),
+    ...closing,
     files: S.OptionFromNullOr(FilesPage).pipe(
       S.annotateKey({ description: "Its first page of changed files; null when GitHub gives none" })
     )
@@ -240,6 +239,12 @@ export declare namespace PullRequestNode {
   }
 }
 
+// What a GraphQL query of one repository answers: its `data`, holding the repository, holding what was asked.
+const answered = <const Fields extends S.Struct.Fields>(asked: Fields) =>
+  S.Struct({
+    repository: S.Struct(asked).pipe(S.annotateKey({ description: "The repository asked about" }))
+  }).pipe(S.annotateKey({ description: "What the query answered" }))
+
 /**
  * A page of a repository's pull requests, as the GraphQL answer holds it
  *
@@ -247,14 +252,12 @@ export declare namespace PullRequestNode {
  */
 export class PullsAnswer extends S.Opaque<PullsAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
-    data: S.Struct({
-      repository: S.Struct({
-        pullRequests: S.Struct({
-          pageInfo: PageInfo,
-          nodes: S.Array(PullRequestNode).pipe(S.annotateKey({ description: "The pull requests on this page" }))
-        }).pipe(S.annotateKey({ description: "The page, most recently updated first" }))
-      }).pipe(S.annotateKey({ description: "The repository asked about" }))
-    }).pipe(S.annotateKey({ description: "What the query answered" }))
+    data: answered({
+      pullRequests: S.Struct({
+        pageInfo: PageInfo,
+        nodes: S.Array(PullRequestNode).pipe(S.annotateKey({ description: "The pull requests on this page" }))
+      }).pipe(S.annotateKey({ description: "The page, most recently updated first" }))
+    })
   }).pipe(
     $I.annotate("PullsAnswer", {
       description: "A page of a repository's pull requests, as the GraphQL answer holds it"
@@ -287,15 +290,13 @@ export declare namespace PullsAnswer {
  */
 export class FilesAnswer extends S.Opaque<FilesAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
-    data: S.Struct({
-      repository: S.Struct({
-        pullRequest: S.Struct({
-          files: S.OptionFromNullOr(FilesPage).pipe(
-            S.annotateKey({ description: "The page of files; null when GitHub gives none" })
-          )
-        }).pipe(S.annotateKey({ description: "The pull request asked about" }))
-      }).pipe(S.annotateKey({ description: "The repository asked about" }))
-    }).pipe(S.annotateKey({ description: "What the query answered" }))
+    data: answered({
+      pullRequest: S.Struct({
+        files: S.OptionFromNullOr(FilesPage).pipe(
+          S.annotateKey({ description: "The page of files; null when GitHub gives none" })
+        )
+      }).pipe(S.annotateKey({ description: "The pull request asked about" }))
+    })
   }).pipe(
     $I.annotate("FilesAnswer", {
       description: "A further page of one pull request's files, as the GraphQL answer holds it"
@@ -408,18 +409,6 @@ export declare namespace EventCost {
   }
 }
 
-// A time a percentile gives: finite, which its JSON can hold. A generated one is drawn as whole milliseconds, since
-// `Duration`'s own arbitrary draws an infinite one as often as a finite one, which the check then discards.
-const finiteTime = S.DurationFromMillis.annotate({
-  toCodecArbitrary: () =>
-    S.link<Duration.Duration>()(
-      S.Int.check(S.isBetween({ minimum: 0, maximum: 604_800_000 })),
-      SchemaTransformation.durationFromMillis
-    )
-}).check(S.makeFilter((time: Duration.Duration) => Duration.isFinite(time), { expected: "a finite duration" }))
-
-const percentileKey = (description: string) => finiteTime.pipe(S.annotateKey({ description }), S.OptionFromNullOr)
-
 /**
  * A p50 and a p90
  *
@@ -491,7 +480,7 @@ export declare namespace GateTimes {
  */
 export class ClassGates extends S.Opaque<ClassGates, { readonly brand: unique symbol }>()(
   S.Struct({
-    changeClass: ChangeClass.pipe(S.annotateKey({ description: "The class of change" })),
+    changeClass: PullChangeClass.pipe(S.annotateKey({ description: "The class of change" })),
     gates: GateTimes
   }).pipe($I.annotate("ClassGates", { description: "The time to both required gates for one class of change" }))
 ) {}
@@ -503,7 +492,7 @@ export declare namespace ClassGates {
    * @category models
    */
   export interface Encoded {
-    readonly changeClass: ChangeClass.Encoded
+    readonly changeClass: PullChangeClass.Encoded
     readonly gates: GateTimes.Encoded
   }
 }

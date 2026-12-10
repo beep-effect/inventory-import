@@ -5,7 +5,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertDefined, assertSome, assertTrue } from "@effect/vitest/utils"
+import { assertDefined, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as ConfigProvider from "effect/ConfigProvider"
@@ -50,6 +50,12 @@ import { IncompleteCacheSettings } from "@beep/infra/TurboCache"
 
 import ciWorkflow from "../../../.github/workflows/ci.yml?raw"
 import holdWorkflow from "../../../.github/workflows/hold.yml?raw"
+import {
+  integrationSiteWorker,
+  integrationSwitchRefusal,
+  integrationSwitches,
+  turnstileTestKeys
+} from "../src/internal/authIntegration.ts"
 import { refusalsAsConfig } from "../src/internal/deployment.ts"
 import { StagingIsolationRefused } from "../src/internal/staging.ts"
 import { assertRefusedAsConfig } from "./assertRefused.ts"
@@ -274,22 +280,33 @@ layer(
       const matched = Str.match(/^  check:\r?\n    name: ([^\r\n]+)[\s\S]*?^  proofs:\r?\n    name: ([^\r\n]+)/m)(
         ciWorkflow
       )
-      assertTrue(O.isSome(matched), "ci.yml must name the check and proofs jobs")
-      const [, checkName, proofsName] = matched.value
+      const checkName = "Check, test and build"
+      const proofsName = "Proofs and search of the model"
+      assertSome(
+        O.map(matched, ([, check, proofs]) => [check, proofs]),
+        [checkName, proofsName]
+      )
       const holdName = "Not held"
       const holdJob = Str.match(/^  not-held:\r?\n    name: ([^\r\n]+)/m)(holdWorkflow)
       assertSome(
         O.map(holdJob, ([, name]) => name),
         holdName
       )
-      expect([checkName, proofsName]).toEqual(["Check, test and build", "Proofs and search of the model"])
+      const reviewName = "Fallow similar code review"
+      const reviewJob = Str.match(/^  similar-code-review:\r?\n    name: ([^\r\n]+)/m)(ciWorkflow)
+      assertSome(
+        O.map(reviewJob, ([, name]) => name),
+        reviewName
+      )
       expect(resourceProps(stack, "Main")).toMatchObject({
         target: "branch",
         enforcement: "active",
         conditions: { include: ["~DEFAULT_BRANCH"] },
         pullRequest: { requiredApprovingReviewCount: 0 },
         mergeQueue: { mergeMethod: "MERGE", maxEntriesToBuild: 5, groupingStrategy: "ALLGREEN" },
-        requiredStatusChecks: { checks: [{ context: checkName }, { context: proofsName }, { context: holdName }] },
+        requiredStatusChecks: {
+          checks: [{ context: checkName }, { context: proofsName }, { context: holdName }, { context: reviewName }]
+        },
         deletion: true,
         nonFastForward: true
       })
@@ -780,7 +797,11 @@ layer(
       AUTH_INTEGRATION_MAILBOX: "controlled@example.test",
       AUTH_INTEGRATION_RESEND_SEND_KEY: "synthetic-sender-key",
       AUTH_INTEGRATION_SCIM_TOKEN: "synthetic-directory-credential",
-      AUTH_INTEGRATION_NEON_ORG: "org-synthetic"
+      AUTH_INTEGRATION_NEON_ORG: "org-synthetic",
+      GOOGLE_CLIENT_ID: "google-client.example.test",
+      GOOGLE_CLIENT_SECRET: "synthetic-google-secret",
+      MICROSOFT_CLIENT_ID: "microsoft-client-id",
+      MICROSOFT_CLIENT_SECRET: "synthetic-microsoft-secret"
     }
   })
 )("inbox trial with an existing Resend domain", (it) => {
@@ -806,15 +827,32 @@ layer(
       }
     })
   )
+  it.effect(
+    "binds the Google and Microsoft clients to the trial's site Worker",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof inventoryForStage>,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      const bindings = websiteEnv(stack)
+      expect(bindings).toMatchObject({
+        GOOGLE_CLIENT_ID: "google-client.example.test",
+        MICROSOFT_CLIENT_ID: "microsoft-client-id"
+      })
+      assertTrue(Redacted.isRedacted(bindings.GOOGLE_CLIENT_SECRET))
+      assertTrue(Redacted.isRedacted(bindings.MICROSOFT_CLIENT_SECRET))
+    })
+  )
 })
 
-const widgetHost = "inventory-website-auth-integration-abc123.preview.workers.dev"
+const switchNames = ["AUTH_TURNSTILE_SITE_KEY", "AUTH_TURNSTILE_SECRET", "AUTH_TRIAL_PLUGIN_ROUTES"]
 
 layer(
   declarationLayer({
     stage: "auth-integration",
     env: {
-      AUTH_INTEGRATION_TURNSTILE_HOST: widgetHost,
       AUTH_INTEGRATION_RESEND_FROM: "sender@example.test",
       AUTH_INTEGRATION_MAILBOX: "controlled@example.test",
       AUTH_INTEGRATION_RESEND_SEND_KEY: "synthetic-sender-key",
@@ -822,9 +860,9 @@ layer(
       AUTH_INTEGRATION_NEON_ORG: "org-synthetic"
     }
   })
-)("inbox trial with Turnstile", (it) => {
+)("integration stage on workers.dev", (it) => {
   it.effect(
-    "restricts the widget to the inbox site and keeps both bindings off the private model",
+    "pins the site Worker's name and binds the test keys and the plugin routes to the site alone, with no widget",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       Effect.Error<typeof inventoryForStage>,
@@ -832,18 +870,78 @@ layer(
     > {
       const outputs = yield* inventoryForStage
       const stack = yield* Alchemy.Stack
-      expect(resourceProps(stack, "AuthTurnstile")).toMatchObject({
-        domains: [widgetHost],
-        mode: "managed",
-        clearanceLevel: "no_clearance"
+      expect(stack.resources).not.toHaveProperty("AuthTurnstile")
+      expect(resourceProps(stack, "Website")).toMatchObject({ name: integrationSiteWorker, workersDev: true })
+      expect(stack.resources).not.toHaveProperty("AuthSender")
+      const bindings = websiteEnv(stack)
+      expect(bindings).toMatchObject({
+        AUTH_TURNSTILE_SITE_KEY: turnstileTestKeys.siteKey,
+        AUTH_TRIAL_PLUGIN_ROUTES: "on"
       })
-      for (const name of ["AUTH_TURNSTILE_SITE_KEY", "AUTH_TURNSTILE_SECRET"]) {
-        expect(websiteEnv(stack)).toHaveProperty(name)
+      assertTrue(Redacted.isRedacted(bindings.AUTH_TURNSTILE_SECRET))
+      expect(Redacted.value(bindings.AUTH_TURNSTILE_SECRET)).toBe(turnstileTestKeys.secret)
+      for (const name of switchNames) {
         expect(resourceProps(stack, "ModelWorker")).not.toHaveProperty("env." + name)
       }
-      expect(outputs).toHaveProperty("authTurnstileSiteKey")
+      expect(outputs).toMatchObject({ authTurnstileSiteKey: turnstileTestKeys.siteKey })
     })
   )
+})
+
+layer(declarationLayer({ stage: "prod", env: { DEPLOY_WITHOUT_MODEL_KEY: "true" } }))(
+  "production without the integration switches",
+  (it) => {
+    it.effect(
+      "binds neither the Turnstile test keys nor the plugin routes",
+      Effect.fnUntraced(function* (): Effect.fn.Return<
+        void,
+        Effect.Error<typeof inventoryForStage>,
+        Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+      > {
+        yield* inventoryForStage
+        const stack = yield* Alchemy.Stack
+        for (const name of switchNames) expect(websiteEnv(stack)).not.toHaveProperty(name)
+      })
+    )
+  }
+)
+
+layer(
+  declarationLayer({
+    stage: "staging",
+    env: { STAGING_TEST_ACCOUNT_PASSWORD: repoSettings.STAGING_TEST_ACCOUNT_PASSWORD }
+  })
+)("staging without the integration switches", (it) => {
+  it.effect(
+    "binds neither the Turnstile test keys nor the plugin routes",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Effect.Error<typeof inventoryForStage>,
+      Effect.Services<typeof inventoryForStage> | Alchemy.Stack
+    > {
+      yield* inventoryForStage
+      const stack = yield* Alchemy.Stack
+      for (const name of switchNames) expect(websiteEnv(stack)).not.toHaveProperty(name)
+    })
+  )
+})
+
+layer(Layer.empty)("the integration switches outside the integration stage", (it) => {
+  it("refuses a staging or production config that carries the test keys or the plugin routes", () => {
+    for (const bindings of [
+      { AUTH_TURNSTILE_SITE_KEY: turnstileTestKeys.siteKey },
+      { AUTH_TURNSTILE_SECRET: turnstileTestKeys.secret },
+      { AUTH_TRIAL_PLUGIN_ROUTES: "on" },
+      integrationSwitches
+    ]) {
+      assertSome(
+        integrationSwitchRefusal({ integration: false, bindings }),
+        "Only the integration stage's own config may bind the Turnstile test keys or the plugin routes."
+      )
+    }
+    assertNone(integrationSwitchRefusal({ integration: true, bindings: integrationSwitches }))
+    assertNone(integrationSwitchRefusal({ integration: false, bindings: { SIGN_UP: "x" } }))
+  })
 })
 
 layer(declarationLayer({ stage: "auth-integration", env: {} }))("unconfigured auth integration", (it) => {

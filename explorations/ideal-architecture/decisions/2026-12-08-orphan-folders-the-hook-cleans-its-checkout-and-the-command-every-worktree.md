@@ -11,7 +11,6 @@ options:
   - "Hook sweeps every worktree"
 recommended: "Hook: own checkout; command: all"
 answer: "Hook: own checkout; command: all"
-decides: goals/check-footprint#16
 ---
 
 I chose how far `bun run beep leftovers folders` reaches. The git hook cleans only the checkout it fired in. Run by

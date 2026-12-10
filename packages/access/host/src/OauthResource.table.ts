@@ -4,10 +4,10 @@
  * @packageDocumentation
  */
 
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
+import { sqliteTable } from "drizzle-orm/sqlite-core"
 
-import { date } from "@beep/d1/DrizzleColumn"
-
+import { oauthResourceFields } from "./internal/authColumns.ts"
+import { d1ColumnKinds } from "./internal/d1ColumnKinds.ts"
 import { oauthChecks } from "./internal/oauthChecks.ts"
 
 /**
@@ -15,24 +15,6 @@ import { oauthChecks } from "./internal/oauthChecks.ts"
  *
  * @category models
  */
-export const oauthResource = sqliteTable(
-  "oauthResource",
-  {
-    id: text("id").primaryKey(),
-    identifier: text("identifier").notNull().unique(),
-    name: text("name").notNull(),
-    accessTokenTtl: integer("accessTokenTtl"),
-    refreshTokenTtl: integer("refreshTokenTtl"),
-    signingAlgorithm: text("signingAlgorithm"),
-    signingKeyId: text("signingKeyId"),
-    allowedScopes: text("allowedScopes"),
-    customClaims: text("customClaims"),
-    dpopBoundAccessTokensRequired: integer("dpopBoundAccessTokensRequired"),
-    disabled: integer("disabled"),
-    createdAt: date("createdAt"),
-    updatedAt: date("updatedAt"),
-    policyVersion: integer("policyVersion"),
-    metadata: text("metadata")
-  },
-  (table) => oauthChecks({ table: "oauthResource", columns: table })
+export const oauthResource = sqliteTable("oauthResource", oauthResourceFields({ kinds: d1ColumnKinds }), (table) =>
+  oauthChecks({ table: "oauthResource", columns: table })
 )

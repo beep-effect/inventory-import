@@ -19,10 +19,11 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import { itemsAround, itemsLayout } from "../../DataTable.data.tsx"
-import { everyTypeAround, everyTypeLayout } from "../../EveryType.data.tsx"
-import { $I } from "../../internal/identity.ts"
-import { readView, writeView } from "../../table/TableAddress.rules.ts"
+import type { TableView } from "@beep/table-schema/TableView"
+import { ColumnPin, ColumnView } from "@beep/table-schema/TableView"
+
+import { readView, writeView } from "@inventory/data-table/TableAddress.rules"
+import { widthLeast, widthMost } from "@inventory/data-table/TableView.data"
 import {
   groupByPin,
   heldByDefinition,
@@ -40,12 +41,12 @@ import {
   switchTypeIcons,
   toggleColumn,
   unpinColumn,
-  widthForEdge,
-  widthLeast,
-  widthMost
-} from "../../table/TableView.rules.ts"
-import type { TableView } from "../../table/TableView.ts"
-import { ColumnPin, ColumnView } from "../../table/TableView.ts"
+  widthForEdge
+} from "@inventory/data-table/TableView.rules"
+
+import { itemsAround, itemsLayout } from "../../DataTable.data.tsx"
+import { everyTypeAround, everyTypeLayout } from "../../EveryType.data.tsx"
+import { $I } from "../../internal/identity.ts"
 
 class Gesture extends S.Opaque<Gesture, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -273,6 +274,20 @@ const drawnEdges: {
   return A.map(widths, (_, index) => A.reduce(A.take(widths, index + 1), 0, (sum, width) => sum + width * scale))
 })
 
+/** Whether a width is whole and within the range a column may be set to. */
+const isWholeInRange = (width: number): boolean => Number.isInteger(width) && width >= widthLeast && width <= widthMost
+
+/** The least of the misses, or no bound at all when there are none. */
+const nearestOf = (misses: ReadonlyArray<number>): number =>
+  A.isReadonlyArrayNonEmpty(misses) ? A.min(misses, Num.Order) : Infinity
+
+/** Whether a width is held at neither end and its table is spread by at most twice, so it lands within a pixel. */
+const isFreeAndSpreadLittle = (input: {
+  readonly own: number
+  readonly total: number
+  readonly frame: number
+}): boolean => input.own > widthLeast && input.own < widthMost && input.total * 2 >= input.frame
+
 // What a drag must set for a row: a whole width in range whose edge is drawn nearest the pointer among the widths
 // in range. The layout draws a column's edge further along as its width grows, so the nearest is the one no
 // neighbour in range beats; at an end of the range that also holds when the nearest whole width is the end itself,
@@ -284,7 +299,7 @@ const dragSets = (row: DragRow) => {
     { before: sum(row.before), after: sum(row.after) + sum(row.display), frame: row.frame },
     [widthLeast, widthMost]
   )
-  expect(Number.isInteger(own) && own >= widthLeast && own <= widthMost).toBe(true)
+  expect(isWholeInRange(own)).toBe(true)
   // The dragged column's edge as the layout draws the table with that width.
   const edgeAt = (width: number) =>
     O.getOrThrow(
@@ -300,10 +315,9 @@ const dragSets = (row: DragRow) => {
   // A width is whole, so a table spread k times draws its edge in steps of k px: the width is the whole one nearest
   // the pointer, and within a pixel wherever the table is spread by at most twice and the width is not held.
   const misses = A.map(neighbours, missBy)
-  const nearest = A.isReadonlyArrayNonEmpty(misses) ? A.min(misses, Num.Order) : Infinity
-  expect(missBy(own)).toBeLessThanOrEqual(nearest + 0.01)
+  expect(missBy(own)).toBeLessThanOrEqual(nearestOf(misses) + 0.01)
   const total = sum(row.before) + own + sum(row.after) + sum(row.display)
-  if (own > widthLeast && own < widthMost && total * 2 >= row.frame) expect(missBy(own)).toBeLessThanOrEqual(1)
+  if (isFreeAndSpreadLittle({ own, total, frame: row.frame })) expect(missBy(own)).toBeLessThanOrEqual(1)
   // Held at the least, the pointer is before the edge the next width draws; held at the most, past the one before.
   if (own === widthLeast) expect(row.pointer).toBeLessThanOrEqual(edgeAt(widthLeast + 1))
   if (own === widthMost) expect(row.pointer).toBeGreaterThanOrEqual(edgeAt(widthMost - 1))

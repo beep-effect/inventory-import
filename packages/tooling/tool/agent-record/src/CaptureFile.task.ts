@@ -4,14 +4,18 @@
  * @packageDocumentation
  */
 
+import * as A from "effect/Array"
 import * as ByteSize from "effect/ByteSize"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import { SourceUnreadable } from "@beep/agent-record-model/AgentRecord"
-import { ByteRange } from "@beep/agent-record-model/Evidence"
+import { ByteRange, Cursor } from "@beep/agent-record-model/Evidence"
 import { Chunk } from "@beep/agent-record-model/SourceReader"
+import { UnknownValue } from "@beep/schema/Wire"
 
 const window = 16 * 1024 * 1024
 const newline = 0x0a
@@ -23,6 +27,19 @@ const lastNewline = (bytes: Uint8Array): O.Option<number> => {
   while (at >= 0 && bytes[at] !== newline) at -= 1
   return at >= 0 ? O.some(at) : O.none()
 }
+
+/**
+ * The byte offset a read of appended evidence starts from: where the last byte cursor ended, or the file's start when
+ * nothing was captured as bytes before.
+ *
+ * @category getters
+ */
+export const bytesCaptured = (after: O.Option<Cursor>): number =>
+  after.pipe(
+    O.filter(Cursor.guards.Bytes),
+    O.map((cursor) => cursor.to),
+    O.getOrElse(() => 0)
+  )
 
 /**
  * Read new whole lines from the last captured offset.
@@ -64,3 +81,42 @@ export const readLines = Effect.fn("CaptureFile.readLines")(function* (at: {
     )
   )
 })
+
+/**
+ * A row read from a capture's SQLite store with each named JSON column decoded to its value; a column whose text is
+ * no JSON, and every other column, is kept as it was read.
+ *
+ * @category converting
+ */
+export const jsonColumnsDecoded: {
+  /**
+   * Data-last. Decoding the JSON columns of each row of a query.
+   *
+   * **Example** (Decoding the JSON columns of each row of a query)
+   *
+   * ```ts
+   * import { jsonColumnsDecoded } from "./CaptureFile.task.ts"
+   *
+   * jsonColumnsDecoded(["item_json"])({ id: 1, item_json: '{"a":1}' }) // => { id: 1, item_json: { a: 1 } }
+   * ```
+   */
+  (columns: ReadonlyArray<string>): (row: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>
+  /**
+   * Data-first. Decoding the JSON columns of one row.
+   *
+   * **Example** (Decoding the JSON columns of one row)
+   *
+   * ```ts
+   * import { jsonColumnsDecoded } from "./CaptureFile.task.ts"
+   *
+   * jsonColumnsDecoded({ id: 1, error_json: "not json" }, ["error_json"]) // => { id: 1, error_json: "not json" }
+   * ```
+   */
+  (row: Readonly<Record<string, unknown>>, columns: ReadonlyArray<string>): Readonly<Record<string, unknown>>
+} = dual(
+  2,
+  (row: Readonly<Record<string, unknown>>, columns: ReadonlyArray<string>): Readonly<Record<string, unknown>> =>
+    R.map(row, (value, key) =>
+      A.contains(columns, key) ? O.getOrElse(UnknownValue.FromJson.decodeUnknownOption(value), () => value) : value
+    )
+)

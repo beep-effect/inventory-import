@@ -1,10 +1,11 @@
 /**
  * The root command, `beep`: one group per kind of rule, the three commands that keep what is derived in step,
  * `lint fix` (`bun run lint:fix`), `leftovers` (what the commands left on the host), `patches`, `decisions` (the list
- * of them, and a frozen log's added entries moved to files), `changes census` (the classes of the paths commits changed), `conflicts census` (where merges conflicted, by kind of
- * file), `goals done` (whether a goal is complete on main), `pr` (pull request provenance), `hook` (the checks Claude
- * Code runs around a tool call), `ci` (the workflows' steps), `release`, `mutants`, and `infra` (the owner's setup
- * before a first deploy); and `app` and `ontology`, which hand their words to those CLIs.
+ * of them, and a frozen log's added entries moved to files), `changes census` (the classes of the paths commits
+ * changed), `commits check` (a range's messages against what each commit changed), `conflicts census` (where merges
+ * conflicted, by kind of file), `goals done` (whether a goal is complete on main), `pr` (pull request provenance),
+ * `hook` (the checks Claude Code runs around a tool call), `ci` (the workflows' steps), `release`, `mutants`, and
+ * `infra` (the owner's setup before a first deploy); and `app` and `ontology`, which hand their words to those CLIs.
  *
  * @packageDocumentation
  */
@@ -16,6 +17,7 @@ import { cacheCommand } from "./commands/Cache/Cache.command.ts"
 import { changesCommand } from "./commands/Changes/Changes.command.ts"
 import { checkCommand } from "./commands/Check/Check.command.ts"
 import { ciCommand } from "./commands/Ci/Ci.command.ts"
+import { commitsCommand } from "./commands/Commits/Commits.command.ts"
 import { configSyncCommand } from "./commands/ConfigSync/ConfigSync.command.ts"
 import { conflictsCommand } from "./commands/Conflicts/Conflicts.command.ts"
 import { createPackageCommand } from "./commands/CreatePackage/CreatePackage.command.ts"
@@ -38,6 +40,7 @@ import { prCommand } from "./commands/Pr/Pr.command.ts"
 import { pushCommand } from "./commands/Pr/Push.command.ts"
 import { purgeCommand } from "./commands/Purge/Purge.command.ts"
 import { qualityCommand } from "./commands/Quality/Quality.command.ts"
+import { quickBooksOnlineCommand } from "./commands/QuickBooksOnline/QuickBooksOnline.command.ts"
 import { releaseCommand } from "./commands/Release/Release.command.ts"
 import { scriptsCommand } from "./commands/RootScripts/RootScripts.command.ts"
 import { schemaIdiomsCommand } from "./commands/SchemaIdioms/SchemaIdioms.command.ts"
@@ -67,6 +70,7 @@ export const rootCommand = Command.make("beep").pipe(
     changesCommand,
     checkCommand,
     ciCommand,
+    commitsCommand,
     configSyncCommand,
     conflictsCommand,
     createPackageCommand,
@@ -89,6 +93,7 @@ export const rootCommand = Command.make("beep").pipe(
     purgeCommand,
     pushCommand,
     qualityCommand,
+    quickBooksOnlineCommand,
     releaseCommand,
     schemaIdiomsCommand,
     effectIdiomsCommand,

@@ -94,7 +94,7 @@ import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
-import { Invariant } from "@inventory/kernel/Invariant"
+import { Invariant, ownValue } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -111,7 +111,6 @@ import { chunkProblem } from "../Staging/Upload.rules.ts"
 import { SuggestionStore } from "../Suggestion/SuggestionStore.port.ts"
 import { suggest as suggestFor } from "../Suggestion/Suggestions.handler.ts"
 import { $I } from "../internal/identity.ts"
-import { ownValue } from "../internal/ownValue.ts"
 import { PlannedRow } from "../values/PlannedRow.value.ts"
 import { importRows } from "./Import.metrics.ts"
 import { ImportCommands } from "./ImportCommands.port.ts"
@@ -509,7 +508,7 @@ export const importsEndpoints = Effect.gen(function* () {
       asked: Asked,
       table: StagedTable
     ): Effect.fn.Return<Compared, StorageUnavailable> {
-      const typed = A.map(asked.questions, (question) => question.then)
+      const typed = A.map(asked.questions, (question) => question.asMade)
       const { keys, found } = yield* storedAmongFile(actor, table, asked.choices, typed)
       const created = yield* imports.createdRows(draft.id, actor.organizationId)
       const suggestions = yield* suggestionStore.list(draft.id, actor.organizationId)
@@ -1005,6 +1004,27 @@ export const importsEndpoints = Effect.gen(function* () {
     return Result.map(stored, () => ({ seq: payload.seq, rows: payload.rows.length }))
   })
 
+  /**
+   * Stages a checked upload's table, through the hosted staging operation when there is one, and answers the draft it
+   * made.
+   */
+  const stageTable = Effect.fnUntraced(function* (staging: {
+    readonly upload: Upload
+    readonly table: StagedTable
+    readonly actor: Member
+  }): Effect.fn.Return<Result.Result<ImportView, FileProblem>, Forbidden | UploadNotFound | StorageUnavailable> {
+    const { upload, table, actor } = staging
+    if (O.isSome(stageUpload)) {
+      yield* stageUpload.value.stage({ upload, table, actor })
+    } else {
+      // The standalone endpoint tests also exercise today's import store twin without a model host.
+      yield* imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf }))
+    }
+    const draft = yield* imports.find(upload.id, actor.organizationId)
+    if (O.isNone(draft)) return yield* gone()
+    return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
+  })
+
   const finishUpload = Effect.fn("imports.finishUpload")(function* ({
     params
   }: {
@@ -1047,16 +1067,7 @@ export const importsEndpoints = Effect.gen(function* () {
     }
     // The head was decoded with its bounds, and the rows past theirs were refused above in words, so the table is built
     // with its checks on.
-    const table = StagedTable.make(Struct.assign(head, { rows }))
-    if (O.isSome(stageUpload)) {
-      yield* stageUpload.value.stage({ upload, table, actor })
-    } else {
-      // The standalone endpoint tests also exercise today's import store twin without a model host.
-      yield* imports.finishUpload(upload, actor, needsAtStart({ table, itemsOf }))
-    }
-    const draft = yield* imports.find(upload.id, actor.organizationId)
-    if (O.isNone(draft)) return yield* gone()
-    return yield* Effect.map(viewOf(actor, draft.value), Result.succeed)
+    return yield* stageTable({ upload, table: StagedTable.make(Struct.assign(head, { rows })), actor })
   })
 
   const discardUpload = Effect.fn("imports.discardUpload")(function* ({

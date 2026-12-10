@@ -1,7 +1,8 @@
+import type { RenderProp } from "@ui-sdk/react/primitive"
+import { renderElement } from "@ui-sdk/react/primitive"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { Slot } from "radix-ui"
 
 import { Separator } from "@inventory/ui/components/separator"
 
@@ -11,8 +12,9 @@ function ItemGroup({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+// The part's own `data-slot="separator"` wins over any we pass, so the old slot is kept as `data-name`.
 function ItemSeparator({ className, ...props }: React.ComponentProps<typeof Separator>) {
-  return <Separator data-slot="item-separator" orientation="horizontal" className={cn("my-0", className)} {...props} />
+  return <Separator data-name="item-separator" orientation="horizontal" className={cn("my-0", className)} {...props} />
 }
 
 const itemVariants = cva(
@@ -40,18 +42,19 @@ function Item({
   className,
   variant = "default",
   size = "default",
-  asChild = false,
+  render,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof itemVariants> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot.Root : "div"
-  return (
-    <Comp
-      data-slot="item"
-      data-variant={variant}
-      data-size={size}
-      className={cn(itemVariants({ variant, size, className }))}
-      {...props}
-    />
+}: React.ComponentProps<"div"> & VariantProps<typeof itemVariants> & { readonly render?: RenderProp }) {
+  return renderElement(
+    "div",
+    {
+      "data-slot": "item",
+      "data-variant": variant,
+      "data-size": size,
+      className: cn(itemVariants({ variant, size, className })),
+      ...props
+    },
+    render
   )
 }
 

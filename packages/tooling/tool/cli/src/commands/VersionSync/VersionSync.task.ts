@@ -11,7 +11,7 @@
  * | Effect | the `effect` every package.json states (the root's `catalog` when there is one) | every `@effect/*` package that is released with it; "Effect 4.1" and "effect 4.1.4" in the documents; the versions `vendor sync` writes into a vendored package |
  * | `@effect/tsgo`, TypeScript, Better Auth | the one version the package.json files state | their name followed by a version in the documents |
  * | Alchemy | `alchemy` in the package.json files; `vendor/alchemy/sources.json` when the packages are kept as files | every `@alchemy.run/*` dependency; with kept files, each dependency's `<version>-<commit>` and each override's file |
- * | the Cloudflare compatibility date | the app's `wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibility: { date }` in a package that declares `alchemy` |
+ * | the Cloudflare compatibility date | the app's `wrangler.jsonc` | every other `wrangler*.jsonc`; `compatibilityDate` in a `cloudflare.config.ts`; `compatibility: { date }` in a package that declares `alchemy` |
  * | a GitHub action's version | `.github/workflows/ci.yml` | the same action in every other workflow |
  * | the CLI's version | its package.json | `version` in its `src/bin.main.ts` |
  * | the Effect language service's schema | the installed `@effect/tsgo` | a `$schema` that names the library's repository instead |
@@ -792,16 +792,25 @@ export const versionSyncPlan = Effect.fn("VersionSync.plan")(function* (): Effec
       }),
       { concurrency: 1 }
     )
+    // The Cloudflare Vite plugin's own configuration of a Worker.
+    const viteConfigs = yield* Effect.forEach(
+      workspaces,
+      (workspace) => filesIn(workspace.dir, (name) => name === "cloudflare.config.ts"),
+      { concurrency: 1 }
+    )
     return mergePlans(
-      A.appendAll(
+      A.flatten([
         A.map(
           A.filter(stating, (at) => at.file !== source.value.file),
           (at) => places({ at: at, what: what, expected: same })(/"compatibility_date"\s*:\s*"([^"]+)(?=")/g)
         ),
         A.map(A.flatten(stacks), (at) =>
           places({ at: at, what: what, expected: same })(/\bcompatibility:\s*\{\s*date:\s*"([^"]+)(?=")/g)
+        ),
+        A.map(A.flatten(viteConfigs), (at) =>
+          places({ at: at, what: what, expected: same })(/\bcompatibilityDate:\s*"([^"]+)(?=")/g)
         )
-      )
+      ])
     )
   })
 

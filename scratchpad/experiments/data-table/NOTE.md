@@ -143,10 +143,10 @@ the ones still open are listed once, under "Still provisional" at the end.
   and last SKU (`test/DataTable.oracle.test.ts`).
 - The sample cannot prove the collator: its names sort the same by the locale collator and by code units. The
   interpreter's fixtures prove it (`test/table/Interpret.test.ts`).
-- The design system's `TableSearch` component takes a TanStack table, which this is not. Its atoms (`BoxScope` from
-  `@inventory/ui/TableSearch.atoms`) take a narrower shape, a `get`/`subscribe`/`setGlobalFilter` view of a search;
-  `Search.runtime.ts` gives the query's search that shape through the registry, and `Search.component.tsx` draws the
-  same field (about 40 lines) over the design system's box. The behaviour (300 ms pause, Enter, Escape, "/") is the
+- The design system's `TableSearch` component reads only a table's search (`atoms.globalFilter` and
+  `setGlobalFilter`), the narrower shape its atoms (`BoxScope` from `@inventory/ui/TableSearch.atoms`) take;
+  `Search.runtime.ts` gives the query's search that shape through the registry, and the result draws the design
+  system's own `TableSearch` over it. The behaviour (300 ms pause, Enter, Escape, "/") is the
   design system's; "Clear filters and search" empties the box too, which the box hears as a change from elsewhere.
 - A Radix dropdown item that opens a popover closes it at once: the menu gives the focus back to the heading, outside
   the popover. The heading's popup is asked for ("Opening") and opened when the menu has closed (its
@@ -1438,7 +1438,7 @@ How many rows beyond the view are drawn (`overscanLines`, ten) was not asked: it
   `?search=Washer&hide=uom&order=name,category,sku&pin=unitCost.start&width=sku.160`, View ended "Coverage", "Reset
   columns", and choosing it left `?search=Washer&hide=uom`, the live sentence above, "7 items", and no entry.
 - **No longer left as today's table has it:** after a search in the View list was emptied, the list kept the order
-  the search sorted it into (cmdk's behaviour, the same with today's component), so a reset reached by typing "reset"
+  the search sorted it into (the old list's behaviour, the same with today's component), so a reset reached by typing "reset"
   left it in that order once. The list is now drawn afresh whenever its search box is emptied, so it is in the table's
   order again, after a reset reached by typing too (see the next section, F2). While text is in the box it filters and
   ranks as today's does.
@@ -1993,7 +1993,7 @@ editor; with nothing edited it reads as before.
   - a box over the cell (`InputGroup`, `InputGroupInput`) for Text, Whole, Exact and Day, its text selected as it
     opens, with what the row says beside it: "$" before Unit cost, the row's unit after Qty on hand and Reorder point
     (`itemAddons`, `DerivedTables.bindings.tsx`); a Day box has the calendar's button beside it (`Calendar` in a
-    `Popover`), read and written by the date filter's own `dateOfDay` and `dayOfDate`;
+    `Popover`), read and written by the date filter's own `dateOfDay` and the data table's `formatFilterDate`;
   - a list in a popover anchored to the cell (`Command`) for Choice: the cell's value stays drawn under it, the value
     the editor opened on is checked and highlighted, a pick saves at once, Tab leaves with nothing picked, Escape
     abandons; under the list, the column's notice of the highlighted value (UoM: "Qty on hand will read 2,455 EA;

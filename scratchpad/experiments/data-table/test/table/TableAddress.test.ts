@@ -10,16 +10,20 @@ import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 import * as Base64Url from "effect/encoding/Base64Url"
 
-import { itemsLayout, itemsTable } from "../../DataTable.data.tsx"
-import * as Filter from "../../core/Filter/index.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { PropertyOrdering } from "../../core/Ordering/Ordering.model.ts"
-import type { OneValueOperator, SeveralValueOperator } from "../../table/Condition.ts"
-import { Condition as ConditionSchema } from "../../table/Condition.ts"
-import { columnFormats } from "../../table/FormatChoice.rules.ts"
-import { FormatChoiceId } from "../../table/FormatChoice.ts"
-import { groupableColumns } from "../../table/Group.rules.ts"
-import { toFilter } from "../../table/QueryEdit.rules.ts"
+import type { OneValueOperator, SeveralValueOperator } from "@beep/table-schema/Condition"
+import { Condition as ConditionSchema } from "@beep/table-schema/Condition"
+import * as FilterModel from "@beep/table-schema/Filter"
+import * as FilterBehavior from "@beep/table-schema/FilterBehavior"
+import { FormatChoiceId } from "@beep/table-schema/FormatChoice"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyOrdering } from "@beep/table-schema/Ordering"
+import type { AddressEntry } from "@beep/table-schema/TableAddress"
+import { TableQuery } from "@beep/table-schema/TableQuery"
+import { ColumnView, TableView } from "@beep/table-schema/TableView"
+
+import { columnFormats } from "@inventory/data-table/FormatChoice.rules"
+import { groupableColumns } from "@inventory/data-table/Group.rules"
+import { toFilter } from "@inventory/data-table/QueryEdit.rules"
 import {
   ownsQueryKey,
   ownsViewKey,
@@ -28,9 +32,7 @@ import {
   replaceOwned,
   writeQuery,
   writeView
-} from "../../table/TableAddress.rules.ts"
-import type { AddressEntry } from "../../table/TableAddress.ts"
-import { TableQuery } from "../../table/TableQuery.ts"
+} from "@inventory/data-table/TableAddress.rules"
 import {
   chooseTotal,
   groupByPin,
@@ -40,9 +42,11 @@ import {
   switchCoverage,
   switchTypeIcons,
   toggleGroup
-} from "../../table/TableView.rules.ts"
-import { ColumnView, TableView } from "../../table/TableView.ts"
-import { calculationsOf } from "../../table/TotalChoice.rules.ts"
+} from "@inventory/data-table/TableView.rules"
+import { calculationsOf } from "@inventory/data-table/TotalChoice.rules"
+
+import { passed } from "../../../../../packages/foundation/ui-system/data-table/test/Checks.fixture.ts"
+import { itemsLayout, itemsTable } from "../../DataTable.data.tsx"
 
 const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
 const page = { prefix: "", columns }
@@ -50,14 +54,17 @@ const beside = { prefix: "audit", columns }
 const name = PropertyApiName.make
 
 const one: {
-  (operator: OneValueOperator, value: string | number | boolean): (property: string) => Filter.ObjectFilter
-  (property: string, operator: OneValueOperator, value: string | number | boolean): Filter.ObjectFilter
+  (operator: OneValueOperator, value: string | number | boolean): (property: string) => FilterModel.ObjectFilter
+  (property: string, operator: OneValueOperator, value: string | number | boolean): FilterModel.ObjectFilter
 } = dual(3, (property: string, operator: OneValueOperator, value: string | number | boolean) =>
   toFilter(ConditionSchema.cases.One.make({ property: name(property), operator, value }))
 )
 const several: {
-  (operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>): (property: string) => Filter.ObjectFilter
-  (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>): Filter.ObjectFilter
+  (
+    operator: SeveralValueOperator,
+    values: A.NonEmptyReadonlyArray<string>
+  ): (property: string) => FilterModel.ObjectFilter
+  (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>): FilterModel.ObjectFilter
 } = dual(3, (property: string, operator: SeveralValueOperator, values: A.NonEmptyReadonlyArray<string>) =>
   toFilter(ConditionSchema.cases.Several.make({ property: name(property), operator, values }))
 )
@@ -71,7 +78,7 @@ const noneOfUom = several("uom", "IsNoneOf", ["BX", "EA"])
 const isName = one("name", "Is", 'Crate, large "x"')
 
 // Conditions the filter menu writes on today's Items columns, one of each shape and kind of value.
-const pool: A.NonEmptyReadonlyArray<Filter.ObjectFilter> = [
+const pool: A.NonEmptyReadonlyArray<FilterModel.ObjectFilter> = [
   anyCategory,
   containsName,
   one("name", "DoesNotContain", "tape"),
@@ -96,7 +103,7 @@ const query = ({
   or,
   ...parts
 }: {
-  readonly chips?: ReadonlyArray<Filter.ObjectFilter>
+  readonly chips?: ReadonlyArray<FilterModel.ObjectFilter>
   readonly or?: boolean
   readonly orderBy?: ReadonlyArray<PropertyOrdering>
   readonly search?: string
@@ -105,7 +112,7 @@ const query = ({
     ...parts,
     where: O.fromUndefinedOr(chips).pipe(
       O.filter(A.isReadonlyArrayNonEmpty),
-      O.map((filters) => (or === true ? Filter.some(filters) : Filter.every(filters)))
+      O.map((filters) => (or === true ? FilterBehavior.some(filters) : FilterBehavior.every(filters)))
     )
   })
 
@@ -118,10 +125,6 @@ const sameQuery: {
   2,
   (a: TableQuery, b: TableQuery): boolean => Result.getOrThrow(queryJson(a)) === Result.getOrThrow(queryJson(b))
 )
-
-const passed = <A, E>(result: Arbitrary.CheckResult<A, E>) => {
-  expect(Arbitrary.formatCheckFailure(result)).toBeUndefined()
-}
 
 describe("a table's query in the address", () => {
   it("writes today's compact keys: the sort, the search, one key a filtered column, the join", () => {
@@ -161,7 +164,10 @@ describe("a table's query in the address", () => {
 
   it("writes a tree the keys cannot say back exactly whole, in where", () => {
     // A quick facet's "supplies or not set" is no condition of the menu's.
-    const facet = Filter.some([Filter.oneOf("category", ["Supplies"]), Filter.isNull("category")])
+    const facet = FilterBehavior.some([
+      FilterBehavior.oneOf("category", ["Supplies"]),
+      FilterBehavior.isNull("category")
+    ])
     const written = writeQuery(query({ chips: [facet] }), page)
     expect(A.map(written, ([key]) => key)).toEqual(["where"])
     expect(sameQuery(readQuery(written, page).value, query({ chips: [facet] }))).toBe(true)
@@ -307,6 +313,17 @@ describe("a table's query in the address", () => {
   })
 })
 
+// A change a person makes to one column's view, as the property below generates it.
+const ViewChange = S.Literals(["Hidden", "Shown", "Start", "None", "Format0", "Format1", "Format5", "Default"])
+type ViewChange = typeof ViewChange.Type
+
+// The catalogue slot each format change picks.
+const formatSlots: Partial<Record<ViewChange, number>> = { Format0: 0, Format1: 1, Format5: 5 }
+
+/** Whether a column is hidden after a change. */
+const hiddenAfter = (input: { readonly now: ColumnView; readonly change: ViewChange }): boolean =>
+  input.change === "Hidden" ? true : input.change === "Shown" ? false : input.now.hidden
+
 describe("a table's view in the address", () => {
   const base = itemsLayout.pipe(Result.getOrThrow, initialView(1440 - 255, 74))
   const formats = columnFormats(columns)
@@ -432,12 +449,7 @@ describe("a table's view in the address", () => {
     "reads back every view it wrote",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const at = S.Int.check(S.isBetween({ minimum: 0, maximum: base.columns.length - 1 }))
-      const changes = Arbitrary.schema(
-        S.Tuple([
-          at,
-          S.Literals(["Hidden", "Shown", "Start", "None", "Format0", "Format1", "Format5", "Default"])
-        ]).pipe(S.Array)
-      )
+      const changes = Arbitrary.schema(S.Tuple([at, ViewChange]).pipe(S.Array))
       // The column's k-th choice, if its catalogue has one.
       const nth: {
         (k: number): (property: string) => O.Option<FormatChoiceId>
@@ -448,6 +460,17 @@ describe("a table's view in the address", () => {
           (column) => A.get(column.choices, k)
         )
       )
+      // A column's format after a change: none for the default, the slot's choice when its catalogue has one.
+      const formatAfter = (input: {
+        readonly now: ColumnView
+        readonly change: ViewChange
+      }): O.Option<FormatChoiceId> =>
+        input.change === "Default"
+          ? O.none()
+          : O.match(O.fromUndefinedOr(formatSlots[input.change]), {
+              onNone: () => input.now.format,
+              onSome: (k) => O.orElse(nth(input.now.property, k), () => input.now.format)
+            })
       const views = Arbitrary.map(changes, (list) =>
         TableView.make({
           columns: A.map(base.columns, (column, index) =>
@@ -457,18 +480,10 @@ describe("a table's view in the address", () => {
               (now, [, change]) =>
                 ColumnView.make(
                   Struct.assign(now, {
-                    hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
+                    hidden: hiddenAfter({ now, change }),
                     // A person pins to the start only; a link's pin to the end is refused (its own test).
                     pin: change === "Start" || change === "None" ? change : now.pin,
-                    format:
-                      change === "Default"
-                        ? O.none()
-                        : change === "Format0" || change === "Format1" || change === "Format5"
-                          ? O.orElse(
-                              nth(now.property, change === "Format0" ? 0 : change === "Format1" ? 1 : 5),
-                              () => now.format
-                            )
-                          : now.format
+                    format: formatAfter({ now, change })
                   })
                 )
             )

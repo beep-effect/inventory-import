@@ -38,19 +38,17 @@ import {
 } from "@inventory/ui/components/data-grid/data-grid-utils"
 import { getBadgeListWidth } from "@inventory/ui/components/data-grid/use-badge-overflow"
 import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from "@inventory/ui/components/dropdown-menu"
+  Menu,
+  MenuCheckboxItem,
+  MenuContent,
+  MenuGroup,
+  MenuItem,
+  MenuSeparator,
+  MenuTrigger
+} from "@inventory/ui/components/menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@inventory/ui/components/tooltip"
 
-interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends React.ComponentProps<
-  typeof DropdownMenuTrigger
-> {
+interface DataGridColumnHeaderProps<TData extends RowData, TValue> extends React.ComponentProps<typeof MenuTrigger> {
   table: ReactTable<DataGridFeatures, TData, unknown>
   header: Header<DataGridFeatures, TData, TValue>
 }
@@ -102,11 +100,11 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
 
   return (
     <>
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger
+      <Menu modal={false}>
+        <MenuTrigger
           tabIndex={-1}
           className={cn(
-            "flex size-full items-center justify-between gap-2 p-2 text-sm font-normal text-muted-foreground outline-none hover:bg-accent/40 hover:[&>svg:last-child]:opacity-100 data-[state=open]:[&>svg:last-child]:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-[state=open]:bg-accent/40 [&_svg]:size-4",
+            "flex size-full items-center justify-between gap-2 p-2 text-sm font-normal text-muted-foreground outline-none hover:bg-accent/40 hover:[&>svg:last-child]:opacity-100 data-open:[&>svg:last-child]:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset data-open:bg-accent/40 [&_svg]:size-4",
             isAnyColumnResizing && "pointer-events-none",
             className
           )}
@@ -116,10 +114,8 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
           <div className="flex min-w-0 flex-1 items-center gap-1.5">
             {ColumnIcon &&
               (columnVariant !== null ? (
-                <Tooltip delayDuration={100}>
-                  <TooltipTrigger asChild>
-                    <ColumnIcon className="size-3.5 shrink-0 text-muted-foreground" />
-                  </TooltipTrigger>
+                <Tooltip delay={100}>
+                  <TooltipTrigger render={<ColumnIcon className="size-3.5 shrink-0 text-muted-foreground" />} />
                   <TooltipContent side="top">
                     <p>{columnVariant.label}</p>
                   </TooltipContent>
@@ -130,11 +126,11 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
             <span className="truncate">{label}</span>
           </div>
           <ChevronDownIcon className="shrink-0 text-muted-foreground opacity-0 transition-opacity" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" sideOffset={1} className="w-60">
+        </MenuTrigger>
+        <MenuContent align="start" sideOffset={1} className="w-60">
           <DataGridColumnMenuItems column={column} />
-        </DropdownMenuContent>
-      </DropdownMenu>
+        </MenuContent>
+      </Menu>
       {header.column.getCanResize() && (
         <DataGridColumnResizer
           table={table}
@@ -180,35 +176,39 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
   return (
     <>
       {canSort && (
-        <DropdownMenuGroup>
-          <DropdownMenuCheckboxItem
-            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
+        <MenuGroup>
+          <MenuCheckboxItem
+            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>[data-slot=menu-item-indicator]]:ltr:right-2 [&>[data-slot=menu-item-indicator]]:ltr:left-auto [&>[data-slot=menu-item-indicator]]:rtl:right-auto [&>[data-slot=menu-item-indicator]]:rtl:left-2"
+            value="asc"
             checked={sortDirection === "asc"}
-            onSelect={() => onSortingChange("asc")}
+            closeOnSelect
+            onCheckedChange={() => onSortingChange("asc")}
           >
             <ChevronUpIcon />
             Sort ascending
-          </DropdownMenuCheckboxItem>
-          <DropdownMenuCheckboxItem
-            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
+          </MenuCheckboxItem>
+          <MenuCheckboxItem
+            className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>[data-slot=menu-item-indicator]]:ltr:right-2 [&>[data-slot=menu-item-indicator]]:ltr:left-auto [&>[data-slot=menu-item-indicator]]:rtl:right-auto [&>[data-slot=menu-item-indicator]]:rtl:left-2"
+            value="desc"
             checked={sortDirection === "desc"}
-            onSelect={() => onSortingChange("desc")}
+            closeOnSelect
+            onCheckedChange={() => onSortingChange("desc")}
           >
             <ChevronDownIcon />
             Sort descending
-          </DropdownMenuCheckboxItem>
+          </MenuCheckboxItem>
           {sortDirection && (
-            <DropdownMenuItem className="[&_svg]:text-muted-foreground" onSelect={() => column.clearSorting()}>
+            <MenuItem className="[&_svg]:text-muted-foreground" onSelect={() => column.clearSorting()}>
               <XIcon />
               Remove sort
-            </DropdownMenuItem>
+            </MenuItem>
           )}
-        </DropdownMenuGroup>
+        </MenuGroup>
       )}
       {canPin && (
         <>
-          {canSort && <DropdownMenuSeparator />}
-          <DropdownMenuGroup>
+          {canSort && <MenuSeparator />}
+          <MenuGroup>
             {A.map(
               [
                 ["left", leftPosition],
@@ -218,50 +218,50 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
                 const isPinned = pinnedPosition === position
 
                 return (
-                  <DropdownMenuItem
+                  <MenuItem
                     key={side}
                     className="[&_svg]:text-muted-foreground"
                     onSelect={() => column.pin(isPinned ? false : position)}
                   >
                     {isPinned ? <PinOffIcon /> : <PinIcon />}
                     {isPinned ? `Unpin from ${side}` : `Pin to ${side}`}
-                  </DropdownMenuItem>
+                  </MenuItem>
                 )
               }
             )}
-          </DropdownMenuGroup>
+          </MenuGroup>
         </>
       )}
       {canOrder && (
         <>
-          {(canSort || canPin) && <DropdownMenuSeparator />}
-          <DropdownMenuGroup>
-            <DropdownMenuItem
+          {(canSort || canPin) && <MenuSeparator />}
+          <MenuGroup>
+            <MenuItem
               className="[&_svg]:text-muted-foreground"
               disabled={!column.getCanMove(leftStep)}
               onSelect={() => column.move(leftStep)}
             >
               <ArrowLeftIcon />
               Move left
-            </DropdownMenuItem>
-            <DropdownMenuItem
+            </MenuItem>
+            <MenuItem
               className="[&_svg]:text-muted-foreground"
               disabled={!column.getCanMove(-leftStep)}
               onSelect={() => column.move(-leftStep)}
             >
               <ArrowRightIcon />
               Move right
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
+            </MenuItem>
+          </MenuGroup>
         </>
       )}
       {column.getCanHide() && (
         <>
-          {(canSort || canPin || canOrder) && <DropdownMenuSeparator />}
-          <DropdownMenuItem className="[&_svg]:text-muted-foreground" onSelect={() => column.toggleVisibility(false)}>
+          {(canSort || canPin || canOrder) && <MenuSeparator />}
+          <MenuItem className="[&_svg]:text-muted-foreground" onSelect={() => column.toggleVisibility(false)}>
             <EyeOffIcon />
             Hide column
-          </DropdownMenuItem>
+          </MenuItem>
         </>
       )}
     </>

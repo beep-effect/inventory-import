@@ -11,7 +11,6 @@ options:
   - "Two quiet hours, as the others"
 recommended: "No wait, skip if a process is in it"
 answer: "No wait, skip if a process is in it"
-decides: goals/check-footprint#16
 ---
 
 I chose how long an

@@ -491,7 +491,7 @@ describe("the shape-rules laws over a repository", () => {
         Effect.gen(function* () {
           yield* onMain()
           const placed = yield* sweepPlaces("packages/x")
-          const lowered = yield* sweepLower()
+          const lowered = yield* sweepLower
           return {
             placed: printed(render(SweepFinding.sweepSentence)(placed)),
             lowered: printed(render(SweepFinding.sweepSentence)(lowered))

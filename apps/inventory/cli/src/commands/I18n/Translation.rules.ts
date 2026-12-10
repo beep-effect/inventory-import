@@ -69,6 +69,70 @@ const mentions = (term: string) => {
   }
 }
 
+/** A message read from its MessageFormat 2 text: its variables, declarations, selectors, patterns and phrases. */
+type ReadMessage = O.Option.Value<ReturnType<typeof read>>
+
+/** Two readings of one catalog row: the English message and its translation. */
+type Pair = { readonly key: string; readonly english: ReadMessage; readonly translated: ReadMessage }
+
+/** Whether a phrase of a pattern spells one of the accepted file values (`true`, `false`) as a word of its own. */
+const spells = (word: string) => {
+  const spelling = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${word}(?![\\p{L}\\p{M}\\p{N}_])`, "u")
+  return (phrases: ReadonlyArray<string>) => A.some(phrases, (text) => spelling.test(text))
+}
+
+/** The variables problem: the translation uses other variables than the English. */
+const variablesProblem = ({ key, english, translated }: Pair): O.Option<string> =>
+  A.makeEquivalence(Str.Equivalence)(english.variables, translated.variables)
+    ? O.none()
+    : O.some(`${key} needs the English variables: ${A.join(english.variables, ", ")}`)
+
+/**
+ * The first problem with one English pattern: its translated pattern is missing or moves a placeholder across a
+ * tag, or it drops a file spelling. Keep file spellings in the branch that tells the reader which values to enter.
+ */
+const patternProblem =
+  ({ key, translated }: Pair) =>
+  ([keys, source]: readonly [Model.Variant["keys"], ReturnType<typeof readPattern>]): O.Option<string> => {
+    const target = HashMap.get(translated.patterns, keys)
+    if (O.isNone(target) || !Eq.equals(source.structure, target.value.structure))
+      return O.some(`${key} must keep the English message structure and placeholders`)
+    return O.map(
+      A.findFirst(["true", "false"], (word) => spells(word)(source.phrases) && !spells(word)(target.value.phrases)),
+      (word) => `${key} must keep the accepted file spelling ${word}`
+    )
+  }
+
+/** The structure problem: other declarations, selectors or variants, or a pattern that changed. */
+const structureProblem = (pair: Pair): O.Option<string> => {
+  const { key, english, translated } = pair
+  if (
+    !Eq.equals(english.declarations, translated.declarations) ||
+    !Eq.equals(english.selectors, translated.selectors) ||
+    HashMap.size(english.patterns) !== HashMap.size(translated.patterns)
+  )
+    return O.some(`${key} must keep the English message structure and placeholders`)
+  return A.findFirst(english.patterns, patternProblem(pair))
+}
+
+/** The terms problem: an approved term the English uses whose approved translation the translation lacks. */
+const termProblem = ({
+  key,
+  english,
+  translated,
+  terms
+}: Pair & {
+  readonly terms: ReadonlyArray<{ readonly english: string; readonly translated: string }>
+}): O.Option<string> =>
+  O.map(
+    A.findFirst(
+      terms,
+      (term) =>
+        A.some(english.phrases, mentions(term.english)) && !A.some(translated.phrases, mentions(term.translated))
+    ),
+    (term) => `${key} needs the approved term "${term.translated}" for "${term.english}"`
+  )
+
 /** Refuse malformed messages, changed inputs, or a missing approved translation of a term used in the English. */
 export const checkTranslation = (row: {
   readonly key: string
@@ -82,41 +146,10 @@ export const checkTranslation = (row: {
   if (O.isNone(translated) || Str.isEmpty(Str.trim(row.translated))) {
     return Result.fail(`${row.key} needs a nonempty MessageFormat 2 translation`)
   }
-  if (!A.makeEquivalence(Str.Equivalence)(english.value.variables, translated.value.variables)) {
-    return Result.fail(`${row.key} needs the English variables: ${A.join(english.value.variables, ", ")}`)
-  }
-  const structureError = `${row.key} must keep the English message structure and placeholders`
-  if (
-    !Eq.equals(english.value.declarations, translated.value.declarations) ||
-    !Eq.equals(english.value.selectors, translated.value.selectors) ||
-    HashMap.size(english.value.patterns) !== HashMap.size(translated.value.patterns)
-  ) {
-    return Result.fail(structureError)
-  }
-  for (const [keys, source] of english.value.patterns) {
-    const target = HashMap.get(translated.value.patterns, keys)
-    if (O.isNone(target) || !Eq.equals(source.structure, target.value.structure)) {
-      return Result.fail(structureError)
-    }
-    // Keep file spellings in the branch that tells the reader which values to enter.
-    for (const word of ["true", "false"]) {
-      const spelling = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${word}(?![\\p{L}\\p{M}\\p{N}_])`, "u")
-      if (
-        A.some(source.phrases, (text) => spelling.test(text)) &&
-        !A.some(target.value.phrases, (text) => spelling.test(text))
-      ) {
-        return Result.fail(`${row.key} must keep the accepted file spelling ${word}`)
-      }
-    }
-  }
-  const missing = A.findFirst(
-    row.terms,
-    (term) =>
-      A.some(english.value.phrases, mentions(term.english)) &&
-      !A.some(translated.value.phrases, mentions(term.translated))
+  const pair = { key: row.key, english: english.value, translated: translated.value }
+  const problem = variablesProblem(pair).pipe(
+    O.orElse(() => structureProblem(pair)),
+    O.orElse(() => termProblem({ ...pair, terms: row.terms }))
   )
-  return O.match(missing, {
-    onNone: () => Result.succeed(row.translated),
-    onSome: (term) => Result.fail(`${row.key} needs the approved term "${term.translated}" for "${term.english}"`)
-  })
+  return O.match(problem, { onNone: () => Result.succeed(row.translated), onSome: Result.fail })
 }

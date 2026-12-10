@@ -57,6 +57,11 @@ const permitted = (record: string): boolean => {
   if (hit === null) return false
   const [, file, match] = hit
   if (file === undefined || match === undefined || Str.startsWith(file, scratchpadFolder + "/")) return false
+  return permittedMatch({ file, match })
+}
+
+/** Whether a matched line names only a home folder its file may: a fixture's own account, never a Users folder. */
+const permittedMatch = ({ file, match }: { readonly file: string; readonly match: string }): boolean => {
   const account = /(?:^|[^A-Za-z0-9_.-])\/home\/([A-Za-z0-9._-]+)/.exec(match)?.[1]
   if (account !== undefined) return A.contains(fixtureAccounts[file] ?? [], account)
   return !/(?:\/Users\/|[A-Za-z]:[\\/]Users[\\/])/.test(match)

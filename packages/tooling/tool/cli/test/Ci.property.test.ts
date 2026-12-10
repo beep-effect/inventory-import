@@ -26,11 +26,7 @@ import {
   StagingFacts,
   StagingTurn
 } from "../src/commands/Ci/Ci.schema.ts"
-
-const generates = (named: { readonly name: string; readonly schema: S.Constraint }) =>
-  prop(`${named.name} generates only valid values`, [Arbitrary.schema(named.schema)], ([value]) => {
-    expect(S.is(named.schema)(value)).toBe(true)
-  })
+import { generates } from "./support/properties.ts"
 
 generates({ name: "RunnerLine", schema: RunnerLine })
 generates({ name: "BaseCandidate", schema: BaseCandidate })

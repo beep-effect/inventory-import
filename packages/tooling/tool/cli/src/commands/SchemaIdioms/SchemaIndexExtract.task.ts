@@ -181,7 +181,7 @@ export const jsDocSummary = (description: string): O.Option<string> =>
       pipe(
         O.fromNullishOr(FIRST_SENTENCE.exec(paragraph)),
         O.flatMap((match) => A.get(match, 1)),
-        O.match({ onNone: () => paragraph, onSome: (sentence) => sentence })
+        O.getOrElse(() => paragraph)
       )
     )
   )
@@ -238,7 +238,10 @@ const docOf: {
   (name: string): (docs: HashMap.HashMap<string, SchemaDoc>) => SchemaDoc
   (docs: HashMap.HashMap<string, SchemaDoc>, name: string): SchemaDoc
 } = dual(2, (docs: HashMap.HashMap<string, SchemaDoc>, name: string): SchemaDoc =>
-  docs.pipe(HashMap.get(name), O.match({ onNone: () => noDoc, onSome: (doc) => doc }))
+  docs.pipe(
+    HashMap.get(name),
+    O.getOrElse(() => noDoc)
+  )
 )
 
 const propertyType: {
@@ -304,7 +307,7 @@ const entryOf: {
         )
       )
     }),
-    O.match({ onNone: (): SchemaIndexEntry => combinator, onSome: (entry) => entry })
+    O.getOrElse((): SchemaIndexEntry => combinator)
   )
 })
 

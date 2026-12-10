@@ -5,8 +5,8 @@
  * **Details**
  *
  * - IM-4: a test reaches a file its package exports by the package's name, not by `../src/`;
- * - IM-5: a package's `src` reaches its own files by a relative path, not by its own name (the shadcn components of
- *   `@inventory/ui` keep their aliases);
+ * - IM-5: a package's `src` reaches its own files by a relative path, not by its own name (the vendored components of
+ *   `@inventory/ui` keep their `@inventory/ui/...` imports of each other);
  * - IM-7: `react` and `react-dom` are imported whole, under one name each;
  * - IM-8: in the app's web code, an import that leaves its folder is written from `@/` without its extension, and a
  *   file beside it from `./` with its extension.
@@ -17,7 +17,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Chunk from "effect/Chunk"
 import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
@@ -27,6 +26,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { normalizedPath } from "../../../Specifier.schema.ts"
 import { resolveExport } from "../Boundaries.check.ts"
 import { ImportFault, RepairLeft } from "../EffectImports.schema.ts"
 import {
@@ -84,7 +84,7 @@ export interface Layout {
   readonly files: HashSet.HashSet<string>
   /** The folder `@/` names, from the root (`apps/inventory/src/web`). */
   readonly web: string
-  /** Folders whose files keep the aliases their generator writes (the shadcn components), each ending in `/`. */
+  /** Folders whose files keep their package-name imports (the kit's vendored components), each ending in `/`. */
   readonly aliased: ReadonlyArray<string>
 }
 
@@ -103,16 +103,6 @@ export const reactNames: Readonly<Record<string, string>> = {
 
 // literal-case: file extensions
 const codeEndings = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"] as const
-
-/**
- * `a/b/../c/./d` as `a/c/d`.
- *
- * @category converting
- */
-export const normalize = (path: string): string =>
-  A.reduce(Str.split("/")(path), Chunk.empty<string>(), (so, part) =>
-    part === "." || Str.isEmpty(part) ? so : part === ".." ? Chunk.drop(so, 1) : Chunk.prepend(so, part)
-  ).pipe(Chunk.reverse, A.join("/"))
 
 const dirOf = (file: string): string => {
   const at = Str.lastIndexOf("/")(file)
@@ -140,7 +130,7 @@ const fileOf: {
   (layout: Layout, from: string): (specifier: string) => O.Option<string>
   (specifier: string, layout: Layout, from: string): O.Option<string>
 } = dual(3, (specifier: string, layout: Layout, from: string): O.Option<string> => {
-  const joined = normalize(`${dirOf(from)}/${Str.replace(/\?.*$/, "")(specifier)}`)
+  const joined = normalizedPath(`${dirOf(from)}/${Str.replace(/\?.*$/, "")(specifier)}`)
   const stem = Str.replace(/\.(m?js|jsx)$/, "")(joined)
   const candidates = A.flatten([
     [joined],
@@ -167,6 +157,23 @@ const ownerOf: {
 const targetPath = (target: unknown): O.Option<string> =>
   P.isString(target) ? O.some(target) : P.isObject(target) ? A.findFirst(R.values(target), P.isString) : O.none()
 
+/** The name a pattern key gives a file its one `*` matches, ranked after an exact key's. */
+const patternNamed = ({
+  parts,
+  file,
+  key
+}: {
+  readonly parts: ReadonlyArray<string>
+  readonly file: string
+  readonly key: string
+}): ReadonlyArray<readonly [number, string]> => {
+  const [prefix = "", suffix = ""] = parts
+  if (parts.length !== 2 || !Str.startsWith(prefix)(file) || !Str.endsWith(suffix)(file)) return []
+  if (file.length <= prefix.length + suffix.length) return []
+  const middle = Str.slice(prefix.length, file.length - suffix.length)(file)
+  return Str.includes("*")(key) ? [[1, Str.replace("*", middle)(key)] as const] : []
+}
+
 /**
  * The name a consumer imports one file of a package by, when the package exports it: an exact key first, then a
  * pattern, the shortest name first, and only a name that resolves back to the same file.
@@ -180,21 +187,17 @@ const exportedAs: {
     return O.match(targetPath(target), {
       onNone: () => [],
       onSome: (written) => {
-        const full = normalize(`${owner.dir}/${written}`)
+        const full = normalizedPath(`${owner.dir}/${written}`)
         const parts = Str.split("*")(full)
         if (parts.length === 1) return full === file ? [[0, key] as const] : []
-        const [prefix = "", suffix = ""] = parts
-        if (parts.length !== 2 || !Str.startsWith(prefix)(file) || !Str.endsWith(suffix)(file)) return []
-        if (file.length <= prefix.length + suffix.length) return []
-        const middle = Str.slice(prefix.length, file.length - suffix.length)(file)
-        return Str.includes("*")(key) ? [[1, Str.replace("*", middle)(key)] as const] : []
+        return patternNamed({ parts, file, key })
       }
     })
   })
   const backToFile = (key: string) =>
     resolveExport({ exports: owner.exports, subpath: key }).pipe(
       O.flatMap(targetPath),
-      O.exists((written) => normalize(`${owner.dir}/${written}`) === file)
+      O.exists((written) => normalizedPath(`${owner.dir}/${written}`) === file)
     )
   return O.map(
     A.head(
@@ -241,7 +244,7 @@ const fileOfName: {
 } = dual(2, (owner: Owner, specifier: string): O.Option<string> =>
   resolveExport({ exports: owner.exports, subpath: `.${Str.slice(owner.name.length)(specifier)}` }).pipe(
     O.flatMap(targetPath),
-    O.map((written) => normalize(`${owner.dir}/${written}`))
+    O.map((written) => normalizedPath(`${owner.dir}/${written}`))
   )
 )
 
@@ -273,7 +276,7 @@ const testFault: {
     : O.none()
 )
 
-/** IM-5: a package's src by the package's own name, outside the shadcn components' aliased folders. */
+/** IM-5: a package's src by the package's own name, outside the kit's vendored folders. */
 const ownNameFault: {
   (owner: Owner, file: string, specifier: string): (layout: Layout) => PathFault
   (layout: Layout, owner: Owner, file: string, specifier: string): PathFault

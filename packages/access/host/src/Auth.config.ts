@@ -17,16 +17,20 @@ import { PublicUrl } from "@beep/better-auth/BetterAuthConfig"
 import { SignUpInvited, SignUpOpen } from "@inventory/access-domain/Session/values/SignUpRule.value"
 import { SignUpSetting } from "@inventory/access-domain/Session/values/SignUpSetting.value"
 
+import { DubTokenSetting } from "./DubLead.config.ts"
+import { StripeSecretSetting, WebhookSecretSetting } from "./OrganizationBilling.config.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
+import { orBlank } from "./internal/blankSetting.ts"
 import { $I } from "./internal/identity.ts"
 
 const emptyUrl = ""
+
 const OptionalPublicUrl = S.Union([S.Literal(emptyUrl), PublicUrl]).pipe(
   S.decodeTo(
     S.Option(PublicUrl),
     SchemaTransformation.transform({
-      decode: (url) => (P.isString(url) ? O.none() : O.some(url)),
-      encode: (url): "" | URL => O.match(url, { onNone: () => emptyUrl, onSome: (value) => value })
+      decode: (url): O.Option<URL> => (P.isString(url) ? O.none() : O.some(url)),
+      encode: orBlank<"" | URL>(emptyUrl)
     })
   ),
   $I.annotate("OptionalPublicUrl", { description: "The public sign-in origin, or none for an empty setting" })
@@ -82,7 +86,7 @@ const optionalSecret = ({
       S.Option(redactedNonBlank),
       SchemaTransformation.transform({
         decode: O.liftPredicate(redactedNonBlank.is),
-        encode: O.match({ onNone: () => Redacted.make(""), onSome: (value) => value })
+        encode: orBlank(Redacted.make(""))
       })
     )
   )
@@ -97,7 +101,7 @@ const OptionalClientId = S.String.pipe(
     S.Option(NonBlankSecret),
     SchemaTransformation.transform({
       decode: O.liftPredicate(S.is(NonBlankSecret)),
-      encode: O.match({ onNone: () => "", onSome: (value) => value })
+      encode: orBlank("")
     })
   ),
   $I.annotate("OptionalClientId", { description: "A provider client id, or none for a blank setting" })
@@ -142,6 +146,13 @@ export const authSettingCodecs = { OptionalPublicUrl, SigningSecret, OptionalSta
  *   and One Tap are on. Either missing, both stay off. The secret is redacted. The id is public.
  * - `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`: the Entra application's id and secret. Both set, Microsoft
  *   sign-in is on. Either missing, it stays off.
+ * - `STRIPE_SECRET_KEY`: secret. A Stripe test key (`sk_test_` or `rk_test_`), supplied from an `op://` reference.
+ *   Empty leaves billing off. A live key (`sk_live_` or `rk_live_`) refuses to start. Set it only together with
+ *   `STRIPE_WEBHOOK_SECRET`.
+ * - `STRIPE_WEBHOOK_SECRET`: secret. The `whsec_` value Stripe signs webhooks with, supplied from an `op://` reference.
+ *   Empty leaves billing off.
+ * - `DUB_API_KEY`: secret. A Dub token, supplied from an `op://` reference. Empty sends no lead. A lead is Dub's click
+ *   id and the new account's id, and only for an email sign-up the admission rule allows.
  *
  * @category constructors
  */
@@ -160,7 +171,12 @@ export const authSettings = (build: { readonly production: boolean }) =>
     googleClientId: Config.schema(OptionalClientId, "GOOGLE_CLIENT_ID").pipe(Config.withDefault(O.none())),
     googleClientSecret: Config.schema(SigningSecret, "GOOGLE_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
     microsoftClientId: Config.schema(OptionalClientId, "MICROSOFT_CLIENT_ID").pipe(Config.withDefault(O.none())),
-    microsoftClientSecret: Config.schema(SigningSecret, "MICROSOFT_CLIENT_SECRET").pipe(Config.withDefault(O.none()))
+    microsoftClientSecret: Config.schema(SigningSecret, "MICROSOFT_CLIENT_SECRET").pipe(Config.withDefault(O.none())),
+    stripeSecretKey: Config.schema(StripeSecretSetting, "STRIPE_SECRET_KEY").pipe(Config.withDefault(O.none())),
+    stripeWebhookSecret: Config.schema(WebhookSecretSetting, "STRIPE_WEBHOOK_SECRET").pipe(
+      Config.withDefault(O.none())
+    ),
+    dubToken: Config.schema(DubTokenSetting, "DUB_API_KEY").pipe(Config.withDefault(O.none()))
   })
 
 /**

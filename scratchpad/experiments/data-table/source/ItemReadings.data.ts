@@ -12,15 +12,16 @@ import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
+import { EditValue } from "@beep/table-schema/Edit"
+
 import { maxNameLength } from "@inventory/catalog-contract/Item/values/ItemFields.value"
 import { costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { readCount, readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
 import { cellValue, isBlank } from "@inventory/catalog-domain/Review/CellRules.rules"
+import type { ColumnReading, ReadColumn } from "@inventory/data-table/EditReading.rules"
+import { belowZeroSentence, ownReading } from "@inventory/data-table/EditReading.rules"
 
 import { catalogDayOf } from "../kit/CatalogValueTypes.data.ts"
-import { EditValue } from "../table/Edit.ts"
-import type { ColumnReading, ReadColumn } from "../table/EditReading.rules.ts"
-import { belowZeroSentence, ownReading } from "../table/EditReading.rules.ts"
 
 /**
  * The sentences Items' form says of a box it cannot read, as it says them.
@@ -37,13 +38,6 @@ export const itemFormWords = {
   receivedUnread: "First received is not a date. Write it as year, month and day: 2026-03-04."
 } as const
 
-const said: {
-  (sentence: string): <A>(found: O.Option<A>) => Result.Result<A, string>
-  <A>(found: O.Option<A>, sentence: string): Result.Result<A, string>
-} = dual(2, <A>(found: O.Option<A>, sentence: string): Result.Result<A, string> =>
-  O.match(found, { onNone: () => Result.fail(sentence), onSome: Result.succeed })
-)
-
 // A count read as plain digits; a whole number below 0 refused in its own words, naming the column; anything else in
 // the column's own sentence.
 const countOf: {
@@ -52,7 +46,7 @@ const countOf: {
 } = dual(3, (column: ReadColumn, text: string, unread: string): Result.Result<number, string> => {
   const trimmed = cellValue(text)
   const belowZero = Str.startsWith("-")(trimmed) && O.exists(readCount(Str.slice(1)(trimmed)), (count) => count > 0)
-  return belowZero ? Result.fail(belowZeroSentence(column)) : said(readCount(trimmed), unread)
+  return belowZero ? Result.fail(belowZeroSentence(column)) : Result.fromOption(readCount(trimmed), () => unread)
 })
 
 const integerOf = (value: EditValue) => (EditValue.guards.Integer(value) ? O.some(value.value) : O.none())
@@ -79,7 +73,7 @@ export const itemReadings = (column: ReadColumn): Readonly<Record<string, Column
     emptyReadsBlank: false
   }),
   unitCost: ownReading({
-    read: (text) => said(readUnitCost(text), itemFormWords.costUnread),
+    read: (text) => Result.fromOption(readUnitCost(text), () => itemFormWords.costUnread),
     show: costDigits,
     as: (value) => EditValue.cases.Decimal.make({ value }),
     from: (value) => (EditValue.guards.Decimal(value) ? O.some(value.value) : O.none()),
@@ -101,7 +95,11 @@ export const itemReadings = (column: ReadColumn): Readonly<Record<string, Column
     emptyReadsBlank: true
   }),
   firstReceivedOn: ownReading({
-    read: (text) => readDate(text).pipe(O.flatMap(catalogDayOf), said(itemFormWords.receivedUnread)),
+    read: (text) =>
+      readDate(text).pipe(
+        O.flatMap(catalogDayOf),
+        Result.fromOption(() => itemFormWords.receivedUnread)
+      ),
     show: (day: string) => day,
     as: (value) => EditValue.cases.Date.make({ value }),
     from: (value) => (EditValue.guards.Date(value) ? O.some(value.value) : O.none()),

@@ -11,7 +11,6 @@ options:
   - "A new beep command"
 recommended: "New kind in beep leftovers"
 answer: "New kind in beep leftovers"
-decides: goals/check-footprint#16
 ---
 
 I chose where the command for

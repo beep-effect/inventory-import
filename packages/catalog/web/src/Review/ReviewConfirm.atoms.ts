@@ -7,7 +7,6 @@
  */
 
 import * as A from "effect/Array"
-import * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
 import { dual } from "effect/Function"
@@ -18,8 +17,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 import * as Atom from "effect/reactivity/Atom"
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry"
-
-import { toast } from "sonner"
 
 import { perKey } from "@beep/browser/PerKey"
 
@@ -40,6 +37,7 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { failureOf } from "@inventory/client/SayError.rules"
 import { toastError } from "@inventory/client/Toast.browser"
 import { navigate } from "@inventory/ui/Route.browser"
+import { toast } from "@inventory/ui/components/toast"
 
 import { call, catalogRuntime } from "../Catalog.runtime.ts"
 import { HeldBack } from "../Draft/values/HeldBack.value.ts"
@@ -133,21 +131,24 @@ export const confirmOnScreenOf = perKey((id: ImportId) =>
     )
     get.subscribe(
       importViewShownOf(id),
-      (result) => {
-        if (result.waiting) return
-        if (AsyncResult.isSuccess(result)) return registry.set(askedWhere(id), O.none())
-        if (!AsyncResult.isFailure(result)) return
-        const gone = result.cause.pipe(Cause.findErrorOption, O.filter(ImportNotFound.is))
-        if (O.isNone(gone)) return
-        const where = gone.value.organizationId
-        const of = O.orElse(registry.get(holdOf(id)).owner, () => signedIn(registry))
-        // Removed where the member's rows are: the import page says so (`followRemovalOf`).
-        if (O.exists(of, (one) => one.organizationId === where)) return
-        // Asked once for the organization it was looked for in: a step drawn again over the same answer asks nothing.
-        if (O.exists(registry.get(askedWhere(id)), (asked) => asked === where)) return
-        registry.set(askedWhere(id), O.some(where))
-        askWhoIsSignedIn(registry)
-      },
+      (result) =>
+        AsyncResult.matchWithWaiting(result, {
+          onWaiting: () => undefined,
+          onSuccess: () => registry.set(askedWhere(id), O.none()),
+          onDefect: () => undefined,
+          onError: (error) => {
+            if (!ImportNotFound.is(error)) return
+            const where = error.organizationId
+            const of = O.orElse(registry.get(holdOf(id)).owner, () => signedIn(registry))
+            // Removed where the member's rows are: the import page says so (`followRemovalOf`).
+            if (O.exists(of, (one) => one.organizationId === where)) return
+            // Asked once for the organization it was looked for in: a step drawn again over the same answer asks
+            // nothing.
+            if (O.exists(registry.get(askedWhere(id)), (asked) => asked === where)) return
+            registry.set(askedWhere(id), O.some(where))
+            askWhoIsSignedIn(registry)
+          }
+        }),
       { immediate: true }
     )
   })

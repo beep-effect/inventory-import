@@ -9,6 +9,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices"
 import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
+import type * as Config from "effect/Config"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -38,9 +39,14 @@ import {
   isDocument,
   isDocumentIn,
   jobs,
+  unionPackages,
   unreadableProfile
 } from "../src/commands/Check/CheckProfile.schema.ts"
+import { LeftOutReason, MatrixJob } from "../src/commands/Check/CiPartition.schema.ts"
+import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
+import { jobOf } from "../src/commands/Check/CiPlan.rules.ts"
 import { prePushPlan } from "../src/commands/Ci/PrePushPlan.task.ts"
+import { planLine } from "./support/plan.ts"
 import { inTree, json } from "./support/tree.ts"
 
 const label = (path: string) =>
@@ -56,7 +62,7 @@ describe("the always-run list", () => {
     expect(label("packages/catalog/domain/package.json")).toBe("a package.json")
     expect(label(".github/workflows/fallow.yml")).toBe(".github/workflows/")
     expect(label("packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts")).toBe(
-      "packages/tooling/tool/cli/src/commands/Check/"
+      "packages/tooling/tool/cli/src/commands/Check/CheckProfile.schema.ts"
     )
   })
   it("holds nothing that only looks alike", () => {
@@ -98,13 +104,28 @@ describe("what check changed takes as a change to every package", () => {
 })
 
 describe("what a document is", () => {
-  it("is markdown under docs/, goals/ or explorations/, or at the root", () => {
-    for (const path of ["docs/ui.md", "goals/ci-speed/PLAN.md", "explorations/README.md", "CLAUDE.md", "README.md"]) {
+  it("is markdown under docs/, goals/, explorations/, the root's decisions/ or .agents/, or at the root", () => {
+    for (const path of [
+      "docs/ui.md",
+      "goals/ci-speed/PLAN.md",
+      "explorations/README.md",
+      "CLAUDE.md",
+      "README.md",
+      "decisions/2026-12-09-a-choice.md",
+      ".agents/skills/shadcn/SKILL.md",
+      ".agents/traits/no-spread.md"
+    ]) {
       expect(isDocument(path), path).toBe(true)
     }
   })
   it("is not markdown inside a package or an app, nor any other folder", () => {
-    for (const path of ["packages/review/README.md", "apps/inventory/README.md", ".claude/agents/qa.md"]) {
+    for (const path of [
+      "packages/review/README.md",
+      "apps/inventory/README.md",
+      ".claude/agents/qa.md",
+      "packages/review/decisions/a.md",
+      "packages/x/.agents/a.md"
+    ]) {
       expect(isDocument(path), path).toBe(false)
     }
   })
@@ -224,6 +245,46 @@ describe("the profile of a change", () => {
     for (const job of every) expect(profile(job, []).run, job).toBe(true)
     expect(ChangeKind.guards.Unreadable(profile("web", []).change)).toBe(true)
   })
+  it("a workspace's manifest still runs every job, and the root's as what every install reads", () => {
+    for (const job of every) {
+      expect(profile(job, ["packages/review/package.json"]).change, job).toEqual(
+        ChangeKind.cases.Rules.make({ file: "packages/review/package.json", entry: "a package.json", kind: "Rules" })
+      )
+      expect(profile(job, ["package.json"]).change, job).toEqual(
+        ChangeKind.cases.Rules.make({ file: "package.json", entry: "package.json", kind: "Install" })
+      )
+    }
+  })
+  it("a new decision or an agent's guidance is a documents run", () => {
+    for (const path of ["decisions/2026-12-09-a-choice.md", ".agents/skills/shadcn/SKILL.md"]) {
+      for (const job of every) {
+        const answer = profile(job, [path])
+        expect(answer.run, `${job} ${path}`).toBe(job === "rest")
+        expect(documentsOnly(answer), `${job} ${path}`).toBe(true)
+      }
+    }
+  })
+  it("an index of an agent's skill a test reads is code of the workspace whose test reads it", () => {
+    const index = ".agents/skills/effect-first-development/references/module-index/array.md"
+    const read = [
+      ...reads,
+      TaskRead.cases.One.make({
+        reader: "@beep/repo-cli",
+        glob: ".agents/skills/effect-first-development/references/module-index/**"
+      })
+    ]
+    const answer = changeProfile(
+      ProfileInput.make({
+        job: "slow",
+        base: "1234567890abcdef",
+        packages: graph,
+        taskReads: read,
+        changedFiles: [index]
+      })
+    )
+    expect(answer.change).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+    expect(answer.run).toBe(true)
+  })
   it("on documents only, runs rest for the root laws and skips every other job", () => {
     const files = ["docs/ui.md", "goals/ci-speed/PLAN.md", "CLAUDE.md"]
     for (const job of every) {
@@ -288,6 +349,70 @@ describe("the profile of a change", () => {
     const answer = unreadableProfile({ job: "fold", why: "HEAD has no merge base with main" })
     expect(answer.run).toBe(true)
     expect(answer.sentence).toBe("runs: HEAD has no merge base with main, so the change could not be read.")
+  })
+})
+
+describe("the union of the base's graph and the change's", () => {
+  const head = [
+    pkg("@beep/types", "packages/types", {}),
+    pkg("@inventory/review", "packages/review", { dependencies: [], scripts: ["test"] }),
+    pkg("@inventory/catalog-domain", "packages/catalog/domain", { dependencies: ["@beep/types"], scripts: ["test"] })
+  ]
+  const base = [
+    pkg("@beep/types", "packages/types", {}),
+    pkg("@inventory/review", "packages/review", { dependencies: ["@beep/types"], scripts: ["test"] }),
+    pkg("@inventory/catalog-domain", "packages/catalog/domain", {
+      dependencies: ["@beep/types"],
+      scripts: ["test", "prove"]
+    }),
+    pkg("@inventory/gone", "packages/gone", { dependencies: [], scripts: ["prove"] })
+  ]
+  const union = unionPackages(head, base)
+  const decided: {
+    (changedFiles: ReadonlyArray<string>): (job: ProfileJob) => ChangeProfile
+    (job: ProfileJob, changedFiles: ReadonlyArray<string>): ChangeProfile
+  } = dual(2, (job: ProfileJob, changedFiles: ReadonlyArray<string>) =>
+    changeProfile(ProfileInput.make({ job, base: "1234567890abcdef", packages: union, taskReads: [], changedFiles }))
+  )
+  it("keeps an edge and a script the branch removed, and a workspace it deleted", () => {
+    expect(A.map(union, (each) => each.name)).toEqual([
+      "@beep/types",
+      "@inventory/review",
+      "@inventory/catalog-domain",
+      "@inventory/gone"
+    ])
+    expect(
+      A.findFirst(union, (each) => each.name === "@inventory/review").pipe(O.map((each) => each.dependencies))
+    ).toEqual(O.some(["@beep/types"]))
+    expect(
+      A.findFirst(union, (each) => each.name === "@inventory/catalog-domain").pipe(O.map((each) => each.scripts))
+    ).toEqual(O.some(["test", "prove"]))
+  })
+  it("so a branch that drops a script is still judged by the job it ran in main", () => {
+    expect(decided("prove", ["packages/catalog/domain/src/A.ts"]).run).toBe(true)
+  })
+  it("and a deleted workspace's files are its change, not a path nobody knows", () => {
+    const answer = decided("prove", ["packages/gone/src/A.ts"])
+    expect(answer.change).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+    expect(answer.run).toBe(true)
+    expect(decided("web", ["packages/gone/src/A.ts"]).run).toBe(true)
+  })
+  it("a workspace moved or renamed is kept as each side has it, and a file in its folder touches both names", () => {
+    const moved = unionPackages(
+      [pkg("@inventory/renamed", "packages/review", {})],
+      [pkg("@inventory/review", "packages/review", {})]
+    )
+    expect(A.map(moved, (each) => each.name)).toEqual(["@inventory/renamed", "@inventory/review"])
+    const answer = changeProfile(
+      ProfileInput.make({
+        job: "web",
+        base: "1234567890abcdef",
+        packages: [...moved, ...A.filter(graph, (each) => each.name !== "@inventory/review")],
+        taskReads: [],
+        changedFiles: ["packages/review/src/A.ts"]
+      })
+    )
+    expect(answer.sentence).toContain("@inventory/renamed, @inventory/review")
   })
 })
 
@@ -363,6 +488,23 @@ layer(here)("on this repository", (it) => {
             `${job}: ${script}`
           ).toBe(true)
         }
+      }
+    })
+  )
+  it.effect(
+    "an idiom index a test of the CLI reads is code of the CLI; a decision and a skill's guide are documents",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
+      for (const index of [
+        ".agents/skills/effect-first-development/references/module-index/array.md",
+        ".agents/skills/schema-first-development/references/schema-index/README.md"
+      ]) {
+        const answer = yield* decide("slow", [index])
+        expect(answer.change, index).toEqual(ChangeKind.cases.Code.make({ files: 1 }))
+        expect(answer.sentence, index).toContain("@beep/repo-cli")
+      }
+      for (const path of ["decisions/2026-12-09-a-choice.md", ".agents/skills/shadcn/SKILL.md"]) {
+        const answer = yield* decide("rest", [path])
+        expect(documentsOnly(answer), path).toBe(true)
       }
     })
   )
@@ -456,55 +598,83 @@ layer(here)("on this repository", (it) => {
     })
   )
   it.effect(
-    "the workflow asks for every job it has, and no job asks `check affects` any more",
+    "the workflow plans once, allocates each job from the plan, and each job derives the plan again before its work",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
-      for (const job of ["rest", "web", "slow", "two-reviewers", "reason"] as const)
-        expect(Str.includes(`beep check profile ${job} "$BASE"`)(text), job).toBe(true)
-      expect(Str.includes("beep check profile ${{ matrix.profile }}")(text)).toBe(true)
+      expect(Str.includes('run: bun run beep ci plan --github "$BASE"')(text)).toBe(true)
+      for (const job of MatrixJob.literals) {
+        expect(Str.includes(`contains(fromJSON(needs.plan.outputs.jobs), '${job}')`)(text), job).toBe(true)
+        expect(Str.includes(`matrix: \${{ fromJSON(needs.plan.outputs.${job}) }}`)(text), job).toBe(true)
+      }
+      const verify = `run: bun run beep ci plan --verify \${{ join(matrix.partitions, ' --verify ') }} "$BASE"`
+      expect(Str.split(verify)(text)).toHaveLength(MatrixJob.literals.length + 1)
+      // The partitions are the plan's: no job asks a profile of its own, or `check affects`.
+      expect(Str.includes("beep check profile")(text)).toBe(false)
       expect(Str.includes("beep check affects")(text)).toBe(false)
       expect(Str.includes("steps.affects")(text)).toBe(false)
     })
   )
   it.effect(
-    "the preview and the fallow audit ask too, and skip only on `run=false`",
+    "the preview and the two fallow jobs start from the plan's `started` list, derive it again, and ask no profile of their own",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
-      for (const [file, job] of [
-        ["deploy.yml", "preview"],
-        ["fallow.yml", "fallow"]
+      const ci = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
+      expect(Str.includes("started: ${{ steps.plan.outputs.started }}")(ci)).toBe(true)
+      for (const [job, partition] of [
+        ["preview", "preview"],
+        ["audit", "fallow-audit"],
+        ["similar-code-review", "similar-code-review"]
       ] as const) {
+        expect(Str.includes(`contains(fromJSON(needs.plan.outputs.started || '[]'), '${job}')`)(ci), job).toBe(true)
+        expect(Str.includes(`run: bun run beep ci plan --verify ${partition} "$BASE"`)(ci), job).toBe(true)
+      }
+      // A plan job that failed or was cancelled on its own leaves neither fallow job unrun: a review a broken plan
+      // left out cannot pass the required check unrun. The preview needs the plan to succeed.
+      expect(
+        Str.split("(needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), ")(ci)
+      ).toHaveLength(3)
+      // The required review in particular: a failed or cancelled plan job starts it, on a pull request and a group.
+      expect(
+        Str.includes(
+          "if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && (needs.plan.result != 'success' || contains(fromJSON(needs.plan.outputs.started || '[]'), 'similar-code-review')) }}"
+        )(ci)
+      ).toBe(true)
+      // Every `ci plan` of a merge group reads the group's whole change from the main it was built on.
+      expect(Str.includes("  GROUP_BASE: ${{ github.event.merge_group.base_sha }}")(ci)).toBe(true)
+      for (const file of ["deploy.yml", "fallow.yml"]) {
         const text = yield* repo.text(repo.join(repo.root, `.github/workflows/${file}`))
-        expect(Str.includes(`beep check profile ${job} "$BASE"`)(text), file).toBe(true)
-        expect(Str.includes("steps.profile.outputs.run != 'false'")(text), file).toBe(true)
-        expect(Str.includes("steps.profile.outputs.run == 'true'")(text), file).toBe(false)
+        expect(Str.includes("beep check profile")(text), file).toBe(false)
+        expect(Str.includes("pull_request:\n    types: [opened")(text), file).toBe(false)
+        expect(Str.includes("merge_group")(text), file).toBe(false)
       }
     })
   )
   it.effect(
-    "each job a workflow asks a profile for is one the command knows, the proofs' four parts among them",
+    "the workflow runs every partition of the table, in the job the plan allocates it to, and names no other",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError, Repo> {
       const repo = yield* Repo
       const text = yield* repo.text(repo.join(repo.root, ".github/workflows/ci.yml"))
-      const lines = Str.split("\n")(text)
-      const asked = A.flatMap(lines, (line) =>
-        A.flatMap(O.toArray(O.fromNullishOr(/beep check profile (\S+) /.exec(line))), (found) =>
-          O.toArray(A.get(found, 1))
+      // Each job's lines, from its key to the next job's; a step runs a partition when the runner holds it.
+      const sections = Str.split(/^ {2}(?=[a-z-]+:$)/m)(text)
+      const named = (job: MatrixJob): ReadonlyArray<string> =>
+        A.flatMap(
+          A.filter(sections, (section: string) => Str.startsWith(`${job}:`)(section)),
+          (section: string) =>
+            A.flatMap(A.fromIterable(Str.matchAll(/contains\(matrix\.partitions, '([a-z-]+)'\)/g)(section)), (found) =>
+              O.toArray(A.get(found, 1))
+            )
         )
-      )
-      const parts = A.flatMap(lines, (line) =>
-        A.flatMap(O.toArray(O.fromNullishOr(/^\s+- part: (\S+)$/.exec(line))), (found) => O.toArray(A.get(found, 1)))
-      )
-      const profiles = A.flatMap(lines, (line) =>
-        A.flatMap(O.toArray(O.fromNullishOr(/^\s+profile: (\S+)$/.exec(line))), (found) => O.toArray(A.get(found, 1)))
-      )
-      const words = A.flatMap(asked, (word): ReadonlyArray<string> => (word === "${{" ? profiles : A.of(word)))
-      expect(asked.length).toBeGreaterThanOrEqual(5)
-      // The fold and the sample of mutants each on a runner, both asking the fold's profile.
-      expect(parts).toEqual(["prove", "verify", "fold", "mutants"])
-      expect(profiles).toEqual(["prove", "verify", "fold", "fold"])
-      for (const word of words) expect(ProfileJob.is(word), word).toBe(true)
+      for (const job of MatrixJob.literals) {
+        const expected = A.map(
+          A.filter(partitions, (partition) => O.contains(jobOf(partition), job)),
+          (partition) => partition.id
+        )
+        expect(A.isReadonlyArrayNonEmpty(expected), job).toBe(true)
+        // The reasoner's job holds the reasoner alone, so its steps name no partition.
+        if (job === "reason") expect(expected).toEqual(["reason"])
+        else expect(A.sort(A.dedupe(named(job)), Str.Order), job).toEqual(A.sort(expected, Str.Order))
+      }
     })
   )
   it.effect(
@@ -518,30 +688,61 @@ layer(here)("on this repository", (it) => {
   )
 })
 
+/**
+ * The plan `ci plan --github` prints for the fake `beep` below: the root laws on a documents-only change, the package
+ * checks besides on any other, every other partition left out.
+ */
+const fakePlan = (documents: boolean) =>
+  documents
+    ? planLine({
+        allocated: ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"],
+        reason: LeftOutReason.cases.DocumentsOnly.make({ files: 1 })
+      })
+    : planLine({
+        allocated: [
+          "rest-longest",
+          "rest-others",
+          "rest-docs",
+          "rest-app",
+          "laws-ledgers",
+          "laws-scratch",
+          "laws-heavy",
+          "laws-root",
+          "laws-documentation"
+        ],
+        reason: LeftOutReason.cases.NotReached.make({ sentence: "not reached" })
+      })
+
 describe("static reference in the publication plan", () => {
   for (const documents of [true, false]) {
-    it.effect(`selects the browser test after the package build when documents=${documents}`, () =>
-      inTree(
-        {
-          "package.json": json({ name: "root", workspaces: [], scripts: { beep: "bun profile.ts" } }),
-          "profile.ts": `console.log("run=false\\ndocuments=${documents}")`
-        },
-        Effect.gen(function* () {
-          const repo = yield* Repo
-          const steps = yield* prePushPlan({ cwd: repo.root, base: "main" })
-          const selected = A.filter(steps, (step) => step.name === "CI static reference")
-          expect(A.map(selected, (step) => step.args)).toEqual(
-            documents ? [] : [["run", "--cwd", "apps/docs", "test:reference"]]
-          )
-          if (!documents) {
-            const names = A.map(steps, (step) => step.name)
-            expect(A.zip(names, A.drop(names, 1))).toContainEqual([
-              "CI packages (other workspaces)",
-              "CI static reference"
-            ])
-          }
-        })
-      )
+    it.effect(
+      `selects the browser test after the package build when documents=${documents}`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | Config.ConfigError> {
+        const plan = yield* fakePlan(documents)
+        return yield* inTree(
+          {
+            "package.json": json({ name: "root", workspaces: [], scripts: { beep: "bun profile.ts" } }),
+            // `ci plan` prints the plan that every step of the hook reads.
+            "plan.txt": plan,
+            "profile.ts": `console.log(await Bun.file("plan.txt").text())`
+          },
+          Effect.gen(function* () {
+            const repo = yield* Repo
+            const steps = yield* prePushPlan({ cwd: repo.root, base: "main", stage: "reached" })
+            const selected = A.filter(steps, (step) => step.name === "CI static reference")
+            expect(A.map(selected, (step) => step.args)).toEqual(
+              documents ? [] : [["run", "--cwd", "apps/docs", "test:reference"]]
+            )
+            if (!documents) {
+              const names = A.map(steps, (step) => step.name)
+              expect(A.zip(names, A.drop(names, 1))).toContainEqual([
+                "CI packages (other workspaces)",
+                "CI static reference"
+              ])
+            }
+          })
+        )
+      })
     )
   }
 })

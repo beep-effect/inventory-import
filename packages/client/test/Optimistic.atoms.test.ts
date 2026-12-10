@@ -36,12 +36,9 @@ import type { NotSentElsewhere } from "@inventory/client/Member.runtime"
 import { provideMember } from "@inventory/client/Member.runtime"
 import { optimisticWrite, shown } from "@inventory/client/Optimistic.atoms"
 import { optimisticChange } from "@inventory/client/Optimistic.rules"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
-import { DisplayName } from "@inventory/kernel/Text"
 
 import { libraryClockFaked, libraryTimePasses, registryOnTestClock, settle } from "./TestWorld.fixture"
-import { assertedValue } from "./support"
+import { assertedValue, memberOf } from "./support"
 
 class Item extends S.Opaque<Item, { readonly brand: unique symbol }>()(
   S.Struct({ name: S.String, unit: S.String }).annotate({
@@ -84,13 +81,13 @@ const toast = vi.hoisted(() =>
       title: string,
       options: {
         readonly description: string
-        readonly action?: { readonly label: string; readonly onClick: () => void }
+        readonly action?: { readonly label: string; readonly onAction: () => void }
       }
     ) => void
   >()
 )
 
-vi.mock("sonner", () => ({ toast: { error: toast } }))
+vi.mock("@ui-sdk/react/toast", () => ({ toast: { error: toast } }))
 
 beforeEach(() => {
   toast.mockClear()
@@ -104,17 +101,6 @@ interface ServerShape {
   readonly edit: (edit: Edit) => Effect.Effect<Item, Refused>
 }
 class Server extends Context.Service<Server, ServerShape>()("@inventory/client/test/Optimistic.atoms.test/Server") {}
-
-const memberOf = (organization: string) =>
-  O.some(
-    Member.make({
-      id: MemberId.make("mem_dana"),
-      name: DisplayName.make("Dana Whitfield"),
-      role: "admin",
-      organizationId: OrganizationId.make(organization),
-      organizationName: DisplayName.make(organization)
-    })
-  )
 
 const worldStart = {
   idleTTL: O.none<number>(),
@@ -252,7 +238,7 @@ const world = Effect.fnUntraced(function* (
       3,
       (input: Edit, _registry: AtomRegistry.AtomRegistry, _cause: Cause.Cause<NotSentElsewhere | Refused>) => ({
         label: "Edit again",
-        onClick: () => {
+        onAction: () => {
           retried.push(input)
         }
       })
@@ -614,13 +600,13 @@ it.effect(
     expect(t.seen()).toEqual({ item: { name: "Bolt", unit: "each" }, waiting: false })
     expect(toast).toHaveBeenCalledExactlyOnceWith("That did not work", {
       description: "The item was not saved. This item was changed by someone else.",
-      action: { label: "Edit again", onClick: expect.any(Function) }
+      action: { label: "Edit again", onAction: expect.any(Function) }
     })
     expect(t.retried).toEqual([])
     const call = toast.mock.calls[0]
     assertDefined(call)
     assertDefined(call[1].action)
-    call[1].action.onClick()
+    call[1].action.onAction()
     expect(t.retried).toEqual([rejected])
   })
 )

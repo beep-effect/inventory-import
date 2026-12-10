@@ -12,21 +12,52 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as TestSchema from "effect/testing/TestSchema"
 
+import { CellAt, EditProblem, EditValue, RecordKey } from "@beep/table-schema/Edit"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+
+import { initial } from "@inventory/data-table/CellEdit.data"
+import { update } from "@inventory/data-table/CellEdit.rules"
+import type { KeyPress } from "@inventory/data-table/EditKeys.rules"
+import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "@inventory/data-table/EditKeys.rules"
+import { editorOf } from "@inventory/data-table/EditPolicy.rules"
+import { readingOf } from "@inventory/data-table/EditReading.rules"
+import { headingLine, totalsLine } from "@inventory/data-table/GridMove.data"
+import { gridIntent, itemLine, rowKeyOfLine, settle } from "@inventory/data-table/GridMove.rules"
+import type { EditableElement } from "@inventory/data-table/MenuKeys.rules"
+import { isEditableElement } from "@inventory/data-table/MenuKeys.rules"
+import { DraftReading } from "@inventory/data-table/values/DraftReading.value"
+import { EditAccess, EditIntent, EditKey, EditorKey } from "@inventory/data-table/values/EditorKey.value"
+import type { EditorKind } from "@inventory/data-table/values/EditorKind.value"
+import {
+  GridAt,
+  GridFocus,
+  GridIntent,
+  GridKey,
+  GridLine,
+  GridOutline
+} from "@inventory/data-table/values/GridState.value"
+import { Intent } from "@inventory/data-table/values/Intent.value"
+import { Message } from "@inventory/data-table/values/Message.value"
+
 import { itemsTable } from "../../DataTable.data.tsx"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { DraftReading, Intent, Message, initial, update } from "../../primitives/CellEdit.state.ts"
-import type { KeyPress } from "../../primitives/EditKeys.rules.ts"
-import { doubleClickIntent, editIntent, editKeyOf, editorKeyOf, tabTarget } from "../../primitives/EditKeys.rules.ts"
-import { EditAccess, EditIntent, EditKey, EditorKey } from "../../primitives/EditKeys.ts"
-import { gridIntent, headingLine, itemLine, rowKeyOfLine, settle, totalsLine } from "../../primitives/GridMove.rules.ts"
-import { GridAt, GridFocus, GridIntent, GridKey, GridLine, GridOutline } from "../../primitives/GridMove.ts"
-import type { EditableElement } from "../../primitives/MenuKeys.rules.ts"
-import { isEditableElement } from "../../primitives/MenuKeys.rules.ts"
 import { itemReadingOf } from "../../source/ItemReadings.data.ts"
-import type { EditorKind } from "../../table/Edit.policy.ts"
-import { editorOf } from "../../table/Edit.policy.ts"
-import { CellAt, EditProblem, EditValue, RecordKey } from "../../table/Edit.ts"
-import { readingOf } from "../../table/EditReading.rules.ts"
+
+/** Whether a press holds no modifier key. */
+const isPlain = (event: KeyPress): boolean => !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
+
+/** Whether a press may open an edit: a plain Enter or F2 outside an editor. */
+const opensAnEdit = (input: { readonly event: KeyPress; readonly inEditor: boolean }): boolean =>
+  !input.inEditor && isPlain(input.event) && (input.event.key === "Enter" || input.event.key === "F2")
+
+/** Whether a press may undo an edit: an editor's Ctrl+Z or Cmd+Z alone, outside an editor. */
+const undoesAnEdit = (input: {
+  readonly event: KeyPress
+  readonly inEditor: boolean
+  readonly isEditor: boolean
+}): boolean => {
+  const { event, inEditor, isEditor } = input
+  return !inEditor && isEditor && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey
+}
 
 // A key pressed alone; a press with modifiers spreads this one and sets them.
 const press = (key: string): KeyPress => ({
@@ -186,13 +217,9 @@ describe("which presses reach an edit or an undo", () => {
         onNone: () => undefined,
         onSome: (key) => {
           const intent = editIntent(outline, at(itemLine("a"), column), key, isEditor ? editor : viewer)
-          const plain = !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey
           if (EditIntent.guards.Edit(intent) || EditIntent.guards.Explain(intent))
-            expect(!inEditor && plain && (event.key === "Enter" || event.key === "F2")).toBe(true)
-          if (EditIntent.guards.Undo(intent))
-            expect(!inEditor && isEditor && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey).toBe(
-              true
-            )
+            expect(opensAnEdit({ event, inEditor })).toBe(true)
+          if (EditIntent.guards.Undo(intent)) expect(undoesAnEdit({ event, inEditor, isEditor })).toBe(true)
         }
       })
     },

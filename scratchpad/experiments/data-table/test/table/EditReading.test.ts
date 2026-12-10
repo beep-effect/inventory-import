@@ -9,15 +9,18 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { EditValue } from "@beep/table-schema/Edit"
+import { DecimalText } from "@beep/table-schema/Value"
+import { sharedCodec } from "@beep/table-schema/ValueBehavior"
+
+import { emptySentence, floorReading, readingOf } from "@inventory/data-table/EditReading.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
+
 import { itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeTable } from "../../EveryType.data.tsx"
-import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
-import { sharedCodec } from "../../core/Value/Value.behavior.ts"
-import { Day, DecimalText } from "../../core/Value/Value.model.ts"
 import { itemFormWords, itemReadingOf } from "../../source/ItemReadings.data.ts"
-import { EditValue } from "../../table/Edit.ts"
-import { emptySentence, floorReading, readingOf } from "../../table/EditReading.rules.ts"
-import type { ResolvedColumn } from "../../table/Resolve.ts"
 
 const items = Result.getOrThrow(itemsTable)
 const everyType = Result.getOrThrow(everyTypeTable)
@@ -102,7 +105,7 @@ describe("how a cell's box reads what is typed", () => {
     expect(read("quantityOnHand", "0")).toEqual(EditValue.cases.Integer.make({ value: 0 }))
     expect(read("reorderPoint", "")).toEqual(EditValue.cases.Blank.make({}))
     expect(read("firstReceivedOn", "")).toEqual(EditValue.cases.Blank.make({}))
-    const day = Result.getOrThrow(S.decodeResult(Day)("2024-06-19"))
+    const day = Result.getOrThrow(S.decodeResult(CalendarDay)("2024-06-19"))
     expect(read("firstReceivedOn", "2024-06-19")).toEqual(EditValue.cases.Date.make({ value: day }))
   })
 

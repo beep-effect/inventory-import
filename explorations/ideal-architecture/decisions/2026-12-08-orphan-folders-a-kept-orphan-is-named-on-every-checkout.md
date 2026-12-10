@@ -11,7 +11,6 @@ options:
   - "Fail `bun run check` on them"
 recommended: "One line each, every checkout"
 answer: "One line each, every checkout"
-decides: goals/check-footprint#16
 ---
 
 I chose how the hook speaks of an

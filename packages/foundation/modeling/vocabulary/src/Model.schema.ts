@@ -1065,6 +1065,19 @@ export declare namespace ClassTerm {
   }
 }
 
+/** The encoded side of `propertyFields`, which a relation and an attribute share. */
+interface PropertyFieldsEncoded {
+  readonly prefLabel: Label.Encoded
+  readonly altLabels?: ReadonlyArray<Label.Encoded>
+  readonly definition: Definition.Encoded
+  readonly ratification: Ratification.Encoded
+  readonly deprecation?: Deprecation.Encoded
+  readonly domain?: ClassKey.Encoded
+  readonly subPropertyOf?: GistPropertyParent.Encoded
+  readonly evidence?: Evidence.Encoded
+  readonly designation?: Designation.Encoded
+}
+
 /**
  * A relation, stated in one direction only
  *
@@ -1087,16 +1100,7 @@ export declare namespace ObjectPropertyTerm {
    *
    * @category models
    */
-  export interface Encoded {
-    readonly prefLabel: Label.Encoded
-    readonly altLabels?: ReadonlyArray<Label.Encoded>
-    readonly definition: Definition.Encoded
-    readonly ratification: Ratification.Encoded
-    readonly deprecation?: Deprecation.Encoded
-    readonly domain?: ClassKey.Encoded
-    readonly subPropertyOf?: GistPropertyParent.Encoded
-    readonly evidence?: Evidence.Encoded
-    readonly designation?: Designation.Encoded
+  export interface Encoded extends PropertyFieldsEncoded {
     readonly range: RangeTarget.Encoded
   }
 }
@@ -1123,16 +1127,7 @@ export declare namespace DatatypePropertyTerm {
    *
    * @category models
    */
-  export interface Encoded {
-    readonly prefLabel: Label.Encoded
-    readonly altLabels?: ReadonlyArray<Label.Encoded>
-    readonly definition: Definition.Encoded
-    readonly ratification: Ratification.Encoded
-    readonly deprecation?: Deprecation.Encoded
-    readonly domain?: ClassKey.Encoded
-    readonly subPropertyOf?: GistPropertyParent.Encoded
-    readonly evidence?: Evidence.Encoded
-    readonly designation?: Designation.Encoded
+  export interface Encoded extends PropertyFieldsEncoded {
     readonly datatype: XsdDatatype.Encoded
   }
 }

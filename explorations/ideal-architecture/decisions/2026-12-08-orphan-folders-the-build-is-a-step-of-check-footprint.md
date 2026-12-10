@@ -11,7 +11,6 @@ options:
   - "Decisions only for now"
 recommended: "A step of goals/check-footprint"
 answer: "A step of goals/check-footprint"
-decides: goals/check-footprint#16
 ---
 
 I chose how the clean-up of

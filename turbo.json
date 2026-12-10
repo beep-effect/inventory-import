@@ -52,21 +52,43 @@
         "@beep/d1#doc-findings",
         "@beep/doc-model#doc-findings",
         "@beep/duckdb#doc-findings",
+        "@beep/github-commands#doc-findings",
+        "@beep/github-references#doc-findings",
+        "@beep/github-reporting#doc-findings",
+        "@beep/glob#doc-findings",
         "@beep/identity#doc-findings",
         "@beep/infra#doc-findings",
+        "@beep/iri#doc-findings",
+        "@beep/jsonc#doc-findings",
+        "@beep/jsonl#doc-findings",
         "@beep/locale#doc-findings",
+        "@beep/lockfiles#doc-findings",
+        "@beep/managed-section#doc-findings",
+        "@beep/markdown#doc-findings",
+        "@beep/npm-spec#doc-findings",
         "@beep/observability#doc-findings",
         "@beep/openrouter#doc-findings",
+        "@beep/package-json#doc-findings",
+        "@beep/quickbooks-online#doc-findings",
+        "@beep/rdf#doc-findings",
         "@beep/redaction#doc-findings",
         "@beep/repo-cli#doc-findings",
+        "@beep/sbom#doc-findings",
         "@beep/schema#doc-findings",
+        "@beep/semver#doc-findings",
+        "@beep/spdx#doc-findings",
         "@beep/system-chrome#doc-findings",
+        "@beep/table-schema#doc-findings",
         "@beep/test-throw#doc-findings",
+        "@beep/text#doc-findings",
+        "@beep/toml#doc-findings",
+        "@beep/tsconfig#doc-findings",
         "@beep/types#doc-findings",
         "@beep/unsafe-assert#doc-findings",
         "@beep/utils#doc-findings",
         "@beep/vocabulary#doc-findings",
         "@beep/xlsx#doc-findings",
+        "@beep/yaml#doc-findings",
         "@inventory/access-contract#doc-findings",
         "@inventory/access-domain#doc-findings",
         "@inventory/access-host#doc-findings",
@@ -78,6 +100,7 @@
         "@inventory/catalog-host#doc-findings",
         "@inventory/catalog-web#doc-findings",
         "@inventory/client#doc-findings",
+        "@inventory/data-table#doc-findings",
         "@inventory/docs#doc-findings",
         "@inventory/form#doc-findings",
         "@inventory/kernel#doc-findings",
@@ -108,9 +131,9 @@
     // Its tests run that law with the root's own profile and the installed packages, whose deprecation notes they
     // expect word for word: the same installed manifests are inputs here. One of its tests reads the workflows GitHub
     // runs (test/DeployWorkflow.test.ts), so a change to a workflow alone runs the tests again and is never replayed.
-    // The plan guard's and the deploy jobs' tests read three sources of other packages, which the CLI does not depend
-    // on (test/support/rootSources.ts): the stack, for the database's name, and the model's Worker and its backfill
-    // wait, for the Worker's name and the wait each deploy job must outlast. They are inputs too, so a rename there or
+    // The plan guard's and the deploy jobs' tests read four sources of other packages, which the CLI does not depend
+    // on (test/support/rootSources.ts): the stack, for the database's name, and the model's Worker, its runtime and its
+    // backfill wait, for the Worker's name and the wait each deploy job must outlast. They are inputs too, so a rename there or
     // a longer wait runs the tests again instead of replaying their pass.
     // Another reads every turbo.json (test/TurboCache.test.ts), and the Node pinned in `.tool-versions`, a global input.
     // And `test/Forward.test.ts` starts the app's and the ontology's CLIs through `beep app` and `beep ontology` and
@@ -122,7 +145,10 @@
         "$TURBO_ROOT$/.github/workflows/**",
         "$TURBO_ROOT$/packages/infra/src/Inventory.stack.ts",
         "$TURBO_ROOT$/apps/model/src/ModelWorker.main.ts",
+        "$TURBO_ROOT$/apps/model/src/ModelRuntime.host.ts",
         "$TURBO_ROOT$/apps/model/src/BackfillWait.data.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/test/SignInBrowser.slow.test.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/app-map/test/fixtures/WallClock.fixture.ts",
         "$TURBO_ROOT$/apps/inventory/cli/src/**",
         "$TURBO_ROOT$/packages/ontology/src/**",
         "$TURBO_ROOT$/turbo.json",
@@ -131,6 +157,7 @@
         "$TURBO_ROOT$/vitest.shared.ts",
         "$TURBO_ROOT$/.oxlintrc.deprecated-apis.jsonc",
         "$TURBO_ROOT$/.oxlintrc.misused-spread.jsonc",
+        "$TURBO_ROOT$/.oxlintrc.typed-lint.jsonc",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/node_modules/*/package.json",
@@ -156,8 +183,9 @@
       "dependsOn": ["transit", "@beep/repo-cli#transit", "encoded:write", "examples:write"],
       "outputs": []
     },
-    // The production build and its identity check. Cloudflare's Vite plugin copies a `.dev.vars` (and a `.env`) it
-    // finds beside the app into `dist`, for `vite preview`; that file holds the workstation's secrets, so it is
+    // The production build and its identity check. A package builds into `dist`, the app's Worker into the Cloudflare
+    // plugin's `.cloudflare/output`. The plugin copied a `.dev.vars` (and a `.env`) it found beside the app into its
+    // output, for `vite preview`; that file holds the workstation's secrets, so it is
     // never part of the result turbo stores and may share. `test/TurboCache.test.ts` of the CLI holds these lines.
     // What the build reads from the environment is in its hash: which of wrangler's environments it builds for, the
     // bundle report's switch, and the mark Alchemy sets when it runs the build itself.
@@ -167,7 +195,18 @@
       "passThroughEnv": ["RAYON_NUM_THREADS"],
       "dependsOn": ["transit", "encoded:write", "examples:write"],
       "env": ["CLOUDFLARE_ENV", "BUNDLE_REPORT", "ALCHEMY_CLOUDFLARE_VITE_INJECTED"],
-      "outputs": ["dist/**", "!dist/**/.dev.vars", "!dist/**/.dev.vars.*", "!dist/**/.env", "!dist/**/.env.*"]
+      "outputs": [
+        "dist/**",
+        "!dist/**/.dev.vars",
+        "!dist/**/.dev.vars.*",
+        "!dist/**/.env",
+        "!dist/**/.env.*",
+        ".cloudflare/output/**",
+        "!.cloudflare/output/**/.dev.vars",
+        "!.cloudflare/output/**/.dev.vars.*",
+        "!.cloudflare/output/**/.env",
+        "!.cloudflare/output/**/.env.*"
+      ]
     },
     // Type-check with the Effect diagnostics.
     // A package's check is the type checker over its own files and what it imports, which its `transit` brings. It
@@ -201,21 +240,43 @@
         "@beep/d1#docs:model",
         "@beep/doc-model#docs:model",
         "@beep/duckdb#docs:model",
+        "@beep/github-commands#docs:model",
+        "@beep/github-references#docs:model",
+        "@beep/github-reporting#docs:model",
+        "@beep/glob#docs:model",
         "@beep/identity#docs:model",
         "@beep/infra#docs:model",
+        "@beep/iri#docs:model",
+        "@beep/jsonc#docs:model",
+        "@beep/jsonl#docs:model",
         "@beep/locale#docs:model",
+        "@beep/lockfiles#docs:model",
+        "@beep/managed-section#docs:model",
+        "@beep/markdown#docs:model",
+        "@beep/npm-spec#docs:model",
         "@beep/observability#docs:model",
         "@beep/openrouter#docs:model",
+        "@beep/package-json#docs:model",
+        "@beep/quickbooks-online#docs:model",
+        "@beep/rdf#docs:model",
         "@beep/redaction#docs:model",
         "@beep/repo-cli#docs:model",
+        "@beep/sbom#docs:model",
         "@beep/schema#docs:model",
+        "@beep/semver#docs:model",
+        "@beep/spdx#docs:model",
         "@beep/system-chrome#docs:model",
+        "@beep/table-schema#docs:model",
         "@beep/test-throw#docs:model",
+        "@beep/text#docs:model",
+        "@beep/toml#docs:model",
+        "@beep/tsconfig#docs:model",
         "@beep/types#docs:model",
         "@beep/unsafe-assert#docs:model",
         "@beep/utils#docs:model",
         "@beep/vocabulary#docs:model",
         "@beep/xlsx#docs:model",
+        "@beep/yaml#docs:model",
         "@inventory/access-contract#docs:model",
         "@inventory/access-domain#docs:model",
         "@inventory/access-host#docs:model",
@@ -227,6 +288,7 @@
         "@inventory/catalog-host#docs:model",
         "@inventory/catalog-web#docs:model",
         "@inventory/client#docs:model",
+        "@inventory/data-table#docs:model",
         "@inventory/docs#docs:model",
         "@inventory/form#docs:model",
         "@inventory/kernel#docs:model",
@@ -294,6 +356,7 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/EffectImports.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Encoded.check.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Internals.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/Shapes.check.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/budget.ts",
@@ -302,6 +365,7 @@
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/generatedTestSources.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importPathsCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/importsCode.ts",
+        "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/internalsCode.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/kit.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts",
         "$TURBO_ROOT$/packages/tooling/tool/cli/src/commands/Laws/internal/lines.ts",
@@ -405,6 +469,14 @@
     // Pwned). The service's answer is in no file, so a result is never replayed. `PROPERTY_RUNS` is named so it
     // reaches the task under strict `envMode`, as the slow tests' limits provide it (vitest.shared.ts).
     "test:live": { "dependsOn": ["transit"], "cache": false, "env": ["PROPERTY_RUNS"] },
+    // The second set of a package's fast tests, where one package's tests are cut in two by their files (its
+    // vitest.config.ts names both sets): the same task as `test` over the other set, with its own cache key.
+    "test:second": {
+      "dependsOn": ["transit", "encoded:write", "examples:write"],
+      "env": ["PROPERTY_RUNS"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/vitest.shared.ts"],
+      "outputs": []
+    },
     // The slow tests: workerd, a real D1 database and sign-in. Everything they read is in their package or one it
     // imports, so like the fast tests they are replayed until one of those changes. Their limits provide
     // `PROPERTY_RUNS` too (vitest.shared.ts), so it is in the hash, as it is in the fast tests'. `SLOW_SHARD` names the

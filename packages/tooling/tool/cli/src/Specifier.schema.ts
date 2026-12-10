@@ -7,6 +7,7 @@
  */
 
 import * as A from "effect/Array"
+import * as Chunk from "effect/Chunk"
 import * as Filter from "effect/Filter"
 import { pipe } from "effect/Function"
 import * as Match from "effect/Match"
@@ -386,6 +387,25 @@ export const relativePathOf = (text: string): O.Option<string> =>
   O.flatMap(readModuleSpecifier(text), (parts) =>
     ModuleSpecifierParts.guards.Relative(parts) ? O.some(parts.path) : O.none()
   )
+
+/**
+ * A slash path with its `.` and empty parts dropped and each `..` taking off the part before it; a `..` with no part
+ * before it is dropped too.
+ *
+ * **Example** (Joining a folder and a relative specifier)
+ *
+ * ```ts
+ * import { normalizedPath } from "./Specifier.schema.ts"
+ *
+ * normalizedPath("a/b/../c/./d") // => "a/c/d"
+ * ```
+ *
+ * @category converting
+ */
+export const normalizedPath = (path: string): string =>
+  A.reduce(Str.split("/")(path), Chunk.empty<string>(), (so, part) =>
+    part === "." || Str.isEmpty(part) ? so : part === ".." ? Chunk.drop(so, 1) : Chunk.prepend(so, part)
+  ).pipe(Chunk.reverse, A.join("/"))
 
 /**
  * What a package.json dependency is written as

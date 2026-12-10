@@ -4,11 +4,15 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example, examples } from "../../Door.data.ts"
+import { emit } from "../../Report.schema.ts"
+import { safeFixSpecs } from "../Fix/SafeFixes.data.ts"
 import { SafeFixes } from "../Fix/SafeFixes.service.ts"
+import { SweepFinding, ledgersLowered } from "../Laws/Sweep.check.ts"
 import { lintFix, lintFixStaged } from "./LintFix.task.ts"
 
 const full = Flag.Boolean("full").pipe(
@@ -46,6 +50,27 @@ export const lintFixCommand = Command.make("fix", { full, staged }, (flags) =>
 )
 
 /**
+ * A sweep of the laws' safe fixes: every file fixed with no ledger guarded, then each of those laws' ledgers lowered
+ * to what the tree holds.
+ *
+ * @category programs
+ */
+export const lintSweepCommand = Command.make("sweep", {}, () =>
+  lintFix({ full: true, safeFixes: SafeFixes.layerSweep }).pipe(
+    Effect.andThen(ledgersLowered(safeFixSpecs)),
+    Effect.flatMap(emit(SweepFinding.sweepSentence))
+  )
+).pipe(
+  Command.withShortDescription(
+    "lint fix --full with the laws' safe fixes applied to the files their ledgers hold too, then those ledgers lowered"
+  ),
+  Command.withDescription(
+    "A sweep: run `lint fix --full` with each law's safe fix applied to the files that law's ledger holds places for too, which `lint fix` and the edit hook leave alone, then lower the ledger of each law with a safe fix to what the tree now holds, never raising one. Its output, committed alone on fresh `main`, is a sweep's pull request (`docs/standards/sweeps.md`)"
+  ),
+  example({ does: "Fixes every file past the ledgers and lowers the ledgers of the laws with a safe fix" })
+)
+
+/**
  * The lint's commands.
  *
  * @category programs
@@ -53,5 +78,5 @@ export const lintFixCommand = Command.make("fix", { full, staged }, (flags) =>
 export const lintCommand = Command.make("lint").pipe(
   Command.withDescription("The lint's fixers"),
   example({ words: "--help", does: "Lists the lint's fixers" }),
-  Command.withSubcommands([lintFixCommand])
+  Command.withSubcommands([lintFixCommand, lintSweepCommand])
 )

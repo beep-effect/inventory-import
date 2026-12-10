@@ -4,7 +4,7 @@ title: "A defect is named at its place: no Effect.orDie, a caught error turned i
 date: 2026-12-01
 state: answered
 governs:
-  - packages/catalog/host/src/internal/ownValue.ts
+  - packages/kernel/src/Invariant.errors.ts
 ---
 
 With [which failures may be a defect](2026-12-01-a-failure-may-be-a-defect-only-where-right-code-or-a-good-deploy-rules-it-out.md)

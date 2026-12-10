@@ -11,6 +11,7 @@ import * as Tuple from "effect/Tuple"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 import { withStatics } from "@beep/schema/SchemaUtils"
+import { jsonCollection } from "@beep/schema/Wire"
 
 import { RepositoryName } from "./Common.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -80,13 +81,7 @@ export class CheckRun extends S.Opaque<CheckRun, { readonly brand: unique symbol
     conclusion: Conclusion.pipe(S.annotateKey({ description: "How it ended" }))
   }).pipe($I.annotate("CheckRun", { description: "One check run" }))
 ) {
-  static readonly Collection = S.Array(CheckRun).pipe(
-    withStatics((collection) => ({
-      FromJson: S.fromJsonString(collection).pipe(
-        withStatics((codec) => ({ decodeUnknownEffect: S.decodeUnknownEffect(codec) }))
-      )
-    }))
-  )
+  static readonly Collection = jsonCollection(CheckRun)
 }
 
 export declare namespace CheckRun {

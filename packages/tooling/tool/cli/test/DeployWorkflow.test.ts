@@ -33,7 +33,7 @@ import { parse } from "yaml"
 import type { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { TESTED_MAIN_STEP } from "../src/commands/Pr/PrMerge.rules.ts"
-import { backfillWaitSource, modelWorkerSource, workflowsFolder } from "./support/rootSources.ts"
+import { backfillWaitSource, modelRuntimeSource, workflowsFolder } from "./support/rootSources.ts"
 import { inTree } from "./support/tree.ts"
 
 const here = Repo.layer().pipe(Layer.provide(Digest.layerWebCrypto), Layer.provide(NodeServices.layer))
@@ -82,11 +82,23 @@ const text = Effect.fn("text")(function* (name: string): Effect.fn.Return<string
   return yield* repo.text(repo.join(repo.root, workflowsFolder, name))
 })
 
-/** The deploy workflow, parsed. A key the schema does not name is an error, not ignored. */
+/** The pull request's preview, a job of CI's workflow that its plan starts, parsed alone. */
+const ciPreview = Effect.gen(function* () {
+  const source = yield* text("ci.yml")
+  const parsed = yield* S.decodeUnknownEffect(S.Struct({ jobs: S.Struct({ preview: S.Unknown }) }))(parse(source))
+  return yield* S.decodeUnknownEffect(Job, { onExcessProperty: "error" })(parsed.jobs.preview)
+})
+
+/**
+ * The deploy workflow, parsed, with the preview's job beside its own: every deploy and its removal, wherever its
+ * workflow is. A key the schema does not name is an error, not ignored.
+ */
 const deploy = Effect.gen(function* () {
   const source = yield* text("deploy.yml")
   const parsed: unknown = parse(source)
-  return yield* S.decodeUnknownEffect(Workflow, { onExcessProperty: "error" })(parsed)
+  const workflow = yield* S.decodeUnknownEffect(Workflow, { onExcessProperty: "error" })(parsed)
+  const preview = yield* ciPreview
+  return { on: workflow.on, permissions: workflow.permissions, jobs: R.set(workflow.jobs, "preview", preview) }
 })
 
 /** One fact about each job, by the job's name. */
@@ -164,11 +176,11 @@ const onlyTheBranchsHead = 'bun run beep ci release-head "$BRANCH" "$TAG" "$CHEC
 
 layer(here)("the deploy workflow", (it) => {
   it.effect(
-    "starts on a pull request and on CI's completed run on main or a release branch, on no push of a tag or a branch, and may only read the repository",
+    "starts when a pull request closes and on CI's completed run on main or a release branch, on no push of a tag or a branch, and may only read the repository",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const workflow = yield* deploy
       expect(workflow.on).toEqual({
-        pull_request: { types: ["opened", "synchronize", "reopened", "closed"] },
+        pull_request: { types: ["closed"] },
         workflow_run: { workflows: ["CI"], types: ["completed"], branches: ["main", "release/**"] }
       })
       expect(workflow.permissions).toEqual({ contents: "read" })
@@ -184,11 +196,11 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "has five jobs, each on its own event, and production only after the release's guard named a tag",
+    "has five jobs, each on its own event, the preview only when CI's plan starts it, and production only after the release's guard named a tag",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
       expect(each(jobs, (job) => flat(job.if))).toEqual({
-        preview: `github.event_name == 'pull_request' && github.event.action != 'closed' && ${ownPullRequest}`,
+        preview: `github.event_name == 'pull_request' && github.event.action != 'closed' && ${ownPullRequest} && contains(fromJSON(needs.plan.outputs.started || '[]'), 'preview')`,
         cleanup: `github.event_name == 'pull_request' && github.event.action == 'closed' && ${ownPullRequest}`,
         staging: greenMain,
         "release-tag": greenRelease,
@@ -203,7 +215,7 @@ layer(here)("the deploy workflow", (it) => {
         production: {}
       })
       expect(each(jobs, (job) => O.getOrElse(O.fromUndefinedOr(job.needs), () => "nothing"))).toEqual({
-        preview: "nothing",
+        preview: "plan",
         cleanup: "nothing",
         staging: "nothing",
         "release-tag": "nothing",
@@ -229,9 +241,11 @@ layer(here)("the deploy workflow", (it) => {
           A.dedupe(
             A.flatMap([job.env ?? {}, ...A.map(job.steps, (step) => step.env ?? {})], (settings) =>
               A.flatMap(R.values(settings), (value) =>
-                A.map(
-                  A.fromIterable(Str.matchAll(/\$\{\{ (secrets|vars)\.([A-Z_]+) \}\}/g)(value)),
-                  (found) => `${found[1]}.${found[2]}`
+                A.flatMap(A.fromIterable(Str.matchAll(/\$\{\{([\s\S]*?)\}\}/g)(value)), (expr) =>
+                  A.map(
+                    A.fromIterable(Str.matchAll(/\b(secrets|vars)\.([A-Z_]+)\b/g)(expr[1] ?? "")),
+                    (found) => `${found[1]}.${found[2]}`
+                  )
                 )
               )
             )
@@ -246,6 +260,7 @@ layer(here)("the deploy workflow", (it) => {
         ],
         cleanup: ["secrets.CLOUDFLARE_API_TOKEN", "vars.CLOUDFLARE_ACCOUNT_ID"],
         staging: [
+          "secrets.NEON_API_KEY",
           "secrets.SIGN_UP",
           "secrets.STAGING_CLOUDFLARE_API_TOKEN",
           "secrets.STAGING_TEST_ACCOUNT_PASSWORD",
@@ -253,6 +268,8 @@ layer(here)("the deploy workflow", (it) => {
           "vars.DOCS_PUBLIC_HOSTNAME",
           "vars.PREVIEW_CLOUDFLARE_ACCOUNT_ID",
           "vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID",
+          "vars.STAGING_AUTH_NEON_ORG",
+          "vars.STAGING_AUTH_STORE",
           "vars.STAGING_CLOUDFLARE_ACCOUNT_ID",
           "vars.STAGING_DEPLOY_ENABLED",
           "vars.TELEMETRY_COLLECTOR_URL",
@@ -270,10 +287,10 @@ layer(here)("the deploy workflow", (it) => {
           "vars.TELEMETRY_TRACE_SAMPLING_RATE"
         ]
       })
-      // No secret is read anywhere else in the file: not in a command, not in a step's `with`.
+      // No secret is read anywhere else in deploy.yml: not in a command, not in a step's `with`.
       const source = yield* text("deploy.yml")
       expect(A.length(Str.split("secrets.")(source)) - 1).toBe(
-        A.length(A.flatMap(R.values(each(jobs, read)), A.filter(Str.startsWith("secrets."))))
+        A.length(A.flatMap(R.values(each(R.remove(jobs, "preview"), read)), A.filter(Str.startsWith("secrets."))))
       )
     })
   )
@@ -291,7 +308,7 @@ layer(here)("the deploy workflow", (it) => {
         preview: [
           install,
           maskEmails,
-          "(What the change is)",
+          "(The plan holds this job's work)",
           "(Show the plan)",
           "(Stop a plan that loses the database)",
           "(Deploy the preview)"
@@ -366,9 +383,9 @@ layer(here)("the deploy workflow", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* deploy
       const checkout = (job: Job) =>
-        A.flatMap(job.steps, (step) => (step.uses === "actions/checkout@v4" ? [step.with ?? {}] : []))
+        A.flatMap(job.steps, (step) => (step.uses === "actions/checkout@v7" ? [step.with ?? {}] : []))
       expect(each(jobs, checkout)).toEqual({
-        // The whole history: the preview's profile compares the pull request with its base.
+        // The whole history: the plan the preview derives again compares the pull request with its base.
         preview: [{ "fetch-depth": 0 }],
         cleanup: [{}],
         // The whole history: staging's guard asks git which of two commits of main is the newer.
@@ -393,8 +410,8 @@ layer(here)("the deploy workflow", (it) => {
         A.map(R.get(jobs, "cleanup").pipe(O.getOrThrow).steps, (step) => step.name ?? step.uses ?? step.run)
       ).toEqual([
         "Refuse any stage but a preview",
-        "actions/checkout@v4",
-        "actions/setup-node@v4",
+        "actions/checkout@v7",
+        "actions/setup-node@v7",
         "oven-sh/setup-bun@v2",
         install,
         "Destroy the preview"
@@ -403,8 +420,8 @@ layer(here)("the deploy workflow", (it) => {
       // setup and the install before it always run.
       const staging = R.get(jobs, "staging").pipe(O.getOrThrow).steps
       expect(A.map(staging, (step) => `${step.name ?? step.uses ?? step.run}: ${step.if ?? "always"}`)).toEqual([
-        "actions/checkout@v4: always",
-        "actions/setup-node@v4: always",
+        "actions/checkout@v7: always",
+        "actions/setup-node@v7: always",
         "oven-sh/setup-bun@v2: always",
         `${install}: always`,
         `${maskEmails}: always`,
@@ -464,9 +481,9 @@ layer(here)("the deploy workflow", (it) => {
         told: {},
         when
       }))
-      const checkout = (given: Record<string, unknown>) => uses("actions/checkout@v4", given, {})
+      const checkout = (given: Record<string, unknown>) => uses("actions/checkout@v7", given, {})
       const node = (when = "always") =>
-        uses("actions/setup-node@v4", { "node-version-file": ".tool-versions" }, { when })
+        uses("actions/setup-node@v7", { "node-version-file": ".tool-versions" }, { when })
       const bun = (when = "always") => uses("oven-sh/setup-bun@v2", { "bun-version-file": ".bun-version" }, { when })
       // What a step is told is part of what it does: a guard given another commit to compare checks nothing.
       const runs: {
@@ -509,17 +526,6 @@ layer(here)("the deploy workflow", (it) => {
       const ciSha = "${{ github.event.workflow_run.head_sha }}"
       const onHead = "steps.head.outputs.deploy == 'true'"
       const ciCommit = { ref: "${{ github.event.workflow_run.head_sha }}" }
-      const reached = "${{ steps.profile.outputs.run != 'false' }}"
-      const askTheProfile = A.join(
-        [
-          'bun run --silent beep check profile preview "$BASE" > "$RUNNER_TEMP/profile.txt"',
-          'cat "$RUNNER_TEMP/profile.txt"',
-          'head -n -2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_STEP_SUMMARY"',
-          'tail -n 2 "$RUNNER_TEMP/profile.txt" >> "$GITHUB_OUTPUT"',
-          ""
-        ],
-        "\n"
-      )
       expect(each(jobs, steps)).toEqual({
         preview: [
           checkout({ "fetch-depth": 0 }),
@@ -527,11 +533,14 @@ layer(here)("the deploy workflow", (it) => {
           bun(),
           runs("", install, {}),
           runs("", maskEmails, {}),
-          // The job asks what the change is, and its three steps of work run unless the answer says `run=false`.
-          runs("What the change is", askTheProfile, { when: "always", told: { BASE: "HEAD^1" } }),
-          runs("Show the plan", showThePlan('"$STAGE"'), { when: reached }),
-          runs("Stop a plan that loses the database", planGuard, { when: reached }),
-          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', { when: reached })
+          // CI's plan started the job; it derives the plan again, and its three steps of work then always run.
+          runs("The plan holds this job's work", 'bun run beep ci plan --verify preview "$BASE"', {
+            when: "always",
+            told: { BASE: "HEAD^1", PLAN: "${{ needs.plan.outputs.plan }}" }
+          }),
+          runs("Show the plan", showThePlan('"$STAGE"'), {}),
+          runs("Stop a plan that loses the database", planGuard, {}),
+          runs("Deploy the preview", 'bunx alchemy deploy --stage "$STAGE" --yes', {})
         ],
         cleanup: [
           runs("Refuse any stage but a preview", refusePreviewOnly, {}),
@@ -586,10 +595,12 @@ layer(here)("the deploy workflow", (it) => {
           runs("Deploy production", "bunx alchemy deploy --stage prod --yes", {})
         ]
       })
-      // The only places the file names the deploy tool are those four commands and the three plans before a
-      // deploy: no script holds an eighth.
+      // The only places the files name the deploy tool are those four commands and the three plans before a
+      // deploy: deploy.yml holds five, ci.yml the preview's two, and no script holds another.
       const source = yield* text("deploy.yml")
-      expect(A.length(Str.split("alchemy")(source)) - 1).toBe(7)
+      expect(A.length(Str.split("alchemy")(source)) - 1).toBe(5)
+      const ci = yield* text("ci.yml")
+      expect(A.length(Str.split("alchemy")(ci)) - 1).toBe(2)
       // Each job's own variables, by name and by what is written for each: nothing is added to a job unseen.
       const account = {
         CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}",
@@ -613,6 +624,9 @@ layer(here)("the deploy workflow", (it) => {
           PRODUCTION_CLOUDFLARE_ACCOUNT_ID: "${{ vars.PRODUCTION_CLOUDFLARE_ACCOUNT_ID }}",
           STAGING_DEPLOY_ENABLED: "${{ vars.STAGING_DEPLOY_ENABLED }}",
           SIGN_UP: "${{ secrets.SIGN_UP }}",
+          STAGING_AUTH_STORE: "${{ vars.STAGING_AUTH_STORE || 'D1' }}",
+          STAGING_AUTH_NEON_ORG: "${{ vars.STAGING_AUTH_NEON_ORG }}",
+          NEON_API_KEY: "${{ secrets.NEON_API_KEY }}",
           ...telemetry,
           DOCS_PUBLIC_HOSTNAME: "${{ vars.DOCS_PUBLIC_HOSTNAME }}"
         },
@@ -665,7 +679,7 @@ layer(here)("the deploy workflow", (it) => {
       const repo = yield* Repo
       const worker = yield* repo.text(repo.join(repo.root, backfillWaitSource))
       // The value stated is the one the Worker's platform is given.
-      const platform = yield* repo.text(repo.join(repo.root, modelWorkerSource))
+      const platform = yield* repo.text(repo.join(repo.root, modelRuntimeSource))
       expect(Str.includes("backfillTimeout: backfillWait")(platform)).toBe(true)
       // Whoever reads a deploy that ran out of the wait is told, beside the limits, where the wait is stated and that
       // the job is run again (INVENTORY host-08).
@@ -690,26 +704,40 @@ layer(here)("the deploy workflow", (it) => {
   )
 
   it.effect(
-    "CI, which staging waits for, is the workflow named CI and checks main, the release branches, pull requests and the merge queue's groups",
+    "CI, which staging waits for, is the workflow named CI and checks main, the release branches, pull requests and the merge queue's groups, and runs the night at 03:17 UTC and on request, red on purpose when asked",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const source = yield* text("ci.yml")
       const parsed: unknown = parse(source)
       const ci = yield* S.decodeUnknownEffect(S.Struct({ name: S.String, on: S.Unknown }))(parsed)
       expect(ci).toEqual({
         name: "CI",
-        on: { push: { branches: ["main", "release/**"] }, pull_request: null, merge_group: null }
+        on: {
+          push: { branches: ["main", "release/**"] },
+          pull_request: null,
+          merge_group: null,
+          schedule: [{ cron: "17 3 * * *" }],
+          workflow_dispatch: {
+            inputs: {
+              rehearse_red: {
+                description: "Fail one job on purpose, to rehearse a red night. It stops merges until a green night.",
+                type: "boolean",
+                default: false
+              }
+            }
+          }
+        }
       })
     })
   )
 
   it.effect(
-    "a pull request's run names the main it tested in a step of rest, in the words the merge gate reads",
+    "a pull request's run names the main it tested in a step of the plan job, in the words the merge gate reads",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const source = yield* text("ci.yml")
       const ci = yield* S.decodeUnknownEffect(
         S.Struct({
           jobs: S.Struct({
-            rest: S.Struct({
+            plan: S.Struct({
               steps: S.Array(
                 S.Struct({
                   name: S.optionalKey(S.String),
@@ -721,7 +749,7 @@ layer(here)("the deploy workflow", (it) => {
           })
         })
       )(parse(source))
-      const steps = ci.jobs.rest.steps
+      const steps = ci.jobs.plan.steps
       const asked = A.findFirstIndex(steps, (step) => step.id === "tested")
       expect(O.map(asked, (index) => steps[index]?.run)).toEqual(O.some("bun run beep ci tested-main"))
       expect(O.flatMap(asked, (index) => O.fromUndefinedOr(steps[index + 1]?.name))).toEqual(

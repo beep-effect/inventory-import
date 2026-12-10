@@ -464,5 +464,551 @@
         "to": "  $I.annotate(\"Email\", { description: \"RFC 5322 compliant email address\" })\n"
       }
     ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/CanonicalHashSet.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"CanonicalHashSet\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annoteSchema(\"CanonicalHashSet\", {\n",
+        "to": "    $I.annotate(\"CanonicalHashSet\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.annotations.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/annotations\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"AnnotationFields\", {\n",
+        "to": "  $I.annotate(\"AnnotationFields\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"AnnotationConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "      \"Expected unique source, profile, and invariant identifiers with every reference resolved globally and within each selecting profile\",\n  })\n",
+        "to": "      \"Expected unique source, profile, and invariant identifiers with every reference resolved globally and within each selecting profile\",\n  }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Annotation\", {\n",
+        "to": "  $I.annotate(\"Annotation\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.invariant.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/invariant\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"RequirementStrength\", {\n",
+        "to": "  $I.annotate(\"RequirementStrength\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"InvariantScope\", {\n",
+        "to": "  $I.annotate(\"InvariantScope\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"InvariantDecidability\", {\n",
+        "to": "  $I.annotate(\"InvariantDecidability\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"TypeLevelEnforcement\", {\n",
+        "to": "    $I.annotate(\"TypeLevelEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annote(\"RuntimeValidatorIdentifierPattern\", {\n",
+        "to": "    {\n"
+      },
+      {
+        "from": "      message: \"Expected one executable validator identifier such as inspectConformance or Heading.validateOutline\",\n    })\n",
+        "to": "      message: \"Expected one executable validator identifier such as inspectConformance or Heading.validateOutline\",\n    }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"RuntimeValidatorIdentifier\", {\n",
+        "to": "  $I.annotate(\"RuntimeValidatorIdentifier\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"RuntimeEnforcement\", {\n",
+        "to": "    $I.annotate(\"RuntimeEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"StaticAnalysisEnforcement\", {\n",
+        "to": "    $I.annotate(\"StaticAnalysisEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"TestEnforcement\", {\n",
+        "to": "    $I.annotate(\"TestEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"DocumentedEnforcement\", {\n",
+        "to": "    $I.annotate(\"DocumentedEnforcement\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"NotEnforced\", {\n",
+        "to": "    $I.annotate(\"NotEnforced\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"InvariantEnforcement\", {\n",
+        "to": "  $I.annotate(\"InvariantEnforcement\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"InvariantDescriptorFields\", {\n",
+        "to": "  $I.annotate(\"InvariantDescriptorFields\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"InvariantDescriptorConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected unique testIds, references, and enforcement evidence coherent with decidability\",\n  })\n",
+        "to": "    message: \"Expected unique testIds, references, and enforcement evidence coherent with decidability\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"InvariantDescriptor\", {\n",
+        "to": "    $I.annotate(\"InvariantDescriptor\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.policy.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/policy\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annoteSchema(\"StrictPolicy\", {\n",
+        "to": "    $I.annotate(\"StrictPolicy\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"DiagnosticPolicy\", {\n",
+        "to": "    $I.annotate(\"DiagnosticPolicy\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"LosslessPolicy\", {\n",
+        "to": "    $I.annotate(\"LosslessPolicy\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformancePolicy\", {\n",
+        "to": "  $I.annotate(\"ConformancePolicy\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.profile.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/profile\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformanceProfileFields\", {\n",
+        "to": "  $I.annotate(\"ConformanceProfileFields\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"ConformanceProfileConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected unique sourceIds and invariantIds within the conformance profile\",\n  })\n",
+        "to": "    message: \"Expected unique sourceIds and invariantIds within the conformance profile\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ConformanceProfile\", {\n",
+        "to": "    $I.annotate(\"ConformanceProfile\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.report.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/report\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformancePathSegment\", {\n",
+        "to": "  $I.annotate(\"ConformancePathSegment\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ViolationIssue\", {\n",
+        "to": "    $I.annotate(\"ViolationIssue\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"IndeterminateIssue\", {\n",
+        "to": "    $I.annotate(\"IndeterminateIssue\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformanceIssue\", {\n",
+        "to": "  $I.annotate(\"ConformanceIssue\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"ConformingReportConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected unique profileIds and checkedInvariantIds\",\n  })\n",
+        "to": "    message: \"Expected unique profileIds and checkedInvariantIds\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ConformingReport\", {\n",
+        "to": "    $I.annotate(\"ConformingReport\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"NonConformingReportConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    title: \"Non-conforming report identifier consistency\",\n    description: \"Profile and invariant identifiers are unique and every issue names a checked invariant.\",\n    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  })\n",
+        "to": "    title: \"Non-conforming report identifier consistency\",\n    description: \"Profile and invariant identifiers are unique and every issue names a checked invariant.\",\n    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"NonConformingReport\", {\n",
+        "to": "    $I.annotate(\"NonConformingReport\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"IndeterminateReportConsistency\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  })\n",
+        "to": "    message: \"Expected unique report identifiers and issues drawn only from checkedInvariantIds\",\n  }\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"IndeterminateReport\", {\n",
+        "to": "    $I.annotate(\"IndeterminateReport\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ConformanceReport\", {\n",
+        "to": "  $I.annotate(\"ConformanceReport\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Conformance/Conformance.source.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Conformance/source\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annote(\"GitObjectIdPattern\", {\n",
+        "to": "    {\n"
+      },
+      {
+        "from": "      description: \"A full lowercase hexadecimal Git object identifier with SHA-1 or SHA-256 width.\",\n    })\n",
+        "to": "      description: \"A full lowercase hexadecimal Git object identifier with SHA-1 or SHA-256 width.\",\n    }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"GitObjectId\", {\n",
+        "to": "  $I.annotate(\"GitObjectId\", {\n"
+      },
+      {
+        "from": "  $I.annote(\"ValidCalendarDate\", {\n",
+        "to": "  {\n"
+      },
+      {
+        "from": "    message: \"Expected a valid ISO calendar date in YYYY-MM-DD form\",\n  })\n",
+        "to": "    message: \"Expected a valid ISO calendar date in YYYY-MM-DD form\",\n  }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"SpecificationDate\", {\n",
+        "to": "  $I.annotate(\"SpecificationDate\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"SpecificationSourceRole\", {\n",
+        "to": "  $I.annotate(\"SpecificationSourceRole\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"GitCommitRevision\", {\n",
+        "to": "    $I.annotate(\"GitCommitRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"ReleaseRevision\", {\n",
+        "to": "    $I.annotate(\"ReleaseRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"DatedSnapshotRevision\", {\n",
+        "to": "    $I.annotate(\"DatedSnapshotRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"RegistryVersionRevision\", {\n",
+        "to": "    $I.annotate(\"RegistryVersionRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"RetrievedSnapshotRevision\", {\n",
+        "to": "    $I.annotate(\"RetrievedSnapshotRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"PackageRevision\", {\n",
+        "to": "    $I.annotate(\"PackageRevision\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"SpecificationRevision\", {\n",
+        "to": "  $I.annotate(\"SpecificationRevision\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"SpecificationSource\", {\n",
+        "to": "    $I.annotate(\"SpecificationSource\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"SpecificationReference\", {\n",
+        "to": "    $I.annotate(\"SpecificationReference\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/ContentHash.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"ContentHash\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"ContentHash\", {\n",
+        "to": "  $I.annotate(\"ContentHash\", {\n"
+      },
+      {
+        "from": "    $I.annote(\"DomainTagPattern\", {\n",
+        "to": "    {\n"
+      },
+      {
+        "from": "    })\n",
+        "to": "    }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"DomainTag\", {\n",
+        "to": "  $I.annotate(\"DomainTag\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"ActivityId\", {\n",
+        "to": "  $I.annotate(\"ActivityId\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/IeeeNumber.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"IeeeNumber\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"NonFiniteSpelling\", {\n",
+        "to": "  $I.annotate(\"NonFiniteSpelling\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"IeeeNumber\", {\n",
+        "to": "  $I.annotate(\"IeeeNumber\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/PatternOntology/PatternOntology.schema.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"../internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"../internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"PatternOntology\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"PoPattern\", {\n",
+        "to": "  $I.annotate(\"PoPattern\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"PoContainment\", {\n",
+        "to": "  $I.annotate(\"PoContainment\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"PoPatternAxes\", {\n",
+        "to": "    $I.annotate(\"PoPatternAxes\", {\n"
+      },
+      {
+        "from": "    $I.annoteSchema(\"PoTaggedConstructor\", {\n",
+        "to": "    $I.annotate(\"PoTaggedConstructor\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"PoConservation\", {\n",
+        "to": "  $I.annotate(\"PoConservation\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/PosixPath.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"PosixPath\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"PosixPath\", {\n",
+        "to": "  $I.annotate(\"PosixPath\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"NativePathToPosixPath\", {\n",
+        "to": "  $I.annotate(\"NativePathToPosixPath\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/Sha256.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"Sha256\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256Hex\", {\n",
+        "to": "  $I.annotate(\"Sha256Hex\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256PrefixedDigest\", {\n",
+        "to": "  $I.annotate(\"Sha256PrefixedDigest\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256PrefixedDigestFromHex\", {\n",
+        "to": "  $I.annotate(\"Sha256PrefixedDigestFromHex\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256HexFromBytes\", {\n",
+        "to": "  $I.annotate(\"Sha256HexFromBytes\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"Sha256HexFromHexBytes\", {\n",
+        "to": "  $I.annotate(\"Sha256HexFromHexBytes\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/URL.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"URL\");\n",
+        "to": ""
+      },
+      {
+        "from": "  $I.annoteSchema(\"URLStr\", {\n",
+        "to": "  $I.annotate(\"URLStr\", {\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"HttpsUrl\", {\n",
+        "to": "  $I.annotate(\"HttpsUrl\", {\n"
+      }
+    ]
+  },
+  {
+    "pkg": "@beep/schema",
+    "file": "src/WellFormedText.ts",
+    "reason": "Use the package composer for this module’s schema and service names.",
+    "edits": [
+      {
+        "from": "import { $SchemaId } from \"./internal/SchemaId.ts\";\n",
+        "to": "import { $I } from \"./internal/identity.ts\";\n"
+      },
+      {
+        "from": "const $I = $SchemaId.create(\"WellFormedText\");\n",
+        "to": ""
+      },
+      {
+        "from": "    $I.annote(\"WellFormedTextPattern\", {\n",
+        "to": "    {\n"
+      },
+      {
+        "from": "    })\n",
+        "to": "    }\n"
+      },
+      {
+        "from": "  $I.annoteSchema(\"WellFormedText\", {\n",
+        "to": "  $I.annotate(\"WellFormedText\", {\n"
+      }
+    ]
   }
 ]

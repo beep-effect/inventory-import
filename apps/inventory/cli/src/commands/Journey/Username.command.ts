@@ -16,12 +16,7 @@ import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 
 import { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { Journey } from "./Journey.service.ts"
-
-const step =
-  (message: string) =>
-  <A>(run: Parameters<typeof Effect.promise<A>>[0]) =>
-    Effect.tryPromise({ try: run, catch: () => CommandFailed.make({ message }) })
+import { servedInChromium, step } from "./Journey.service.ts"
 
 const dana = /^Dana Whitfield\. Theme and sign out$/
 
@@ -123,10 +118,7 @@ const checkMarcusOrganizations = Effect.fnUntraced(function* (page: Page): Effec
 })
 
 const play = Effect.gen(function* () {
-  const journey = yield* Journey
-  const origin = yield* journey.servedCatalog
-  const executable = yield* journey.browser
-  const browser = yield* journey.launched(executable)
+  const { origin, browser } = yield* servedInChromium
   const page = yield* step("Could not open Chromium.")(() => browser.newPage())
   yield* step("Could not open the disposable Inventory site.")(() => page.goto(origin))
   yield* changeUsername({ page, username: "Dana.One", member: dana, result: saved })

@@ -1,5 +1,11 @@
 /**
- * Runs the public loop in a disposable subprocess and kills it at a publication boundary.
+ * Runs the public loop in a disposable subprocess and kills it at a publication boundary. Given anything but a checkout
+ * and a boundary it ends with status 2 and writes nothing, the subprocess contract the recovery test reads; any other
+ * failure is reported as `runMain` reports it.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-05-process-exits-fixture-output
  *
  * @packageDocumentation
  */
@@ -16,6 +22,8 @@ import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
+import * as Runtime from "effect/Runtime"
+import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
 import * as Digest from "effect/crypto/Digest"
@@ -26,6 +34,24 @@ import type { RunOptions } from "../../src/Repo.service.ts"
 import { Repo, toolAnswer } from "../../src/Repo.service.ts"
 import { docsLoopCommand } from "../../src/commands/Docs/DocLoop.command.ts"
 import { githubFixtureLayer, sessionFixtureLayer, withEnv } from "./pr.ts"
+
+/** The fixture may never invoke a provider or publish changes. */
+const unexpectedPublication = ({
+  command,
+  args
+}: {
+  readonly command: string
+  readonly args: ReadonlyArray<string>
+}): boolean => command === "codex" || command === "gh" || (command === "git" && A.contains(args, "push"))
+
+/** The fixture was not given a checkout and a boundary: status 2, and nothing said. */
+class InvalidArguments extends S.TaggedError<InvalidArguments, { readonly brand: unique symbol }>()(
+  "InvalidArguments",
+  {}
+) {
+  override readonly [Runtime.errorExitCode] = 2
+  override readonly [Runtime.errorReported] = false
+}
 
 const cli = Command.runWith(Command.make("docs").pipe(Command.withSubcommands([docsLoopCommand])), { version: "0.0.0" })
 
@@ -60,7 +86,7 @@ const interruptDocLoop = (input: { readonly cwd: string; readonly at: "BeforeChe
       const stoppedRun: Repo["Service"]["run"] = dual(
         (args) => P.isString(args[0]),
         (command: string, args: ReadonlyArray<string>, options?: RunOptions) => {
-          if (command === "codex" || command === "gh" || (command === "git" && A.contains(args, "push")))
+          if (unexpectedPublication({ command, args }))
             return Effect.succeed(
               toolAnswer({
                 code: 1,
@@ -98,11 +124,14 @@ const interruptDocLoop = (input: { readonly cwd: string; readonly at: "BeforeChe
     })
   )
 
-if (import.meta.main) {
-  const [, , cwd, at] = process.argv
-  if (P.isString(cwd) && Str.isNonEmpty(cwd) && (at === "BeforeCheckout" || at === "BeforeRename")) {
-    BunRuntime.runMain(interruptDocLoop({ cwd, at }))
-  } else {
-    process.exitCode = 2
-  }
-}
+/** The fixture's own arguments: a checkout and a boundary, or a failure that ends with 2 and says nothing. */
+const fromArguments = Effect.fnUntraced(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<void, InvalidArguments | Effect.Error<ReturnType<typeof interruptDocLoop>>> {
+  const [cwd, at] = args
+  if (P.isString(cwd) && Str.isNonEmpty(cwd) && (at === "BeforeCheckout" || at === "BeforeRename"))
+    return yield* interruptDocLoop({ cwd, at })
+  return yield* InvalidArguments.make({})
+})
+
+if (import.meta.main) BunRuntime.runMain(fromArguments(A.drop(process.argv, 2)))

@@ -272,7 +272,7 @@ export function ReviewRegion(props: ReviewRegionProps) {
   )
 }
 
-/** One table instance: sorting, hidden columns, faceted filters and search come from the data-table parts. */
+/** One table instance: sorting, hidden columns, faceted filters and search come from the data table's parts. */
 function RegionWithTable(props: ReviewRegionProps) {
   const region = useAtomValue(RegionScope.use())
   const reader = ReaderScope.use()
@@ -676,6 +676,51 @@ function filterActions({ region, table }: Pick<WithTable, "region" | "table">) {
   return { searchRows, chooseFilter, pickKind }
 }
 
+/** What the body reads from its table and grid: the layout, the rows in order, and whether the lead is in view. */
+function useTableReads(regionTable: RegionTable) {
+  const grid = useAtomValue(GridScope.use())
+  const layout = useAtomValue(regionLayout)
+  const ordered = useAtomValue(regionTable.ordered)
+  const leadInView = useAtomValue(grid.leadInView)
+  return { layout, ordered, leadInView }
+}
+
+/**
+ * Whether the region is read only, with the table's keys held while it is not, and focus moved after a decision.
+ * Returns whether the region is read only.
+ */
+function useRegionKeys(input: { readonly region: Region; readonly regionTable: RegionTable }) {
+  const { region, regionTable } = input
+  const readOnly = useAtomValue(region.input.readOnly)
+  useAtomMount(readOnly ? noKeys : regionTable.keys)
+  // After a decision focus goes to the next row that needs one; after an undo, back to the row.
+  useAtomSubscribe(regionTable.moves, regionTable.settleSoon)
+  return readOnly
+}
+
+/** What the body reads of the region's rows: its own state, the kinds, rows, columns, words, views and counts. */
+function useRegionInput(region: Region) {
+  const own = useAtomValue(region.ui)
+  const problemKinds = useAtomValue(region.input.problemKinds)
+  const rows = useAtomValue(region.input.rows)
+  const columns = useAtomValue(region.input.columns)
+  const words = useAtomValue(region.words)
+  const views = useAtomValue(region.views)
+  const counts = useAtomValue(region.counts)
+  return { own, problemKinds, rows, columns, words, views, counts }
+}
+
+/** What the body reads of the person's view: the opening, the filter, the work list, its mode, and the download. */
+function useRegionView(region: Region) {
+  const opened = useAtomValue(region.opened)
+  const filter = useAtomValue(region.filter)
+  const work = useAtomValue(region.work)
+  const activeKind = useAtomValue(region.activeKind)
+  const listMode = useAtomValue(region.listMode)
+  const downloading = useAtomValue(region.downloading)
+  return { opened, filter, work, activeKind, listMode, downloading }
+}
+
 function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const reader = useAtomValue(ReaderScope.use())
   const say = reader.words.say(regionControls)
@@ -685,34 +730,18 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
   const load = O.fromUndefinedOr(props.load)
   const failure = O.filter(load, LoadState.$is("Failed"))
   const cellEditor = O.fromNullishOr(props.cellEditor)
-  const grid = useAtomValue(GridScope.use())
-  const layout = useAtomValue(regionLayout)
+  const { layout, ordered, leadInView } = useTableReads(regionTable)
   const narrow = Layout.is.Narrow(layout)
   const titleId = React.useId()
   const loading = O.exists(load, LoadState.$is("Loading"))
-  const readOnly = useAtomValue(region.input.readOnly)
-  useAtomMount(readOnly ? noKeys : regionTable.keys)
-  // After a decision focus goes to the next row that needs one; after an undo, back to the row.
-  useAtomSubscribe(regionTable.moves, regionTable.settleSoon)
+  const readOnly = useRegionKeys({ region, regionTable })
 
-  const own = useAtomValue(region.ui)
+  const { own, problemKinds, rows, columns, words, views, counts } = useRegionInput(region)
   const setConfirmOpen = (next: boolean) => region.change(() => ({ confirmOpen: next }))
   const { searchRows, chooseFilter, pickKind } = filterActions({ region, table })
   const { confirmOpen, search, said } = own
 
-  const problemKinds = useAtomValue(region.input.problemKinds)
-  const rows = useAtomValue(region.input.rows)
-  const columns = useAtomValue(region.input.columns)
-  const words = useAtomValue(region.words)
-  const views = useAtomValue(region.views)
-  const counts = useAtomValue(region.counts)
-  const opened = useAtomValue(region.opened)
-  const filter = useAtomValue(region.filter)
-  const work = useAtomValue(region.work)
-  const activeKind = useAtomValue(region.activeKind)
-  const ordered = useAtomValue(regionTable.ordered)
-  const leadInView = useAtomValue(grid.leadInView)
-  const listMode = useAtomValue(region.listMode)
+  const { opened, filter, work, activeKind, listMode, downloading } = useRegionView(region)
   const waits = importWaits({ narrow, readOnly, filter, leadInView, needs: counts.needs })
   const main = primary({
     reader: reader.words,
@@ -727,10 +756,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
 
   const importButton = React.useRef<HTMLButtonElement>(null)
   // The confirm step is opened by the import button without being its trigger, so it hands focus back itself.
-  const backToImport = (event: Event) => {
-    event.preventDefault()
-    importButton.current?.focus()
-  }
+  const backToImport = () => importButton.current
   const { pressMain, lookAt, confirm } = importConfirmation({
     mode: props.mode,
     main,
@@ -795,7 +821,6 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       headings: props.heldCsvHeadings,
       reader: reader.words
     })
-  const downloading = useAtomValue(region.downloading)
   const heldDownload = { held, downloading, saveHeld }
   const download = <ReviewImportDownload {...heldDownload} narrow={narrow} />
 
@@ -879,6 +904,70 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
     />
   )
 
+  const phone = (
+    <PhoneFrame
+      heading={heading}
+      loading={loading}
+      failure={failureNode}
+      columns={columnsMenu}
+      actions={panels.buttons}
+      filters={filterGroup}
+    >
+      <PhoneQueue undo={undoButton} loading={loading} caption={caption} empty={empty} cellEditor={cellEditor} />
+      <PhoneFooter waits={waits} finished={finished} tally={tally} said={said} action={importButtonNode} />
+    </PhoneFrame>
+  )
+
+  const toolbar = (
+    <ReviewToolbar
+      wide={Layout.is.Wide(layout)}
+      loading={loading}
+      readOnly={readOnly}
+      search={<RegionSearch wide={Layout.is.Wide(layout)} noun={noun} search={search} onSearch={searchRows} />}
+      views={filterGroup}
+      history={undoButton}
+      tableOptions={
+        <>
+          {columnsMenu}
+          <ReviewTableOptionsFacets region={region} table={table} />
+        </>
+      }
+      density={<ReviewTableOptionsDensity />}
+      download={download}
+      panels={panels.buttons}
+      importAction={importButtonNode}
+    />
+  )
+
+  const statusLine = (
+    <div className="flex min-h-8 flex-none items-center gap-3 border-t px-3 py-1 text-sm">
+      <p role="status" className="min-w-0 flex-1 text-muted-foreground tabular-nums">
+        {tally}
+      </p>
+      <span role="status" className="sr-only">
+        {said}
+      </span>
+      <ReviewFiltersNextDecision
+        readOnly={readOnly}
+        loading={loading}
+        remaining={counts.needs}
+        filter={filter}
+        chooseFilter={chooseFilter}
+        next={() => step(false)}
+      />
+    </div>
+  )
+
+  const wide = (
+    <TableFrame heading={heading} loading={loading} failure={failureNode} summary={titleLine}>
+      {toolbar}
+      <TableWithWorkList items={work} active={activeKind} onPick={pickKind} mode={listMode}>
+        {tableNode}
+      </TableWithWorkList>
+      {statusLine}
+    </TableFrame>
+  )
+
   return (
     <section
       ref={region.attach}
@@ -886,59 +975,7 @@ function RegionBody(props: WithTable & { readonly regionTable: RegionTable }) {
       aria-labelledby={titleId}
       className="flex h-full min-h-0 flex-col"
     >
-      {narrow ? (
-        <PhoneFrame
-          heading={heading}
-          loading={loading}
-          failure={failureNode}
-          columns={columnsMenu}
-          actions={panels.buttons}
-          filters={filterGroup}
-        >
-          <PhoneQueue undo={undoButton} loading={loading} caption={caption} empty={empty} cellEditor={cellEditor} />
-          <PhoneFooter waits={waits} finished={finished} tally={tally} said={said} action={importButtonNode} />
-        </PhoneFrame>
-      ) : (
-        <TableFrame heading={heading} loading={loading} failure={failureNode} summary={titleLine}>
-          <ReviewToolbar
-            wide={Layout.is.Wide(layout)}
-            loading={loading}
-            readOnly={readOnly}
-            search={<RegionSearch wide={Layout.is.Wide(layout)} noun={noun} search={search} onSearch={searchRows} />}
-            views={filterGroup}
-            history={undoButton}
-            tableOptions={
-              <>
-                {columnsMenu}
-                <ReviewTableOptionsFacets region={region} table={table} />
-              </>
-            }
-            density={<ReviewTableOptionsDensity />}
-            download={download}
-            panels={panels.buttons}
-            importAction={importButtonNode}
-          />
-          <TableWithWorkList items={work} active={activeKind} onPick={pickKind} mode={listMode}>
-            {tableNode}
-          </TableWithWorkList>
-          <div className="flex min-h-8 flex-none items-center gap-3 border-t px-3 py-1 text-sm">
-            <p role="status" className="min-w-0 flex-1 text-muted-foreground tabular-nums">
-              {tally}
-            </p>
-            <span role="status" className="sr-only">
-              {said}
-            </span>
-            <ReviewFiltersNextDecision
-              readOnly={readOnly}
-              loading={loading}
-              remaining={counts.needs}
-              filter={filter}
-              chooseFilter={chooseFilter}
-              next={() => step(false)}
-            />
-          </div>
-        </TableFrame>
-      )}
+      {narrow ? phone : wide}
       {panels.sheets}
       {confirmStep}
     </section>

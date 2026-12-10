@@ -6,7 +6,6 @@
 
 import * as A from "effect/Array"
 import * as Data from "effect/Data"
-import * as Match from "effect/Match"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -17,7 +16,7 @@ import { Visitor } from "oxc-parser"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
-import { parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
+import { bindingNames, parseIdiomSource } from "../IdiomHook/IdiomHook.rules.ts"
 import { linesOf } from "../Laws/internal/lines.ts"
 import { syntaxNodeTypes } from "../Laws/internal/tryCode.ts"
 
@@ -37,24 +36,6 @@ interface Scope {
   readonly bindings: MutableHashMap.MutableHashMap<string, Binding>
   readonly ownsVar: boolean
 }
-
-const bindingNames = (node: BindingPattern | BindingRestElement | ParamPattern | null): ReadonlyArray<string> =>
-  P.isNull(node)
-    ? []
-    : Match.value(node).pipe(
-        Match.discriminators("type")({
-          Identifier: (binding) => [binding.name],
-          ArrayPattern: (binding) => A.flatMap(binding.elements, bindingNames),
-          ObjectPattern: (binding) =>
-            A.flatMap(binding.properties, (property) =>
-              bindingNames(property.type === "RestElement" ? property.argument : property.value)
-            ),
-          AssignmentPattern: (binding) => bindingNames(binding.left),
-          RestElement: (binding) => bindingNames(binding.argument),
-          TSParameterProperty: (binding) => bindingNames(binding.parameter)
-        }),
-        Match.exhaustive
-      )
 
 const findBinding = ({ name, scope }: { readonly name: string; readonly scope: Scope }): O.Option<Binding> =>
   scope.bindings.pipe(
@@ -127,6 +108,22 @@ const constructedDateOrigin = ({
   return O.some(A.isReadonlyArrayEmpty(expression.arguments) ? "WallClock" : "Instant")
 }
 
+/** The clock origin of a recognized member call. */
+const methodOrigin = ({
+  object,
+  method,
+  scope
+}: {
+  readonly object: Expression
+  readonly method: string
+  readonly scope: Scope
+}): O.Option<Origin> => {
+  if (method === "now" && isGlobalDate({ expression: object, scope })) return O.some("WallClock")
+  if (method === "getTime") return constructedDateOrigin({ expression: object, scope })
+
+  return projectionOrigin({ object, method, scope })
+}
+
 const callOrigin = ({
   expression,
   scope
@@ -137,12 +134,7 @@ const callOrigin = ({
   if (expression.type !== "CallExpression" || expression.callee.type !== "MemberExpression") return O.none()
   const member = expression.callee
   if (member.computed || member.property.type !== syntaxNodeTypes.Identifier) return O.none()
-  const object = unwrapped(member.object)
-  const method = member.property.name
-  if (method === "now" && isGlobalDate({ expression: object, scope })) return O.some("WallClock")
-  if (method === "getTime") return constructedDateOrigin({ expression: object, scope })
-
-  return projectionOrigin({ object, method, scope })
+  return methodOrigin({ object: unwrapped(member.object), method: member.property.name, scope })
 }
 
 const originOf = ({
@@ -171,17 +163,20 @@ const numericLiteral = (node: Expression): boolean => {
         numericLiteral(expression.argument)
 }
 
+/** A nullish operand is not arithmetic on a recognized clock value. */
+const nullishOperand = (part: Expression): boolean =>
+  (part.type === syntaxNodeTypes.Literal && P.isNull(part.value)) ||
+  (part.type === syntaxNodeTypes.Identifier && part.name === "undefined")
+
+/** A plus with an unknown operand may concatenate text. */
+const unknownNumericOperand = (input: {
+  readonly expression: Expression
+  readonly origin: O.Option<Origin>
+}): boolean => !numericLiteral(input.expression) && O.isNone(input.origin)
+
 const guidance = ({ node, scope }: { readonly node: BinaryExpression; readonly scope: Scope }): O.Option<string> => {
   const { operator, left, right } = node
-  if (
-    !/^(?:[+*/%<>-]|\*\*|<=|>=)$/.test(operator) ||
-    A.some(
-      [unwrapped(left), unwrapped(right)],
-      (part) =>
-        (part.type === syntaxNodeTypes.Literal && P.isNull(part.value)) ||
-        (part.type === syntaxNodeTypes.Identifier && part.name === "undefined")
-    )
-  )
+  if (!/^(?:[+*/%<>-]|\*\*|<=|>=)$/.test(operator) || A.some([unwrapped(left), unwrapped(right)], nullishOperand))
     return O.none()
 
   const fromLeft = originOf({ expression: left, scope })
@@ -189,7 +184,8 @@ const guidance = ({ node, scope }: { readonly node: BinaryExpression; readonly s
   // A plus with an unknown operand can be string concatenation. Require numeric syntax on both sides.
   if (
     operator === "+" &&
-    ((!numericLiteral(left) && O.isNone(fromLeft)) || (!numericLiteral(right) && O.isNone(fromRight)))
+    (unknownNumericOperand({ expression: left, origin: fromLeft }) ||
+      unknownNumericOperand({ expression: right, origin: fromRight }))
   )
     return O.none()
 

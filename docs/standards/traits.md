@@ -58,7 +58,9 @@ Judged: Benjamin, as he approves each trait (TR-5)
 | [`match-on-the-extracted-value`](../../.agents/traits/match-on-the-extracted-value.md) | Ordered cases that parse or normalize an open input. | — |
 | [`select-paths-with-path-filter`](../../.agents/traits/select-paths-with-path-filter.md) | Selecting files by a combination of include and exclude patterns. | — |
 | [`temporal-values-stay-canonical`](../../.agents/traits/temporal-values-stay-canonical.md) | whether interpreted time values stay canonical through application logic until their consumer requires encoding | — |
+| [`match-async-results`](../../.agents/traits/match-async-results.md) | a chain of guards or `if` statements over two or more states of one `AsyncResult`, where `AsyncResult.match` names them all | — |
 | [`let-typed-failures-carry-exit-codes`](../../.agents/traits/let-typed-failures-carry-exit-codes.md) | whether a custom exit-code mapping needs the whole Effect exit | — |
+| [`decode-the-active-form-submission`](../../.agents/traits/decode-the-active-form-submission.md) | whether a managed form or an active native step owns the action’s complete payload | — |
 | [`compose-installed-ui-primitives`](../../.agents/traits/compose-installed-ui-primitives.md) | whether a feature reimplements an installed UI control or display component | — |
 
 Rung 2 (reuse the schema `effect/Schema` ships) is not a trait: a classifier matches what the trait shows it and does
@@ -103,7 +105,7 @@ pins). There is no command: a check runs when an agent calls the tool.
   a check should never read (`.repos`, `.claude`, scratch folders, built files, generated files and the vendored
   kit).
 - **`excludes` is not applied yet.** Traits 0.5.17 hands the list to Effect's `FileSystem.glob` as an `exclude`
-  option, and Effect 4.2.0's glob has no such option, so the list is dropped without a word. Only git-ignored files
+  option, and Effect 4.2.1's glob has no such option, so the list is dropped without a word. Only git-ignored files
   are left out, by Traits itself. A copy of a file known to break a trait, put in the kit's `hooks` folder, was
   judged and found ([setup notes](../../goals/traits/history/2026-12-03-setup.md)). So an `include` never covers
   the vendored kit (`packages/foundation/ui-system/ui/src/components` and `hooks`, and each package with a
