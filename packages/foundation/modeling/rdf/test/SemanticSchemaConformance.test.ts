@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { assertDefined, assertFailure, assertNone, assertSome, deepStrictEqual } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
@@ -221,7 +222,8 @@ describe("semantic schema conformance", () => {
   })
 
   it("returns a schema failure when a Suspend thunk throws during metadata traversal", () => {
-    const Broken = S.suspend((): S.Codec<string> => defect("boom"))
+    class BrokenThunkError extends Data.TaggedError("BrokenThunkError")<{ readonly message: string }> {}
+    const Broken = S.suspend((): S.Codec<string> => defect(new BrokenThunkError({ message: "boom" })))
 
     const result = collectSemanticSchemaMetadataResult(Broken)
 
@@ -280,9 +282,9 @@ describe("semantic schema conformance", () => {
       "retrievedSnapshot",
       "packageRevision"
     ])
-    expect(A.map(specifications, ({ revision }) => Struct.assign(O.getOrThrow(revision), {}))).toEqual(
-      A.map(revisionAnnotation.sources, ({ revision }) => revision)
-    )
+    expect(
+      A.map(specifications, ({ revision }) => revision.pipe(O.getOrThrow, (value) => Struct.assign(value, {})))
+    ).toEqual(A.map(revisionAnnotation.sources, ({ revision }) => revision))
     const firstSpecification = specifications[0]
     const secondSpecification = specifications[1]
     assertDefined(firstSpecification)

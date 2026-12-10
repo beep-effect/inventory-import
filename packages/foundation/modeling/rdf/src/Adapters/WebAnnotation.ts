@@ -577,7 +577,6 @@ export const textAnchorToWebAnnotationTarget: {
    * ```ts
    * import { pipe } from "effect/Function"
    * import * as Result from "effect/Result"
-   * import * as S from "effect/Schema"
    * import { IRIReference } from "@beep/iri/Iri"
    * import { textAnchorToWebAnnotationTarget } from "@beep/rdf/Adapters/WebAnnotation"
    * import { TextAnchor } from "@beep/text/TextAnchor"

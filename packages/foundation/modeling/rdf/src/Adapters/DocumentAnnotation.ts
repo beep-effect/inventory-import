@@ -87,7 +87,7 @@ type CitoIri = `${typeof CITO_NAMESPACE}${(typeof CITO_TERMS)[number]}`
  * import { DocumentCitation } from "@beep/rdf/Adapters/DocumentAnnotation"
  *
  * const decoded = Effect.runSync(
- *   S.decodeUnknownEffect(DocumentCitation)({
+ *   S.decodeEffect(DocumentCitation)({
  *     type: "rdf:Statement",
  *     subject: "https://example.org/revision",
  *     predicate: "http://purl.org/spar/cito/citesAsEvidence",
@@ -144,7 +144,7 @@ export declare namespace DocumentCitation {
  * import { DocumentAnnotationBody } from "@beep/rdf/Adapters/DocumentAnnotation"
  *
  * const decoded = Effect.runSync(
- *   S.decodeUnknownEffect(DocumentAnnotationBody)({
+ *   S.decodeEffect(DocumentAnnotationBody)({
  *     type: ["http://purl.org/spar/doco/Title", "http://purl.org/spar/fabio/Report"],
  *     pattern: "block"
  *   })
@@ -215,7 +215,7 @@ class NodeTarget extends S.Opaque<NodeTarget, { readonly brand: unique symbol }>
  * import { DocumentAnnotation } from "@beep/rdf/Adapters/DocumentAnnotation"
  *
  * const decoded = Effect.runSync(
- *   S.decodeUnknownEffect(DocumentAnnotation)({
+ *   S.decodeEffect(DocumentAnnotation)({
  *     id: "https://example.org/annotation/1",
  *     type: "Annotation",
  *     target: {

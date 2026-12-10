@@ -1306,22 +1306,6 @@ export declare namespace End {
   }
 }
 
-/**
- * Public PROV record union for the stable semantic-web surface.
- *
- * **Example** (Narrow `ProvRecord` union)
- *
- * ```ts
- * import * as Result from "effect/Result"
- * import * as S from "effect/Schema"
- * import { Agent, ProvRecord } from "@beep/rdf/Prov"
- *
- * const decoded = S.decodeResult(ProvRecord)({ provType: "Agent", name: "bob" })
- * Result.isSuccess(decoded) && S.is(Agent)(decoded.success) // => true
- * ```
- *
- * @category models
- */
 const provRecordMembers = [
   Entity,
   Activity,
@@ -1344,6 +1328,22 @@ const provRecordMembers = [
   End
 ] as const
 
+/**
+ * Public PROV record union for the stable semantic-web surface.
+ *
+ * **Example** (Narrow `ProvRecord` union)
+ *
+ * ```ts
+ * import * as Result from "effect/Result"
+ * import * as S from "effect/Schema"
+ * import { Agent, ProvRecord } from "@beep/rdf/Prov"
+ *
+ * const decoded = S.decodeResult(ProvRecord)({ provType: "Agent", name: "bob" })
+ * Result.isSuccess(decoded) && S.is(Agent)(decoded.success) // => true
+ * ```
+ *
+ * @category models
+ */
 export const ProvRecord = S.Union(provRecordMembers).pipe(
   S.toTaggedUnion("provType"),
   $I.annotate("ProvRecord", {
@@ -1406,18 +1406,16 @@ export declare namespace ProvRecord {
  *
  * @category models
  */
-const ProvBundleWire = S.Struct({
-  records: S.Array(ProvRecord),
-  lifecycle: S.OptionFromOptionalKey(LifecycleTimes).pipe(S.withConstructorDefault(Effect.succeedNone))
-})
-
 export class ProvBundle extends S.Opaque<ProvBundle, { readonly brand: unique symbol }>()(
-  ProvBundleWire.pipe(
+  S.Struct({
+    records: S.Array(ProvRecord),
+    lifecycle: S.OptionFromOptionalKey(LifecycleTimes).pipe(S.withConstructorDefault(Effect.succeedNone))
+  }).pipe(
     S.decodeTo(
       S.Struct({
         provType: S.tag("Bundle"),
-        records: S.Array(S.toType(ProvRecord)),
-        lifecycle: S.Option(S.toType(LifecycleTimes)).pipe(S.withConstructorDefault(Effect.succeedNone))
+        records: ProvRecord.pipe(S.toType, S.Array),
+        lifecycle: LifecycleTimes.pipe(S.toType, S.Option, S.withConstructorDefault(Effect.succeedNone))
       }),
       SchemaTransformation.transform({
         decode: (wire) => ({

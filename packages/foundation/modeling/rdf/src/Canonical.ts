@@ -98,10 +98,11 @@ export declare namespace CanonicalizationLimitExceeded {
  * **Example** (Brand canonical text)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { CanonicalNQuads } from "@beep/rdf/Canonical"
  *
  * const text = CanonicalNQuads.make('<https://example.test/s> <https://example.test/p> "v" .\n')
- * text.endsWith("\n") // => true
+ * Str.endsWith("\n")(text) // => true
  * ```
  *
  * @category models
@@ -135,11 +136,12 @@ export declare namespace CanonicalNQuads {
  * **Example** (Brand a dataset digest)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { DatasetDigest } from "@beep/rdf/Canonical"
  * import { ContentHash } from "@beep/schema/ContentHash"
  *
  * const hash = ContentHash.make("sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
- * DatasetDigest.make(hash).startsWith("sha256:") // => true
+ * Str.startsWith("sha256:")(DatasetDigest.make(hash)) // => true
  * ```
  *
  * @category models
