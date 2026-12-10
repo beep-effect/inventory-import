@@ -1,9 +1,9 @@
 /**
- * An organization's people on D1 and Better Auth. `add` and `setRole` call Better Auth's `api.addMember` and
- * `api.updateMemberRole` and record their `PersonAdded` and `RoleChanged` activity lines from the organization
- * after-hooks. `setRole` checks the last-admin rule before calling Better Auth, serialized per organization, and
- * passes the acting person's headers. `remove` stays our own write because activity and imports keep a foreign key on
- * `member`.
+ * An organization's people on D1 and Better Auth. `find`, `list` and `accountByEmail` read through Better Auth's
+ * adapter. `add` and `setRole` call Better Auth's `api.addMember` and `api.updateMemberRole` and record their
+ * `PersonAdded` and `RoleChanged` activity lines from the organization after-hooks. `setRole` checks the last-admin
+ * rule before calling Better Auth, serialized per organization, and passes the acting person's headers. `remove`
+ * stays our own write because activity and imports keep a foreign key on `member`.
  *
  * @packageDocumentation
  */
@@ -14,20 +14,20 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Semaphore from "effect/Semaphore"
-import * as SqlSchema from "effect/sql/SqlSchema"
 
 import type { SQL } from "drizzle-orm"
-import { and, count, eq, exists, isNotNull, isNull, ne, or, sql } from "drizzle-orm"
+import { and, eq, exists, isNotNull, isNull, ne, or, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import type { BetterAuthApiError } from "@beep/better-auth/BetterAuthError"
+import type { BetterAuthApiError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { HookRefused } from "@beep/better-auth/Hooks"
 import { D1, NoRows } from "@beep/d1/D1"
-import type { DrizzleReads } from "@beep/d1/Drizzle"
-import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import { Person } from "@inventory/access-contract/People/values/Person.value"
@@ -49,20 +49,14 @@ import { DisplayName, Instant } from "@inventory/kernel/Text"
 
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
-import { user } from "./User.table.ts"
 import { auditLine } from "./internal/auditLine.ts"
 import { missingEndpoint, refusalCodeOf, requireActingHeaders } from "./internal/authApi.ts"
+import type { StoredMember, StoredUser } from "./internal/authRead.ts"
+import { findMemberRow, findMemberRows, findUserRow, resolveMemberName, usersById } from "./internal/authRead.ts"
 import { $I } from "./internal/identity.ts"
 import type { OrganizationAuditHooksShape } from "./internal/organizationHooks.ts"
 import { OrganizationAuditHooks } from "./internal/organizationHooks.ts"
 import { readRefused, writeRefused } from "./internal/storage.ts"
-
-class Scope extends S.Opaque<Scope, { readonly brand: unique symbol }>()(
-  S.Struct({
-    org: OrganizationId.pipe(S.annotateKey({ description: "The tenant where the member is looked up" })),
-    id: MemberId.pipe(S.annotateKey({ description: "The member to find in the tenant" }))
-  }).pipe($I.annotate("Scope", { description: "One member of one organization, by id" }))
-) {}
 
 const Ids = S.Array(
   S.Struct({ id: S.String.pipe(S.annotateKey({ description: "The id reported by the write" })) })
@@ -92,18 +86,6 @@ class HookUser extends S.Opaque<HookUser, { readonly brand: unique symbol }>()(
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
-
-class ActiveRoleRow extends S.Opaque<ActiveRoleRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    role: Role.pipe(S.annotateKey({ description: "The active member's current role" }))
-  }).pipe($I.annotate("ActiveRoleRow", { description: "The current role of an active organization member" }))
-) {}
-
-class AdminCountRow extends S.Opaque<AdminCountRow, { readonly brand: unique symbol }>()(
-  S.Struct({
-    n: S.Natural.pipe(S.annotateKey({ description: "Number of other active linked administrators" }))
-  }).pipe($I.annotate("AdminCountRow", { description: "The count of remaining linked administrators" }))
-) {}
 
 const PeopleActivityAction = LiteralKit(["PersonAdded", "RoleChanged"]).pipe(
   $I.annotate("PeopleActivityAction", { description: "The stored action code for a People audit line" })
@@ -137,9 +119,15 @@ const current = ({ org, member: memberId }: Scoped): SQL | undefined =>
 /** A member may be removed while they are not the last admin: the audit line and the removal share it. */
 const removable = (r: Scoped): SQL | undefined => and(current(r), or(ne(member.role, "admin"), anotherAdmin(r)))
 
+const personOrder: Order.Order<Person> = Order.combine(
+  Order.mapInput(Order.String, (person) => person.name),
+  Order.mapInput(Order.String, (person) => person.memberId)
+)
+
 /**
- * `PeopleStore` over `member` and `user`. `add` and `setRole` call Better Auth's `api.addMember` and
- * `api.updateMemberRole`; `remove` stays our named write so `member` rows remain unlinked rather than deleted.
+ * `PeopleStore` over `member` and `user`. Reads go through Better Auth's adapter; `add` and `setRole` call Better
+ * Auth's `api.addMember` and `api.updateMemberRole`; `remove` stays our named write so `member` rows remain unlinked
+ * rather than deleted.
  * decision: 2026-12-09-removing-a-member-stays-our-own-write
  *
  * @category layers
@@ -148,7 +136,6 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
   PeopleStore,
   Effect.gen(function* () {
     const auth = yield* BetterAuth
-    const query = yield* drizzleReads
     const { batch } = yield* D1
 
     const locks = MutableHashMap.empty<OrganizationId, Semaphore.Semaphore>()
@@ -160,89 +147,66 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       return lock
     }
 
-    const people = (db: DrizzleReads) =>
-      db
-        .select({
-          memberId: member.id,
-          name: sql<string>`coalesce(${user.name}, ${member.name})`,
-          email: user.email,
-          role: member.role,
-          joinedAt: member.createdAt
-        })
-        .from(member)
-        .leftJoin(user, eq(user.id, member.userId))
-    const findAll = SqlSchema.findAll({
-      Request: OrganizationId,
-      Result: Person,
-      execute: (org) =>
-        query((db) =>
-          people(db)
-            .where(and(eq(member.organizationId, org), isNull(member.removedAt)))
-            .orderBy(sql`coalesce(${user.name}, ${member.name})`, member.id)
-        )
-    })
-    const findOne = SqlSchema.findOneOption({
-      Request: Scope,
-      Result: Person,
-      execute: ({ org, id }) =>
-        query((db) =>
-          people(db).where(and(eq(member.organizationId, org), eq(member.id, id), isNull(member.removedAt)))
-        )
-    })
-    // Matched whatever its case, through the index on lower(email) (part 5 of the migration).
-    const findUser = SqlSchema.findOneOption({
-      Request: AccountEmail,
-      Result: Account,
-      execute: (email) =>
-        query((db) =>
-          db
-            .select({ userId: user.id, name: user.name })
-            .from(user)
-            .where(eq(sql`lower(${user.email})`, email))
-        )
-    })
-    const findMembership = SqlSchema.findOneOption({
-      Request: S.Struct({
-        org: OrganizationId.pipe(S.annotateKey({ description: "The tenant in which to find the membership" })),
-        userId: UserId.pipe(S.annotateKey({ description: "The user whose membership is looked up" }))
-      }),
-      Result: Person,
-      execute: ({ org, userId }) =>
-        query((db) =>
-          people(db).where(and(eq(member.organizationId, org), eq(member.userId, userId), isNull(member.removedAt)))
-        )
+    const toPerson = Effect.fnUntraced(function* (options: {
+      readonly row: StoredMember
+      readonly user: O.Option<StoredUser>
+    }): Effect.fn.Return<Person> {
+      const name = yield* resolveMemberName({ member: options.row, user: options.user })
+      return Person.make({
+        memberId: options.row.id,
+        name,
+        email: options.user.pipe(O.map((found) => found.email)),
+        role: options.row.role,
+        joinedAt: options.row.createdAt
+      })
     })
 
-    const findActiveRole = SqlSchema.findOneOption({
-      Request: Scope,
-      Result: ActiveRoleRow,
-      execute: ({ org, id }) =>
-        query((db) =>
-          db
-            .select({ role: member.role })
-            .from(member)
-            .where(current({ org, member: id }))
-        )
+    const hydratePerson = Effect.fnUntraced(function* (
+      found: O.Option<StoredMember>
+    ): Effect.fn.Return<O.Option<Person>, BetterAuthError | S.SchemaError> {
+      if (O.isNone(found)) return O.none()
+      const row = found.value
+      let user: O.Option<StoredUser> = O.none()
+      if (O.isSome(row.userId)) {
+        user = yield* findUserRow({ adapter: auth.adapter, where: [{ field: "id", value: row.userId.value }] })
+      }
+      const person = yield* toPerson({ row, user })
+      return O.some(person)
     })
-    const countOtherAdmins = SqlSchema.findOneOption({
-      Request: Scope,
-      Result: AdminCountRow,
-      execute: ({ org, id }) =>
-        query((db) =>
-          db
-            .select({ n: count() })
-            .from(member)
-            .where(
-              and(
-                eq(member.organizationId, org),
-                eq(member.role, "admin"),
-                ne(member.id, id),
-                isNotNull(member.userId),
-                isNull(member.removedAt)
-              )
-            )
-        )
+
+    const listPeople = Effect.fnUntraced(function* (
+      org: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<Person>, BetterAuthError | S.SchemaError> {
+      const rows = yield* findMemberRows({
+        adapter: auth.adapter,
+        where: [
+          { field: "organizationId", value: org },
+          { field: "removedAt", value: null }
+        ]
+      })
+      if (!A.isReadonlyArrayNonEmpty(rows)) return []
+      const userIds = rows.pipe(
+        A.map((row) => row.userId),
+        A.getSomes
+      )
+      const users = yield* usersById({ adapter: auth.adapter, userIds })
+      const people = yield* rows.pipe(
+        Effect.forEach((row) => toPerson({ row, user: row.userId.pipe(O.flatMap((id) => R.get(users, id))) }), {
+          concurrency: 1
+        })
+      )
+      return people.pipe(A.sort(personOrder))
     })
+
+    const findMembership = (input: { readonly org: OrganizationId; readonly userId: UserId }) =>
+      findMemberRow({
+        adapter: auth.adapter,
+        where: [
+          { field: "organizationId", value: input.org },
+          { field: "userId", value: input.userId },
+          { field: "removedAt", value: null }
+        ]
+      }).pipe(Effect.flatMap(hydratePerson))
 
     const insertActivity = yield* Drizzle.statement({
       Request: S.Struct({
@@ -341,18 +305,31 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
       readonly member: MemberId
     }): Effect.fn.Return<O.Option<Person>, StorageUnavailable> {
       // Made from ids already read, checked again, so nothing is refused here.
-      return yield* findOne(Scope.make({ org: scope.organization, id: scope.member })).pipe(readRefused("People.one"))
+      return yield* findMemberRow({
+        adapter: auth.adapter,
+        where: [
+          { field: "organizationId", value: scope.organization },
+          { field: "id", value: scope.member },
+          { field: "removedAt", value: null }
+        ]
+      }).pipe(Effect.flatMap(hydratePerson), readRefused("People.one"))
     })
 
     const list: PeopleStoreShape["list"] = Effect.fn("People.list")(function* (
       organization: OrganizationId
     ): Effect.fn.Return<ReadonlyArray<Person>, StorageUnavailable> {
-      return yield* findAll(organization).pipe(readRefused("People.list"))
+      return yield* listPeople(organization).pipe(readRefused("People.list"))
     })
     const accountByEmail: PeopleStoreShape["accountByEmail"] = Effect.fn("People.accountByEmail")(function* (
       email: AccountEmail
     ): Effect.fn.Return<O.Option<Account>, StorageUnavailable> {
-      return yield* findUser(email).pipe(readRefused("People.accountByEmail"))
+      return yield* findUserRow({
+        adapter: auth.adapter,
+        where: [{ field: "email", value: email, mode: "insensitive" }]
+      }).pipe(
+        Effect.map(O.map((found) => Account.make({ userId: found.id, name: found.name }))),
+        readRefused("People.accountByEmail")
+      )
     })
 
     const handleAddFailure = Effect.fnUntraced(function* (input: {
@@ -408,12 +385,29 @@ export const PeopleStoreD1: Layer.Layer<PeopleStore, never, BetterAuth | D1 | D1
         readonly org: OrganizationId
         readonly write: SetRoleWrite
       }): Effect.fn.Return<O.Option<RoleWrite>, StorageUnavailable> {
-        const scope = Scope.make({ org: input.org, id: input.write.member })
-        const currentRole = yield* findActiveRole(scope).pipe(readRefused("People.setRole"))
-        if (O.isNone(currentRole)) return O.some(RoleWrite.cases.Missing.make({}))
-        if (currentRole.value.role !== "admin" || input.write.role === "admin") return O.none()
-        const counted = yield* countOtherAdmins(scope).pipe(readRefused("People.setRole"))
-        return O.exists(counted, ({ n }) => n > 0) ? O.none() : O.some(RoleWrite.cases.LastAdmin.make({}))
+        const found = yield* findMemberRow({
+          adapter: auth.adapter,
+          where: [
+            { field: "organizationId", value: input.org },
+            { field: "id", value: input.write.member },
+            { field: "removedAt", value: null }
+          ]
+        }).pipe(readRefused("People.setRole"))
+        if (O.isNone(found)) return O.some(RoleWrite.cases.Missing.make({}))
+        if (found.value.role !== "admin" || input.write.role === "admin") return O.none()
+        const otherAdmins = yield* auth.adapter
+          .count({
+            model: "member",
+            where: [
+              { field: "organizationId", value: input.org },
+              { field: "role", value: "admin" },
+              { field: "id", operator: "ne", value: input.write.member },
+              { field: "userId", operator: "ne", value: null },
+              { field: "removedAt", value: null }
+            ]
+          })
+          .pipe(readRefused("People.setRole"))
+        return otherAdmins > 0 ? O.none() : O.some(RoleWrite.cases.LastAdmin.make({}))
       },
       Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
     )

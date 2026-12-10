@@ -1,7 +1,8 @@
 /**
  * Teams and defined roles on D1 and Better Auth, in the same membership tables Better Auth's organization plugin uses.
- * Team writes and defined role creation go through Better Auth's `api` endpoints with team audit lines recorded in
- * Better Auth's team after-hooks. `grant` and `revoke` stay our own writes on `member.definedRole`.
+ * Reads go through Better Auth's adapter; team writes and defined role creation go through Better Auth's `api`
+ * endpoints with team audit lines recorded in Better Auth's team after-hooks. `grant` and `revoke` stay our own
+ * writes on `member.definedRole`.
  *
  * @packageDocumentation
  */
@@ -9,19 +10,21 @@
 import type * as D1Client from "@effect/sql-d1/D1Client"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as S from "effect/Schema"
-import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, eq, isNull, sql } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
-import type { BetterAuthApiError } from "@beep/better-auth/BetterAuthError"
+import type { BetterAuthApiError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { HookRefused } from "@beep/better-auth/Hooks"
 import { D1 } from "@beep/d1/D1"
-import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
+import { Drizzle } from "@beep/d1/Drizzle"
 
 import {
   DefinedRoleRefused,
@@ -45,10 +48,16 @@ import { DisplayName, Sentence } from "@inventory/kernel/Text"
 
 import { activity } from "./Activity.table.ts"
 import { member } from "./Member.table.ts"
-import { organizationRole } from "./OrganizationRole.table.ts"
-import { team } from "./Team.table.ts"
-import { teamMember } from "./TeamMember.table.ts"
 import { missingEndpoint, refusalCodeOf, requireActingHeaders } from "./internal/authApi.ts"
+import type { StoredMember, StoredOrganizationRole, StoredTeam, StoredTeamMember } from "./internal/authRead.ts"
+import {
+  findMemberRow,
+  findMemberRows,
+  findOrganizationRoleRows,
+  findTeamMemberRows,
+  findTeamRows,
+  resolveMemberName
+} from "./internal/authRead.ts"
 import { $I } from "./internal/identity.ts"
 import type { TeamAuditHooksShape } from "./internal/organizationHooks.ts"
 import { TeamAuditHooks } from "./internal/organizationHooks.ts"
@@ -77,37 +86,12 @@ const roleInvalidCodes: ReadonlyArray<string> = [
   "DEFINED_ROLE_BEYOND_BASE"
 ]
 
-class TeamLine extends S.Opaque<TeamLine, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: TeamId.pipe(S.annotateKey({ description: "The team" })),
-    name: DisplayName.pipe(S.annotateKey({ description: "The team's name" })),
-    memberId: MemberId.pipe(S.OptionFromNullOr, S.annotateKey({ description: "A current member, when it has one" }))
-  }).pipe($I.annotate("TeamLine", { description: "A team joined with one of its current members" }))
-) {}
+const teamOrder: Order.Order<StoredTeam> = Order.combine(
+  Order.mapInput(Order.String, (row) => row.name),
+  Order.mapInput(Order.String, (row) => row.id)
+)
 
-class RoleLine extends S.Opaque<RoleLine, { readonly brand: unique symbol }>()(
-  S.Struct({
-    role: DefinedRoleName.pipe(S.annotateKey({ description: "The defined role's name" })),
-    base: Role.pipe(S.annotateKey({ description: "The built-in role it narrows" })),
-    permission: PluginPermissions.FromJson.pipe(S.annotateKey({ description: "The permissions it keeps, as stored" }))
-  }).pipe($I.annotate("RoleLine", { description: "A stored defined role" }))
-) {}
-
-class GrantLine extends S.Opaque<GrantLine, { readonly brand: unique symbol }>()(
-  S.Struct({
-    memberId: MemberId.pipe(S.annotateKey({ description: "The member holding the defined role" })),
-    definedRole: DefinedRoleName.pipe(S.annotateKey({ description: "The defined role they hold" }))
-  }).pipe($I.annotate("GrantLine", { description: "A member's defined role" }))
-) {}
-
-class MemberLine extends S.Opaque<MemberLine, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: MemberId.pipe(S.annotateKey({ description: "The member" })),
-    name: DisplayName.pipe(S.annotateKey({ description: "The member's name" })),
-    role: Role.pipe(S.annotateKey({ description: "The member's stored role" })),
-    userId: UserId.pipe(S.OptionFromNullOr, S.annotateKey({ description: "Their sign-in account, when they have one" }))
-  }).pipe($I.annotate("MemberLine", { description: "A current member of the organization" }))
-) {}
+const roleOrder: Order.Order<StoredOrganizationRole> = Order.mapInput(Order.String, (row) => row.role)
 
 class TeamAnswer extends S.Opaque<TeamAnswer, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -150,8 +134,9 @@ const decodeDefinedRole = decodeAnswer({
 })
 
 /**
- * `GroupStore` over `team`, `teamMember`, `organizationRole` and `member.definedRole`. Team writes and defined role
- * creation go through Better Auth's `api` endpoints; `grant` and `revoke` stay our own writes on `member.definedRole`.
+ * `GroupStore` over `team`, `teamMember`, `organizationRole` and `member.definedRole`. Reads go through Better Auth's
+ * adapter; team writes and defined role creation go through Better Auth's `api` endpoints; `grant` and `revoke` stay
+ * our own writes on `member.definedRole`.
  *
  * @category layers
  */
@@ -159,7 +144,6 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
   GroupStore,
   Effect.gen(function* () {
     const auth = yield* BetterAuth
-    const query = yield* drizzleReads
     const { batch } = yield* D1
     const note = yield* Drizzle.statement({
       Request: S.Struct({
@@ -212,47 +196,66 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
       return { onTeamChange }
     }
 
-    const teamLines = SqlSchema.findAll({
-      Request: OrganizationId,
-      Result: TeamLine,
-      execute: (organization) =>
-        query((db) =>
-          db
-            .select({ id: team.id, name: team.name, memberId: member.id })
-            .from(team)
-            .leftJoin(teamMember, eq(teamMember.teamId, team.id))
-            .leftJoin(
-              member,
-              and(
-                eq(member.userId, teamMember.userId),
-                eq(member.organizationId, team.organizationId),
-                isNull(member.removedAt)
-              )
+    const readTeams = Effect.fnUntraced(function* (
+      organization: OrganizationId
+    ): Effect.fn.Return<ReadonlyArray<Team>, BetterAuthError | S.SchemaError> {
+      const teams = yield* findTeamRows({ adapter: auth.adapter, organizationId: organization })
+      if (!A.isReadonlyArrayNonEmpty(teams)) return []
+      const sortedTeams = teams.pipe(A.sort(teamOrder))
+      const teamIds = sortedTeams.pipe(A.map((row) => row.id))
+      const links = yield* findTeamMemberRows({ adapter: auth.adapter, teamIds })
+      const members = yield* findMemberRows({
+        adapter: auth.adapter,
+        where: [
+          { field: "organizationId", value: organization },
+          { field: "removedAt", value: null }
+        ]
+      })
+      const memberByUserId = R.fromEntries(
+        members.pipe(
+          A.filterMap(
+            Filter.fromPredicateOption((row) =>
+              row.userId.pipe(O.map((userId): readonly [string, MemberId] => [userId, row.id]))
             )
-            .where(eq(team.organizationId, organization))
-            .orderBy(team.name, team.id, member.id)
+          )
         )
+      )
+      const membersByTeam = links.pipe(
+        A.filterMap(
+          Filter.fromPredicateOption((link: StoredTeamMember) =>
+            R.get(memberByUserId, link.userId).pipe(
+              O.map((memberId): { readonly teamId: TeamId; readonly memberId: MemberId } => ({
+                teamId: link.teamId,
+                memberId
+              }))
+            )
+          )
+        ),
+        A.groupBy((entry) => entry.teamId)
+      )
+      return sortedTeams.pipe(
+        A.map((row) =>
+          Team.make({
+            id: row.id,
+            name: row.name,
+            members: R.get(membersByTeam, row.id).pipe(
+              O.match({
+                onNone: (): ReadonlyArray<MemberId> => [],
+                onSome: (entries) =>
+                  entries.pipe(
+                    A.map((entry) => entry.memberId),
+                    A.dedupe,
+                    A.sort(Order.String)
+                  )
+              })
+            )
+          })
+        )
+      )
     })
 
     const listTeams: GroupStoreShape["listTeams"] = (organization) =>
-      teamLines(organization).pipe(
-        Effect.map((rows) => {
-          const ids = A.dedupe(A.map(rows, (row) => row.id))
-          return A.flatMap(ids, (id) => {
-            const group = A.filter(rows, (row) => row.id === id)
-            const first = A.head(group)
-            if (O.isNone(first)) return []
-            return [
-              Team.make({
-                id,
-                name: first.value.name,
-                members: A.getSomes(A.map(group, (row) => row.memberId))
-              })
-            ]
-          })
-        }),
-        readRefused("GroupStore.listTeams")
-      )
+      readTeams(organization).pipe(readRefused("GroupStore.listTeams"))
     const teamNow: {
       (id: TeamId): (organization: OrganizationId) => Effect.Effect<Team, GroupNotFound | StorageUnavailable>
       (organization: OrganizationId, id: TeamId): Effect.Effect<Team, GroupNotFound | StorageUnavailable>
@@ -358,17 +361,15 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
       })
     })
 
-    const findMember = SqlSchema.findOneOption({
-      Request: S.Struct({ organization: OrganizationId, member: MemberId }),
-      Result: MemberLine,
-      execute: ({ organization, member: memberId }) =>
-        query((db) =>
-          db
-            .select({ id: member.id, name: member.name, role: member.role, userId: member.userId })
-            .from(member)
-            .where(and(eq(member.organizationId, organization), eq(member.id, memberId), isNull(member.removedAt)))
-        )
-    })
+    const findMember = (input: { readonly organization: OrganizationId; readonly member: MemberId }) =>
+      findMemberRow({
+        adapter: auth.adapter,
+        where: [
+          { field: "organizationId", value: input.organization },
+          { field: "id", value: input.member },
+          { field: "removedAt", value: null }
+        ]
+      })
 
     const runTeamMemberWrite = <E = never>(options: {
       readonly input: Parameters<GroupStoreShape["addMember"]>[0]
@@ -377,7 +378,7 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
       readonly expected: Parameters<TeamAuditHooksShape["onTeamChange"]>[0]
       readonly missingMember: boolean
       readonly ignoreNotInTeam: boolean
-      readonly requireUser: (found: O.Option<MemberLine>) => Effect.Effect<O.Option<UserId>, E>
+      readonly requireUser: (found: O.Option<StoredMember>) => Effect.Effect<O.Option<UserId>, E>
     }): Effect.Effect<Team, E | GroupNotFound | StorageUnavailable> =>
       requireActingHeaders(options.scope).pipe(
         Effect.flatMap((headers) =>
@@ -434,17 +435,18 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
         expected: "MemberAdded",
         missingMember: true,
         ignoreNotInTeam: false,
-        requireUser: (found): Effect.Effect<O.Option<UserId>, GroupNotFound | TeamMemberRefused> => {
-          if (O.isNone(found)) return Effect.fail(missing("That person is not in this organization."))
+        requireUser: Effect.fnUntraced(function* (
+          found: O.Option<StoredMember>
+        ): Effect.fn.Return<O.Option<UserId>, GroupNotFound | TeamMemberRefused> {
+          if (O.isNone(found)) return yield* missing("That person is not in this organization.")
           if (O.isNone(found.value.userId)) {
-            return Effect.fail(
-              TeamMemberRefused.make({
-                reason: Sentence.make(`${found.value.name} has no sign-in account, so they cannot join a team.`)
-              })
-            )
+            const name = yield* resolveMemberName({ member: found.value, user: O.none() })
+            return yield* TeamMemberRefused.make({
+              reason: Sentence.make(`${name} has no sign-in account, so they cannot join a team.`)
+            })
           }
-          return Effect.succeedSome(found.value.userId.value)
-        }
+          return O.some(found.value.userId.value)
+        })
       })
     })
 
@@ -463,27 +465,13 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
       })
     })
 
-    const roleLines = SqlSchema.findAll({
-      Request: OrganizationId,
-      Result: RoleLine,
-      execute: (organization) =>
-        query((db) =>
-          db
-            .select({
-              role: organizationRole.role,
-              base: organizationRole.base,
-              permission: organizationRole.permission
-            })
-            .from(organizationRole)
-            .where(eq(organizationRole.organizationId, organization))
-            .orderBy(organizationRole.role)
-        )
-    })
-
     const listRoles: GroupStoreShape["listRoles"] = (organization) =>
-      roleLines(organization).pipe(
+      findOrganizationRoleRows({ adapter: auth.adapter, organizationId: organization }).pipe(
         Effect.map((rows) =>
-          A.map(rows, (row) => DefinedRole.make({ name: row.role, base: row.base, permissions: row.permission }))
+          rows.pipe(
+            A.sort(roleOrder),
+            A.map((row) => DefinedRole.make({ name: row.role, base: row.base, permissions: row.permission }))
+          )
         ),
         readRefused("GroupStore.listRoles")
       )
@@ -539,28 +527,23 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
         )
     })
 
-    const grantLines = SqlSchema.findAll({
-      Request: OrganizationId,
-      Result: GrantLine,
-      execute: (organization) =>
-        query((db) =>
-          db
-            .select({ memberId: member.id, definedRole: member.definedRole })
-            .from(member)
-            .where(
-              and(
-                eq(member.organizationId, organization),
-                isNull(member.removedAt),
-                sql`${member.definedRole} is not null`
+    const listGrants: GroupStoreShape["listGrants"] = (organization) =>
+      findMemberRows({
+        adapter: auth.adapter,
+        where: [
+          { field: "organizationId", value: organization },
+          { field: "removedAt", value: null },
+          { field: "definedRole", operator: "ne", value: null }
+        ]
+      }).pipe(
+        Effect.map((rows) =>
+          rows.pipe(
+            A.filterMap(
+              Filter.fromPredicateOption((row) =>
+                row.definedRole.pipe(O.map((name) => DefinedRoleGrant.make({ memberId: row.id, name })))
               )
             )
-        )
-    })
-
-    const listGrants: GroupStoreShape["listGrants"] = (organization) =>
-      grantLines(organization).pipe(
-        Effect.map((rows) =>
-          A.map(rows, (row) => DefinedRoleGrant.make({ memberId: row.memberId, name: row.definedRole }))
+          )
         ),
         readRefused("GroupStore.listGrants")
       )
@@ -593,9 +576,10 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
       const defined = A.findFirst(roles, (role) => role.name === input.name)
       if (O.isNone(defined)) return yield* missing("That role is not in this organization.")
       if (found.value.role !== defined.value.base) {
+        const person = yield* resolveMemberName({ member: found.value, user: O.none() })
         return yield* refused(
           grantBeforeBase({
-            person: found.value.name,
+            person,
             role: found.value.role,
             defined: defined.value.name,
             base: defined.value.base

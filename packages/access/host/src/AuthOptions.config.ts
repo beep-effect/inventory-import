@@ -678,11 +678,13 @@ export const authRules = (input: AuthRulesInput) => {
             }
           },
           // The app's `member.name` is NOT NULL; the hook below fills it. Reads prefer the user's current name.
-          // `definedRole` names an organizationRole row. The stored role stays one of the three.
+          // `definedRole` names an organizationRole row. The stored role stays one of the three. `removedAt` marks a
+          // retained member whose account was unlinked when removed.
           member: {
             additionalFields: {
               name: { type: "string", required: false, input: false },
-              definedRole: { type: "string", required: false, input: false }
+              definedRole: { type: "string", required: false, input: false },
+              removedAt: { type: "string", required: false, input: false }
             }
           },
           organizationRole: {

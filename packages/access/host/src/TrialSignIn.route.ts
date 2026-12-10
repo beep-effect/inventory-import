@@ -17,8 +17,6 @@ import * as Str from "effect/String"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as Base64 from "effect/encoding/Base64"
 
-import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
-import { Database } from "@alchemy.run/better-auth/Database"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 import type { D1Database } from "@cloudflare/workers-types"
 import type { Pool } from "pg"
@@ -51,6 +49,7 @@ import {
   directoryAdapterOptions,
   postgresDatabaseOver,
   trialBrowserDatabase,
+  trialBrowserDatabaseLayer,
   trialDatabase
 } from "./TrialPostgres.config.ts"
 import { authStartup } from "./internal/authStartup.ts"
@@ -296,12 +295,9 @@ export const trialSignIn = (input: {
       const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
       const resolved = BetterAuth.publicSettings(keys)
       const publicOrigin: BetterAuthShape["publicOrigin"] = resolved.baseURL
-      const browserDatabase = Layer.sync(Database, () => {
-        const provider: DatabaseShape["provider"] = "postgres"
-        const runtime: DatabaseShape["runtime"] = Effect.map(input.connection, (pool) =>
-          trialBrowserDatabase({ pool, binding: input.d1 })
-        )
-        return Database.of({ provider, runtime })
+      const browserDatabase = trialBrowserDatabaseLayer({
+        connection: input.connection,
+        database: Effect.succeed(input.d1)
       })
       const randomContext = yield* Layer.build(SecureRandom.layerWebCrypto)
       const random = Context.get(randomContext, SecureRandom.SecureRandom)
@@ -312,7 +308,9 @@ export const trialSignIn = (input: {
           secret: apiSecret
         }).pipe(Layer.provide(browserDatabase))
       )
-      const api: BetterAuthShape["api"] = Context.get(apiContext, BetterAuth).api
+      const apiAuth = Context.get(apiContext, BetterAuth)
+      const api: BetterAuthShape["api"] = apiAuth.api
+      const adapter: BetterAuthShape["adapter"] = apiAuth.adapter
       const authority = Layer.merge(AccessAdaptersD1, SecureRandom.layerWebCrypto).pipe(
         Layer.provide(Layer.succeedContext(apiContext)),
         Layer.provideMerge(D1.layer({ db: input.d1 }))
@@ -374,6 +372,6 @@ export const trialSignIn = (input: {
         return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
       // The request opens the selected driver. Until then there is no registered route to report.
-      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api })
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter })
     })
   )

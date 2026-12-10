@@ -21,7 +21,6 @@ import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpClient from "effect/http/HttpClient"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2"
 
 import type { BetterAuthShape } from "@beep/better-auth/BetterAuth"
@@ -47,7 +46,6 @@ import { testAccountPassword } from "@inventory/access-host/TestAccounts"
 import {
   directoryAdapterOptions,
   postgresDatabaseOver,
-  trialAdapterOptions,
   trialBrowserDatabase,
   trialDatabase
 } from "@inventory/access-host/TrialPostgres"
@@ -66,7 +64,6 @@ import { makeApp, toServe } from "../../src/server/App.layer.ts"
 import {
   ModelsInMemory,
   SeededAccounts,
-  SignedOutAuth,
   TestDatabase,
   logMark,
   noNetwork,
@@ -216,7 +213,6 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(repeat).toEqual({ users: 0, accounts: 0, sessions: 0 })
 
       const db = trialDatabase(pool)
-      const adapterOptions = trialAdapterOptions
       const adapter = trialBrowserDatabase({ pool, binding: source })
       const guarded = trialDirectory(Effect.succeed(pool))
       const credential = SecureRandom.uuidV4Unsafe()
@@ -283,7 +279,8 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
           )
           const endpoint: BetterAuthShape["endpoint"] = (request) => driverFor(request).endpoint(request)
           const api: BetterAuthShape["api"] = browser.api
-          return BetterAuth.of({ publicOrigin, session, handle, endpoint, api })
+          const adapter: BetterAuthShape["adapter"] = browser.adapter
+          return BetterAuth.of({ publicOrigin, session, handle, endpoint, api, adapter })
         })
       )
       const newSite = yield* Effect.acquireRelease(
@@ -310,7 +307,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       const newTransport = yield* modelTransport({
         database: shared.database,
         settings,
-        auth: Drizzle(db, adapterOptions),
+        auth: postgresDatabaseOver(adapter),
         directory: guarded
       })
       const modelRead = readHistory(newTransport)
@@ -426,7 +423,7 @@ layer(Layer.mergeAll(TestDatabase, SeededAccounts, NodeFileSystem.layer))("the t
       expect(Result.isFailure(blocked) && NotSignedIn.is(blocked.failure)).toBe(true)
       const authority = yield* AccessAdaptersD1.pipe(
         Layer.provide(shared.database),
-        Layer.provide(SignedOutAuth),
+        Layer.provide(Layer.orDie(browserAuth)),
         Layer.merge(SecureRandom.layerWebCrypto),
         Layer.build
       )
