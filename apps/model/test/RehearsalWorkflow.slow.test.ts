@@ -68,12 +68,17 @@ const operator = (input: {
 })
 
 /** Starts one instance under introspection, with any step retry undelayed, and hands back its introspector. */
-const start = Effect.fnUntraced(function* (
-  introspect: (id: string) => ReturnType<WorkerHandle["introspectWorkflowInstance"]>,
-  workflow: Workflow,
-  id: string,
-  params: unknown
-): Effect.fn.Return<Introspector> {
+const start = Effect.fnUntraced(function* ({
+  id,
+  introspect,
+  params,
+  workflow
+}: {
+  readonly introspect: (id: string) => ReturnType<WorkerHandle["introspectWorkflowInstance"]>
+  readonly workflow: Workflow
+  readonly id: string
+  readonly params: unknown
+}): Effect.fn.Return<Introspector> {
   const instance = yield* Effect.promise(() => introspect(id))
   yield* Effect.promise(() => instance.modify((modifier) => modifier.disableRetryDelays()))
   yield* Effect.promise(() => workflow.create({ id, params }))
@@ -143,8 +148,13 @@ it.effect(
       readonly RESTORE: Workflow
     }>("rehearsal-source")
     const sourceEnv = yield* Effect.promise(() => sourceWorker.getEnv())
-    const sourceCapture = (id: string, params: unknown) =>
-      start((name) => sourceWorker.introspectWorkflowInstance("CAPTURE", name), sourceEnv.CAPTURE, id, params)
+    const sourceCapture = (id: string) => (params: unknown) =>
+      start({
+        introspect: (name) => sourceWorker.introspectWorkflowInstance("CAPTURE", name),
+        workflow: sourceEnv.CAPTURE,
+        id,
+        params
+      })
     yield* Effect.promise(() => sourceEnv.REHEARSAL_CAPSULES.exec(capsuleTable))
     const seeded = yield* Effect.promise(() => sourceEnv.Catalog.getByName(logicalName).seedFixture(alarmMs))
     expect(seeded).toBe("ready")
@@ -153,7 +163,7 @@ it.effect(
     const capture = { runId, model: "Catalog", logicalName, operation: "capture", sourceObjectId } as const
 
     // Identify resolves names to object IDs for the active run without waking either object.
-    const identified = yield* sourceCapture("identify", {
+    const identified = yield* sourceCapture("identify")({
       runId,
       model: "Catalog",
       operation: "identify",
@@ -162,29 +172,29 @@ it.effect(
     expect(identified).toEqual({ ids: [sourceObjectId, otherObjectId] })
 
     // Each request outside the active run, or naming another object, is refused before any step.
-    const identifyOtherRun = yield* sourceCapture("identify-other-run", {
+    const identifyOtherRun = yield* sourceCapture("identify-other-run")({
       runId: "rehearsal-other",
       model: "Catalog",
       operation: "identify",
       names: [logicalName]
     }).pipe(Effect.flatMap(refusal))
     expect(identifyOtherRun).toContain(sourceRefusal)
-    const malformed = yield* sourceCapture("malformed", { ...capture, sourceObjectId: "not-a-digest" }).pipe(
+    const malformed = yield* sourceCapture("malformed")({ ...capture, sourceObjectId: "not-a-digest" }).pipe(
       Effect.flatMap(refusal)
     )
     expect(malformed).toContain(sourceRefusal)
-    const otherRun = yield* sourceCapture("capture-other-run", { ...capture, runId: "rehearsal-other" }).pipe(
+    const otherRun = yield* sourceCapture("capture-other-run")({ ...capture, runId: "rehearsal-other" }).pipe(
       Effect.flatMap(refusal)
     )
     expect(otherRun).toContain(sourceRefusal)
-    const otherObject = yield* sourceCapture("capture-other-object", {
+    const otherObject = yield* sourceCapture("capture-other-object")({
       ...capture,
       sourceObjectId: otherObjectId
     }).pipe(Effect.flatMap(refusal))
     expect(otherObject).toContain("The source name must derive the inventoried physical object ID in this run.")
 
     // The accepted capture returns the receipt without the ciphertext, which waits in the source buffer.
-    const captured = yield* sourceCapture("capture", capture).pipe(Effect.flatMap(receipt))
+    const captured = yield* sourceCapture("capture")(capture).pipe(Effect.flatMap(receipt))
     expect(captured).toEqual({
       bookmark: "fixture-bookmark",
       schemaSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
@@ -214,10 +224,15 @@ it.effect(
       readonly CAPTURE: Workflow
     }>("rehearsal-expired")
     const expiredEnv = yield* Effect.promise(() => expiredWorker.getEnv())
-    const expiredCapture = (id: string, params: unknown) =>
-      start((name) => expiredWorker.introspectWorkflowInstance("CAPTURE", name), expiredEnv.CAPTURE, id, params)
+    const expiredCapture = (id: string) => (params: unknown) =>
+      start({
+        introspect: (name) => expiredWorker.introspectWorkflowInstance("CAPTURE", name),
+        workflow: expiredEnv.CAPTURE,
+        id,
+        params
+      })
     yield* Effect.promise(() => expiredEnv.REHEARSAL_CAPSULES.exec(capsuleTable))
-    const expiredIdentify = yield* expiredCapture("identify", {
+    const expiredIdentify = yield* expiredCapture("identify")({
       runId,
       model: "Catalog",
       operation: "identify",
@@ -225,7 +240,7 @@ it.effect(
     }).pipe(Effect.flatMap(refusal))
     expect(expiredIdentify).toContain(sourceRefusal)
     const expiredObjectId = expiredEnv.Catalog.idFromName(logicalName).toString()
-    yield* expiredCapture("capture", { ...capture, sourceObjectId: expiredObjectId }).pipe(Effect.flatMap(refusal))
+    yield* expiredCapture("capture")({ ...capture, sourceObjectId: expiredObjectId }).pipe(Effect.flatMap(refusal))
     const expiredParts = yield* Effect.promise(() =>
       expiredEnv.REHEARSAL_CAPSULES.prepare("SELECT COUNT(*) AS parts FROM rehearsal_capsule").first<number>("parts")
     )
@@ -261,8 +276,13 @@ it.effect(
       readonly RESTORE: Workflow
     }>("rehearsal-target")
     const targetEnv = yield* Effect.promise(() => targetWorker.getEnv())
-    const targetRestore = (id: string, params: unknown) =>
-      start((name) => targetWorker.introspectWorkflowInstance("RESTORE", name), targetEnv.RESTORE, id, params)
+    const targetRestore = (id: string) => (params: unknown) =>
+      start({
+        introspect: (name) => targetWorker.introspectWorkflowInstance("RESTORE", name),
+        workflow: targetEnv.RESTORE,
+        id,
+        params
+      })
     // The operator carries the ciphertext between the two accounts' buffers.
     yield* Effect.promise(() => targetEnv.REHEARSAL_CAPSULES.exec(capsuleTable))
     const carried = yield* storeCapsule(targetEnv.REHEARSAL_CAPSULES, envelope).pipe(Effect.orDie)
@@ -278,20 +298,20 @@ it.effect(
     expect(captureAtTarget).toContain(sourceRefusal)
 
     // A restore that is malformed, of another run, or under a schema digest not approved for its model is refused.
-    const restoreMalformed = yield* targetRestore("malformed", { ...restore, operation: "capture" }).pipe(
+    const restoreMalformed = yield* targetRestore("malformed")({ ...restore, operation: "capture" }).pipe(
       Effect.flatMap(refusal)
     )
     expect(restoreMalformed).toContain(restoreRefusal)
-    const restoreOtherRun = yield* targetRestore("restore-other-run", { ...restore, runId: "rehearsal-other" }).pipe(
+    const restoreOtherRun = yield* targetRestore("restore-other-run")({ ...restore, runId: "rehearsal-other" }).pipe(
       Effect.flatMap(refusal)
     )
     expect(restoreOtherRun).toContain(restoreRefusal)
-    const unapprovedCatalog = yield* targetRestore("unapproved-catalog", {
+    const unapprovedCatalog = yield* targetRestore("unapproved-catalog")({
       ...restore,
       schemaSha256: Str.repeat("e", 64)
     }).pipe(Effect.flatMap(refusal))
     expect(unapprovedCatalog).toContain(approvalRefusal)
-    const unapprovedUsage = yield* targetRestore("unapproved-usage", {
+    const unapprovedUsage = yield* targetRestore("unapproved-usage")({
       ...restore,
       model: "Usage",
       logicalName: "UsageFixture/key"
@@ -299,7 +319,7 @@ it.effect(
     expect(unapprovedUsage).toContain(approvalRefusal)
 
     // The accepted restore returns the destination object's verified receipt.
-    const restored = yield* targetRestore("restore", restore).pipe(Effect.flatMap(receipt))
+    const restored = yield* targetRestore("restore")(restore).pipe(Effect.flatMap(receipt))
     expect(restored).toEqual({
       disposition: "restored",
       readback: "verified",
