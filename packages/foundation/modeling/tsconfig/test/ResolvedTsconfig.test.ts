@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Struct from "effect/Struct"
@@ -10,13 +11,13 @@ import * as Struct from "effect/Struct"
 import { ResolvedTsconfig } from "@beep/tsconfig/ResolvedTsconfig"
 import type { TsconfigJson } from "@beep/tsconfig/TsconfigJson"
 
-import { deliberatelyInvalid } from "./support/deliberatelyInvalid.ts"
-
-const posixResolveFromPathLayerForDeterminism = Effect.map(
-  Effect.service(Path.Path),
-  (path) =>
-    (a: string, b: string): string =>
-      path.resolve(a, b)
+const posixResolveFromPathLayerForDeterminism = Path.Path.pipe(
+  Effect.service,
+  Effect.map(
+    (path) =>
+      (a: string, b: string): string =>
+        path.resolve(a, b)
+  )
 )
 
 const escapedConfigDirPrefixedForNoTemplateCurlyInString = (rest: string): string => `\${configDir}${rest}`
@@ -41,8 +42,9 @@ it.layer(Path.layer, { timeout: "10 seconds" })("ResolvedTsconfig runtime model 
     assert.isFalse(ResolvedTsconfig.is(Struct.assign(resolved, { compilerOptions: { strict: "true" } })))
   })
 
-  it.effect("absolutize is equivalent in data-first and data-last forms", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "absolutize is equivalent in data-first and data-last forms",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const join = yield* posixResolveFromPathLayerForDeterminism
       const doc: TsconfigJson.Type = {
         compilerOptions: {
@@ -268,33 +270,50 @@ describe("ResolvedTsconfig.merge — E4 merge per field", () => {
   it("skips consumed passthrough getters and reads retained getters in enumeration order", () => {
     const reads: Array<string> = []
     let consumedReads = 0
-    const base: ResolvedTsconfig = {
-      ...emptyBaseMostFoldSeed(),
-      get second() {
-        reads.push("base second")
-        return "second"
+    const base: ResolvedTsconfig = Object.defineProperties(emptyBaseMostFoldSeed(), {
+      second: {
+        enumerable: true,
+        get() {
+          reads.push("base second")
+          return "second"
+        }
       },
-      get references() {
-        consumedReads++
-        return []
+      references: {
+        enumerable: true,
+        get() {
+          consumedReads++
+          return []
+        }
       },
-      get 2() {
-        reads.push("base 2")
-        return "two"
+      2: {
+        enumerable: true,
+        get() {
+          reads.push("base 2")
+          return "two"
+        }
       },
-      get extends() {
-        consumedReads++
-        return "./ignored.json"
+      extends: {
+        enumerable: true,
+        get() {
+          consumedReads++
+          return "./ignored.json"
+        }
       },
-      get first() {
-        reads.push("base first")
-        return "first"
+      first: {
+        enumerable: true,
+        get() {
+          reads.push("base first")
+          return "first"
+        }
       },
-      get typeAcquisition() {
-        consumedReads++
-        return { enable: true }
+      typeAcquisition: {
+        enumerable: true,
+        get() {
+          consumedReads++
+          return { enable: true }
+        }
       }
-    }
+    })
     const derived: TsconfigJson.Type = {
       get last() {
         reads.push("derived last")
@@ -381,31 +400,40 @@ describe("ResolvedTsconfig.merge — E4 merge per field", () => {
 })
 
 it.layer(Path.layer, { timeout: "10 seconds" })("ResolvedTsconfig.absolutize — E5 parse-time absolutization", (it) => {
-  it.effect("E5 transforms string path-list entries and preserves invalid entries and paths values", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "E5 transforms string path-list entries and preserves invalid entries and paths values",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const join = yield* posixResolveFromPathLayerForDeterminism
       const marker = { future: true }
-      const doc = deliberatelyInvalid<TsconfigJson.Type>({
+      const doc = {
         compilerOptions: {
           typeRoots: ["./types", 1, null, marker],
           rootDirs: ["./src", false, escapedConfigDirPrefixedForNoTemplateCurlyInString("/shared")],
           paths: { mixed: ["./src/*", 2, marker], scalar: "./raw/*", absent: null }
         }
+      }
+      const out: unknown = Reflect.apply(absolutize, undefined, [doc, "/proj/base", join])
+      assert.deepStrictEqual(out, {
+        compilerOptions: {
+          typeRoots: ["/proj/base/types", 1, null, marker],
+          rootDirs: ["/proj/base/src", false, escapedConfigDirPrefixedForNoTemplateCurlyInString("/shared")],
+          paths: doc.compilerOptions.paths
+        }
       })
-      const out = absolutize(doc, "/proj/base", join)
-      assert.deepStrictEqual<unknown>(out.compilerOptions?.typeRoots, ["/proj/base/types", 1, null, marker])
-      assert.deepStrictEqual<unknown>(out.compilerOptions?.rootDirs, [
-        "/proj/base/src",
-        false,
-        escapedConfigDirPrefixedForNoTemplateCurlyInString("/shared")
-      ])
-      assert.strictEqual(out.compilerOptions?.paths, doc.compilerOptions?.paths)
-      assert.deepStrictEqual<unknown>(doc.compilerOptions?.typeRoots, ["./types", 1, null, marker])
+      assert.isTrue(
+        P.isObject(out) &&
+          "compilerOptions" in out &&
+          P.isObject(out.compilerOptions) &&
+          "paths" in out.compilerOptions &&
+          out.compilerOptions.paths === doc.compilerOptions.paths
+      )
+      assert.deepStrictEqual<unknown>(doc.compilerOptions.typeRoots, ["./types", 1, null, marker])
     })
   )
 
-  it.effect("E5 path options absolutized against the declaring config's directory", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "E5 path options absolutized against the declaring config's directory",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const join = yield* posixResolveFromPathLayerForDeterminism
       const out = absolutize(
         { compilerOptions: { outDir: "./dist", rootDir: "src", typeRoots: ["./types", "node_modules/@types"] } },
@@ -418,16 +446,18 @@ it.layer(Path.layer, { timeout: "10 seconds" })("ResolvedTsconfig.absolutize —
     })
   )
 
-  it.effect("E5 paths values stay verbatim", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "E5 paths values stay verbatim",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const join = yield* posixResolveFromPathLayerForDeterminism
       const out = absolutize({ compilerOptions: { paths: { "@app/*": ["./src/*"] } } }, "/proj/base", join)
       assert.deepStrictEqual(out.compilerOptions?.paths, { "@app/*": ["./src/*"] })
     })
   )
 
-  it.effect(`E5 \${configDir}-prefixed values are exempt from absolutization`, () =>
-    Effect.gen(function* () {
+  it.effect(
+    `E5 \${configDir}-prefixed values are exempt from absolutization`,
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const join = yield* posixResolveFromPathLayerForDeterminism
       const out = absolutize(
         {
@@ -447,16 +477,18 @@ it.layer(Path.layer, { timeout: "10 seconds" })("ResolvedTsconfig.absolutize —
     })
   )
 
-  it.effect("E5 already-absolute path options are preserved", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "E5 already-absolute path options are preserved",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const join = yield* posixResolveFromPathLayerForDeterminism
       const out = absolutize({ compilerOptions: { outDir: "/already/abs" } }, "/proj/base", join)
       assert.strictEqual(out.compilerOptions?.outDir, "/already/abs")
     })
   )
 
-  it.effect("a doc without compilerOptions is returned untouched", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "a doc without compilerOptions is returned untouched",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Path.Path> {
       const join = yield* posixResolveFromPathLayerForDeterminism
       const doc = { include: ["src"] }
       const out = absolutize(doc, "/proj/base", join)
@@ -486,7 +518,13 @@ describe("ResolvedTsconfig.substituteConfigDir — E5 final phase", () => {
         return [escapedConfigDirPrefixedForNoTemplateCurlyInString("/constructor")]
       }
     }
-    const result = substituteConfigDir({ ...emptyBaseMostFoldSeed(), compilerOptions: { paths } }, "/final")
+    const result = substituteConfigDir(
+      ResolvedTsconfig.make(
+        { configPath: "", extendedPaths: [], compilerOptions: { paths } },
+        { disableValidation: true }
+      ),
+      "/final"
+    )
     assert.deepStrictEqual(reads, ["2", "ordinary", "__proto__", "constructor"])
     assert.deepStrictEqual(result.compilerOptions.paths, {
       "2": ["/final/two"],
@@ -508,8 +546,9 @@ describe("ResolvedTsconfig.substituteConfigDir — E5 final phase", () => {
     })
     assert.strictEqual(Object.getPrototypeOf(result.compilerOptions.paths), Object.getPrototypeOf({}))
     assert.deepStrictEqual(
-      R.keys(
-        O.match(O.fromUndefinedOr(result.compilerOptions.paths), { onNone: () => ({}), onSome: (paths) => paths })
+      O.fromUndefinedOr(result.compilerOptions.paths).pipe(
+        O.match({ onNone: () => ({}), onSome: (entries) => entries }),
+        R.keys
       ),
       ["2", "ordinary", "__proto__", "constructor"]
     )
@@ -517,7 +556,7 @@ describe("ResolvedTsconfig.substituteConfigDir — E5 final phase", () => {
 
   it("E5 substitutes string compiler paths and preserves invalid entries and non-array paths values", () => {
     const marker = { future: true }
-    const resolved = deliberatelyInvalid<ResolvedTsconfig>({
+    const resolved = {
       configPath: "/proj/tsconfig.json",
       extendedPaths: [],
       compilerOptions: {
@@ -530,15 +569,21 @@ describe("ResolvedTsconfig.substituteConfigDir — E5 final phase", () => {
           object: marker
         }
       }
-    })
-    const out = substituteConfigDir(resolved, "/final")
-    assert.deepStrictEqual<unknown>(out.compilerOptions.typeRoots, ["/final/types", 1, null, marker])
-    assert.deepStrictEqual<unknown>(out.compilerOptions.rootDirs, ["/final/src", false, "plain"])
-    assert.deepStrictEqual<unknown>(out.compilerOptions.paths, {
-      mixed: ["/final/src/*", 2, null, marker, "plain/*"],
-      scalar: escapedConfigDirPrefixedForNoTemplateCurlyInString("/raw/*"),
-      absent: null,
-      object: marker
+    }
+    const out: unknown = Reflect.apply(substituteConfigDir, undefined, [resolved, "/final"])
+    assert.deepStrictEqual(out, {
+      configPath: "/proj/tsconfig.json",
+      extendedPaths: [],
+      compilerOptions: {
+        typeRoots: ["/final/types", 1, null, marker],
+        rootDirs: ["/final/src", false, "plain"],
+        paths: {
+          mixed: ["/final/src/*", 2, null, marker, "plain/*"],
+          scalar: escapedConfigDirPrefixedForNoTemplateCurlyInString("/raw/*"),
+          absent: null,
+          object: marker
+        }
+      }
     })
     assert.deepStrictEqual<unknown>(resolved.compilerOptions.typeRoots, [
       escapedConfigDirPrefixedForNoTemplateCurlyInString("/types"),
@@ -546,7 +591,7 @@ describe("ResolvedTsconfig.substituteConfigDir — E5 final phase", () => {
       null,
       marker
     ])
-    assert.deepStrictEqual<unknown>(resolved.compilerOptions.paths?.mixed, [
+    assert.deepStrictEqual<unknown>(resolved.compilerOptions.paths.mixed, [
       escapedConfigDirPrefixedForNoTemplateCurlyInString("/src/*"),
       2,
       null,
@@ -557,7 +602,7 @@ describe("ResolvedTsconfig.substituteConfigDir — E5 final phase", () => {
 
   it("E5 watch excludes substitute strings and preserve non-string entries in both lists", () => {
     const marker = { future: true }
-    const resolved = deliberatelyInvalid<ResolvedTsconfig>({
+    const resolved = {
       configPath: "/proj/tsconfig.json",
       extendedPaths: [],
       compilerOptions: {},
@@ -571,11 +616,16 @@ describe("ResolvedTsconfig.substituteConfigDir — E5 final phase", () => {
         ],
         excludeFiles: [escapedConfigDirPrefixedForNoTemplateCurlyInString("/gen.ts"), false, marker, "plain.ts"]
       }
-    })
-    const out = substituteConfigDir(resolved, "/final")
-    assert.deepStrictEqual<unknown>(out.watchOptions, {
-      excludeDirectories: ["/final/generated", 1, null, marker, "plain"],
-      excludeFiles: ["/final/gen.ts", false, marker, "plain.ts"]
+    }
+    const out: unknown = Reflect.apply(substituteConfigDir, undefined, [resolved, "/final"])
+    assert.deepStrictEqual(out, {
+      configPath: "/proj/tsconfig.json",
+      extendedPaths: [],
+      compilerOptions: {},
+      watchOptions: {
+        excludeDirectories: ["/final/generated", 1, null, marker, "plain"],
+        excludeFiles: ["/final/gen.ts", false, marker, "plain.ts"]
+      }
     })
     assert.deepStrictEqual<unknown>(resolved.watchOptions, {
       excludeDirectories: [escapedConfigDirPrefixedForNoTemplateCurlyInString("/generated"), 1, null, marker, "plain"],

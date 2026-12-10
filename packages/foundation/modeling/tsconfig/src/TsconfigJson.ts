@@ -30,7 +30,7 @@ const WatchFileKit = LiteralKit([
   "fixedchunksizepolling",
   "usefsevents",
   "usefseventsonparentdirectory"
-]).pipe($I.annotate("WatchFileLiterals", { description: "The strategy for watching individual source files." }))
+]).pipe($I.annotate("WatchFileKit", { description: "The strategy for watching individual source files." }))
 
 // literal-case: TypeScript watchOptions.watchDirectory values
 const WatchDirectoryKit = LiteralKit([
@@ -38,11 +38,11 @@ const WatchDirectoryKit = LiteralKit([
   "fixedpollinginterval",
   "dynamicprioritypolling",
   "fixedchunksizepolling"
-]).pipe($I.annotate("WatchDirectoryLiterals", { description: "The strategy for watching source directories." }))
+]).pipe($I.annotate("WatchDirectoryKit", { description: "The strategy for watching source directories." }))
 
 // literal-case: TypeScript watchOptions.fallbackPolling values
 const FallbackPollingKit = LiteralKit(["fixedinterval", "priorityinterval", "dynamicpriority", "fixedchunksize"]).pipe(
-  $I.annotate("FallbackPollingLiterals", {
+  $I.annotate("FallbackPollingKit", {
     description: "The polling strategy used when filesystem events are unavailable."
   })
 )
@@ -60,7 +60,7 @@ const FallbackPollingKit = LiteralKit(["fixedinterval", "priorityinterval", "dyn
  * import * as S from "effect/Schema"
  * import { WatchFile } from "@beep/tsconfig/TsconfigJson"
  *
- * S.decodeUnknownResult(WatchFile)("UseFsEvents")
+ * S.decodeResult(WatchFile)("UseFsEvents")
  * ```
  *
  * @category models
@@ -92,7 +92,7 @@ export declare namespace WatchFile {
  * import * as S from "effect/Schema"
  * import { WatchDirectory } from "@beep/tsconfig/TsconfigJson"
  *
- * S.decodeUnknownResult(WatchDirectory)("FixedPollingInterval")
+ * S.decodeResult(WatchDirectory)("FixedPollingInterval")
  * ```
  *
  * @category models
@@ -124,7 +124,7 @@ export declare namespace WatchDirectory {
  * import * as S from "effect/Schema"
  * import { FallbackPolling } from "@beep/tsconfig/TsconfigJson"
  *
- * S.decodeUnknownResult(FallbackPolling)("DynamicPriority")
+ * S.decodeResult(FallbackPolling)("DynamicPriority")
  * ```
  *
  * @category models
@@ -164,7 +164,7 @@ const referenceFields = {
  * import * as S from "effect/Schema"
  * import { Reference } from "@beep/tsconfig/TsconfigJson"
  *
- * S.decodeUnknownResult(Reference)({ path: "./core", custom: true })
+ * S.decodeResult(Reference)({ path: "./core", custom: true })
  * ```
  *
  * @category models
@@ -233,7 +233,7 @@ const watchOptionsFields = {
  * import * as S from "effect/Schema"
  * import { WatchOptions } from "@beep/tsconfig/TsconfigJson"
  *
- * S.decodeUnknownResult(WatchOptions)({ watchFile: "UseFsEvents", force: true })
+ * S.decodeResult(WatchOptions)({ watchFile: "UseFsEvents", force: true })
  * ```
  *
  * @category models
@@ -295,7 +295,7 @@ const typeAcquisitionFields = {
  * import * as S from "effect/Schema"
  * import { TypeAcquisition } from "@beep/tsconfig/TsconfigJson"
  *
- * S.decodeUnknownResult(TypeAcquisition)({ enable: true, include: ["node"], custom: "retained" })
+ * S.decodeResult(TypeAcquisition)({ enable: true, include: ["node"], custom: "retained" })
  * ```
  *
  * @category models
@@ -384,7 +384,7 @@ const tsconfigJsonFields = {
  * import * as S from "effect/Schema"
  * import { TsconfigJson } from "@beep/tsconfig/TsconfigJson"
  *
- * S.decodeUnknownResult(TsconfigJson)({ compileOnSave: true, "ts-node": { transpileOnly: true } })
+ * S.decodeResult(TsconfigJson)({ compileOnSave: true, "ts-node": { transpileOnly: true } })
  * ```
  *
  * @category models
@@ -455,7 +455,7 @@ export declare namespace TsconfigJson {
  * import * as S from "effect/Schema"
  * import { ClosedTsconfigJson } from "@beep/tsconfig/TsconfigJson"
  *
- * S.decodeUnknownResult(ClosedTsconfigJson)({ compileOnSave: true }, { onExcessProperty: "error" })
+ * S.decodeResult(ClosedTsconfigJson)({ compileOnSave: true }, { onExcessProperty: "error" })
  * ```
  *
  * @category models
@@ -520,7 +520,7 @@ export declare namespace ClosedTsconfigJson {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly compilerOptions?: ClosedCompilerOptions.Encoded
     readonly extends?: string | ReadonlyArray<string>
     readonly files?: ReadonlyArray<string>
@@ -559,10 +559,10 @@ export declare namespace ClosedTsconfigJson {
  * import * as S from "effect/Schema"
  * import { TsconfigJsonFromString } from "@beep/tsconfig/TsconfigJson"
  *
- * S.decodeUnknownResult(TsconfigJsonFromString)('{ // editor configuration\n "compileOnSave": true, }')
+ * S.decodeResult(TsconfigJsonFromString)('{ // editor configuration\n "compileOnSave": true, }')
  * ```
  *
- * @category converting
+ * @category models
  */
 export const TsconfigJsonFromString: S.Codec<TsconfigJson, string> = Jsonc.fromString().pipe(
   S.decodeTo(TsconfigJson),
@@ -593,8 +593,8 @@ export declare namespace TsconfigJsonFromString {
  * ```ts
  * import { TsconfigParseError } from "@beep/tsconfig/TsconfigJson"
  *
- * const fileError = new TsconfigParseError({ path: "tsconfig.json", cause: new Error("Invalid input") })
- * const memoryError = new TsconfigParseError({ path: "", cause: new Error("Invalid input") })
+ * const fileError = TsconfigParseError.make({ path: "tsconfig.json", cause: new Error("Invalid input") })
+ * const memoryError = TsconfigParseError.make({ path: "", cause: new Error("Invalid input") })
  * void [fileError.message, memoryError.message]
  * ```
  *
@@ -629,9 +629,24 @@ export class TsconfigParseError extends S.TaggedError<TsconfigParseError, { read
    * TsconfigParseError.is(TsconfigParseError.make({ path: "tsconfig.json", cause: new Error("bad") }))
    * ```
    *
-   * @category guards
+   * @category predicates
    */
   static readonly is = S.is(TsconfigParseError)
+
+  /**
+   * Encodes a {@link TsconfigParseError} as an `Effect`.
+   *
+   * **Example** (Encode a parse error)
+   *
+   * ```ts
+   * import { TsconfigParseError } from "@beep/tsconfig/TsconfigJson"
+   *
+   * TsconfigParseError.encodeEffect(TsconfigParseError.make({ path: "tsconfig.json", cause: new Error("bad") }))
+   * ```
+   *
+   * @category converting
+   */
+  static readonly encodeEffect = S.encodeEffect(TsconfigParseError)
 
   /**
    * Formats the parse failure message, including the file path when it is non-empty.
@@ -661,7 +676,7 @@ export declare namespace TsconfigParseError {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly _tag: "TsconfigParseError"
     readonly path: string
     readonly cause: S.Json

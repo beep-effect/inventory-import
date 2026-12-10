@@ -154,12 +154,62 @@ const TABLES: Record<EnumFamily, FamilyTable> = {
 }
 
 const encode: {
+  /**
+   * Data-last: bind the enum string spelling for a pipe.
+   *
+   * **Example** (Encode an enum spelling in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import type { EnumFamily } from "@beep/tsconfig/TsEnumCodec"
+   * import { TsEnumCodec } from "@beep/tsconfig/TsEnumCodec"
+   *
+   * const family: EnumFamily = "target"
+   * pipe(family, TsEnumCodec.encode("es6"))
+   * ```
+   */
   (value: string): (family: EnumFamily) => O.Option<number>
+  /**
+   * Data-first: encode a family's canonical or alias string spelling to its numeric form.
+   *
+   * **Example** (Encode an enum spelling directly)
+   *
+   * ```ts
+   * import { TsEnumCodec } from "@beep/tsconfig/TsEnumCodec"
+   *
+   * TsEnumCodec.encode("moduleResolution", "node")
+   * ```
+   */
   (family: EnumFamily, value: string): O.Option<number>
 } = dual(2, (family: EnumFamily, value: string): O.Option<number> => MutableHashMap.get(TABLES[family].forward, value))
 
 const decode: {
+  /**
+   * Data-last: bind the numeric enum value for a pipe.
+   *
+   * **Example** (Decode a numeric enum in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import type { EnumFamily } from "@beep/tsconfig/TsEnumCodec"
+   * import { TsEnumCodec } from "@beep/tsconfig/TsEnumCodec"
+   *
+   * const family: EnumFamily = "target"
+   * pipe(family, TsEnumCodec.decode(2))
+   * ```
+   */
   (value: number): (family: EnumFamily) => O.Option<string>
+  /**
+   * Data-first: decode a family's numeric value to its canonical string spelling.
+   *
+   * **Example** (Decode a numeric enum directly)
+   *
+   * ```ts
+   * import { TsEnumCodec } from "@beep/tsconfig/TsEnumCodec"
+   *
+   * TsEnumCodec.decode("moduleResolution", 2)
+   * ```
+   */
   (family: EnumFamily, value: number): O.Option<string>
 } = dual(2, (family: EnumFamily, value: number): O.Option<string> => MutableHashMap.get(TABLES[family].reverse, value))
 
@@ -284,7 +334,7 @@ export const ProgrammaticCompilerOptions = S.StructWithRest(S.Struct(programmati
      * ProgrammaticCompilerOptions.is({ target: 10 })
      * ```
      *
-     * @category guards
+     * @category predicates
      */
     is: S.is(schema)
   }))

@@ -33,17 +33,16 @@ describe("CompilerOptions property floor", () => {
 it.effect.prop(
   "README fidelity: case-varying targets canonicalize while unknown options survive",
   [Arbitrary.schema(Target), Arbitrary.schema(S.Json)],
-  ([target, extension]) =>
-    Effect.gen(function* () {
-      const decoded = yield* S.decodeEffect(CompilerOptions)({
-        target: Str.toUpperCase(target),
-        futureOption: extension
-      })
-      const encoded = yield* S.encodeEffect(CompilerOptions)(decoded)
-      assert.strictEqual(encoded.target, target)
-      assert.deepStrictEqual(encoded["futureOption"], extension)
-      const value2 = yield* S.decodeEffect(CompilerOptions)(encoded)
-      assert.deepStrictEqual(value2, decoded)
-    }),
+  Effect.fnUntraced(function* ([target, extension]): Effect.fn.Return<void, S.SchemaError> {
+    const decoded = yield* S.decodeEffect(CompilerOptions)({
+      target: Str.toUpperCase(target),
+      futureOption: extension
+    })
+    const encoded = yield* S.encodeEffect(CompilerOptions)(decoded)
+    assert.strictEqual(encoded.target, target)
+    assert.deepStrictEqual(encoded["futureOption"], extension)
+    const value2 = yield* S.decodeEffect(CompilerOptions)(encoded)
+    assert.deepStrictEqual(value2, decoded)
+  }),
   runs
 )

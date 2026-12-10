@@ -27,8 +27,9 @@ describe("PortableTsconfig runtime models", () => {
     assert.isFalse(PortableTsconfigOptions.is({ includeTypes: undefined }))
   })
 
-  it.effect("normalizes uppercase and mixed-case enum options and encodes canonical spellings", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "normalizes uppercase and mixed-case enum options and encodes canonical spellings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const expected = PortableTsconfig.make({
         target: "es2022",
         module: "nodenext",
@@ -52,7 +53,9 @@ describe("PortableTsconfig runtime models", () => {
           moduleDetection: "Force"
         }
       ]) {
-        const input = { ...expected, compilerOptions: { ...expected.compilerOptions, ...compilerOptions } }
+        const input = Struct.assign(expected, {
+          compilerOptions: { ...expected.compilerOptions, ...compilerOptions }
+        })
         const decoded = yield* S.decodeEffect(PortableTsconfig)(input)
         assert.deepStrictEqual(decoded, expected)
         const value = yield* S.encodeEffect(PortableTsconfig)(decoded)
@@ -61,14 +64,15 @@ describe("PortableTsconfig runtime models", () => {
     })
   )
 
-  it.effect("normalizes uppercase and mixed-case lib options and encodes canonical spellings", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "normalizes uppercase and mixed-case lib options and encodes canonical spellings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const expected = PortableTsconfig.make({ lib: ["esnext", "dom", "dom.iterable"] })
       for (const lib of [
         ["ESNEXT", "DOM", "DOM.ITERABLE"],
         ["EsNext", "Dom", "Dom.Iterable"]
       ]) {
-        const input = { ...expected, compilerOptions: { ...expected.compilerOptions, lib } }
+        const input = Struct.assign(expected, { compilerOptions: { ...expected.compilerOptions, lib } })
         const decoded = yield* S.decodeEffect(PortableTsconfig)(input)
         assert.deepStrictEqual(decoded, expected)
         const value1 = yield* S.encodeEffect(PortableTsconfig)(decoded)
@@ -108,7 +112,7 @@ describe("PortableTsconfig runtime models", () => {
       { types: ["node", 42] },
       { types: undefined }
     ]) {
-      const input = { ...portable, compilerOptions: { ...portable.compilerOptions, ...invalidOptions } }
+      const input = Struct.assign(portable, { compilerOptions: { ...portable.compilerOptions, ...invalidOptions } })
       assertFailure(
         Result.mapError(PortableTsconfig.decodeUnknownResult(input), () => "decode failed"),
         "decode failed"
@@ -120,21 +124,21 @@ describe("PortableTsconfig runtime models", () => {
     }
   })
 
-  it.effect("excludes machine paths and unclassified options from decoded and encoded output", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "excludes machine paths and unclassified options from decoded and encoded output",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const portable = PortableTsconfig.make({ strict: true, types: ["node"] }, { includeTypes: true })
-      const input = {
-        ...portable,
+      const input = Struct.assign(portable, {
         compilerOptions: {
           ...portable.compilerOptions,
           outDir: "/machine/dist",
           typeRoots: ["/machine/types"],
           futureOption: "nonportable"
         }
-      }
+      })
       const value2 = yield* S.decodeEffect(PortableTsconfig)(input)
       assert.deepStrictEqual(value2, portable)
-      const value3 = yield* S.encodeEffect(PortableTsconfig)(input)
+      const value3 = yield* S.encodeUnknownEffect(PortableTsconfig)(input)
       assert.deepStrictEqual(value3, portable)
     })
   )
@@ -285,7 +289,7 @@ describe("PortableTsconfig.make — from a bare CompilerOptions.Type", () => {
   it("output survives a JSON.stringify round-trip", () => {
     const portable = PortableTsconfig.make(fullOptionZooOneRepresentativePerCategory)
     const roundTripped = Result.getOrThrowWith(
-      UnknownValue.FromJson.decodeResult(
+      UnknownValue.FromJson.decodeUnknownResult(
         Result.getOrThrowWith(UnknownValue.FromJson.encodeUnknownResult(portable), identity)
       ),
       identity

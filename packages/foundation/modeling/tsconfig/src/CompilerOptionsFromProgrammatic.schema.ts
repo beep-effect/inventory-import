@@ -34,7 +34,7 @@ import { $I } from "./internal/identity.ts"
  * import * as S from "effect/Schema"
  * import { ProgrammaticRecord } from "@beep/tsconfig/CompilerOptionsFromProgrammatic"
  *
- * S.decodeUnknownResult(ProgrammaticRecord)({ target: 999 })
+ * S.decodeResult(ProgrammaticRecord)({ target: 999 })
  * ```
  *
  * @category models
@@ -71,17 +71,16 @@ export declare namespace ProgrammaticRecord {
  * **Example** (Decode programmatic compiler options)
  *
  * ```ts
- * import * as S from "effect/Schema"
  * import { CompilerOptionsFromProgrammatic } from "@beep/tsconfig/CompilerOptionsFromProgrammatic"
  *
- * S.decodeUnknownResult(CompilerOptionsFromProgrammatic)({
+ * CompilerOptionsFromProgrammatic.decodeResult({
  *   target: 12,
  *   strict: true,
  *   lib: ["lib.esnext.d.ts"]
  * })
  * ```
  *
- * @category converting
+ * @category models
  */
 export const CompilerOptionsFromProgrammatic = ProgrammaticRecord.pipe(
   S.decodeTo(

@@ -39,14 +39,13 @@ export const roundTrips = <T, E>(params: {
   it.effect.prop(
     `${params.name}: encoding decodes successfully to an equivalent value`,
     [Arbitrary.schema(params.schema)],
-    ([value]) =>
-      Effect.gen(function* () {
-        const encoded = yield* S.encodeEffect(params.schema)(value)
-        const decoded = yield* S.decodeEffect(params.schema)(encoded)
-        assertTrue(equivalent(decoded, canonicalize(value)))
-        const reencoded = yield* S.encodeEffect(params.schema)(decoded)
-        assert.deepStrictEqual(reencoded, encoded)
-      }),
+    Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+      const encoded = yield* S.encodeEffect(params.schema)(value)
+      const decoded = yield* S.decodeEffect(params.schema)(encoded)
+      assertTrue(equivalent(decoded, canonicalize(value)))
+      const reencoded = yield* S.encodeEffect(params.schema)(decoded)
+      assert.deepStrictEqual(reencoded, encoded)
+    }),
     defaultRuns
   )
 }

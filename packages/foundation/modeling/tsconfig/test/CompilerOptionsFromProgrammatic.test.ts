@@ -30,8 +30,9 @@ const ALIAS_CARRYING_NUMERICS_DECODING_TO_LAST_ROW_CANONICAL: ReadonlyArray<
 
 describe("CompilerOptionsFromProgrammatic", () => {
   for (const [key, numeric, canonical] of ONE_NUMERIC_PER_FAMILY_WITH_CANONICAL_DECODE) {
-    it.effect(`decodes ${key}: ${numeric} to "${canonical}"`, () =>
-      Effect.gen(function* () {
+    it.effect(
+      `decodes ${key}: ${numeric} to "${canonical}"`,
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
         const decoded = yield* decode({ [key]: numeric })
         assert.strictEqual(decoded[key], canonical)
       })
@@ -41,16 +42,16 @@ describe("CompilerOptionsFromProgrammatic", () => {
   for (const [key, numeric, canonical] of ALIAS_CARRYING_NUMERICS_DECODING_TO_LAST_ROW_CANONICAL) {
     it.effect(
       `decodes alias-carrying ${key}: ${numeric} to the last-row canonical "${canonical}", never the alias`,
-      () =>
-        Effect.gen(function* () {
-          const decoded = yield* decode({ [key]: numeric })
-          assert.strictEqual(decoded[key], canonical)
-        })
+      Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
+        const decoded = yield* decode({ [key]: numeric })
+        assert.strictEqual(decoded[key], canonical)
+      })
     )
   }
 
-  it.effect("decodes an object mixing numeric, canonical and case-varying spellings", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes an object mixing numeric, canonical and case-varying spellings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decode({
         target: 12,
         module: "NodeNext",
@@ -66,8 +67,9 @@ describe("CompilerOptionsFromProgrammatic", () => {
     })
   )
 
-  it.effect("decodes lib in all three spellings, including case-varying short names", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes lib in all three spellings, including case-varying short names",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decode({
         lib: ["ESNext", "lib.dom.d.ts", "/nix/store/x/typescript/lib/lib.dom.iterable.d.ts"]
       })
@@ -75,8 +77,9 @@ describe("CompilerOptionsFromProgrammatic", () => {
     })
   )
 
-  it.effect("preserves unknown and dead passthrough keys", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "preserves unknown and dead passthrough keys",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decode({ target: 12, charset: "utf8", futureOption: 42 })
       assert.strictEqual(decoded.target, "es2025")
       assert.strictEqual(decoded.charset, "utf8")
@@ -84,29 +87,33 @@ describe("CompilerOptionsFromProgrammatic", () => {
     })
   )
 
-  it.effect("fails decode on a numeric with no table entry rather than passing it through", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails decode on a numeric with no table entry rather than passing it through",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* Effect.exit(decode({ target: 9999 }).pipe(Effect.mapError(() => "decode failed")))
       assertExitFailure(result, Cause.fail("decode failed"))
     })
   )
 
-  it.effect("fails decode on an unmappable numeric even alongside valid keys", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails decode on an unmappable numeric even alongside valid keys",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* Effect.exit(decode({ target: 12, jsx: 9999 }).pipe(Effect.mapError(() => "decode failed")))
       assertExitFailure(result, Cause.fail("decode failed"))
     })
   )
 
-  it.effect("fails decode on a non-record input", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "fails decode on a non-record input",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* Effect.exit(decode("es2025").pipe(Effect.mapError(() => "decode failed")))
       assertExitFailure(result, Cause.fail("decode failed"))
     })
   )
 
-  it.effect("encodes back to the programmatic form", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "encodes back to the programmatic form",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* decode({ target: 12, module: 199, lib: ["esnext"], strict: true })
       const encoded = yield* S.encodeUnknownEffect(CompilerOptionsFromProgrammatic)(decoded)
       assert.strictEqual(encoded.target, 12)
@@ -132,29 +139,42 @@ describe("CompilerOptionsFromProgrammatic", () => {
 })
 
 describe("CompilerOptionsFromProgrammatic idempotence", () => {
-  const CanonicalWithEveryKeyOptionalSoGeneratorWalksSubsets = S.Struct({
-    target: S.optionalKey(S.Literals(["es5", "es2015", "es2023", "esnext"])),
-    module: S.optionalKey(S.Literals(["commonjs", "es2015", "nodenext", "preserve"])),
-    moduleResolution: S.optionalKey(S.Literals(["classic", "node10", "bundler"])),
-    jsx: S.optionalKey(S.Literals(["preserve", "react", "react-jsx"])),
-    newLine: S.optionalKey(S.Literals(["crlf", "lf"])),
-    moduleDetection: S.optionalKey(S.Literals(["auto", "legacy", "force"])),
-    lib: S.optionalKey(S.Array(S.Literals(["esnext", "dom", "dom.iterable"])).check(S.isMaxLength(3))),
-    strict: S.optionalKey(S.Boolean)
-  })
+  class CanonicalWithEveryKeyOptionalSoGeneratorWalksSubsets extends S.Opaque<
+    CanonicalWithEveryKeyOptionalSoGeneratorWalksSubsets,
+    { readonly brand: unique symbol }
+  >()(
+    S.Struct({
+      // literal-case: TypeScript compilerOptions.target values
+      target: S.optionalKey(S.Literals(["es5", "es2015", "es2023", "esnext"])),
+      // literal-case: TypeScript compilerOptions.module values
+      module: S.optionalKey(S.Literals(["commonjs", "es2015", "nodenext", "preserve"])),
+      // literal-case: TypeScript compilerOptions.moduleResolution values
+      moduleResolution: S.optionalKey(S.Literals(["classic", "node10", "bundler"])),
+      // literal-case: TypeScript compilerOptions.jsx values
+      jsx: S.optionalKey(S.Literals(["preserve", "react", "react-jsx"])),
+      // literal-case: TypeScript compilerOptions.newLine values
+      newLine: S.optionalKey(S.Literals(["crlf", "lf"])),
+      // literal-case: TypeScript compilerOptions.moduleDetection values
+      moduleDetection: S.optionalKey(S.Literals(["auto", "legacy", "force"])),
+      // literal-case: TypeScript compilerOptions.lib short names
+      lib: S.optionalKey(S.Array(S.Literals(["esnext", "dom", "dom.iterable"])).check(S.isMaxLength(3))),
+      strict: S.optionalKey(S.Boolean)
+    })
+  ) {}
 
   it.effect.prop(
     "decode leaves already-canonical options unchanged, so mixed and already-normalized options share one door",
     [CanonicalWithEveryKeyOptionalSoGeneratorWalksSubsets],
-    ([canonical]) =>
-      Effect.gen(function* () {
-        const decoded = yield* decode(canonical)
-        assert.deepStrictEqual(decoded, canonical)
-      })
+    Effect.fnUntraced(function* ([canonical]): Effect.fn.Return<void, S.SchemaError> {
+      const decoded = yield* decode(canonical)
+      assert.deepStrictEqual<unknown>(decoded, canonical)
+    })
   )
 
-  it.effect.prop("decode is idempotent", [CanonicalWithEveryKeyOptionalSoGeneratorWalksSubsets], ([canonical]) =>
-    Effect.gen(function* () {
+  it.effect.prop(
+    "decode is idempotent",
+    [CanonicalWithEveryKeyOptionalSoGeneratorWalksSubsets],
+    Effect.fnUntraced(function* ([canonical]): Effect.fn.Return<void, S.SchemaError> {
       const once = yield* decode(canonical)
       const twice = yield* decode(once)
       assert.deepStrictEqual(twice, once)
@@ -164,12 +184,11 @@ describe("CompilerOptionsFromProgrammatic idempotence", () => {
   it.effect.prop(
     "decode composes with encodeCompilerOptions, the composition the downstream consumer writes",
     [CanonicalWithEveryKeyOptionalSoGeneratorWalksSubsets],
-    ([canonical]) =>
-      Effect.gen(function* () {
-        const decoded = yield* decode(canonical)
-        const programmatic = TsEnumCodec.encodeCompilerOptions(decoded)
-        const redecoded = yield* decode(programmatic)
-        assert.deepStrictEqual(redecoded, decoded)
-      })
+    Effect.fnUntraced(function* ([canonical]): Effect.fn.Return<void, S.SchemaError> {
+      const decoded = yield* decode(canonical)
+      const programmatic = TsEnumCodec.encodeCompilerOptions(decoded)
+      const redecoded = yield* decode(programmatic)
+      assert.deepStrictEqual(redecoded, decoded)
+    })
   )
 })

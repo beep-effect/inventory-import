@@ -34,7 +34,7 @@ const TargetKit = LiteralKit([
   "es2024",
   "es2025",
   "esnext"
-]).pipe($I.annotate("TargetLiterals", { description: "The ECMAScript language target, including supported aliases." }))
+]).pipe($I.annotate("TargetKit", { description: "The ECMAScript language target, including supported aliases." }))
 
 // literal-case: TypeScript compilerOptions.module values
 const ModuleKit = LiteralKit([
@@ -53,26 +53,26 @@ const ModuleKit = LiteralKit([
   "node20",
   "nodenext",
   "preserve"
-]).pipe($I.annotate("ModuleLiterals", { description: "The emitted JavaScript module format." }))
+]).pipe($I.annotate("ModuleKit", { description: "The emitted JavaScript module format." }))
 
 // literal-case: TypeScript compilerOptions.moduleResolution values
 const ModuleResolutionKit = LiteralKit(["node10", "node", "classic", "node16", "nodenext", "bundler"]).pipe(
-  $I.annotate("ModuleResolutionLiterals", { description: "The strategy used to resolve module imports." })
+  $I.annotate("ModuleResolutionKit", { description: "The strategy used to resolve module imports." })
 )
 
 // literal-case: TypeScript compilerOptions.jsx values
 const JsxKit = LiteralKit(["preserve", "react-native", "react-jsx", "react-jsxdev", "react"]).pipe(
-  $I.annotate("JsxLiterals", { description: "The JSX emit mode." })
+  $I.annotate("JsxKit", { description: "The JSX emit mode." })
 )
 
 // literal-case: TypeScript compilerOptions.newLine values
 const NewLineKit = LiteralKit(["crlf", "lf"]).pipe(
-  $I.annotate("NewLineLiterals", { description: "The newline sequence used in emitted files." })
+  $I.annotate("NewLineKit", { description: "The newline sequence used in emitted files." })
 )
 
 // literal-case: TypeScript compilerOptions.moduleDetection values
 const ModuleDetectionKit = LiteralKit(["auto", "legacy", "force"]).pipe(
-  $I.annotate("ModuleDetectionLiterals", { description: "The strategy for identifying module source files." })
+  $I.annotate("ModuleDetectionKit", { description: "The strategy for identifying module source files." })
 )
 
 // literal-case: TypeScript compilerOptions.lib short names
@@ -184,7 +184,7 @@ const LibKit = LiteralKit([
   "esnext.typedarrays",
   "decorators",
   "decorators.legacy"
-]).pipe($I.annotate("LibLiterals", { description: "A supported TypeScript standard library short name." }))
+]).pipe($I.annotate("LibKit", { description: "A supported TypeScript standard library short name." }))
 
 /**
  * The ECMAScript language target, including supported aliases.
@@ -200,7 +200,7 @@ const LibKit = LiteralKit([
  * import * as S from "effect/Schema"
  * import { Target } from "@beep/tsconfig/CompilerOptions"
  *
- * S.decodeUnknownResult(Target)("ES2025")
+ * S.decodeResult(Target)("ES2025")
  * ```
  *
  * @category models
@@ -232,7 +232,7 @@ export declare namespace Target {
  * import * as S from "effect/Schema"
  * import { Module } from "@beep/tsconfig/CompilerOptions"
  *
- * S.decodeUnknownResult(Module)("CommonJS")
+ * S.decodeResult(Module)("CommonJS")
  * ```
  *
  * @category models
@@ -264,7 +264,7 @@ export declare namespace Module {
  * import * as S from "effect/Schema"
  * import { ModuleResolution } from "@beep/tsconfig/CompilerOptions"
  *
- * S.decodeUnknownResult(ModuleResolution)("Bundler")
+ * S.decodeResult(ModuleResolution)("Bundler")
  * ```
  *
  * @category models
@@ -296,7 +296,7 @@ export declare namespace ModuleResolution {
  * import * as S from "effect/Schema"
  * import { Jsx } from "@beep/tsconfig/CompilerOptions"
  *
- * S.decodeUnknownResult(Jsx)("React-JSX")
+ * S.decodeResult(Jsx)("React-JSX")
  * ```
  *
  * @category models
@@ -322,7 +322,7 @@ export declare namespace Jsx {
  * import * as S from "effect/Schema"
  * import { NewLine } from "@beep/tsconfig/CompilerOptions"
  *
- * S.decodeUnknownResult(NewLine)("LF")
+ * S.decodeResult(NewLine)("LF")
  * ```
  *
  * @category models
@@ -350,7 +350,7 @@ export declare namespace NewLine {
  * import * as S from "effect/Schema"
  * import { ModuleDetection } from "@beep/tsconfig/CompilerOptions"
  *
- * S.decodeUnknownResult(ModuleDetection)("Force")
+ * S.decodeResult(ModuleDetection)("Force")
  * ```
  *
  * @category models
@@ -382,7 +382,7 @@ export declare namespace ModuleDetection {
  * import * as S from "effect/Schema"
  * import { Lib } from "@beep/tsconfig/CompilerOptions"
  *
- * S.decodeUnknownResult(Lib)("DOM.Iterable")
+ * S.decodeResult(Lib)("DOM.Iterable")
  * ```
  *
  * @category models
@@ -403,7 +403,7 @@ export declare namespace Lib {
 
 // literal-case: TypeScript compilerOptions.ignoreDeprecations version literals
 const IgnoreDeprecationsVersion = LiteralKit(["5.0", "6.0"]).pipe(
-  $I.annotate("IgnoreDeprecations", {
+  $I.annotate("IgnoreDeprecationsVersion", {
     description: "The TypeScript version whose deprecations are suppressed, matched case-sensitively."
   })
 )
@@ -852,7 +852,7 @@ const compilerOptionsFields = {
  * import * as S from "effect/Schema"
  * import { CompilerOptions } from "@beep/tsconfig/CompilerOptions"
  *
- * S.decodeUnknownResult(CompilerOptions)({ target: "ESNext", strict: true, futureOption: "kept" })
+ * S.decodeResult(CompilerOptions)({ target: "ESNext", strict: true, futureOption: "kept" })
  * ```
  *
  * @category models
@@ -893,7 +893,7 @@ export declare namespace CompilerOptions {
  * import * as S from "effect/Schema"
  * import { ClosedCompilerOptions } from "@beep/tsconfig/CompilerOptions"
  *
- * S.decodeUnknownResult(ClosedCompilerOptions)({ strict: true }, { onExcessProperty: "error" })
+ * S.decodeResult(ClosedCompilerOptions)({ strict: true }, { onExcessProperty: "error" })
  * ```
  *
  * @category models
@@ -918,7 +918,7 @@ export declare namespace ClosedCompilerOptions {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly target?: string
     readonly module?: string
     readonly moduleResolution?: string

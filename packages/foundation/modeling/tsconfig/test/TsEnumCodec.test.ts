@@ -4,10 +4,7 @@ import * as A from "effect/Array"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
 
-import type { CompilerOptions } from "@beep/tsconfig/CompilerOptions"
 import { TsEnumCodec } from "@beep/tsconfig/TsEnumCodec"
-
-import { deliberatelyInvalid } from "./support/deliberatelyInvalid.ts"
 
 interface Row {
   readonly canonical: boolean
@@ -15,85 +12,89 @@ interface Row {
   readonly value: number
 }
 
-const row = (name: string, value: number, canonical = true): Row => ({ name, value, canonical })
+const row = (spec: readonly [name: string, value: number, canonical?: boolean]): Row => ({
+  name: spec[0],
+  value: spec[1],
+  canonical: spec[2] ?? true
+})
 
 const TARGET_ROWS: ReadonlyArray<Row> = [
-  row("es5", 1),
-  row("es6", 2, false),
-  row("es2015", 2),
-  row("es2016", 3),
-  row("es2017", 4),
-  row("es2018", 5),
-  row("es2019", 6),
-  row("es2020", 7),
-  row("es2021", 8),
-  row("es2022", 9),
-  row("es2023", 10),
-  row("es2024", 11),
-  row("es2025", 12),
-  row("esnext", 99)
+  row(["es5", 1]),
+  row(["es6", 2, false]),
+  row(["es2015", 2]),
+  row(["es2016", 3]),
+  row(["es2017", 4]),
+  row(["es2018", 5]),
+  row(["es2019", 6]),
+  row(["es2020", 7]),
+  row(["es2021", 8]),
+  row(["es2022", 9]),
+  row(["es2023", 10]),
+  row(["es2024", 11]),
+  row(["es2025", 12]),
+  row(["esnext", 99])
 ]
 
 const MODULE_ROWS: ReadonlyArray<Row> = [
-  row("none", 0),
-  row("commonjs", 1),
-  row("amd", 2),
-  row("umd", 3),
-  row("system", 4),
-  row("es6", 5, false),
-  row("es2015", 5),
-  row("es2020", 6),
-  row("es2022", 7),
-  row("esnext", 99),
-  row("node16", 100),
-  row("node18", 101),
-  row("node20", 102),
-  row("nodenext", 199),
-  row("preserve", 200)
+  row(["none", 0]),
+  row(["commonjs", 1]),
+  row(["amd", 2]),
+  row(["umd", 3]),
+  row(["system", 4]),
+  row(["es6", 5, false]),
+  row(["es2015", 5]),
+  row(["es2020", 6]),
+  row(["es2022", 7]),
+  row(["esnext", 99]),
+  row(["node16", 100]),
+  row(["node18", 101]),
+  row(["node20", 102]),
+  row(["nodenext", 199]),
+  row(["preserve", 200])
 ]
 
 const MODULE_RESOLUTION_ROWS: ReadonlyArray<Row> = [
-  row("classic", 1),
-  row("node", 2, false),
-  row("node10", 2),
-  row("node16", 3),
-  row("nodenext", 99),
-  row("bundler", 100)
+  row(["classic", 1]),
+  row(["node", 2, false]),
+  row(["node10", 2]),
+  row(["node16", 3]),
+  row(["nodenext", 99]),
+  row(["bundler", 100])
 ]
 
 const JSX_ROWS: ReadonlyArray<Row> = [
-  row("preserve", 1),
-  row("react", 2),
-  row("react-native", 3),
-  row("react-jsx", 4),
-  row("react-jsxdev", 5)
+  row(["preserve", 1]),
+  row(["react", 2]),
+  row(["react-native", 3]),
+  row(["react-jsx", 4]),
+  row(["react-jsxdev", 5])
 ]
 
-const NEW_LINE_ROWS: ReadonlyArray<Row> = [row("crlf", 0), row("lf", 1)]
+const NEW_LINE_ROWS: ReadonlyArray<Row> = [row(["crlf", 0]), row(["lf", 1])]
 
-const MODULE_DETECTION_ROWS: ReadonlyArray<Row> = [row("legacy", 1), row("auto", 2), row("force", 3)]
+const MODULE_DETECTION_ROWS: ReadonlyArray<Row> = [row(["legacy", 1]), row(["auto", 2]), row(["force", 3])]
 
 const WATCH_FILE_ROWS: ReadonlyArray<Row> = [
-  row("fixedpollinginterval", 0),
-  row("prioritypollinginterval", 1),
-  row("dynamicprioritypolling", 2),
-  row("fixedchunksizepolling", 3),
-  row("usefsevents", 4),
-  row("usefseventsonparentdirectory", 5)
+  row(["fixedpollinginterval", 0]),
+  row(["prioritypollinginterval", 1]),
+  row(["dynamicprioritypolling", 2]),
+  row(["fixedchunksizepolling", 3]),
+  row(["usefsevents", 4]),
+  row(["usefseventsonparentdirectory", 5])
 ]
 
 const WATCH_DIRECTORY_ROWS: ReadonlyArray<Row> = [
-  row("usefsevents", 0),
-  row("fixedpollinginterval", 1),
-  row("dynamicprioritypolling", 2),
-  row("fixedchunksizepolling", 3)
+  row(["usefsevents", 0]),
+  row(["fixedpollinginterval", 1]),
+  row(["dynamicprioritypolling", 2]),
+  row(["fixedchunksizepolling", 3])
 ]
 
 const FALLBACK_POLLING_ROWS: ReadonlyArray<Row> = [
-  row("fixedinterval", 0),
-  row("priorityinterval", 1),
-  row("dynamicpriority", 2),
-  row("fixedchunksize", 3)
+  row(["fixedinterval", 0]),
+  row(["priorityinterval", 1]),
+  row(["dynamicpriority", 2]),
+  row(["fixedchunksize", 3])
 ]
 
 const FAMILIES = [
@@ -199,21 +200,21 @@ describe("TsEnumCodec", () => {
     })
 
     it("passes an unmappable enum string through while encoding known enum strings", () => {
-      const encoded = TsEnumCodec.encodeCompilerOptions(
-        deliberatelyInvalid<CompilerOptions.Type>({ target: "es9999", module: "nodenext", strict: true })
-      )
-      assert.deepStrictEqual<unknown>(encoded, { target: "es9999", module: 199, strict: true })
+      const encoded: unknown = Reflect.apply(TsEnumCodec.encodeCompilerOptions, TsEnumCodec, [
+        { target: "es9999", module: "nodenext", strict: true }
+      ])
+      assert.deepStrictEqual(encoded, { target: "es9999", module: 199, strict: true })
     })
 
     it("normalizes string lib entries and passes non-string entries through unchanged", () => {
-      const encoded = TsEnumCodec.encodeCompilerOptions(
-        deliberatelyInvalid<CompilerOptions.Type>({ lib: ["ESNext", 1, "/x/typescript/lib/lib.dom.iterable.d.ts"] })
-      )
-      assert.deepStrictEqual<unknown>(encoded, { lib: ["lib.esnext.d.ts", 1, "lib.dom.iterable.d.ts"] })
+      const encoded: unknown = Reflect.apply(TsEnumCodec.encodeCompilerOptions, TsEnumCodec, [
+        { lib: ["ESNext", 1, "/x/typescript/lib/lib.dom.iterable.d.ts"] }
+      ])
+      assert.deepStrictEqual(encoded, { lib: ["lib.esnext.d.ts", 1, "lib.dom.iterable.d.ts"] })
     })
 
     it("normalizes a mixed-case lib entry, reachable only by bypassing the canonical-lowercase schema decode with hand-assembled options, before re-encoding to file-name form", () => {
-      const encoded = TsEnumCodec.encodeCompilerOptions(deliberatelyInvalid<CompilerOptions.Type>({ lib: ["ESNext"] }))
+      const encoded: unknown = Reflect.apply(TsEnumCodec.encodeCompilerOptions, TsEnumCodec, [{ lib: ["ESNext"] }])
       assert.deepStrictEqual(encoded, { lib: ["lib.esnext.d.ts"] })
     })
 

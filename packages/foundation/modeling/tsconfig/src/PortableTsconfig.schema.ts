@@ -15,6 +15,7 @@ import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
+import * as SchemaParser from "effect/SchemaParser"
 import * as Struct from "effect/Struct"
 import type * as Types from "effect/Types"
 
@@ -111,7 +112,7 @@ const isResolvedTsconfig = (input: ResolvedTsconfig | CompilerOptions.Type): inp
  * import * as S from "effect/Schema"
  * import { PortableTsconfigOptions } from "@beep/tsconfig/PortableTsconfig"
  *
- * S.decodeUnknownResult(PortableTsconfigOptions)({ includeTypes: true })
+ * S.decodeResult(PortableTsconfigOptions)({ includeTypes: true })
  * ```
  *
  * @category models
@@ -144,7 +145,7 @@ export class PortableTsconfigOptions extends S.Opaque<PortableTsconfigOptions, {
    * PortableTsconfigOptions.is({ includeTypes: true })
    * ```
    *
-   * @category guards
+   * @category predicates
    */
   static readonly is = S.is(PortableTsconfigOptions)
 }
@@ -155,7 +156,7 @@ export declare namespace PortableTsconfigOptions {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly includeTypes?: boolean
   }
 }
@@ -248,7 +249,7 @@ export class PortableTsconfig extends S.Opaque<PortableTsconfig, { readonly bran
    * PortableTsconfig.is(PortableTsconfig.make({ strict: true }))
    * ```
    *
-   * @category guards
+   * @category predicates
    */
   static readonly is = S.is(PortableTsconfig)
 
@@ -288,16 +289,13 @@ export class PortableTsconfig extends S.Opaque<PortableTsconfig, { readonly bran
    *
    * @category constructors
    */
-  static override make(
-    ...args: readonly [
-      input: ResolvedTsconfig | CompilerOptions.Type,
-      options?: PortableTsconfigOptions.Encoded & S.MakeOptions
-    ]
-  ): PortableTsconfig {
-    const [input, options] = args
-    return super.make(projectBehindMake({ input, options }), options)
-  }
+  static override readonly make = (
+    input: ResolvedTsconfig | CompilerOptions.Type,
+    options?: PortableTsconfigOptions.Encoded & S.MakeOptions
+  ): PortableTsconfig => inheritedSchemaMakeValidatingProjection(projectBehindMake({ input, options }), options)
 }
+
+const inheritedSchemaMakeValidatingProjection = SchemaParser.make(PortableTsconfig)
 
 export declare namespace PortableTsconfig {
   /**
@@ -318,7 +316,7 @@ export declare namespace PortableTsconfig {
    *
    * @category models
    */
-  export type Encoded = {
+  export interface Encoded {
     readonly $schema: "https://json.schemastore.org/tsconfig"
     readonly compilerOptions: Types.Simplify<
       Pick<CompilerOptions.Encoded, (typeof PRESERVED_OPTIONS)[number]> & {

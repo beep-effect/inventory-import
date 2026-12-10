@@ -54,8 +54,9 @@ describe("JsxConfig runtime variants", () => {
     assertNone(S.decodeUnknownOption(JsxConfig)({ runtime: "automatic" }))
   })
 
-  it.effect("round-trips the automatic runtime and its required import source", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "round-trips the automatic runtime and its required import source",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const input: JsxConfig = { runtime: "automatic", importSource: "preact" }
       const config = yield* S.decodeEffect(JsxConfig)(input)
       assert(config.runtime === "automatic")
@@ -65,8 +66,9 @@ describe("JsxConfig runtime variants", () => {
     })
   )
 
-  it.effect("omits automatic-only fields from the classic model and encoding", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "omits automatic-only fields from the classic model and encoding",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const config = yield* S.decodeUnknownEffect(JsxConfig)({ runtime: "classic", importSource: "ignored" })
       assert.strictEqual(config.runtime, "classic")
       assert.isFalse("importSource" in config)

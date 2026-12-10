@@ -5,33 +5,33 @@ import { ResolvedTsconfig } from "@beep/tsconfig/ResolvedTsconfig"
 
 it.effect(
   "same-directory inherited file entries keep their spelling and derived watch options work without a base",
-  () =>
-    Effect.gen(function* () {
-      const base = ResolvedTsconfig.make({
-        configPath: "/app/base.json",
-        extendedPaths: ["/app/base.json"],
-        compilerOptions: {},
-        files: ["main.ts"],
-        include: ["src"],
-        exclude: ["dist"]
-      })
-      const merged = ResolvedTsconfig.merge(
-        base,
-        { watchOptions: { excludeFiles: ["${configDir}/temp.ts"] } },
-        "/app/tsconfig.json"
-      )
-      assert.deepStrictEqual(merged.files, ["main.ts"])
-      assert.deepStrictEqual(merged.include, ["src"])
-      assert.deepStrictEqual(merged.exclude, ["dist"])
-      assert.deepStrictEqual(merged.watchOptions, { excludeFiles: ["${configDir}/temp.ts"] })
-      assert.deepStrictEqual(ResolvedTsconfig.substituteConfigDir(merged, "/app").watchOptions, {
-        excludeFiles: ["/app/temp.ts"]
-      })
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const base = ResolvedTsconfig.make({
+      configPath: "/app/base.json",
+      extendedPaths: ["/app/base.json"],
+      compilerOptions: {},
+      files: ["main.ts"],
+      include: ["src"],
+      exclude: ["dist"]
     })
+    const merged = ResolvedTsconfig.merge(
+      base,
+      { watchOptions: { excludeFiles: ["${configDir}/temp.ts"] } },
+      "/app/tsconfig.json"
+    )
+    assert.deepStrictEqual(merged.files, ["main.ts"])
+    assert.deepStrictEqual(merged.include, ["src"])
+    assert.deepStrictEqual(merged.exclude, ["dist"])
+    assert.deepStrictEqual(merged.watchOptions, { excludeFiles: ["${configDir}/temp.ts"] })
+    assert.deepStrictEqual(ResolvedTsconfig.substituteConfigDir(merged, "/app").watchOptions, {
+      excludeFiles: ["/app/temp.ts"]
+    })
+  })
 )
 
-it.effect("derived omission preserves inherited watch options unchanged", () =>
-  Effect.gen(function* () {
+it.effect(
+  "derived omission preserves inherited watch options unchanged",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const watchOptions = { watchFile: "usefsevents", excludeDirectories: ["node_modules"] } as const
     const base = ResolvedTsconfig.make({
       configPath: "/app/base.json",

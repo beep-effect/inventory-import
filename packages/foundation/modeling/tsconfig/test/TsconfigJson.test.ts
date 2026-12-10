@@ -57,61 +57,74 @@ const REAL_UPSTREAM_ROOT_TSCONFIG_EXTENDING_A_PACKAGE = `{
 }`
 
 describe("TsconfigJsonFromString", () => {
-  it.effect("decodes a realistic JSONC document with comments and trailing commas", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes a realistic JSONC document with comments and trailing commas",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(TsconfigJsonFromString)(
         INLINE_JSONC_WITH_EVERY_TOP_LEVEL_AND_NESTED_SECTION
       )
       assert.strictEqual(decoded.$schema, "https://json.schemastore.org/tsconfig.json")
-      assert.strictEqual(decoded.compilerOptions?.target, "es2023")
-      assert.strictEqual(decoded.compilerOptions?.module, "nodenext")
+      assert.deepStrictEqual(decoded.compilerOptions, {
+        target: "es2023",
+        module: "nodenext",
+        strict: true,
+        lib: ["esnext", "dom"]
+      })
       assert.strictEqual(decoded.extends, "./base.json")
       assert.deepStrictEqual(decoded.files, ["src/index.ts"])
       assert.deepStrictEqual(decoded.include, ["src/**/*.ts"])
       assert.deepStrictEqual(decoded.exclude, ["dist", "node_modules"])
-      assert.strictEqual(decoded.references?.[0]?.path, "../core")
-      assert.strictEqual(decoded.watchOptions?.watchFile, "usefsevents")
-      assert.strictEqual(decoded.watchOptions?.watchDirectory, "fixedpollinginterval")
-      assert.strictEqual(decoded.watchOptions?.fallbackPolling, "dynamicpriority")
-      assert.strictEqual(decoded.watchOptions?.synchronousWatchDirectory, true)
-      assert.strictEqual(decoded.typeAcquisition?.enable, false)
+      assert.deepStrictEqual(decoded.references, [{ path: "../core" }])
+      assert.deepStrictEqual(decoded.watchOptions, {
+        watchFile: "usefsevents",
+        watchDirectory: "fixedpollinginterval",
+        fallbackPolling: "dynamicpriority",
+        synchronousWatchDirectory: true,
+        excludeDirectories: ["**/node_modules"]
+      })
+      assert.deepStrictEqual(decoded.typeAcquisition, { enable: false, include: ["jquery"] })
       assert.strictEqual(decoded.compileOnSave, false)
       assert.deepStrictEqual(decoded["ts-node"], { esm: true })
       assert.deepStrictEqual(decoded.buildOptions, { verbose: true })
     })
   )
 
-  it.effect("decodes this repo's own root tsconfig.json content", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes this repo's own root tsconfig.json content",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(TsconfigJsonFromString)(REAL_UPSTREAM_ROOT_TSCONFIG_EXTENDING_A_PACKAGE)
       assert.strictEqual(decoded.extends, "@savvy-web/silk/tsconfig/node/root.json")
       assert.strictEqual(decoded.$schema, "https://json.schemastore.org/tsconfig.json")
     })
   )
 
-  it.effect("extends accepts a bare string", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "extends accepts a bare string",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(TsconfigJsonFromString)(`{ "extends": "./base.json" }`)
       assert.strictEqual(decoded.extends, "./base.json")
     })
   )
 
-  it.effect("extends accepts an array of strings", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "extends accepts an array of strings",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(TsconfigJsonFromString)(`{ "extends": ["./a.json", "pkg/b"] }`)
       assert.deepStrictEqual(decoded.extends, ["./a.json", "pkg/b"])
     })
   )
 
-  it.effect("malformed JSONC fails decode with a schema issue, never throws", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "malformed JSONC fails decode with a schema issue, never throws",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* Effect.result(S.decodeEffect(TsconfigJsonFromString)("{ not json "))
       assert.isTrue(Result.isFailure(result))
     })
   )
 
-  it.effect("top-level unknown keys survive decode and encode", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "top-level unknown keys survive decode and encode",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(TsconfigJsonFromString)(
         `{ "ts-node": { "esm": true }, "buildOptions": { "verbose": true }, "$schema": "x" }`
       )
@@ -126,15 +139,17 @@ describe("TsconfigJsonFromString", () => {
 })
 
 describe("Reference", () => {
-  it.effect("rejects an empty path", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects an empty path",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const result = yield* Effect.result(S.decodeEffect(Reference)({ path: "" }))
       assert.isTrue(Result.isFailure(result))
     })
   )
 
-  it.effect("keeps extra keys on a reference entry", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "keeps extra keys on a reference entry",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(Reference)({ path: "../a", circular: true })
       assert.strictEqual(decoded.path, "../a")
       assert.strictEqual(decoded.circular, true)
@@ -143,8 +158,9 @@ describe("Reference", () => {
 })
 
 describe("WatchOptions", () => {
-  it.effect("decodes watchFile/watchDirectory/fallbackPolling case-insensitively", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes watchFile/watchDirectory/fallbackPolling case-insensitively",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(WatchOptions)({
         watchFile: "FixedPollingInterval",
         watchDirectory: "UseFsEvents",
@@ -156,8 +172,9 @@ describe("WatchOptions", () => {
     })
   )
 
-  it.effect("passes phantom keys through", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "passes phantom keys through",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(WatchOptions)({ force: true })
       assert.strictEqual(decoded.force, true)
     })
@@ -165,8 +182,9 @@ describe("WatchOptions", () => {
 })
 
 describe("TypeAcquisition", () => {
-  it.effect("decodes the typed fields and preserves passthrough", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes the typed fields and preserves passthrough",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const decoded = yield* S.decodeEffect(TypeAcquisition)({
         enable: true,
         include: ["jquery"],
@@ -190,14 +208,15 @@ describe("TsconfigParseError", () => {
     assert.isTrue(TsconfigParseError.is(error))
   })
 
-  it.effect("preserves the diagnostic cause stack when encoded", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "preserves the diagnostic cause stack when encoded",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const cause = new Error("inner")
       const stack = O.getOrThrowWith(O.fromUndefinedOr(cause.stack), () =>
         assert.fail("The diagnostic cause must carry a stack.")
       )
       const error = TsconfigParseError.make({ path: "/repo/tsconfig.json", cause })
-      const encoded = yield* S.encodeEffect(TsconfigParseError)(error)
+      const encoded = yield* TsconfigParseError.encodeEffect(error)
       assert.deepStrictEqual(encoded.cause, {
         name: cause.name,
         message: cause.message,
@@ -215,11 +234,10 @@ describe("TsconfigParseError", () => {
 it.effect.prop(
   "an unknown top-level key survives decoding any generated document",
   [TsconfigJson],
-  ([doc]) =>
-    Effect.gen(function* () {
-      const decoded = yield* S.decodeEffect(TsconfigJson)({ ...doc, futureTopLevel: "kept" })
-      assert.strictEqual(decoded.futureTopLevel, "kept")
-    }),
+  Effect.fnUntraced(function* ([doc]): Effect.fn.Return<void, S.SchemaError> {
+    const decoded = yield* S.decodeEffect(TsconfigJson)({ ...doc, futureTopLevel: "kept" })
+    assert.strictEqual(decoded.futureTopLevel, "kept")
+  }),
   { arbitrary: fcRuns(100) }
 )
 
@@ -228,11 +246,14 @@ describe("ClosedTsconfigJson", () => {
     const names = (ast: SchemaAST.AST): ReadonlyArray<PropertyKey> =>
       SchemaAST.isObjects(ast) ? A.map(ast.propertySignatures, (signature) => signature.name) : []
     assert.deepStrictEqual(names(ClosedTsconfigJson.ast), names(TsconfigJson.ast))
-    assert.isTrue(SchemaAST.isObjects(ClosedTsconfigJson.ast) && ClosedTsconfigJson.ast.indexSignatures.length === 0)
+    assert.isTrue(
+      SchemaAST.isObjects(ClosedTsconfigJson.ast) && A.isReadonlyArrayEmpty(ClosedTsconfigJson.ast.indexSignatures)
+    )
   })
 
-  it.effect("rejects unknown keys at every level under onExcessProperty=error", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "rejects unknown keys at every level under onExcessProperty=error",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, ClosedTsconfigJson> {
       const strict = (input: unknown) =>
         Effect.flip(S.decodeUnknownEffect(ClosedTsconfigJson)(input, { onExcessProperty: "error" }))
       assert.include((yield* strict({ "ts-node": { transpileOnly: true } })).message, '["ts-node"]')
@@ -247,8 +268,9 @@ describe("ClosedTsconfigJson", () => {
     })
   )
 
-  it.effect("decodes the same realistic document as the passthrough schema when every key is typed", () =>
-    Effect.gen(function* () {
+  it.effect(
+    "decodes the same realistic document as the passthrough schema when every key is typed",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const input = {
         compilerOptions: { target: "ES2022", lib: ["DOM"] },
         references: [{ path: "./a" }],
@@ -258,11 +280,11 @@ describe("ClosedTsconfigJson", () => {
       }
       const closed = yield* S.decodeEffect(ClosedTsconfigJson)(input, { onExcessProperty: "error" })
       const open = yield* S.decodeEffect(TsconfigJson)(input)
-      assert.deepStrictEqual(closed, open)
+      assert.deepStrictEqual<unknown>(closed, open)
       const dropped = yield* S.decodeUnknownEffect(ClosedTsconfigJson)({ compileOnSave: true, "ts-node": {} })
       assert.deepStrictEqual(
         dropped,
-        { compileOnSave: true },
+        ClosedTsconfigJson.make({ compileOnSave: true }),
         "by default an unknown top-level key is dropped rather than kept"
       )
     })

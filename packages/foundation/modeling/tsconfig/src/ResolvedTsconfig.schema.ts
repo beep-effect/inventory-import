@@ -18,7 +18,6 @@ import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
-import type * as Types from "effect/Types"
 
 import * as O from "@beep/utils/Option"
 
@@ -86,10 +85,10 @@ const PATH_STRING_KEYS = [
 const PATH_LIST_KEYS = ["typeRoots", "rootDirs"] as const
 
 const transformPathList: {
-  (value: ReadonlyArray<string>, transform: (value: string) => string): ReadonlyArray<string>
-  (transform: (value: string) => string): (value: ReadonlyArray<string>) => ReadonlyArray<string>
-} = dual(2, (value: ReadonlyArray<string>, transform: (value: string) => string): ReadonlyArray<string> =>
-  A.map<ReadonlyArray<string>, string>(value, (entry) => (P.isString(entry) ? transform(entry) : entry))
+  <A>(value: ReadonlyArray<A>, transform: (value: string) => string): ReadonlyArray<A | string>
+  (transform: (value: string) => string): <A>(value: ReadonlyArray<A>) => ReadonlyArray<A | string>
+} = dual(2, <A>(value: ReadonlyArray<A>, transform: (value: string) => string): ReadonlyArray<A | string> =>
+  A.map(value, (entry): A | string => (P.isString(entry) ? transform(entry) : entry))
 )
 
 const transformPathsValues: {
@@ -133,7 +132,32 @@ const transformCompilerOptionPaths: {
 )
 
 const absolutize: {
+  /**
+   * Data-last: bind the config directory and path joiner for a pipe.
+   *
+   * **Example** (Absolutize paths in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { ResolvedTsconfig } from "@beep/tsconfig/ResolvedTsconfig"
+   *
+   * const join = (directory: string, entry: string) => `${directory}/${entry}`
+   * pipe({ compilerOptions: { outDir: "dist" } }, ResolvedTsconfig.absolutize("/project", join))
+   * ```
+   */
   (configDir: string, join: (a: string, b: string) => string): (doc: TsconfigJson.Type) => TsconfigJson.Type
+  /**
+   * Data-first: absolutize a tsconfig document's path-typed compiler options against its directory.
+   *
+   * **Example** (Absolutize paths directly)
+   *
+   * ```ts
+   * import { ResolvedTsconfig } from "@beep/tsconfig/ResolvedTsconfig"
+   *
+   * const join = (directory: string, entry: string) => `${directory}/${entry}`
+   * ResolvedTsconfig.absolutize({ compilerOptions: { outDir: "dist" } }, "/project", join)
+   * ```
+   */
   (doc: TsconfigJson.Type, configDir: string, join: (a: string, b: string) => string): TsconfigJson.Type
 } = dual(3, (doc: TsconfigJson.Type, configDir: string, join: (a: string, b: string) => string): TsconfigJson.Type =>
   O.match(O.fromUndefinedOr(doc.compilerOptions), {
@@ -237,7 +261,40 @@ const mergeWatchOptions: {
 )
 
 const merge: {
+  /**
+   * Data-last: bind the derived config and its normalized path for a pipe.
+   *
+   * **Example** (Merge a derived config in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { ResolvedTsconfig } from "@beep/tsconfig/ResolvedTsconfig"
+   *
+   * const base = ResolvedTsconfig.make({
+   *   configPath: "/project/base.json",
+   *   extendedPaths: ["/project/base.json"],
+   *   compilerOptions: { strict: true }
+   * })
+   * pipe(base, ResolvedTsconfig.merge({ files: [] }, "/project/app/tsconfig.json"))
+   * ```
+   */
   (derived: TsconfigJson.Type, derivedPath: string): (base: ResolvedTsconfig) => ResolvedTsconfig
+  /**
+   * Data-first: fold a derived config onto the accumulated resolved base.
+   *
+   * **Example** (Merge a derived config directly)
+   *
+   * ```ts
+   * import { ResolvedTsconfig } from "@beep/tsconfig/ResolvedTsconfig"
+   *
+   * const base = ResolvedTsconfig.make({
+   *   configPath: "/project/base.json",
+   *   extendedPaths: ["/project/base.json"],
+   *   compilerOptions: { strict: true }
+   * })
+   * ResolvedTsconfig.merge(base, { files: [] }, "/project/app/tsconfig.json")
+   * ```
+   */
   (base: ResolvedTsconfig, derived: TsconfigJson.Type, derivedPath: string): ResolvedTsconfig
 } = dual(3, (base: ResolvedTsconfig, derived: TsconfigJson.Type, derivedPath: string): ResolvedTsconfig => {
   const finalDir = dirname(derivedPath)
@@ -310,7 +367,40 @@ const substituteWatchExcludes: {
 )
 
 const substituteConfigDir: {
+  /**
+   * Data-last: bind the final config directory for a pipe.
+   *
+   * **Example** (Substitute the final config directory in a pipe)
+   *
+   * ```ts
+   * import { pipe } from "effect/Function"
+   * import { ResolvedTsconfig } from "@beep/tsconfig/ResolvedTsconfig"
+   *
+   * const resolved = ResolvedTsconfig.make({
+   *   configPath: "/project/tsconfig.json",
+   *   extendedPaths: ["/project/tsconfig.json"],
+   *   compilerOptions: { outDir: "${configDir}/dist" }
+   * })
+   * pipe(resolved, ResolvedTsconfig.substituteConfigDir("/project"))
+   * ```
+   */
   (finalDir: string): (resolved: ResolvedTsconfig) => ResolvedTsconfig
+  /**
+   * Data-first: replace leading `${configDir}` tokens across a resolved tsconfig.
+   *
+   * **Example** (Substitute the final config directory directly)
+   *
+   * ```ts
+   * import { ResolvedTsconfig } from "@beep/tsconfig/ResolvedTsconfig"
+   *
+   * const resolved = ResolvedTsconfig.make({
+   *   configPath: "/project/tsconfig.json",
+   *   extendedPaths: ["/project/tsconfig.json"],
+   *   compilerOptions: { outDir: "${configDir}/dist" }
+   * })
+   * ResolvedTsconfig.substituteConfigDir(resolved, "/project")
+   * ```
+   */
   (resolved: ResolvedTsconfig, finalDir: string): ResolvedTsconfig
 } = dual(2, (resolved: ResolvedTsconfig, finalDir: string): ResolvedTsconfig => {
   const substitute = (value: string): string =>
@@ -320,22 +410,25 @@ const substituteConfigDir: {
   const substituteList = (list: ReadonlyArray<string> | undefined): O.Option<ReadonlyArray<string>> =>
     O.map(O.fromUndefinedOr(list), A.map(substitute))
 
-  return ResolvedTsconfig.make({
-    ...extractPassthrough(resolved, RESOLVED_STRUCTURAL_KEYS),
-    configPath: resolved.configPath,
-    extendedPaths: resolved.extendedPaths,
-    compilerOptions,
-    ...O.getSomesStruct({
-      files: substituteList(resolved.files),
-      include: substituteList(resolved.include),
-      exclude: substituteList(resolved.exclude),
-      references: O.fromUndefinedOr(resolved.references),
-      watchOptions: O.fromUndefinedOr(substituteWatchExcludes(resolved.watchOptions, substitute)),
-      typeAcquisition: O.fromUndefinedOr(resolved.typeAcquisition),
-      compileOnSave: O.fromUndefinedOr(resolved.compileOnSave),
-      pathsBase: O.fromUndefinedOr(resolved.pathsBase)
-    })
-  })
+  return ResolvedTsconfig.make(
+    {
+      ...extractPassthrough(resolved, RESOLVED_STRUCTURAL_KEYS),
+      configPath: resolved.configPath,
+      extendedPaths: resolved.extendedPaths,
+      compilerOptions,
+      ...O.getSomesStruct({
+        files: substituteList(resolved.files),
+        include: substituteList(resolved.include),
+        exclude: substituteList(resolved.exclude),
+        references: O.fromUndefinedOr(resolved.references),
+        watchOptions: O.fromUndefinedOr(substituteWatchExcludes(resolved.watchOptions, substitute)),
+        typeAcquisition: O.fromUndefinedOr(resolved.typeAcquisition),
+        compileOnSave: O.fromUndefinedOr(resolved.compileOnSave),
+        pathsBase: O.fromUndefinedOr(resolved.pathsBase)
+      })
+    },
+    { disableValidation: true }
+  )
 })
 
 /**
@@ -451,7 +544,7 @@ export class ResolvedTsconfig extends S.Opaque<ResolvedTsconfig, { readonly bran
    * )
    * ```
    *
-   * @category guards
+   * @category predicates
    */
   static readonly is = S.is(ResolvedTsconfig)
 
@@ -540,19 +633,18 @@ export declare namespace ResolvedTsconfig {
    *
    * @category models
    */
-  export type Encoded = Types.Simplify<
-    {
-      readonly configPath: string
-      readonly extendedPaths: ReadonlyArray<string>
-      readonly compilerOptions: CompilerOptions.Type
-      readonly files?: ReadonlyArray<string>
-      readonly include?: ReadonlyArray<string>
-      readonly exclude?: ReadonlyArray<string>
-      readonly references?: ReadonlyArray<Reference.Type>
-      readonly watchOptions?: WatchOptions.Type
-      readonly typeAcquisition?: TypeAcquisition.Type
-      readonly compileOnSave?: boolean
-      readonly pathsBase?: string
-    } & { readonly [x: string]: unknown }
-  >
+  export interface Encoded {
+    readonly configPath: string
+    readonly extendedPaths: ReadonlyArray<string>
+    readonly compilerOptions: CompilerOptions.Type
+    readonly files?: ReadonlyArray<string>
+    readonly include?: ReadonlyArray<string>
+    readonly exclude?: ReadonlyArray<string>
+    readonly references?: ReadonlyArray<Reference.Type>
+    readonly watchOptions?: WatchOptions.Type
+    readonly typeAcquisition?: TypeAcquisition.Type
+    readonly compileOnSave?: boolean
+    readonly pathsBase?: string
+    readonly [x: string]: unknown
+  }
 }

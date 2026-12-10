@@ -17,13 +17,12 @@ describe("TsEnumCodec property floor", () => {
 it.effect.prop(
   "compiler enum conversion preserves numeric semantics and stabilizes",
   [Arbitrary.schema(CompilerOptions)],
-  ([value]) =>
-    Effect.gen(function* () {
-      const encoded = TsEnumCodec.encodeCompilerOptions(value)
-      const decoded = yield* S.decodeEffect(CompilerOptions)(TsEnumCodec.decodeCompilerOptions(encoded))
-      assert.deepStrictEqual(TsEnumCodec.encodeCompilerOptions(decoded), encoded)
-      assert.deepStrictEqual(TsEnumCodec.decodeCompilerOptions(TsEnumCodec.encodeCompilerOptions(decoded)), decoded)
-    }),
+  Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+    const encoded = TsEnumCodec.encodeCompilerOptions(value)
+    const decoded = yield* S.decodeEffect(CompilerOptions)(TsEnumCodec.decodeCompilerOptions(encoded))
+    assert.deepStrictEqual(TsEnumCodec.encodeCompilerOptions(decoded), encoded)
+    assert.deepStrictEqual(TsEnumCodec.decodeCompilerOptions(TsEnumCodec.encodeCompilerOptions(decoded)), decoded)
+  }),
   runs
 )
 

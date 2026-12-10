@@ -19,7 +19,7 @@ import * as Str from "effect/String"
  * import { caseInsensitiveLiterals } from "./caseInsensitiveLiterals.ts"
  *
  * const Target = caseInsensitiveLiterals(S.Literals(["es2015", "esnext"]))
- * S.decodeUnknownResult(Target)("ES2015")
+ * S.decodeResult(Target)("ES2015")
  * ```
  *
  * @category constructors

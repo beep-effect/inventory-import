@@ -3,8 +3,9 @@ import * as Effect from "effect/Effect"
 
 import { TsEnumCodec } from "@beep/tsconfig/TsEnumCodec"
 
-it.effect("unvalidated numeric options preserve unknown numbers, non-string lib entries and passthrough", () =>
-  Effect.gen(function* () {
+it.effect(
+  "unvalidated numeric options preserve unknown numbers, non-string lib entries and passthrough",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     assert.deepStrictEqual(
       TsEnumCodec.decodeCompilerOptions({
         target: 999,

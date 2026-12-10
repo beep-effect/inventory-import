@@ -36,17 +36,16 @@ describe("TsconfigJson property floor", () => {
 it.effect.prop(
   "JSONC parsing preserves values, comments and trailing commas are accepted, rendering is stable",
   [Arbitrary.schema(TsconfigJsonFromString)],
-  ([value]) =>
-    Effect.gen(function* () {
-      const encoded = yield* S.encodeEffect(TsconfigJsonFromString)(value)
-      const commented = `/* config */ ${Str.slice(0, -1)(encoded)}${Str.trim(encoded) === "{}" ? "" : ","}} // end`
-      const parsed = yield* S.decodeEffect(TsconfigJsonFromString)(commented)
-      assertTrue(TsconfigJson.equivalence(parsed, value))
-      const formatted = yield* S.encodeEffect(TsconfigJsonFromString)(parsed)
-      const reparsed = yield* S.decodeEffect(TsconfigJsonFromString)(formatted)
-      assertTrue(TsconfigJson.equivalence(reparsed, parsed))
-      const value2 = yield* S.encodeEffect(TsconfigJsonFromString)(reparsed)
-      assert.strictEqual(value2, formatted)
-    }),
+  Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
+    const encoded = yield* S.encodeEffect(TsconfigJsonFromString)(value)
+    const commented = `/* config */ ${Str.slice(0, -1)(encoded)}${Str.trim(encoded) === "{}" ? "" : ","}} // end`
+    const parsed = yield* S.decodeEffect(TsconfigJsonFromString)(commented)
+    assertTrue(TsconfigJson.equivalence(parsed, value))
+    const formatted = yield* S.encodeEffect(TsconfigJsonFromString)(parsed)
+    const reparsed = yield* S.decodeEffect(TsconfigJsonFromString)(formatted)
+    assertTrue(TsconfigJson.equivalence(reparsed, parsed))
+    const value2 = yield* S.encodeEffect(TsconfigJsonFromString)(reparsed)
+    assert.strictEqual(value2, formatted)
+  }),
   runs
 )
