@@ -880,6 +880,7 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
       decodeEffect: S.decodeEffect(schema),
       decodeUnknownEffect: S.decodeUnknownEffect(schema),
       decodeResult: S.decodeResult(schema),
+      decodeUnknownResult: S.decodeUnknownResult(schema),
       encodeEffect: S.encodeEffect(schema),
       encodeUnknownEffect: S.encodeUnknownEffect(schema),
       encodeResult: S.encodeResult(schema),
@@ -1135,7 +1136,7 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
         optionalDependencies: orKeep({ next: patch.optionalDependencies, current: this.optionalDependencies }),
         scripts: orKeep({ next: patch.scripts, current: this.scripts })
       }),
-      Package.make
+      (fields) => Package.make(fields)
     )
   }
 
@@ -1664,9 +1665,6 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
    *
    * ```ts
    * import * as Effect from "effect/Effect"
-   * import * as Layer from "effect/Layer"
-   * import { CatalogResolver } from "@beep/npm-spec/CatalogResolver"
-   * import { WorkspaceResolver } from "@beep/npm-spec/WorkspaceResolver"
    * import { Package } from "@beep/package-json/Package"
    *
    * const program = Effect.gen(function* () {
@@ -1676,7 +1674,7 @@ export class Package extends S.Class<Package, { readonly brand: unique symbol }>
    *     dependencies: { effect: "catalog:" }
    *   })
    *   return yield* Package.resolve(pkg)
-   * }).pipe(Effect.provide(Layer.mergeAll(CatalogResolver.noop, WorkspaceResolver.noop)))
+   * })
    * void program
    * ```
    *

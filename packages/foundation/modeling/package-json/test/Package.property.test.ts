@@ -49,7 +49,7 @@ class WireSample extends S.Opaque<WireSample, { readonly brand: unique symbol }>
 const PackageSample = S.instanceOf(Package, {
   toCodecArbitrary: () =>
     S.link<Package>()(WireSample, {
-      decode: SchemaGetter.transform((wire) => Result.getOrThrow(Package.schema.decodeResult(wire))),
+      decode: SchemaGetter.transform((wire) => Result.getOrThrow(Package.schema.decodeUnknownResult(wire))),
       encode: SchemaGetter.transform((pkg) =>
         pkg.pipe(Package.schema.encodeResult, Result.getOrThrow, WireSample.decodeUnknownResult, Result.getOrThrow)
       )

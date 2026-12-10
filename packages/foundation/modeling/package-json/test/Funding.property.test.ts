@@ -95,9 +95,9 @@ it.effect.prop(
   "wire fidelity retains bare strings, objects and mixed arrays",
   [Arbitrary.schema(FundingFieldWire)],
   Effect.fnUntraced(function* ([wire]): Effect.fn.Return<void, S.SchemaError> {
-    const entries = yield* Funding.FromField.decodeEffect(wire)
+    const entries = yield* Funding.FromField.decodeUnknownEffect(wire)
     const encoded = yield* Funding.FromField.encodeEffect(entries)
-    assert.deepStrictEqual(encoded, wire)
+    assert.deepStrictEqual<unknown>(encoded, wire)
   }),
   defaultRuns
 )

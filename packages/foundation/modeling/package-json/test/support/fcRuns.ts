@@ -1,7 +1,6 @@
 import { assert, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
-import * as Data from "effect/Data"
 import * as Effect from "effect/Effect"
 import type * as Equivalence from "effect/Equivalence"
 import { dual } from "effect/Function"
@@ -55,14 +54,17 @@ export const roundTripsWith = <T, E>(params: {
   )
 }
 
-class GenerationOnlyError extends Data.TaggedError("GenerationOnlyError")<{ readonly message: string }> {}
+class GenerationOnlyError extends S.TaggedError<GenerationOnlyError, { readonly brand: unique symbol }>()(
+  "GenerationOnlyError",
+  { message: S.String }
+) {}
 
 /**
  * Defect raised if a generation-only arbitrary link is ever asked to encode.
  *
  * @category errors
  */
-export const generationOnlyDefect = (): Effect.Effect<never> =>
+export const generationOnlyDefect = (_value: unknown): Effect.Effect<never> =>
   Effect.die(new GenerationOnlyError({ message: "generation-only representation" }))
 
 /**

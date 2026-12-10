@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:40280a40b31552e00ee4718507744e4fa8089501cf4df2b4396d666ba8c47dab",
+  "review_key": "similar-code:review:v1:0f4de54bcf533270d99f459a3ae62fc0dea41a30dae938025b527b17cf7592aa",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local wireCodecStatics attaches only Effect and equivalence codecs for @beep/package-json wire transforms, whereas @beep/schema codecStatics attaches the full Result/Sync/Effect surface."
+}

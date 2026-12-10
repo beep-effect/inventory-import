@@ -164,9 +164,11 @@ export declare namespace UnscopedPackageName {
 
 type PackageNameBrand = ScopedPackageName | UnscopedPackageName
 
-const PackageNameUnion = S.Union([ScopedPackageName, UnscopedPackageName])
+const PackageNameSchemaBase = S.Union([ScopedPackageName, UnscopedPackageName])
 
-const isValid: (name: string) => boolean = S.is(PackageNameUnion)
+const PackageNameUnion = PackageNameSchemaBase.pipe(withStatics(fieldValueStatics))
+
+const isValid: (name: string) => boolean = PackageNameUnion.is
 
 const scope = (name: string): O.Option<string> => {
   if (!Str.startsWith("@")(name)) return O.none()
@@ -183,10 +185,10 @@ const unscoped = (name: string): string => {
 
 const isScoped = Str.startsWith("@")
 
-const opaquePackageName = <Schema extends S.Top>(
-  schema: Schema
-): Omit<S.Opaque<PackageNameBrand, Schema, {}>, never> & (new (_: never) => Pick<PackageNameBrand, keyof string>) =>
-  S.Opaque<PackageNameBrand>()(schema)
+const opaquePackageName = (
+  schema: typeof PackageNameSchemaBase
+): Omit<S.Opaque<PackageNameBrand, typeof PackageNameSchemaBase, {}>, never> &
+  (new (_: never) => Pick<PackageNameBrand, keyof string>) => S.Opaque<PackageNameBrand>()(schema)
 
 /**
  * A valid npm package name, scoped or unscoped, with classification statics.
@@ -209,16 +211,16 @@ const opaquePackageName = <Schema extends S.Top>(
  * @category models
  */
 export const PackageName = class extends opaquePackageName(
-  PackageNameUnion.pipe(
+  PackageNameSchemaBase.pipe(
     $I.annotate("PackageName", {
       description: "A valid npm package name, scoped or unscoped, with classification statics."
     })
   )
 ) {
-  static readonly is = S.is(PackageNameUnion)
-  static readonly decodeEffect = S.decodeEffect(PackageNameUnion)
-  static readonly encodeEffect = S.encodeEffect(PackageNameUnion)
-  static readonly equivalence = S.toEquivalence(PackageNameUnion)
+  static readonly is = PackageNameUnion.is
+  static readonly decodeEffect = PackageNameUnion.decodeEffect
+  static readonly encodeEffect = PackageNameUnion.encodeEffect
+  static readonly equivalence = PackageNameUnion.equivalence
 
   /**
    * Whether the string satisfies npm's package-name rules.

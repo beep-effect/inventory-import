@@ -112,8 +112,10 @@ export class PackageManager extends S.Class<PackageManager, { readonly brand: un
         decode: (input: string): Effect.Effect<PackageManager, SchemaIssue.Issue> =>
           Str.indexOf("@")(input).pipe(
             O.match({
-              onNone: () => invalid(input, `Invalid packageManager format: "${input}"`),
-              onSome: (at) => Effect.succeed({ name: Str.slice(0, at)(input), rest: Str.slice(at + 1)(input) })
+              onNone: (): Effect.Effect<{ readonly name: string; readonly rest: string }, SchemaIssue.Issue> =>
+                invalid(input, `Invalid packageManager format: "${input}"`),
+              onSome: (at): Effect.Effect<{ readonly name: string; readonly rest: string }, SchemaIssue.Issue> =>
+                Effect.succeed({ name: Str.slice(0, at)(input), rest: Str.slice(at + 1)(input) })
             }),
             Effect.flatMap(({ name, rest }) => {
               if (!PACKAGE_MANAGER_NAME_RE.test(name)) {

@@ -36,7 +36,7 @@ const objectCodec = Person.schema.annotate({
     S.link<Person>()(
       ObjectWire,
       SchemaTransformation.transformEffect<Person, ObjectWire>({
-        decode: (wire) => Person.schema.decodeEffect(wire).pipe(Effect.orDie),
+        decode: (wire) => Person.schema.decodeUnknownEffect(wire).pipe(Effect.orDie),
         encode: generationOnlyDefect
       })
     )
@@ -47,7 +47,7 @@ const valueCodec = Person.FromValue.annotate({
     S.link<Person>()(
       ValueWire,
       SchemaTransformation.transformEffect<Person, ValueWire>({
-        decode: (wire) => Person.FromValue.decodeEffect(wire).pipe(Effect.orDie),
+        decode: (wire) => Person.FromValue.decodeUnknownEffect(wire).pipe(Effect.orDie),
         encode: generationOnlyDefect
       })
     )
@@ -63,9 +63,9 @@ describe("person property floor", () => {
     "person wire spelling and unknown fields survive exactly",
     [Arbitrary.schema(ValueWire)],
     Effect.fnUntraced(function* ([wire]): Effect.fn.Return<void, S.SchemaError> {
-      const person = yield* Person.FromValue.decodeEffect(wire)
+      const person = yield* Person.FromValue.decodeUnknownEffect(wire)
       const encoded = yield* Person.FromValue.encodeEffect(person)
-      assert.deepStrictEqual(encoded, wire)
+      assert.deepStrictEqual<unknown>(encoded, wire)
     }),
     defaultRuns
   )

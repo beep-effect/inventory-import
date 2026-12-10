@@ -26,13 +26,13 @@ class Fields extends S.Opaque<Fields, { readonly brand: unique symbol }>()(
 
 describe("Package field schemas", () => {
   it("carry their owning schema identity metadata", () => {
-    for (const [name, schema] of [
-      ["DependencyMapField", DependencyMapField],
-      ["StringMapField", StringMapField],
-      ["PublishConfigField", PublishConfigField],
-      ["PeerDependenciesMetaField", PeerDependenciesMetaField]
+    for (const [identifier, schema] of [
+      [$I.id("DependencyMapField"), DependencyMapField],
+      [$I.id("StringMapField"), StringMapField],
+      [$I.id("PublishConfigField"), PublishConfigField],
+      [$I.id("PeerDependenciesMetaField"), PeerDependenciesMetaField]
     ] as const) {
-      assert.include(S.resolveAnnotations(schema), { identifier: $I.id(name) })
+      assert.include(S.resolveAnnotations(schema), { identifier })
     }
   })
 

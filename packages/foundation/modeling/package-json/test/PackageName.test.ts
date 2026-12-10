@@ -65,12 +65,12 @@ describe("PackageName classification statics", () => {
 describe("PackageName schema", () => {
   it("preserves owning identity metadata and class statics", () => {
     assert.isFunction(PackageName)
-    for (const [name, schema] of [
-      ["ScopedPackageName", ScopedPackageName],
-      ["UnscopedPackageName", UnscopedPackageName],
-      ["PackageName", PackageName]
+    for (const [identifier, schema] of [
+      [$I.id("ScopedPackageName"), ScopedPackageName],
+      [$I.id("UnscopedPackageName"), UnscopedPackageName],
+      [$I.id("PackageName"), PackageName]
     ] as const) {
-      assert.include(S.resolveAnnotations(schema), { identifier: $I.id(name) })
+      assert.include(S.resolveAnnotations(schema), { identifier })
     }
   })
 

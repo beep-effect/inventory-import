@@ -43,7 +43,7 @@ describe("internal format property floor", () => {
     "stripping empty maps is idempotent and keeps other fields",
     [Arbitrary.schema(StrippableRecord)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void> {
-      const stripped = stripEmptyDependencyMaps(value)
+      const stripped = stripEmptyDependencyMaps({ custom: value.custom, scripts: value.scripts })
       assert.deepStrictEqual(stripEmptyDependencyMaps(stripped), stripped)
       assert.deepStrictEqual(stripped.custom, value.custom)
       if (R.isEmptyRecord(value.scripts)) {

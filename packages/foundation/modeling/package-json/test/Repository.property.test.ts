@@ -37,7 +37,7 @@ const repositoryCodec = Repository.FromValue.annotate({
     S.link<Repository>()(
       RepositoryWire,
       SchemaTransformation.transformEffect<Repository, RepositoryWire>({
-        decode: (wire) => Repository.FromValue.decodeEffect(wire).pipe(Effect.orDie),
+        decode: (wire) => Repository.FromValue.decodeUnknownEffect(wire).pipe(Effect.orDie),
         encode: generationOnlyDefect
       })
     )
@@ -48,7 +48,7 @@ const bugsCodec = Bugs.FromValue.annotate({
     S.link<Bugs>()(
       BugsWire,
       SchemaTransformation.transformEffect<Bugs, BugsWire>({
-        decode: (wire) => Bugs.FromValue.decodeEffect(wire).pipe(Effect.orDie),
+        decode: (wire) => Bugs.FromValue.decodeUnknownEffect(wire).pipe(Effect.orDie),
         encode: generationOnlyDefect
       })
     )
@@ -64,9 +64,9 @@ describe("repository property floor", () => {
     "repository original spelling and unknown fields survive exactly",
     [Arbitrary.schema(RepositoryWire)],
     Effect.fnUntraced(function* ([wire]): Effect.fn.Return<void, S.SchemaError> {
-      const value = yield* Repository.FromValue.decodeEffect(wire)
+      const value = yield* Repository.FromValue.decodeUnknownEffect(wire)
       const encoded = yield* Repository.FromValue.encodeEffect(value)
-      assert.deepStrictEqual(encoded, wire)
+      assert.deepStrictEqual<unknown>(encoded, wire)
     }),
     defaultRuns
   )
@@ -75,9 +75,9 @@ describe("repository property floor", () => {
     "bugs original spelling and unknown fields survive exactly",
     [Arbitrary.schema(BugsWire)],
     Effect.fnUntraced(function* ([wire]): Effect.fn.Return<void, S.SchemaError> {
-      const value = yield* Bugs.FromValue.decodeEffect(wire)
+      const value = yield* Bugs.FromValue.decodeUnknownEffect(wire)
       const encoded = yield* Bugs.FromValue.encodeEffect(value)
-      assert.deepStrictEqual(encoded, wire)
+      assert.deepStrictEqual<unknown>(encoded, wire)
     }),
     defaultRuns
   )

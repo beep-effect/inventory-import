@@ -186,7 +186,8 @@ export declare namespace SpdxLicense {
  * import * as O from "effect/Option"
  * import { SpdxLicense, licenseExpressionOf } from "@beep/package-json/License"
  *
- * const parsed = SpdxLicense.is("MIT") ? O.isSome(licenseExpressionOf("MIT")) : false
+ * const raw = "MIT"
+ * const parsed = SpdxLicense.is(raw) ? O.isSome(licenseExpressionOf(raw)) : false
  * parsed // => true
  * ```
  *

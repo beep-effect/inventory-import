@@ -19,7 +19,7 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
       const pm = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+sha512.abc")
       assert.strictEqual(pm.name, "pnpm")
       assert.strictEqual(pm.version, "10.33.0")
-      assertSome(pm.integrity, "sha512.abc")
+      assertSome(O.map(pm.integrity, identity<string>), "sha512.abc")
       assert.isTrue(pm.hasIntegrity)
     })
   )
@@ -84,7 +84,7 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
     "accepts a real corepack sha512.<hex> integrity",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const pm = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+sha512.deadbeef")
-      assertSome(pm.integrity, "sha512.deadbeef")
+      assertSome(O.map(pm.integrity, identity<string>), "sha512.deadbeef")
       assert.isTrue(pm.hasIntegrity)
     })
   )
@@ -104,7 +104,7 @@ describe("PackageManager.FromString (<name>@<version>[+<integrity>])", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const pm = yield* PackageManager.FromString.decodeUnknownEffect("pnpm@10.33.0+sha512.abc")
       assert.strictEqual(pm.version, "10.33.0", "a semver split would read the version as 10.33.0+sha512.abc")
-      assertSome(pm.integrity, "sha512.abc")
+      assertSome(O.map(pm.integrity, identity<string>), "sha512.abc")
     })
   )
 

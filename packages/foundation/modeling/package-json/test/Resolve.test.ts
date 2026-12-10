@@ -150,7 +150,7 @@ describe("Package.resolve", () => {
   const failingCatalog = Layer.sync(CatalogResolver, () => {
     const rangeOf: CatalogResolverShape["rangeOf"] = dual(
       2,
-      Effect.fn("CatalogResolver.rangeOf")(() => Effect.fail(assemblyFailure))
+      Effect.fn("CatalogResolver.rangeOf")((_name: string, _catalog: O.Option<string>) => Effect.fail(assemblyFailure))
     )
     return CatalogResolver.of({ rangeOf })
   })

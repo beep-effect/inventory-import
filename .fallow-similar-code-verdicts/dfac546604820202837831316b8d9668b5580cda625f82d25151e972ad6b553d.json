@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:dfac546604820202837831316b8d9668b5580cda625f82d25151e972ad6b553d",
+  "review_key": "similar-code:review:v1:955d27f6977128b10bd6a73b71354720eda74c0a159a0e47876f91f5b23bf185",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Distinct schema-static builders: fieldValueStatics exposes is/decodeEffect/encodeEffect/equivalence for branded value schemas, while wireCodecStatics exposes decodeEffect/decodeUnknownEffect/encodeEffect/encodeUnknownEffect/equivalence for wire codecs."
+}
