@@ -85,18 +85,20 @@ const cleanBody = (text: string): S.Json => {
   return Result.isSuccess(encoded) ? encoded.success : hidden
 }
 
+/** A WebSocket text frame the recorder saw sent or received. */
+const isSocketTextFrame = (obj: S.JsonObject): boolean =>
+  obj.opcode === 1 && (obj.type === "send" || obj.type === "receive")
+
+/** Whether a field holds a message body: a HAR `text`, or the `data` of a stream row or a WebSocket text frame. */
+const holdsBody = ({ obj, key }: { readonly obj: S.JsonObject; readonly key: string }): boolean =>
+  key === "text" || (key === "data" && (isStreamKind(obj.kind) || isSocketTextFrame(obj)))
+
 const cleanFields = (obj: S.JsonObject): S.JsonObject => {
   const named = isNamedSecret(obj)
   return R.map(obj, (item, key) => {
     if (A.contains(["cookies", "queryString"], key)) return []
     if (sensitive.test(key) || (named && key === "value")) return hidden
-    if (
-      P.isString(item) &&
-      (key === "text" ||
-        (key === "data" &&
-          (isStreamKind(obj.kind) || (obj.opcode === 1 && (obj.type === "send" || obj.type === "receive")))))
-    )
-      return cleanBody(item)
+    if (P.isString(item) && holdsBody({ obj, key })) return cleanBody(item)
     return sanitize(item)
   })
 }
