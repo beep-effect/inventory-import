@@ -1,7 +1,7 @@
 ---
 type: History
 title: "check-selection step 2: first-stage laws in the plan job, PR marks, and nightly similar-code"
-description: What step 2 built (#1609, merged as af0cc9c06e): scoped non-CLI pull requests run first-stage laws inline inside plan (15m timeout, read-only shared cache) before any heavy job starts, ci plan writes structured marks to GITHUB_STEP_SUMMARY and mirrors lane:*/skipped:* labels, and similar-code-review runs at night in ci.yml.
+description: "What step 2 built (#1609, merged as af0cc9c06e): scoped non-CLI pull requests run first-stage laws inline inside plan (15m timeout, read-only shared cache) before any heavy job starts, ci plan writes structured marks to GITHUB_STEP_SUMMARY and mirrors lane:*/skipped:* labels, and similar-code-review runs at night in ci.yml."
 ---
 
 # Step 2: the laws in the plan's stage
