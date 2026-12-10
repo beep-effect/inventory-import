@@ -22,6 +22,8 @@ import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { RepoError } from "../../Cli.errors.ts"
 import { ghOf } from "../../Gh.task.ts"
 import { Repo } from "../../Repo.service.ts"
@@ -101,7 +103,11 @@ class SweepThreadsAnswerOnWire extends S.Opaque<SweepThreadsAnswerOnWire, { read
 const pageLines = (said: string): ReadonlyArray<string> => pipe(said, Str.split("\n"), A.filter(Str.isNonEmpty))
 
 /** A page of the REST list of open pull requests, as one line of JSON. */
-const PullsPageFromJson = S.fromJsonString(S.Array(SweepPull))
+const PullsPageFromJson = SweepPull.pipe(
+  S.Array,
+  S.fromJsonString,
+  withStatics((codec) => ({ decodeEffect: S.decodeEffect(codec) }))
+)
 
 /** One pull request's threads: how many are not resolved. */
 const threadsOf = (node: SweepPullNodeOnWire): SweepThreads =>
@@ -132,7 +138,7 @@ export const SweepGitHubLive: Layer.Layer<SweepGitHub, never, Repo> = Layer.effe
       }).pipe(ghAgain)
       const pages = yield* Effect.forEach(
         pageLines(said),
-        (line) => S.decodeEffect(PullsPageFromJson)(line).pipe(Effect.mapError(RepoError.fromGhCodecError(step))),
+        (line) => PullsPageFromJson.decodeEffect(line).pipe(Effect.mapError(RepoError.fromGhCodecError(step))),
         { concurrency: 1 }
       )
       return A.flatten(pages)
