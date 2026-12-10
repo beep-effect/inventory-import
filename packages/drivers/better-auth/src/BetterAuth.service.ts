@@ -46,8 +46,10 @@ import { apiKey } from "@better-auth/api-key"
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo"
 import { RuntimeContext } from "alchemy/RuntimeContext"
 import type { Auth, InferAPI } from "better-auth"
+import type { Statements } from "better-auth/plugins/access"
+import { createAccessControl } from "better-auth/plugins/access"
 import { organization } from "better-auth/plugins/organization"
-import { defaultAc, defaultRoles } from "better-auth/plugins/organization/access"
+import { defaultRoles, defaultStatements } from "better-auth/plugins/organization/access"
 import { createLocalJWKSet, decodeProtectedHeader, jwtVerify } from "jose"
 
 import type { SpanAttributes } from "@beep/observability/Keys"
@@ -491,10 +493,12 @@ export const oauthConsentStands: {
   })
 )
 
+const memoryStatements: Statements = defaultStatements
+const memoryAc = createAccessControl(memoryStatements)
 const memoryRoles: Readonly<Record<string, (typeof defaultRoles)[keyof typeof defaultRoles]>> = defaultRoles
 const makeMemoryOrg = () =>
   organization({
-    ac: defaultAc,
+    ac: memoryAc,
     roles: memoryRoles,
     teams: { enabled: true, allowRemovingAllTeams: true },
     dynamicAccessControl: { enabled: true }

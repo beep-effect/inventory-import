@@ -39,7 +39,7 @@ export class OrganizationAuditHooks extends Context.Service<OrganizationAuditHoo
 ) {}
 
 /**
- * The team operation whose Better Auth after-hook is running.
+ * The team operation whose Better Auth after-hook is running
  *
  * @category models
  */
@@ -48,15 +48,6 @@ export const TeamAuditKind = LiteralKit(["Created", "Updated", "Deleted", "Membe
 )
 
 export type TeamAuditKind = typeof TeamAuditKind.Type
-
-export declare namespace TeamAuditKind {
-  /**
-   * The team audit hook kind at the schema boundary.
-   *
-   * @category models
-   */
-  export type Encoded = "Created" | "Updated" | "Deleted" | "MemberAdded" | "MemberRemoved"
-}
 
 /**
  * Audit callback run inside Better Auth's team after-hooks.

@@ -60,13 +60,15 @@ const writeDefect = (failure: unknown): Effect.Effect<never, StorageUnavailable>
   storageUnreachable({ during: "Write", failure })
 
 const decodeAnswer =
-  <A>(label: string, decode: (input: unknown) => Effect.Effect<A, S.SchemaError>) =>
+  <A>(options: { readonly label: string; readonly decode: (input: unknown) => Effect.Effect<A, S.SchemaError> }) =>
   (raw: unknown): Effect.Effect<A> =>
-    decode(raw).pipe(
-      Effect.catchTag("SchemaError", () =>
-        Effect.die(Invariant.make({ message: `${label} answer failed schema decode` }))
+    options
+      .decode(raw)
+      .pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.die(Invariant.make({ message: `${options.label} answer failed schema decode` }))
+        )
       )
-    )
 
 const roleInvalidCodes: ReadonlyArray<string> = [
   AuthRefusalCode.Enum.INVALID_ROLE_NAME,
@@ -140,9 +142,12 @@ class CreateOrgRoleAnswer extends S.Opaque<CreateOrgRoleAnswer, { readonly brand
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-const decodeTeam = decodeAnswer("GroupStore.team", TeamAnswer.decodeUnknownEffect)
-const decodeTeamMember = decodeAnswer("GroupStore.addMember", TeamMemberAnswer.decodeUnknownEffect)
-const decodeDefinedRole = decodeAnswer("GroupStore.defineRole", CreateOrgRoleAnswer.decodeUnknownEffect)
+const decodeTeam = decodeAnswer({ label: "GroupStore.team", decode: TeamAnswer.decodeUnknownEffect })
+const decodeTeamMember = decodeAnswer({ label: "GroupStore.addMember", decode: TeamMemberAnswer.decodeUnknownEffect })
+const decodeDefinedRole = decodeAnswer({
+  label: "GroupStore.defineRole",
+  decode: CreateOrgRoleAnswer.decodeUnknownEffect
+})
 
 /**
  * `GroupStore` over `team`, `teamMember`, `organizationRole` and `member.definedRole`. Team writes and defined role
@@ -197,12 +202,13 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
         Effect.mapError(() => HookRefused.make({ message: "The activity line could not be saved." })),
         Effect.asVoid
       )
-    const auditHookFor = (
-      expected: TeamAuditKind,
-      input: { readonly line: Activity; readonly fact: ActivityFact }
-    ): TeamAuditHooksShape => {
+    const auditHookFor = (options: {
+      readonly expected: TeamAuditKind
+      readonly line: Activity
+      readonly fact: ActivityFact
+    }): TeamAuditHooksShape => {
       const onTeamChange: TeamAuditHooksShape["onTeamChange"] = (kind) =>
-        kind === expected ? recordFromHook(input) : Effect.void
+        kind === options.expected ? recordFromHook({ line: options.line, fact: options.fact }) : Effect.void
       return { onTeamChange }
     }
 
@@ -261,63 +267,96 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
       )
     )
 
-    const handleTeamFailure = (
-      failure: BetterAuthApiError
-    ): Effect.Effect<never, GroupNotFound | StorageUnavailable> => {
-      const code = refusalCodeOf(failure)
+    const handleTeamApiFailure = (options: {
+      readonly failure: BetterAuthApiError
+      readonly missingMember: boolean
+      readonly ignoreNotInTeam: boolean
+    }): Effect.Effect<void, GroupNotFound | StorageUnavailable> => {
+      const code = refusalCodeOf(options.failure)
       if (O.contains(code, AuthRefusalCode.Enum.TEAM_NOT_FOUND)) {
         return Effect.fail(missing("That team is not in this organization."))
       }
-      return writeDefect(failure)
+      if (options.missingMember && O.contains(code, AuthRefusalCode.Enum.USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION)) {
+        return Effect.fail(missing("That person is not in this organization."))
+      }
+      if (options.ignoreNotInTeam && O.contains(code, AuthRefusalCode.Enum.USER_IS_NOT_A_MEMBER_OF_THE_TEAM)) {
+        return Effect.void
+      }
+      return writeDefect(options.failure)
     }
+
+    const runAuditedTeamCall = <A, E>(options: {
+      readonly method: string
+      readonly invoke: O.Option<Effect.Effect<A, BetterAuthApiError>>
+      readonly expected: TeamAuditKind
+      readonly line: Activity
+      readonly fact: ActivityFact
+      readonly onApiError: (failure: BetterAuthApiError) => Effect.Effect<A, E>
+    }): Effect.Effect<A, E | StorageUnavailable> =>
+      Effect.gen(function* () {
+        if (O.isNone(options.invoke)) return yield* missingEndpoint(options.method)
+        return yield* options.invoke.value.pipe(
+          Effect.provideService(
+            TeamAuditHooks,
+            auditHookFor({ expected: options.expected, line: options.line, fact: options.fact })
+          ),
+          Effect.catchDefect(writeDefect),
+          Effect.catchTag("BetterAuthApiError", options.onApiError)
+        )
+      })
 
     const createTeam: GroupStoreShape["createTeam"] = Effect.fn("GroupStore.createTeam")(function* (
       input: Parameters<GroupStoreShape["createTeam"]>[0]
     ): Effect.fn.Return<Team, StorageUnavailable> {
-      const endpoint = O.fromUndefinedOr(auth.api.createTeam)
-      if (O.isNone(endpoint)) return yield* missingEndpoint("createTeam")
-      return yield* endpoint.value({ body: { name: input.name, organizationId: input.organization } }).pipe(
-        BetterAuth.runApi,
-        Effect.provideService(TeamAuditHooks, auditHookFor(TeamAuditKind.Enum.Created, input)),
-        Effect.catchDefect(writeDefect),
-        Effect.flatMap(decodeTeam),
-        Effect.map((created) => Team.make({ id: created.id, name: created.name, members: [] })),
-        Effect.catchTag("BetterAuthApiError", writeDefect)
-      )
+      const created = yield* runAuditedTeamCall({
+        method: "createTeam",
+        invoke: O.map(O.fromUndefinedOr(auth.api.createTeam), (fn) =>
+          fn({ body: { name: input.name, organizationId: input.organization } }).pipe(
+            BetterAuth.runApi,
+            Effect.flatMap(decodeTeam)
+          )
+        ),
+        expected: TeamAuditKind.Enum.Created,
+        line: input.line,
+        fact: input.fact,
+        onApiError: writeDefect
+      })
+      return Team.make({ id: created.id, name: created.name, members: [] })
     })
 
     const renameTeam: GroupStoreShape["renameTeam"] = Effect.fn("GroupStore.renameTeam")(function* (
       input: Parameters<GroupStoreShape["renameTeam"]>[0]
     ): Effect.fn.Return<Team, GroupNotFound | StorageUnavailable> {
       const headers = yield* requireActingHeaders("GroupStore.renameTeam")
-      const endpoint = O.fromUndefinedOr(auth.api.updateTeam)
-      if (O.isNone(endpoint)) return yield* missingEndpoint("updateTeam")
-      yield* endpoint
-        .value({ body: { teamId: input.id, data: { name: input.name, organizationId: input.organization } }, headers })
-        .pipe(
-          BetterAuth.runApi,
-          Effect.provideService(TeamAuditHooks, auditHookFor(TeamAuditKind.Enum.Updated, input)),
-          Effect.catchDefect(writeDefect),
-          Effect.flatMap(decodeTeam),
-          Effect.catchTag("BetterAuthApiError", handleTeamFailure)
-        )
+      yield* runAuditedTeamCall({
+        method: "updateTeam",
+        invoke: O.map(O.fromUndefinedOr(auth.api.updateTeam), (fn) =>
+          fn({
+            body: { teamId: input.id, data: { name: input.name, organizationId: input.organization } },
+            headers
+          }).pipe(BetterAuth.runApi, Effect.flatMap(decodeTeam), Effect.asVoid)
+        ),
+        expected: TeamAuditKind.Enum.Updated,
+        line: input.line,
+        fact: input.fact,
+        onApiError: (failure) => handleTeamApiFailure({ failure, missingMember: false, ignoreNotInTeam: false })
+      })
       return yield* teamNow(input.organization, input.id)
     })
 
     const deleteTeam: GroupStoreShape["deleteTeam"] = Effect.fn("GroupStore.deleteTeam")(function* (
       input: Parameters<GroupStoreShape["deleteTeam"]>[0]
     ): Effect.fn.Return<void, GroupNotFound | StorageUnavailable> {
-      const endpoint = O.fromUndefinedOr(auth.api.removeTeam)
-      if (O.isNone(endpoint)) return yield* missingEndpoint("removeTeam")
-      yield* endpoint
-        .value({ body: { teamId: input.id, organizationId: input.organization } })
-        .pipe(
-          BetterAuth.runApi,
-          Effect.provideService(TeamAuditHooks, auditHookFor(TeamAuditKind.Enum.Deleted, input)),
-          Effect.catchDefect(writeDefect),
-          Effect.asVoid,
-          Effect.catchTag("BetterAuthApiError", handleTeamFailure)
-        )
+      yield* runAuditedTeamCall({
+        method: "removeTeam",
+        invoke: O.map(O.fromUndefinedOr(auth.api.removeTeam), (fn) =>
+          fn({ body: { teamId: input.id, organizationId: input.organization } }).pipe(BetterAuth.runApi, Effect.asVoid)
+        ),
+        expected: TeamAuditKind.Enum.Deleted,
+        line: input.line,
+        fact: input.fact,
+        onApiError: (failure) => handleTeamApiFailure({ failure, missingMember: false, ignoreNotInTeam: false })
+      })
     })
 
     const findMember = SqlSchema.findOneOption({
@@ -332,88 +371,89 @@ export const GroupStoreD1: Layer.Layer<GroupStore, never, BetterAuth | D1 | D1Cl
         )
     })
 
-    const handleAddMemberFailure = (
-      failure: BetterAuthApiError
-    ): Effect.Effect<never, GroupNotFound | StorageUnavailable> => {
-      const code = refusalCodeOf(failure)
-      if (O.contains(code, AuthRefusalCode.Enum.TEAM_NOT_FOUND)) {
-        return Effect.fail(missing("That team is not in this organization."))
-      }
-      if (O.contains(code, AuthRefusalCode.Enum.USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION)) {
-        return Effect.fail(missing("That person is not in this organization."))
-      }
-      return writeDefect(failure)
-    }
+    const runTeamMemberWrite = <E = never>(options: {
+      readonly input: Parameters<GroupStoreShape["addMember"]>[0]
+      readonly scope: string
+      readonly method: "addTeamMember" | "removeTeamMember"
+      readonly expected: TeamAuditKind
+      readonly missingMember: boolean
+      readonly ignoreNotInTeam: boolean
+      readonly requireUser: (found: O.Option<MemberLine>) => Effect.Effect<O.Option<UserId>, E>
+    }): Effect.Effect<Team, E | GroupNotFound | StorageUnavailable> =>
+      Effect.gen(function* () {
+        const headers = yield* requireActingHeaders(options.scope)
+        const found = yield* findMember({
+          organization: options.input.organization,
+          member: options.input.member
+        }).pipe(
+          readRefused(options.scope),
+          Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
+        )
+        const userId = yield* options.requireUser(found)
+        if (O.isSome(userId)) {
+          const body = { teamId: options.input.id, userId: userId.value, organizationId: options.input.organization }
+          const invoke =
+            options.method === "addTeamMember"
+              ? O.map(O.fromUndefinedOr(auth.api.addTeamMember), (fn) =>
+                  fn({ body, headers }).pipe(BetterAuth.runApi, Effect.flatMap(decodeTeamMember), Effect.asVoid)
+                )
+              : O.map(O.fromUndefinedOr(auth.api.removeTeamMember), (fn) =>
+                  fn({ body, headers }).pipe(BetterAuth.runApi, Effect.asVoid)
+                )
+          yield* runAuditedTeamCall({
+            method: options.method,
+            invoke,
+            expected: options.expected,
+            line: options.input.line,
+            fact: options.input.fact,
+            onApiError: (failure) =>
+              handleTeamApiFailure({
+                failure,
+                missingMember: options.missingMember,
+                ignoreNotInTeam: options.ignoreNotInTeam
+              })
+          })
+        }
+        return yield* teamNow(options.input.organization, options.input.id)
+      })
 
     const addMember: GroupStoreShape["addMember"] = Effect.fn("GroupStore.addMember")(function* (
       input: Parameters<GroupStoreShape["addMember"]>[0]
     ): Effect.fn.Return<Team, GroupNotFound | TeamMemberRefused | StorageUnavailable> {
-      const found = yield* findMember({ organization: input.organization, member: input.member }).pipe(
-        readRefused("GroupStore.addMember"),
-        Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
-      )
-      if (O.isNone(found)) return yield* missing("That person is not in this organization.")
-      if (O.isNone(found.value.userId)) {
-        return yield* TeamMemberRefused.make({
-          reason: Sentence.make(`${found.value.name} has no sign-in account, so they cannot join a team.`)
-        })
-      }
-      const headers = yield* requireActingHeaders("GroupStore.addMember")
-      const endpoint = O.fromUndefinedOr(auth.api.addTeamMember)
-      if (O.isNone(endpoint)) return yield* missingEndpoint("addTeamMember")
-      yield* endpoint
-        .value({
-          body: { teamId: input.id, userId: found.value.userId.value, organizationId: input.organization },
-          headers
-        })
-        .pipe(
-          BetterAuth.runApi,
-          Effect.provideService(TeamAuditHooks, auditHookFor(TeamAuditKind.Enum.MemberAdded, input)),
-          Effect.catchDefect(writeDefect),
-          Effect.flatMap(decodeTeamMember),
-          Effect.catchTag("BetterAuthApiError", handleAddMemberFailure)
-        )
-      return yield* teamNow(input.organization, input.id)
+      return yield* runTeamMemberWrite({
+        input,
+        scope: "GroupStore.addMember",
+        method: "addTeamMember",
+        expected: TeamAuditKind.Enum.MemberAdded,
+        missingMember: true,
+        ignoreNotInTeam: false,
+        requireUser: (found): Effect.Effect<O.Option<UserId>, GroupNotFound | TeamMemberRefused> => {
+          if (O.isNone(found)) return Effect.fail(missing("That person is not in this organization."))
+          if (O.isNone(found.value.userId)) {
+            return Effect.fail(
+              TeamMemberRefused.make({
+                reason: Sentence.make(`${found.value.name} has no sign-in account, so they cannot join a team.`)
+              })
+            )
+          }
+          return Effect.succeed(O.some(found.value.userId.value))
+        }
+      })
     })
-
-    const handleRemoveMemberFailure = (
-      failure: BetterAuthApiError
-    ): Effect.Effect<void, GroupNotFound | StorageUnavailable> => {
-      const code = refusalCodeOf(failure)
-      if (O.contains(code, AuthRefusalCode.Enum.TEAM_NOT_FOUND)) {
-        return Effect.fail(missing("That team is not in this organization."))
-      }
-      if (O.contains(code, AuthRefusalCode.Enum.USER_IS_NOT_A_MEMBER_OF_THE_TEAM)) {
-        return Effect.void
-      }
-      return writeDefect(failure)
-    }
 
     const removeMember: GroupStoreShape["removeMember"] = Effect.fn("GroupStore.removeMember")(function* (
       input: Parameters<GroupStoreShape["removeMember"]>[0]
     ): Effect.fn.Return<Team, GroupNotFound | StorageUnavailable> {
-      const headers = yield* requireActingHeaders("GroupStore.removeMember")
-      const found = yield* findMember({ organization: input.organization, member: input.member }).pipe(
-        readRefused("GroupStore.removeMember"),
-        Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
-      )
-      if (O.isSome(found) && O.isSome(found.value.userId)) {
-        const endpoint = O.fromUndefinedOr(auth.api.removeTeamMember)
-        if (O.isNone(endpoint)) return yield* missingEndpoint("removeTeamMember")
-        yield* endpoint
-          .value({
-            body: { teamId: input.id, userId: found.value.userId.value, organizationId: input.organization },
-            headers
-          })
-          .pipe(
-            BetterAuth.runApi,
-            Effect.provideService(TeamAuditHooks, auditHookFor(TeamAuditKind.Enum.MemberRemoved, input)),
-            Effect.catchDefect(writeDefect),
-            Effect.asVoid,
-            Effect.catchTag("BetterAuthApiError", handleRemoveMemberFailure)
-          )
-      }
-      return yield* teamNow(input.organization, input.id)
+      return yield* runTeamMemberWrite({
+        input,
+        scope: "GroupStore.removeMember",
+        method: "removeTeamMember",
+        expected: TeamAuditKind.Enum.MemberRemoved,
+        missingMember: false,
+        ignoreNotInTeam: true,
+        requireUser: (found): Effect.Effect<O.Option<UserId>> =>
+          Effect.succeed(O.flatMap(found, (memberRow) => memberRow.userId))
+      })
     })
 
     const roleLines = SqlSchema.findAll({

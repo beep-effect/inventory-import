@@ -33,6 +33,7 @@ import {
 import { DefinedRole, DefinedRoleGrant } from "@inventory/access-contract/People/values/DefinedRole.value"
 import { Person } from "@inventory/access-contract/People/values/Person.value"
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
+import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
@@ -672,7 +673,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
     "manages teams through BetterAuth.api, records team audit lines, and allows removing the last team",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      StorageUnavailable,
+      GroupNotFound | StorageUnavailable | TeamMemberRefused | Team | void,
       BetterAuth | GroupStore | AuditTrailStore | SqlClient.SqlClient
     > {
       const groups = yield* GroupStore
@@ -783,7 +784,8 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         line: groupAudit({ id: lineId(3), action: "DeletedTeam", detail: "Warehouse" }),
         fact: ActivityFact.cases.TeamDeleted.make({ team: DisplayName.make("Warehouse") })
       })
-      expect(yield* groups.listTeams(prairie)).toEqual([])
+      const remainingTeams = yield* groups.listTeams(prairie)
+      expect(remainingTeams).toEqual([])
 
       const missingDelete = yield* groups
         .deleteTeam({
@@ -797,7 +799,8 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
 
       const countAfter = yield* activity.count(prairie)
       expect(countAfter).toBe(countBefore + 5)
-      const recorded = A.map(yield* activity.recent(prairie), (line) => line.id)
+      const recentActivity = yield* activity.recent(prairie)
+      const recorded = A.map(recentActivity, (line) => line.id)
       expect(recorded).toEqual(expect.arrayContaining([firstId, secondId, thirdId, lineId(1), lineId(3)]))
       expect(recorded).not.toContain(lineId(2))
       expect(recorded).not.toContain(lineId(4))
@@ -808,7 +811,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
     "defines roles through BetterAuth.api, enforces constraints, and persists grants on member.definedRole",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      StorageUnavailable,
+      DefinedRoleRefused | GroupNotFound | StorageUnavailable | DefinedRole | DefinedRoleGrant,
       BetterAuth | GroupStore | AuditTrailStore
     > {
       const groups = yield* GroupStore
@@ -828,7 +831,8 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       const role = DefinedRole.make({ name: "floor-lead", base: "admin", permissions: reduced })
       const created = yield* groups.defineRole({ organization: prairie, id: "role_ignored", role }).pipe(asDana)
       expect(created).toEqual(role)
-      expect(yield* groups.listRoles(prairie)).toEqual([role])
+      const roles = yield* groups.listRoles(prairie)
+      expect(roles).toEqual([role])
 
       const duplicate = yield* groups
         .defineRole({ organization: prairie, id: "role_dup", role })
@@ -861,7 +865,8 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       })
       const expectedGrant = DefinedRoleGrant.make({ memberId: dana, name: "floor-lead" })
       expect(granted).toEqual(expectedGrant)
-      expect(yield* groups.listGrants(prairie)).toEqual([expectedGrant])
+      const grantsAfterGrant = yield* groups.listGrants(prairie)
+      expect(grantsAfterGrant).toEqual([expectedGrant])
 
       yield* groups.revoke({
         organization: prairie,
@@ -872,8 +877,10 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
           role: "floor-lead"
         })
       })
-      expect(yield* groups.listGrants(prairie)).toEqual([])
-      const recorded = A.map(yield* activity.recent(prairie), (line) => line.id)
+      const grantsAfterRevoke = yield* groups.listGrants(prairie)
+      expect(grantsAfterRevoke).toEqual([])
+      const recentActivity = yield* activity.recent(prairie)
+      const recorded = A.map(recentActivity, (line) => line.id)
       expect(recorded).toEqual(expect.arrayContaining([firstId, secondId]))
     })
   )
@@ -889,16 +896,20 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
         [
           groups
             .renameTeam({ organization: prairie, id: teamId, name: DisplayName.make("Floor"), line, fact })
-            .pipe(Effect.flip),
-          groups.addMember({ organization: prairie, id: teamId, member: marcus, line, fact }).pipe(Effect.flip),
-          groups.removeMember({ organization: prairie, id: teamId, member: marcus, line, fact }).pipe(Effect.flip),
+            .pipe(Effect.asVoid, Effect.flip),
+          groups
+            .addMember({ organization: prairie, id: teamId, member: marcus, line, fact })
+            .pipe(Effect.asVoid, Effect.flip),
+          groups
+            .removeMember({ organization: prairie, id: teamId, member: marcus, line, fact })
+            .pipe(Effect.asVoid, Effect.flip),
           groups
             .defineRole({
               organization: prairie,
               id: "role_missing_headers",
               role: DefinedRole.make({ name: "floor-lead", base: "admin", permissions: adminPluginPermissions })
             })
-            .pipe(Effect.flip)
+            .pipe(Effect.asVoid, Effect.flip)
         ],
         { concurrency: 1 }
       )
