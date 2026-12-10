@@ -41,6 +41,7 @@ import {
   planLines,
   planMarks,
   planSummaryMarkdown,
+  runsLawsInPlan,
   skippedFor,
   startedFor
 } from "../Check/CiPlan.rules.ts"
@@ -101,11 +102,15 @@ const matrixOutput = Effect.fn("Ci.plan.matrix")(function* (input: {
  * Writes the jobs the plan gives work, each job's matrix, the started jobs it allocates, the partitions each required
  * name waits for, what the plan left out of each in words, and the plan itself to the step's outputs.
  */
-const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effect.fn.Return<void, RepoError, Runner> {
+const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (input: {
+  readonly plan: CiPlan
+  readonly lawsInPlan: boolean
+}): Effect.fn.Return<void, RepoError, Runner> {
+  const { plan, lawsInPlan } = input
   const runner = yield* Runner
-  const jobs = yield* MatrixJob.Collection.FromJson.encodeEffect(jobsFor({ plan, table: partitions })).pipe(
-    Effect.mapError(unwritten)
-  )
+  const jobs = yield* MatrixJob.Collection.FromJson.encodeEffect(
+    jobsFor({ plan, table: partitions, lawsInPlan })
+  ).pipe(Effect.mapError(unwritten))
   const matrices = yield* Effect.forEach(MatrixJob.literals, (job) => matrixOutput({ plan, job }), { concurrency: 1 })
   const check = yield* PartitionId.Collection.FromJson.encodeEffect(
     allocatedFor({ plan, table: partitions, required: "Check" })
@@ -116,8 +121,8 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effe
   const started = yield* StartedJob.Collection.FromJson.encodeEffect(startedFor({ plan, table: partitions })).pipe(
     Effect.mapError(unwritten)
   )
-  const rootLawParts = lawPartFlags(firstStage({ plan, table: partitions, shard: "Root" }))
-  const docsLawParts = lawPartFlags(firstStage({ plan, table: partitions, shard: "Documentation" }))
+  const rootLawParts = lawsInPlan ? lawPartFlags(firstStage({ plan, table: partitions, shard: "Root" })) : ""
+  const docsLawParts = lawsInPlan ? lawPartFlags(firstStage({ plan, table: partitions, shard: "Documentation" })) : ""
   const whole = yield* CiPlan.FromJson.encodeEffect(plan).pipe(Effect.mapError(unwritten))
   yield* runner.output([
     RunnerLine.cases.Plain.make({ name: "jobs", value: jobs }),
@@ -137,7 +142,7 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (plan: CiPlan): Effe
     RunnerLine.cases.Plain.make({ name: "docs_law_parts", value: docsLawParts }),
     RunnerLine.cases.Plain.make({ name: "plan", value: whole })
   ])
-  yield* runner.summary(planSummaryMarkdown({ plan, table: partitions }))
+  yield* runner.summary(planSummaryMarkdown({ plan, table: partitions, lawsInPlan }))
 })
 
 /**
@@ -236,7 +241,7 @@ export const ciPlanStep = Effect.fn("Ci.plan")(function* (options: {
     discard: true
   })
   if (options.github) {
-    yield* writeOutputs(plan)
+    yield* writeOutputs({ plan, lawsInPlan: runsLawsInPlan({ plan, change }) })
     if (event === "pull_request" && O.isSome(options.pr)) {
       yield* syncMarks({ plan, pr: options.pr.value })
     }

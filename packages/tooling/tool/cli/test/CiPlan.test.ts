@@ -45,6 +45,7 @@ import {
   planLines,
   planMarks,
   planSummaryMarkdown,
+  runsLawsInPlan,
   skippedFor,
   startedFor,
   startedOf
@@ -520,24 +521,30 @@ describe("the jobs of the workflow", () => {
   })
 
   it("runs a documents-only pull request's laws in `plan` (no matrix jobs) and says what it left out of each required name", () => {
-    const plan = planFor({ event: "pull_request", change: changeOf(["docs/ci.md"]), table: partitions })
-    expect(jobsFor({ plan, table: partitions })).toEqual([])
+    const change = changeOf(["docs/ci.md"])
+    const plan = planFor({ event: "pull_request", change, table: partitions })
+    const lawsInPlan = runsLawsInPlan({ plan, change })
+    expect(lawsInPlan).toBe(true)
+    expect(jobsFor({ plan, table: partitions, lawsInPlan })).toEqual([])
     expect(rowsOf({ plan: plan, job: "parts" })).toEqual([])
     expect(skippedFor({ plan, table: partitions, required: "Proofs" })).toContain("The model's proofs (documents only")
     expect(skippedFor({ plan: all, table: partitions, required: "Check" })).toBe("nothing")
   })
 
-  it("leaves the separate `laws` matrix job out on a code pull request because `plan` runs the first-stage laws", () => {
-    const plan = planFor({
-      event: "pull_request",
-      change: changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
-      table: partitions
-    })
-    expect(jobsFor({ plan, table: partitions })).toEqual(["parts"])
+  it("runs laws in `plan` for non-CLI scoped pull requests, and keeps the 5-runner `laws` matrix for CLI edits and merge groups", () => {
+    const appChange = changeOf(["apps/inventory/src/web/main.tsx"])
+    const appPlan = planFor({ event: "pull_request", change: appChange, table: partitions })
+    expect(runsLawsInPlan({ plan: appPlan, change: appChange })).toBe(true)
+    expect(jobsFor({ plan: appPlan, table: partitions, lawsInPlan: true })).not.toContain("laws")
+
+    const cliChange = changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"])
+    const cliPlan = planFor({ event: "pull_request", change: cliChange, table: partitions })
+    expect(runsLawsInPlan({ plan: cliPlan, change: cliChange })).toBe(false)
+    expect(jobsFor({ plan: cliPlan, table: partitions, lawsInPlan: false })).toEqual(["laws", "parts"])
   })
 
   it("gives a merge group work in every job", () => {
-    expect(jobsFor({ plan: all, table: partitions })).toEqual(["laws", "parts", "model", "reason"])
+    expect(jobsFor({ plan: all, table: partitions, lawsInPlan: false })).toEqual(["laws", "parts", "model", "reason"])
   })
 
   it("writes a selection as turbo's filters", () => {
@@ -650,7 +657,7 @@ describe("pull request marks and summary from the plan", () => {
 
   it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
-    const markdown = planSummaryMarkdown({ plan, table: partitions })
+    const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
     expect(markdown).toContain("## CI Plan (`pull_request`): 5 of 23 partitions allocated")
     expect(markdown).toContain("Marks: `lane:documents`")
     expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")

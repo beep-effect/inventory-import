@@ -12,8 +12,8 @@ import * as Result from "effect/Result"
 import * as Str from "effect/String"
 
 import { isDocLedgerTask } from "../../Turbo.schema.ts"
-import type { ChangeRead, ProfileJob } from "./CheckProfile.schema.ts"
-import { ChangeKind, profileOfRead, skipsWork } from "./CheckProfile.schema.ts"
+import type { ProfileJob } from "./CheckProfile.schema.ts"
+import { ChangeKind, ChangeRead, profileOfRead, skipsWork } from "./CheckProfile.schema.ts"
 import type { LawsShard, Partition, PartitionId, PlanEvent, RequiredName } from "./CiPartition.schema.ts"
 import {
   Allocation,
@@ -345,20 +345,40 @@ export const matrixFor = (input: {
 }
 
 /**
+ * Whether the `plan` job runs the first-stage laws inline on this run instead of allocating the 5-runner `laws`
+ * matrix job.
+ *
+ * **Details**
+ *
+ * True on a pull request whose change was read, is not a run-everything plan (`leftOut` is non-empty), and does not
+ * modify `packages/tooling/tool/cli/` (which invalidates every `@beep/repo-cli` law task and takes ~20 minutes cold
+ * on one runner). On those pull requests, `plan` runs the warm/scoped laws in 1–3 minutes before any heavy job takes
+ * a runner; merge groups, pushes, nights, run-everything plans and CLI edits keep the 5-runner `laws` matrix.
+ *
+ * @category predicates
+ */
+export const runsLawsInPlan = (input: { readonly plan: CiPlan; readonly change: ChangeRead }): boolean =>
+  input.plan.event === "pull_request" &&
+  ChangeRead.guards.Read(input.change) &&
+  A.isReadonlyArrayNonEmpty(input.plan.leftOut) &&
+  !A.some(input.change.changedFiles, Str.startsWith("packages/tooling/tool/cli/"))
+
+/**
  * The jobs of `ci.yml` a plan gives work, in the order `MatrixJob` lists them: a job it gives none is skipped by the
- * plan, and the required name that waits for it passes that skip. On a pull request, the `plan` job itself runs the
- * first-stage laws before any heavy job starts, so the separate `laws` matrix job is left out.
+ * plan, and the required name that waits for it passes that skip. When `lawsInPlan` is true, the `plan` job itself
+ * runs the first-stage laws before any heavy job starts, so the separate `laws` matrix job is left out.
  *
  * @category getters
  */
 export const jobsFor = (input: {
   readonly plan: CiPlan
   readonly table: ReadonlyArray<Partition>
+  readonly lawsInPlan: boolean
 }): ReadonlyArray<MatrixJob> =>
   A.filter(
     MatrixJob.literals,
     (job) =>
-      !(input.plan.event === "pull_request" && job === "laws") &&
+      !(input.lawsInPlan && job === "laws") &&
       A.isReadonlyArrayNonEmpty(allocatedTo({ plan: input.plan, table: input.table, job }))
   )
 
@@ -585,17 +605,10 @@ export const markLabelDiff = (input: {
 
 const escapeCell = (text: string): string => Str.replaceAll("|", "\\|")(text)
 
-const stageOf = (input: { readonly event: PlanEvent; readonly partition: Partition }): string =>
-  PartitionWork.guards.Laws(input.partition.work) && input.event === "pull_request"
+const stageOf = (input: { readonly lawsInPlan: boolean; readonly partition: Partition }): string =>
+  PartitionWork.guards.Laws(input.partition.work) && input.lawsInPlan
     ? "plan (first stage)"
-    : O.match(jobOf(input.partition), {
-        onSome: (job) => job,
-        onNone: () =>
-          O.match(startedOf(input.partition), {
-            onSome: (job) => job,
-            onNone: () => "plan"
-          })
-      })
+    : O.getOrElse(jobOf(input.partition), () => O.getOrElse(startedOf(input.partition), () => "plan"))
 
 /**
  * The plan formatted as Markdown for `GITHUB_STEP_SUMMARY`, including its computed marks, allocated partitions (with
@@ -606,8 +619,9 @@ const stageOf = (input: { readonly event: PlanEvent; readonly partition: Partiti
 export const planSummaryMarkdown = (input: {
   readonly plan: CiPlan
   readonly table: ReadonlyArray<Partition>
+  readonly lawsInPlan: boolean
 }): string => {
-  const { plan, table } = input
+  const { plan, table, lawsInPlan } = input
   const total = plan.allocated.length + plan.leftOut.length
   const marks = A.join(
     A.map(planMarks({ plan, table }), (mark) => `\`${mark}\``),
@@ -617,7 +631,7 @@ export const planSummaryMarkdown = (input: {
     O.match(partitionIn(table)(entry.partition), {
       onNone: () => `| ${escapeCell(entry.partition)} | - | - | ${escapeCell(entry.why)} |`,
       onSome: (partition) =>
-        `| ${escapeCell(partition.name)} (\`${partition.id}\`) | ${escapeCell(stageOf({ event: plan.event, partition }))} | ${partition.required} | ${escapeCell(entry.why)} |`
+        `| ${escapeCell(partition.name)} (\`${partition.id}\`) | ${escapeCell(stageOf({ lawsInPlan, partition }))} | ${partition.required} | ${escapeCell(entry.why)} |`
     })
   )
   const leftOutSection = A.isReadonlyArrayEmpty(plan.leftOut)
