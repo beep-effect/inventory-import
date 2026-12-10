@@ -75,7 +75,7 @@ import {
 } from "./IdiomRules.check.ts"
 import { InternalsFinding, InternalsRule } from "./Internals.schema.ts"
 import { KeysFinding, keys } from "./Keys.check.ts"
-import { LateChecksFinding, lateChecks } from "./LateChecks.check.ts"
+import { LateChecksFinding, judgeLateChecks } from "./LateChecks.check.ts"
 import { LiteralCaseFinding, literalCase } from "./LiteralCase.check.ts"
 import { directionRule, formatRule, messageRule, pluralRule } from "./Locale.data.ts"
 import { logKeysSpec, logPayloadsSpec, redactedOpeningsSpec, schemaReportInputSpec } from "./LoggingPrivacy.check.ts"
@@ -705,7 +705,7 @@ export const lawInputsCommand = Command.make("law-inputs", {}, () =>
  * @category programs
  */
 export const lateChecksCommand = Command.make("late-checks", {}, () =>
-  Effect.flatMap(lateChecks(), emit(LateChecksFinding.lateChecksSentence))
+  Effect.flatMap(judgeLateChecks(), emit(LateChecksFinding.lateChecksSentence))
 ).pipe(
   Command.withShortDescription(
     "A refusing step of ci.yml is a late check or an edit-stage law, and the edit stage is the laws hook edit runs"
