@@ -61,7 +61,7 @@ export interface WorkflowDefinitionsShape {
      *           name: "submit",
      *           decode: (payload) =>
      *             S.decodeUnknownEffect(S.Json)(payload).pipe(
-     *               Effect.mapError(() => EventRejected.make({ name: "submit" }))
+     *               Effect.mapError(() => EventRejected.make({ event: "submit" }))
      *             )
      *         }
      *       ]
@@ -115,7 +115,7 @@ export interface WorkflowDefinitionsShape {
      *           name: "submit",
      *           decode: (payload) =>
      *             S.decodeUnknownEffect(S.Json)(payload).pipe(
-     *               Effect.mapError(() => EventRejected.make({ name: "submit" }))
+     *               Effect.mapError(() => EventRejected.make({ event: "submit" }))
      *             )
      *         }
      *       ]
@@ -148,12 +148,7 @@ export class WorkflowDefinitions extends Context.Service<WorkflowDefinitions, Wo
   $I.id("WorkflowDefinitions")
 ) {}
 
-/**
- * Definitions kept in memory for the length of one run. Saving asks the catalogue which names it holds.
- *
- * @category layers
- */
-export const layerMemory: Layer.Layer<WorkflowDefinitions, never, WorkflowCatalog> = Layer.effect(
+const memory: Layer.Layer<WorkflowDefinitions, never, WorkflowCatalog> = Layer.effect(
   WorkflowDefinitions,
   Effect.gen(function* () {
     const catalog = yield* WorkflowCatalog
@@ -163,18 +158,22 @@ export const layerMemory: Layer.Layer<WorkflowDefinitions, never, WorkflowCatalo
         const guards = yield* catalog.guards
         const actions = yield* catalog.actions
         const problems = checkDefinition(definition, guards, actions)
-        if (A.isReadonlyArrayNonEmpty(problems)) return yield* Effect.fail(DefinitionRefused.make({ problems }))
+        if (A.isReadonlyArrayNonEmpty(problems)) return yield* DefinitionRefused.make({ problems })
         let versions = MutableHashMap.empty<number, WorkflowDefinition>()
         if (MutableHashMap.has(byId, definition.id)) {
-          MutableHashMap.modify(byId, definition.id, (held) => {
-            versions = held
-            return held
-          })
+          MutableHashMap.modify(
+            byId,
+            definition.id,
+            (held: MutableHashMap.MutableHashMap<number, WorkflowDefinition>) => {
+              versions = held
+              return held
+            }
+          )
         } else {
           MutableHashMap.set(byId, definition.id, versions)
         }
         if (MutableHashMap.has(versions, definition.version)) {
-          return yield* Effect.fail(VersionTaken.make({ id: definition.id, version: definition.version }))
+          return yield* VersionTaken.make({ id: definition.id, version: definition.version })
         }
         MutableHashMap.set(versions, definition.version, definition)
         return definition
@@ -186,22 +185,21 @@ export const layerMemory: Layer.Layer<WorkflowDefinitions, never, WorkflowCatalo
         self: string,
         version: number
       ): Effect.fn.Return<WorkflowDefinition, DefinitionNotFound> {
-        let versions = MutableHashMap.empty<number, WorkflowDefinition>()
-        if (MutableHashMap.has(byId, self)) {
-          MutableHashMap.modify(byId, self, (held) => {
-            versions = held
-            return held
-          })
-        }
-        return yield* versions.pipe(
-          MutableHashMap.get(version),
-          O.match({
-            onNone: () => Effect.fail(DefinitionNotFound.make({ id: self, version })),
-            onSome: (definition) => Effect.succeed(definition)
-          })
+        const found = MutableHashMap.get(byId, self).pipe(
+          O.flatMap((versions) => MutableHashMap.get(versions, version))
         )
+        return yield* Effect.fromOption(found, () => DefinitionNotFound.make({ id: self, version }))
       })
     )
     return WorkflowDefinitions.of({ save, read })
   })
 )
+
+export namespace WorkflowDefinitions {
+  /**
+   * Definitions kept in memory for the length of one run. Saving asks the catalogue which names it holds.
+   *
+   * @category layers
+   */
+  export const layerMemory = memory
+}

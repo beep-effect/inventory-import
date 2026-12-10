@@ -22347,6 +22347,33 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:245d046483788f1a76f2641050f72ac938de6b9c5da1ebb8569467d01e7586bf",
+      "review_key": "similar-code:review:v1:3584323ba71b260e1f8c487aa3155da17bed32e55124c461f8a738b2cae124c7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreachableStates reports each state the start cannot reach. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed097dcaab83d1a3d4613957fb341791186c1910f53f9fa0c2b9e6bde1ce2788",
+      "review_key": "similar-code:review:v1:57d17bef7569ff95499133cccfa17a268641c8a022022f5c7a601e37aa308a02",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreachableStates reports states the start cannot reach. transitionProblems reports an unknown end or a repeated state and event. Each writes a different DefinitionProblem."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e42226d9b439f0033bf1b52ece62d7360a9a5c378b6361f8b587884417b82fb7",
+      "review_key": "similar-code:review:v1:b174a5c0c297f5f2a8a9ad051742b6c901c098cea5b0136e05d1e29defc93ea0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "transitionProblems reports an unknown end or a repeated state and event. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
     }
   ]
 }

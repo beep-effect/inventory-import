@@ -9,10 +9,10 @@ import * as S from "effect/Schema"
 
 import { CatalogName } from "./CatalogName.schema.ts"
 import { WorkflowSnapshot } from "./WorkflowSnapshot.schema.ts"
-import { $I } from "./internal/identity.ts"
+import { $I, described } from "./internal/identity.ts"
 
 /**
- * The workflow had already finished.
+ * The workflow had already finished
  *
  * @category models
  */
@@ -34,7 +34,7 @@ export declare namespace AlreadyFinished {
 }
 
 /**
- * No transition leaves the current state on this event.
+ * No transition leaves the current state on this event
  *
  * @category models
  */
@@ -58,7 +58,7 @@ export declare namespace NoTransition {
 }
 
 /**
- * More than one transition leaves the current state on this event.
+ * More than one transition leaves the current state on this event
  *
  * @category models
  */
@@ -82,7 +82,7 @@ export declare namespace Ambiguous {
 }
 
 /**
- * A guard on the transition did not pass.
+ * A guard on the transition did not pass
  *
  * @category models
  */
@@ -106,7 +106,7 @@ export declare namespace GuardRefused {
 }
 
 /**
- * A guard on the transition was not answered.
+ * A guard on the transition was not answered
  *
  * @category models
  */
@@ -130,7 +130,7 @@ export declare namespace GuardNotAnswered {
 }
 
 /**
- * The snapshot's state is not one of its definition's states.
+ * The snapshot's state is not one of its definition's states
  *
  * @category models
  */
@@ -156,7 +156,7 @@ export declare namespace UnknownState {
 }
 
 /**
- * The transition arrives in a state its definition does not have.
+ * The transition arrives in a state its definition does not have
  *
  * @category models
  */
@@ -182,7 +182,7 @@ export declare namespace UnknownDestination {
 }
 
 /**
- * Why one event was refused.
+ * Why one event was refused
  *
  * @category models
  */
@@ -219,14 +219,14 @@ const actions = S.Array(CatalogName.pipe(S.annotateKey({ description: "One actio
 )
 
 /**
- * The workflow moved to another state and has not finished.
+ * The workflow moved to another state and has not finished
  *
  * @category models
  */
 export class Moved extends S.Opaque<Moved, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Moved"),
-    snapshot: WorkflowSnapshot.pipe(S.annotateKey({ description: "The snapshot after the event" })),
+    snapshot: described(WorkflowSnapshot, "The snapshot after the event"),
     actions: actions
   }).pipe($I.annotate("Moved", { description: "The workflow moved to another state and has not finished" }))
 ) {}
@@ -245,14 +245,14 @@ export declare namespace Moved {
 }
 
 /**
- * The workflow moved into a state that ends it.
+ * The workflow moved into a state that ends it
  *
  * @category models
  */
 export class Finished extends S.Opaque<Finished, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Finished"),
-    snapshot: WorkflowSnapshot.pipe(S.annotateKey({ description: "The snapshot after the event" })),
+    snapshot: described(WorkflowSnapshot, "The snapshot after the event"),
     actions: actions
   }).pipe($I.annotate("Finished", { description: "The workflow moved into a state that ends it" }))
 ) {}
@@ -271,15 +271,15 @@ export declare namespace Finished {
 }
 
 /**
- * The workflow was refused and stayed where it was.
+ * The workflow was refused and stayed where it was
  *
  * @category models
  */
 export class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Refused"),
-    refusal: StepRefusal.pipe(S.annotateKey({ description: "Why the event was refused" })),
-    snapshot: WorkflowSnapshot.pipe(S.annotateKey({ description: "The snapshot, unchanged" }))
+    refusal: described(StepRefusal, "Why the event was refused"),
+    snapshot: described(WorkflowSnapshot, "The snapshot, unchanged")
   }).pipe($I.annotate("Refused", { description: "The workflow was refused and stayed where it was" }))
 ) {}
 
@@ -297,7 +297,7 @@ export declare namespace Refused {
 }
 
 /**
- * What one event did to a running workflow.
+ * What one event did to a running workflow
  *
  * @category models
  */

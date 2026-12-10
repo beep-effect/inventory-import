@@ -10,12 +10,12 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { CatalogName } from "./CatalogName.schema.ts"
-import { $I } from "./internal/identity.ts"
+import { $I, described } from "./internal/identity.ts"
 
 const emptyNames = Effect.succeed<ReadonlyArray<CatalogName>>([])
 
 /**
- * One state a workflow can be in.
+ * One state a workflow can be in
  *
  * @category models
  */
@@ -39,7 +39,7 @@ export declare namespace WorkflowState {
 }
 
 /**
- * One way a workflow leaves a state when an event arrives.
+ * One way a workflow leaves a state when an event arrives
  *
  * **Details**
  *
@@ -88,12 +88,12 @@ const version = S.Int.check(S.isGreaterThanOrEqualTo(1)).pipe(
 const emptyTransitions = Effect.succeed<ReadonlyArray<Transition>>([])
 
 /**
- * A workflow a customer defines: its states, where it starts, and its transitions.
+ * A workflow a customer defines
  *
  * **Details**
  *
- * The version counts from 1. A snapshot keeps the whole definition it started on, so a later version does not
- * change a workflow that is already running.
+ * Its states, where it starts, and its transitions. The version counts from 1. A snapshot keeps the whole definition
+ * it started on, so a later version does not change a workflow that is already running.
  *
  * @category models
  */
@@ -101,11 +101,11 @@ export class WorkflowDefinition extends S.Opaque<WorkflowDefinition, { readonly 
   S.Struct({
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The definition's id" })),
     version: version.pipe(S.annotateKey({ description: "The definition's version, counting from 1" })),
-    states: S.NonEmptyArray(WorkflowState.annotateKey({ description: "One state" })).pipe(
+    states: S.NonEmptyArray(described(WorkflowState, "One state")).pipe(
       S.annotateKey({ description: "The states the workflow can be in" })
     ),
     initial: S.NonEmptyString.pipe(S.annotateKey({ description: "The state a new workflow starts in" })),
-    transitions: S.Array(Transition.annotateKey({ description: "One transition" })).pipe(
+    transitions: S.Array(described(Transition, "One transition")).pipe(
       S.annotateKey({ description: "The transitions between states" }),
       S.withConstructorDefault(emptyTransitions),
       S.withDecodingDefaultTypeKey(emptyTransitions)
@@ -129,7 +129,11 @@ export declare namespace WorkflowDefinition {
 }
 
 /**
- * An event offered to a running workflow, with the payload the catalogue decodes.
+ * An event offered to a running workflow
+ *
+ * **Details**
+ *
+ * The payload is what the catalogue decodes.
  *
  * @category models
  */

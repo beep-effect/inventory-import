@@ -11,7 +11,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
-import * as O from "effect/Option"
 
 import { step } from "./Step.rules.ts"
 import { StepOutcome } from "./StepOutcome.schema.ts"
@@ -152,7 +151,7 @@ export interface WorkflowRunnerShape {
      *       name: "submit",
      *       decode: (payload) =>
      *         S.decodeUnknownEffect(S.Json)(payload).pipe(
-     *           Effect.mapError(() => EventRejected.make({ name: "submit" }))
+     *           Effect.mapError(() => EventRejected.make({ event: "submit" }))
      *         )
      *     }
      *   ]
@@ -218,7 +217,7 @@ export interface WorkflowRunnerShape {
      *       name: "submit",
      *       decode: (payload) =>
      *         S.decodeUnknownEffect(S.Json)(payload).pipe(
-     *           Effect.mapError(() => EventRejected.make({ name: "submit" }))
+     *           Effect.mapError(() => EventRejected.make({ event: "submit" }))
      *         )
      *     }
      *   ]
@@ -261,12 +260,7 @@ export interface WorkflowRunnerShape {
  */
 export class WorkflowRunner extends Context.Service<WorkflowRunner, WorkflowRunnerShape>()($I.id("WorkflowRunner")) {}
 
-/**
- * A runner kept in memory for the length of one run. Run ids count from 1 in the order runs are started.
- *
- * @category layers
- */
-export const layerMemory: Layer.Layer<WorkflowRunner, never, WorkflowCatalog | WorkflowDefinitions> = Layer.effect(
+const memory: Layer.Layer<WorkflowRunner, never, WorkflowCatalog | WorkflowDefinitions> = Layer.effect(
   WorkflowRunner,
   Effect.gen(function* () {
     const catalog = yield* WorkflowCatalog
@@ -274,13 +268,7 @@ export const layerMemory: Layer.Layer<WorkflowRunner, never, WorkflowCatalog | W
     const runs = MutableHashMap.empty<string, WorkflowSnapshot>()
     let nextId = 1
     const readRun = (run: string): Effect.Effect<WorkflowSnapshot, RunNotFound> =>
-      runs.pipe(
-        MutableHashMap.get(run),
-        O.match({
-          onNone: () => Effect.fail(RunNotFound.make({ run })),
-          onSome: (snapshot) => Effect.succeed(snapshot)
-        })
-      )
+      Effect.fromOption(MutableHashMap.get(runs, run), () => RunNotFound.make({ run }))
     const start: WorkflowRunnerShape["start"] = dual(
       2,
       Effect.fn("WorkflowRunner.start")(function* (
@@ -336,3 +324,12 @@ export const layerMemory: Layer.Layer<WorkflowRunner, never, WorkflowCatalog | W
     return WorkflowRunner.of({ start, send, read })
   })
 )
+
+export namespace WorkflowRunner {
+  /**
+   * A runner kept in memory for the length of one run. Run ids count from 1 in the order runs are started.
+   *
+   * @category layers
+   */
+  export const layerMemory = memory
+}

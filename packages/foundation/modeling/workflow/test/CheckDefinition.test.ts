@@ -111,7 +111,6 @@ describe("checkDefinition", () => {
       UnknownInitial.make({ state: "Missing" }),
       UnknownFrom.make({ state: "Ghost", event: "submit" }),
       UnknownTo.make({ state: "Nowhere", event: "submit" }),
-      NoEndingState.make({}),
       UnreachableState.make({ name: "Draft" })
     ])
   })

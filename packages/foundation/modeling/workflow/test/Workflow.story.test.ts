@@ -77,7 +77,7 @@ const catalogue = WorkflowCatalog.layerMemory({
     {
       name: "submit",
       decode: (payload) =>
-        S.decodeUnknownEffect(S.Json)(payload).pipe(Effect.mapError(() => EventRejected.make({ name: "submit" })))
+        S.decodeUnknownEffect(S.Json)(payload).pipe(Effect.mapError(() => EventRejected.make({ event: "submit" })))
     }
   ]
 })

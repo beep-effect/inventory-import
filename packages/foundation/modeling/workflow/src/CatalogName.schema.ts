@@ -10,7 +10,7 @@ import * as S from "effect/Schema"
 import { $I } from "./internal/identity.ts"
 
 /**
- * The name of a guard or an action in the catalogue.
+ * The name of a guard or an action in the catalogue
  *
  * @category models
  */

@@ -52,7 +52,7 @@ export interface WorkflowCatalogShape {
      *       name: "submit",
      *       decode: (payload) =>
      *         S.decodeUnknownEffect(S.Json)(payload).pipe(
-     *           Effect.mapError(() => EventRejected.make({ name: "submit" }))
+     *           Effect.mapError(() => EventRejected.make({ event: "submit" }))
      *         )
      *     }
      *   ]
@@ -92,7 +92,7 @@ export interface WorkflowCatalogShape {
      *       name: "submit",
      *       decode: (payload) =>
      *         S.decodeUnknownEffect(S.Json)(payload).pipe(
-     *           Effect.mapError(() => EventRejected.make({ name: "submit" }))
+     *           Effect.mapError(() => EventRejected.make({ event: "submit" }))
      *         )
      *     }
      *   ]
@@ -274,12 +274,7 @@ export class WorkflowCatalog extends Context.Service<WorkflowCatalog, WorkflowCa
   $I.id("WorkflowCatalog")
 ) {}
 
-/**
- * A catalogue kept in memory for the length of one run.
- *
- * @category layers
- */
-export const layerMemory = (catalogue: {
+const memory = (catalogue: {
   readonly guards: ReadonlyArray<{ readonly name: CatalogName; readonly passes: (event: WorkflowEvent) => boolean }>
   readonly actions: ReadonlyArray<{
     readonly name: CatalogName
@@ -299,7 +294,7 @@ export const layerMemory = (catalogue: {
       2,
       (self: string, payload: unknown): Effect.Effect<WorkflowEvent, EventRejected> => {
         const entry = A.findFirst(catalogue.events, (event) => event.name === self)
-        if (O.isNone(entry)) return Effect.fail(EventRejected.make({ name: self }))
+        if (O.isNone(entry)) return Effect.fail(EventRejected.make({ event: self }))
         return entry.value
           .decode(payload)
           .pipe(Effect.map((decoded) => WorkflowEventSchema.make({ name: self, payload: decoded })))
@@ -309,7 +304,7 @@ export const layerMemory = (catalogue: {
       2,
       (self: CatalogName, event: WorkflowEvent): Effect.Effect<boolean, CatalogMiss> => {
         const entry = A.findFirst(catalogue.guards, (guard) => guard.name === self)
-        if (O.isNone(entry)) return Effect.fail(CatalogMiss.make({ role: "Guard", name: self }))
+        if (O.isNone(entry)) return Effect.fail(CatalogMiss.make({ role: "Guard", entry: self }))
         return Effect.sync(() => entry.value.passes(event))
       }
     )
@@ -317,9 +312,18 @@ export const layerMemory = (catalogue: {
       2,
       (self: CatalogName, event: WorkflowEvent): Effect.Effect<void, CatalogMiss> => {
         const entry = A.findFirst(catalogue.actions, (action) => action.name === self)
-        if (O.isNone(entry)) return Effect.fail(CatalogMiss.make({ role: "Action", name: self }))
+        if (O.isNone(entry)) return Effect.fail(CatalogMiss.make({ role: "Action", entry: self }))
         return entry.value.run(event)
       }
     )
     return WorkflowCatalog.of({ guards, actions, decodeEvent, runGuard, runAction })
   })
+
+export namespace WorkflowCatalog {
+  /**
+   * A catalogue kept in memory for the length of one run.
+   *
+   * @category layers
+   */
+  export const layerMemory = memory
+}

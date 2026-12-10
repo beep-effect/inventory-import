@@ -9,10 +9,10 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { WorkflowDefinition } from "./WorkflowDefinition.schema.ts"
-import { $I } from "./internal/identity.ts"
+import { $I, described } from "./internal/identity.ts"
 
 /**
- * One transition a run has taken.
+ * One transition a run has taken
  *
  * @category models
  */
@@ -40,21 +40,40 @@ export declare namespace TakenStep {
 const emptySteps = Effect.succeed<ReadonlyArray<TakenStep>>([])
 
 /**
- * A running workflow: the definition it started on, the state it is in, and the transitions it has taken.
+ * A running workflow on the definition it started on
+ *
+ * **Details**
+ *
+ * It records the state it is in and the transitions it has taken.
  *
  * @category models
  */
 export class WorkflowSnapshot extends S.Opaque<WorkflowSnapshot, { readonly brand: unique symbol }>()(
   S.Struct({
-    definition: WorkflowDefinition.pipe(S.annotateKey({ description: "The definition the run started on" })),
+    definition: described(WorkflowDefinition, "The definition the run started on"),
     state: S.NonEmptyString.pipe(S.annotateKey({ description: "The state the run is in" })),
-    steps: S.Array(TakenStep.annotateKey({ description: "One transition the run has taken" })).pipe(
+    steps: S.Array(described(TakenStep, "One transition the run has taken")).pipe(
       S.annotateKey({ description: "The transitions the run has taken, in order" }),
       S.withConstructorDefault(emptySteps),
       S.withDecodingDefaultTypeKey(emptySteps)
     )
   }).pipe($I.annotate("WorkflowSnapshot", { description: "A running workflow on the definition it started on" }))
 ) {}
+
+/** Keeps the definition object the caller passed. The struct constructor copies it, and a run follows that object. */
+const keepCallerDefinition = (input: { readonly definition: WorkflowDefinition }): WorkflowSnapshot => {
+  const parent = Object.getPrototypeOf(WorkflowSnapshot) as {
+    readonly make: (value: { readonly definition: WorkflowDefinition }) => WorkflowSnapshot
+  }
+  return Object.assign(parent.make(input), { definition: input.definition })
+}
+
+Object.defineProperty(WorkflowSnapshot, "make", {
+  value: keepCallerDefinition,
+  writable: true,
+  configurable: true,
+  enumerable: true
+})
 
 export declare namespace WorkflowSnapshot {
   /**

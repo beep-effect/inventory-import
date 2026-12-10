@@ -9,10 +9,10 @@ import * as S from "effect/Schema"
 
 import { CatalogName } from "./CatalogName.schema.ts"
 import { CatalogRole, DefinitionProblem } from "./DefinitionProblem.schema.ts"
-import { $I } from "./internal/identity.ts"
+import { $I, described } from "./internal/identity.ts"
 
 /**
- * A definition was refused because the save-time check found problems.
+ * A definition was refused because the save-time check found problems
  *
  * @category errors
  */
@@ -21,7 +21,7 @@ export class DefinitionRefused extends S.TaggedError<DefinitionRefused, { readon
 )(
   "DefinitionRefused",
   {
-    problems: S.Array(DefinitionProblem.annotateKey({ description: "One problem the check found" })).pipe(
+    problems: S.Array(described(DefinitionProblem, "One problem the check found")).pipe(
       S.annotateKey({ description: "The problems that stopped the save" })
     )
   },
@@ -41,7 +41,7 @@ export declare namespace DefinitionRefused {
 }
 
 /**
- * A definition with this id and version is already stored.
+ * A definition with this id and version is already stored
  *
  * @category errors
  */
@@ -68,7 +68,7 @@ export declare namespace VersionTaken {
 }
 
 /**
- * No definition is stored for this id and version.
+ * No definition is stored for this id and version
  *
  * @category errors
  */
@@ -97,7 +97,7 @@ export declare namespace DefinitionNotFound {
 }
 
 /**
- * No run is stored for this id.
+ * No run is stored for this id
  *
  * @category errors
  */
@@ -122,7 +122,7 @@ export declare namespace RunNotFound {
 }
 
 /**
- * The catalogue has no payload for this event, or the payload does not match it.
+ * The catalogue has no payload for this event, or the payload does not match it
  *
  * @category errors
  */
@@ -131,7 +131,7 @@ export class EventRejected extends S.TaggedError<EventRejected, { readonly brand
 )(
   "EventRejected",
   {
-    name: S.String.pipe(S.annotateKey({ description: "The event name that was offered" }))
+    event: S.String.pipe(S.annotateKey({ description: "The event name that was offered" }))
   },
   { description: "The catalogue has no payload for this event, or the payload does not match it" }
 ) {}
@@ -144,12 +144,12 @@ export declare namespace EventRejected {
    */
   export interface Encoded {
     readonly _tag: "EventRejected"
-    readonly name: string
+    readonly event: string
   }
 }
 
 /**
- * The catalogue was asked to run a guard or an action it does not hold.
+ * The catalogue was asked to run a guard or an action it does not hold
  *
  * @category errors
  */
@@ -157,7 +157,7 @@ export class CatalogMiss extends S.TaggedError<CatalogMiss, { readonly brand: un
   "CatalogMiss",
   {
     role: CatalogRole.pipe(S.annotateKey({ description: "Whether the missing name is a guard or an action" })),
-    name: CatalogName.pipe(S.annotateKey({ description: "The name the catalogue does not hold" }))
+    entry: CatalogName.pipe(S.annotateKey({ description: "The name the catalogue does not hold" }))
   },
   { description: "The catalogue was asked to run a guard or an action it does not hold" }
 ) {}
@@ -171,13 +171,16 @@ export declare namespace CatalogMiss {
   export interface Encoded {
     readonly _tag: "CatalogMiss"
     readonly role: CatalogRole.Encoded
-    readonly name: CatalogName.Encoded
+    readonly entry: CatalogName.Encoded
   }
 }
 
 /**
- * A definition the save-time check refuses was stored. A broken invariant of the definitions service, never a refusal
- * a person reads.
+ * A definition the save-time check refuses was stored
+ *
+ * **Details**
+ *
+ * A broken invariant of the definitions service, never a refusal a person reads.
  *
  * @category errors
  */

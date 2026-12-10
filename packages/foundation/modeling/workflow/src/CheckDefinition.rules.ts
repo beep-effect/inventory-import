@@ -33,30 +33,44 @@ const knownNames = (definition: WorkflowDefinition): HashSet.HashSet<string> =>
   )
 
 const reachableFrom: {
-  (initial: string, known: HashSet.HashSet<string>): (transitions: ReadonlyArray<Transition>) => HashSet.HashSet<string>
-  (transitions: ReadonlyArray<Transition>, initial: string, known: HashSet.HashSet<string>): HashSet.HashSet<string>
-} = dual(3, (transitions, initial, known): HashSet.HashSet<string> => {
-  if (!HashSet.has(known, initial)) return HashSet.empty()
-  const queue = [initial]
-  let seen = HashSet.make(initial)
-  for (const current of queue) {
-    for (const transition of transitions) {
-      if (transition.from !== current || !HashSet.has(known, transition.to) || HashSet.has(seen, transition.to))
-        continue
-      seen = HashSet.add(seen, transition.to)
-      queue.push(transition.to)
+  (
+    initial: string,
+    known: HashSet.HashSet<string>
+  ): (transitions: ReadonlyArray<Pick<Transition, "from" | "to">>) => HashSet.HashSet<string>
+  (
+    transitions: ReadonlyArray<Pick<Transition, "from" | "to">>,
+    initial: string,
+    known: HashSet.HashSet<string>
+  ): HashSet.HashSet<string>
+} = dual(
+  3,
+  (
+    transitions: ReadonlyArray<Pick<Transition, "from" | "to">>,
+    initial: string,
+    known: HashSet.HashSet<string>
+  ): HashSet.HashSet<string> => {
+    if (!HashSet.has(known, initial)) return HashSet.empty()
+    const queue = [initial]
+    let seen = HashSet.make(initial)
+    for (const current of queue) {
+      for (const transition of transitions) {
+        if (transition.from !== current || !HashSet.has(known, transition.to) || HashSet.has(seen, transition.to))
+          continue
+        seen = HashSet.add(seen, transition.to)
+        queue.push(transition.to)
+      }
     }
+    return seen
   }
-  return seen
-})
+)
 
 const nextCount: {
   (event: string): (events: MutableHashMap.MutableHashMap<string, number>) => number
   (events: MutableHashMap.MutableHashMap<string, number>, event: string): number
-} = dual(2, (events, event): number => {
+} = dual(2, (events: MutableHashMap.MutableHashMap<string, number>, event: string): number => {
   let count = 1
   if (MutableHashMap.has(events, event)) {
-    MutableHashMap.modify(events, event, (held) => {
+    MutableHashMap.modify(events, event, (held: number) => {
       count = held + 1
       return count
     })
@@ -84,7 +98,7 @@ const eventsOf: {
   ): MutableHashMap.MutableHashMap<string, number> => {
     let events = MutableHashMap.empty<string, number>()
     if (MutableHashMap.has(counts, from)) {
-      MutableHashMap.modify(counts, from, (held) => {
+      MutableHashMap.modify(counts, from, (held: MutableHashMap.MutableHashMap<string, number>) => {
         events = held
         return held
       })
@@ -221,12 +235,27 @@ export const checkDefinition: {
     guards: ReadonlyArray<CatalogName>,
     actions: ReadonlyArray<CatalogName>
   ): ReadonlyArray<DefinitionProblem>
-} = dual(3, (definition, guards, actions): ReadonlyArray<DefinitionProblem> => [
-  ...repeatedStates(definition),
-  ...unknownStart(definition),
-  ...transitionProblems(definition),
-  ...missingEnding(definition),
-  ...unreachableStates(definition),
-  ...unknownOf({ role: "Guard", catalogue: guards, used: A.flatMap(definition.transitions, (t) => t.guards) }),
-  ...unknownOf({ role: "Action", catalogue: actions, used: A.flatMap(definition.transitions, (t) => t.actions) })
-])
+} = dual(
+  3,
+  (
+    definition: WorkflowDefinition,
+    guards: ReadonlyArray<CatalogName>,
+    actions: ReadonlyArray<CatalogName>
+  ): ReadonlyArray<DefinitionProblem> => [
+    ...repeatedStates(definition),
+    ...unknownStart(definition),
+    ...transitionProblems(definition),
+    ...missingEnding(definition),
+    ...unreachableStates(definition),
+    ...unknownOf({
+      role: "Guard",
+      catalogue: guards,
+      used: A.flatMap(definition.transitions, (transition: Transition) => transition.guards)
+    }),
+    ...unknownOf({
+      role: "Action",
+      catalogue: actions,
+      used: A.flatMap(definition.transitions, (transition: Transition) => transition.actions)
+    })
+  ]
+)

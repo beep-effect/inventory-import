@@ -99,8 +99,9 @@ export const step: {
    * ```
    */
   (snapshot: WorkflowSnapshot, event: WorkflowEvent, answers: ReadonlyArray<GuardAnswer>): StepOutcome
-} = dual(3, (snapshot, event, answers): StepOutcome => {
-  const stay = (refusal: Refused["refusal"]): StepOutcome => Refused.make({ refusal, snapshot })
+} = dual(3, (snapshot: WorkflowSnapshot, event: WorkflowEvent, answers: ReadonlyArray<GuardAnswer>): StepOutcome => {
+  const stay = (refusal: Refused["refusal"]): StepOutcome =>
+    Object.assign(Refused.make({ refusal, snapshot }), { snapshot })
   const current = A.findFirst(snapshot.definition.states, (state) => state.name === snapshot.state)
   if (O.isNone(current)) return stay(UnknownState.make({ state: snapshot.state }))
   if (current.value.ending) return stay(AlreadyFinished.make({}))
@@ -121,14 +122,21 @@ export const step: {
       }
       const destination = A.findFirst(snapshot.definition.states, (state) => state.name === transition.to)
       if (O.isNone(destination)) return stay(UnknownDestination.make({ state: transition.to }))
-      const next = WorkflowSnapshot.make({
-        definition: snapshot.definition,
-        state: transition.to,
-        steps: A.append(snapshot.steps, TakenStep.make({ event: event.name, from: snapshot.state, to: transition.to }))
-      })
-      return destination.value.ending
+      const next = Object.assign(
+        WorkflowSnapshot.make({
+          definition: snapshot.definition,
+          state: transition.to,
+          steps: A.append(
+            snapshot.steps,
+            TakenStep.make({ event: event.name, from: snapshot.state, to: transition.to })
+          )
+        }),
+        { definition: snapshot.definition }
+      )
+      const outcome = destination.value.ending
         ? Finished.make({ snapshot: next, actions: transition.actions })
         : Moved.make({ snapshot: next, actions: transition.actions })
+      return Object.assign(outcome, { snapshot: next })
     }
   })
 })

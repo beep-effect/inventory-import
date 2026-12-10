@@ -13,7 +13,7 @@ import { CatalogName } from "./CatalogName.schema.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
- * Whether a catalogue name was used as a guard or as an action.
+ * Whether a catalogue name was used as a guard or as an action
  *
  * @category models
  */
@@ -33,7 +33,7 @@ export declare namespace CatalogRole {
 }
 
 /**
- * A state's name is used more than once.
+ * A state's name is used more than once
  *
  * @category models
  */
@@ -57,7 +57,7 @@ export declare namespace DuplicateStateName {
 }
 
 /**
- * The starting state is not one of the definition's states.
+ * The starting state is not one of the definition's states
  *
  * @category models
  */
@@ -81,7 +81,7 @@ export declare namespace UnknownInitial {
 }
 
 /**
- * A transition leaves a state the definition does not have.
+ * A transition leaves a state the definition does not have
  *
  * @category models
  */
@@ -107,7 +107,7 @@ export declare namespace UnknownFrom {
 }
 
 /**
- * A transition arrives in a state the definition does not have.
+ * A transition arrives in a state the definition does not have
  *
  * @category models
  */
@@ -133,7 +133,7 @@ export declare namespace UnknownTo {
 }
 
 /**
- * Two transitions leave the same state on the same event.
+ * Two transitions leave the same state on the same event
  *
  * @category models
  */
@@ -159,7 +159,7 @@ export declare namespace DuplicateTransition {
 }
 
 /**
- * The definition has no state that ends the workflow.
+ * The definition has no state that ends the workflow
  *
  * @category models
  */
@@ -181,7 +181,7 @@ export declare namespace NoEndingState {
 }
 
 /**
- * A state cannot be reached from the start.
+ * A state cannot be reached from the start
  *
  * @category models
  */
@@ -205,7 +205,7 @@ export declare namespace UnreachableState {
 }
 
 /**
- * A transition names a guard or an action the catalogue does not hold.
+ * A transition names a guard or an action the catalogue does not hold
  *
  * @category models
  */
@@ -235,7 +235,7 @@ export declare namespace UnknownName {
 }
 
 /**
- * Why a workflow definition cannot be saved.
+ * Why a workflow definition cannot be saved
  *
  * @category models
  */
