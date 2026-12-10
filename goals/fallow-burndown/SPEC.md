@@ -44,8 +44,9 @@ Product changes, production telemetry, and changes to package ownership fall out
       counts in the history.
 - [x] A pull request that adds a clone group or an unreviewed similar-code candidate fails its checks.
       [The gate](history/2026-12-09-clone-and-similar-code-gate.md)
-- [ ] `fallow health --complexity` at the agreed limits accounts for every in-scope exceedance of either maximum.
+- [x] `fallow health --complexity` at the agreed limits accounts for every in-scope exceedance of either maximum.
       Focused behavior tests pass for refactored functions.
+      [Six exceptions, none other, on `243c19a9dc`](history/2026-12-10-batch-complexity-and-similar-code.md#measured-on-merged-main)
 - [ ] `fallow health --coverage <path>` records which high-CRAP functions received measured scores, which scores fell
       after changes, and which remain estimates. The closing scan satisfies the agreed risk target.
 - [ ] The closing history compares the five measurements on merged code, names residual findings and records the

@@ -374,6 +374,28 @@
         "functions": ["lineBreakWidth"],
         "maxCyclomatic": 8,
         "reason": "Vendored byte-identical from beep-effect; split upstream (8 cyclomatic, 8 cognitive)"
+      },
+      // Four transition rules of the catalog domain. Each is one boolean implication over the before and after states,
+      // and Verify locks a rule's own text (packages/catalog/domain/test/Catalog.lock.json, docs/verify.md): split into
+      // helpers, the lock would hold only the call, and the helpers read a state before narrowing it. Each ceiling is
+      // the rule's measured value.
+      {
+        "files": ["packages/catalog/domain/src/Import/Import.transition.ts"],
+        "functions": ["ATakeBackIsOfEverythingInForce"],
+        "maxCyclomatic": 9,
+        "reason": "A transition rule Verify locks by its own text; one implication over the import's standing (9 cyclomatic, 2 cognitive)"
+      },
+      {
+        "files": ["packages/catalog/domain/src/Item/Item.transition.ts"],
+        "functions": ["AReplaceIsOnlyOfAStoredItemOnTheVersionItNames", "ARestoreIsOnlyOfAnUnchangedItemAndExact"],
+        "maxCyclomatic": 8,
+        "reason": "Transition rules Verify locks by their own text; each one implication over the item's standing (8 cyclomatic, 6 cognitive)"
+      },
+      {
+        "files": ["packages/catalog/domain/src/Review/UndoingGroup.transition.ts"],
+        "functions": ["NobodyUndoesAnotherPersonsGroup"],
+        "maxCyclomatic": 8,
+        "reason": "A transition rule Verify locks by its own text; one implication over the group's standing (8 cyclomatic, 4 cognitive)"
       }
     ]
   }
