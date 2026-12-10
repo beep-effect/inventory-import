@@ -351,9 +351,9 @@ export const matrixFor = (input: {
  * **Details**
  *
  * True on a pull request whose change was read, is not a run-everything plan (`leftOut` is non-empty), and does not
- * modify `packages/tooling/tool/cli/` (which invalidates every `@beep/repo-cli` law task and takes ~20 minutes cold
- * on one runner). On those pull requests, `plan` runs the warm/scoped laws in 1–3 minutes before any heavy job takes
- * a runner; merge groups, pushes, nights, run-everything plans and CLI edits keep the 5-runner `laws` matrix.
+ * modify the CLI workspace (`@beep/repo-cli`, which invalidates every law task and takes ~20 minutes cold on one
+ * runner). On those pull requests, `plan` runs the warm/scoped laws in 1–3 minutes before any heavy job takes a
+ * runner; merge groups, pushes, nights, run-everything plans and CLI edits keep the 5-runner `laws` matrix.
  *
  * @category predicates
  */
@@ -553,6 +553,32 @@ export const markPrefixes: ReadonlyArray<string> = ["lane:", "skipped:"]
 export const isPlanMarkLabel = (label: string): boolean =>
   A.some(markPrefixes, (prefix) => Str.startsWith(prefix)(label))
 
+const skippedMarksOf = (input: {
+  readonly hasParts: boolean
+  readonly hasModel: boolean
+  readonly hasReason: boolean
+  readonly hasPreview: boolean
+  readonly hasFallow: boolean
+}): ReadonlyArray<string> => {
+  // literal-case: GitHub label names for skipped CI job groups
+  const entries: ReadonlyArray<readonly [boolean, string]> = [
+    [input.hasParts, "skipped:parts"],
+    [input.hasModel, "skipped:model"],
+    [input.hasReason, "skipped:reason"],
+    [input.hasPreview, "skipped:preview"],
+    [input.hasFallow, "skipped:fallow"]
+  ]
+  return A.filterMap(entries, ([present, label]) => (present ? O.none() : O.some(label)))
+}
+
+const laneOf = (input: { readonly plan: CiPlan; readonly anyHeavy: boolean }): string => {
+  // literal-case: GitHub label names for computed CI plan marks
+  if (A.isReadonlyArrayEmpty(input.plan.leftOut)) return "lane:full"
+  const onlyDocuments =
+    !input.anyHeavy && A.every(input.plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
+  return onlyDocuments ? "lane:documents" : "lane:selected"
+}
+
 /**
  * The computed pull request marks derived from a plan: one `lane:*` label (`lane:documents`, `lane:selected`, or
  * `lane:full`) plus one `skipped:*` label for each major job group the plan leaves out. Advisory only; no gate reads
@@ -572,21 +598,7 @@ export const planMarks = (input: {
   const hasPreview = A.contains(started, "preview")
   const hasFallow = A.contains(started, "audit") || A.contains(started, "similar-code-review")
   const anyHeavy = hasParts || hasModel || hasReason || hasPreview || hasFallow
-  const allDocuments =
-    !anyHeavy &&
-    A.isReadonlyArrayNonEmpty(plan.leftOut) &&
-    A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))
-  // literal-case: GitHub label names for computed CI plan marks
-  const lane = A.isReadonlyArrayEmpty(plan.leftOut) ? "lane:full" : allDocuments ? "lane:documents" : "lane:selected"
-  // literal-case: GitHub label names for skipped CI job groups
-  const skipped = A.getSomes([
-    hasParts ? O.none() : O.some("skipped:parts"),
-    hasModel ? O.none() : O.some("skipped:model"),
-    hasReason ? O.none() : O.some("skipped:reason"),
-    hasPreview ? O.none() : O.some("skipped:preview"),
-    hasFallow ? O.none() : O.some("skipped:fallow")
-  ])
-  return [lane, ...skipped]
+  return [laneOf({ plan, anyHeavy }), ...skippedMarksOf({ hasParts, hasModel, hasReason, hasPreview, hasFallow })]
 }
 
 /**

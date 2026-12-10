@@ -108,9 +108,9 @@ const writeOutputs = Effect.fn("Ci.plan.outputs")(function* (input: {
 }): Effect.fn.Return<void, RepoError, Runner> {
   const { plan, lawsInPlan } = input
   const runner = yield* Runner
-  const jobs = yield* MatrixJob.Collection.FromJson.encodeEffect(
-    jobsFor({ plan, table: partitions, lawsInPlan })
-  ).pipe(Effect.mapError(unwritten))
+  const jobs = yield* MatrixJob.Collection.FromJson.encodeEffect(jobsFor({ plan, table: partitions, lawsInPlan })).pipe(
+    Effect.mapError(unwritten)
+  )
   const matrices = yield* Effect.forEach(MatrixJob.literals, (job) => matrixOutput({ plan, job }), { concurrency: 1 })
   const check = yield* PartitionId.Collection.FromJson.encodeEffect(
     allocatedFor({ plan, table: partitions, required: "Check" })

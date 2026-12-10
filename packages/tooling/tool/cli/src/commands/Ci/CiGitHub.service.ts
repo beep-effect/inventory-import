@@ -584,9 +584,9 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
     ): Effect.fn.Return<void, RepoError> {
       if (A.isReadonlyArrayEmpty(change.labels)) return
       const step = `Adding labels to #${change.number}`
-      const document = yield* LabelsDocument.FromJson.encodeEffect(
-        LabelsDocument.make({ labels: change.labels })
-      ).pipe(Effect.mapError(RepoError.fromGhCodecError(step)))
+      const document = yield* LabelsDocument.FromJson.encodeEffect(LabelsDocument.make({ labels: change.labels })).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
+      )
       yield* send({
         step,
         method: "POST",
