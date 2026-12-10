@@ -32,7 +32,11 @@ import { lateCheckNames } from "./LateChecks.data.ts"
 import { PressureTake } from "./Pressure.schema.ts"
 import { lateNamesOf, reportOf } from "./Pressure.task.ts"
 
-/** One window as `check pressure` reads it: the take, and the calls the census made. */
+/**
+ * One window as `check pressure` reads it: the take, and the calls the census made.
+ *
+ * @category models
+ */
 export interface PressureWindow {
   readonly take: PressureTake
   readonly made: number
@@ -47,7 +51,7 @@ export interface PressureWindow {
  */
 export interface PressureShape {
   /** The window's refusals. Fails in words when the window is backwards or the census's calls would pass its limit. */
-  readonly ofWindow: (options: CensusOptions) => Effect.Effect<PressureWindow, RepoError>
+  readonly ofWindow: (options: CensusOptions) => Effect.Effect<PressureWindow, RepoError, CiGitHub | CensusCache>
 }
 
 const workflowFile = ".github/workflows/ci.yml"

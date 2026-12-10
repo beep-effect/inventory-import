@@ -106,7 +106,7 @@ const editRecordsAt = Effect.fn("EditRecords.editRecordsAt")(function* (
     A.getSomes(
       A.map(Str.split("\n")(text), (line) => {
         const trimmed = Str.trim(line)
-        return Str.isEmpty(trimmed) ? O.none() : EditRecord.FromJson.decodeUnknownOption(trimmed)
+        return Str.isEmpty(trimmed) ? O.none() : EditRecord.FromJson.decodeOption(trimmed)
       })
     )
   const readOne = (to: string): Effect.Effect<ReadonlyArray<EditRecord>> =>
@@ -118,9 +118,11 @@ const editRecordsAt = Effect.fn("EditRecords.editRecordsAt")(function* (
     )
   const read: EditRecordsShape["read"] = () =>
     O.match(file, {
-      onNone: () => Effect.succeed(A.empty()),
+      onNone: () => Effect.succeed(A.empty<EditRecord>()),
       onSome: (to) =>
-        Effect.map(Effect.all([readOne(archiveOf(to)), readOne(to)]), ([older, newer]) => A.appendAll(older, newer))
+        Effect.all([readOne(archiveOf(to)), readOne(to)], { concurrency: 1 }).pipe(
+          Effect.map(([older, newer]) => A.appendAll(older, newer))
+        )
     })
   return { append, read }
 })
@@ -168,7 +170,7 @@ export class EditRecords extends Context.Service<EditRecords, EditRecordsShape>(
    */
   static readonly layerNone: Layer.Layer<EditRecords> = Layer.sync(EditRecords, () => {
     const append: EditRecordsShape["append"] = () => Effect.void
-    const read: EditRecordsShape["read"] = () => Effect.succeed(A.empty())
+    const read: EditRecordsShape["read"] = () => Effect.succeed(A.empty<EditRecord>())
     return EditRecords.of({ append, read })
   })
 }

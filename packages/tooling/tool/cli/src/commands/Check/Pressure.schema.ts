@@ -25,6 +25,7 @@ import { $I } from "../../internal/identity.ts"
  *
  * @category models
  */
+// literal-case: the stage words the report prints (edit, commit, push, ci)
 export const PressureStage = LiteralKit(["edit", "commit", "push", "ci"]).pipe(
   $I.annotate("PressureStage", { description: "Where a check refused" })
 )
@@ -45,6 +46,7 @@ export declare namespace PressureStage {
  *
  * @category models
  */
+// literal-case: the harness words of the edit record and of BEEP_EDIT_HARNESS
 export const PressureHarness = LiteralKit(["claude-code", "codex", "cursor", "junie", "grok"]).pipe(
   $I.annotate("PressureHarness", { description: "Which harness ran the check" })
 )
