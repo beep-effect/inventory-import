@@ -16713,6 +16713,42 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "issuerOf builds the Entra v2.0 issuer URL string from tenantId; oidcRegistration composes the full Better Auth /sso/register payload with skipDiscovery: true, explicit OAuth endpoints, PKCE and client credentials."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2ee7f2a895872c132a9789b015fa311b24326c9691c22b82533c63d3732533eb",
+      "review_key": "similar-code:review:v1:c6f4581003b124215a0a614d3182f9551aada380663b4e86bfa7888217f24161",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "successor builds the holder a handover names, knowing only a T3 thread and a machine, with every other session fact none and the harness Unknown; the test's holder builds a full fixture session with a title, harness ClaudeCode, entrypoint and model. Same constructor call, different data."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:d920071ec9268951ac9927f8ada1c65993fa4df45958cf4f5bbf9e0c9ae59718",
+      "review_key": "similar-code:review:v1:853f962c15201939db2ecb553ddb5246e599d3a5dd1e26eb8e0c7e9aee0300a1",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5cc854fc34b993b1ba90ab7a1fb88d224672c3d106f68d348fbe9be6b75e3e08",
+      "review_key": "similar-code:review:v1:406cfeafbacd71428b8774daf3998d7faf9b16383e94b57d055e2aa2e33e576f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "given provides a command group's loaded layers to the CLI's call; provideLayerThroughScope is a test helper of the JSONL journal that builds a layer in a scope for an integration test. They share only Layer plumbing, in different packages and for different callers."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1f517b98d3bf716e2a70d2dbf87b53e86cb10a8cf8196af4b381d083b0b924e2",
+      "review_key": "similar-code:review:v1:c6c86c52de8e9be42a2a062d0d47227f50cb85514395cebf357189c4407de5b5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "claim lets any identified session take an empty, released or lapsed record and refuses HeldByAnother; handover lets only the current holder write a named successor as the next generation with taken HandedOver and itself as predecessor, refusing NotHolder. Both write a RoleRecord, but who may write and what is written differ."
     }
   ]
 }

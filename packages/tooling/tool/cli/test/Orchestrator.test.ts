@@ -132,7 +132,7 @@ describe("orchestrator role", () => {
   it.effect(
     "on the clock, the lease holds for 59 minutes without a renewal and lapses at 60",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      yield* TestClock.setTime(DateTime.toEpochMillis(start))
+      yield* start.pipe(DateTime.toEpochMillis, TestClock.setTime)
       const claimedAt = yield* DateTime.now
       const record = won(claim({ current: O.none(), me: first, now: claimedAt }))
       yield* TestClock.adjust("59 minutes")
