@@ -549,7 +549,8 @@ prFixtures("pr body", (it) => {
             const after = yield* Ref.get(github.writes)
             const written = O.getOrThrow(A.last(after)).body
             expect(A.length(Str.split(START_MARKER)(written))).toBe(2)
-            expect(Str.startsWith(`New text.\n\n${Str.trimEnd(BODY)}\n\n---\n\n${START_MARKER}`)(written)).toBe(true)
+            const expectedStart = `New text.\n\n${Str.trimEnd(BODY)}\n\nChange-Class: packet\n\n---\n\n${START_MARKER}`
+            expect(Str.startsWith(expectedStart)(written)).toBe(true)
           })
         })
       })
