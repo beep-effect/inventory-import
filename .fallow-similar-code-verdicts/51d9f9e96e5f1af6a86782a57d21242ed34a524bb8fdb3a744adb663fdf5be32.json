@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:27db042151e5a26291928133b7eb9a9eee9db02fcbb97239274f0ab23d5750e7",
+  "review_key": "similar-code:review:v1:51d9f9e96e5f1af6a86782a57d21242ed34a524bb8fdb3a744adb663fdf5be32",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "HoverCardContent (hover-card.tsx) renders `hover-card-portal` as <HoverCardPrimitive.Portal> with \"z-50 w-64 origin-(--radix-hover-card-content-transform-origin) rounded-md\"; PopoverContent (popover.tsx) renders `popover-content` as <PopoverPrimitive.Portal> with \"z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-md\". The same Content part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

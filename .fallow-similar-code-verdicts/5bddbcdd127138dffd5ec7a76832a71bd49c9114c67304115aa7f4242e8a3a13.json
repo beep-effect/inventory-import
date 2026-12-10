@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9868c2c933367fd999d8f62dc9175a2998eb53c4793ed2894ec6de4a4cb5694b",
+  "review_key": "similar-code:review:v1:5bddbcdd127138dffd5ec7a76832a71bd49c9114c67304115aa7f4242e8a3a13",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fakeHttpClientLayer (QuickBooks test layer) takes a handler that answers with a web Response and converts it with HttpClientResponse.fromWeb. standInHttp (the app's server test support) takes a handler that already answers with an HttpClientResponse. Different handler contracts, in two packages' tests."
+}

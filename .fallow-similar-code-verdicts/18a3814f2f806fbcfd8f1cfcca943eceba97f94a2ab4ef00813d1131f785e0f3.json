@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ca7b8079cc1807f400b8b8ee8143f33ff9785b7096ac07dc53ba243680a16c70",
+  "review_key": "similar-code:review:v1:18a3814f2f806fbcfd8f1cfcca943eceba97f94a2ab4ef00813d1131f785e0f3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DerivedTable is the whole held table: state, toolbar, header, body and frame. PropertyHead draws one column's header with its sort, moves and resize, and DerivedTable renders it for each column. One renders the other."
+}

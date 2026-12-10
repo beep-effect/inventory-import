@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:69c82f95dbf66c53a2a1cc166aa073dcf48064927d1285bbcf5ebfdd8ec3bac9",
+  "review_key": "similar-code:review:v1:2af97bfabf30bfbf7711f7da0473083830276a1905f9e4c178f04415d5869d89",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TomlOffsetDateTime.toString appends the UTC offset after the date and time, which TomlLocalDateTime.toString has no field for; the shared part is already formatDate and formatTime."
+}

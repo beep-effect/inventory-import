@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ef26c0880cd3cd42219dc2f9ca305359456fa66c02f36f385cbbf17f78388e7",
+  "review_key": "similar-code:review:v1:9607daf790987681ba27082f3926bab7de68d18302b429140e967a816cecf2df",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "withoutStaleDecisions and comparisonQuestions both call judgeRow on the saved decisions: the first keeps what still stands and collects what was taken back, the second asks about rows whose fields moved. Different results from one helper."
+}

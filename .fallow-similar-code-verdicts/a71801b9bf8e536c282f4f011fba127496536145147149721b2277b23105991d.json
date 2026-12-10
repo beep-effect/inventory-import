@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1b9c1e583e7fc01aaf044f14ec68afa5879b8151fa15f29b8d8cac3009e1c5f9",
+  "review_key": "similar-code:review:v1:a71801b9bf8e536c282f4f011fba127496536145147149721b2277b23105991d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnItsMatching requires the decided row to hold the command's madeOn; Deciding.OnTheRowToo requires the decided row's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

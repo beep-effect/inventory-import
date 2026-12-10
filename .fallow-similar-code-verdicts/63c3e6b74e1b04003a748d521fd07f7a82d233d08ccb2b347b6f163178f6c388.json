@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f14997dc33dcd19fdbefebffff8571fa28a187f09601b65d3063a81d1b2b552",
+  "review_key": "similar-code:review:v1:63c3e6b74e1b04003a748d521fd07f7a82d233d08ccb2b347b6f163178f6c388",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parseHyphenRange parses `lower - upper` and desugars it as a hyphen range; parseRangeComparators tries that first and otherwise reads a space-separated list of simple comparators."
+}

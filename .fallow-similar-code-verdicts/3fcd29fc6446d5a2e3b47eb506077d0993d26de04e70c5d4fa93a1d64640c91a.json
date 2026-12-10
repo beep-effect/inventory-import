@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fb304c37e16f1bc9a3db5c989646ce2250a1e70951649fc481ab55ff95e7126b",
+  "review_key": "similar-code:review:v1:3fcd29fc6446d5a2e3b47eb506077d0993d26de04e70c5d4fa93a1d64640c91a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftWords reasonOf words why a row is held; GridWidths statusFit measures the widest status pill in pixels. Text vs width."
+}

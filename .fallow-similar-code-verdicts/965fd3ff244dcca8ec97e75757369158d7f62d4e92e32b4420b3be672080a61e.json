@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7fc6a7dfc4e68eeb9fadac6c044012aee8faee8cbe0a6b7a52b834016770773",
+  "review_key": "similar-code:review:v1:965fd3ff244dcca8ec97e75757369158d7f62d4e92e32b4420b3be672080a61e",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isAsciiUnreserved accepts letters, digits and - . _ ~ while isHexDigit accepts digits and A-F or a-f; they are different character classes of the IRI grammar."
+}

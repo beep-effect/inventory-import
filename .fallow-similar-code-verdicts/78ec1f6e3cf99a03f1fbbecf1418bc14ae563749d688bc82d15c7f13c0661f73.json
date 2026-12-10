@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c518c8222cfc5858f6767303cbe300ea79b20da8d62546cd8c5261e6ab18d5ca",
+  "review_key": "similar-code:review:v1:78ec1f6e3cf99a03f1fbbecf1418bc14ae563749d688bc82d15c7f13c0661f73",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "TourHeader (tour.tsx) renders <div> (slot `tour-header`) with \"flex flex-col gap-1.5 pe-6 text-start\"; PopoverHeader (popover.tsx) renders <div> (slot `popover-header`) with \"flex flex-col gap-1 text-sm\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d4d2c333e0e5cc06e261a479314c3f606305754f4c501f2888a26a93868ff354",
+  "review_key": "similar-code:review:v1:059ef7997f9026bd5d65c55b770804747878ec17be8c6d70d1b53957bd496a09",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Forbidden recognizes an authorization fault by status, Intuit fault type or permission code. Conflict recognizes a conflict by status or duplicate and conflict codes. Their separate predicates select different error constructors."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c168131f5f3746848e1529922855ee1a9218de24090ec0dfca22db6633fcec8f",
+  "review_key": "similar-code:review:v1:deb4fd8dca5cc4d23e93fbb677485dfd0901caf5e97f627c66decc232fd245a8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isTyping in the review region also counts a key pressed in a dialog or menu as typing; typingIn in the data table's search counts only an editable field. The region's wider rule keeps its shortcuts out of overlays."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6daf5ad8855ca26520244e23ffb60aa05fe203df9a78cdcd928292c5dc8dede2",
+  "review_key": "similar-code:review:v1:fd51dfa1e8da9eaf72984d34e7479c32826a5747259b332fa5e2e1380d552d1c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ComboboxChipsOverflow and ComboboxChips are two parts of combobox.tsx: ComboboxChipsOverflow renders <ComboboxChipsOverflowPart> with \"text-xs font-medium whitespace-nowrap text-muted-foreground\"; ComboboxChips renders <ComboboxChipsPart> with \"flex min-h-9 flex-wrap items-center gap-1.5 rounded-md ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

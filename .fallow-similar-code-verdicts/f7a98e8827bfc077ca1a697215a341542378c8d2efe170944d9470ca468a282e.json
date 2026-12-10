@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:89f111de4bab1db9d1fdc5a705b97ba192fc5990b6ad9686b69fea15022721ed",
+  "review_key": "similar-code:review:v1:f7a98e8827bfc077ca1a697215a341542378c8d2efe170944d9470ca468a282e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CardHeader (card.tsx) renders `card-header` as <div> with \"@container/card-header grid auto-rows-min grid-rows-[auto_auto]\"; MessageHeader (message.tsx) renders `message-header` as <div> with \"flex max-w-full min-w-0 items-center\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

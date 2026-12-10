@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03047f47e9bf71d280cb7ba6e1a8a86130aaa9a52a0c6decd9f9368ba1292174",
+  "review_key": "similar-code:review:v1:fbc095ae1addc5b5d1b3129fc78453fe476e0c624ad1b42a401901197594e501",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "AlertDialogDescription and AlertDialogTitle are two parts of alert-dialog.tsx: AlertDialogDescription renders <AlertDialogDescriptionPart> with \"text-sm text-muted-foreground\"; AlertDialogTitle renders <AlertDialogTitlePart> with \"text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

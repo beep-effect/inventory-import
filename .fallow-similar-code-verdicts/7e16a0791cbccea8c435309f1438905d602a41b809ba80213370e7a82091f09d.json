@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:252218c265ef39ee1bd59006a33b914840abaa8f987b756e625b77d651a5c656",
+  "review_key": "similar-code:review:v1:7e16a0791cbccea8c435309f1438905d602a41b809ba80213370e7a82091f09d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SheetPortal (sheet.tsx) renders `sheet-portal` as <SheetPrimitive.Portal>; MenubarPortal (menubar.tsx) renders `menubar-portal` as <MenubarPrimitive.Portal>. The same Portal wrapper over two different primitives (SheetPrimitive.Portal, MenubarPrimitive.Portal), kept as shadcn ships them."
+}

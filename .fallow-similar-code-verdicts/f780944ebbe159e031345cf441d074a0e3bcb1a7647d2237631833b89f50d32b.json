@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4bf4cd1dcfb33858d68e67b79dc2d9c4c3da5ba4d39ed94a35d32162dfb3462d",
+  "review_key": "similar-code:review:v1:f780944ebbe159e031345cf441d074a0e3bcb1a7647d2237631833b89f50d32b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTrigger (dialog.tsx) renders `dialog-trigger` as <DialogPrimitive.Trigger>; AlertDialogTrigger (alert-dialog.tsx) renders `alert-dialog-trigger` as <AlertDialogPrimitive.Trigger>. The same Trigger wrapper over two different primitives (DialogPrimitive.Trigger, AlertDialogPrimitive.Trigger), kept as shadcn ships them."
+}

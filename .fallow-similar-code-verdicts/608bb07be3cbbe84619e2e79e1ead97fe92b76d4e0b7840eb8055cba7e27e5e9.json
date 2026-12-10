@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3ad27487de6ce137abc641392440f57f83988a9f5338ce7856af4339949a1bf0",
+  "review_key": "similar-code:review:v1:608bb07be3cbbe84619e2e79e1ead97fe92b76d4e0b7840eb8055cba7e27e5e9",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isolatedFlowColonStart adds a document start for a map or sequence root whose source has a flow collection with an isolated colon, while flowMapIndicatorKeyStart adds it only for a map root from flow source whose output begins with an explicit-key indicator; each emulates a different libyaml emitter case."
+}

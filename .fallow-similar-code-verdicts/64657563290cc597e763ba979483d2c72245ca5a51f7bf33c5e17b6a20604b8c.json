@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:598e0e596909b2569c56507063ef28d1cd765669ae897552fd0cbb0fc0753d61",
+  "review_key": "similar-code:review:v1:64657563290cc597e763ba979483d2c72245ca5a51f7bf33c5e17b6a20604b8c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CiPartitions.check holdingsOf gives what a partition holds for each kind of work, and calls holdingsOfTasks for the package and turbo kinds. A caller and its helper."
+}

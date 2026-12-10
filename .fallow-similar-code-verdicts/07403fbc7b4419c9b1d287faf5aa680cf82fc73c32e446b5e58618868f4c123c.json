@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0702daad28ba2dc6fa83b9c74713213c7f51b73762bd7304ab2d3c5c9dc26e10",
+  "review_key": "similar-code:review:v1:07403fbc7b4419c9b1d287faf5aa680cf82fc73c32e446b5e58618868f4c123c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "handler in the passkey test builds Better Auth with a passkey site on a fresh memory store and returns its handler; makeAuth in the SSO test builds it on the Postgres store with an account check and the identity provider as a trusted origin. Different plugins and options for different flows."
+}

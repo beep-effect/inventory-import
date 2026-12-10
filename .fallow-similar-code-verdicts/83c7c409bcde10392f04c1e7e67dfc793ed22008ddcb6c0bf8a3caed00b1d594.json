@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:af814a927edcf53826aed9b1fb5d22efee93ff770fd840d386543a76cc035819",
+  "review_key": "similar-code:review:v1:83c7c409bcde10392f04c1e7e67dfc793ed22008ddcb6c0bf8a3caed00b1d594",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "keepModelRules rewrites a drawn doc model so it keeps the model's rules for a property test. referenceOf builds the docs site's reference pages and links from a model. Only the shape is shared."
+}

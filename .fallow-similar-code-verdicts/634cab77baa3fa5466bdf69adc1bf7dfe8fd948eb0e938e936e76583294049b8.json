@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cf96ab15174556c05998f17c2a071502f2a3d3dd113a2a1cce7473611d83d6bf",
+  "review_key": "similar-code:review:v1:634cab77baa3fa5466bdf69adc1bf7dfe8fd948eb0e938e936e76583294049b8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "idiomsCode bare unwraps oxc ESTree nodes (parentheses, chain, non-null, as, satisfies), while schemaOperationsCode unwrapped unwraps TypeScript compiler-API expressions (parentheses, satisfies, as); different ASTs."
+}

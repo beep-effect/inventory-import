@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2462e603b81afd12e87dedcf5bb45953d5a10e6260ef76117337ff9a7770554f",
+  "review_key": "similar-code:review:v1:6ad0462554eac5b9adf20f67180d77cf5e8aff8179cd5f2eff6f97117fab8c67",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "hyphenFloor builds the lower `>=` comparator of a hyphen range, keeping the lower bound's prerelease; hyphenCeiling builds the upper bound, `<=` when fully written and `<` the next major or minor (with a `-0` prerelease) when partial."
+}

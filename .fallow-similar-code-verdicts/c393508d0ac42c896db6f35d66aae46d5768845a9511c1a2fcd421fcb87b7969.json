@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b193bba8c7c66907f9e75a5a64ba4f4cad2ace19a21bcd2370cd2d75e395415b",
+  "review_key": "similar-code:review:v1:c393508d0ac42c896db6f35d66aae46d5768845a9511c1a2fcd421fcb87b7969",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "apikeyFields and subscriptionFields share only the column-builder pattern of authColumns.ts: they build two different Better Auth tables (apikey's key, refill and rate-limit columns against subscription's Stripe plan state), and subscription takes its status and cancel flag from the caller because each database defaults them its own way."
+}

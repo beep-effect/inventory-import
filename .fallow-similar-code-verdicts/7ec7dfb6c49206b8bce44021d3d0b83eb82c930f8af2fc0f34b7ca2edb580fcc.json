@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3caabb7c45a02dddb9837cc28ae79a1cdf631a515b016219c12dd9da6a16fb0c",
+  "review_key": "similar-code:review:v1:7ec7dfb6c49206b8bce44021d3d0b83eb82c930f8af2fc0f34b7ca2edb580fcc",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "Group.AGroupTakenBackStaysTakenBack requires an undone group's standing to keep its undo change; Allowance.AnAllowanceNeverChangesOrganization compares an allowance's organizationId across two Counting states (usage domain). Only the boolean-implication shape of a transition rule is shared, across two aggregates in two packages."
+}

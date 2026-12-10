@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f5b5f27d07830cd69232d5ed7c377b596e2a5700a8dc16f800764731be6ada92",
+  "review_key": "similar-code:review:v1:ec61cfb3393299cba56dfd53587b4cdb5647408f605e2fa520d39efb3300f013",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "processExitsCode writtenMembers collects the members an assignment target writes. failuresCode objectProperties gives the properties of an object expression. Only the unwrap-then-read shape is shared."
+}

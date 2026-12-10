@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a313d3c8f206804ccabb36a7367407851d95f0484b7d4f90edb53661d3cd1636",
+  "review_key": "similar-code:review:v1:5dbde68a30725a578e446542b3cc6b5ff190989a808d5dd6446497ac257567d9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LeftOver lineGroups groups lines by why they are asked and builds bulk picks; lineSentence words one line with its actions. Group vs single line."
+}

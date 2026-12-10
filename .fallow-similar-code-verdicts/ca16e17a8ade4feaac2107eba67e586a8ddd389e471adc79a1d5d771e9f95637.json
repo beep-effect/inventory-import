@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a2b15442235b97a9839393856fdb82db78cc4c756c519f0c2c890c77cc13cd49",
+  "review_key": "similar-code:review:v1:ca16e17a8ade4feaac2107eba67e586a8ddd389e471adc79a1d5d771e9f95637",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "tagsCode chainLink gives the next link down a chain, a member's object or a call's callee. failuresCode memberCall gives a call's member callee. A chain step against one callee."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:02a00ceea3916b7f7d1fd70e6d38cf77272f2dba0c34fc1e294c8476dfa70fa0",
+  "review_key": "similar-code:review:v1:d0f1989226419029ea907e6e907cdd87a54c2bf0adbb423673f44630c4e47bc4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "componentFaults reports exported components or export names that do not start with the file's stem (Prefix), while screenFaults picks the screen's one component and reports it Unnamed or every other component as a second one; different naming rules for components and screens."
+}

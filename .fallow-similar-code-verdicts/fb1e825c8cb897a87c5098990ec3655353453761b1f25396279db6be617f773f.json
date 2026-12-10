@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7d733f987f43956e3a5319e646b276b216fb6c0963b3f7003b5b8cf660220a1",
+  "review_key": "similar-code:review:v1:fb1e825c8cb897a87c5098990ec3655353453761b1f25396279db6be617f773f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "worktreeRefusal checks cleanliness and required main revision; pushRefusal requires a ref and rejects worktrees for push cases."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3815ab6df613a682a763195b9cafdceb1c6988885803edc268d610650137e280",
+  "review_key": "similar-code:review:v1:5766c7de98bc367ef847acf5ae8d3d342a57a3228d90a7bf5ae4fc8103b6d648",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "moduleHeadersFix adjacent asks whether two comments sit on consecutive lines; markedAs asks whether a comment's text starts with its own marker. Only the source-slice shape is shared."
+}

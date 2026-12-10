@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8ce1076134b27b6cf6b504654d7a1846d573cde0d50126b7343b97e92d966167",
+  "review_key": "similar-code:review:v1:47cf465e2d6303b40a7e32c114846ff224a60ea6fa8e73790a110482eb914d54",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableDateFilter (scratchpad DataTableDateFilter.component.tsx) is a toolbar chip with quick relative choices, a reset and Clear, reporting an Option of days via onChange; DateFilterValue (DataTableFilterMenu.component.tsx) is a filter-menu row's date box that writes the row's draft texts and picks single or range by the row's operator."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c33a16a94b7cfc618e2f0af363fd8e07f043adc06961ddc5be7ad4727ab0a599",
+  "review_key": "similar-code:review:v1:a63ff714f47522abeec969e430c31c85c42cfd827b752f148f9f3ffd745a3392",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "jobTallies tallies wait and work spreads per job name across runs; answerTally measures, for one named job, the time from run creation to its answer and counts unanswered runs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:394abf2825d03b2b30d8c201c6f0aa2814e93930c100aa14b53fcd7ad6139652",
+  "review_key": "similar-code:review:v1:1d8289ec4cca81a0f78d784b8b45773b120f39611c5a369337a6f340df78a1e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "genericQueryGetOp returns one page of the caller's query. genericQueryStreamOp returns every page of that query, each page built with buildPagedQuery. A page and the stream of pages."
+}
