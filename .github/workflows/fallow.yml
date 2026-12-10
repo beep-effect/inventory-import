@@ -183,11 +183,21 @@ jobs:
       - name: Functions over the limits
         continue-on-error: true
         run: bunx fallow health --complexity --format json --quiet > "$RUNNER_TEMP/complexity.json"
+      # The other two of the five measures goals/fallow-burndown compares on main: unused code and clone groups.
+      - name: Unused code
+        continue-on-error: true
+        run: bunx fallow dead-code --format json --quiet > "$RUNNER_TEMP/dead-code.json"
+      - name: Clone groups
+        continue-on-error: true
+        run: bunx fallow dupes --format json --quiet > "$RUNNER_TEMP/dupes.json"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: fallow-complexity
-          path: ${{ runner.temp }}/complexity.json
+          path: |
+            ${{ runner.temp }}/complexity.json
+            ${{ runner.temp }}/dead-code.json
+            ${{ runner.temp }}/dupes.json
           if-no-files-found: warn
 
   similar-code:
