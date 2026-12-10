@@ -34,9 +34,10 @@ import {
 import { fcRuns } from "../support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-type Tag = "root" | "paragraph" | "listItem" | "tableRow" | "tableCell"
 // literal-case: CommonMark, GFM, and mdast specification spellings
-const Tags = S.Array(LiteralKit(["root", "paragraph", "listItem", "tableRow", "tableCell"]))
+const Tag = LiteralKit(["root", "paragraph", "listItem", "tableRow", "tableCell"])
+type Tag = typeof Tag.Type
+const Tags = S.Array(Tag)
 const construct = (tag: Tag): MaterializedBlock =>
   Match.value(tag).pipe(
     Match.when("root", () => Root.make({ children: [] })),

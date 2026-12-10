@@ -67,9 +67,12 @@ const XML_ESCAPES: Readonly<Record<string, string>> = Object.freeze({
   '"': "&quot;"
 })
 
-const decodeTrim = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.trim())))
-const decodeLower = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
-const decodeUpper = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toUpperCase())))
+const trimCodec = S.decodeResult(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.trim())))
+const lowerCodec = S.decodeResult(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
+const upperCodec = S.decodeResult(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toUpperCase())))
+const decodeTrim = (value: string): string => Result.getOrThrow(trimCodec(value))
+const decodeLower = (value: string): string => Result.getOrThrow(lowerCodec(value))
+const decodeUpper = (value: string): string => Result.getOrThrow(upperCodec(value))
 
 const replaceUnsafeChar = (s: string): string => {
   const escaped = XML_ESCAPES[s]
@@ -640,15 +643,18 @@ class HtmlWriter {
       MutableRef.update(this._footnoteOrder, A.append(args.definition))
       return index
     }
-    return O.getOrThrow(MutableHashMap.get(this.footnoteIndex, args.key))
+    return this.footnoteIndex.pipe(MutableHashMap.get(args.key), O.getOrThrow)
   }
 
   private resolvedFootnoteReference(args: { readonly key: string; readonly definition: FootnoteDefinition }): void {
     const index = this.footnoteNumber(args)
-    const refIx = O.match(MutableHashMap.get(this.footnoteRefCount, args.key), {
-      onNone: () => 1,
-      onSome: (count) => count + 1
-    })
+    const refIx = this.footnoteRefCount.pipe(
+      MutableHashMap.get(args.key),
+      O.match({
+        onNone: () => 1,
+        onSome: (count) => count + 1
+      })
+    )
     MutableHashMap.set(this.footnoteRefCount, args.key, refIx)
 
     const escId = escapeXml(normalizeUri(args.definition.identifier))
@@ -715,17 +721,23 @@ class HtmlWriter {
   /** Ported from cmark-gfm's `S_put_footnote_backref` (html). */
   private buildFootnoteBackref(args: { readonly node: FootnoteDefinition; readonly escId: string }): string {
     const key = normalizeLabel(args.node.identifier)
-    const index = O.match(MutableHashMap.get(this.footnoteIndex, key), {
-      onNone: () => "undefined",
-      onSome: (n) => String(n)
-    })
+    const index = this.footnoteIndex.pipe(
+      MutableHashMap.get(key),
+      O.match({
+        onNone: () => "undefined",
+        onSome: (n) => String(n)
+      })
+    )
     const first = `<a href="#fnref-${args.escId}" class="footnote-backref" data-footnote-backref data-footnote-backref-idx="${index}" aria-label="Back to reference ${index}">↩</a>`
     const repeat = (useIndex: number): string =>
       ` <a href="#fnref-${args.escId}-${useIndex}" class="footnote-backref" data-footnote-backref data-footnote-backref-idx="${index}-${useIndex}" aria-label="Back to reference ${index}-${useIndex}">↩<sup class="footnote-ref">${useIndex}</sup></a>`
-    return O.match(MutableHashMap.get(this.footnoteRefCount, key), {
-      onNone: () => first,
-      onSome: (useCount) => (useCount < 2 ? first : first + A.join(A.map(A.range(2, useCount), repeat), ""))
-    })
+    return this.footnoteRefCount.pipe(
+      MutableHashMap.get(key),
+      O.match({
+        onNone: () => first,
+        onSome: (useCount) => (useCount < 2 ? first : first + A.join(A.map(A.range(2, useCount), repeat), ""))
+      })
+    )
   }
 }
 

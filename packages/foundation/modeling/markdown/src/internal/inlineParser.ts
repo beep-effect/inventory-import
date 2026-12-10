@@ -665,7 +665,10 @@ class InlineParser implements InlineScanner {
     readonly openersBottom: MutableHashMap.MutableHashMap<number, Delimiter | undefined>
   }): Delimiter | undefined {
     const slot = openersBottomIndex(args.closer)
-    const bottom = O.getOrElse(MutableHashMap.get(args.openersBottom, slot), () => args.stackBottom)
+    const bottom = args.openersBottom.pipe(
+      MutableHashMap.get(slot),
+      O.getOrElse(() => args.stackBottom)
+    )
     const opener = findOpener({ closer: args.closer, stackBottom: args.stackBottom, bottom })
     if (opener !== undefined) {
       // GFM strikethrough rides the same stack; the pairing rules that
@@ -766,6 +769,18 @@ class InlineParser implements InlineScanner {
    * void (nodes.length)
    * ```
    */
+  private appendPendingText(args: {
+    readonly pendingText: InlineNode | undefined
+    readonly node: InlineNode
+  }): InlineNode {
+    if (args.pendingText === undefined) {
+      return makeInlineNode("text", args.node.start, args.node.end, args.node.value)
+    }
+    args.pendingText.value += args.node.value
+    args.pendingText.end = args.node.end
+    return args.pendingText
+  }
+
   private materialize(args: { readonly parent: InlineNode; readonly depth: number }): ReadonlyArray<PhrasingContent> {
     if (args.depth > MAX_NESTING_DEPTH) {
       return defect(
@@ -797,12 +812,7 @@ class InlineParser implements InlineScanner {
       if (InlineNodeType.is.text(nodeType)) {
         // Merge the run rather than emitting a node per construct: two
         // text nodes side by side are one mdast text node.
-        if (pendingText === undefined) {
-          pendingText = makeInlineNode("text", node.start, node.end, node.value)
-        } else {
-          pendingText.value += node.value
-          pendingText.end = node.end
-        }
+        pendingText = this.appendPendingText({ pendingText, node })
         continue
       }
 
@@ -910,6 +920,7 @@ export const parseInlines: {
    * ```ts
    * import { dual } from "effect/Function"
    * import * as HashMap from "effect/HashMap"
+   * import * as HashSet from "effect/HashSet"
    *
    * import { Point, Position } from "@beep/markdown/MarkdownNode"
    *
@@ -925,7 +936,9 @@ export const parseInlines: {
    * const nodes = parseInlines(
    *   { text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] },
    *   HashMap.empty(),
-   *   position
+   *   position,
+   *   "commonmark",
+   *   HashSet.empty()
    * )
    * void (nodes[0]?.type)
    * ```
@@ -945,6 +958,7 @@ export const parseInlines: {
    * ```ts
    * import { dual, pipe } from "effect/Function"
    * import * as HashMap from "effect/HashMap"
+   * import * as HashSet from "effect/HashSet"
    *
    * import { Point, Position } from "@beep/markdown/MarkdownNode"
    *
@@ -959,7 +973,7 @@ export const parseInlines: {
    * const text = "[foo]"
    * const nodes = pipe(
    *   { text, startOffset: 0, segments: [{ textOffset: 0, sourceOffset: 0, length: text.length }] },
-   *   parseInlines(HashMap.empty(), position)
+   *   parseInlines(HashMap.empty(), position, "commonmark", HashSet.empty())
    * )
    * void (nodes[0]?.type)
    * ```

@@ -105,7 +105,6 @@ export declare namespace BlockType {
     | "tableRow"
     | "tableCell"
     | "footnoteDefinition"
-    | "frontmatter"
 }
 
 /**

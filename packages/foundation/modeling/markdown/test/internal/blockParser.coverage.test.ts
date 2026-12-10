@@ -59,7 +59,7 @@ const materializeTo = (node: MaterializedBlock | undefined): BlockBehaviour["mat
   leafMaterializer(() => node)
 
 const withStart = (args: {
-  readonly trigger: (scanner: BlockScanner, container: BlockNode) => void
+  readonly trigger: (context: { readonly scanner: BlockScanner; readonly container: BlockNode }) => void
   readonly dialect?: BlockDialect
 }): void => {
   const dialect = P.isNotUndefined(args.dialect) ? args.dialect : blockDialect("commonmark")
@@ -70,7 +70,7 @@ const withStart = (args: {
         new BlockStart(
           "scanner-contract",
           dual(2, (scanner: BlockScanner, container: BlockNode): BlockStartResult => {
-            args.trigger(scanner, container)
+            args.trigger({ scanner, container })
             return 0
           })
         ),
@@ -90,7 +90,7 @@ describe("blockParser scanner boundary", () => {
       assert.throws(
         () =>
           withStart({
-            trigger: (scanner, container) => {
+            trigger: ({ scanner, container }) => {
               scanner.finalizeBlock(container, 1)
               void scanner.tip
             }
@@ -102,7 +102,7 @@ describe("blockParser scanner boundary", () => {
   it.effect("replaces and inserts detached or missing siblings without corrupting the root", () =>
     Effect.sync(() => {
       withStart({
-        trigger: (scanner, container) => {
+        trigger: ({ scanner, container }) => {
           const detached = makeBlockNode("paragraph", 0, 1)
           const detachedReplacement = scanner.replaceBlock(detached, "heading")
           assert.strictEqual(detachedReplacement.parent, undefined)
@@ -169,7 +169,7 @@ describe("blockParser scanner boundary", () => {
 it.effect("omits unmaterialized extension blocks and nested roots", () =>
   Effect.sync(() => {
     withStart({
-      trigger: (scanner, container) => {
+      trigger: ({ scanner, container }) => {
         const detachedBeforeRoot = scanner.insertBefore(container, "definition")
         container.children.push(detachedBeforeRoot)
         assert.strictEqual(
@@ -199,7 +199,7 @@ it.effect("omits unmaterialized extension blocks and nested roots", () =>
 it.effect("scanner whitespace and tab boundaries retain their documented state", () =>
   Effect.sync(() => {
     withStart({
-      trigger: (scanner) => {
+      trigger: ({ scanner }) => {
         const line = scanner.currentLine
         for (const ending of ["\n", "\r", ""]) {
           Object.assign(scanner, { currentLine: ending })
@@ -270,7 +270,7 @@ it.effect("does not index extension definitions without lookup keys", () =>
       materialize: materializeTo(Definition.make({ identifier: "missing", url: "./target" }))
     })
     withStart({
-      trigger: (scanner, container) => {
+      trigger: ({ scanner, container }) => {
         const block = scanner.insertBefore(container, "definition")
         container.children.push(block)
       },
@@ -282,7 +282,7 @@ it.effect("does not index extension definitions without lookup keys", () =>
 it.effect("closes an incompatible leaf before adding a sibling", () =>
   Effect.sync(() => {
     withStart({
-      trigger: (scanner, container) => {
+      trigger: ({ scanner, container }) => {
         const heading = scanner.addChild("heading", 0)
         const paragraph = scanner.addChild("paragraph", 0)
         assert.strictEqual(heading.open, false)

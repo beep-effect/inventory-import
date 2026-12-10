@@ -546,7 +546,10 @@ describe("link reference definitions", () => {
       const { refmap } = parseBlocks("[foo]: /first\n[foo]: /second\n")
       assert.strictEqual(HashMap.size(refmap), 1)
       assertSome(
-        O.map(HashMap.get(refmap, "FOO"), (def) => def.url),
+        refmap.pipe(
+          HashMap.get("FOO"),
+          O.map((def) => def.url)
+        ),
         "/first"
       )
     })
@@ -560,7 +563,10 @@ describe("link reference definitions", () => {
       const { refmap } = parseBlocks("[__proto__]: /url\n")
       assert.isTrue(HashMap.has(refmap, "__PROTO__"))
       assertSome(
-        O.map(HashMap.get(refmap, "__PROTO__"), (def) => def.url),
+        refmap.pipe(
+          HashMap.get("__PROTO__"),
+          O.map((def) => def.url)
+        ),
         "/url"
       )
       assert.isTrue(

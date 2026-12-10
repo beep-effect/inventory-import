@@ -1,11 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-
-import { fcRuns } from "../support/fcRuns.ts"
-
-const runs = { arbitrary: fcRuns(100) }
-
 import { dual } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 
@@ -13,9 +8,13 @@ import type { Definition } from "@beep/markdown/MarkdownNode"
 import { Paragraph, Point, Position, Root } from "@beep/markdown/MarkdownNode"
 
 import type { BlockNode } from "../../src/internal/blockTypes.ts"
+import { BlockData } from "../../src/internal/blockTypes.ts"
 import { prepareInline, trimWithSegments } from "../../src/internal/rawInline.ts"
 import { stringifyTree } from "../../src/internal/stringify.ts"
+import { fcRuns } from "../support/fcRuns.ts"
 import { codePointWord } from "./inlines/propertyFloor.ts"
+
+const runs = { arbitrary: fcRuns(100) }
 
 const prose = codePointWord("word")
 const position: {
@@ -39,7 +38,7 @@ const block = (text: string): BlockNode => ({
   startLine: 1,
   endLine: 1,
   depth: 1,
-  data: {}
+  data: new BlockData()
 })
 describe("raw inline properties", () => {
   it.effect.prop(

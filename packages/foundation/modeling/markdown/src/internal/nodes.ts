@@ -4,6 +4,8 @@
  * @packageDocumentation
  */
 
+import * as S from "effect/Schema"
+
 import { defect } from "@beep/utils/Defect"
 
 import type {
@@ -13,6 +15,23 @@ import type {
   Point,
   Position
 } from "../MarkdownNode.ts"
+import { $I } from "./identity.ts"
+
+class TrustedNodeBrandError extends S.TaggedError<TrustedNodeBrandError, { readonly brand: unique symbol }>(
+  $I.id("TrustedNodeBrandError")
+)(
+  "TrustedNodeBrandError",
+  {
+    message: S.String.pipe(
+      S.annotateKey({
+        description: "Diagnostic message describing the broken brand predicate invariant."
+      })
+    )
+  },
+  {
+    description: "An internal parser defect raised if the trustedNode brand predicate ever returned false."
+  }
+) {}
 
 /**
  * Any value of the node vocabulary: a tree node, a JSX attribute carrier, a
@@ -69,5 +88,5 @@ export const trustedNode = <N extends NodeValue>(fields: TrustedFields<N>): N =>
   if (isBrandedNode<N>(fields)) {
     return fields
   }
-  return defect(new Error("trustedNode brand predicate never returns false"))
+  return defect(TrustedNodeBrandError.make({ message: "trustedNode brand predicate never returns false" }))
 }

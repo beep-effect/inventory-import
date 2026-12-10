@@ -848,7 +848,7 @@ describe("Markdown.stringify", () => {
         `emitted: ${encodeJson(args.emitted)} split into ${encodeJson(A.map(block.children, (c) => c.type))}`
       )
       const only = block.children[0]
-      if (!Text.is(only)) assert.fail("expected text")
+      if (!S.is(Text)(only)) assert.fail("expected text")
       return only.value
     }
 
@@ -1062,11 +1062,9 @@ describe("Markdown.stringify", () => {
     it.effect(
       "encode through MarkdownFromString round-trips",
       Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-        const encode = Markdown.MarkdownFromString.encodeEffect
-        const decode = Markdown.MarkdownFromString.decodeUnknownEffect
-        const root = yield* decode("# Title\n\npara *em* text\n\n- a\n- b\n")
-        const emitted = yield* encode(root)
-        const again = yield* decode(emitted)
+        const root = yield* Markdown.MarkdownFromString.decodeUnknownEffect("# Title\n\npara *em* text\n\n- a\n- b\n")
+        const emitted = yield* Markdown.MarkdownFromString.encodeEffect(root)
+        const again = yield* Markdown.MarkdownFromString.decodeUnknownEffect(emitted)
         assert.deepStrictEqual(
           A.map(again.children, (child) => child.type),
           A.map(root.children, (child) => child.type)
@@ -1167,11 +1165,11 @@ describe("decoded source spelling regressions", () => {
       const parsed = Result.getOrThrow(Markdown.parseResult(emitted))
       assert.strictEqual(parsed.children.length, 1)
       const first = parsed.children[0]
-      if (!Paragraph.is(first)) assert.fail("expected paragraph")
+      if (!S.is(Paragraph)(first)) assert.fail("expected paragraph")
       assert.strictEqual(first.children.length, 2)
       const [content, image] = first.children
-      if (!Text.is(content)) assert.fail("expected text")
-      if (!Image.is(image)) assert.fail("expected image")
+      if (!S.is(Text)(content)) assert.fail("expected text")
+      if (!S.is(Image)(image)) assert.fail("expected image")
       assert.strictEqual(content.value, value)
       assert.strictEqual(image.alt, value)
       assert.strictEqual(renderHtml(parsed), renderHtml(tree))
@@ -1226,9 +1224,12 @@ describe("decoded source spelling regressions", () => {
     )
     const parsed = Result.getOrThrow(Markdown.parseResult(out(tree)))
     const [first, definition] = parsed.children
-    if (!Paragraph.is(first)) assert.fail("expected link paragraph")
-    if (!Definition.is(definition)) assert.fail("expected definition")
-    const linkOrImages = A.filter(first.children, (child): child is Link | Image => Link.is(child) || Image.is(child))
+    if (!S.is(Paragraph)(first)) assert.fail("expected link paragraph")
+    if (!S.is(Definition)(definition)) assert.fail("expected definition")
+    const linkOrImages = A.filter(
+      first.children,
+      (child): child is Link | Image => S.is(Link)(child) || S.is(Image)(child)
+    )
     assert.strictEqual(linkOrImages.length, 2)
     for (const child of linkOrImages) {
       assert.strictEqual(child.url, url)

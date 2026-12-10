@@ -20,7 +20,7 @@ it.effect(
     const guard = GuardExceeded.new("NestingDepthExceeded", 128, 129, 7)
     assert.deepStrictEqual(MARKDOWN_PARSE_ERROR_CODES, [diagnostic.code])
     assert.strictEqual(guard.message, "NestingDepthExceeded: limit 128, actual 129")
-    assert.strictEqual(guard.name, "Error")
+    assert.strictEqual(guard.name, "@beep/markdown/GuardExceeded")
     assert.strictEqual(guard.reason, diagnostic.code)
     assert.strictEqual(guard.offset, diagnostic.offset)
     assert.strictEqual(guard.limit, 128)

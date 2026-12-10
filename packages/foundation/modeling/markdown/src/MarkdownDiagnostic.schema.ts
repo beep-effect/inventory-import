@@ -16,6 +16,7 @@
 
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -217,7 +218,7 @@ const lineChar: {
   const line = A.length(matches)
   const lineStart = A.matchRight(matches, {
     onEmpty: () => 0,
-    onNonEmpty: (_init, last) => last.index + last[0].length
+    onNonEmpty: (_init, last) => (P.isNumber(last.index) ? last.index : 0) + last[0].length
   })
   return { line, character: offset - lineStart }
 })

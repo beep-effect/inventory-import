@@ -959,7 +959,7 @@ export declare namespace FootnoteReference {
  * @category models
  
  */
-export const PhrasingContent: S.Codec<PhrasingContent, PhrasingContentEncoded> = S.suspend(() =>
+export const PhrasingContent: S.Codec<PhrasingContentShape, PhrasingContentEncoded> = S.suspend(() =>
   S.Union([
     Break,
     Delete,
@@ -982,7 +982,18 @@ export const PhrasingContent: S.Codec<PhrasingContent, PhrasingContentEncoded> =
   })
 )
 
-export type PhrasingContent =
+export type PhrasingContent = typeof PhrasingContent.Type
+
+export declare namespace PhrasingContent {
+  /**
+   * The encoded form accepted by `PhrasingContent`.
+   *
+   * @category models
+   */
+  export type Encoded = PhrasingContentEncoded
+}
+
+type PhrasingContentShape =
   | Break
   | Delete
   | Emphasis
@@ -1513,11 +1524,22 @@ export declare namespace TableCell {
  * @category models
  
  */
-export const RowContent: S.Codec<RowContent, RowContentEncoded> = S.suspend(() => S.Union([TableCell])).pipe(
+export const RowContent: S.Codec<RowContentShape, RowContentEncoded> = S.suspend(() => S.Union([TableCell])).pipe(
   $I.annotate("RowContent", { description: "Table-cell nodes admitted as children of a table row." })
 )
 
-export type RowContent = TableCell
+export type RowContent = typeof RowContent.Type
+
+export declare namespace RowContent {
+  /**
+   * The encoded form accepted by `RowContent`.
+   *
+   * @category models
+   */
+  export type Encoded = RowContentEncoded
+}
+
+type RowContentShape = TableCell
 
 /**
  * TableRow — one row of a Table: the labels of the columns if it is the table's first row, a data row otherwise.
@@ -1568,11 +1590,22 @@ export declare namespace TableRow {
  * @category models
  
  */
-export const TableContent: S.Codec<TableContent, TableContentEncoded> = S.suspend(() => S.Union([TableRow])).pipe(
+export const TableContent: S.Codec<TableContentShape, TableContentEncoded> = S.suspend(() => S.Union([TableRow])).pipe(
   $I.annotate("TableContent", { description: "Table-row nodes admitted as children of a table." })
 )
 
-export type TableContent = TableRow
+export type TableContent = typeof TableContent.Type
+
+export declare namespace TableContent {
+  /**
+   * The encoded form accepted by `TableContent`.
+   *
+   * @category models
+   */
+  export type Encoded = TableContentEncoded
+}
+
+type TableContentShape = TableRow
 
 /**
  * Table — GFM two-dimensional data.
@@ -1626,7 +1659,7 @@ export declare namespace Table {
  * @category models
  
  */
-export const FlowContent: S.Codec<FlowContent, FlowContentEncoded> = S.suspend(() =>
+export const FlowContent: S.Codec<FlowContentShape, FlowContentEncoded> = S.suspend(() =>
   S.Union([
     Blockquote,
     Code,
@@ -1647,7 +1680,18 @@ export const FlowContent: S.Codec<FlowContent, FlowContentEncoded> = S.suspend((
   })
 )
 
-export type FlowContent =
+export type FlowContent = typeof FlowContent.Type
+
+export declare namespace FlowContent {
+  /**
+   * The encoded form accepted by `FlowContent`.
+   *
+   * @category models
+   */
+  export type Encoded = FlowContentEncoded
+}
+
+type FlowContentShape =
   | Blockquote
   | Code
   | Definition
@@ -1667,11 +1711,22 @@ export type FlowContent =
  * @category models
  
  */
-export const ListContent: S.Codec<ListContent, ListContentEncoded> = S.suspend(() => S.Union([ListItem])).pipe(
+export const ListContent: S.Codec<ListContentShape, ListContentEncoded> = S.suspend(() => S.Union([ListItem])).pipe(
   $I.annotate("ListContent", { description: "List-item nodes admitted as children of a list." })
 )
 
-export type ListContent = ListItem
+export type ListContent = typeof ListContent.Type
+
+export declare namespace ListContent {
+  /**
+   * The encoded form accepted by `ListContent`.
+   *
+   * @category models
+   */
+  export type Encoded = ListContentEncoded
+}
+
+type ListContentShape = ListItem
 
 // --- MDX --------------------------------------------------------------------
 //
@@ -1850,7 +1905,7 @@ export declare namespace MdxJsxExpressionAttribute {
  * @category models
  
  */
-export const MdxJsxAttributeContent: S.Codec<MdxJsxAttributeContent, MdxJsxAttributeContentEncoded> = S.Union([
+export const MdxJsxAttributeContent: S.Codec<MdxJsxAttributeContentShape, MdxJsxAttributeContentEncoded> = S.Union([
   MdxJsxAttribute,
   MdxJsxExpressionAttribute
 ]).pipe(
@@ -1861,6 +1916,8 @@ export const MdxJsxAttributeContent: S.Codec<MdxJsxAttributeContent, MdxJsxAttri
   })
 )
 
+export type MdxJsxAttributeContent = typeof MdxJsxAttributeContent.Type
+
 export declare namespace MdxJsxAttributeContent {
   /**
    * The encoded form accepted by `MdxJsxAttributeContent`.
@@ -1870,7 +1927,7 @@ export declare namespace MdxJsxAttributeContent {
   export type Encoded = MdxJsxAttributeContentEncoded
 }
 
-export type MdxJsxAttributeContent = MdxJsxAttribute | MdxJsxExpressionAttribute
+type MdxJsxAttributeContentShape = MdxJsxAttribute | MdxJsxExpressionAttribute
 
 const mdxFragmentAttributes = S.makeFilter(
   (element: { readonly name: string | null; readonly attributes: ReadonlyArray<MdxJsxAttributeContent> }) =>
@@ -2208,11 +2265,13 @@ export declare namespace Frontmatter {
  * @category models
  
  */
-export const FrontmatterContent: S.Codec<FrontmatterContent, FrontmatterContentEncoded> = S.suspend(
+export const FrontmatterContent: S.Codec<FrontmatterContentShape, FrontmatterContentEncoded> = S.suspend(
   () => Frontmatter
 ).pipe(
   $I.annotate("FrontmatterContent", { description: "Captured frontmatter metadata admitted at the document root." })
 )
+
+export type FrontmatterContent = typeof FrontmatterContent.Type
 
 export declare namespace FrontmatterContent {
   /**
@@ -2223,7 +2282,7 @@ export declare namespace FrontmatterContent {
   export type Encoded = FrontmatterContentEncoded
 }
 
-export type FrontmatterContent = Frontmatter
+type FrontmatterContentShape = Frontmatter
 
 // --- Root -------------------------------------------------------------------
 
@@ -2286,7 +2345,7 @@ export declare namespace Root {
   }
 }
 
-export type MarkdownNode =
+type MarkdownNodeShape =
   | Root
   | FrontmatterContent
   | FlowContent
@@ -2302,7 +2361,7 @@ export type MarkdownNode =
  * @category models
  
  */
-export const MarkdownNode: S.Codec<MarkdownNode, MarkdownNodeEncoded> = S.suspend(() =>
+export const MarkdownNode: S.Codec<MarkdownNodeShape, MarkdownNodeEncoded> = S.suspend(() =>
   S.Union([
     Root,
     Frontmatter,
@@ -2341,6 +2400,8 @@ export const MarkdownNode: S.Codec<MarkdownNode, MarkdownNodeEncoded> = S.suspen
     description: "Every node admitted in a markdown tree, including the root and all content categories."
   })
 )
+
+export type MarkdownNode = typeof MarkdownNode.Type
 
 export declare namespace MarkdownNode {
   /**
@@ -2546,4 +2607,7 @@ export declare namespace MarkdownNodeKind {
     | "footnoteReference"
     | "mdxJsxTextElement"
     | "mdxTextExpression"
+    | "mdxJsxAttribute"
+    | "mdxJsxExpressionAttribute"
+    | "mdxJsxAttributeValueExpression"
 }

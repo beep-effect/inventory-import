@@ -16,7 +16,7 @@ import type {
   MaterializeContext,
   PreparedInline
 } from "../../../src/internal/blockTypes.ts"
-import { makeBlockNode } from "../../../src/internal/blockTypes.ts"
+import { TableData, makeBlockNode } from "../../../src/internal/blockTypes.ts"
 import {
   tableCellConstruct,
   tableConstruct,
@@ -138,9 +138,11 @@ describe("table construct coverage", () => {
       const block = makeBlockNode("table", 0, 1)
       assert.strictEqual(tableConstruct.continue(scannerFor({ currentLine: "    x", tip: block, indent: 4 }), block), 1)
       assert.strictEqual(tableRowStart.trigger(scannerFor({ currentLine: "x", tip: block }), block), 0)
-      block.data.tableData = { columns: 2, rows: 0x80001, nonemptyCells: 0, align: [] }
+      const tableData = new TableData([], 2)
+      tableData.rows = 0x80001
+      block.data.tableData = tableData
       assert.strictEqual(tableRowStart.trigger(scannerFor({ currentLine: "x", tip: block }), block), 0)
-      block.data.tableData.rows = 1
+      tableData.rows = 1
       assert.strictEqual(tableRowStart.trigger(scannerFor({ currentLine: "\rbroken", tip: block }), block), 0)
       assert.strictEqual(tableRowStart.trigger(scannerFor({ currentLine: "|", tip: block }), block), 0)
       assert.strictEqual(tableConstruct.continue(scannerFor({ currentLine: "\rbroken", tip: block }), block), 1)

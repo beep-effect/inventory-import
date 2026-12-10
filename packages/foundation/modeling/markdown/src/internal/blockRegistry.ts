@@ -67,7 +67,7 @@ class UnknownBlockDialectError extends S.TaggedError<UnknownBlockDialectError, {
 ) {}
 
 /**
- * The dialects the block pass can be keyed by.
+ * The grammar names shared by the block and inline registries.
  *
  * **Details**
  *

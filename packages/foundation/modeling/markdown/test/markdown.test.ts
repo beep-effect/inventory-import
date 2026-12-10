@@ -224,13 +224,10 @@ describe("MarkdownParseOptions", () => {
 })
 
 describe("Markdown.MarkdownFromString", () => {
-  const decode = Markdown.MarkdownFromString.decodeUnknownEffect
-  const encode = Markdown.MarkdownFromString.encodeEffect
-
   it.effect(
     "decodes markdown source into a Root",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const root = yield* decode("para *em*\n")
+      const root = yield* Markdown.MarkdownFromString.decodeUnknownEffect("para *em*\n")
       assert(S.is(Root)(root))
       assert.deepStrictEqual(
         A.map(root.children, (child) => child.type),
@@ -242,7 +239,7 @@ describe("Markdown.MarkdownFromString", () => {
   it.effect(
     "fails to decode a non-string",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-      const exit = yield* Effect.exit(decode(42))
+      const exit = yield* Effect.exit(Markdown.MarkdownFromString.decodeUnknownEffect(42))
       const error = Exit.findError(exit)
       assertSuccess(error, Result.getOrThrow(error))
     })
@@ -251,8 +248,8 @@ describe("Markdown.MarkdownFromString", () => {
   it.effect(
     "encodes a tree back to markdown source",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const root = yield* decode("para *em*\n")
-      const emitted = yield* encode(root)
+      const root = yield* Markdown.MarkdownFromString.decodeUnknownEffect("para *em*\n")
+      const emitted = yield* Markdown.MarkdownFromString.encodeEffect(root)
       assert.strictEqual(emitted, "para *em*\n")
     })
   )
@@ -263,7 +260,7 @@ describe("Markdown.MarkdownFromString", () => {
       const parseResult = vi.spyOn(Markdown, "parseResult")
       const parse = vi.spyOn(Markdown, "parse")
       yield* Effect.gen(function* () {
-        const root = yield* decode("# Title\n\n> para *em*\n")
+        const root = yield* Markdown.MarkdownFromString.decodeUnknownEffect("# Title\n\n> para *em*\n")
         assert(S.is(Root)(root))
         assert.strictEqual(
           parseResult.mock.calls.length,
