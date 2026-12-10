@@ -30,6 +30,7 @@ import { is } from "drizzle-orm"
 import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core"
 
 import { declaredShape } from "@beep/d1/DrizzleShape"
+import type { StoredTable } from "@beep/d1/StoredTable"
 import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
 
 import { tableSources } from "../../../../drizzle.config.ts"
@@ -76,6 +77,113 @@ const searchTables = [
 const triggers = ["item_search_insert", "item_search_update", "item_search_delete", "confirmPlanGeneration"]
 const accounted = [...searchTables, "modelCall", "d1_migrations", "__alchemy_migrations", "__drizzle_migrations"]
 
+type TableConfig = ReturnType<typeof getTableConfig>
+
+/** Whether a value a table file exports is a Drizzle SQLite table. */
+const isTable = (value: unknown): value is SQLiteTable => is(value, SQLiteTable)
+
+/** The first column of a table whose SQL name an earlier column already has. */
+const repeatedColumn = (config: TableConfig): O.Option<string> =>
+  O.map(
+    A.findFirst(config.columns, (column, at) => A.some(A.take(config.columns, at), (c) => c.name === column.name)),
+    (column) => `Give each declared column of ${config.name} a distinct SQL name. The name ${column.name} occurs twice.`
+  )
+
+/** The first check of a table not named `<table>_<column>_<rule>` after one of its columns. */
+const misnamedCheck = (config: TableConfig): O.Option<string> =>
+  O.map(
+    A.findFirst(
+      A.map(config.checks, (declared) => declared.name),
+      (name) =>
+        !A.some(config.columns, (column) =>
+          new RegExp(`^${config.name}_${column.name}_[A-Za-z][A-Za-z0-9]*$`).test(name)
+        )
+    ),
+    (name) => `Name the check ${name} of ${config.name} <table>_<column>_<rule>, after one of its columns.`
+  )
+
+/** The first column of a table with no named check of its own. */
+const uncheckedColumn = (config: TableConfig): O.Option<string> => {
+  const checks = A.map(config.checks, (declared) => declared.name)
+  return O.map(
+    A.findFirst(config.columns, (column) => !A.some(checks, Str.startsWith(`${config.name}_${column.name}_`))),
+    (column) =>
+      `Give ${config.name}.${column.name} a named check, ${config.name}_${column.name}_<rule>: derive it from the table's row, or write it by hand with a property test as its twin.`
+  )
+}
+
+/**
+ * The first problem with one declared table: a repeated column name, then the checks law (each check is named
+ * <table>_<column>_<rule> after a column of its table, and every column has one, derived from the table's row or
+ * written by hand with a property test as its twin).
+ */
+const tableProblem = (config: TableConfig): O.Option<string> =>
+  O.orElse(
+    O.orElse(repeatedColumn(config), () => misnamedCheck(config)),
+    () => uncheckedColumn(config)
+  )
+
+/** A row of the migrated database's catalog, as the checks read it: one table or trigger with its SQL. */
+type CatalogRow = { readonly name: string; readonly type: string; readonly sql: string }
+
+/** The migration triggers' problem: the catalog's triggers differ from the expected ones. */
+const triggerProblem = (inventory: ReadonlyArray<CatalogRow>): O.Option<string> => {
+  const triggerNames = A.map(
+    // literal-case: SQLite catalog object type.
+    A.filter(inventory, (row) => S.is(S.Literal("trigger"))(row.type)),
+    (row) => row.name
+  )
+  return isDeepStrictEqual(A.sort(triggerNames, Str.Order), A.sort(triggers, Str.Order))
+    ? O.none()
+    : O.some(
+        `Restore the migration triggers. Expected ${Formatter.format(triggers)}, found ${Formatter.format(triggerNames)}.`
+      )
+}
+
+/** Whether the catalog's confirmPlanPiece keeps its deferred cascading foreign key to confirmPlan. */
+const hasDeferredPlanKey = (row: CatalogRow) =>
+  row.name === "confirmPlanPiece" &&
+  /REFERENCES confirmPlan \(organizationId, commandId\)\s+ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED/i.test(
+    row.sql
+  )
+
+/** The first problem with the tables written by hand in SQL: the FTS5 search table, its shadows and the plan key. */
+const handWrittenProblem = (physical: ReadonlyArray<CatalogRow>): O.Option<string> => {
+  const missing = A.findFirst(searchTables, (name) => !A.some(physical, (row) => row.name === name))
+  if (O.isSome(missing)) return O.some(`Restore the FTS5 table itemSearch and its shadow ${missing.value}.`)
+  if (!A.some(physical, (row) => row.name === "itemSearch" && /\bUSING\s+fts5\s*\(/i.test(row.sql)))
+    return O.some("Restore itemSearch as an FTS5 virtual table.")
+  return A.some(physical, hasDeferredPlanKey)
+    ? O.none()
+    : O.some("Restore the confirmPlanPiece foreign key as DEFERRABLE INITIALLY DEFERRED.")
+}
+
+/** One part of a stored table as compared: a check by its SQL, any other part as it is. */
+const comparedPart = ({ shape, field }: { readonly shape: StoredTable; readonly field: keyof StoredTable }) =>
+  field === "checks" ? A.map(shape.checks, (c) => c.sql) : shape[field]
+
+/** The first part of a declared table that differs from the migrated one, said with what to do. */
+const shapeMismatch = ({
+  declared,
+  actual
+}: {
+  readonly declared: StoredTable
+  readonly actual: StoredTable
+}): O.Option<string> =>
+  O.map(
+    A.findFirst(
+      R.keys(declared),
+      (field) => !isDeepStrictEqual(comparedPart({ shape: declared, field }), comparedPart({ shape: actual, field }))
+    ),
+    (field) => {
+      const columnOrder =
+        field === "columns"
+          ? " For ALTER TABLE ADD COLUMN, put the new column last in the table declaration, then regenerate your new migration and its snapshot."
+          : ""
+      return `Reconcile ${declared.table}.${field} with the migrations. Stored ${Formatter.format(comparedPart({ shape: actual, field }))}. Declared ${Formatter.format(comparedPart({ shape: declared, field }))}.${columnOrder}`
+    }
+  )
+
 const make = Effect.gen(function* () {
   const app = yield* App
   const path = yield* Path.Path
@@ -98,36 +206,8 @@ const make = Effect.gen(function* () {
       { concurrency: 1 }
     )
     const imports = R.fromEntries(A.flatMap(modules, (mod: Readonly<Record<string, unknown>>) => R.toEntries(mod)))
-    for (const table of R.values(imports)) {
-      if (!is(table, SQLiteTable)) continue
-      const config = getTableConfig(table)
-      const names = MutableHashSet.empty<string>()
-      for (const column of config.columns) {
-        if (MutableHashSet.has(names, column.name))
-          return yield* fail(
-            `Give each declared column of ${config.name} a distinct SQL name. The name ${column.name} occurs twice.`
-          )
-        MutableHashSet.add(names, column.name)
-      }
-      // The checks law: each check is named <table>_<column>_<rule> after a column of its table, and every column has
-      // one, derived from the table's row or written by hand with a property test as its twin.
-      const checks = A.map(config.checks, (declared) => declared.name)
-      for (const name of checks) {
-        const named = A.some(config.columns, (column) =>
-          new RegExp(`^${config.name}_${column.name}_[A-Za-z][A-Za-z0-9]*$`).test(name)
-        )
-        if (!named)
-          return yield* fail(
-            `Name the check ${name} of ${config.name} <table>_<column>_<rule>, after one of its columns.`
-          )
-      }
-      for (const column of config.columns) {
-        if (!A.some(checks, Str.startsWith(`${config.name}_${column.name}_`)))
-          return yield* fail(
-            `Give ${config.name}.${column.name} a named check, ${config.name}_${column.name}_<rule>: derive it from the table's row, or write it by hand with a property test as its twin.`
-          )
-      }
-    }
+    const problem = A.findFirst(A.filter(R.values(imports), isTable), (table) => tableProblem(getTableConfig(table)))
+    if (O.isSome(problem)) return yield* fail(problem.value)
     const kit = yield* kitSdk
     const validated = yield* Effect.tryPromise({
       try: () => kit.exportSql({ config: app.file("drizzle.config.ts") }),
@@ -278,59 +358,22 @@ const make = Effect.gen(function* () {
         execute: () =>
           sql`SELECT name, type, sql FROM sqlite_master WHERE type IN ('table', 'trigger') AND name NOT GLOB 'sqlite_*' AND name NOT GLOB '_cf_*'`
       })(undefined)
-      const triggerNames = A.map(
-        // literal-case: SQLite catalog object type.
-        A.filter(inventory, (row) => S.is(S.Literal("trigger"))(row.type)),
-        (row) => row.name
-      )
-      if (!isDeepStrictEqual(A.sort(triggerNames, Str.Order), A.sort(triggers, Str.Order)))
-        return yield* fail(
-          `Restore the migration triggers. Expected ${Formatter.format(triggers)}, found ${Formatter.format(triggerNames)}.`
-        )
-      // literal-case: SQLite catalog object type.
       // literal-case: SQLite catalog object type.
       const physical = A.filter(inventory, (row) => S.is(S.Literal("table"))(row.type))
+      const catalogue = O.orElse(triggerProblem(inventory), () => handWrittenProblem(physical))
+      if (O.isSome(catalogue)) return yield* fail(catalogue.value)
       const names = MutableHashSet.fromIterable(A.map(physical, (row) => row.name))
-      for (const name of searchTables)
-        if (!MutableHashSet.has(names, name))
-          return yield* fail(`Restore the FTS5 table itemSearch and its shadow ${name}.`)
-      if (!A.some(physical, (row) => row.name === "itemSearch" && /\bUSING\s+fts5\s*\(/i.test(row.sql)))
-        return yield* fail("Restore itemSearch as an FTS5 virtual table.")
-      if (
-        !A.some(
-          physical,
-          (row) =>
-            row.name === "confirmPlanPiece" &&
-            /REFERENCES confirmPlan \(organizationId, commandId\)\s+ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED/i.test(
-              row.sql
-            )
-        )
-      )
-        return yield* fail("Restore the confirmPlanPiece foreign key as DEFERRABLE INITIALLY DEFERRED.")
-      for (const table of R.values(imports)) {
-        if (!is(table, SQLiteTable)) continue
+      for (const table of A.filter(R.values(imports), isTable)) {
         const declared = yield* declaredShape(table)
         if (!MutableHashSet.has(names, declared.table))
           return yield* fail(`Add a migration for the missing table ${declared.table}.`)
         MutableHashSet.remove(names, declared.table)
-        const actual = yield* D1Test.storedShape(declared.table)
-        for (const field of R.keys(declared)) {
-          const expected = field === "checks" ? A.map(declared.checks, (c) => c.sql) : declared[field]
-          const found = field === "checks" ? A.map(actual.checks, (c) => c.sql) : actual[field]
-          if (!isDeepStrictEqual(expected, found)) {
-            const columnOrder =
-              field === "columns"
-                ? " For ALTER TABLE ADD COLUMN, put the new column last in the table declaration, then regenerate your new migration and its snapshot."
-                : ""
-            return yield* fail(
-              `Reconcile ${declared.table}.${field} with the migrations. Stored ${Formatter.format(found)}. Declared ${Formatter.format(expected)}.${columnOrder}`
-            )
-          }
-        }
+        const mismatch = shapeMismatch({ declared, actual: yield* D1Test.storedShape(declared.table) })
+        if (O.isSome(mismatch)) return yield* fail(mismatch.value)
       }
-      for (const name of names)
-        if (!A.contains(accounted, name))
-          return yield* fail(`Declare the migrated table ${name} or account for its owner.`)
+      const unaccounted = A.findFirst(names, (name) => !A.contains(accounted, name))
+      if (O.isSome(unaccounted))
+        return yield* fail(`Declare the migrated table ${unaccounted.value} or account for its owner.`)
     }).pipe(Effect.provideContext(database))
     return "The declared tables match the snapshot and the migrated database."
   }).pipe(

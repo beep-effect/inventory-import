@@ -141,6 +141,19 @@ const handMember = Effect.fn("auth.handMember")(function* (input: {
 const seedHandMembers = (input: Omit<Parameters<typeof handMember>[0], "member">) =>
   Effect.forEach(handMembers, (member) => handMember({ ...input, member }), { concurrency: 1, discard: true })
 
+/** Dana's hashed password when the trial is access only; none when the inbox trial signs Dana in by email. */
+const danaPasswordOf = (accessOnly: boolean) =>
+  accessOnly
+    ? Config.Redacted("AUTH_INTEGRATION_DANA_PASSWORD").pipe(
+        Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_DANA_PASSWORD", secret })),
+        Effect.asSome
+      )
+    : Effect.succeed(O.none<string>())
+
+/** Whether D1 acknowledged all four roster statements and the read-back found the three identities. */
+const rosterAcknowledged = (result: D1.QueryDatabaseResponse["result"]) =>
+  result.length === 4 && result[3]?.results?.length === 3 && A.every(result, (statement) => statement.success === true)
+
 const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   readonly accountId: string
   readonly databaseId: string
@@ -157,12 +170,7 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   const operatorPassword = yield* fixtureSecret("AUTH_INTEGRATION_OPERATOR_PASSWORD").pipe(
     Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_OPERATOR_PASSWORD", secret }))
   )
-  const danaPassword = input.accessOnly
-    ? yield* Config.Redacted("AUTH_INTEGRATION_DANA_PASSWORD").pipe(
-        Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_DANA_PASSWORD", secret })),
-        Effect.asSome
-      )
-    : O.none<string>()
+  const danaPassword = yield* danaPasswordOf(input.accessOnly)
   const pool = yield* Effect.acquireRelease(
     Effect.sync(() => new Pool({ connectionString: Redacted.value(input.connection), max: 1 })),
     (pool) => Effect.promise(() => pool.end())
@@ -174,7 +182,7 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   })
   const mailbox = Redacted.value(input.mailbox)
   const reviewer = "reviewer@inventory-trial.invalid"
-  if (mailbox === reviewer || mailbox === operatorEmail)
+  if (A.contains([reviewer, operatorEmail], mailbox))
     return yield* failed("The controlled recipient must differ from the reviewer and operator accounts.")
   const roster = yield* D1.queryDatabase({
     accountId: input.accountId,
@@ -213,13 +221,7 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
       }
     ]
   }).pipe(read("The integration roster could not be prepared."))
-  if (
-    roster.result.length !== 4 ||
-    roster.result[3]?.results?.length !== 3 ||
-    !A.every(roster.result, (result) => result.success === true)
-  ) {
-    return yield* failed("D1 did not acknowledge every fixture statement.")
-  }
+  if (!rosterAcknowledged(roster.result)) return yield* failed("D1 did not acknowledge every fixture statement.")
   // Authentication opens only after the roster exists. All PostgreSQL changes share one statement.
   // A retry never restores a removed membership or resets a password, verification record, or directory revision.
   yield* Effect.tryPromise({

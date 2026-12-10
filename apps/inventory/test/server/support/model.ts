@@ -46,6 +46,24 @@ export interface Recorded {
   readonly kept: O.Option<number>
 }
 
+/** A recorded event's text field named `key`, when the event has one. */
+const textField =
+  (key: string) =>
+  (event: unknown): O.Option<string> =>
+    P.hasProperty(event, key) ? O.liftPredicate(event[key], P.isString) : O.none()
+
+/** A recorded event's count named `key`, when the event has one. */
+const countField =
+  (key: string) =>
+  (event: unknown): O.Option<number> =>
+    P.hasProperty(event, key) ? O.liftPredicate(event[key], P.isNumber) : O.none()
+
+/** The agent a recorded event names, when it names one. */
+const agentOf = (event: unknown): O.Option<string> =>
+  P.hasProperty(event, "agent") && O.isOption(event.agent)
+    ? O.filter(event.agent, (agent: unknown): agent is string => P.isString(agent))
+    : O.none()
+
 /** The import's history in the catalog's model, oldest first, read as `memberId`. */
 export const recorded = Effect.fn("test.recorded")(function* (input: {
   readonly importId: ImportId
@@ -58,14 +76,11 @@ export const recorded = Effect.fn("test.recorded")(function* (input: {
   }).pipe(Effect.orDie)
   return A.map(history.entries, ({ event, envelope }) => ({
     tag: event._tag,
-    by: P.hasProperty(event, "by") && P.isString(event.by) ? O.some(event.by) : O.none(),
-    agent:
-      P.hasProperty(event, "agent") && O.isOption(event.agent)
-        ? O.filter(event.agent, (agent: unknown): agent is string => P.isString(agent))
-        : O.none(),
+    by: textField("by")(event),
+    agent: agentOf(event),
     commandId: envelope.commandId,
-    removed: P.hasProperty(event, "removed") && P.isNumber(event.removed) ? O.some(event.removed) : O.none(),
-    kept: P.hasProperty(event, "kept") && P.isNumber(event.kept) ? O.some(event.kept) : O.none()
+    removed: countField("removed")(event),
+    kept: countField("kept")(event)
   }))
 }, Effect.scoped)
 

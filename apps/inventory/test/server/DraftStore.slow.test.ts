@@ -13,6 +13,7 @@ import * as HashMap from "effect/HashMap"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
+import * as R from "effect/Record"
 import * as Ref from "effect/Ref"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -259,6 +260,52 @@ const snapshot = Effect.fn("DraftStoreTest.snapshot")(function* (input: {
   return { organization, facts, compared, read, steps, newestOnly, beforeUndo, colleagueSteps, undo, colleagueUndo }
 })
 
+/** The two group inputs of a scenario in the order they are written: the count first, or the group first. */
+const groupInputs = ({
+  writes,
+  countFirst
+}: {
+  readonly writes: ReturnType<typeof scenario>
+  readonly countFirst: boolean
+}): readonly [DraftWrite, DraftWrite] => {
+  const group = DraftWrite.make(
+    Struct.assign(writes.group, {
+      at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "Open" }),
+      decisionHistory: countFirst ? [ownStep, groupStep] : [ownStep]
+    })
+  )
+  const counted = DraftWrite.make(
+    Struct.assign(writes.counted, {
+      at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "Open" }),
+      decisionHistory: countFirst ? [ownStep] : [ownStep, groupStep]
+    })
+  )
+  return countFirst ? [counted, group] : [group, counted]
+}
+
+/** The writes the D1 store is sent twice, to show a repeated write changes nothing. */
+const writtenTwice = ["row act", "remove"]
+
+/** What each write leaves in both stores beyond their being equal, by the write's label. */
+const afterWrite: Readonly<Record<string, (actual: Effect.Success<ReturnType<typeof snapshot>>) => void>> = {
+  "row act": (actual) => {
+    expect(actual.undo).toEqual(O.some(under))
+    expect(actual.colleagueUndo).toEqual(O.none())
+  },
+  "second group input": (actual) => {
+    expect(actual.read.place.change).toBe(2)
+    expect(A.map(actual.read.decisions, (row) => row.row)).toEqual(["row-2", "row-3"])
+  },
+  undo: (actual) => {
+    expect(actual.beforeUndo).toEqual([])
+    expect(A.map(actual.steps, (step) => step.undoneAt)).toEqual([3])
+  },
+  "match that names one part": (actual) => {
+    expect(actual.read.takenBack).toHaveLength(1)
+    expect(actual.read.decisions).toEqual([])
+  }
+}
+
 const draftDatabase = Layer.merge(DraftStoreD1, AuditTrailStoreD1).pipe(
   Layer.provide(SecureRandom.layerWebCrypto),
   Layer.provideMerge(TestDatabase)
@@ -320,23 +367,11 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         )
         yield* same
 
-        const countFirst = order === "count-first"
-        const group = DraftWrite.make(
-          Struct.assign(writes.group, {
-            at: DraftPlace.make({ change: countFirst ? 2 : 1, standing: "Open" }),
-            decisionHistory: countFirst ? [ownStep, groupStep] : [ownStep]
-          })
-        )
-        const counted = DraftWrite.make(
-          Struct.assign(writes.counted, {
-            at: DraftPlace.make({ change: countFirst ? 1 : 2, standing: "Open" }),
-            decisionHistory: countFirst ? [ownStep] : [ownStep, groupStep]
-          })
-        )
+        const [firstInput, secondInput] = groupInputs({ writes, countFirst: order === "count-first" })
         const cases = [
           ["row act", writes.act],
-          ["first group input", countFirst ? counted : group],
-          ["second group input", countFirst ? group : counted],
+          ["first group input", firstInput],
+          ["second group input", secondInput],
           ["undo", writes.undo],
           ["match that names one part", writes.match],
           ["close", writes.close],
@@ -345,23 +380,11 @@ layer(draftDatabase)("DraftStore on D1", (it) => {
         ] as const
         for (const [label, write] of cases) {
           yield* twin.write([write])
-          yield* d1.write(label === "row act" || label === "remove" ? [write, write] : [write])
+          yield* d1.write(A.contains(writtenTwice, label) ? [write, write] : [write])
           const actual = yield* same
-          if (label === "row act") {
-            expect(actual.undo).toEqual(O.some(under))
-            expect(actual.colleagueUndo).toEqual(O.none())
-          }
-          if (label === "second group input") {
-            expect(actual.read.place.change).toBe(2)
-            expect(A.map(actual.read.decisions, (row) => row.row)).toEqual(["row-2", "row-3"])
-          }
-          if (label === "undo") {
-            expect(actual.beforeUndo).toEqual([])
-            expect(A.map(actual.steps, (step) => step.undoneAt)).toEqual([3])
-          }
+          const check = R.get(afterWrite, label)
+          if (O.isSome(check)) check.value(actual)
           if (label === "match that names one part") {
-            expect(actual.read.takenBack).toHaveLength(1)
-            expect(actual.read.decisions).toEqual([])
             yield* d1.write([writes.act])
             yield* same
           }
