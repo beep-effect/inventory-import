@@ -42,6 +42,88 @@ import { jobColumns } from "./JobsTable.rules.ts"
 import { JobFilter } from "./values/JobFilter.value.ts"
 import { JobView } from "./values/JobView.value.ts"
 
+/** How many jobs stand in each status. */
+type Tally = { readonly ready: number; readonly waiting: number; readonly out: number }
+
+/** The job filters offered: Left out only while a job is left out or that filter is chosen. */
+const jobFilters = ({
+  tally,
+  filter,
+  total
+}: {
+  readonly tally: Tally
+  readonly filter: JobFilter
+  readonly total: number
+}): ReadonlyArray<{ readonly id: JobFilter; readonly label: string; readonly n: number }> => [
+  { id: "Waiting", label: pageWords.needs, n: tally.waiting },
+  { id: "Ready", label: pageWords.ready, n: tally.ready },
+  ...(tally.out > 0 || JobFilter.is.Out(filter) ? [{ id: "Out" as const, label: pageWords.out, n: tally.out }] : []),
+  { id: "All", label: pageWords.all, n: total }
+]
+
+/** The page's count line: every job ready, or how many will not be imported and why, then the lines. */
+const jobsSummary = ({
+  tally,
+  total,
+  lines
+}: {
+  readonly tally: Tally
+  readonly total: number
+  readonly lines: string
+}): string => {
+  const held = tally.waiting + tally.out
+  if (held === 0) return `All ${total} jobs ready · ${lines}`
+  const parts = [
+    ...(tally.waiting > 0 ? [`${tally.waiting} waiting on you`] : []),
+    ...(tally.out > 0 ? [`${tally.out} left out`] : [])
+  ]
+  return `${tally.ready} jobs ready, ${held} won't be imported (${A.join(parts, ", ")}) · ${lines}`
+}
+
+/** The jobs shown, and what Answer and Bring back do. */
+type JobsListProps = {
+  readonly shown: ReadonlyArray<JobReview>
+  readonly onAnswer: () => void
+  readonly onBringBack: (code: string) => void
+}
+
+/** A phone gets a list, not the table scrolled sideways: each job with its status, its reason and its answer. */
+function JobsList({ shown, onAnswer, onBringBack }: JobsListProps) {
+  return (
+    <div role="region" aria-label="Jobs in jobs.csv" className="min-h-0 flex-1 overflow-y-auto border-y">
+      <ItemGroup>
+        {A.map(shown, (review) => (
+          <Item key={review.job.code} size="sm" data-row-id={review.job.code}>
+            <ItemContent className="min-w-0">
+              <ItemTitle>
+                <span className="font-mono">{review.job.code}</span> {review.job.making}
+              </ItemTitle>
+              <ItemDescription>{review.reason}</ItemDescription>
+            </ItemContent>
+            <ItemActions className="flex-col items-end">
+              <StatusPill tone={statusTone(review.status)}>{statusLabel(review.status)}</StatusPill>
+              {JobStatus.match(review.status, {
+                Waiting: () => (
+                  <Button variant="outline" size="touch" onClick={onAnswer}>
+                    Answer {review.waiting}
+                    <span className="sr-only"> for {review.job.code}</span>
+                  </Button>
+                ),
+                Out: () => (
+                  <Button variant="ghost" size="touch" onClick={() => onBringBack(review.job.code)}>
+                    Bring back<span className="sr-only"> {review.job.code}</span>
+                  </Button>
+                ),
+                Ready: () => null
+              })}
+            </ItemActions>
+          </Item>
+        ))}
+      </ItemGroup>
+    </div>
+  )
+}
+
 /**
  * Each job shows how many lines are ready and what still needs a decision. The Questions view embeds its line
  * review, with a way to leave the whole job out from any question. Returning to it keeps the decisions and undo history.
@@ -61,12 +143,7 @@ export function JobsReview() {
   const linesIn = A.reduce(reviews, 0, (total, review) => total + review.importing)
   const linesAll = A.reduce(jobs, 0, (total, job) => total + job.lines.length)
   const shown = JobFilter.is.All(filter) ? reviews : A.filter(reviews, (review) => review.status === filter)
-  const filters: ReadonlyArray<{ readonly id: JobFilter; readonly label: string; readonly n: number }> = [
-    { id: "Waiting", label: pageWords.needs, n: tally.waiting },
-    { id: "Ready", label: pageWords.ready, n: tally.ready },
-    ...(tally.out > 0 || JobFilter.is.Out(filter) ? [{ id: "Out" as const, label: pageWords.out, n: tally.out }] : []),
-    { id: "All", label: pageWords.all, n: reviews.length }
-  ]
+  const filters = jobFilters({ tally, filter, total: reviews.length })
   const held = tally.waiting + tally.out
 
   return (
@@ -123,42 +200,11 @@ export function JobsReview() {
       {JobView.match(view, {
         Jobs: () =>
           narrow ? (
-            // A phone gets a list, not the table scrolled sideways: each job with its status, its reason and its answer.
-            <div role="region" aria-label="Jobs in jobs.csv" className="min-h-0 flex-1 overflow-y-auto border-y">
-              <ItemGroup>
-                {A.map(shown, (review) => (
-                  <Item key={review.job.code} size="sm" data-row-id={review.job.code}>
-                    <ItemContent className="min-w-0">
-                      <ItemTitle>
-                        <span className="font-mono">{review.job.code}</span> {review.job.making}
-                      </ItemTitle>
-                      <ItemDescription>{review.reason}</ItemDescription>
-                    </ItemContent>
-                    <ItemActions className="flex-col items-end">
-                      <StatusPill tone={statusTone(review.status)}>{statusLabel(review.status)}</StatusPill>
-                      {JobStatus.match(review.status, {
-                        Waiting: () => (
-                          <Button variant="outline" size="touch" onClick={() => setView("Questions")}>
-                            Answer {review.waiting}
-                            <span className="sr-only"> for {review.job.code}</span>
-                          </Button>
-                        ),
-                        Out: () => (
-                          <Button
-                            variant="ghost"
-                            size="touch"
-                            onClick={() => setLeftOut((before) => A.filter(before, (code) => code !== review.job.code))}
-                          >
-                            Bring back<span className="sr-only"> {review.job.code}</span>
-                          </Button>
-                        ),
-                        Ready: () => null
-                      })}
-                    </ItemActions>
-                  </Item>
-                ))}
-              </ItemGroup>
-            </div>
+            <JobsList
+              shown={shown}
+              onAnswer={() => setView("Questions")}
+              onBringBack={(code) => setLeftOut((before) => A.filter(before, (at) => at !== code))}
+            />
           ) : (
             <RecordsTable
               key={filter}
@@ -215,15 +261,7 @@ export function JobsReview() {
       {/* The page counts, not the region: every number here comes from the page's own review of the jobs. */}
       <div className="flex h-16 flex-none items-center gap-2 border-t px-4 sm:px-9">
         <p role="status" className="min-w-0 flex-1 truncate text-sm text-muted-foreground tabular-nums">
-          {held === 0
-            ? `All ${reviews.length} jobs ready · ${linesIn} of ${linesAll} lines`
-            : `${tally.ready} jobs ready, ${held} won't be imported (${A.join(
-                [
-                  ...(tally.waiting > 0 ? [`${tally.waiting} waiting on you`] : []),
-                  ...(tally.out > 0 ? [`${tally.out} left out`] : [])
-                ],
-                ", "
-              )}) · ${linesIn} of ${linesAll} lines`}
+          {jobsSummary({ tally, total: reviews.length, lines: `${linesIn} of ${linesAll} lines` })}
         </p>
         <Button
           variant={tally.waiting > 0 ? "outline" : "default"}

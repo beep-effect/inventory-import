@@ -9,35 +9,20 @@ import { useAtomRefresh, useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
-import * as R from "effect/Record"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import { auditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.atoms"
-import { AuditEvents } from "@inventory/access-web/AuditEvents/AuditEvents.component"
-import { auditEventColumns, auditEventsCaption } from "@inventory/access-web/AuditEvents/AuditEvents.data"
 import { importDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.atoms"
-import { ImportDecisions } from "@inventory/catalog-web/Activity/ImportDecisions.component"
-import { importDecisionsCaption } from "@inventory/catalog-web/Activity/ImportDecisions.data"
-import { importDecisionColumns } from "@inventory/catalog-web/Activity/ImportDecisionsTable.data"
 import { confirmedImportCount, pastImportCount } from "@inventory/catalog-web/Activity/PastImports.atoms"
-import { PastImports } from "@inventory/catalog-web/Activity/PastImports.component"
-import { pastImportColumns, pastImportsCaption } from "@inventory/catalog-web/Activity/PastImports.data"
-import { failureOf, sayError } from "@inventory/client/SayError.rules"
+import { failureOf } from "@inventory/client/SayError.rules"
 import { PageHeader, PageHeaderContent, PageHeaderTitle } from "@inventory/ui/PageHeader.component"
-import { ReferenceLine } from "@inventory/ui/ReferenceLine.component"
 import { location } from "@inventory/ui/Route.atoms"
 import { navigate } from "@inventory/ui/Route.browser"
-import { TableSkeleton } from "@inventory/ui/TableSkeleton.component"
 import { Views } from "@inventory/ui/Views.component"
-import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/alert"
 import { Button } from "@inventory/ui/components/button"
 
-import { readerDecisionColumns } from "./ActivityPage.atoms.ts"
+import { ActivityList, ActivityListFailed } from "./ActivityList.component.tsx"
 import { ActivityView } from "./values/ActivityView.value.ts"
-
-/** A table's columns as its skeleton draws them. */
-const skeletonColumns = (columns: ReadonlyArray<{ readonly label: string; readonly width: O.Option<number> }>) =>
-  A.map(columns, (column) => ({ label: O.some(column.label), ...R.getSomes({ width: column.width }) }))
 
 /** One list as the page shows it: what was read, why it failed, whether it is being read again, and how to ask. */
 type Shaped<A> = {
@@ -46,6 +31,32 @@ type Shaped<A> = {
   readonly updating: boolean
   readonly refetch: () => void
 }
+
+/** Each list in the same shape, for the one error and skeleton of the page. */
+const shapeOf: {
+  (refetch: () => void): <A>(read: AsyncResult.AsyncResult<A, unknown>) => Shaped<A>
+  <A>(read: AsyncResult.AsyncResult<A, unknown>, refetch: () => void): Shaped<A>
+} = dual(2, <A,>(read: AsyncResult.AsyncResult<A, unknown>, refetch: () => void): Shaped<A> => ({
+  data: AsyncResult.value(read),
+  error: AsyncResult.isFailure(read) && !read.waiting ? failureOf(read.cause) : O.none(),
+  updating: read.waiting,
+  refetch
+}))
+
+/**
+ * The list the page opens on until the person chooses: the one that has something in it, since an empty
+ * "Decisions" beside nine events reads as "nothing has happened here".
+ */
+const openingView = ({
+  changes,
+  events
+}: {
+  readonly changes: Shaped<ReadonlyArray<unknown>>
+  readonly events: Shaped<ReadonlyArray<unknown>>
+}): ActivityView =>
+  O.exists(changes.data, A.isReadonlyArrayEmpty) && O.exists(events.data, A.isReadonlyArrayNonEmpty)
+    ? "Events"
+    : "Decisions"
 
 /**
  * Who decided what: the shell over three lists. "Decisions" is the catalog screens' list of every value an import
@@ -67,28 +78,12 @@ export function ActivityPage() {
   const count = O.exists(chosen, ActivityView.is.Imports) ? confirmedImportCount : pastImportCount
   const pastRead = useAtomValue(count)
   const askPastAgain = useAtomRefresh(count)
-  // Each list in the same shape, for the one error and skeleton below.
-  const shapeOf: {
-    (refetch: () => void): <A>(read: AsyncResult.AsyncResult<A, unknown>) => Shaped<A>
-    <A>(read: AsyncResult.AsyncResult<A, unknown>, refetch: () => void): Shaped<A>
-  } = dual(2, <A,>(read: AsyncResult.AsyncResult<A, unknown>, refetch: () => void): Shaped<A> => ({
-    data: AsyncResult.value(read),
-    error: AsyncResult.isFailure(read) && !read.waiting ? failureOf(read.cause) : O.none(),
-    updating: read.waiting,
-    refetch
-  }))
   const changes = shapeOf(changesRead, askChangesAgain)
   const eventsRead = useAtomValue(auditEvents)
   const askEventsAgain = useAtomRefresh(auditEvents)
   const events = shapeOf(eventsRead, askEventsAgain)
   const past = shapeOf(pastRead, askPastAgain)
-  // Until the person chooses, the page opens on the list that has something in it: an empty "Decisions" beside
-  // nine events read as "nothing has happened here".
-  const view = O.isSome(chosen)
-    ? chosen.value
-    : O.exists(changes.data, A.isReadonlyArrayEmpty) && O.exists(events.data, A.isReadonlyArrayNonEmpty)
-      ? "Events"
-      : "Decisions"
+  const view = O.getOrElse(chosen, () => openingView({ changes, events }))
   const shown = ActivityView.match(view, { Decisions: () => changes, Events: () => events, Imports: () => past })
   const loading = O.isNone<unknown>(shown.data)
   return (
@@ -120,42 +115,10 @@ export function ActivityPage() {
         </Button>
       </Views>
       {O.match(shown.error, {
-        onSome: (failed) => (
-          <div className="px-4 sm:px-9">
-            <Alert variant="destructive">
-              <AlertTitle>The activity could not be loaded</AlertTitle>
-              <AlertDescription>
-                {sayError(failed, { fields: {} }).sentence}
-                <ReferenceLine reference={sayError(failed, { fields: {} }).reference} />
-                <Button variant="outline" size="sm" onClick={() => shown.refetch()}>
-                  Try again
-                </Button>
-              </AlertDescription>
-            </Alert>
-          </div>
-        ),
-        onNone: () =>
-          ActivityView.match(view, {
-            Imports: () =>
-              O.match(past.data, {
-                onNone: () => (
-                  <TableSkeleton caption={pastImportsCaption} columns={skeletonColumns(pastImportColumns)} />
-                ),
-                onSome: () => <PastImports />
-              }),
-            Decisions: () =>
-              loading ? (
-                <TableSkeleton caption={importDecisionsCaption} columns={skeletonColumns(importDecisionColumns)} />
-              ) : (
-                <ImportDecisions columns={readerDecisionColumns} />
-              ),
-            Events: () =>
-              loading ? (
-                <TableSkeleton caption={auditEventsCaption} columns={skeletonColumns(auditEventColumns)} />
-              ) : (
-                <AuditEvents updating={events.updating} />
-              )
-          })
+        onSome: (failed) => <ActivityListFailed failed={failed} refetch={shown.refetch} />,
+        onNone: () => (
+          <ActivityList view={view} pastRead={O.isSome(past.data)} loading={loading} updating={events.updating} />
+        )
       })}
     </div>
   )
