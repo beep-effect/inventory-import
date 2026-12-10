@@ -175,10 +175,12 @@ const versions = HashMap.make(
 )
 const StubResolversOverFixedMaps = Layer.mergeAll(
   Layer.sync(CatalogResolver, () => {
-    const rangeOf: CatalogResolverShape["rangeOf"] = makeCatalogRangeOf((self, catalog) => {
-      const name = O.isSome(catalog) ? catalog.value : "default"
-      return catalogs.pipe(HashMap.get(name), O.flatMap(HashMap.get(self)), Effect.succeed)
-    })
+    const rangeOf: CatalogResolverShape["rangeOf"] = makeCatalogRangeOf((self, catalog) =>
+      O.match(catalog, {
+        onNone: () => HashMap.get(catalogs, "default"),
+        onSome: (key) => HashMap.get(catalogs, key)
+      }).pipe(O.flatMap(HashMap.get(self)), Effect.succeed)
+    )
     return CatalogResolver.of({ rangeOf })
   }),
   Layer.sync(WorkspaceResolver, () => {

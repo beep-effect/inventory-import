@@ -67,24 +67,24 @@ describe("DependencySpecifier schema", () => {
 
 describe("DependencySpecifier.protocolOf", () => {
   const cases: ReadonlyArray<readonly [string, DependencyProtocol]> = [
-    ["^1.0.0", "Range"],
-    ["1.x", "Range"],
-    ["*", "Range"],
-    [">=1.0.0 <2.0.0", "Range"],
-    ["latest", "Tag"],
-    ["git+https://github.com/u/r.git", "Git"],
-    ["github:u/r", "Git"],
-    ["user/repo", "Git"],
-    ["file:../x", "File"],
-    ["./local", "File"],
-    ["/absolute/path", "File"],
-    ["link:../x", "Link"],
-    ["portal:../x", "Portal"],
-    ["catalog:silk", "Catalog"],
-    ["workspace:*", "Workspace"],
-    ["https://x.com/a.tgz", "Url"],
-    ["npm:lodash@^4", "Npm"],
-    ["!!garbage", "Unknown"]
+    ["^1.0.0", "range"],
+    ["1.x", "range"],
+    ["*", "range"],
+    [">=1.0.0 <2.0.0", "range"],
+    ["latest", "tag"],
+    ["git+https://github.com/u/r.git", "git"],
+    ["github:u/r", "git"],
+    ["user/repo", "git"],
+    ["file:../x", "file"],
+    ["./local", "file"],
+    ["/absolute/path", "file"],
+    ["link:../x", "link"],
+    ["portal:../x", "portal"],
+    ["catalog:silk", "catalog"],
+    ["workspace:*", "workspace"],
+    ["https://x.com/a.tgz", "url"],
+    ["npm:lodash@^4", "npm"],
+    ["!!garbage", "unknown"]
   ]
 
   it("classifies each specifier", () => {
@@ -95,9 +95,9 @@ describe("DependencySpecifier.protocolOf", () => {
 
   it("isValid agrees with protocolOf, including bare paths", () => {
     assert.isTrue(DependencySpecifier.isValid("/absolute/path"))
-    assert.strictEqual(DependencySpecifier.protocolOf("/absolute/path"), "File")
+    assert.strictEqual(DependencySpecifier.protocolOf("/absolute/path"), "file")
     assert.isTrue(DependencySpecifier.isValid("./local"))
-    assert.strictEqual(DependencySpecifier.protocolOf("./local"), "File")
+    assert.strictEqual(DependencySpecifier.protocolOf("./local"), "file")
     assert.isFalse(DependencySpecifier.isValid("!!garbage"))
   })
 

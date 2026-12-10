@@ -51,15 +51,11 @@ describe("CatalogResolver", () => {
         (
           self: string,
           catalog: O.Option<string>
-        ): Effect.Effect<O.Option<string>, CatalogAssemblyError | DependencyResolutionError> => {
-          const name = O.isSome(catalog) ? catalog.value : "default"
-          return catalogs.pipe(
-            HashMap.get(name),
-            O.flatMap(HashMap.get(self)),
-            Effect.succeed,
-            Effect.withSpan("CatalogResolver.rangeOf")
-          )
-        }
+        ): Effect.Effect<O.Option<string>, CatalogAssemblyError | DependencyResolutionError> =>
+          O.match(catalog, {
+            onNone: () => HashMap.get(catalogs, "default"),
+            onSome: (key) => HashMap.get(catalogs, key)
+          }).pipe(O.flatMap(HashMap.get(self)), Effect.succeed, Effect.withSpan("CatalogResolver.rangeOf"))
       )
       return CatalogResolver.of({ rangeOf })
     })

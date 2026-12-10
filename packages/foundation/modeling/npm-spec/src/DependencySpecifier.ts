@@ -89,24 +89,25 @@ export declare namespace InvalidDependencySpecifierError {
  * ```ts
  * import { DependencyProtocol } from "@beep/npm-spec/DependencySpecifier"
  *
- * DependencyProtocol.is("Workspace")
- * void DependencyProtocol.Enum.Unknown
+ * DependencyProtocol.is("workspace")
+ * void DependencyProtocol.Enum.unknown
  * ```
  *
  * @category models
  */
+// literal-case: npm, pnpm, and yarn dependency specifier protocol names
 export const DependencyProtocol = LiteralKit([
-  "Range",
-  "Tag",
-  "Git",
-  "Url",
-  "Npm",
-  "File",
-  "Link",
-  "Portal",
-  "Catalog",
-  "Workspace",
-  "Unknown"
+  "range",
+  "tag",
+  "git",
+  "url",
+  "npm",
+  "file",
+  "link",
+  "portal",
+  "catalog",
+  "workspace",
+  "unknown"
 ]).pipe(
   $I.annotate("DependencyProtocol", {
     description: "The ordered taxonomy of dependency specifier protocols, including unknown input."
@@ -121,17 +122,17 @@ export declare namespace DependencyProtocol {
    * @category models
    */
   export type Encoded =
-    | "Range"
-    | "Tag"
-    | "Git"
-    | "Url"
-    | "Npm"
-    | "File"
-    | "Link"
-    | "Portal"
-    | "Catalog"
-    | "Workspace"
-    | "Unknown"
+    | "range"
+    | "tag"
+    | "git"
+    | "url"
+    | "npm"
+    | "file"
+    | "link"
+    | "portal"
+    | "catalog"
+    | "workspace"
+    | "unknown"
 }
 
 const CATALOG_PREFIX = "catalog:"
@@ -286,23 +287,23 @@ const TagString = BareTag.check(
 )
 
 const PROTOCOL_PROBES: ReadonlyArray<readonly [DependencyProtocol, (value: string) => boolean]> = [
-  ["Catalog", isCatalog],
-  ["Workspace", isWorkspace],
-  ["Link", isLink],
-  ["Portal", isPortal],
-  ["File", isFile],
-  ["Npm", isNpm],
-  ["Git", isGit],
-  ["Url", isUrl],
-  ["Range", isRange],
-  ["Tag", isBareTag]
+  ["catalog", isCatalog],
+  ["workspace", isWorkspace],
+  ["link", isLink],
+  ["portal", isPortal],
+  ["file", isFile],
+  ["npm", isNpm],
+  ["git", isGit],
+  ["url", isUrl],
+  ["range", isRange],
+  ["tag", isBareTag]
 ]
 
 const protocolOf = (value: string): DependencyProtocol => {
   for (const [protocol, matches] of PROTOCOL_PROBES) {
     if (matches(value)) return protocol
   }
-  return "Unknown"
+  return "unknown"
 }
 
 const isTag = (value: string): boolean => TagString.is(value)
