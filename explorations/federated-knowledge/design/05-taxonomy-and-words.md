@@ -9,8 +9,8 @@ description: "The pilot's vocabulary: its record classes and facets, the states 
 This document is the vocabulary of the pilot: what kinds of record exist, which closed lists of cases they draw on,
 and the words a person reads for each. It replaces [the original taxonomy][C05] for the pilot and keeps its wider
 classes as the destination. Names come from [the spine](00-spine.md). The words live once, in the contract's
-`.catalog.ts` files, and `Sentence.rules.ts` renders every read's sentence from them
-([domain design](02-domain-design.md#7-the-pure-rules)).
+`@beep/locale` `.catalog.ts` files (following [`RowReason.catalog.ts`][row-reason]), and `Sentence.rules.ts` renders
+every read's sentence from them ([domain design](02-domain-design.md#7-the-pure-rules)).
 
 ## 1. The record classes of the pilot
 
@@ -76,16 +76,18 @@ adds "Not checked" for a step with no publication.
 ## 4. The reason codes
 
 Decided: a closed list of about six, no "Other", confirmed by Benjamin ([D10]). The list below is proposed and not
-yet confirmed. Each example is a real record of this repository, read on 2026-12-09.
+yet confirmed; what `reason` a `Cleared` proposal carries (the same dependency code rendered in cleared tense,
+separate codes, or `Blocked` only) is open below. Each example is a real record of this repository, read on
+2026-12-09.
 
 | Code | Carries | Means | Example | Its Cleared needs |
 | --- | --- | --- | --- | --- |
 | `WaitsOnPullRequest` | `number` | the step cannot proceed until that pull request merges | `goals/ui-grammar#12` waited on pull request 704 ([`PLAN.md:69`][ui-grammar]) | `PullRequestState` Merged |
 | `WaitsOnGoal` | `goal` | the step needs another goal complete | `knowledge-substrate-ports` waits on `modeling-ports` ([opus-33+opus-34+gemini-13+kimi-32]) | `GoalDone` |
-| `WaitsOnStep` | `goal`, `step` | the step needs another step done | a step that runs once "step 8's" pull request merges ([`commands-only/PLAN.md:36`][commands-only]) | Benjamin's own proposal |
+| `WaitsOnStep` | `goal`, `step` | the step needs another step done | `goals/commands-only#3` waited on `goals/commands-only#2` ([`commands-only/PLAN.md:30-31`][commands-only]) | Benjamin's own proposal |
 | `WaitsOnDecision` | `decision` | a question in a decision file is unanswered | alchemy-domain's decisions 50 and 51 are open ([opus-42]) | `DecisionAnswered` |
-| `CheckFailing` | `check` | a required check fails on the step's pull request | "Not held" fails on #1526 while the `hold` label is on it | `CheckConclusion` Success |
-| `WaitsOnBenjamin` | nothing | the step needs something only Benjamin can give: a sign-in, an approval, a choice | a goal waiting on his device approval | Benjamin's own proposal |
+| `CheckFailing` | `check` | a required check fails on the step's pull request | required check "Not held" fails while a PR holds the `hold` label ([`publication.md:62-65`][publication]) | `CheckConclusion` Success |
+| `WaitsOnBenjamin` | nothing | the step needs something only Benjamin can give: a sign-in, an approval, a choice | a step needing a screen check asks Benjamin for a dev server ([`ui-grammar/PLAN.md:70-71`][ui-grammar]) | Benjamin's own proposal |
 
 `WaitsOnStep` and `WaitsOnBenjamin` have no probe, so an agent cannot clear them; Benjamin's own Cleared may carry
 no probe ([D12]). That is deliberate: the probes cover what a machine can see.
@@ -98,7 +100,8 @@ so"), `WrongStep` ("Wrong step"), `WrongStart` ("Wrong start"), `AlreadyPublishe
 
 The probe set is closed and decided ([D12]); its fields are in
 [the entity model](04-entity-model-and-data-dictionary.md#6-probes). Each probe answers `Holds`, `Fails` or
-`NotChecked`. Run 08 called these True, False and Unknown; they are renamed so that "Unknown" is not used twice.
+`NotChecked`. Run 08 called these True, False and Unknown; they are renamed so that "Unknown" is not used twice, and
+`NotChecked` renders on screen as "Could not check" so it never collides with the pulse's "Not checked".
 
 | Source label | Words | Means |
 | --- | --- | --- |
@@ -112,7 +115,7 @@ left out; a session is one `SessionLabel`.
 ## 6. The words a person reads
 
 One table, every word, where it is shown. Screen words are lane opinions and my choice unless a decision is linked;
-Benjamin settles them (open question 2).
+Benjamin settles them (open question 3).
 
 | Case | Words | Shown on |
 | --- | --- | --- |
@@ -126,14 +129,15 @@ Benjamin settles them (open question 2).
 | no publication | Not checked | pulse only |
 | correction `Changed` | It changed | versions |
 | correction `Refuted` | It was wrong | versions |
+| refuted version | Refuted by v{n} | versions (on the overturned earlier version) |
 | self-accepted | Self-accepted | versions ([D17]) |
 | proposer `Recheck` | By probe | queue, versions |
 | a pending challenge | Challenged | queue, pulse lists |
 | prepared at an older head | Behind | queue, own list |
-| probe `Holds`, `Fails`, `NotChecked` | Holds, Fails, Not checked | queue |
-| valid time | From | versions, sentences |
-| recorded time | Learned | versions |
-| the queue | Needs you | queue heading ([`docs/ui.md`][ui]) |
+| probe `Holds`, `Fails`, `NotChecked` | Holds, Fails, Could not check | queue, signing page |
+| valid time | From (column), As of (picker) | versions, sentences |
+| recorded time | Learned (column), As known on (picker) | versions |
+| the queue | Needs you | queue heading ([`docs/ui.md:43-44`][ui]) |
 
 A sentence joins them: "goals/ui-grammar#12 is blocked from 2 Dec 10:00: waits on pull request 704."
 
@@ -144,15 +148,15 @@ The repository's [glossary][glossary] and `docs/terms/` define these; the pilot 
 | Owned word | Its meaning here | So this design says |
 | --- | --- | --- |
 | Decision | one question and its answer in a file ([`docs/terms/decision.md:4`][term-decision]) | Ruling |
-| Outcome | the import's five row outcomes ([`docs/terms/outcome.md:4`][term-outcome]) | status |
-| Command | one `*.command.ts`, and a CLI command ([`docs/terms/command.md:4`][term-command]) | both, as owned |
-| History | a lane's file under `goals/<slug>/history/` ([`docs/terms/history.md`][term-history]) | versions |
-| Taken back | undoing a confirmed import ([ui]) | Withdrawn |
-| Sweep | a change across files because a rule changed ([`docs/terms/sweep.md`][term-sweep]) | the recheck |
-| Step | a plan row, built as one pull request ([`docs/terms/step.md`][term-step]) | the same: the work item |
-| Scope | an OAuth scope in `packages/access` | the tenant is the organization |
-| Claim, Witness, Source | `agent-record`'s layers | prose only; code says proposal, probe, `Authorship` |
-| Answer | the catalog's `Answer/` | `WorkItemAnswer` |
+| Outcome | the import's five row outcomes ([`docs/terms/outcome.md:4`][term-outcome]) | status; command receipts |
+| Command | one CLI command ([`docs/terms/command.md:4`][term-command]), and a `.command.ts` kind ([`docs/map.md:25`][map]) | both, as owned |
+| History | a lane's file under `goals/<slug>/history/` ([`docs/terms/history.md:4`][term-history]) | versions |
+| Taken back | undoing a confirmed import ([`docs/ui.md:45`][ui]) | Withdrawn |
+| Sweep | a change across files because a rule changed ([`docs/terms/sweep.md:4`][term-sweep]) | the recheck |
+| Step | a plan row, built as one pull request ([`docs/terms/step.md:4`][term-step]) | the same: the work item |
+| Scope | an OAuth scope in `packages/access` ([`McpIssuer.config.ts:32,81`][mcp-issuer]) | that meaning only; the tenant is the organization |
+| Claim, Witness, Source | `agent-record`'s layers ([`closed.md:14`][agent-record-closed]) | prose only; code says proposal, probe, `Authorship` |
+| Answer | the catalog's `packages/catalog/domain/src/Answer/` | `WorkItemAnswer` |
 | Challenge | WebAuthn's challenge field | only a disagreement; the field carries the ruling digest |
 
 The captures' "Accepted" for a proposal collides with nothing; the screen word is "Published" because the person
@@ -184,16 +188,24 @@ classes; alternative support sets; Markdown and JSON-LD renderings) stay the des
 
 ## Open, for Benjamin
 
-1. **The first reason codes** (spine, question 1).
+1. **The first reason codes** (spine, question 1; before goal 1).
    - Recommended: the six above. Each names its dependency, and two need his own proposal to clear.
    - Five, without `WaitsOnStep`: a step-on-step wait becomes `WaitsOnBenjamin`.
    - The six plus a `StepDone` probe, which amends [D12]'s closed set of five.
-2. **The screen words** (spine, question 7).
-   - Recommended: the table in section 6.
+2. **What reason a Cleared proposal carries** (spine, question 2; before goal 1).
+   - Recommended: the same dependency `Reason` code as the `Blocked` version it clears, rendered with cleared-tense
+     catalog wording (such as "Pull request {number} merged", "Goal {goal} is done", "Cleared by Benjamin"). Keeps
+     one closed list of six codes and pairs directly with `ProbeNotForThisBlocker`.
+   - Separate `ClearedReason` codes (such as `PullRequestMerged`, `GoalCompleted`, `ClearedByBenjamin`).
+   - `reason` on `Blocked` only; `Cleared` renders from its probe or "Cleared by Benjamin".
+3. **The screen words** (spine, question 9).
+   - Recommended: the table in section 6 (with `ProbeAnswer.NotChecked` shown as "Could not check").
    - "Cleared" on screen in place of "Not blocked".
    - "Taken back" for a withdrawal, which the import already uses for another act.
-3. **What raises a plan's challenge** (spine, question 3).
-   - Recommended: only probes on cited evidence, such as `FileDigestAtHead` on the plan rows a version cites.
+4. **What raises a plan's challenge** (spine, question 4).
+   - Recommended: only probes on cited evidence, such as `FileDigestAtHead` on the plan rows a version cites; on a
+     Blocked version, a changed digest flags the row for Benjamin's review without bypassing [D12]'s witness rule
+     for Cleared.
    - Also a recheck that reads every plan's blocker headings (44 of 96 plans, three spellings,
      [muse-6+muse-7+muse-8]).
 
@@ -204,6 +216,8 @@ classes; alternative support sets; Markdown and JSON-LD renderings) stay the des
 [D12]: ../decisions/2026-12-09-every-cleared-carries-a-witness.md
 [D17]: ../decisions/2026-12-09-benjamins-own-claims-take-two-steps-and-say-self-accepted.md
 [ui]: ../../../docs/ui.md
+[map]: ../../../docs/map.md
+[publication]: ../../../docs/publication.md
 [glossary]: ../../../docs/glossary.md
 [term-decision]: ../../../docs/terms/decision.md
 [term-outcome]: ../../../docs/terms/outcome.md
@@ -211,5 +225,8 @@ classes; alternative support sets; Markdown and JSON-LD renderings) stay the des
 [term-history]: ../../../docs/terms/history.md
 [term-sweep]: ../../../docs/terms/sweep.md
 [term-step]: ../../../docs/terms/step.md
+[row-reason]: ../../../packages/catalog/contract/src/Import/RowReason.catalog.ts
+[mcp-issuer]: ../../../packages/access/host/src/McpIssuer.config.ts
+[agent-record-closed]: ../../../goals/agent-record/history/2026-12-04-closed.md
 [ui-grammar]: ../../../goals/ui-grammar/PLAN.md
 [commands-only]: ../../../goals/commands-only/PLAN.md

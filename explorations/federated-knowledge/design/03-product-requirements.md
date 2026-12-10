@@ -32,14 +32,14 @@ exactly; the real step shows the same path with this repository's records.
 1. **An agent finds the blocker.** A Codex session planning step 12 sees that it needs pull request 704. It runs
    `bun run beep knowledge propose goals/ui-grammar#12 --blocked --waits-on-pull-request 704 --from <instant>
    --support pr:704@<head> --support plan:ui-grammar#12@<commit>`. The route reads both pointers, labels the plan
-   row `AuthorUnknown` (a commit's session cannot be named yet, [D11]) and the pull request `Independent`. The CLI
-   prints the proposal id and "Waiting".
+   row `AuthorUnknown` (a commit's session cannot be named yet, [D11]) and pull request 704 `Independent` (authored
+   outside this session). The CLI prints the proposal id and "Waiting".
 2. **A second session says the same.** A Claude session cites the same plan row. The queue shows one row for
-   `goals/ui-grammar#12`, Blocked, "2 sessions, 2 sources".
+   `goals/ui-grammar#12`, Blocked, "2 sessions, 2 sources, 1 independent".
 3. **Benjamin accepts.** He opens the row, opens the pull request pointer, and accepts. The signing page asks for
    one passkey touch. Both proposals with the same state and reason close in the same commit if he chooses that rule
    (open question 2). The pulse counts step 12 under Blocked.
-4. **Another session asks.** A Grok session about to start step 12 calls `bun run beep knowledge get
+4. **Another session asks.** A Grok session about to start step 12 calls `bun run beep knowledge get-work-item
    goals/ui-grammar#12`. It reads "goals/ui-grammar#12 is blocked from 2 Dec 10:00: waits on pull request 704." with
    the two pointers, and no other session's words.
 5. **The world changes.** Pull request 704 merges. Within the hour the recheck finds `PullRequestState` 704 `Merged`
@@ -69,7 +69,7 @@ that proves each is in [the plan](06-build-vendor-and-phased-plan.md).
 | K-11 | An accept commits the proposal's status and the new version together. | Story: after accept, the version and the ruled id are both present; no state has one without the other. |
 | K-12 | A ruling made against an old head or a changed digest is refused. | Stories: `HeadMoved`, `DigestChanged`. |
 | K-13 | A step answers at any valid time and any known time, both explicit. | Property test: T-17 at its 10:00 edge both sides; the wrong-start variant. |
-| K-14 | A correction says either "it changed" or "it was wrong", and an earlier accepted version stays in the history. | Story: `GetWorkItemVersions` lists both versions with their marks. |
+| K-14 | A correction says either "it changed" or "it was wrong", and an earlier accepted version stays in the versions. | Story: `GetWorkItemVersions` lists both versions with their marks. |
 | K-15 | A withdrawn step answers "Withdrawn" at every time, and takes no more proposals. | Story at three cutoffs; a submit after it refused `WorkItemWithdrawn`. |
 | K-16 | No read gives a model the agent's own words. | Story: a unique token in a note appears in no read but the queue. |
 | K-17 | Agents read only when they ask; nothing is injected. | Goal 2 hosted test: the MCP server lists read tools only, and the CLI's commands write no hook, memory file or start-up list. |
@@ -94,33 +94,39 @@ that proves each is in [the plan](06-build-vendor-and-phased-plan.md).
 ## 5. The screens
 
 The screens are `apps/knowledge`, goal 3 ([D05]). Goal 2 ships only the signing page. Every screen follows
-[docs/ui.md][ui]: status is words plus colour through `StatusPill`, tables are the main surface, every async view
-has four states (loading, empty, error, data), one filled primary button per surface, codes in `font-mono`.
+[`docs/ui.md:33-37,42,58,62`][ui]: status is words plus colour through `StatusPill`, tables are the main surface,
+every async view has four states (loading, empty, error, data), one filled primary button per surface, codes in
+`font-mono`.
 
 ### The review queue, "Needs you"
 
 - **Reads.** One row per step and claimed state: the step (`goals/ui-grammar#12` in `font-mono`), the claimed word
   (Blocked, Not blocked), the reason's words, "2 sessions, 2 sources, 1 independent", the oldest waiting time, the
-  probe answers, and the marks Behind, Challenged and By probe. Notes show here only, in a column marked as the
-  agent's words.
+  probe answers (Holds, Fails, Could not check), and the marks Behind, Challenged and By probe. Notes show here
+  only, in a column marked as the agent's words.
 - **Does.** Opens a row; opens a pointer's excerpt; accepts or returns with one touch each. Return needs a return
   reason from the closed list.
+- **Loading.** Skeleton table rows; no old rows or ruling buttons are shown while loading.
 - **Empty.** "Nothing needs you." with the time of the last ruling.
-- **Error.** "The queue could not be read: <reason>. Try again." Nothing stale is shown in its place.
+- **Error.** "The queue could not be read: <reason>. Try again." Nothing old is shown in its place.
 
 ### One step's versions
 
 - **Reads.** Every version: the word, "From" (valid time), "Learned" (recorded time), the correction's mark (It
-  changed, It was wrong), Self-accepted, the proposer and the ruler, the pointers. A withdrawn step shows the
-  withdrawal last.
+  changed, It was wrong), the refuted mark ("Refuted by v{n}" on any version a later version refuted, so an
+  overturned claim never looks accepted), Self-accepted, the proposer and the ruler, the pointers. A withdrawn step
+  shows the withdrawal last.
 - **Does.** Sets "As of" and "As known on" to ask the past; the answer at those times is shown above the table with
   its sentence. Withdraws, with one touch.
+- **Loading.** Skeleton version rows; no old answer banner is shown while loading.
 - **Empty.** "Nobody has reported on this step." (Not checked.)
+- **Error.** "This step's versions could not be read: <reason>. Try again." Nothing old is shown in its place.
 
 ### The pulse
 
 - **Reads.** Counts of steps per word for the goals not yet complete, at "now" by default and at any two times. Each
   count opens the list of its steps. The pulse shows no number per agent, session or harness ([D19]).
+- **Loading.** Skeleton count cards; partial numbers are never shown.
 - **Empty.** "No open goals have steps to count."
 - **Error.** "The pulse could not be counted: <reason>." The counts are never shown partially as if whole.
 
@@ -128,19 +134,27 @@ has four states (loading, empty, error, data), one filled primary button per sur
 
 - **Reads.** The excerpt, its pointer (commit, path, span or pull request at head), its source label, and whether it
   still matches its digest. Opening it does not mark the claim as verified ([grok-14+gemini-30+kimi-40]).
+- **Loading.** "Loading excerpt..." while `EvidenceReader` fetches by pointer.
+- **Empty.** "No text at that span." with the pointer and source label still shown.
 - **Failure.** "This evidence can no longer be read: <reason>." The proposal stays reviewable; the row says so.
 
 ### The private page of measures
 
 - **Reads.** Queue age (oldest and median), minutes per ruling, and per harness and model: proposed, accepted,
   returned, and the share accepted. A period selector. Reachable from Benjamin's menu only.
+- **Loading.** Skeleton measure cards and table.
 - **Empty.** "No rulings in this period."
+- **Error.** "Measures could not be read: <reason>. Try again." Nothing old is shown in its place.
 
 ### The signing page
 
 - **Reads.** What will be signed, in words: "Accept: goals/ui-grammar#12 is blocked from 2 Dec 10:00, waits on pull
-  request 704. Reviewed at revision 1." and the digest's first characters in `font-mono`.
+  request 704. Reviewed at revision 0." with the digest's first characters in `font-mono`, each probe result (Holds,
+  Fails, Could not check), and a clear notice when no `Independent` source backs the proposal.
 - **Does.** One passkey prompt; one ruling.
+- **Loading.** "Loading proposal to sign..." with the sign button disabled.
+- **Empty.** "This proposal is no longer waiting to be ruled on." when already accepted, returned or withdrawn, with
+  no sign button.
 - **Failure.** "The passkey did not sign. Nothing was recorded." with a button to try again.
 
 ## 6. The measures
@@ -179,16 +193,18 @@ architecture](01-architecture.md#11-the-destination-each-part-with-its-gate).
 
 ## Open, for Benjamin
 
-1. **Which steps the pulse counts** (spine, question 6).
+1. **Which steps the pulse counts** (spine, question 8).
    - Recommended: the steps of goals not yet complete whose plan status is not `done` or `dropped`.
    - Every step of every plan.
    - Only steps with a publication.
-2. **The other proposals of a row when one is accepted** (spine, question 2).
+2. **The other proposals of a row when one is accepted** (spine, question 3).
    - Recommended: same state and reason close as "Already published"; the rest stay, marked Behind.
-   - All stay, each ruled on its own.
-3. **Return reasons** (spine, question 5).
+   - All stay, marked Behind, each ruled on its own.
+   - All close in the same commit.
+3. **Return reasons** (spine, question 6).
    - Recommended: the closed list only, so a return carries no instruction back to an agent.
    - The closed list plus one line of his own words.
+   - Free text only.
 4. **The paired run's tasks.**
    - Recommended: 20 real goal steps drawn from the month, each run once with the reads and once without.
    - 20 synthetic tasks built on the T-17 fixture.

@@ -12,9 +12,10 @@ record are in [the entity model](04-entity-model-and-data-dictionary.md), the wo
 [the taxonomy](05-taxonomy-and-words.md), the order of the tests in [the plan](06-build-vendor-and-phased-plan.md),
 and where it runs in [the architecture](01-architecture.md).
 
-The pattern is the catalog domain, `packages/catalog/domain`, read on 2026-12-09. Claim ids such as `[opus-7]` are
-report 07's checked verdicts ([R07], section 8). Code below is a sketch: it shows the shape and the block, and was
-not type-checked.
+The pattern is the catalog domain, `packages/catalog/domain`, read on 2026-12-09 alongside the vendored tarball
+`vendor/alchemy/alchemy.run-domain-bd9d55b.tgz`. Claim ids such as `[opus-7]` are report 07's checked verdicts
+([R07], section 8). Code below is a sketch: it follows the repository's Effect 4.2.1 and Alchemy conventions and has
+not been compiled or run.
 
 ## 1. The package
 
@@ -24,70 +25,84 @@ not type-checked.
 | Made by | `bun run beep create-package knowledge --family context --layer domain` | [opus-24+opus-25] |
 | Starts with | eight files, depending on `@beep/identity` and `effect` | [opus-24+opus-25] |
 | Library | `@alchemy.run/domain` 2.0.0-beta.88-bd9d55b, Effect 4.2.1, nothing new vendored | [grok-41+opus-2], [grok-38b] |
-| Contract beside it | `@inventory/knowledge-contract`, goal 1 | spine, "The packages" |
-| Host | `@inventory/knowledge-host`, goal 2 | spine |
+| Contract beside it | `@inventory/knowledge-contract`, goal 1 (`create-package ... --layer contract`) | spine, "The packages" |
+| Host | `@inventory/knowledge-host`, goal 2 (`create-package ... --layer host`) | spine |
 
-Why a contract package at all: only a contract exports `.id.ts` files, and a domain may not hold `.catalog.ts`
-files, the words for the cases of a schema ([`docs/map.md:17,22`][map]). The ids and the words are shared by the
-CLI, the MCP route, the domain's sentences and `apps/knowledge`, so they live in the contract.
+Why a contract package at all: only a contract exports `.id.ts` files ([`Kinds.schema.ts:464`][kinds]), and a domain
+may not hold `.catalog.ts` files, the `@beep/locale` words for the cases of a schema ([`docs/map.md:22`][map],
+[`RowReason.catalog.ts`][row-reason]). Values and ids in the contract live under `src/values/`
+([`Kinds.schema.ts:465,475`][kinds]). The ids and words are shared by the CLI, the MCP route, the domain's sentences
+and `apps/knowledge`, so they live in the contract. HTTP payloads and `Knowledge.contract.ts` join the contract in
+goal 2 when the routes exist, so fallow finds no unused exports in goal 1.
 
 ### The export map
 
-Goal 1's first test asserts the export map. It is the catalog domain's, as held in
-[`packages/catalog/domain/package.json`][catalog-pkg]: `./package.json`, `./*.aggregate`, `./*.api`, `./*.command`,
-`./*.context`, `./*.event`, `./*.handler`, `./*.memory`, `./*.metrics`, `./*.middleware`, `./*.model`, `./*.port`,
-`./*.ports`, `./*.reference`, `./*.rejection`, `./*.rules`, `./*.state`, `./*.value`, `./*.view`, and
-`"./internal/*": null`. There is no `./*.query`: the kinds registry gives the query and projection kinds no export
-([gemini-6+opus-28]; `Kinds.schema.ts:421,630,633`). The captures' tree exported one (`capture/02`), which the check
-would refuse ([R07], section 2, item 12).
+`create-package` initializes `package.json` with `{"./package.json": "./package.json"}`
+([`CreatePackage.data.ts:94`][create-pkg-data]). Goal 1 adds the pattern keys for the kinds `knowledge-domain`
+declares: `./*.aggregate`, `./*.api`, `./*.command`, `./*.context`, `./*.event`, `./*.memory`, `./*.middleware`,
+`./*.model`, `./*.port`, `./*.rejection`, `./*.rules`, `./*.state`, `./*.value`, `./*.view`, and `"./internal/*":
+null` (PS-3). Goal 2 adds `./*.handler`, `./*.handlers` and `./*.ports` when HTTP handlers join. It omits unused
+catalog keys (`./*.metrics`, `./*.reference`) and has no `./*.query` or `./*.projection`: the kinds registry gives
+neither kind an export ([gemini-6+opus-28]; [`Kinds.schema.ts:421,630,633`][kinds]). The captures' tree exported
+`./*.query` (`capture/02`), which the check would refuse ([R07], section 2, item 12).
 
 ## 2. Every file and its block
 
 Each ending is one [the map][map] allows in the `domain` layer. The tree is in
-[the spine](00-spine.md#the-files-of-packagesknowledgedomain); this table says which Alchemy block each file is and
-what it exports.
+[the spine](00-spine.md#the-files-of-packagesknowledgedomain); this table says which Alchemy block each goal 1 file
+is and what it exports.
 
 | File | Kind | Block | Exports |
 | --- | --- | --- | --- |
-| `Knowledge.model.ts` | `.model.ts` | `Domain.Model` | `Knowledge`, the model and the Layer of its blocks |
-| `Knowledge.api.ts` | `.api.ts` | `Domain.Api` | every command and read, for stories |
+| `Knowledge.model.ts` | `.model.ts` | `Domain.Model` | `Knowledge`, `KnowledgeModelPorts`, `KnowledgeHandlers` ([`Catalog.model.ts:209`][catalog-model]) |
+| `Knowledge.api.ts` | `.api.ts` | `Domain.Api` | every command and read, for stories and Verify |
 | `KnowledgeMember.api.ts` | `.api.ts` | `Domain.Api` | the reads a member or an agent may ask |
 | `KnowledgeServer.api.ts` | `.api.ts` | `Domain.Api` | the four commands, sent only by routes and the recheck |
-| `Knowledge.handlers.ts` | `.handlers.ts` | handlers | every handler joined |
-| `Knowledge.ports.ts` | `.ports.ts` | type | the ports as one type |
-| `Knowledge.memory.ts` | `.memory.ts` | Layer | the ports' in-memory twins |
+| `Knowledge.memory.ts` | `.memory.ts` | `Layer` | the five ports' in-memory twins merged |
+| `internal/identity.ts` | internal | identity | `$KnowledgeDomainId` (package identity) |
 | `Actor/Actor.context.ts` | `.context.ts` | `Domain.RequestContext` | `CurrentActor` |
 | `Actor/Session.middleware.ts` | `.middleware.ts` | `RpcMiddleware.Service` | `Session` |
 | `WorkItem/WorkItem.aggregate.ts` | `.aggregate.ts` | `Domain.Aggregate` | `WorkItem` |
-| `WorkItem/WorkItem.state.ts` | `.state.ts` | tagged union | `Unpublished`, `Published`, `Withdrawn` |
+| `WorkItem/WorkItem.state.ts` | `.state.ts` | tagged union | `Unpublished`, `Published`, `Withdrawn`, `WorkItemState` |
 | `WorkItem/WorkItem.transition.ts` | `.transition.ts` | named predicates | the eight rules below |
-| `WorkItem/WorkItem.rejection.ts` | `.rejection.ts` | tagged errors | the eighteen rejections |
+| `WorkItem/WorkItem.rejection.ts` | `.rejection.ts` | tagged errors | the eighteen rejections (each with `[ErrorReporter.severity]`, [`Item.rejection.ts:44`][item-rejection]) |
 | `WorkItem/AsOf.rules.ts` | `.rules.ts` | pure functions | `answerAt(state, validAt, knownAt)` |
 | `WorkItem/Correction.rules.ts` | `.rules.ts` | pure functions | Changed and Refuted checks |
 | `WorkItem/Digest.rules.ts` | `.rules.ts` | pure functions | `proposalDigest`, `rulingDigest` |
-| `WorkItem/Separation.rules.ts` | `.rules.ts` | pure functions | who may propose and rule; `isSelfAccepted` |
-| `WorkItem/GetWorkItem.query.ts` | `.query.ts` | `Domain.Query` | one item at two times |
-| `WorkItem/GetWorkItemVersions.view.ts` | `.view.ts` | `Domain.View` | every version, by key |
-| `WorkItem/VersionRows.projection.ts` | `.projection.ts` | `Domain.Projection` | rows per version |
-| `WorkItem/VersionRows.port.ts` | `.port.ts` | `Context.Service` | the store of those rows |
-| `WorkItem/WorkItems.handler.ts` | `.handler.ts` | handler | `GetWorkItem` |
+| `WorkItem/Separation.rules.ts` | `.rules.ts` | pure functions | `mayPropose`, `mayRule`, `isSelfAccepted` |
+| `WorkItem/GetWorkItem.query.ts` | `.query.ts` | `Domain.Query` | `GetWorkItem` and `GetWorkItemLive` |
+| `WorkItem/GetWorkItemVersions.view.ts` | `.view.ts` | `Domain.View` | `GetWorkItemVersions` and `GetWorkItemVersionsLive` |
+| `WorkItem/VersionRows.projection.ts` | `.projection.ts` | `Domain.Projection` | `VersionRows` and `VersionRowsLive` |
+| `WorkItem/VersionRows.port.ts` | `.port.ts` | `Context.Service` | the store of version rows |
+| `WorkItem/VersionRows.memory.ts` | `.memory.ts` | `Layer` | in-memory `VersionRows` |
 | `WorkItem/commands/*.command.ts` | `.command.ts` | `Domain.Command` | four commands, each with `decide` |
 | `WorkItem/commands/WorkItemCommand.union.ts` | `.union.ts` | tagged union | the four |
 | `WorkItem/events/*.event.ts` | `.event.ts` | `Domain.Event` | five events, each with `evolve` |
 | `WorkItem/events/WorkItemEvent.union.ts` | `.union.ts` | tagged union | the five |
-| `WorkItem/values/*.value.ts` | `.value.ts` | schema class | `Proposal`, `Version`, `Proposer`, ... |
-| `Review/*.query.ts` | `.query.ts` | `Domain.Query` | queue, own list, evidence, measures |
-| `Review/ProposalRows.projection.ts` | `.projection.ts` | `Domain.Projection` | rows per proposal |
+| `WorkItem/values/*.value.ts` | `.value.ts` | schema class | `Proposal`, `Version`, `Proposer`, `SessionLabel`, `Ruler`, `Signed`, `Withdrawal` |
+| `Review/*.query.ts` | `.query.ts` | `Domain.Query` | queue, own list, evidence, measures, each with its `*Live` Layer |
+| `Review/ProposalRows.projection.ts` | `.projection.ts` | `Domain.Projection` | `ProposalRows` and `ProposalRowsLive` |
 | `Review/*.port.ts` | `.port.ts` | `Context.Service` | `ProposalRows`, `EvidenceReader`, `ProbeReader` |
+| `Review/*.memory.ts` | `.memory.ts` | `Layer` | in-memory `ProposalRows`, `EvidenceReader`, `ProbeReader` |
 | `Review/Queue.rules.ts` | `.rules.ts` | pure functions | grouping, counts, Behind and Challenged |
-| `Pulse/*.query.ts` | `.query.ts` | `Domain.Query` | `ListOpenBlockers`, `GetPulse` |
+| `Review/values/*.value.ts` | `.value.ts` | schema class | `QueueRow`, `ReviewMeasures` |
+| `Pulse/*.query.ts` | `.query.ts` | `Domain.Query` | `ListOpenBlockers`, `GetPulse`, each with its `*Live` Layer |
 | `Pulse/PlanSteps.port.ts` | `.port.ts` | `Context.Service` | the steps of the goals' plans |
-| `Sentence.rules.ts` | `.rules.ts` | pure functions | each read's sentence from the contract's catalogs |
+| `Pulse/PlanSteps.memory.ts` | `.memory.ts` | `Layer` | in-memory `PlanSteps` |
+| `Pulse/values/PulseCounts.value.ts` | `.value.ts` | schema class | `PulseCounts` |
+| `Sentence.rules.ts` | `.rules.ts` | pure functions | `...Sentence` helpers from the contract's catalogs |
 
-The actor files copy the catalog's: its `Actor` holds `memberId`, `role` and an optional kernel `AgentRun`, and its
-`Session` middleware provides `CurrentActor` ([opus-19+opus-20]; [`Actor.context.ts:17,39-51,76`][catalog-actor]).
-The kernel keeps `CurrentActor` and `CurrentAgent` apart and caps an agent by `maxRole` ([gemini-12+astra-19]).
-Copying the catalog's pattern and reusing the kernel's contexts are the same move.
+As in the catalog domain ([`ImportOutcomes.query.ts:71`][import-outcomes], [`Catalog.model.ts:209`][catalog-model]),
+every `.query.ts`, `.view.ts` and `.projection.ts` exports its own `*Live` Layer and `Knowledge.model.ts` merges
+them as `KnowledgeHandlers`. In this repository `.handler.ts` and `.handlers.ts` are for HTTP endpoints only
+([`docs/map.md:50`][map]), so `.handler.ts`, `Knowledge.handlers.ts` and `Knowledge.ports.ts` join in goal 2 beside
+`Knowledge.contract.ts`.
+
+The actor files mirror the catalog's: its `Actor` holds `memberId`, `role` and an optional kernel `AgentRun`, and
+its `Session` middleware provides `CurrentActor` ([opus-19+opus-20];
+[`Actor.context.ts:17,39-51,76`][catalog-actor], [`Session.middleware.ts:24`][catalog-session]). The kernel keeps
+`CurrentActor` and `CurrentAgent` apart and caps an agent by `maxRole` ([gemini-12+astra-19]). Copying the catalog's
+pattern and reusing the kernel's contexts are the same move.
 
 Kinds not used: `.decision.ts` ([D06]), `.policy.ts`, `.saga.ts`, `.stream.ts`, `.rewrite.ts` (never on an Api,
 [own-4]), `.compaction.ts`, `.external.ts` (until goal 2 checks it in npm beta.88, [opus-16]), `.reference.ts`,
@@ -107,13 +122,15 @@ Kinds not used: `.decision.ts` ([D06]), `.policy.ts`, `.saga.ts`, `.stream.ts`, 
 ## 3. The aggregate
 
 ```ts
-// WorkItem/WorkItem.aggregate.ts (sketch)
+// WorkItem/WorkItem.aggregate.ts (sketch; mirrors Item.aggregate.ts:62-105)
 export class WorkItem extends Domain.Aggregate(
   "WorkItem",
   {
     id: S.String, // `${organizationId}/${item}`, from workItemKeyOf
-    state: WorkItemState.State,
-    initial: WorkItemState.Unpublished.make({ /* organizationId and item from the key */ }),
+    state: WorkItemState,
+    initial: Unpublished.make({}),
+    keyOf: (input) => workItemKeyOf(input.organizationId, input.item),
+    commands: [SubmitProposal, AcceptProposal, RejectProposal, WithdrawPublication],
     transitions: {
       OnlyAPersonRules,
       OnlyAnAdminRules,
@@ -124,55 +141,75 @@ export class WorkItem extends Domain.Aggregate(
       AnAgentsClearedCarriesItsProbe,
       AnAgentsRefutedCarriesAProbe
     },
-    commands: [SubmitProposal.Command, AcceptProposal.Command, RejectProposal.Command, WithdrawPublication.Command],
-    events: [ProposalSubmitted.Event, ProposalAccepted.Event, PublicationVersionPublished.Event,
-      ProposalRejected.Event, PublicationWithdrawn.Event],
-    keyOf: (input) => workItemKeyOf(input.organizationId, input.item)
+    decide: (state, command, ctx) =>
+      WorkItemCommand.match(command, { /* dispatch to each command's decide */ }),
+    evolve: (state, event, envelope) =>
+      WorkItemEvent.match(event, { /* dispatch to each event's evolve with envelope */ }),
+    reply: (command, events, state) =>
+      WorkItemCommand.match(command, { /* build each command's reply */ })
   },
   $I.named("WorkItem", { description: "One goal step of one organization: its proposals and its publication" })
 ) {}
 ```
 
-The option names `commands`, `events` and `keyOf` follow the catalog's `Item`
-([`Item.aggregate.ts`][item-aggregate], first 80 lines read) and the checked routing by `keyOf` over the input
-([grok-38a]; `Aggregate.ts:190-194`). The exact option set of `Domain.Aggregate` beyond `id`, `state`, `initial` and
-`transitions` was not opened; goal 1 copies whatever `Item.aggregate.ts` passes.
+`Domain.Aggregate` at beta.88 (`Aggregate.ts:162-239`) takes `state`, static `initial`, `commands`, `keyOf`,
+`transitions`, `decide`, `evolve` and `reply`, as [`Item.aggregate.ts:62-105`][item-aggregate] passes. `events` is
+omitted because it is only for events emitted by a `Domain.Decision` (`Aggregate.ts:196-199`). Because `initial` is
+a static value (not a function of the key), `Unpublished` starts with `organizationId: O.none()` and
+`item: O.none()`, which `ProposalSubmitted` fills on the first submit.
 
 ### The state
 
-The state is a tagged union of `Unpublished`, `Published` and `Withdrawn` (SF-6, every finite set of cases is a
-tagged union, [`schema-first.md:198`][sf]). `pending` is an `S.HashMap(ProposalId, Proposal)` and `ruled` an
-`S.HashSet(ProposalId)`, as `packages/review` and `apps/model`'s tests already use those schemas
+The state is a tagged union of `Unpublished`, `Published` and `Withdrawn`, closed by `S.toTaggedUnion("status")`
+(SF-6, [`schema-first.md:198,241`][sf]). `pending` is an `S.HashMap(ProposalId, Proposal)` and `ruled` an
+`S.HashSet(ProposalId)`, as `packages/review` already uses those schemas
 ([`UndoStep.value.ts:44`][undo-step]; [`ReviewRegion.runtime.ts:134`][review-region]). Neither is a plain `Map` or
-`Set`.
+`Set`. Each instant uses `S.DateTimeUtcFromString` on wire schemas (SF-2, [`schema-first.md:60`][sf]).
 
 ```ts
-// WorkItem/WorkItem.state.ts (sketch)
-const common = {
-  organizationId: OrganizationId,
-  item: WorkItemRef,
-  head: Revision,
-  pending: S.HashMap(ProposalId, Proposal).pipe(S.withConstructorDefault(Effect.sync(() => HashMap.empty()))),
-  ruled: S.HashSet(ProposalId).pipe(S.withConstructorDefault(Effect.sync(() => HashSet.empty()))),
-  lastRecordedAt: S.Option(S.DateTimeUtc)
+// WorkItem/WorkItem.state.ts (sketch; mirrors Item.state.ts)
+const sharedFields = {
+  head: Revision.pipe(S.withConstructorDefault(() => Revision.zero)),
+  pending: S.HashMap(ProposalId, Proposal).pipe(S.withConstructorDefault(() => HashMap.empty())),
+  ruled: S.HashSet(ProposalId).pipe(S.withConstructorDefault(() => HashSet.empty())),
+  lastRecordedAt: S.Option(S.DateTimeUtcFromString).pipe(S.withConstructorDefault(() => O.none()))
 }
-export class Unpublished extends S.TaggedClass<Unpublished>()("Unpublished", common) {}
-export class Published extends S.TaggedClass<Published>()("Published", {
-  ...common,
-  versions: S.NonEmptyArray(Version)
-}) {}
-export class Withdrawn extends S.TaggedClass<Withdrawn>()("Withdrawn", {
-  ...common,
-  versions: S.NonEmptyArray(Version),
-  withdrawal: Withdrawal
-}) {}
-export const State = S.Union([Unpublished, Published, Withdrawn])
+export class Unpublished extends S.Opaque<Unpublished>()(
+  S.Struct({
+    status: S.tag("Unpublished"),
+    organizationId: S.Option(OrganizationId).pipe(S.withConstructorDefault(() => O.none())),
+    item: S.Option(WorkItemRef).pipe(S.withConstructorDefault(() => O.none())),
+    ...sharedFields
+  }).annotate($I.annotate("Unpublished", { description: "No version accepted yet; proposals may wait." }))
+) {}
+export class Published extends S.Opaque<Published>()(
+  S.Struct({
+    status: S.tag("Published"),
+    organizationId: OrganizationId,
+    item: WorkItemRef,
+    ...sharedFields,
+    versions: S.NonEmptyArray(Version)
+  }).annotate($I.annotate("Published", { description: "At least one version accepted." }))
+) {}
+export class Withdrawn extends S.Opaque<Withdrawn>()(
+  S.Struct({
+    status: S.tag("Withdrawn"),
+    organizationId: OrganizationId,
+    item: WorkItemRef,
+    ...sharedFields,
+    versions: S.NonEmptyArray(Version),
+    withdrawal: Withdrawal
+  }).annotate($I.annotate("Withdrawn", { description: "Withdrawn and terminal." }))
+) {}
+export const WorkItemState = S.Union([Unpublished, Published, Withdrawn]).pipe(
+  S.toTaggedUnion("status"),
+  $I.annotate("WorkItemState", { description: "State of one WorkItem aggregate instance." })
+)
 ```
 
-`S.TaggedClass`, `S.withConstructorDefault` and `S.DateTimeUtc` are written from the repository's usage pattern and
-not checked against Effect 4.2.1's `Schema` here. Per the user's schema style the classes may be written with
-`.extend<X>()` and an `Encoded` namespace; goal 1 follows whichever form `Item.state.ts` uses (SF-9,
-[`schema-first.md:326`][sf]).
+Each variant follows SF-1 and SF-9 ([`schema-first.md:326`][sf]) with `S.annotateKey` on fields, an `Encoded`
+namespace, and `WorkItemState.guards`, `WorkItemState.cases` and `WorkItemState.isAnyOf` helpers as `Item.state.ts`
+exports them.
 
 ## 4. The commands
 
@@ -189,20 +226,21 @@ answer ([01, section 4](01-architecture.md#4-the-routes)).
 
 | Order | Check | Rejection |
 | --- | --- | --- |
-| 1 | the actor's organization is the key's; a viewer may not propose | `NotPermitted` |
+| 1 | `CurrentActor.organizationId === cmd.organizationId`, `cmd.proposer` matches `CurrentActor`, and `mayPropose(CurrentActor)` holds (member role and any `AgentRun.maxRole` are at least `editor`) | `NotPermitted` |
 | 2 | the item is not withdrawn | `WorkItemWithdrawn` |
 | 3 | `head` is the item's head | `HeadMoved` |
-| 4 | `proposalId` is not in `pending` or `ruled` with other content | `ProposalIdTaken` |
+| 4 | `proposalId` is not in `pending` or `ruled` | `ProposalIdTaken` |
 | 5 | a first version names no correction; a later one names one | `NothingToCorrect`, `CorrectionMissing` |
-| 6 | a Changed starts after the start of the version it changes | `StartsTooEarly` |
+| 6 | a Changed starts strictly after `validFrom` of the current unrefuted version | `StartsTooEarly` |
 | 7 | a Refuted names a version that exists and is not already refuted | `RefutesUnknownVersion` |
-| 8 | an agent's Cleared or Refuted carries a probe | `NeedsProbe` |
-| 9 | a Cleared's probe is of the dependency the Blocked version names | `ProbeNotForThisBlocker` |
-| 10 | every probe in `probes` answers `Holds`; a `Recheck` proposer's failed probe is in the proposer, not here | `ProbeDoesNotHold` |
-| 11 | every pointer was read | `EvidenceNotFound` |
-| 12 | a `Recheck` proposer has not raised this version, probe and answer before | `AlreadyChallenged` |
+| 8 | an agent's Cleared or Refuted carries a probe ([D12], [D13]) | `NeedsProbe` |
+| 9 | when the current unrefuted version is Blocked, a Cleared's probe matches its named dependency | `ProbeNotForThisBlocker` |
+| 10 | every probe in `probes` answers `Holds`; a `Recheck` proposer's failed probe sits in `Recheck.result`, not here | `ProbeDoesNotHold` |
+| 11 | a `Recheck` proposer has not raised this version, probe and answer before | `AlreadyChallenged` |
 
-Emits `ProposalSubmitted` with the proposal and its `digest`, computed by `Digest.rules.ts`. Reply: `proposalId` and
+`EvidenceNotFound` is checked before `SubmitProposal` in the `Propose` route (and in `OpenEvidence`), not in pure
+`decide`, because `decide` cannot call `EvidenceReader` and `EvidenceRef.digest` is `Option<Digest>`. Emits
+`ProposalSubmitted` with the proposal and its `digest`, computed by `Digest.rules.ts`. Reply: `proposalId` and
 `digest`.
 
 ### `AcceptProposal`
@@ -211,22 +249,25 @@ Input: `proposalId`, `digest`, `head`, `probes` (answered again by the route), `
 
 | Order | Check | Rejection |
 | --- | --- | --- |
-| 1 | the ruler is a person, an admin of the key's organization | `NotPermitted` |
-| 2 | `ruler.signed` is present and its digest is the ruling digest recomputed here | `NotSigned` |
+| 1 | `CurrentActor.organizationId === cmd.organizationId`, `cmd.ruler` matches `CurrentActor`, and `mayRule(CurrentActor)` holds (admin person, no `agent`) | `NotPermitted` |
+| 2 | `ruler.signed` is present and `signed.digest` equals `rulingDigest` recomputed over `{ organizationId, proposalDigest, head, ruling: "Accept", commandId: ctx.commandId }` | `NotSigned` |
 | 3 | the item is not withdrawn | `WorkItemWithdrawn` |
 | 4 | the proposal is on this item | `ProposalNotFound` |
 | 5 | it is still pending | `NotPending` |
 | 6 | `digest` is the proposal's | `DigestChanged` |
 | 7 | `head` is the item's head | `HeadMoved` |
-| 8 | every probe still answers `Holds` | `ProbeDoesNotHold` |
+| 8 | `cmd.probes` re-answers every probe on the pending proposal and every probe still answers `Holds` | `ProbeDoesNotHold` |
 
-Emits `ProposalAccepted` then `PublicationVersionPublished` in the one commit ([opus-7]). Reply: the new revision.
+`decide` computes `recordedAt = max(lastRecordedAt, ctx.now)` (`Aggregate.ts:40-51`, [own-2]) and emits
+`ProposalAccepted` then `PublicationVersionPublished` (carrying all version fields, including `recordedAt`) in the
+one commit ([opus-7]). Reply: the new revision.
 
 ### `RejectProposal` and `WithdrawPublication`
 
 `RejectProposal` takes `proposalId`, `digest`, `head`, `returnReason`, `ruler`, `openedAt` and runs checks 1 to 7 of
-`AcceptProposal`; it emits `ProposalRejected`. `WithdrawPublication` takes `head`, `ruler`, `openedAt`; it runs
-checks 1 to 3, then `NothingPublished` if the state is `Unpublished`, then `HeadMoved`; it emits
+`AcceptProposal` (with `ruling: "Reject"`); it emits `ProposalRejected`. `WithdrawPublication` takes `head`,
+`ruler`, `openedAt`; it runs checks 1 to 3 (with `ruling: "Withdraw"` over `{ organizationId, item, head, ruling,
+commandId }`), then `NothingPublished` if the state is `Unpublished`, then `HeadMoved`; it emits
 `PublicationWithdrawn`.
 
 ### Retries
@@ -240,27 +281,32 @@ new attempt under the same id.
 
 | Event | `evolve` |
 | --- | --- |
-| `ProposalSubmitted` | adds the proposal to `pending`; `submittedAt` is `envelope.at` |
+| `ProposalSubmitted` | sets `organizationId` and `item` if unset; adds the proposal to `pending`; `submittedAt` is `envelope.at` |
 | `ProposalAccepted` | moves the id from `pending` to `ruled` |
-| `PublicationVersionPublished` | appends the version; `recordedAt` = max(`lastRecordedAt`, `envelope.at`); head + 1; state becomes `Published` |
+| `PublicationVersionPublished` | appends the version from the event's full version fields; guards `recordedAt` with max(`lastRecordedAt`, `envelope.at`); head + 1; state becomes `Published` |
 | `ProposalRejected` | moves the id from `pending` to `ruled` |
-| `PublicationWithdrawn` | sets `withdrawal`; head + 1; state becomes `Withdrawn` |
+| `PublicationWithdrawn` | clears `pending`; sets `withdrawal` (`at` is `envelope.at`, carries `openedAt`); head + 1; state becomes `Withdrawn` |
 
-`evolve` receives the envelope ([own-1]; `Aggregate.ts:222-227`), which is how `recordedAt` and `submittedAt` are
-set without the proposer naming them. The catalog's events use an internal `evolveBy` helper
-([`ItemCreated.event.ts`][item-created]); goal 1 copies it. A challenge is a `ProposalSubmitted` whose proposer is
-`Recheck`; there is no challenge event.
+`PublicationVersionPublished` carries the full version fields so `WorkItem`, `GetWorkItemVersions` and `VersionRows`
+all read one self-contained event even after `ProposalAccepted` deletes the proposal from `pending`. `evolve`
+receives the envelope as its third argument ([own-1]; `Aggregate.ts:222-227`), which is how `submittedAt`,
+`withdrawal.at` and the `lastRecordedAt` guard read `envelope.at`. Do not copy the catalog's `evolveBy` verbatim
+([`evolveBy.ts:15-30`][evolve-by], [`ItemCreated.event.ts:63-71`][item-created]): it uses `dual(2, ...)` and drops
+the third argument; goal 1 writes a three-argument `(state, event, envelope)` helper, and
+`GetWorkItemVersions.view.ts` reads `ctx.envelope` (`View.ts:190-194`). A challenge is a `ProposalSubmitted` whose
+proposer is `Recheck`; there is no challenge event.
 
 ## 6. The named rules
 
-`WorkItem.transition.ts` holds each rule as a predicate over `{ before, after, command, events }`, the shape the
-catalog's rules take ([`Item.transition.ts`][item-transition]). Prove states them as invariants.
+`WorkItem.transition.ts` holds each rule over `{ before, after, command, events }` (`Aggregate.ts:133-141`),
+mirroring [`Item.transition.ts:18-27,141-158`][item-transition] (`OnlyAPersonRules` and `OnlyAnAdminRules` are
+`Effect.fn` rules reading `CurrentActor`). Prove states all eight as invariants.
 
 | Rule | Holds when |
 | --- | --- |
-| `OnlyAPersonRules` | a ruling command's events are emitted only when `ruler.agent` is none |
+| `OnlyAPersonRules` | a ruling command's events are emitted only when `CurrentActor.agent` and `ruler.agent` are none |
 | `OnlyAnAdminRules` | a ruling's events are emitted only for an admin of the key's organization |
-| `EveryRulingIsSigned` | a ruling's events are emitted only with a `Signed` whose digest is the ruling digest |
+| `EveryRulingIsSigned` | a ruling's events are emitted only when `ruler.signed` is `Some` and `signedWith` equals `keyId` (`decide` verifies SHA-256 `rulingDigest` over `ctx.commandId`, which `Transition` does not receive) |
 | `AcceptedAtTheReviewedHead` | `PublicationVersionPublished` is emitted only when the command's head was `before.head` |
 | `AWithdrawalIsFinal` | from `Withdrawn`, no command emits an event |
 | `RecordedTimeNeverGoesBack` | `after.lastRecordedAt` is at or after `before.lastRecordedAt` |
@@ -274,39 +320,44 @@ than dropping the rule.
 ## 7. The pure rules
 
 - **`AsOf.rules.ts`.** `answerAt(state, validAt, knownAt): WorkItemAnswer`, the five-step fold in [the
-  architecture](01-architecture.md#the-query). It is the only place the fold exists; the query, the projection's
-  reads and the pulse call it.
-- **`Correction.rules.ts`.** Whether a Changed starts after the version it changes, and whether a Refuted's target
-  exists and is not refuted.
+  architecture](01-architecture.md#the-query) (step 3 drops every revision named by `refutes` of any version kept in
+  step 2; step 5 picks latest `validFrom`, breaking ties by highest revision). It is the only place the fold exists;
+  the query, the projection's reads and the pulse call it.
+- **`Correction.rules.ts`.** Whether a Changed starts strictly after `validFrom` of the current unrefuted version,
+  and whether a Refuted's target exists and is not already refuted.
 - **`Digest.rules.ts`.** `proposalDigest` over the JCS form of `item`, `state`, `reason`, `validFrom`, `correction`,
-  `support` (sorted) and `probes` without their answers (sorted); `rulingDigest` over the proposal digest or the
-  item, the head, the ruling and the command id. JCS keeps Unicode as it is and has no sets ([astra-30]), so the
-  profile sorts and does not normalise: NFC and NFD give two digests.
-- **`Separation.rules.ts`.** `mayPropose(actor)`, `mayRule(actor)`, `isSelfAccepted(version)`: a version is
-  self-accepted when its proposer is a `Person` whose `memberId` is `ruledBy` ([D17]).
+  `support` pointers and digests (sorted, authorship excluded) and `probes` without their answers (sorted);
+  `rulingDigest` over `organizationId`, the proposal digest or `item`, `head`, `ruling` and `commandId`. JCS keeps
+  Unicode as it is and has no sets ([astra-30]), so the profile sorts and does not normalise: NFC and NFD give two
+  digests.
+- **`Separation.rules.ts`.** `mayPropose(actor)` (member role and any `AgentRun.maxRole` are at least `editor`),
+  `mayRule(actor)` (admin person, no `agent`), `isSelfAccepted(version)`: a version is self-accepted when its
+  proposer is a `Person` whose `memberId` is `ruledBy` ([D17]).
 - **`Queue.rules.ts`.** Groups pending proposals by item and claimed state; counts sessions (distinct
   `SessionLabel`), sources (distinct pointer targets, span left out) and independent sources; marks Behind (prepared
   against an older head) and Challenged (a pending `Recheck` proposal stands against the current version).
-- **`Sentence.rules.ts`.** Renders each read's sentence from the contract's catalogs. No read carries a sentence an
-  agent wrote ([D10]).
+- **`Sentence.rules.ts`.** `...Sentence` helpers (`laws words`) rendering each read's sentence from the contract's
+  `@beep/locale` catalogs. No read carries a sentence an agent wrote ([D10]).
 
 ## 8. The reads
 
 | Read | Block | Stands on | Who may ask |
 | --- | --- | --- | --- |
 | `GetWorkItem` | `Domain.Query` | the instance's state, through `AsOf.rules.ts` | a member; an agent with `knowledge:read` |
-| `GetWorkItemVersions` | `Domain.View`, by key | the instance's events | Benjamin |
+| `GetWorkItemVersions` | `Domain.View`, by key | the instance's events (`ctx.envelope`) | Benjamin |
 | `ListMyProposals` | `Domain.Query`, paged | `ProposalRows` | the proposer: same member and agent name |
 | `ListReviewQueue` | `Domain.Query`, paged | `ProposalRows`, `Queue.rules.ts` | Benjamin |
 | `OpenEvidence` | `Domain.Query` | `EvidenceReader` | Benjamin |
-| `ListOpenBlockers` | `Domain.Query`, paged | `VersionRows`, `AsOf.rules.ts` | Benjamin |
+| `ListOpenBlockers` | `Domain.Query`, paged | `VersionRows`, `ProposalRows` (for `Challenged`), `AsOf.rules.ts` | Benjamin |
 | `GetPulse` | `Domain.Query` | `VersionRows`, `PlanSteps` | Benjamin |
-| `GetReviewMeasures` | `Domain.Query` | `ProposalRows` | Benjamin, on the private page |
+| `GetReviewMeasures` | `Domain.Query` | `ProposalRows`, `VersionRows` (for withdrawal `openedAt`) | Benjamin, on the private page |
 
 The captures had three reads and none for pending work ([astra-2+astra-3]). The queue and own-status reads close
 that gap. In this repository a list across keys is a projection with a query that waits for it
-([`ItemRows.projection.ts:55`][item-rows]), and such a query takes `atLeast` as a View does ([opus-11+opus-12]).
-That is how [D06]'s "lists come from a View" is built.
+([`ItemRows.projection.ts:55`][item-rows], [`ImportOutcomes.query.ts:55`][import-outcomes]), and such a query takes
+`atLeast` as a View does (`Query.ts:24-45,134,250`, [opus-11+opus-12]). `ProposalRows.projection.ts` also handles
+`PublicationWithdrawn`, setting `withdrawnAt` on pending rows of that item so `ListReviewQueue` drops them and
+`ListMyProposals` marks `itemWithdrawn`. That is how [D06]'s "lists come from a View" is built.
 
 `GetWorkItem` reads one instance and does not wait on a projection. Lists read D1 rows written by projections; each
 projection applies an event once by its id ([astra-25]), and a guard fails as a constraint ([astra-21]).
@@ -329,35 +380,39 @@ Each port is a `Context.Service` in a `.port.ts` with its twin in a `.memory.ts`
 
 | Test file | Kind | It proves |
 | --- | --- | --- |
-| `Values.test.ts` | unit | round trips; an end date fails to decode; `"A\u{1F600}B"` spans count three |
-| `Digest.property.test.ts` | property | reordered support gives one digest; NFC and NFD give two |
-| `AsOf.property.test.ts` | property | the fold, T-17 at its 10:00 edge both sides, the wrong-start variant |
-| `WorkItem.story.test.ts` | story | accept, reject, withdraw, resend, head moved, `recordedAt` with the clock stepped back |
-| `Separation.story.test.ts` | story | agent, stranger and self-accepted cases on two fixture identities ([D02]) |
-| `Reads.story.test.ts` | story | queue, own status, a note's token in no other read, blockers at a cutoff |
+| `Identity.test.ts` | unit | package identity smoke test from `create-package` |
+| `Exports.test.ts` | unit | export map matches `Kinds.schema.ts`; no `./*.query` or `./*.projection`; internal `null` |
+| `Values.property.test.ts` | property | `TestSchema.Asserts` generation and round trips; `validUntil` and empty `support` fail; code-point spans |
+| `packages/knowledge/contract/test/Catalogs.test.ts` | unit | every case of every `@beep/locale` catalog has words; `NotChecked` renders `"Could not check"` |
+| `Digest.test.ts` | unit | `rulingDigest` changes on `organizationId`, `proposalDigest`, `head`, `ruling` or `commandId` |
+| `Digest.property.test.ts` | property | reordered support/probes give one digest; NFC and NFD give two |
+| `AsOf.property.test.ts` | property | the fold, T-17 at its 10:00 edge both sides, wrong-start, correction of a correction |
+| `WorkItem.story.test.ts` | story | submit, accept, reject, withdraw, probes, corrections, resend, `recordedAt`, recheck |
+| `Separation.story.test.ts` | story | agent, viewer, non-admin, stranger, stale-digest and self-accepted cases on two identities ([D02]) |
+| `Reads.story.test.ts` | story | queue, own status, `OpenEvidence`, versions, a note's token in no other read, blockers, pulse, measures |
+| `Api.test.ts` | unit | `KnowledgeServer` lists 4 commands, `KnowledgeMember` reads only, no `Client.import` or `Rewrite` |
 | `WorkItem.prove.test.ts` | Prove | the eight named rules as invariants |
-| `Knowledge.verify.test.ts` | Verify | Verify's assumptions asserted, as the catalog's |
+| `Knowledge.verify.test.ts` | Verify | Verify's assumptions asserted against `Knowledge.lock.json`, as the catalog's |
 
 Verify bounds an external system's answers by its schema, assumes decisions atomic and middleware open, and leaves
 projections and queries unchecked; the catalog's Verify test is under `test/` ([gemini-4+gemini-5]). So the reads
-are proved by stories, and the host's behaviour by hosted tests in goal 2. The order of the first forty tests is in
-[the plan](06-build-vendor-and-phased-plan.md).
+are proved by stories, and the host's behaviour by hosted tests in goal 2. The order of goal 1's fifty-four tests is
+in [the plan](06-build-vendor-and-phased-plan.md).
 
 ## 11. Not checked
 
-- The full option set of `Domain.Aggregate`, `Domain.Command`, `Domain.Query` and `Domain.View` at beta.88, beyond
-  what the catalog's files pass.
-- `S.TaggedClass` and `S.DateTimeUtc` as written, against Effect 4.2.1.
-- Whether `decide` can read the instance's key, or only the input; this design reads the input.
-- Nothing here was compiled or run.
+- Whether `decide` receives a parsed instance key beyond `ctx.id`, `ctx.commandId`, `ctx.stream`, `ctx.version` and
+  `ctx.now` (`Aggregate.ts:40-51`); this design reads `organizationId` and `item` from the input.
+- Nothing here was compiled or run; hosted CI proves type-checking and every test in goal 1 ([D03]).
 
 ## Open, for Benjamin
 
-1. **The other proposals of a queue row when one is accepted** (spine, question 2).
+1. **The other proposals of a queue row when one is accepted** (spine, question 3).
    - Recommended: those with the same state and reason close as "Already published" in the same commit; the rest
-     stay, marked Behind. This adds an event case to the accept and is decided before step 5 of goal 1.
+     stay, marked Behind. This adds an event case to the accept and is decided before goal 1 starts.
    - All stay, marked Behind, each ruled on its own.
-2. **A start later than the submit time** (spine, question 10).
+   - All close in the same commit.
+2. **A start later than the submit time** (spine, question 7).
    - Recommended: refused at submit, a new rejection `StartsInTheFuture`.
    - Allowed, and shown with its start.
 
@@ -366,15 +421,24 @@ are proved by stories, and the host's behaviour by hosted tests in goal 2. The o
 [D06]: ../decisions/2026-12-09-one-work-item-aggregate-instance-per-item.md
 [D10]: ../decisions/2026-12-09-a-publication-holds-fields-and-a-closed-reason.md
 [D11]: ../decisions/2026-12-09-a-proposal-carries-one-support-set-with-labelled-sources.md
+[D12]: ../decisions/2026-12-09-every-cleared-carries-a-witness.md
+[D13]: ../decisions/2026-12-09-a-refuted-correction-needs-a-witness-or-is-benjamins-own.md
 [D17]: ../decisions/2026-12-09-benjamins-own-claims-take-two-steps-and-say-self-accepted.md
 [R07]: ../research/07-the-lanes-merged-and-checked.md
 [map]: ../../../docs/map.md
+[kinds]: ../../../packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
+[create-pkg-data]: ../../../packages/tooling/tool/cli/src/commands/CreatePackage/CreatePackage.data.ts
 [sf]: ../../../docs/standards/schema-first.md
-[catalog-pkg]: ../../../packages/catalog/domain/package.json
+[row-reason]: ../../../packages/catalog/contract/src/Import/RowReason.catalog.ts
+[catalog-model]: ../../../packages/catalog/domain/src/Catalog.model.ts
 [catalog-actor]: ../../../packages/catalog/domain/src/Actor/Actor.context.ts
+[catalog-session]: ../../../packages/catalog/domain/src/Actor/Session.middleware.ts
 [item-aggregate]: ../../../packages/catalog/domain/src/Item/Item.aggregate.ts
+[item-rejection]: ../../../packages/catalog/domain/src/Item/Item.rejection.ts
 [item-transition]: ../../../packages/catalog/domain/src/Item/Item.transition.ts
 [item-created]: ../../../packages/catalog/domain/src/Item/events/ItemCreated.event.ts
+[evolve-by]: ../../../packages/catalog/domain/src/internal/evolveBy.ts
 [item-rows]: ../../../packages/catalog/domain/src/Item/ItemRows.projection.ts
+[import-outcomes]: ../../../packages/catalog/domain/src/Draft/ImportOutcomes.query.ts
 [undo-step]: ../../../packages/review/src/Draft/values/UndoStep.value.ts
 [review-region]: ../../../packages/review/src/Region/ReviewRegion.runtime.ts

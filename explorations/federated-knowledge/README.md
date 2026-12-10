@@ -4,7 +4,7 @@ title: Federated knowledge
 description: A knowledge domain where a person or an agent proposes an evidence-backed claim about a work item, a reviewer publishes it for a team, and a correction keeps both what was true and what was known.
 status: active
 stage: shape
-next: "the seven design documents in design/ are written and checked once by one model; owed: the five-lens review by other providers, Benjamin's answers to the open questions (reason codes first), then the brief."
+next: "the seven design documents in design/ passed the five-lens review by Gemini 4 Neon; owed: Benjamin's answers to the open questions (six before goal 1, twelve total), then the brief."
 ---
 
 # Federated knowledge
@@ -84,15 +84,17 @@ it: [architecture](design/01-architecture.md), [domain design](design/02-domain-
 [product requirements](design/03-product-requirements.md),
 [entity model and data dictionary](design/04-entity-model-and-data-dictionary.md),
 [taxonomy and words](design/05-taxonomy-and-words.md) and
-[build, vendor and the phased plan](design/06-build-vendor-and-phased-plan.md), which lists goal 1's first forty
-tests in order. One model wrote and checked them; the review by the other providers has not run.
+[build, vendor and the phased plan](design/06-build-vendor-and-phased-plan.md), which lists goal 1's fifty-four
+tests in order. All seven files were reviewed and fixed in place by Gemini 4 Neon across the five lenses (decisions,
+evidence, repository fit, tests, and person and prose).
 
 ## Open questions
 
 Each design document ends with "Open, for Benjamin". Those marked "before goal 1" in
-[the plan](design/06-build-vendor-and-phased-plan.md#open-for-benjamin) come first: the reason codes, Unknown as a
-claimed state, and what happens to a row's other proposals when one is accepted. The spine's list of ten is the
-full set.
+[the plan](design/06-build-vendor-and-phased-plan.md#open-for-benjamin) come first: the first reason codes, what
+reason a Cleared proposal carries, what happens to a row's other proposals when one is accepted, Unknown as a
+claimed state, return reasons on a rejection, and a start later than the submit time. The spine's list of twelve is
+the full set.
 
 ## Trail
 
@@ -109,4 +111,8 @@ full set.
   private page. The design documents started.
 - 2026-12-09: the spine and the six design documents written. The planned workflow stopped after the spine on the
   Claude weekly limit; the six documents were then written and checked for links, line length and consistency in one
-  session, and three defects fixed. The review by the other providers is owed.
+  session, and three defects fixed.
+- 2026-12-09: Gemini 4 Neon ran the five-lens review over all seven design files, verified 29 `file:line` citations,
+  fixed every required finding across decisions, evidence, repository fit, tests (expanded goal 1 to 54 ordered
+  tests and goal 2 to 11), and screens/prose, and added two open questions (Cleared reason before goal 1; passkey
+  storage before goal 2).
