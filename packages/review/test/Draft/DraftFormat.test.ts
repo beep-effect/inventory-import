@@ -26,7 +26,7 @@ import { StoredProgress } from "@inventory/review/SavedProgress/values/StoredPro
 import before from "../fixtures/draft-before-the-move.txt?raw"
 
 // The stored text as the saved progress atom reads and writes it.
-const Kept = S.fromJsonString(S.OptionFromNullOr(StoredProgress))
+const Kept = StoredProgress.pipe(S.OptionFromNullOr, S.fromJsonString)
 
 describe("a draft saved by the build before the move", () => {
   it.effect(
