@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:544afac5e1a57d6ca70b7aa1b5fb0c1bf771f1d6eaac1c9f7610c9534b8445f1",
+  "review_key": "similar-code:review:v1:f5bde2f01c04c66897b896d13ea9e4b6feaaf22ddf2b8b0fcce3228c8bf9aea4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ontologyTermsCode onIdentity asks whether a callee is a member of $I. failuresCode callOf asks whether a node is a call of one object's listed members. Different objects and different tests."
+}

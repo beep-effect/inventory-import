@@ -40,8 +40,22 @@ export const sendQueuedReviewAct = ({ client, act }: { readonly client: Client; 
   )
 }
 
+/** The four commands' declared rejections, each decoded back into its class; anything else as it was kept. */
+const KeptRejection = S.Union([
+  DecideRow.Command.Rejection,
+  UndoRowStep.Command.Rejection,
+  DecideGroup.Command.Rejection,
+  UndoGroup.Command.Rejection,
+  S.Unknown
+])
+
 /**
  * A refused review act and its queue disposition
+ *
+ * **Details**
+ *
+ * The rejection is decoded into its declared class wherever the queue was kept, so a held act is retried after a
+ * reload exactly as before it. A rejection no command declares is kept as it came.
  *
  * @category errors
  */
@@ -51,7 +65,7 @@ export class QueuedActRefused extends S.TaggedError<QueuedActRefused, { readonly
   "QueuedActRefused",
   {
     outcome: Outcome.annotateKey({ description: "What the queue does with the refused act" }),
-    rejection: S.Unknown.annotateKey({ description: "The command's declared rejection" })
+    rejection: KeptRejection.annotateKey({ description: "The command's declared rejection" })
   },
   { description: "A refused review act and its queue disposition" }
 ) {

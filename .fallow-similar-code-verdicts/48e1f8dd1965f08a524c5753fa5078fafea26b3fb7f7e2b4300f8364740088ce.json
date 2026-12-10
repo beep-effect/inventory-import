@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48e1f8dd1965f08a524c5753fa5078fafea26b3fb7f7e2b4300f8364740088ce",
+  "review_key": "similar-code:review:v1:e18141566b26c49c82e4b19e66418928a75a81e85c8c4d143a956130a5b33796",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

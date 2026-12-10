@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f1604d13cd9d37443ffa62ae05fd04087903ae3f9e9d78ff1e9711184300ab7f",
+  "review_key": "similar-code:review:v1:73fddfdd6ed512636e93872ef0ca5bdcd7a9c4cc90b28a34571848c3ff7e67e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ledgerGitAnswer selects commands that read ledger data; listTreeAnswer supplies the tree listing for the selected ls-tree command and simulates missing shards or an unreadable tip. One dispatches, the other implements one case."
+}

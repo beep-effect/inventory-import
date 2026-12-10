@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3628c7fd585b05f4781866b0bb8366afcdde7e4bcf38b4ada14d5574143a8f22",
+  "review_key": "similar-code:review:v1:2b28d6ce1c3427f4c74d52ba7e8bda12c9280aba76f7385ab85a5d72363fcf33",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

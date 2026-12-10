@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b8240f6122f83827dd5c17e08e0b32e7bc84b66148b3782602e62d73c37098df",
+  "review_key": "similar-code:review:v1:27e4947ce7e680ab37e18d18452ad9c5455edbc8e4a279ebc84ae46f9d37defe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memberOf (model test support) names a member after an Actor's ids; person (kernel test) builds the fixed Dana with a given role. Different fixtures."
+}

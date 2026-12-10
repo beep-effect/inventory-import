@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:405da92090e2b19dcae2cd4f01b5b6d39a56cc198b3418ec5b7d7fb1f225e737",
+  "review_key": "similar-code:review:v1:104f8407bf79df7f1984f81c3b4cef0384562345b2d0bf3c06526413bd5f49f5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "annotationsIn dispatches expression shapes to readers; methodAnnotations handles property-access calls within that dispatch."
+}

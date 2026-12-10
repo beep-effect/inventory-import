@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b6310145432bb4ae3b34b933ba9f57c8eac5bdd6b634220f635932588e4459fc",
+  "review_key": "similar-code:review:v1:a29e29eab8153dfda1775dfa95b67f9dedd61ccad4c745e102e91a7b1750eaf9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportPageSkeleton in the app shell picks the skeleton from the address before the catalog's screens have loaded; ImportPageSkeleton in catalog-web picks it from the step it is given and titles the review with the file name. Before and after the page's code arrives."
+}

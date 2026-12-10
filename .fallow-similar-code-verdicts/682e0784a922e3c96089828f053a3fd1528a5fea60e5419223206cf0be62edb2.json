@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:682e0784a922e3c96089828f053a3fd1528a5fea60e5419223206cf0be62edb2",
+  "review_key": "similar-code:review:v1:abf4f8f05c7aeeeeece9a493220c578c7f0a3c5906147d08709909fb21222402",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemGroup (item.tsx) renders `item-group` as <div> with \"group/item-group flex flex-col\"; BubbleGroup (bubble.tsx) renders `bubble-group` as <div> with \"flex min-w-0 flex-col gap-2\". The same Group part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ceb9f2ed15309f38e5094bf8dcbfd58739479897fdbc4313902939ce19d15c8",
+  "review_key": "similar-code:review:v1:0ce11a720ec5956abbd594b067662d0cde9d6fc0de0b08b292aded98c1214662",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Acting.theImportsEventSays builds a rule over each ActCounted event against the decided row after the step; Undoing.TheImportsEventSaysWhichDecisionTheRowHolds requires each ActCounted event's holds to name the row's decision, or none when undecided. Different predicates: the lower-case side is a shared guard or rule builder already written once for the rules that use it, not a copy of the other."
+}

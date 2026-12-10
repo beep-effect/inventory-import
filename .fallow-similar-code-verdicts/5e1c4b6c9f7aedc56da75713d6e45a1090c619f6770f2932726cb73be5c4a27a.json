@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5e1c4b6c9f7aedc56da75713d6e45a1090c619f6770f2932726cb73be5c4a27a",
+  "review_key": "similar-code:review:v1:ece8085440638b28c48264b9c2d89720e89c234650e31ec6167920db452b1f9e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "written renders canonical text; listsAsObjects rewrites lists as objects. Different outputs."
+}

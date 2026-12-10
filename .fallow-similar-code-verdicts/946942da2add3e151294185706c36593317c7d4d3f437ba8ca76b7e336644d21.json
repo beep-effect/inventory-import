@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:946942da2add3e151294185706c36593317c7d4d3f437ba8ca76b7e336644d21",
+  "review_key": "similar-code:review:v1:a734a9ecaeca7f9c341c5f541b75a3826e0f038e5429f70b6f7b6e9f3af60c84",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "EmptyHeader (empty.tsx) renders `empty-header` as <div> with \"flex max-w-sm flex-col items-center\"; CardHeader (card.tsx) renders `card-header` as <div> with \"@container/card-header grid auto-rows-min grid-rows-[auto_auto]\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

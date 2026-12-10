@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:999b6364e31ff18932c175034cba7fa868dc713b13ebb7c5a59fce792cf9d43c",
+  "review_key": "similar-code:review:v1:53c209ab0c7e310f6c5a8e05798e5dd29d414accc1ee69d755f9f410b1ea294c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runCapture in T3Capture.test captures through the T3 Code SQLite reader with a fixed canary secret; run in Capture.test builds the Claude Code projects reader and takes optional machine secrets."
+}

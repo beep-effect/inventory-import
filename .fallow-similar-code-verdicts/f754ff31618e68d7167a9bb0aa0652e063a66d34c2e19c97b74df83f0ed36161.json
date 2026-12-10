@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f754ff31618e68d7167a9bb0aa0652e063a66d34c2e19c97b74df83f0ed36161",
+  "review_key": "similar-code:review:v1:ef6e85a8f866dc8c1808546275a387eb95a9321829d398a8353c6df0bddb3eb7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "microsoftProvider also turns off the profile photo, which googleProvider does not. Two providers' settings that differ."
+}

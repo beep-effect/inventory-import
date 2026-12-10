@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0a8cae1d0e6bcac6f94ff82c9bc4805012c6dcad037c7ce269814c84e5837f7e",
+  "review_key": "similar-code:review:v1:5b67464492ebf480eb97ba79e5e944c6bec3ddb34374900ecee51bfe95e10609",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Dialog and DialogClose are two parts of dialog.tsx: Dialog renders <DialogPart>; DialogClose renders <DialogClosePart>. Each is the kit's one public name for its own part, with its own props type; one generic wrapper for both would hide them."
+}

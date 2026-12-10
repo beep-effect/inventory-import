@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8de28dc7c5e2c17788f2673a67c4352a56081d0c045b8ab447deb0970d0f02ce",
+  "review_key": "similar-code:review:v1:13e2eb461b14fe6d32318ea68f5aa8257aa113651a87be2cbc8df8a92811b253",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "atomNamesCode readAtomNames and wordsCode readWords are each the thin lawReadOf wrapper of their own law, one reading atomNamesOf and the other wordsOf with the file; the shared part is already lawReadOf."
+}

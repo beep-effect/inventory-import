@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:24ae0c6dd56f01ebd746156b251bd4c7e93d4e62f0469f2c4b4370b254b4ac23",
+  "review_key": "similar-code:review:v1:178434a2b2def8cd298fba791254a91773b99509825a1100c852cc4aff54f94b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "takeEscapedComments drains the composer's escaped comments into the document's trailing comment in offset order, while escapeRootTerminalComment moves a block-collection root's own trailing comment to the document."
+}

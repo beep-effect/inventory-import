@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0be9f5a69d9bc63c634884ffdb89aea9060543b3ed64ef9c40becf5fb2de08ce",
+  "review_key": "similar-code:review:v1:9170f72c14729abe9af5242bac68cc5589fff292cf7814d3dca574d0cd20fc9c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SheetHeader (sheet.tsx) renders `sheet-header` as <div> with \"flex flex-col gap-1.5 p-4\"; PopoverHeader (popover.tsx) renders `popover-header` as <div> with \"flex flex-col gap-1 text-sm\". The same Header part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:914c5659ab410edbc01ac259a598e736fa7c2f5bec9eae6c24d3d2b3db274be4",
+  "review_key": "similar-code:review:v1:28358b2ff68f64a030278964eab4bfa95b21ebec908d28275101fba42d9b3dec",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "everyTaskOf answers the task of an Every key (a bare task run in every package); rootTaskOf answers the name of a Root key (//#name). Two different cases of TurboTask, each read by its own callers."
+}

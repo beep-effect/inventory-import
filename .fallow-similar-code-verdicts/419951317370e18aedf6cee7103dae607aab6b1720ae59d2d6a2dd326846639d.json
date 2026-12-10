@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:419951317370e18aedf6cee7103dae607aab6b1720ae59d2d6a2dd326846639d",
+  "review_key": "similar-code:review:v1:384223e13787649690c73ab0e91af79a1a5bac2fde1e5713227f1a3286a701ae",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unavailable (Operators) refuses with OPERATOR_ACTIVITY_UNAVAILABLE; unavailable (recoveryActivity) refuses with RECOVERY_UNAVAILABLE. Each module's own refusal code and message."
+}

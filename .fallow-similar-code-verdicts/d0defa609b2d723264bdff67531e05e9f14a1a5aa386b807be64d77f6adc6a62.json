@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d0defa609b2d723264bdff67531e05e9f14a1a5aa386b807be64d77f6adc6a62",
+  "review_key": "similar-code:review:v1:f3d99bcd6253c359c3ff8bac4d23f39e27fd21d0434266796a0b06490b5da778",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DraftRows.test counted names the step from the change and allows holds, actor, label and madeOn overrides with no actorName; Review.story.test counted always holds its change and names the actor."
+}

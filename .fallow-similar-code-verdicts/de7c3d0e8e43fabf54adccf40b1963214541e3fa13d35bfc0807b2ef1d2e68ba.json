@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:de7c3d0e8e43fabf54adccf40b1963214541e3fa13d35bfc0807b2ef1d2e68ba",
+  "review_key": "similar-code:review:v1:df63b4d4f84c64c0f2c281b01338952b9c8dc386368caabec6bf36b7bc49eb30",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "textOf joins every character; codeOnly masks non-code characters with underscores. Different outputs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e7fa6736c5d8a2293e0ed9d6a1b92468219268711e7449980b3f5eb8f03b8164",
+  "review_key": "similar-code:review:v1:63214ea2165c89ab7a52b20118389cc522a10b1385ac9253668e91decb8baede",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's SelectFilterValue lists a TanStack column's values for a filter; the package's FilterFieldSelector lists the columns a row may filter. Different lists for different choices. The kit's copy stays while Items draws it; no step of this goal replaces it, as Items moves to the new table only in the second goal, data-table-items."
+}

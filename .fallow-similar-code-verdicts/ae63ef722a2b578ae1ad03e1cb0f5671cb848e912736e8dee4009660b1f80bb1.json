@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ae63ef722a2b578ae1ad03e1cb0f5671cb848e912736e8dee4009660b1f80bb1",
+  "review_key": "similar-code:review:v1:8f19232cc26fc853f93733f87b6d0c97dae31b3789744e77d070bbb7698111e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "expectRewritten asserts that the module-headers fix rewrites a source to its expected text and the law refuses nothing after. expectLeft asserts that the fix leaves a source unchanged with one place still refused. Opposite cases of one fix."
+}

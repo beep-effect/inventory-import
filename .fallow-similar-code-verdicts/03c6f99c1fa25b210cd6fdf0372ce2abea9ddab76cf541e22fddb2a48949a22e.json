@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:03c6f99c1fa25b210cd6fdf0372ce2abea9ddab76cf541e22fddb2a48949a22e",
+  "review_key": "similar-code:review:v1:4cf870ca6c3a31277888bf290c18feee7d55616b1536eda6fbf4aa3970190968",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unquoted in Text.schema trims and removes surrounding double quotes, undoing only escaped quotes and backslashes; quoted in Graph.schema escapes text for Turtle including newline, CR and tab. Inverse directions with different escape sets."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:245d046483788f1a76f2641050f72ac938de6b9c5da1ebb8569467d01e7586bf",
+  "review_key": "similar-code:review:v1:3584323ba71b260e1f8c487aa3155da17bed32e55124c461f8a738b2cae124c7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unreachableStates reports each state the start cannot reach. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
+}

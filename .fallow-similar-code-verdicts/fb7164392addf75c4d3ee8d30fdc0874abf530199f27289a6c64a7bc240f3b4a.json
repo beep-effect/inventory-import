@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:fb7164392addf75c4d3ee8d30fdc0874abf530199f27289a6c64a7bc240f3b4a",
+  "review_key": "similar-code:review:v1:6afe26777c71231b8331c8759ed47d3470f68150d2742a5c4720009000416015",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "SavedProgress restoredReview turns a StoredReview into a ReviewState; DraftStart toDraft turns a ReviewState into a ReviewDraft. Different directions and types."
+}

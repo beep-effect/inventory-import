@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a7f421c0b826011c911848f95382df6cfef77afc57d7b2b8d0c0e507319dd801",
+  "review_key": "similar-code:review:v1:77a1dc39e7e37fe92038043d25a2071409bc82c56b4a89e371f97c0d5b95e9b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "innerVerdict judges a binding declared inside a component by its value; judgeBinding dispatches on the binding kind. Caller and callee of one rule."
+}

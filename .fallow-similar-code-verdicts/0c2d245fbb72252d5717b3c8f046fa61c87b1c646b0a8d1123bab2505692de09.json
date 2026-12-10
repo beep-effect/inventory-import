@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0c2d245fbb72252d5717b3c8f046fa61c87b1c646b0a8d1123bab2505692de09",
+  "review_key": "similar-code:review:v1:f0c951f3cfcd9dce6570dfa7533dc49a686c85afb2b66a5716ef587ab9e552dc",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uiHoldsCode importsOf models every specifier of an import as named, default or namespace, with its source and type-only flag. processExitsCode importMeanings classifies each as the process module, its exit, or other. A full model against a classification."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f059c5b87ae4b2e48d627de72695d4b776e42495d9bdedf76added74361b47ba",
+  "review_key": "similar-code:review:v1:4ec1533ea216a226261bf3ae270cc1eedaa173026fed584e53f81c0acbac9594",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stringDies finds Effect.die calls given text, while generatorsWrapped finds non-generator functions that return Effect.gen; different laws over the same node walk."
+}

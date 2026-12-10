@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d2e2dcd8394f4896adc1587dfe23c14418a7bd2b77782423f20be8da77400382",
+  "review_key": "similar-code:review:v1:fdee4ad0103905376340e00c82adf42262d9990b48cbb98a58155e0fc1232865",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode chainCalls collects every call along a member/call chain, while idiomsCode memberCallees returns at most the one non-computed member callee of a call."
+}

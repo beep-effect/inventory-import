@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29f7287d583b7cf26a84a1a7d129938ef518d32a415b0cbdc0984bb61ad00049",
+  "review_key": "similar-code:review:v1:1458e6e327da8bae9f1f7cbc360a74cc0824aadb229f6ce135630a398476d991",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Dimensions.form.test readerSaid words a bad dimensions reading with englishReason directly, as the test's own expectation; Dimensions.form sentenceOf words it through the reader's words. The test must not read through the code it checks."
+}

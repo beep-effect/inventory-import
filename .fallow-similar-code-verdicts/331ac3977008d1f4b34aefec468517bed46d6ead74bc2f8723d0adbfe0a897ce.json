@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:331ac3977008d1f4b34aefec468517bed46d6ead74bc2f8723d0adbfe0a897ce",
+  "review_key": "similar-code:review:v1:0c68692c0e551d18f81405a85486c1441d4bd4676932f58e1a1e7d37dc3e9ed8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "promiseCode specifierName first accepts a string-literal module export name (`import { \"a-b\" as x }`) and only then falls back to tryCode identifierName, which reads identifiers only; specifierName builds on identifierName."
+}

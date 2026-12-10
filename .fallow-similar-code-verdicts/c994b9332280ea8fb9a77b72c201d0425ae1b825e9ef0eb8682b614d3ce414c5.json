@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c994b9332280ea8fb9a77b72c201d0425ae1b825e9ef0eb8682b614d3ce414c5",
+  "review_key": "similar-code:review:v1:ab38206a618fa6eed081559589552c639868279b2b217c340c750d682f1bc883",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterMenu is the outer popover toolbar menu managing the list of filters, add/reset controls, and keyboard shortcuts; DataTableFilterItem is a single filter row rendered inside it. Parent and child components."
+}

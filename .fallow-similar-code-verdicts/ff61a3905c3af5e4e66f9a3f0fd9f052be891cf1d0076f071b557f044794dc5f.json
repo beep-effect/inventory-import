@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ff61a3905c3af5e4e66f9a3f0fd9f052be891cf1d0076f071b557f044794dc5f",
+  "review_key": "similar-code:review:v1:fa2c672169f7c508b5c558126ee0ca0e4ca419de0dcc3a17beef957ba76f0d84",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mergedPullOf makes the census's PullRequestRead (branch, instants, paths, file count) through pullOf; GoalDone.test's pull makes an OpenPullRequest (title, url, body, head) for the goal's done check. Two different records for two different programs; they share only a pull request's number."
+}

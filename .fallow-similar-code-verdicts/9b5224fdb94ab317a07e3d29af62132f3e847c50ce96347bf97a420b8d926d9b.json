@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9b5224fdb94ab317a07e3d29af62132f3e847c50ce96347bf97a420b8d926d9b",
+  "review_key": "similar-code:review:v1:8e9edfc19d56a7f83b2d6dfbc19ccb0427dddf22a172ce9d63b14773386c2505",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "RowCardAnswers lays out a queue card's answers as touch-sized buttons; EditableRowAnswers lays out a grid row's quiet answers, with a hover-only Leave out when the row has no problem. Different surfaces of the review."
+}

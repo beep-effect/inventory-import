@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f98000d57eb0a25260fc4937df9d08ede4efa32e03f24d4df35a0a5334fef8d0",
+  "review_key": "similar-code:review:v1:c62c50355dfec048b23f6b8951136724e8f097b68d18ff0995223d2546a1b22e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.AnImportIsOpenedAgainOnlyByReopen requires a closed import to become open only by ReopenImport from Imported or TakenBack; Import.AndOfEverythingReplaced requires each ImportTakenBack event's restored+keptReplaced to equal replaced. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

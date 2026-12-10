@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:be0ecc4c3bdbecd1f9544777723eb3678d04929c6f4825b3064b3afe81aa693e",
+  "review_key": "similar-code:review:v1:61c649079df4be245013662f4a41fcf94893e404098eef1d27c6ccd38b0cbe2d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "getBadgeOverflow (vendored use-badge-overflow.ts) computes which badges fit on the lines; useBadgeOverflow is the hook wrapper that forwards its props to it. Wrapper and implementation, vendored."
+}

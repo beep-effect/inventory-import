@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c310802eb98fdcaa95f4c77d7dda1abdb2b4f2e4d77dbfe6336a773378920f8d",
+  "review_key": "similar-code:review:v1:732c9be2848978d43cabe96c0dfac76582d388f67c08d21f98c77e7e862e85c5",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode plainHelpersNotDual flags two-value top-level helpers that are not dual; htmlViewHelperOffsets flags functions from Html H to View Content. Different laws sharing a function-finding prelude."
+}

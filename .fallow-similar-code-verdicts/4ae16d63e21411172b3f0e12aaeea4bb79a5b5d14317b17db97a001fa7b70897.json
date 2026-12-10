@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4ae16d63e21411172b3f0e12aaeea4bb79a5b5d14317b17db97a001fa7b70897",
+  "review_key": "similar-code:review:v1:67185355fa46431a3824c2a9fb5d6c178988e6d50a14c5264993c68a0d3db809",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DropdownMenuRadioItem (dropdown-menu.tsx) renders `dropdown-menu-radio-item` as <DropdownMenuPrimitive.RadioItem> with \"relative flex cursor-default items-center\"; RadioGroupItem (radio-group.tsx) renders `radio-group-item` as <RadioGroupPrimitive.Item> with \"aspect-square size-4 shrink-0 rounded-full\". Same kind of part (Item) in two vendored components with different roles; vendored, never edited."
+}

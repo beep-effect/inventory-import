@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3d0e22612b00eae9a0ed0b07dbeed363418187698ccdd4f4c574242b62df0151",
+  "review_key": "similar-code:review:v1:75be8730df13143835af11dc492fb77cdca4e2a0161cb7112dee050e84519476",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "uncheckedCode isEncodedMake matches `S.toEncoded(...).make` calls, while componentNamesCode isWrapperCall matches memo or forwardRef calls; only callee inspection is shared."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d1e81863fefa4343a4d926584292958e0c1cf5d305e8d549c39f199b0336e376",
+  "review_key": "similar-code:review:v1:5efcb55559fb338811b19e25e32412f8e2ce9634410a940bbbd4f8b5ad497a5b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "enterQuote changes the reader's quote depth or continues a lazy line; inFence consumes the line of an open fence or closes it."
+}

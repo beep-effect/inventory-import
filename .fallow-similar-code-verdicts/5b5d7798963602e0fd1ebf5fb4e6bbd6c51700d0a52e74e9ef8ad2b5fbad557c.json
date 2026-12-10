@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5b5d7798963602e0fd1ebf5fb4e6bbd6c51700d0a52e74e9ef8ad2b5fbad557c",
+  "review_key": "similar-code:review:v1:c5b62db048c05bd0277055d5b66e7d28de942a8b0589760e21234f87e131fcf5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogTitle (dialog.tsx) renders <DialogTitlePart> with \"text-lg leading-none font-semibold\"; PopoverTitle (popover.tsx) renders <PopoverTitlePart> with \"font-medium\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

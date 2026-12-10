@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:487dfbb8aaaa244316eb8feeddf2f8c72273cf774829389ba121b8d79a927f92",
+  "review_key": "similar-code:review:v1:1171805de10218eb11f953035f8115bee689d544b57c875f28e3ac55517566e2",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "selectHeaderState (vendored data-table.tsx) selects order, pinning and visibility of a data table; selectTableState (vendored use-data-grid.ts) selects the data grid's row height, filters, sizing and undo/redo. Vendored, different tables and slices."
+}

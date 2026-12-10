@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:043b234557b5cf09e12c10ef31ed9536deca277cd0ccd3646a35f9c607eb21b9",
+  "review_key": "similar-code:review:v1:2798d2a75693b86aa62bde7b0258a6f14fa45b3c021b53236d54489faf782db4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The scratchpad's ReorderedRun reorders a run of columns with grips; the kit's DataTableSortItem edits one TanStack sort. Different jobs."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48e442f1d367bf40b08c8a00a366e1183c01a0843c74f5569363b587a64478d8",
+  "review_key": "similar-code:review:v1:bf5b8dfb759c0ef6f7671b66e862ef78052e1da5c55703b030cb82d6e1d1119b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change; Deciding.AndGetsTheNextNumber requires a recorded row act to raise the import's changes by one. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

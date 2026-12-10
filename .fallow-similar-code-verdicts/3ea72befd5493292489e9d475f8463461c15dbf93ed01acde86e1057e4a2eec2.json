@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3ea72befd5493292489e9d475f8463461c15dbf93ed01acde86e1057e4a2eec2",
+  "review_key": "similar-code:review:v1:751692b35bccf80190f9dc9f711e548f491765f180c30b26ef3e5d490835a4e6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableRangeFilter reads its bounds from a TanStack column's meta and writes the filter by filterId. The package's DataTableRangeFilter takes its bounds and two ends as props and reports through onChange, with no TanStack. Same control, different models."
+}

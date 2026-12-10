@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e6736ff46b1a744c749d1ad0b5f3a1081f420c0c454e992c80f69a48d2f8a070",
+  "review_key": "similar-code:review:v1:383fce926849fe2603aaaed3a4c7ebf35e45ae8bdc43a3a98cff5f438a520271",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Each reads whether a browser context is in its own module's private register (the contexts the capture answers, the contexts a guard is being installed on). The two-line membership read is the same; sharing it would export one module's register to the other for no rule they share."
+}

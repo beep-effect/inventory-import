@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:779fa671cfa7b22f3ad177820939e8030610888132b8b9301d4b8c13081ac0f9",
+  "review_key": "similar-code:review:v1:df4790762f9cbf45e3911a08661740fea46979b73fb36d45399dade0b4e03f1f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "MySteps.api.test undo builds the plain UndoInput the API takes, step named from the undo; Group.story.test undo makes the UndoRowStep command from undoStart."
+}
