@@ -15,7 +15,7 @@ At commit `48456a40`, the repository scored 9.2 out of 10. The new goal will kee
 | --- | --- | --- |
 | Architecture and maintainability, 25% | 9.0 | Identify the implementation owner and the point at which the live review and the model agree on collaborative undo. [Existing move 3](../../goals/alchemy-domain-uptake/PLAN.md) |
 | Verification, 25% | 9.5 | Exercise the disputed sequence through two signed-in reviewers on one real import. Specify which row values and authors must survive undo and refresh. Connect those observations to a regression test. [Current comparison](../../packages/catalog/web/test/Review/ReviewModelFold.fold.test.ts) |
-| Reproducibility and onboarding, 20% | 9.2 | Decide what evidence bounds the cost of maintaining the Alchemy pin. Account for the existing frozen install, patch checks and repin procedure. [Vendor record](../../vendor/alchemy/README.md) and [patch lifecycle](../../docs/patches.md) |
+| Reproducibility and onboarding, 20% | 9.2 | Decide what evidence bounds the cost of maintaining the Alchemy pin. Account for the existing frozen install, patch checks and repin procedure. Vendor record and [patch lifecycle](../../docs/patches.md) |
 | Release confidence, 15% | 9.0 | Choose the deployed environment and browser journey that establish release readiness for a particular revision. The baseline browser run used a local database. [Release process](../../docs/releasing.md) |
 | Documentation and standards, 15% | 9.2 | Correct the sample path in the root quick start and verify its instructions from a fresh clone. The app-relative path convention in CLAUDE.md covers that file and docs/. [Quick start](../../README.md) |
 

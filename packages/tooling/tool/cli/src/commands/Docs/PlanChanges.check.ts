@@ -19,15 +19,18 @@
  *
  * What it does not see: a table is known by its heading, so a table whose heading changed reads as one removed and one
  * added, and is refused as both; a row is known by its first cell, so a row whose first cell changed reads as one
- * removed and one added. A line of prose moved within the plan, unchanged, is no change.
+ * removed and one added. A line of prose moved within the plan, unchanged, is no change. A link whose target is not
+ * in the tree is not prose: the comparison reads it as its words, so a branch that deletes the file may take the
+ * link out and change nothing else.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { pipe } from "effect/Function"
+import { dual, pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
+import * as HashSet from "effect/HashSet"
 import * as Iterable from "effect/Iterable"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
@@ -563,6 +566,50 @@ export const planAgainstMain = (input: {
 /** A path from the root is a goal's plan. */
 const isPlan = (path: string): boolean => /^goals\/[^/]+\/PLAN\.md$/.test(path)
 
+/** One markdown link: its words and the path it names, before a `#` fragment. */
+const linkSource = String.raw`\[([^\]\n]*)\]\(([^)\s]+)\)`
+const freshLinkPattern = (): RegExp => new RegExp(linkSource, "g")
+
+/** A link target resolved from the document that holds it. An address outside the repository is none. */
+const linkedPath: {
+  (target: string): (file: string) => O.Option<string>
+  (file: string, target: string): O.Option<string>
+} = dual(2, (file: string, target: string): O.Option<string> => {
+  if (Str.startsWith("http://")(target) || Str.startsWith("https://")(target) || Str.startsWith("mailto:")(target))
+    return O.none()
+  const bare = A.head(Str.split("#")(target)).pipe(O.getOrElse(() => target))
+  const fromRoot = Str.startsWith("/")(bare)
+  const parts = A.appendAll(fromRoot ? A.empty<string>() : A.dropRight(Str.split("/")(file), 1), Str.split("/")(bare))
+  const stack = A.reduce(parts, A.empty<string>(), (acc, part) =>
+    Str.isEmpty(part) || part === "." ? acc : part === ".." ? A.dropRight(acc, 1) : A.append(acc, part)
+  )
+  return O.some(A.join(stack, "/"))
+})
+
+/** The repository paths a document's links name. */
+const linkPaths: {
+  (text: string): (file: string) => ReadonlyArray<string>
+  (file: string, text: string): ReadonlyArray<string>
+} = dual(2, (file: string, text: string): ReadonlyArray<string> =>
+  A.filterMap(A.fromIterable(text.matchAll(freshLinkPattern())), (found) => linkedPath(file, found[2] ?? ""))
+)
+
+/**
+ * The document with each link whose target is not in the tree read as its words. A link that is still there stays,
+ * so taking one out is the only change the comparison then ignores.
+ */
+const withoutMissingLinks = (input: {
+  readonly file: string
+  readonly text: string
+  readonly missing: HashSet.HashSet<string>
+}): string =>
+  input.text.replace(freshLinkPattern(), (whole, label: string, target: string) =>
+    O.match(linkedPath(input.file, target), {
+      onNone: () => whole,
+      onSome: (path) => (HashSet.has(input.missing, path) ? label : whole)
+    })
+  )
+
 /**
  * Every plan main holds that this branch changes, against main (where the branch left it, `AgainstMain.task.ts`).
  *
@@ -595,7 +642,19 @@ export const planChanges = Effect.fn("PlanChanges.check")(function* (): Effect.f
       const path = repo.join(repo.root, plan)
       if (shown.code !== 0 || !(yield* repo.exists(path))) return O.none()
       const after = yield* repo.text(path)
-      return O.some(planAgainstMain({ file: plan, before: shown.stdout, after }))
+      const gone = yield* Effect.filter(
+        A.dedupe(A.appendAll(linkPaths(plan, shown.stdout), linkPaths(plan, after))),
+        (one) => Effect.map(repo.exists(repo.join(repo.root, one)), (there) => !there),
+        { concurrency: 1 }
+      )
+      const missing = HashSet.fromIterable(gone)
+      return O.some(
+        planAgainstMain({
+          file: plan,
+          before: withoutMissingLinks({ file: plan, text: shown.stdout, missing }),
+          after: withoutMissingLinks({ file: plan, text: after, missing })
+        })
+      )
     }),
     { concurrency: 1 }
   )
