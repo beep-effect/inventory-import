@@ -89,18 +89,18 @@ export function ResultStep(props: ResultStepProps) {
         ))}
       </Views>
       <ResultParts result={result} fileName={view.fileName} />
-      {Result.match(binding, {
-        onFailure: () => <p role="alert">The result table could not be drawn. Reload the page.</p>,
-        onSuccess: (bound) => (
-          <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
+      <div className="flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-9">
+        {Result.match(binding, {
+          onFailure: () => <p role="alert">The result table could not be drawn. Reload the page.</p>,
+          onSuccess: (bound) => (
             <HeldTable
               key={bound.id}
               binding={bound}
               failed={<p role="alert">The result could not be shown. Reload the page.</p>}
             />
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
     </div>
   )
 }

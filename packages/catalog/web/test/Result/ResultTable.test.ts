@@ -141,7 +141,7 @@ describe("Result's table, read from the annotation on its row", () => {
       const table = yield* Effect.fromResult(resultTable)
       expect(marksAnEdit(table.definition.columns)).toBe(false)
       expect(A.dedupe(A.map(table.definition.columns, ({ access }) => access))).toEqual(["Reads"])
-      const resolved = yield* Effect.fromResult(resultBindingOf(ImportId.make("imp_1")))
+      const resolved = yield* Effect.fromResult(resultBindingOf(ImportId.make("00000000-0000-4000-8000-000000000001")))
       assertNone(resolved.edit)
     })
   )
@@ -163,7 +163,7 @@ describe("Result's table, read from the annotation on its row", () => {
       expect(A.map(table.columns, (column) => [column.label, drawnMarkup(column.draw(row, english))])).toEqual([
         ["Name", "Hex bolt"],
         ["Status", markup(React.createElement(StatusPill, { tone: "Neutral", children: "Already there" }))],
-        ["Reason", "Already stored."],
+        ["Reason", '<span title="Already stored.">Already stored.</span>'],
         ["SKU", `<span title="BOLT">${markup(React.createElement(Code, { children: "BOLT" }))}</span>`],
         ["Row", "8 · 2"]
       ])
