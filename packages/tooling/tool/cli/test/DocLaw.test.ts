@@ -53,38 +53,65 @@ const onePlace = (at: string) =>
   json({ files: [at], places: [{ file: at, key: at, offset: 0, message: "Give this export a lead" }] })
 const ledgersCli = Command.runWith(docLedgersCommand, { version: "0.0.0" })
 
-const gitTree = (input: {
+type GitTreeInput = {
   readonly shard: string
   readonly before: string
   readonly renamed?: string
   readonly brokenTip?: boolean
   readonly brokenTipRef?: boolean
   readonly noBaseLedger?: boolean
-}) =>
+}
+
+type GitReply = ReturnType<Repo["Service"]["run"]>
+type GitFixtureCall = {
+  readonly input: GitTreeInput
+  readonly args: ReadonlyArray<string>
+  readonly said: (stdout: string) => GitReply
+  readonly failed: (code: number) => GitReply
+}
+
+/** The fixture's main-tip and shallow-repository replies. */
+const revParseAnswer = ({ input, args, said, failed }: GitFixtureCall): GitReply => {
+  if (args[1] === "--is-shallow-repository") return said("false\n")
+  return input.brokenTipRef === true && args[3] === "refs/remotes/origin/main^{commit}"
+    ? failed(128)
+    : said("main-tip\n")
+}
+
+/** Replies to git discovery commands. */
+const basicGitAnswer = ({ input, args, said, failed }: GitFixtureCall): GitReply | undefined => {
+  if (args[0] === "show-ref") return said("")
+  if (args[0] === "rev-parse") return revParseAnswer({ input, args, said, failed })
+  if (args[0] === "symbolic-ref") return said("work\n")
+  if (args[0] === "merge-base") return said("base\n")
+  if (args[0] === "ls-files") return failed(1)
+  return undefined
+}
+
+/** The ledger shard that a base or tip tree contains. */
+const listTreeAnswer = ({ input, args, said, failed }: GitFixtureCall): GitReply => {
+  const part = `${packageA}/${input.shard}`
+  if (args[4] === "base" && input.noBaseLedger === true) return said(`${packageA}/package.json\0`)
+  if (args[4] === "main-tip" && input.brokenTip === true) return failed(128)
+  return said(`${packageA}/package.json\0${part}\0`)
+}
+
+/** Replies to git commands that read the stored ledger. */
+const ledgerGitAnswer = ({ input, args, said, failed }: GitFixtureCall): GitReply | undefined => {
+  if (args[0] === "diff") return said(input.renamed ?? "")
+  const part = `${packageA}/${input.shard}`
+  if (args[0] === "ls-tree" && args[1] === "-r") return listTreeAnswer({ input, args, said, failed })
+  if (args[0] === "show" && Str.endsWith(`:${part}`)(args[1] ?? "")) return said(input.before)
+  return undefined
+}
+
+const gitTree = (input: GitTreeInput) =>
   repoRunLayer((_, args) => {
     const said = (stdout: string) =>
       Effect.succeed(toolAnswer({ code: 0, stdout, stderr: "", bytes: new TextEncoder().encode(stdout) }))
     const failed = (code: number) =>
       Effect.succeed(toolAnswer({ code, stdout: "", stderr: "", bytes: new Uint8Array() }))
-    if (args[0] === "show-ref") return said("")
-    if (args[0] === "rev-parse") {
-      if (args[1] === "--is-shallow-repository") return said("false\n")
-      return input.brokenTipRef === true && args[3] === "refs/remotes/origin/main^{commit}"
-        ? failed(128)
-        : said("main-tip\n")
-    }
-    if (args[0] === "symbolic-ref") return said("work\n")
-    if (args[0] === "merge-base") return said("base\n")
-    if (args[0] === "diff") return said(input.renamed ?? "")
-    if (args[0] === "ls-files") return failed(1)
-    const part = `${packageA}/${input.shard}`
-    if (args[0] === "ls-tree" && args[1] === "-r") {
-      if (args[4] === "base" && input.noBaseLedger === true) return said(`${packageA}/package.json\0`)
-      if (args[4] === "main-tip" && input.brokenTip === true) return failed(128)
-      return said(`${packageA}/package.json\0${part}\0`)
-    }
-    if (args[0] === "show" && Str.endsWith(`:${part}`)(args[1] ?? "")) return said(input.before)
-    return said("")
+    return basicGitAnswer({ input, args, said, failed }) ?? ledgerGitAnswer({ input, args, said, failed }) ?? said("")
   })
 
 const withGit =
