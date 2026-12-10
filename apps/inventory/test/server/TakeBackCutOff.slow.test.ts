@@ -9,10 +9,9 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
@@ -148,7 +147,8 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
       | Effect.Error<ReturnType<typeof importedAndCutOff>>
       | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
       | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
-      | Effect.Error<ReturnType<TestClient["items"]["list"]>>,
+      | Effect.Error<ReturnType<TestClient["items"]["list"]>>
+      | Cause.NoSuchElementError,
       // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
     > {
@@ -168,10 +168,9 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
         })
       ])
       expect(view.status).toBe("TakenBack")
-      const last = A.last(view.history)
-      assertTrue(O.isSome(last), "expected the import's history to hold its take-back")
-      expect(last.value).toMatchObject({
-        _tag: "TakenBack",
+      const last = yield* Effect.fromOption(A.last(view.history))
+      expect(last._tag).toBe("TakenBack")
+      expect(last).toMatchObject({
         removed: 155,
         kept: 0,
         by: "Marcus Oyelaran",
@@ -213,15 +212,14 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       | Effect.Error<ReturnType<typeof importedAndCutOff>>
       | Effect.Error<ReturnType<TestClient["imports"]["get"]>>
       | Effect.Error<ReturnType<TestClient["items"]["list"]>>
-      | Effect.Error<ReturnType<TestClient["items"]["edit"]>>,
+      | Effect.Error<ReturnType<TestClient["items"]["edit"]>>
+      | Cause.NoSuchElementError,
       // literal-case: HttpApi group names.
       TestApiNeeds<"activity" | "imports" | "items"> | Models | SqlClient.SqlClient
     > {
       const { client, marcus, confirmed } = yield* importedAndCutOff()
       const written = yield* client.items.list().pipe(marcus)
-      const firstOption = A.head(written)
-      assertTrue(O.isSome(firstOption), "expected the import to have written an item")
-      const first = firstOption.value
+      const first = yield* Effect.fromOption(A.head(written))
       // An edit on the Items page reaches only D1: the model's walk had already removed the item.
       yield* client.items
         .edit({
@@ -248,7 +246,7 @@ layer(TypedApp)("a take-back cut off between the model and D1, then an item edit
       expect([view.takeBack.keptCount, A.map(view.takeBack.kept, (item) => item.sku)]).toEqual([1, [first.sku]])
       const left = yield* client.items.list().pipe(marcus)
       expect(A.map(left, (item) => item.sku)).toEqual([first.sku])
-      expect(logged).toContain(first.sku)
+      expect(logged).toContain("import.take_back.kept")
       expect(logged).toContain(confirmed.id)
       expect(Str.includes("the catalog's model may hold no row")(logged)).toBe(true)
     })

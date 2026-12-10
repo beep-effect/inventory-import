@@ -833,22 +833,13 @@ export const importsEndpoints = Effect.gen(function* () {
           )
         )
       if (wrote) {
-        // An item changed after the import is kept by D1, while the model's walk may already have removed it: logged by
-        // SKU, and named on the Result step with the items any take-back kept.
+        // An item changed after the import is kept by D1, while the model's walk may already have removed it: logged with
+        // the import and how many were kept, and named on the Result step with the items any take-back kept.
         const after = yield* imports.takeBackState(draft.id, actor.organizationId)
         if (A.isReadonlyArrayNonEmpty(after.kept)) {
           yield* Effect.logWarning(
             "A take-back finished late kept items changed after the import; the catalog's model may hold no row for them"
-          ).pipe(
-            Effect.annotateLogs({
-              "import.id": draft.id,
-              "import.take_back.kept": after.keptCount,
-              "import.take_back.kept_skus": A.join(
-                A.map(after.kept, (item) => item.sku),
-                ", "
-              )
-            })
-          )
+          ).pipe(Effect.annotateLogs({ "import.id": draft.id, "import.take_back.kept": after.keptCount }))
         }
       }
       return yield* find(actor, draft.id)

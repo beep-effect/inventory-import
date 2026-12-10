@@ -12,6 +12,8 @@ options:
 recommended: "Both: mend it without a press, and say it"
 answer: "Both: mend it without a press, and say it"
 decides: goals/take-back-agreement#2
+governs:
+  - packages/catalog/domain/src/Import/Imports.handler.ts
 ---
 
 # A cut-off take-back is finished for the person, and said

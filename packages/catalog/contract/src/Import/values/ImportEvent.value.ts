@@ -5,10 +5,10 @@
  * @packageDocumentation
  */
 
+import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
-import { BoolKeyDefaultFalse } from "@beep/schema/SchemaUtils/withKeyDefaults"
 
 import { Instant } from "@inventory/kernel/Text"
 
@@ -58,10 +58,13 @@ export const ImportEvent = S.TaggedUnion({
       description:
         "Every item it kept because someone had changed it since (one it created, or one it replaced), across all the confirms it reversed"
     }),
-    finishedLate: BoolKeyDefaultFalse.annotateKey({
-      description:
-        "The take-back's request was cut off after the catalog's model took the import back, and the server finished D1's take-back later, on a read or a reopen; false when the press finished it"
-    })
+    finishedLate: S.Boolean.pipe(
+      S.withConstructorDefault(Effect.succeed(false)),
+      S.annotateKey({
+        description:
+          "The take-back's request was cut off after the catalog's model took the import back, and the server finished D1's take-back later, on a read or a reopen; false when the press finished it"
+      })
+    )
   }
 }).pipe(
   $I.annotate("ImportEvent", { description: "A confirm of an import, or the take-back of one" }),
@@ -130,7 +133,7 @@ export declare namespace ImportEvent {
       readonly removed: number
       readonly restored: number
       readonly kept: number
-      readonly finishedLate?: boolean
+      readonly finishedLate: boolean
     }
   }
 }
