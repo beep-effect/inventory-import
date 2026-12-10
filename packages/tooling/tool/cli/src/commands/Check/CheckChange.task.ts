@@ -43,6 +43,24 @@ export const changedSince = (from: string): Effect.Effect<ReadonlyArray<string>,
   pathsSince({ from, flags: [] })
 
 /**
+ * The paths the branch changes against `origin/main`: those changed since their merge base, the working tree's and
+ * untracked ones included, from the repository's root. Fails when there is no `origin/main` or no merge base.
+ *
+ * @category programs
+ */
+export const branchPaths = Effect.fn("Check.branchPaths")(function* (): Effect.fn.Return<
+  ReadonlyArray<string>,
+  RepoError,
+  Repo
+> {
+  const repo = yield* Repo
+  const merge = yield* repo.run("git", ["merge-base", "HEAD", "origin/main"])
+  if (merge.code !== 0)
+    return yield* RepoError.make({ path: "origin/main", message: `No merge base with origin/main: ${merge.stderr}` })
+  return yield* changedSince(Str.trim(merge.stdout))
+})
+
+/**
  * Every path changed since a commit, the working tree's and untracked ones included, from the repository's root, with
  * no rename found: a deleted file is named, and a moved one by both its names.
  *

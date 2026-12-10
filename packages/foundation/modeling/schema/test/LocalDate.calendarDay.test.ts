@@ -1,4 +1,4 @@
-// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/schema/test/LocalDate.calendarDay.test.ts (MIT, see LICENSE). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
+// Vendored from beep-effect aad74bf165be:packages/foundation/modeling/schema/test/LocalDate.calendarDay.test.ts (MIT, see LICENSE). Patched on purpose: the patch and its reason are in vendor.json (patches) and in the patches bun run beep vendor sync applies (sourcePatches). Do not edit: bun run beep vendor check compares the rest of this file with its recorded hash.
 import { fcRuns } from "./support/fcRuns.ts";
 import { CalendarDay, calendarDayFromParts, calendarDayPattern } from "@beep/schema/LocalDate";
 import { it } from "@effect/vitest";
@@ -105,8 +105,8 @@ describe("CalendarDay", () => {
   );
 
   it("calendarDayFromParts pads small years and refuses fractional, negative and non-finite parts", () => {
-    assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), "0004-02-29");
-    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), "2024-03-04");
+    assertSome(calendarDayFromParts({ year: 4, month: 2, day: 29 }), CalendarDay.make("0004-02-29"));
+    assertSome(calendarDayFromParts({ year: 2024, month: 3, day: 4 }), CalendarDay.make("2024-03-04"));
     for (const parts of [
       { year: 0, month: 1, day: 1 },
       { year: 10_000, month: 1, day: 1 },

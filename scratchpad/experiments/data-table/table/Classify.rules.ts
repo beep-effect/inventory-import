@@ -26,7 +26,7 @@ import type { Presence, PropertyType } from "@beep/table-schema/Property"
 import { ArrayType, PropertyType as PropertyTypes, StructFieldType, StructType } from "@beep/table-schema/Property"
 import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
 import { UntypedField, UntypedReason } from "@beep/table-schema/UntypedField.schema"
-import { DateValue, Day } from "@beep/table-schema/Value"
+import { DateValue } from "@beep/table-schema/Value"
 import type { ValueFormat } from "@beep/table-schema/ValueFormat"
 
 import type { ValueType, ValueTypes } from "./ValueType.ts"
@@ -75,13 +75,9 @@ const refuse: {
   (path: ReadonlyArray<string>, reason: UntypedReason): Classify
 } = dual(2, (path: ReadonlyArray<string>, reason: UntypedReason): Classify => refused(path, reason))
 
-/** The identifiers that mean a calendar day: the repository's `CalendarDay`, and the port's `Day` and `DateValue`. */
+/** The identifiers that mean a calendar day: the repository's `CalendarDay`, and the port's `DateValue`. */
 const dayIdentifiers: ReadonlyArray<string> = A.filter(
-  [
-    SchemaAST.resolveIdentifier(CalendarDay.ast),
-    SchemaAST.resolveIdentifier(Day.ast),
-    SchemaAST.resolveIdentifier(DateValue.ast)
-  ],
+  [SchemaAST.resolveIdentifier(CalendarDay.ast), SchemaAST.resolveIdentifier(DateValue.ast)],
   P.isString
 )
 
@@ -415,7 +411,7 @@ const agree: {
  * | Decoded AST node (after `SchemaAST.toType`) | Data type |
  * | --- | --- |
  * | any node whose `identifier` names a known value type | that value type's tag, if it fits the structure |
- * | `String` whose identifier is `CalendarDay`'s, `Day`'s or `DateValue`'s | `Date` |
+ * | `String` whose identifier is `CalendarDay`'s or `DateValue`'s | `Date` |
  * | `String`, `TemplateLiteral` | `String` |
  * | `Literal` string, `Union` of string `Literal`s, all-string `Enum` | `String`, `options` the literals |
  * | `Number` with the `isInt` check | `Integer` (a safe integer, P2) |

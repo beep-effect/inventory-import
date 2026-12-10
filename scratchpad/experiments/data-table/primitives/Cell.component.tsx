@@ -13,7 +13,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
-import type { Day } from "@beep/table-schema/Value"
+import type { CalendarDay } from "@beep/schema/LocalDate"
 import type { FormatRefusedReason } from "@beep/table-schema/ValueFormatBehavior"
 
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
@@ -62,7 +62,7 @@ const CellDecimal = (props: CellDecimalProps) => <CellTitledText text={formatDec
 
 // A day reads as written, year-month-day, in figures that line up (and with no hover title, as today's Items day
 // cells).
-type CellDateProps = CellProps<Day>
+type CellDateProps = CellProps<CalendarDay>
 
 const CellDate = (props: CellDateProps) => <span className="tabular-nums">{props.value}</span>
 
