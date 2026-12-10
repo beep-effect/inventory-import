@@ -9,7 +9,6 @@ import { expect, it } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
-import { identity } from "effect/Function"
 import * as O from "effect/Option"
 import type * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
@@ -60,9 +59,9 @@ const anyId = RequestId.make("0190a5c2-7b1e-4c3a-9f10-4d2e8b6a1c6f")
 /** A retry's decision without the fresh id a resend is given, so two decisions on the same act compare. */
 const withoutFreshId = (retry: Retry): Retry =>
   Retry.match(retry, {
-    Hold: identity,
-    Drop: identity,
-    Send: ({ act }) => RetrySend.make({ act: QueuedReviewAct.make(Struct.assign(act, { commandId: anyId })) })
+    Hold: (hold): Retry => hold,
+    Drop: (drop): Retry => drop,
+    Send: ({ act }): Retry => RetrySend.make({ act: QueuedReviewAct.make(Struct.assign(act, { commandId: anyId })) })
   })
 
 /** The refusals the entries hold, in order. */
@@ -157,11 +156,17 @@ it.effect(
       ),
       back
     )
-    const before = yield* Effect.forEach(decided, ([[act, refusal]]) =>
-      retryQueuedReviewAct({ client, act, refusal, read }).pipe(Effect.map(withoutFreshId), Effect.orDie)
+    const before = yield* Effect.forEach(
+      decided,
+      ([[act, refusal]]) =>
+        retryQueuedReviewAct({ client, act, refusal, read }).pipe(Effect.map(withoutFreshId), Effect.orDie),
+      { concurrency: 1 }
     )
-    const after = yield* Effect.forEach(decided, ([[act], refusal]) =>
-      retryQueuedReviewAct({ client, act, refusal, read }).pipe(Effect.map(withoutFreshId), Effect.orDie)
+    const after = yield* Effect.forEach(
+      decided,
+      ([[act], refusal]) =>
+        retryQueuedReviewAct({ client, act, refusal, read }).pipe(Effect.map(withoutFreshId), Effect.orDie),
+      { concurrency: 1 }
     )
     expect(A.map(before, (retry) => retry.kind)).toEqual(["Hold", "Hold", "Send"])
     expect(after).toEqual(before)
