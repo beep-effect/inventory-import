@@ -6959,6 +6959,15 @@
       "rationale": "stringifyFilterDate (vendored data-table-utils.ts) writes a parsed date as a local day string or ''; stringifyFilterValue writes any value (ISO for a Date, JSON for objects)."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:0667bf53c79673f5d690441799aca1756439146706181bcba57864758f3b4953",
+      "review_key": "similar-code:review:v1:fad564888e1890851a44987280d9ba747fe20c0047137465d28c012cc1185e1e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "tsconfig's roundTrips registers an it.effect.prop test suite supporting an optional canonicalize transform, whereas jsonl's roundTrip returns a composable Effect helper returning the decoded value T."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:2bdd29f37feb6a1e42b3cdbea0854db0db89a8c637724b888a71295e1e8583af",
       "review_key": "similar-code:review:v1:fa5e6e3d617bf216010ccedaed70f40b125807c064c9018d51fea68a7f8fca0f",
       "candidate_worthy": true,

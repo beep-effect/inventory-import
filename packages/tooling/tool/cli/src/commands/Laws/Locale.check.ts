@@ -28,6 +28,7 @@ const readerTextLeftOut = [
   "apps/inventory/cli/",
   "apps/docs/",
   "packages/foundation/modeling/semver/",
+  "packages/foundation/modeling/tsconfig/",
   "packages/foundation/modeling/github-commands/",
   "packages/foundation/modeling/github-references/",
   "packages/foundation/modeling/iri/",
