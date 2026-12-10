@@ -180,6 +180,17 @@ const StandIn = (props: { readonly icon: React.ReactNode; readonly label: string
   </Button>
 )
 
+// The Group menu's place while its code loads, drawn as the menu draws it: its icon alone while nothing is grouped
+// (`groupIconAlone`).
+const GroupStandIn = (props: { readonly groupBy: ReadonlyArray<string> }) =>
+  groupIconAlone(props.groupBy) ? (
+    <Button variant="outline" size="icon" disabled aria-label={groupWords.group}>
+      <ListTree className="text-muted-foreground" />
+    </Button>
+  ) : (
+    <StandIn icon={<ListTree className="text-muted-foreground" />} label={groupWords.group} />
+  )
+
 const columnNamed: {
   (name: string): <Row>(binding: TableBinding<Row>) => O.Option<ResolvedColumn<Row>>
   <Row>(binding: TableBinding<Row>, name: string): O.Option<ResolvedColumn<Row>>
@@ -932,25 +943,23 @@ const DerivedTable = <Row,>(props: {
         <LazyScreen screen={filterMenu} props={{ table: said }} />
       </React.Suspense>
       {/* An addition after today's Sort and Filter: the Group menu (View stays last, as today's). */}
-      <React.Suspense
-        fallback={
-          // Drawn as the menu draws it: its icon alone while nothing is grouped (`groupIconAlone`).
-          groupIconAlone(view.groupBy) ? (
-            <Button variant="outline" size="icon" disabled aria-label={groupWords.group}>
-              <ListTree className="text-muted-foreground" />
-            </Button>
-          ) : (
-            <StandIn icon={<ListTree className="text-muted-foreground" />} label={groupWords.group} />
-          )
-        }
-      >
+      <React.Suspense fallback={<GroupStandIn groupBy={view.groupBy} />}>
         <LazyScreen screen={groupMenu} props={{ columns: ordered, view: binding.view }} />
       </React.Suspense>
     </DataTableToolbar>
   )
-  const toolbar = props.held === 0 ? null : drawToolbar()
   // The line under the toolbar: what the last save or undo did. Nothing, and no room, until the first.
   const lineBar = O.match(props.edit, { onNone: () => null, onSome: ({ kit }) => <EditLineBar kit={kit} /> })
+  // The toolbar and the line under it, over a list that holds rows.
+  const bars =
+    props.held === 0
+      ? O.none()
+      : O.some(
+          <>
+            {drawToolbar()}
+            {lineBar}
+          </>
+        )
   const empty =
     props.held === 0 ? (
       binding.words.none
@@ -1265,12 +1274,7 @@ const DerivedTable = <Row,>(props: {
   const cardsFrame = () => (
     // As narrow as a phone: the rows as cards, the toolbar above them; the cards span the page's gutters.
     <div className="-mx-4 flex min-h-0 flex-1 flex-col sm:-mx-9">
-      {props.held > 0 && (
-        <div className="px-3 pb-2">
-          {toolbar}
-          {lineBar}
-        </div>
-      )}
+      {O.match(bars, { onNone: () => null, onSome: (shown) => <div className="px-3 pb-2">{shown}</div> })}
       <DataTableCards
         label={binding.label}
         empty={empty}
@@ -1288,14 +1292,7 @@ const DerivedTable = <Row,>(props: {
   const tableFrame = () => (
     <DataTable
       label={binding.label}
-      toolbar={
-        props.held === 0 ? null : (
-          <>
-            {toolbar}
-            {lineBar}
-          </>
-        )
-      }
+      toolbar={O.getOrNull(bars)}
       {...O.match(edit, { onNone: () => ({}), onSome: (found) => ({ edit: found }) })}
       grid={marksAnEdit(binding.columns)}
       columns={A.map(slots, place)}
