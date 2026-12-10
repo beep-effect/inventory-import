@@ -103,7 +103,7 @@ The workflow entries have no workerd test of their own; the step's clock check i
 review, not by a run. `apps/model/src` declares no SQL tables of its own for the Catalog and Usage objects; the
 Alchemy runtime's tables are captured too, and their width is checked when phase 2's first capture runs, not here.
 
-## Phase 2: the final transfer (Steps 1–4 done; paused at Step 5 on Cloudflare 10208)
+## Phase 2: the final transfer (Steps 1–6 done; Step 7 partial — blocked before activation on Cloudflare Error 1102)
 
 Each step below records what ran on 2026-12-09/10 UTC and where phase 2 paused.
 
@@ -156,14 +156,14 @@ Each step below records what ran on 2026-12-09/10 UTC and where phase 2 paused.
      workflow + alarm runtime).
    - Rolled legacy `inventory-modelworker-staging-4vfdodjsbvtbwil3` back to version #89 (`da5c5c8c…`) and deleted only
      the temporary rehearsal operator Workers, Workflows and capsule D1 buffers. Nothing in the legacy stage was deleted.
-5. **Adopt (paused on Cloudflare 10208).** Registered `inventory-import-staging.workers.dev`, bootstrapped
+5. **Adopt (done on 2026-12-10 at `243c19a9dc`).** Registered `inventory-import-staging.workers.dev`, bootstrapped
    `alchemy-state-store` in `86180979…`, registered the restored `Database` (`4373ed9c…`) and `ModelWorker`
    (`4be8373d…`, `Catalog.Domain` `f76f6fbc…`, `Usage.Domain` `2481ed01…`) in `alchemy-state-store`, and passed
    `bun run beep infra plan-check --require-existing-data` (`[Database] update`, `[ModelWorker] update`).
    - `Database` (`4373ed9c…`) updated cleanly in place (`noop` on re-plan), along with `SignInSecret` and the four
      non-cron workflows (`AlchemyDomainMigration`, `Catalog.DomainBackfill`, `Usage.DomainBackfill`,
      `Usernames.DomainBackfill`).
-   - `ConfirmPlanSweep` (scheduled Workflow, cron `0 * * * *`) failed with HTTP 403, code `10208`:
+   - `ConfirmPlanSweep` (scheduled Workflow, cron `0 * * * *`) initially failed with HTTP 403, code `10208`:
      `workflows.api.error.workflow.cron_requires_paid_plan`. Benjamin upgraded `Inventory Import Staging` (`86180979…`)
      to Workers Paid and confirmed it showed Active
      ([decision](../../../explorations/agent-autonomy/decisions/2026-12-09-staging-account-uses-workers-paid-and-approves-empty-stub-exception.md)).
@@ -174,21 +174,68 @@ Each step below records what ran on 2026-12-09/10 UTC and where phase 2 paused.
      - **Endpoint:** `PUT /accounts/86180979…/workflows/inventory-confirmplansweep-staging-odzixagulfczah4y`
      - **HTTP status:** `403`, **`cf-ray`:** `a6782db58dcc8569-MSP`
      - **Body:** `{"success":false,"messages":[],"errors":[{"code":10208,"message":"workflows.api.error.workflow.cron_requires_paid_plan"}],"result":null}`
-   - More than three hours later, Benjamin authorized one additional propagation check and directed staying paused for
-     Cloudflare support if `10208` persisted
+   - More than three hours later, Benjamin authorized one additional propagation check
      ([decision](../../../explorations/agent-autonomy/decisions/2026-12-09-retry-step-5-once-then-pause-for-cloudflare-support.md)).
      Both the Alchemy deploy (`2026-12-10T03:56:51Z`) and a direct witness call returned the same `10208` refusal:
      - **UTC:** `2026-12-10T03:57:23.483Z`
      - **Endpoint:** `PUT /accounts/86180979…/workflows/inventory-confirmplansweep-staging-odzixagulfczah4y`
      - **HTTP status:** `403`, **`cf-ray`:** `a679533e1c288569-MSP`
      - **Body:** `{"success":false,"messages":[],"errors":[{"code":10208,"message":"workflows.api.error.workflow.cron_requires_paid_plan"}],"result":null}`
-   - Deploy attempts remain paused here pending Cloudflare support. Restored `Database` (`4373ed9c…`) and
-     `ModelWorker` (`4be8373d…`) remain intact in `86180979…`; `Website` is not deployed yet.
-6. **Deploy** (not started — waits on Cloudflare `10208` resolution): run the full isolated stage deploy with
-   `--retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker`.
-7. **Verify** (not started): sign-in with the staging test account, tenant isolation between the two test organizations,
-   and existing imports on the isolated stage.
-8. **Stop** (held): the GitHub stack's apply and `STAGING_DEPLOY_ENABLED` remain held for Benjamin.
+   - Benjamin then moved `ConfirmPlanSweep`'s hourly schedule off the Workflow (`schedules: []`) and onto a Worker Cron
+     Trigger (`0 * * * *`) on `ModelWorker`
+     ([decision](../../../explorations/agent-autonomy/decisions/2026-12-10-the-hourly-sweep-moves-to-a-worker-cron-trigger.md);
+     implemented in [#1577](https://github.com/beep-effect/inventory-import/pull/1577), landed in `main` via
+     [#1594](https://github.com/beep-effect/inventory-import/pull/1594) at `243c19a9dc`).
+   - Before resuming Step 5, verified legacy staging (`29979135…`) remained quiesced (HTTP 404) and compared all 42
+     tables between legacy D1 and restored D1 `4373ed9c…`: zero application table row-count differences (only
+     `__alchemy_migrations`, 24 vs 35 after the already-applied Step 5 migrations).
+   - Ran `alchemy deploy --stage staging --include Database --include ModelWorker --yes --no-input` (`2026-12-10T06:56:54Z`–`06:57:08Z`):
+     `ConfirmPlanSweep` (`inventory-confirmplansweep-staging-odzixagulfczah4y`) created with `schedules: null`, and
+     `ModelWorker` (`inventory-modelworker-staging-4vfdodjsbvtbwil3`, `4be8373d…`) updated in place with
+     `deletedClasses: []`, preserving `Catalog.Domain` (`f76f6fbc…`) and `Usage.Domain` (`2481ed01…`), adding
+     `Usernames.Domain` (`79f85a40…`), and reconciling Cron Trigger `0 * * * *`.
+6. **Deploy (done on 2026-12-10 at `243c19a9dc`).** Dry-run plan passed
+   `bun run beep infra plan-check --require-existing-data` (`32 resources`, `Database` and `ModelWorker` both `noop`,
+   zero destructive actions). Ran the full guarded deploy (`2026-12-10T06:57:48Z`–`06:58:09Z`) with
+   `--retain-protected-resource Database=Cloudflare.D1Database --retain-protected-resource ModelWorker=Cloudflare.Worker`:
+   - `Catalog.DomainBackfillRun` backfilled `projection:DraftRows#1`, `projection:ImportBatches#1`, and
+     `projection:ItemRows#2` in 6.6s.
+   - `Website` (`inventory-website-staging-hgxdu2givsgjk2yz`) deployed to
+     `https://inventory-website-staging-hgxdu2givsgjk2yz.inventory-import-staging.workers.dev`.
+   - Readback confirmed `Website` is bound to restored D1 `4373ed9c…` and service
+     `inventory-modelworker-staging-4vfdodjsbvtbwil3`, and `ModelWorker` retains D1 `4373ed9c…`, `Catalog.Domain`
+     `f76f6fbc…`, `Usage.Domain` `2481ed01…`, `Usernames.Domain` `79f85a40…`, and cron `0 * * * *`.
+7. **Verify (partial — blocked before activation on Cloudflare Error 1102).** Probed
+   `https://inventory-website-staging-hgxdu2givsgjk2yz.inventory-import-staging.workers.dev` on `2026-12-10` (~06:59–07:04 UTC)
+   without modifying catalog data:
+   - **Verified passing:**
+     - Unauthenticated isolation: `GET /` → HTTP 200; `GET /api/v1/items`, `/api/v1/items/page`, `/api/v1/imports/open`,
+       and `/api/v1/imports/past` all returned HTTP 401; wrong password on `/api/auth/sign-in/email` returned HTTP 401;
+       signed-out `/api/v1/identity/session` offered 0 test accounts with `passwordExposed: false`; rate limiting
+       returned HTTP 429 on repeated sign-in calls.
+     - Test-account sign-in (when an invocation stayed under 10ms CPU): both single-organization test accounts signed in
+       with `STAGING_TEST_ACCOUNT_PASSWORD` (HTTP 200) and resolved to their own organization (`org_prairie` and
+       `org_northline`).
+     - Restored data continuity: `org_prairie` read its restored items (`GET /api/v1/items` → HTTP 200; D1 `item` holds
+       155 rows for `org_prairie` and 472 total across all organizations) and its restored Acceptance import
+       (`GET /api/v1/imports/past` → HTTP 200: `items_messy.csv`, `rowCount: 200`, `status: "Imported"`, `items: 155`,
+       `notImported: 45`; D1 `importOutcome` holds 200 rows for `org_prairie`). `org_northline` read 0 items
+       (`GET /api/v1/items` → HTTP 200, `[]`) and its 2 restored `TakenBack` imports (`GET /api/v1/imports/past` →
+       HTTP 200; 41 not imported each).
+     - Cross-tenant isolation: `org_northline` reading `org_prairie`'s import returned HTTP 404, and `org_prairie`
+       reading `org_northline`'s import returned HTTP 404.
+   - **Blocked on Cloudflare runtime CPU cap (`HTTP 503 / Error 1102: Worker exceeded resource limits`):**
+     - `POST /api/auth/sign-in/email` intermittently returned `HTTP 503 / Error 1102` in ~210ms wall time during scrypt
+       password verification (`cf-ray: a67a5fb958d5102a-MSP`, `a67a5fba9ee0102a-MSP`, `a67a608ffaa8a600-MSP`,
+       `a67a62ba0c6fa21b-MSP`, `a67a632f89601425-MSP` at `2026-12-10T07:03:02Z`).
+     - `GET /api/v1/imports/open` for `org_northline` and `GET /api/v1/imports/:id` for own imports on both
+       `org_prairie` and `org_northline` returned `HTTP 503 / Error 1102`.
+     - Legacy staging (`29979135…`) has identical Worker settings (`limits: null`, `usage_model: "standard"`). Together
+       with the earlier Workflows `10208` refusal on `86180979…`, this indicates Cloudflare is still enforcing Workers
+       Free limits (10ms CPU cap) on `Inventory Import Staging` (`86180979…`) despite Workers Paid showing Active in the
+       dashboard. Activation cannot proceed until Cloudflare resolves the Workers Paid runtime entitlement on `86180979…`
+       and the sign-in and `GET /api/v1/imports/:id` / `/open` checks pass without `Error 1102`.
+8. **Stop (held):** the GitHub stack's apply and `STAGING_DEPLOY_ENABLED` remain held for Benjamin.
 
 Legacy staging in `29979135…` remains intact and quiesced (404 on `workers.dev`); re-enabling `workers.dev` on
 `inventory-website-staging-udqx6w33wfxvivtb` restores it immediately if needed before activation. If legacy
