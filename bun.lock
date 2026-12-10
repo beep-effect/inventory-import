@@ -869,11 +869,17 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/package-json": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/spdx": "workspace:*",
+        "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
+        "ajv": "8.20.0",
+        "ajv-formats": "3.0.1",
         "vitest": "catalog:",
       },
     },

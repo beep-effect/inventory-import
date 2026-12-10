@@ -351,6 +351,11 @@ export const secretFieldsSpec: ListedSpec = {
       file: "packages/foundation/modeling/package-json/src/Person.schema.ts",
       places: 2,
       reason: "public package.json author and contributor email metadata is published text, not a credential"
+    },
+    {
+      file: "packages/foundation/modeling/sbom/src/SbomDocument.ts",
+      places: 1,
+      reason: "public SPDX and CycloneDX SBOM contact email metadata is published text, not a credential"
     }
   ]
 }
