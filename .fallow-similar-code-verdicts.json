@@ -7346,8 +7346,8 @@
       "rationale": "blocksCode exportedBy returns only exported names including local `export { }` specifiers, while commentsCode declaredBy returns the names any top-level statement declares, plus 'default' for a default export."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:6c2b11163f8611f140737b5842a6d9c1ee2289c402d4c0d88061cfde8b25d71d",
-      "review_key": "similar-code:review:v1:d314734300da07173b83c4bdc35e1a74642eee5cd89e1dede2f4ccfa3f1a6540",
+      "candidate_id": "similar-code:candidate:v1:2cf1a65fd76825842fde309be53a997671f274e7efd86f3bc00fb7492cf85de2",
+      "review_key": "similar-code:review:v1:16117a6def5d8ff63f0b16696b6a48ef19f8bc33a34b2077688f3cc2071a5a21",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
@@ -22347,6 +22347,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e73fb1df838ad49c4c5ec48d1232b8ad8cad0275016bb9e09d75230fdd718653",
+      "review_key": "similar-code:review:v1:a29084baf219dcb5e6605aa11980b8357d9ae35244c2a82f4cae2673ffb4a802",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "readPackage resolves a package's tsconfigs, preloads compiled programs, and maps pkg.files over readPackageFile; readPackageFile searches those programs for one file and either marks it unread or extracts its APIs and diagnostics."
     }
   ]
 }

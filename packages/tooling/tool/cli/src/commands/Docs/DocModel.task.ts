@@ -395,13 +395,18 @@ const workspaceInputs = Effect.fnUntraced(function* ({
     })
   }
   const repo = yield* Repo
+  const fs = yield* FileSystem.FileSystem
   const extractor = yield* DocExtractor
   const hash = yield* extractor.workspaceHash(all)
   yield* writeFingerprint({ file: repo.join(repo.root, workspaceFingerprint), hash })
   yield* extractor.preparePackages({
     packages: all,
     workspaceHash: hash,
-    onPackage: (prepared) => prepareOnePackage(prepared)
+    onPackage: (prepared) =>
+      prepareOnePackage(prepared).pipe(
+        Effect.provideService(Repo, repo),
+        Effect.provideService(FileSystem.FileSystem, fs)
+      )
   })
   return [ModelFinding.cases.Inputs.make({ output: workspaceFingerprint })]
 })
@@ -518,9 +523,13 @@ const writeTargets = Effect.fnUntraced(function* ({
 })
 
 const hasLocalTargets = (target: ModelTarget): Effect.Effect<boolean, RepoError, Repo> =>
-  !target.local || O.isNone(target.one)
-    ? Effect.succeed(true)
-    : Effect.flatMap(Repo, (repo) => repo.exists(repo.join(repo.root, target.one.value.dir, ".data/docs/targets.json")))
+  target.local
+    ? O.match(target.one, {
+        onNone: () => Effect.succeed(true),
+        onSome: (pkg) =>
+          Effect.flatMap(Repo, (repo) => repo.exists(repo.join(repo.root, pkg.dir, ".data/docs/targets.json")))
+      })
+    : Effect.succeed(true)
 
 const isCurrentModel = (input: {
   readonly stored: O.Option<Stored>

@@ -270,31 +270,20 @@ interface CompiledConfig {
   readonly inputs: MutableHashMap.MutableHashMap<string, string>
 }
 
+interface SessionFs {
+  readonly readText: (filePath: string) => O.Option<string>
+  readonly fileExists: (filePath: string) => boolean
+  readonly dirExists: (dirPath: string) => boolean
+  readonly realpath: (filePath: string) => string
+}
+
 interface CompilerSession {
   readonly root: string
   readonly registry: ts.DocumentRegistry
-  readonly bundledProject: Project
-  readonly bundledTexts: MutableHashMap.MutableHashMap<string, O.Option<string>>
-  readonly diskTexts: MutableHashMap.MutableHashMap<string, O.Option<string>>
-  readonly diskFiles: MutableHashMap.MutableHashMap<string, boolean>
-  readonly diskDirs: MutableHashMap.MutableHashMap<string, boolean>
-  readonly realpaths: MutableHashMap.MutableHashMap<string, string>
+  readonly fs: SessionFs
   readonly parsedSources: MutableHashMap.MutableHashMap<string, ts.SourceFile>
   readonly pathHashes: MutableHashMap.MutableHashMap<string, string>
 }
-
-const makeCompilerSession = (root: string): CompilerSession => ({
-  root,
-  registry: ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, root),
-  bundledProject: new Project({ useInMemoryFileSystem: true }),
-  bundledTexts: MutableHashMap.empty(),
-  diskTexts: MutableHashMap.empty(),
-  diskFiles: MutableHashMap.empty(),
-  diskDirs: MutableHashMap.empty(),
-  realpaths: MutableHashMap.empty(),
-  parsedSources: MutableHashMap.empty(),
-  pathHashes: MutableHashMap.empty()
-})
 
 const cachedLookup = <V>(input: {
   readonly cache: MutableHashMap.MutableHashMap<string, V>
@@ -309,68 +298,62 @@ const cachedLookup = <V>(input: {
     })
   )
 
-const sessionBundledText =
-  (session: CompilerSession) =>
-  (filePath: string): O.Option<string> =>
+const makeCompilerSession = (root: string): CompilerSession => {
+  const bundledProject = new Project({ useInMemoryFileSystem: true })
+  const bundledTexts = MutableHashMap.empty<string, O.Option<string>>()
+  const bundledText = (filePath: string): O.Option<string> =>
     cachedLookup({
-      cache: session.bundledTexts,
+      cache: bundledTexts,
       key: filePath,
       compute: () =>
-        O.map(O.fromUndefinedOr(session.bundledProject.addSourceFileAtPathIfExists(filePath)), (source) =>
-          source.getFullText()
-        )
+        O.map(O.fromUndefinedOr(bundledProject.addSourceFileAtPathIfExists(filePath)), (source) => source.getFullText())
     })
-
-const sessionReadText =
-  (session: CompilerSession) =>
-  (filePath: string): O.Option<string> =>
-    isBundledLibraryPath(filePath)
-      ? sessionBundledText(session)(filePath)
-      : cachedLookup({
-          cache: session.diskTexts,
-          key: filePath,
-          compute: () => O.fromUndefinedOr(ts.sys.readFile(filePath))
-        })
-
-const sessionFileExists =
-  (session: CompilerSession) =>
-  (filePath: string): boolean =>
-    isBundledLibraryPath(filePath)
-      ? O.isSome(sessionBundledText(session)(filePath))
-      : cachedLookup({
-          cache: session.diskFiles,
-          key: filePath,
-          compute: () => ts.sys.fileExists(filePath)
-        })
-
-const sessionDirExists =
-  (session: CompilerSession) =>
-  (dirPath: string): boolean =>
-    dirPath === bundledLibraryDir
-      ? true
-      : cachedLookup({
-          cache: session.diskDirs,
-          key: dirPath,
-          compute: () => ts.sys.directoryExists(dirPath)
-        })
-
-const sessionRealpath =
-  (session: CompilerSession) =>
-  (filePath: string): string =>
-    isBundledLibraryPath(filePath)
-      ? filePath
-      : cachedLookup({
-          cache: session.realpaths,
-          key: filePath,
-          compute: () => (ts.sys.realpath ? ts.sys.realpath(filePath) : filePath)
-        })
+  const cachedBy = <V>(input: {
+    readonly isBundled: (key: string) => boolean
+    readonly onBundled: (key: string) => V
+    readonly onDisk: (key: string) => V
+  }): ((key: string) => V) => {
+    const cache = MutableHashMap.empty<string, V>()
+    return (key) =>
+      input.isBundled(key) ? input.onBundled(key) : cachedLookup({ cache, key, compute: () => input.onDisk(key) })
+  }
+  return {
+    root,
+    registry: ts.createDocumentRegistry(ts.sys.useCaseSensitiveFileNames, root),
+    fs: {
+      readText: cachedBy({
+        isBundled: isBundledLibraryPath,
+        onBundled: bundledText,
+        onDisk: (filePath) => O.fromUndefinedOr(ts.sys.readFile(filePath))
+      }),
+      fileExists: cachedBy({
+        isBundled: isBundledLibraryPath,
+        onBundled: (filePath) => O.isSome(bundledText(filePath)),
+        onDisk: (filePath) => ts.sys.fileExists(filePath)
+      }),
+      dirExists: cachedBy({
+        isBundled: (dirPath) => dirPath === bundledLibraryDir,
+        onBundled: () => true,
+        onDisk: (dirPath) => ts.sys.directoryExists(dirPath)
+      }),
+      realpath: cachedBy({
+        isBundled: isBundledLibraryPath,
+        onBundled: (filePath) => filePath,
+        onDisk: (filePath) =>
+          O.match(O.fromUndefinedOr(ts.sys.realpath), { onNone: () => filePath, onSome: (fn) => fn(filePath) })
+      })
+    },
+    parsedSources: MutableHashMap.empty(),
+    pathHashes: MutableHashMap.empty()
+  }
+}
 
 const recordRead = (input: {
   readonly session: CompilerSession
   readonly inputs: MutableHashMap.MutableHashMap<string, string>
   readonly filePath: string
 }): string | undefined =>
-  sessionReadText(input.session)(input.filePath).pipe(
+  input.session.fs.readText(input.filePath).pipe(
     O.map((content) => {
       MutableHashMap.set(input.inputs, input.filePath, content)
       return content
@@ -389,9 +372,9 @@ const parseTsConfig = (input: {
   const parseHost: ts.ParseConfigHost = {
     useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
     readDirectory: ts.sys.readDirectory.bind(ts.sys),
-    fileExists: sessionFileExists(session),
-    directoryExists: sessionDirExists(session),
-    realpath: sessionRealpath(session),
+    fileExists: session.fs.fileExists,
+    directoryExists: session.fs.dirExists,
+    realpath: session.fs.realpath,
     readFile: (filePath) => recordRead({ session, inputs, filePath })
   }
   const dir = Str.replace(/\/[^/]*$/, "")(config)
@@ -422,7 +405,7 @@ const sessionSourceFile = (input: {
     const existing = MutableHashMap.get(session.parsedSources, key)
     if (O.isSome(existing)) return existing.value
   }
-  return sessionReadText(session)(fileName).pipe(
+  return session.fs.readText(fileName).pipe(
     O.map((text) => {
       const parsed = ts.createSourceFile(fileName, text, languageVersionOrOptions, true)
       MutableHashMap.set(session.parsedSources, key, parsed)
@@ -439,9 +422,9 @@ const compileConfig = (input: { readonly session: CompilerSession; readonly conf
   const bucketKey = session.registry.getKeyForCompilationSettings(parsed.options)
   const host = ts.createCompilerHost(parsed.options, true)
   host.getCurrentDirectory = () => session.root
-  host.fileExists = sessionFileExists(session)
-  host.directoryExists = sessionDirExists(session)
-  host.realpath = sessionRealpath(session)
+  host.fileExists = session.fs.fileExists
+  host.directoryExists = session.fs.dirExists
+  host.realpath = session.fs.realpath
   host.readFile = (filePath) => recordRead({ session, inputs, filePath })
   host.getDefaultLibLocation = () => bundledLibraryDir
   host.getDefaultLibFileName = (options) => `${bundledLibraryDir}/${ts.getDefaultLibFileName(options)}`
@@ -453,13 +436,13 @@ const compileConfig = (input: { readonly session: CompilerSession; readonly conf
       languageVersionOrOptions,
       fresh: shouldCreateNewSourceFile === true
     })
-  const rootNames = A.filter(parsed.fileNames, sessionFileExists(session))
-  const program = ts.createProgram({
-    rootNames,
-    options: parsed.options,
-    ...(parsed.projectReferences ? { projectReferences: parsed.projectReferences } : {}),
-    host
-  })
+  const rootNames = A.filter(parsed.fileNames, session.fs.fileExists)
+  const program = ts.createProgram(
+    O.match(O.fromUndefinedOr(parsed.projectReferences), {
+      onNone: () => ({ rootNames, options: parsed.options, host }),
+      onSome: (projectReferences) => ({ rootNames, options: parsed.options, host, projectReferences })
+    })
+  )
   // The compiler can also supply library sources from memory, under a folder of its own at the top of the
   // disk: such a file is named by its file name alone, or its name would count the root's depth.
   for (const source of program.getSourceFiles()) {
@@ -801,7 +784,7 @@ export const DocExtractorLive: Layer.Layer<DocExtractor, never, Repo> = Layer.ef
     }): Effect.Effect<HashMap.HashMap<string, string>, RepoError> =>
       Effect.reduce(
         input.compiled,
-        HashMap.empty<string, string>(),
+        () => HashMap.empty<string, string>(),
         Effect.fnUntraced(function* (computed, entry): Effect.fn.Return<HashMap.HashMap<string, string>, RepoError> {
           return yield* Effect.reduce(
             entry.inputs,
