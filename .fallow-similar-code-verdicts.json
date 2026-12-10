@@ -9092,6 +9092,69 @@
       "rationale": "lines linesOf maps an offset to its line number, while identityCode placedIn calls a line reader and adds the line text and line start; caller and callee."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:26d3b8df8d6d7b85f143a6a0017fd0237e0b482cdf3df3a4af9ef2c9193f67e0",
+      "review_key": "similar-code:review:v1:0d352d7cd0ecf013c575073e0312aef2d157a16b2876348607a8b806216ebc28",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EditedTable renders the post-edit hold wrapper while EditingTable mounts the active cell-editing provider and save wiring."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b1f8ae24545d89937b337e6c2855a23c8f66d824558f9cacfe2aab6a7c2b7780",
+      "review_key": "similar-code:review:v1:6266c97fe83d51b5f0d51fb9138f495ffa08fb54c9965a6e9ad379b269c8aa3a",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DerivedToolbar renders search, quick facets, range filters, and view menus; DerivedTable orchestrates the full table state and frame."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e9494cac24e90a67cebda6e28cc117a92d946db350b2e9702518ea63e706f7a8",
+      "review_key": "similar-code:review:v1:18a3814f2f806fbcfd8f1cfcca943eceba97f94a2ab4ef00813d1131f785e0f3",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "PropertyHead renders a single column header cell and its menu/resize handle; DerivedTable composes the whole table."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:74c51d3b6756e831aa1206f997c0d3c59b88b75f9717b545cd633f9883455c09",
+      "review_key": "similar-code:review:v1:fdc96b10bf2011b10135e49a2bb9c6f33c07ca6fccfab118ebf00988d16f3fe3",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "EmptyContent branches between an empty source and a filtered-out result, delegating the latter to NoMatch."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:94c45f2fb225baa5dd7ec3109497494636e03306df703f3c4ab3b001b000fff4",
+      "review_key": "similar-code:review:v1:b85d1c9814a6d35ac8dc45e7620cfb3f62fdf50c6f06159605da006926e82438",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "useDerivedState is a React hook reading binding atoms for render; heldTableOf constructs the atom binding outside React."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:87195e681d48f3abc8902a52d17eb070af84d1cef84955a49f5252083ccdb91d",
+      "review_key": "similar-code:review:v1:1393ade0375aa1d5d779f48803e23793173a18b5b8229705e6b70152fa8af92c",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DerivedFrame renders the scrolling table/card viewport; DerivedTable owns the toolbar, state, and frame composition."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ce3229077ffd228178dc3ba1225a83ee7fb2d0a63b76a3eef9b646c0a85bd968",
+      "review_key": "similar-code:review:v1:939f96ce3ad2932b4788c3d1bbbe527374d3fcd88a597551e1a021003281616e",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DerivedTable is a React component rendering a HeldTableBinding; heldTableOf constructs that Effect Atom binding."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:890de9f47ff9f2acd81f1872bfd00f34f931b67dd9da111b3abdfdc4db89db77",
       "review_key": "similar-code:review:v1:cfeaa9f398c7935bf95dfd9707abc8dc1da05c150df66f2f7d232cee7513a769",
       "candidate_worthy": true,
@@ -15056,7 +15119,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",

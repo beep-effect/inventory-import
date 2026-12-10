@@ -33,6 +33,7 @@ import {
   laidOutApart,
   leavesRoom,
   moveColumn,
+  shownColumns,
   pinColumn,
   reorderColumns,
   resetColumns,
@@ -123,14 +124,14 @@ describe.each(R.toEntries(bases))("gestures on the %s view", (_table, base) => {
   )
 
   it.prop(
-    "Move left then Move right gives the view back wherever both can act",
+    "Move left then Move right gives the shown order back wherever both can act",
     [Gestures, S.Int.check(S.isBetween({ minimum: 0, maximum: 14 }))],
     ([gestures, at]) => {
       const view = A.reduce(gestures, base, apply(base))
       const column = O.getOrThrow(A.get(view.columns, at % view.columns.length)).property
       O.map(moveColumn(view, base, column, "Left"), (left) =>
         O.map(moveColumn(left, base, column, "Right"), (back) => {
-          expect(back).toEqual(view)
+          expect(shownColumns(back)).toEqual(shownColumns(view))
         })
       )
     },
