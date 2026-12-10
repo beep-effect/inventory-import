@@ -145,6 +145,7 @@ const whole = (call: Call) =>
       signals: Effect.promise(() => import("./commands/Check/ProcessSignals.service.ts")),
       worker: Effect.promise(() => import("./commands/Cache/CacheWorker.service.ts")),
       roleStore: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
+      sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
       guarding,
       caching,
       recording
@@ -162,6 +163,7 @@ const whole = (call: Call) =>
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           loaded.signals.ProcessSignals.layer,
           loaded.roleStore.RoleStore.layer,
+          loaded.sweepGitHub.SweepGitHubLive,
           loaded.caching.TurboCache.layer,
           loaded.worker.CacheWorker.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
           // The steps and turbo runs of this group are guarded; a group that reaches `prePushProcess` or `checkRunIn`
@@ -438,6 +440,7 @@ const groups = {
           store: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
           sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts")),
           mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
+          sweepGitHub: Effect.promise(() => import("./commands/Orchestrator/SweepGitHub.service.ts")),
           repo
         },
         { concurrency: 1 }
@@ -447,7 +450,8 @@ const groups = {
           Layer.mergeAll(
             loaded.store.RoleStore.layer,
             loaded.sources.SessionSourcesLive,
-            loaded.mergeGitHub.MergeGitHubLive
+            loaded.mergeGitHub.MergeGitHubLive,
+            loaded.sweepGitHub.SweepGitHubLive
           ).pipe(Layer.provideMerge(loaded.repo.Repo.layer()))
         )(alone(loaded.orchestrator.orchestratorCommand)(call))
     ),

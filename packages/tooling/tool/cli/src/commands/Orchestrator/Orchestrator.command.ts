@@ -1,17 +1,20 @@
 /**
- * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register` and `route`: the one record of who holds the
- * orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`, and the owner of a pull request.
+ * `orchestrator who`, `claim`, `renew`, `release`, `handover`, `register`, `route` and `sweep`: the one record of who
+ * holds the orchestrator role and the units it coordinates, on the ref `roleRef` of `origin`, the owner of a pull
+ * request, and the picture of every open pull request.
  *
  * @packageDocumentation
  */
 
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { identity } from "effect/Function"
 import * as Argument from "effect/cli/Argument"
 import * as Command from "effect/cli/Command"
 import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
+import type { Line } from "../../Report.schema.ts"
 import { emit } from "../../Report.schema.ts"
 import { PrNumber, SessionKey } from "../Pr/Provenance.schema.ts"
 import {
@@ -36,6 +39,8 @@ import {
 } from "./Role.schema.ts"
 import { routeSentence } from "./Route.rules.ts"
 import { orchestratorRoute } from "./Route.task.ts"
+import { sweepLines } from "./Sweep.rules.ts"
+import { orchestratorSweep } from "./Sweep.task.ts"
 
 const say = emit(roleSentence)
 
@@ -314,13 +319,30 @@ export const orchestratorRouteCommand = Command.make(
 )
 
 /**
+ * `orchestrator sweep`.
+ *
+ * @category programs
+ */
+export const orchestratorSweepCommand = Command.make("sweep", {}, () =>
+  Effect.flatMap(orchestratorSweep(), (report) => emit<Line>(identity)(sweepLines(report)))
+).pipe(
+  Command.withShortDescription(
+    "Every open pull request as green, red introduced, red inherited, cancelled, conflicting, waiting on threads or running"
+  ),
+  Command.withDescription(
+    "Read every open pull request once (one REST list: head, body, labels), their mergeability and unresolved review threads (one GraphQL query), the workflow runs on each head (one call a head, the newest run of each workflow speaking for it), main's last push run and last night run, and the role's record, and print one line per pull request: where it stands (conflicting, red introduced, red inherited when every red job is also red on main's last push run, still running, cancelled and superseded, no run on its head, waiting on threads, or green), its owner as `orchestrator route` finds it, and the facts under that. Then the register's units not heard from for longer than the role's lease, the open pull requests per goal (a title or body naming goals/<slug>), and main's two runs. A red run's jobs are read only while main is red, at most ten a sweep; the others count as red introduced. Writes nothing and renews nothing"
+  ),
+  example({ does: "Prints the picture of every open pull request" })
+)
+
+/**
  * The `orchestrator` group.
  *
  * @category programs
  */
 export const orchestratorCommand = Command.make("orchestrator").pipe(
   Command.withDescription(
-    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, and the owner of a pull request"
+    "The one record of who holds the orchestrator role and the units it coordinates, on a ref of origin, the owner of a pull request, and the sweep of every open pull request"
   ),
   example({ words: "--help", does: "Lists the orchestrator commands" }),
   Command.withSubcommands(
@@ -331,7 +353,8 @@ export const orchestratorCommand = Command.make("orchestrator").pipe(
       orchestratorReleaseCommand,
       orchestratorHandoverCommand,
       orchestratorRegisterCommand,
-      orchestratorRouteCommand
+      orchestratorRouteCommand,
+      orchestratorSweepCommand
     )
   )
 )
