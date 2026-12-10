@@ -2,6 +2,15 @@
   "schema_version": "1",
   "verdicts": [
     {
+      "candidate_id": "similar-code:candidate:v1:572db5da223d372567794981b48b87f4056e361d05c4dfd83e26d106fa2800ba",
+      "review_key": "similar-code:review:v1:542a9687920ef2a68eaf8741d5cdcca9d90cb2fbfab4847e305f80b7830eef40",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both split a calendar day's text into its parts. dayMoment keeps them as two-digit text with a midnight clock, for the table's date patterns to print; calendarDayToParts reads them as numbers, private to the vendored @beep/schema, for LocalDate's checks. Different results for different readers, and the vendored copy is not ours to export."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:3ea6dfba058583456a5ad0f14067e420862a65f4419b87e596af5088097b6bb2",
       "review_key": "similar-code:review:v1:88f743c9621aa8552afe963345bd5e26ca891564b20a9a19052c557759a5ba52",
       "candidate_worthy": true,
@@ -14471,7 +14480,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -16137,6 +16146,69 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "GrantControl is the select that grants a named role: it reads the roles and people, decodes the chosen value and grants it. GrantOption is one option of that select, a person and role pair. One contains the other; neither repeats the other's work."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:95301fbbbc1fc54272fed78dc4e2304bdcff08cf813efd6f15db35514bae0a5a",
+      "review_key": "similar-code:review:v1:e2f259304bca8ae7fa4998747d1b99e819f98d1452dba32a88a3d96767593ac2",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "pushRunOf finds the first push run on main made within the minutes around one merge; latestMergeBefore finds the latest merged pull request at or before one run, and pushRunOf calls it to settle which merge owns the run. One filters runs by a merge, the other pull requests by a run."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5157cd821f683c5bf55c68715baaaf4942683c38323ac2a825c935d97d1df27f",
+      "review_key": "similar-code:review:v1:548d2182064984f05e01c25e7cbf80ee64e18d859ce4ef79d9ee94be3241b22c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "pushRunOf answers the one push run a merge made, by time; runsOfPull gathers a pull request's own runs and its merge groups' runs and appends what pushRunOf answers. The caller and one of its three parts."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8037b64369ee7426fd1bddae897224e4c6ef0754b7e7e9226aa6fa5a332864b5",
+      "review_key": "similar-code:review:v1:09218993647f068e2cea13d206d6b0e8495e4fb784a1f69d00ea2c6eb88512b3",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "median (the data-table experiment) takes the middle of the sorted values by the floor of half the length; nearestRank takes the value at any percentile by nearest rank, which at 50 picks the lower middle of an even count where median picks the upper. Different indexes, and the experiment is not a package the CLI may import."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b6d4a6625de5676e8ee6930db811d87606fa7a4dc150413841bf79419592a675",
+      "review_key": "similar-code:review:v1:9090c689629f30ba03837f8d38565230d3fc9522f5258c02c696af7903e5e08e",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "latestMergeBefore picks the latest pull request merged at or before a run's making; pullRequestOf picks the one pull request whose branch is the run's and whose life holds the run, none when two match. A match by merge time against a match by branch and life."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:4205797f0c82d91a8d5d170d3fb46541754a265a83f6d85c1224d0c2485caae6",
+      "review_key": "similar-code:review:v1:b5883619a70bfdb5e999888c1565747c467e2d89b098a8c5a728fcd7e36079db",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planFor is the plan of one run from an event and a change; allocatedFor builds the change of a merged pull request from its recorded paths, calls planFor as a pull request and keeps the allocated ids. The rule and a caller that prepares its input."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:bd5645b4e0bec102e3a051bb4eadaf530d361384471ca06916eea52c89f77585",
+      "review_key": "similar-code:review:v1:24beeeef843a485ee33542763782091bfaee6731976b3fa3cfbd6878df825449",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planOf plans a census's calls where every uncached run costs one call and the listing is paid first; timesPlanOf plans reads whose cost differs run by run, fits the oldest runs into the allowance in order and subtracts what the report already spent. Both answer a CallPlan; the arithmetic differs."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b733dabff868271829e1153d428d8005c9a120c682cebd12032e0c8b2589a858",
+      "review_key": "similar-code:review:v1:d4e7ac7dbbc6f281c0426f0a90636d69f8158cbdd584a11d11fe3ca276fffccd",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "localRunOf builds one finished run's row from its tasks' facts: its task time and, when every path was kept, what its change could not fail. localRelevanceOf sums those rows into the window's totals and counts the unjudged runs apart. One makes a row, the other aggregates the rows."
     },
     {
       "candidate_id": "similar-code:candidate:v1:f9cfbe0a2158595308a5c451fc55c8370de5484d4d5cf13862a09c91413b5812",

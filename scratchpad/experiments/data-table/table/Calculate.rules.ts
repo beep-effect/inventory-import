@@ -18,11 +18,11 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import { CalendarDay } from "@beep/schema/LocalDate"
 import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { PropertyType } from "@beep/table-schema/Property"
 import { isValueOf } from "@beep/table-schema/PropertyBehavior"
 import { Calculation, TotalScalar, TotalValue } from "@beep/table-schema/Totals"
-import { Day } from "@beep/table-schema/Value"
 
 import { isBlankFor, sortable } from "./Order.rules.ts"
 
@@ -290,7 +290,7 @@ const averageOf: TotalOf = totalOf((type, values, unit): TotalValue => {
 // Order: lowest, highest, median
 // -----------------------------------------------------------------------------
 
-const isDay = S.is(Day)
+const isDay = S.is(CalendarDay)
 
 const ordered: {
   (values: ReadonlyArray<unknown>): (column: TotalColumn) => ReadonlyArray<unknown>

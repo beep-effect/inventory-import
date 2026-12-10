@@ -1,8 +1,9 @@
 /**
  * The kept turbo times of a run of `ci.yml`, as `ci relevance` reads them: the `turbo-runs-*` artifacts its jobs
  * uploaded (`.turbo/runs/*.json`), downloaded through `gh run download`, read into each task's facts for the change,
- * and kept on disk, so a second report over the same runs makes no call for them. A test stands in for it, so no test
- * reaches GitHub.
+ * and kept on disk, so a second report over the same runs makes no call for them. It also lists the summaries a local
+ * worktree's `.turbo/runs` holds and reads one into its tasks' facts, which is kept nowhere. A test stands in for it,
+ * so no test reaches GitHub.
  *
  * **Details**
  *
@@ -17,8 +18,10 @@
 import * as A from "effect/Array"
 import * as Console from "effect/Console"
 import * as Context from "effect/Context"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
+import { pipe } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
@@ -30,7 +33,8 @@ import { $I } from "../../internal/identity.ts"
 import type { AttemptRef } from "./CensusCache.service.ts"
 import { attemptStoreOf } from "./CensusCache.service.ts"
 import { taskFactsOf } from "./Relevance.rules.ts"
-import { JobTimes, RunTimes, TurboRunTimes } from "./Relevance.schema.ts"
+import type { TaskFacts } from "./Relevance.schema.ts"
+import { JobTimes, KeptSummary, RunTimes, TurboRunTimes } from "./Relevance.schema.ts"
 
 /** What a read of a run's kept times is given. */
 interface TimesAsk {
@@ -39,6 +43,14 @@ interface TimesAsk {
   /** The artifacts to read, one for each reached job that keeps times. */
   readonly artifacts: ReadonlyArray<string>
   /** The paths the run's pull request changed, from the root. */
+  readonly changed: ReadonlyArray<string>
+}
+
+/** What a read of a local summary is given. */
+interface LocalAsk {
+  /** The summary's path. */
+  readonly file: string
+  /** The paths the run's change covered, from the root. */
   readonly changed: ReadonlyArray<string>
 }
 
@@ -52,6 +64,10 @@ export interface RelevanceTimesShape {
   readonly kept: (attempt: AttemptRef) => Effect.Effect<O.Option<RunTimes>>
   /** The facts of the artifacts asked for, downloaded from GitHub and kept. */
   readonly read: (ask: TimesAsk) => Effect.Effect<RunTimes, RepoError>
+  /** The turbo summaries a worktree's `.turbo/runs` holds, each with when it was written; none when it holds none. */
+  readonly summaries: (worktree: string) => Effect.Effect<ReadonlyArray<KeptSummary>>
+  /** The facts of one local summary's tasks for the paths given; none when it cannot be read or decoded. */
+  readonly local: (ask: LocalAsk) => Effect.Effect<O.Option<ReadonlyArray<TaskFacts>>>
 }
 
 /**
@@ -190,6 +206,38 @@ export const RelevanceTimesLive: Layer.Layer<RelevanceTimes, never, Repo | FileS
         return times
       })
 
-      return RelevanceTimes.of({ kept, read })
+      const summaries: RelevanceTimesShape["summaries"] = Effect.fn("RelevanceTimes.summaries")(function* (
+        worktree: string
+      ): Effect.fn.Return<ReadonlyArray<KeptSummary>> {
+        const folder = path.join(worktree, ".turbo", "runs")
+        const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => A.empty<string>()))
+        const stated = yield* Effect.forEach(
+          A.filter(names, Str.endsWith(".json")),
+          (name) => {
+            const file = path.join(folder, name)
+            return fs.stat(file).pipe(
+              Effect.map((info) =>
+                pipe(
+                  info.mtime,
+                  O.flatMap((date) => DateTime.make(date)),
+                  O.map((written) => KeptSummary.make({ worktree, file, written }))
+                )
+              ),
+              Effect.orElseSucceed(() => O.none<KeptSummary>())
+            )
+          },
+          { concurrency: 1 }
+        )
+        return A.getSomes(stated)
+      })
+
+      const local: RelevanceTimesShape["local"] = (ask: LocalAsk) =>
+        fs.readFileString(ask.file).pipe(
+          Effect.flatMap(TurboRunTimes.FromJson.decodeEffect),
+          Effect.map((run) => O.some(taskFactsOf({ run, changed: ask.changed }))),
+          Effect.orElseSucceed(() => O.none<ReadonlyArray<TaskFacts>>())
+        )
+
+      return RelevanceTimes.of({ kept, read, summaries, local })
     })
   )
