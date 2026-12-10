@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bdfa86be3df5ec98b29471a2fe0277f7eb40b5a0b75faab4ebbfebb8df9eb168",
+  "review_key": "similar-code:review:v1:40267092e236c8156c9ee9f593ccae26f58721ca07e9eb51986701bd2fa3e1de",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode calleeName returns the called identifier or member property name, while failuresCode memberCall returns the unwrapped member callee node of a call; name versus node, and only members for memberCall."
+}

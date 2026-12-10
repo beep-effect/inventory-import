@@ -748,17 +748,19 @@ const attachJudge = ({ install, judge }: { readonly install: Install; readonly j
   for (const refused of early) judge.value.onRefusal(refused)
 }
 
-// Join an install already running: once it holds the browser, admit these contexts too, and give it the judge if it
-// has none, handing the judge the refusals made before it came.
+// Join an install already running: once it holds the browser, admit these contexts too, run any offline setup, and
+// give the install its judge if it has none, handing the judge the refusals made before it came.
 const joinInstall = Effect.fnUntraced(function* (input: {
   readonly install: Install
   readonly judge: O.Option<Judge>
   readonly allowed: ReadonlyArray<string>
+  readonly beforeOnline: Effect.Effect<void, string>
 }): Effect.fn.Return<void, string> {
-  const { install, judge } = input
+  const { install, judge, beforeOnline } = input
   // The waited install admits these contexts only once it holds the browser; until then they stay offline.
   yield* Deferred.await(install.done)
   MutableRef.update(install.allowed, (admitted) => A.appendAll(admitted, input.allowed))
+  yield* beforeOnline
   attachJudge({ install, judge })
 })
 
@@ -767,22 +769,22 @@ const joinInstall = Effect.fnUntraced(function* (input: {
 const startInstall = Effect.fnUntraced(function* (input: {
   readonly connection: object
   readonly judge: O.Option<Judge>
-  readonly allowed: ReadonlyArray<string>
   readonly root: object
   readonly contexts: ReadonlyArray<BrowserContext>
   readonly closeBrowser: Effect.Effect<void>
+  readonly beforeOnline: Effect.Effect<void, string>
 }): Effect.fn.Return<void, string> {
-  const { root, contexts, closeBrowser } = input
+  const { root, contexts, closeBrowser, beforeOnline } = input
   const install: Install = {
     connection: input.connection,
     done: yield* Deferred.make<void, string>(),
     judge: MutableRef.make(O.none()),
     early: MutableRef.make<ReadonlyArray<Refused>>([]),
-    allowed: MutableRef.make(input.allowed)
+    allowed: MutableRef.make<ReadonlyArray<string>>([])
   }
   installs = A.append(installs, install)
   const installed = yield* Effect.exit(
-    installHold({ install, root, contexts, closeBrowser }).pipe(Effect.tapError(() => closeBrowser))
+    installHold({ install, root, contexts, closeBrowser, beforeOnline }).pipe(Effect.tapError(() => closeBrowser))
   )
   if (Exit.isSuccess(installed)) attachJudge({ install, judge: input.judge })
   yield* Deferred.done(install.done, installed)
@@ -794,8 +796,9 @@ const startInstall = Effect.fnUntraced(function* (input: {
 const holdWith = Effect.fnUntraced(function* (input: {
   readonly owner: Browser | BrowserContext
   readonly judge: O.Option<Judge>
+  readonly beforeOnline: Effect.Effect<void, string>
 }): Effect.fn.Return<void, string> {
-  const { owner, judge } = input
+  const { owner, judge, beforeOnline } = input
   const connection = yield* browserConnectionOf(owner)
   const contexts = "contexts" in owner ? owner.contexts() : [owner]
   const root: unknown = Reflect.get(connection, "rootSession")
@@ -814,12 +817,15 @@ const holdWith = Effect.fnUntraced(function* (input: {
     )
   })
   yield* refuseOnline
-  const allowed = yield* contextIdsOf({ root, contexts }).pipe(Effect.tapError(() => closeBrowser))
   yield* O.match(
     A.findFirst(installs, (entry) => entry.connection === connection),
     {
-      onNone: () => startInstall({ connection, judge, allowed, root, contexts, closeBrowser }),
-      onSome: (running) => joinInstall({ install: running, judge, allowed })
+      onNone: () => startInstall({ connection, judge, root, contexts, closeBrowser, beforeOnline }),
+      onSome: (running) =>
+        contextIdsOf({ root, contexts }).pipe(
+          Effect.tapError(() => closeBrowser),
+          Effect.flatMap((allowed) => joinInstall({ install: running, judge, allowed, beforeOnline }))
+        )
     }
   )
   // A context put online while this call waited is refused as well.
@@ -874,8 +880,14 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
   readonly owner: Browser | BrowserContext
   readonly handle: RequestHandler
   readonly onRefusal: (refused: Refused) => void
+  /** Setup run while the browser is held offline, before any startup page is replaced or contexts go online. */
+  readonly beforeOnline?: Effect.Effect<void, string>
 }): Effect.fn.Return<void, string> {
-  yield* holdWith({ owner: input.owner, judge: O.some({ handle: input.handle, onRefusal: input.onRefusal }) })
+  yield* holdWith({
+    owner: input.owner,
+    judge: O.some({ handle: input.handle, onRefusal: input.onRefusal }),
+    beforeOnline: input.beforeOnline ?? Effect.void
+  })
 })
 
 /**
@@ -894,7 +906,7 @@ export const holdBrowser = Effect.fn("Map.holdBrowser")(function* (input: {
 export const sealBrowser = Effect.fn("Map.sealBrowser")(function* (
   context: BrowserContext
 ): Effect.fn.Return<void, string> {
-  yield* holdWith({ owner: context, judge: O.none() })
+  yield* holdWith({ owner: context, judge: O.none(), beforeOnline: Effect.void })
 })
 
 // A page or worker already running when the guard installs, other than the startup page it replaces, refuses it.
@@ -984,11 +996,12 @@ const installHold = Effect.fnUntraced(function* (input: {
   readonly root: object
   readonly contexts: ReadonlyArray<BrowserContext>
   readonly closeBrowser: Effect.Effect<void>
+  readonly beforeOnline: Effect.Effect<void, string>
 }): Effect.fn.Return<void, string> {
   // The guard's callbacks run outside any fiber: each runs its work with this install's services.
   const services = yield* Effect.context<never>()
   const runFork = Effect.runForkWith(services)
-  const { install, root, contexts, closeBrowser } = input
+  const { install, root, contexts, closeBrowser, beforeOnline } = input
   // Each refusal goes to the judge's `onRefusal`, or waits for the judge.
   const onRefusal = (refused: Refused): void =>
     install.judge.pipe(
@@ -1179,6 +1192,8 @@ const installHold = Effect.fnUntraced(function* (input: {
     Effect.tapError(() => closeBrowser),
     Effect.mapError(() => holdError(ranBefore))
   )
+  const allowed = yield* contextIdsOf({ root, contexts })
+  MutableRef.set(install.allowed, allowed)
   const running = yield* send({ session: root, method: "Target.getTargets" }).pipe(
     Effect.flatMap(S.decodeUnknownEffect(TargetList)),
     Effect.mapError(() => "Could not list the browser's targets")
@@ -1208,6 +1223,7 @@ const installHold = Effect.fnUntraced(function* (input: {
   )
   // Chrome reports the targets already running before it answers `setAutoAttach`.
   if (A.isReadonlyArrayNonEmpty(ranBefore)) return yield* Effect.fail(ranBeforeMessage(ranBefore))
+  yield* beforeOnline
   if (O.isSome(startup)) yield* replaceStartupPage({ session: created, startup: startup.value, contexts, closeBrowser })
 })
 
@@ -1225,11 +1241,14 @@ export const interceptBrowser = Effect.fn("Map.interceptBrowser")(function* (inp
   readonly owner: Browser | BrowserContext
   readonly judge: RequestJudge
   readonly onRefusal: (refused: Refused) => void
+  /** Setup run while the browser is held offline, before any startup page is replaced or contexts go online. */
+  readonly beforeOnline?: Effect.Effect<void, string>
 }): Effect.fn.Return<void, string> {
-  const { owner, judge, onRefusal } = input
+  const { owner, judge, onRefusal, beforeOnline } = input
   yield* holdBrowser({
     owner,
     onRefusal,
+    ...(beforeOnline === undefined ? {} : { beforeOnline }),
     handle: (held) =>
       judge({
         url: held.url,

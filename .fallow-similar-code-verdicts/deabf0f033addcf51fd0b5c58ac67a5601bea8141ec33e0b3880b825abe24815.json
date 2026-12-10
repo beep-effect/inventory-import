@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:deabf0f033addcf51fd0b5c58ac67a5601bea8141ec33e0b3880b825abe24815",
+  "review_key": "similar-code:review:v1:80d1e6be899703ede300c531b8af53e1e9b641de4c5365768dadbd3e49d310f7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode namesOf renders every import/export specifier as display name, local and typed flag, while idiomsCode namespaceName returns only a namespace specifier's local name."
+}

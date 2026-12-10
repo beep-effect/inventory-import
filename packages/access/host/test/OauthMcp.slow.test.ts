@@ -36,7 +36,6 @@ import { UnknownValue } from "@beep/schema/Wire"
 import {
   AccessMemoryRef,
   AccessMemoryState,
-  MembershipLink,
   MemoryMembership,
   accessMemory
 } from "@inventory/access-domain/Access.memory"
@@ -46,15 +45,14 @@ import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { itemsReadScope, mcpResourceOf } from "@inventory/access-host/McpIssuer"
 import type { McpItemSourceShape } from "@inventory/access-host/McpItems"
-import { McpItemSource, McpRefused, listGrantedItems } from "@inventory/access-host/McpItems"
+import { McpItemSource, McpRefused } from "@inventory/access-host/McpItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
-import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
-import { Member } from "@inventory/kernel/Member"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../src/internal/identity.ts"
+import { ana, ask, membership, refusal } from "./support/ana.ts"
 import type { AuthCallFailed } from "./support/authOptions.ts"
-import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
+import { choices, readJson, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
 type Handled = Pick<Auth, "handler">
 
@@ -86,7 +84,6 @@ const clientFields = {
   require_pkce: true,
   scope: itemsReadScope
 }
-const ana = { id: "user_ana", email: "ana@example.test", password: "ana-long-password" }
 const ed = { id: "user_ed", email: "ed@example.test" }
 const vie = { id: "user_vie", email: "vie@example.test" }
 const verifier = Str.repeat(48)("a")
@@ -198,12 +195,6 @@ const post: {
   })
 )
 
-const readJson = <A, I>(schema: S.Codec<A, I>) =>
-  Effect.fnUntraced(function* (response: Response): Effect.fn.Return<A, AuthCallFailed> {
-    const body = yield* Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall })
-    return yield* S.decodeUnknownEffect(schema)(body).pipe(Effect.mapError(rejectedAuthCall))
-  })
-
 const readText = S.decodeUnknownEffect(S.String)
 
 /** The text a value must be: a missing header or query value fails the test with the value it was. */
@@ -306,23 +297,6 @@ const exchange = Effect.fn("exchange")(function* (sent: {
   )
 })
 
-const membership = (seat: {
-  readonly id: string
-  readonly organizationId: string
-  readonly organizationName: string
-}) =>
-  MemoryMembership.make({
-    member: Member.make({
-      id: MemberId.make(seat.id),
-      name: "Ana",
-      role: "editor",
-      organizationId: OrganizationId.make(seat.organizationId),
-      organizationName: seat.organizationName
-    }),
-    link: MembershipLink.cases.Linked.make({ userId: UserId.make(ana.id) }),
-    joinedAt: O.none()
-  })
-
 const list: McpItemSourceShape["list"] = Effect.fn("McpItemSource.list")((organizationId: string) =>
   S.decodeEffect(S.Array(S.Json))([organizationId]).pipe(Effect.orDie)
 )
@@ -337,16 +311,6 @@ const ports = Layer.mergeAll(
   }),
   Layer.succeed(McpItemSource, McpItemSource.of({ list }))
 )
-
-const ask = (grant: { readonly organizationId: string; readonly consent: boolean }) =>
-  listGrantedItems({ consent: grant.consent, userId: ana.id, email: ana.email, organizationId: grant.organizationId })
-
-/** Why a grant is refused, or "Listed" when it is not. */
-const refusal = (grant: { readonly organizationId: string; readonly consent: boolean }) =>
-  ask(grant).pipe(
-    Effect.as("Listed"),
-    Effect.catchTag("McpRefused", (refused) => Effect.succeed(refused.reason))
-  )
 
 const retire = Effect.fn("retire")(function* (organizationId: string): Effect.fn.Return<void, never, AccessMemoryRef> {
   const ref = yield* AccessMemoryRef

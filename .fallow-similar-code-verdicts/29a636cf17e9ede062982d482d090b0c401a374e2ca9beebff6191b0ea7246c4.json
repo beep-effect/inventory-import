@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:29a636cf17e9ede062982d482d090b0c401a374e2ca9beebff6191b0ea7246c4",
+  "review_key": "similar-code:review:v1:9097c760af7ba41f8a3485dc4529a645fbdc36dc3292c83a15fa3539ee775dda",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Both pass through heldByMe and rewrite the register, but addUnit refuses a duplicate id and a first row with no orphan plan and appends a row, while retireUnit refuses an unknown id and removes one; the refusals and the record they write differ."
+}

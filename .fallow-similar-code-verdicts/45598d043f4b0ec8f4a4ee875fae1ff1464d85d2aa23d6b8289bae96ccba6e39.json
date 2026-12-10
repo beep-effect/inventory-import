@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:45598d043f4b0ec8f4a4ee875fae1ff1464d85d2aa23d6b8289bae96ccba6e39",
+  "review_key": "similar-code:review:v1:5ad3ea74ce2034b32028d6b02969501f1a61c692c6e6e9f27a53e4d8154cad6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two field sets of different finding cases: a silencing comment's place and directive, and a place alone."
+}

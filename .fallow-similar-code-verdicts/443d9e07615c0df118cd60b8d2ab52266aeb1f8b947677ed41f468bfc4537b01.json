@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:443d9e07615c0df118cd60b8d2ab52266aeb1f8b947677ed41f468bfc4537b01",
+  "review_key": "similar-code:review:v1:36e22b3b46fe4a8fc6f3d279570aea6087fe0ee1c51e6d101381a3407aa7e75a",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "passedThrough in the inventory cli inserts a -- between a hands-on command and its own arguments; noteWords in CheckRecord.schema picks the task words after turbo run for a check note and caps them. Only the array-slicing shape matches."
+}

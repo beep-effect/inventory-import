@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2164f38f8eb5c1ff926709a8a6a2d3e680b0cdc9b4cb9ee3ebc14637c0c9b815",
+  "review_key": "similar-code:review:v1:d6c9e52bd302bd13bc6bfe183c373e92035784ba44253e1bfb927568a35a81e5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LengthConstraint.atMost bounds a length; ValueRangeConstraint.atMost bounds a value. Different constraints."
+}

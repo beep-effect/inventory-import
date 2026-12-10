@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9512a7c48ef2e75b0c7cc8f8167ef786d531903e6de0682f57c6ccff51abf57a",
+  "review_key": "similar-code:review:v1:51feeed85b4f8a96dd389e51c4b201650666e27f0372517aba629ff7a32c4ba4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

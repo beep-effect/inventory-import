@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d1362c203d91d6f3bad66dbc466ac649313740dfd14c1a1df1a4bdc916daf4f1",
+  "review_key": "similar-code:review:v1:d9a5f499d51e56048e8a6eac30739fc869f5f1502c1df643b6316ae0ce683075",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listed refusedWith puts a Broken or Unheld summary before a listed law's problems. Scripts.check answered puts Refused with a broken flag before the problems, or Clean when there are none. Each law's own summary finding."
+}

@@ -153,20 +153,28 @@ My engineering rules are in `CLAUDE.md` and [patterns](../patterns.md). This pag
   `VITEST_MAX_WORKERS=1 taskset -c 0-3 bun run check:full -- --force --continue --concurrency=2` (green three times
   in a row on four pinned cores, 168 to 192 s, and once on two, 342 s; the table is in the exploration's
   `DECISIONS.md`, 2026-11-22).
-  **The plan** (goals/ci-plan, step 3). The work is the partition table
-  (`packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`, its schemas in `CiPartition.schema.ts`): for
-  each partition its name, the required name it answers to, what it runs and on which settings, the profile rule
-  that says which change reaches it, its weight in seconds and, where it keeps a runner alone, the reason. The first
-  job of `ci.yml`, "The plan of this run", runs `bun run beep ci plan --github HEAD^1`: a pull request allocates each
-  partition its change reaches, a merge group and a push allocate every one, and within each job short partitions
-  are packed onto one runner by weight, up to eight minutes of work (`packingCeiling`). It publishes each job's
-  matrix; a job the plan gives no work takes no runner. Each allocated runner first runs
-  `bun run beep ci plan --verify <partition>` for every partition it holds, which derives the plan again from the
-  same event and change and fails when the plan it was given leaves out a partition with work. "Check, test and
-  build" and "Proofs and search of the model" pass a job the plan skipped, name what the plan left out, and fail on a
-  job that failed, was cancelled or was skipped for any other reason. `bun run beep laws ci-partitions` refuses a
-  table that leaves a package task or a half of the laws out or holds one twice, and the pre-push hook selects its
-  steps from the same plan.
+  **The plan, first stage, and nightly backstop** (`goals/ci-plan`, step 3; `goals/check-selection`, steps 1–5). The
+  work is the partition table (`packages/tooling/tool/cli/src/commands/Check/CiPartitions.data.ts`, its schemas in
+  `CiPartition.schema.ts`): for each partition its name, the required name it answers to, what it runs and on which
+  settings, the profile rule that says which change reaches it, its weight in seconds and, where it keeps a runner
+  alone, the reason. The first job of `ci.yml`, "The plan of this run" (`timeout-minutes: 15`), runs
+  `bun run beep ci plan --github [--pr <n>] HEAD^1`: a pull request allocates each partition its change reaches (by
+  declared inputs and the workspace graph, with `bun.lock`, non-rule CLI files, and `decisions/`/`.agents/` markdown
+  narrowed off the run-everything list), a merge group plans against `origin/main` and allocates every partition (except
+  PR-only jobs and documents-only `similar-code-review`), and a push or nightly run allocates every non-PR-only
+  partition. On scoped non-CLI pull requests (`runsLawsInPlan`), `plan` connects to the shared cache read-only and runs
+  the first-stage laws inline before any heavy job (`parts`, `model`, `reason`, `preview`, `audit`,
+  `similar-code-review`) takes a runner, leaving the 5-runner `laws` matrix out of `jobs`; full plans, CLI edits, merge
+  groups, pushes, and nights keep the 5-runner `laws` matrix. `ci plan --github` writes the plan's computed marks
+  (`lane:documents`/`lane:selected`/`lane:full`, `skipped:*`) and partition tables to `GITHUB_STEP_SUMMARY` and mirrors
+  the managed labels onto same-repo pull requests (advisory only; no gate reads labels). Each allocated second-stage
+  runner derives the plan again (`bun run beep ci plan --verify <partition>`) and fails on any gap. "Check, test and
+  build" and "Proofs and search of the model" pass a job skipped by the plan and fail on a failed `plan` or any planned
+  job that failed, was cancelled, or never reported. Every night at 03:17 UTC (and on `workflow_dispatch`), `ci.yml`
+  runs every task forced on `main` including `similar-code-review` (`ci similar-code-full` + `ci similar-code`); a red
+  night opens or updates the `main-nightly` issue and blocks `bun run beep pr merge` until a green night clears it.
+  `bun run beep laws ci-partitions` refuses a table that leaves a package task or a half of the laws out or holds one
+  twice, and `bun run check:changed` and the pre-push hook run the plan's first stage alone (`firstStage`).
 - **Off CI, a check is as wide as its host allows, never a fixed count.** Every check that starts turbo goes through
   the check's runner (`check changed`, `check laws`, `check packages`, `check types`, `check proofs`, the root's
   `bun run test`, `bun run lint` and `bun run build` (`check tests`, `check lint`, `check build`), and the tiers

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2056babb9ab900dc6e56255fdeebf4c3d00edad6def967c8de5fcb3891c0bd58",
+  "review_key": "similar-code:review:v1:80dfbe18ff308942f2819c894aa0b73838448f866bb474352df538fd654fced6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableEmpty renders an empty-state row; DataTableSpacer renders a blank spacer of a height. Different rows."
+}

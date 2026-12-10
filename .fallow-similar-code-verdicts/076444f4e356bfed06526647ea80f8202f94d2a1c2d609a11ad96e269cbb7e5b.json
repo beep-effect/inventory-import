@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:076444f4e356bfed06526647ea80f8202f94d2a1c2d609a11ad96e269cbb7e5b",
+  "review_key": "similar-code:review:v1:e6296d7611fefb458f9aa975d6ca0c4762ab37581f97d1ded354fc4e5ebc2434",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "mergedPullOf already calls pullOf: it fixes the branch to topic-<number>, the opening instant and closed = merged, and passes the rest on. One is a narrower fixture builder over the other, not a second implementation."
+}

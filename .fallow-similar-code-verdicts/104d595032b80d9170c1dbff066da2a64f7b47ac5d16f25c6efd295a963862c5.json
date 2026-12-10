@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:104d595032b80d9170c1dbff066da2a64f7b47ac5d16f25c6efd295a963862c5",
+  "review_key": "similar-code:review:v1:512ef872090466bbb3a1107340c27ec0867cb5546a24ac83e3dca276e96c4b7b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "statLine writes the kernel's positional, space-delimited stat fields including scheduling and CPU times; statusText writes the named, newline-delimited status fields including optional memory measurements. They describe the same fixture process but have different consumers and formats."
+}

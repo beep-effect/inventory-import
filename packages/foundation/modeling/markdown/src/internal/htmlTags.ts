@@ -1,0 +1,109 @@
+/**
+ * Ported from commonmark.js@0.31.2 (https://github.com/commonmark/commonmark.js)
+ *
+ * **Details**
+ *
+ * Copyright (c) 2014-2023 John MacFarlane
+ * License: BSD-2-Clause
+ *
+ * `common`'s HTML tag grammar. Both passes need it: the block pass
+ * uses OPENTAG/CLOSETAG for HTML block type 7, and the inline pass matches the
+ * full HTMLTAG union (tags, comments, processing instructions, declarations
+ * and CDATA) for raw inline HTML.
+ *
+ * Leaf module: imports nothing.
+ *
+ * @packageDocumentation
+ */
+
+const TAGNAME = "[A-Za-z][A-Za-z0-9-]*"
+const ATTRIBUTENAME = "[a-zA-Z_:][a-zA-Z0-9:._-]*"
+const UNQUOTEDVALUE = "[^\"'=<>`\\x00-\\x20]+"
+const SINGLEQUOTEDVALUE = "'[^']*'"
+const DOUBLEQUOTEDVALUE = '"[^"]*"'
+const ATTRIBUTEVALUE = `(?:${UNQUOTEDVALUE}|${SINGLEQUOTEDVALUE}|${DOUBLEQUOTEDVALUE})`
+const ATTRIBUTEVALUESPEC = `(?:\\s*=\\s*${ATTRIBUTEVALUE})`
+const ATTRIBUTE = `(?:\\s+${ATTRIBUTENAME}${ATTRIBUTEVALUESPEC}?)`
+
+/**
+ * Matches an opening tag, with attributes and an optional self-closing slash.
+ *
+ * **Example** (Match an attributed opening tag)
+ *
+ * ```ts
+ * import { OPENTAG } from "./htmlTags.ts"
+ *
+ * const openingTag = new RegExp(`^${OPENTAG}$`)
+ * void (openingTag.test('<img src="photo.png" />'))
+ * void (openingTag.test("</img>"))
+ * ```
+ *
+ * @category converting
+ */
+export const OPENTAG = `<${TAGNAME}${ATTRIBUTE}*\\s*/?>`
+
+/**
+ * Matches a closing tag in the CommonMark HTML grammar.
+ *
+ * **Example** (Match a closing tag)
+ *
+ * ```ts
+ * import { CLOSETAG } from "./htmlTags.ts"
+ *
+ * const closingTag = new RegExp(`^${CLOSETAG}$`)
+ * void (closingTag.test("</section >"))
+ * void (closingTag.test("<section>"))
+ * ```
+ *
+ * @category converting
+ */
+export const CLOSETAG = `</${TAGNAME}\\s*[>]`
+
+const HTMLCOMMENT = "<!-->|<!--->|<!--[\\s\\S]*?-->"
+const PROCESSINGINSTRUCTION = "[<][?][\\s\\S]*?[?][>]"
+const DECLARATION = "<![A-Za-z]+[^>]*>"
+const CDATA = "<!\\[CDATA\\[[\\s\\S]*?\\]\\]>"
+
+/**
+ * Matches everything CommonMark counts as raw HTML.
+ *
+ * **Details**
+ *
+ * The union includes opening and closing tags, comments, processing instructions,
+ * declarations and CDATA.
+ *
+ * **Example** (Recognize raw HTML forms)
+ *
+ * ```ts
+ * import { HTMLTAG } from "./htmlTags.ts"
+ *
+ * const rawHtml = new RegExp(`^${HTMLTAG}$`)
+ * void (rawHtml.test("<!-- comment -->"))
+ * void (rawHtml.test("<![CDATA[text]]>"))
+ * void (rawHtml.test("plain text"))
+ * ```
+ *
+ * @category converting
+ */
+export const HTMLTAG = `(?:${OPENTAG}|${CLOSETAG}|${HTMLCOMMENT}|${PROCESSINGINSTRUCTION}|${DECLARATION}|${CDATA})`
+
+/**
+ * Matches {@link HTMLTAG} at the beginning of the text supplied at a cursor.
+ *
+ * **Details**
+ *
+ * The expression is anchored for matching at a cursor; it can consume an HTML
+ * prefix without requiring the remaining text to be HTML.
+ *
+ * **Example** (Match raw HTML at the current cursor)
+ *
+ * ```ts
+ * import { reHtmlTag } from "./htmlTags.ts"
+ *
+ * void (reHtmlTag.exec("<em>text")?.[0])
+ * void (reHtmlTag.test("text<em>"))
+ * ```
+ *
+ * @category converting
+ */
+export const reHtmlTag = new RegExp(`^${HTMLTAG}`)

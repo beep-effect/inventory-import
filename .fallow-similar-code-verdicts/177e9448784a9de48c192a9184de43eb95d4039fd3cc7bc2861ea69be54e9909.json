@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:177e9448784a9de48c192a9184de43eb95d4039fd3cc7bc2861ea69be54e9909",
+  "review_key": "similar-code:review:v1:b7922336b2bcde91e7e7f98a17e9552876a51cdc2ffbf915eef2588d08178b97",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "kept matches a held rule's output; broken matches a violated rule's output. Different expected texts."
+}

@@ -1,6 +1,6 @@
 /**
  * `mutants <package>`: a domain package's mutants, each one change to its source that its proof or its stories must
- * notice, run in copies of the package (`Mutants.task.ts`; the catalog's `packages/catalog/domain/mutants/README.md`).
+ * notice, run in copies of the package (`Mutants.task.ts`; the catalog's mutants note, Mutants of the review's model).
  * `mutants patches` runs the patches' mutants instead (`PatchMutants.command.ts`).
  *
  * @packageDocumentation

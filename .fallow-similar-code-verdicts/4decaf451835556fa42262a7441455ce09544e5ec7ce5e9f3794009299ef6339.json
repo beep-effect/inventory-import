@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4decaf451835556fa42262a7441455ce09544e5ec7ce5e9f3794009299ef6339",
+  "review_key": "similar-code:review:v1:550db47d1f2f7f499df054ffcea9da575b0f97d1300343a0f3201209d00c201c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "runText in CheckHistory.schema names a run's subject with its label for the history; sentenceHead in CheckRecord.schema writes the 'Recorded <id>' head of the record sentence."
+}

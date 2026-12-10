@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3346dbdd16eabedb5df23d488ccba73f9b9853b884fd366ff721f2bced78c679",
+  "review_key": "similar-code:review:v1:e60a518d619c135c70ef57342227bdcb5183d820b1ec90f80b508d8bbb202daa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders `popover-trigger` as <PopoverPrimitive.Trigger>; AlertDialogTrigger (alert-dialog.tsx) renders `alert-dialog-trigger` as <AlertDialogPrimitive.Trigger>. The same Trigger wrapper over two different primitives (PopoverPrimitive.Trigger, AlertDialogPrimitive.Trigger), kept as shadcn ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:93ded61e226a1774c1bbccdfdef927e2aa5183283a89bf9bc0797f37f8a34e74",
+  "review_key": "similar-code:review:v1:02b24ef7be6954d6e1a9f00b653d4258d7073a2b4903c80dd8895465ad6ac215",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test fakes: the census support's runOf builds a census WorkflowRun; the sweep test's builds a SweepRun with its name, attempt and conclusion. They build different schemas for different services' fakes."
+}

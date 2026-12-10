@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f3703dde38a3d927f3ef116965726efe1871ab9d161bb4ad4c61b1604e8874c",
+  "review_key": "similar-code:review:v1:050e086ecd459b01c59011d446f8a1ca0844d83f0ae4a90f77f23bb6127eda82",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isSolution recognises a solution tsconfig (references, empty files, no include or extends), while isBrowserBootstrap recognises the one apps/inventory/tsconfig.public.json that includes public/*.js; two different config exemptions."
+}

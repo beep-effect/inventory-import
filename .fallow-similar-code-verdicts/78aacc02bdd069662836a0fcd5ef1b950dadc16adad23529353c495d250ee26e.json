@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:78aacc02bdd069662836a0fcd5ef1b950dadc16adad23529353c495d250ee26e",
+  "review_key": "similar-code:review:v1:873da10b0f04a4664d04db3d987532feacc11a942407cabf9c928b4be5f56ea0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "reportFormatting cpuSecondsText prints CPU seconds with one decimal under ten and grouped thereafter; Leftover.schema ageText prints an age floored to days, hours, minutes or seconds."
+}

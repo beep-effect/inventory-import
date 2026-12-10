@@ -28,16 +28,22 @@ const readerTextLeftOut = [
   "apps/inventory/cli/",
   "apps/docs/",
   "packages/foundation/modeling/semver/",
+  "packages/foundation/modeling/tsconfig/",
   "packages/foundation/modeling/github-commands/",
   "packages/foundation/modeling/github-references/",
   "packages/foundation/modeling/iri/",
   "packages/foundation/modeling/jsonc/",
+  "packages/foundation/modeling/npm-spec/",
   "packages/foundation/modeling/jsonl/",
   "packages/foundation/modeling/toml/",
   "packages/foundation/modeling/glob/",
+  "packages/foundation/modeling/managed-section/",
+  "packages/foundation/modeling/rdf/",
   "packages/foundation/modeling/spdx/",
-  "packages/foundation/modeling/yaml/",
-  "packages/foundation/modeling/lockfiles/"
+  "packages/foundation/modeling/lockfiles/",
+  "packages/foundation/modeling/text/",
+  "packages/foundation/modeling/markdown/",
+  "packages/foundation/modeling/yaml/"
 ]
 
 /** Reader formatting goes through the shared locale package and catalogs are checked against their cases.

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7dc307313f21ec4c989bd33b40ab378f9438eb1b8351ff7432be595e31c559fe",
+  "review_key": "similar-code:review:v1:4141b6a0ad6f8ad272f44d5d094eda585727e33a90a832d89d6844e6bdbd1c80",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "authColumns oauthClientResourceFields and accountFields each write the columns of a different Better Auth table over the database's own column kinds; the shared kinds are already written once, and each table's fields differ."
+}

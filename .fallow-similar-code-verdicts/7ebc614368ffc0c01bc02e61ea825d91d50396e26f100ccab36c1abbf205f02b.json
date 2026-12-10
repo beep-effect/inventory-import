@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ebc614368ffc0c01bc02e61ea825d91d50396e26f100ccab36c1abbf205f02b",
+  "review_key": "similar-code:review:v1:9b9df74c9f07f8778b32194a8ea87926a994d0a15510fcaaf17cefdbc2449324",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "signInCodeSent picks by the code's kind and calls whenVerified, which sends the code only to a verified account. Caller and callee."
+}

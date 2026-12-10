@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cdd27bf483aa18503bde09c4efc093556cf52e0eec82de4c62aca9af75c2bcfd",
+  "review_key": "similar-code:review:v1:7f38859aa7cec4b0a966838cd2ac56e8a048e19ebbbec0745f9cb9948effafe1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SheetOverlay (sheet.tsx) renders `sheet-overlay` as <SheetPrimitive.Overlay> with \"fixed inset-0 z-50 bg-black/50\"; AlertDialogOverlay (alert-dialog.tsx) renders `alert-dialog-overlay` as <AlertDialogPrimitive.Overlay> with \"fixed inset-0 z-50 bg-black/50\". The same Overlay wrapper over two different primitives (SheetPrimitive.Overlay, AlertDialogPrimitive.Overlay), kept as shadcn ships them."
+}

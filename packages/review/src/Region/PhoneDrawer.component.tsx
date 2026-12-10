@@ -34,13 +34,8 @@ export type PhoneDrawerProps = {
   readonly children: React.ReactNode
 }
 
-/**
- * A panel that rises from the bottom of a phone's screen: the activity, or the confirm. A module of its own, so the
- * drawer's code is fetched only on a phone, after the review is drawn, and never on a desk.
- *
- * @category constructors
- */
-export function PhoneDrawer(props: PhoneDrawerProps) {
+/** A panel that rises from the bottom of a phone's screen: the activity, or the confirm. */
+function PhoneDrawer(props: PhoneDrawerProps) {
   return (
     <Drawer side="bottom" open={props.open} onOpenChange={props.onOpenChange}>
       <DrawerContent showCloseButton={false} finalFocus={props.finalFocus}>
@@ -58,7 +53,9 @@ export function PhoneDrawer(props: PhoneDrawerProps) {
 }
 
 /**
- * Loads the phone review drawer as the default export for React.lazy.
+ * A panel that rises from the bottom of a phone's screen: the activity, or the confirm. A module of its own, so the
+ * drawer's code is fetched only on a phone, after the review is drawn, and never on a desk. The module's default
+ * export, its only name, so React.lazy loads it as it is.
  *
  * @category constructors
  */

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bf49c8f084091f047e6f916e73521cd8cf26bb0a56775ac1e95fcdcf10f62852",
+  "review_key": "similar-code:review:v1:8e2cc4a1212009e0409c3ff065eb3fea8102b243e004a916efb3579aef99e961",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "escapeAttributeValue escapes HTML attribute entities (&, <, >, quotes), while agent-record Schedule.command.ts argument quotes shell/systemd command arguments; unrelated domains."
+}

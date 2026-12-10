@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b56cf07cf1f1c2d530bcc2166b98f2bbd9fd83f88e8582a36c88171bc8173d4b",
+  "review_key": "similar-code:review:v1:9fb9f9571d4ed96aebfd9c3fb4896ac34145c3e213f31492210ec2498b2290b5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ContextMenuSub (context-menu.tsx) renders `context-menu-sub` as <ContextMenuPrimitive.Sub>; ContextMenu (context-menu.tsx) renders `context-menu` as <ContextMenuPrimitive.Root>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:0ac72cbe80134f70458e90629f88aa30991045d807d85e3239ca79424c4b89d6",
+  "review_key": "similar-code:review:v1:6dee5819db2eec806e5a5ee7c431ae568d5e23372b59400e921660ec314e98e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnTheRowToo requires the decided row's change to equal the import's last change; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

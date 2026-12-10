@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:db76c6d24eadc5305a74ec468544cd03e20349bd80ef3d2951d7d66a1b95a0f3",
+  "review_key": "similar-code:review:v1:048931a12aa88a73ec9008f078846f53b5a41abb17c1b9cfbe66b3cb1243caf5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "memberName answers a member's written name (no private or empty names); memberType answers its type annotation. Same member kinds, different readings."
+}

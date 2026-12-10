@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3801b13afd691af742a9929eb0bc41f4dc17fdae42c1fb58b33108e0f818814e",
+  "review_key": "similar-code:review:v1:20c7c75a331f9209b952e031d84ffc95638e86c942729067f8317c9a36057b73",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importConfirm draftRevision reads a draft's revision; importRemoving removable is the condition that an import may be removed. Value read vs compound condition."
+}

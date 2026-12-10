@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3f7c81204c4848f06d39a5912bc8bdf6c7e36660dff518a44d0fbc1c2fc91fbe",
+  "review_key": "similar-code:review:v1:4849175f87a58c6b080e9f9ccaab4cefcb037886ad7379866cad6df2b293b59e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "filesStop validates the tracked and ignored environment files and delegates to missingListsStop to require access and sign-up lists."
+}

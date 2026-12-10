@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c868cdc7f9f52cd923ba5a71b057af946efd4cb2ce1296fb7bc2519eb9baf53f",
+  "review_key": "similar-code:review:v1:9ba21c4fb08e61e91211826433b229ea609e40556de4e3082adfa8815469ed87",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "shapesCode declaredAtTop gives every top-level statement with whether a named export holds it. processExitsCode lexicalDeclarations gives one statement's block-scoped declaration node. Every statement with its export flag against lexical ones only."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1a90b93db6de2c4b98961001545ebd86012de30fef64b285d7832141459b8b7c",
+  "review_key": "similar-code:review:v1:9f024ec1346fea8e678b0f6ab5cf09d2e71086a2069d3f7fdd7114ee115bff88",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "testPasswordOf decides a stage's test password; secretNamesOf lists secret variables and uses it. Caller and callee."
+}

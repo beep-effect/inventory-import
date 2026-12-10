@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:098dd5776617226855b2417cc839fc28db3c24c5a925ba5707db86a1c5433167",
+  "review_key": "similar-code:review:v1:e555594d398653f71f52fb49036760df751c6d963a13d646c28175212f68761e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "scan.ts lineStarts returns LF-based line start offsets for diagnostic line numbers; SectionDialect.ts multilineBoundariesAndCrLfBreaks computes JS RegExp multiline $ boundaries (including U+2028/U+2029) alongside CR/LF break offsets."
+}

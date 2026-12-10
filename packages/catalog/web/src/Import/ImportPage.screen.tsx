@@ -22,6 +22,8 @@ import { Stepper, StepperContent } from "@inventory/ui/components/stepper"
 
 import { openedOf } from "../Catalog/Drawn.rules.ts"
 import { LazyScreen } from "../Catalog/LazyScreen.component.tsx"
+import { resultAnswerOf } from "../Result/ResultRead.atoms.ts"
+import { ResultShown } from "../Result/ResultShown.component.tsx"
 import { UploadStep } from "../Upload/UploadStep.screen.tsx"
 import { importInAddress, stepInAddress } from "./ImportAddress.rules.ts"
 import { noImport, nothingToFollow, readAgainWhenBackOf } from "./ImportPage.atoms.ts"
@@ -69,6 +71,13 @@ export function ImportPage() {
   const imported = O.exists(view.data, (value) => !ImportStatus.is.Open(value.status))
   const standing = { named: O.isSome(importId), loaded: O.isSome(view.data), imported }
   const step = importStepOf({ ...standing, malformed, wanted: stepInAddress(params) })
+  // The Result step's counts and rows: read only while it is the step drawn, so no other step asks the model for them.
+  const resultRead = useAtomValue(
+    importId.pipe(
+      O.filter(() => ImportStep.is.result(step)),
+      O.match({ onNone: () => noImport, onSome: resultAnswerOf })
+    )
+  )
 
   // The stepper hands back the value of one of the steps, as text.
   const go = (value: string) =>
@@ -126,18 +135,23 @@ export function ImportPage() {
       </StepperContent>
       <StepperContent value="result" className="min-h-0 flex-1">
         {body(() =>
-          O.isNone(view.data) || O.isNone(view.data.value.result) || O.isNone(table.data) ? null : (
-            <LazyScreen
-              key="result"
-              screen={resultStep}
-              props={{
-                view: view.data.value,
-                result: view.data.value.result.value,
-                table: table.data.value,
-                canImport
-              }}
-            />
-          )
+          O.match(O.all({ opened: view.data, rows: table.data }), {
+            onNone: () => null,
+            onSome: ({ opened, rows }) => (
+              <ResultShown
+                read={resultRead}
+                fileName={opened.fileName}
+                skeleton={skeleton}
+                drawResult={(result) => (
+                  <LazyScreen
+                    key="result"
+                    screen={resultStep}
+                    props={{ view: opened, result, table: rows, canImport }}
+                  />
+                )}
+              />
+            )
+          })
         )}
       </StepperContent>
     </Stepper>

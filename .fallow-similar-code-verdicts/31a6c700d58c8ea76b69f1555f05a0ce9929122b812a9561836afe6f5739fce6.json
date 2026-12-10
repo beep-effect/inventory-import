@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:31a6c700d58c8ea76b69f1555f05a0ce9929122b812a9561836afe6f5739fce6",
+  "review_key": "similar-code:review:v1:68dd5ab3c0ee5deb85c5bb1d7a0263d789eb02a5216b99840d921cc33c694d1f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "StepperNext and StepperPrev differ only in the offset (+1, -1) they pass to stepBeside; one could take the offset, but each is a named part of the stepper's public API, kept as two parts."
+}

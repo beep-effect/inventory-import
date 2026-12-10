@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:439fccc40cba02d9a77b746d443e36c9ea3519b20177a599ddc65efad2f6465b",
+  "review_key": "similar-code:review:v1:27a33f3df268403f24b486a179fb82c6790483ba1951c2a33c54fd2ace716201",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isSteadyValue is a literal, undefined or this; isMissing is undefined or the literal null. Different sets for different laws."
+}

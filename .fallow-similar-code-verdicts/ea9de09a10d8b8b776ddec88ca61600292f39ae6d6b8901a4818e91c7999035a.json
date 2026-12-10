@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ea9de09a10d8b8b776ddec88ca61600292f39ae6d6b8901a4818e91c7999035a",
+  "review_key": "similar-code:review:v1:2891bd9086f3c2c66dbef53398fd43969c18737d5158fda9e606d97f8de7d28c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataGridUtilityCellImpl (data-grid/data-grid-row.tsx) renders `data-grid-cell` as <TData> with \"data-row-id={cell.row.id} data-column-id={cell.column.id} data-focused={isFocused ?\"; DataGridRowContent (data-grid/data-grid-row.tsx) renders `data-grid-row` as <TData> with \"absolute flex w-full border-b\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

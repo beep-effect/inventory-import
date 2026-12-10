@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e9ea8571920d55fe7595e0354a86ca507732b3e339e0c0c8f6bacec33669562a",
+  "review_key": "similar-code:review:v1:28825a21a79e1422bb12d8f653d94ec9b762f37bf2bc8d6cf61c39d4bf22fb68",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DateFilterValue (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) and DataTableDateFilter (packages/foundation/ui-system/data-table/src/DataTableDateFilter.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
+}

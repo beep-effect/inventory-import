@@ -205,8 +205,9 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
 - A decision is one undo step. Undo and Redo are two icon buttons in the toolbar, each naming the step and its keys
   in a tooltip ("Undo: 5 fixes accepted (Ctrl+Z)"), dimmed with nothing to do. Ctrl or Cmd+Z undoes; Ctrl or
   Cmd+Shift+Z and Ctrl+Y redo; inside a text field the browser's own undo applies. Any new decision empties the redo
-  stack. A step that settled several rows also shows a toast with Undo, which takes back that step only while it is
-  still the last. Focus then moves to the next row that needs a decision in the kind on screen, then to the next kind
+  stack. A step that settled several rows also shows a toast with Undo. That Undo takes back that step: a press before
+  the step is recorded waits until it is the last one, and a press once a newer step is in force does nothing. Focus
+  then moves to the next row that needs a decision in the kind on screen, then to the next kind
   on the work list, then to the import button (or the table, where there is none), never to the page's body.
 - The problem kinds are a work list (`WorkList.tsx`): a rail beside the table on a desk, one row of toggle chips above
   it on a tablet, each kind with how many rows are left and a tick once none are. Needs you shows the kind picked on

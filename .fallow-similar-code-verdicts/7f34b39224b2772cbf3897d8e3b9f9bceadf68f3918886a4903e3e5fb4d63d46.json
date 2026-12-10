@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7f34b39224b2772cbf3897d8e3b9f9bceadf68f3918886a4903e3e5fb4d63d46",
+  "review_key": "similar-code:review:v1:2ff983e55cc4d1f1ee2673737d52a1707c1a25fc39b0c69b5d46185d9321673a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stringifyHarvest lays each harvested list out at its recorded span, while stringifyList writes one list as keyword, space and items; the shared issue spelling is now one issueItems helper and the harvest layout is the shared layoutHarvest."
+}

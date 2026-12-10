@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d188b93e60b6e92139ee3b5ed39567cf88a90ce09f9434a4d57a9cf334705507",
+  "review_key": "similar-code:review:v1:49c5e66245645aef3ce2b8540c85d54a2563d5f11482b8fabc012fe423fc29d7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "access-web AuditEventsTableDate and catalog-web ActivityDate are the same two lines (whenShort(at, apiNow(useAtomValue(registryOf)))). They cannot share: access and catalog may not import each other, and no lower package can hold the component. @inventory/client (web-kit) may depend only on kernel and foundation, so it cannot reach @inventory/ui's whenShort. @inventory/ui (ui-system) may depend only on ui-system and foundation, so it cannot reach client's registryOf/apiNow. Both packages already share the two parts (whenShort, apiNow); only the two-line composition is repeated in each context's web layer."
+}

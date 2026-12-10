@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:96b78610a0cd605ea587d64b1e9b9fe0f034aa4aad7d3ca382ffd026aec91668",
+  "review_key": "similar-code:review:v1:504b5fbf8b65570b0f45179ab615f27e6ee8580ed5a657be4cec4f8922c82538",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverTrigger (popover.tsx) renders <PopoverTriggerPart>; HoverCardTrigger (hover-card.tsx) renders <HoverCardTriggerPart>. The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type; kept apart so each component reads on its own."
+}

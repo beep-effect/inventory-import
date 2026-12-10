@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a726b149c51637cbfeffd766a26679da976800d6a8ca19ff0fe681a21969e1e4",
+  "review_key": "similar-code:review:v1:01d08ea678373a1dbeaea731a33613bf4e19b1d754952273dc079010edd7e9c5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "AnsweredCell and BoxEditor are distinct cell-editor states/parts inside EditableCell (box editor, day calendar, choice command list, or answered/conflicted notice)."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cb9e088a8e27fabf783aa5f6d35b199a83a715c182fce525e93448bb48f2d9ff",
+  "review_key": "similar-code:review:v1:8f859b754371117ba859e0efee3e0ca4ae4ed11c397c420f36fcab7193491b6d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "specifierNodes walks the whole program for every import, export and dynamic import node; declarationsFrom filters the top-level import declarations from one module, with or without import type."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6d96c6ed53e15efa880583da43f3cf61ad22e8891460e325561ff51a767fe5b0",
+  "review_key": "similar-code:review:v1:e1e248ccf1d81fd6af5d4af70ece87e05181306f53c8ae63ae824d8f3d6a3f38",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "review Act.rules act is the rule that turns a press into the patches it writes; reviewModelFold patchesFor re-derives those rows and patches on the screen's side so the property can compare them with act. The oracle must stay independent of the rule it checks."
+}

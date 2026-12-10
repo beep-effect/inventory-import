@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:bca1d6120847a570f12c1b1c28fd582941374c5125d7b4dd9cedf7af5778fee8",
+  "review_key": "similar-code:review:v1:9d70381fc798723b65b2d4bd26903540f2f2d554ead0d4ac0f54772ef225ee8f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

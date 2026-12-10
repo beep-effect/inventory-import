@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6a5b38d4cd7b72de24ee150249d6327027985ee520734cb14afe45ddc86ea07f",
+  "review_key": "similar-code:review:v1:fdefdbcb4fd01765905e8c6e8c724fb2b7f695a9fb246e4813a44a67cc0fecac",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "objects returns ObjectTerm values for a subject/predicate pair; relationClaims calls objects and parentSubjects to collect all quads belonging to a qualified PROV relation."
+}

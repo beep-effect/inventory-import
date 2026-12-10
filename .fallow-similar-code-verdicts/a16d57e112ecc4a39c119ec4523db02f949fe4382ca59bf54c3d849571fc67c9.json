@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a16d57e112ecc4a39c119ec4523db02f949fe4382ca59bf54c3d849571fc67c9",
+  "review_key": "similar-code:review:v1:f6d78762915a9dbe70a441f4c2d1183ec42c844503726f24483103a1674e0490",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "decodeCharRef returns Option<string> via fromCodepoint for optional entity decoding, while decodeCharRefOr returns a plain string falling back to args.fallback for invalid or unknown references."
+}

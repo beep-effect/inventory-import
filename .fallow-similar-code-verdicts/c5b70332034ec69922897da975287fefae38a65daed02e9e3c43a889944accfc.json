@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c5b70332034ec69922897da975287fefae38a65daed02e9e3c43a889944accfc",
+  "review_key": "similar-code:review:v1:6768edc16c60eab663ff02b73c8cf21a1bba4fead9724a3cc0cbcfe5172b43ef",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SliderIndicator and SliderThumb are two parts of slider.tsx: SliderIndicator renders <SliderIndicatorPart> with \"rounded-full bg-primary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full\"; SliderThumb renders <SliderThumbPart> with \"block size-4 shrink-0 rounded-full border border-primary ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:17dc2f005f6f5a33dcd875bd09e1d47290f3c09de065cf8ebee7a0818ef97b96",
+  "review_key": "similar-code:review:v1:9df9cec643bd1807c6196026829a6cfca66fe506aeb0cdac53ef0a8740830fe0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.OnlyAConfirmWithItemsWrittenIsReopened requires writtenAt === confirmedAt before a ReopenImport of an Imported import; Import.NothingIsWrittenBeforeConfirm requires the Imported status to be reached only by ConfirmImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

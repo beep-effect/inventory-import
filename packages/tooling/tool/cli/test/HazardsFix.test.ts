@@ -21,7 +21,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { hazardsSpec } from "../src/commands/Laws/Comments.check.ts"
 import { hazardRewrites } from "../src/commands/Laws/internal/commentsCode.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPoint, fixedFile, withFixes } from "./support/fixes.ts"
+import { expectFixedPoint, fixedFile, refusedAt, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** `lines` as the body of a function, each line given as it stands in it. */
@@ -32,13 +32,7 @@ const fixedText = (source: string): string =>
   fixedPoint(FixSubject.make({ file: fixedFile, source, hashedKit: [] }), [hazardsSpec]).text
 
 /** The offsets of `source`, read as `fixedFile`, that the hazards law refuses; none for a text that does not parse. */
-const refused = (source: string): ReadonlyArray<number> => {
-  const parsed = parsedAs({ file: fixedFile, source })
-  return O.match(parsed.program, {
-    onNone: () => A.empty(),
-    onSome: (program) => hazardsSpec.offsets(program, { file: fixedFile, source, comments: parsed.comments })
-  })
-}
+const refused = (source: string): ReadonlyArray<number> => refusedAt(hazardsSpec, { file: fixedFile, source })
 
 describe("the hazards fix", () => {
   it.each([

@@ -30,19 +30,24 @@ export const roundTripsWith = <T, E>(params: {
   readonly schema: S.Codec<T, E>
   readonly generation: S.Schema<T>
 }): void => {
-  const encode = S.encodeEffect(params.schema)
-  const decode = S.decodeEffect(params.schema)
-  const equivalent = S.toEquivalence(params.schema)
+  const compare = S.toEquivalence(params.schema)
   it.effect.prop(
     `${params.name}: encoded values decode without failure and preserve the model`,
     [Arbitrary.schema(params.generation)],
-    Effect.fnUntraced(function* ([sample]): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* encode(sample)
-      const decoded = yield* decode(encoded)
-      assertTrue(equivalent(decoded, sample))
-      const reencoded = yield* encode(decoded)
-      assert.deepStrictEqual(reencoded, encoded)
-    }),
+    ([sample]) =>
+      S.encodeEffect(params.schema)(sample).pipe(
+        Effect.andThen((encoded) =>
+          S.decodeEffect(params.schema)(encoded).pipe(
+            Effect.andThen((decoded) => {
+              assertTrue(compare(decoded, sample))
+              return S.encodeEffect(params.schema)(decoded)
+            }),
+            Effect.andThen((reencoded) => {
+              assert.deepStrictEqual(reencoded, encoded)
+            })
+          )
+        )
+      ),
     defaultRuns
   )
 }

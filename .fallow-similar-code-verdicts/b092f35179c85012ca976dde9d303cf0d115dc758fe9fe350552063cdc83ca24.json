@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b092f35179c85012ca976dde9d303cf0d115dc758fe9fe350552063cdc83ca24",
+  "review_key": "similar-code:review:v1:10ccd57c1cb35034c04ae8e4a34b1faf5f183cc0313007ad8d9d424d317aea94",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableFilterMenu (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) and DataTableFilterItem (packages/foundation/ui-system/data-table/src/DataTableFilterMenu.component.tsx) share ui-sdk primitive wiring but serve distinct component roles and state contracts."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4f133416ab9f3cb36bb4e919f08e56cf6ec1ba33a272d9eecafd3c4d61df0aeb",
+  "review_key": "similar-code:review:v1:ed367dfc3f31ed00f67db654850c7a0f1af40dac5b042d86f3f9e1918885e514",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "asDataGrid (vendored data-grid-features.ts) casts to DataGridInstance; asDataTable (vendored data-table-features.ts) casts to DataTableInstance. Each registry's own cast to its own instance type."
+}

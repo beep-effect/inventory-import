@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3b435bded8543b5066235b9225c1990bfa6971c1cc69ee9f25a3fad0e2d3fe2c",
+  "review_key": "similar-code:review:v1:82b2a1c3bc7990e2c38c5230801863db31b6b60af91fa3200957cd1f9e080993",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "HoverCardTrigger (hover-card.tsx) renders `hover-card-trigger` as <HoverCardPrimitive.Trigger>; HoverCard (hover-card.tsx) renders `hover-card` as <HoverCardPrimitive.Root>. Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

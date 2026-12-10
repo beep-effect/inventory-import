@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2992c8edeccc4d60ebd6fc4baa88305dcf71010f9e28a808e21f80d34fb6b6ac",
+  "review_key": "similar-code:review:v1:e52463b782c36a533929ad942baecc9a9cc0ad8910230e401b677b4b96df961b",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "sketch formats GFM inline-pass test expectations including image nodes, while sketchInline formats GFM table-cell expectations including linkReference nodes; each suite asserts its own phrasing subset."
+}

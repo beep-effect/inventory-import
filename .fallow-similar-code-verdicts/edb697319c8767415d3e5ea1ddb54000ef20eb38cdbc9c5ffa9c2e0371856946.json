@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:edb697319c8767415d3e5ea1ddb54000ef20eb38cdbc9c5ffa9c2e0371856946",
+  "review_key": "similar-code:review:v1:71502c614618b80460735ba6abae6bcb881bea0f28ab01ed5fba7882f6537f86",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "fromPosition checks that quote selectors agree with an already-resolved Position range; fromUniqueQuoteThatEncodesAgain resolves a range solely from quote selectors and checks code-point prefix well-formedness."
+}

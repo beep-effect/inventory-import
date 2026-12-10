@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:5d548b89ade60947cf7011c55a29171a96d9670ffaced5de99a2c812a841419c",
+  "review_key": "similar-code:review:v1:311ce0fc29aece03743bc53aec86d08ac21cb7419df7bf49ff3e77fa92b0893b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "recorder (web modelTrace test) records name, kind, span and parent ids of native spans; recordingTracer (server support) keeps the NativeSpan objects, calls onStart and offers a Tracer layer. Different records."
+}

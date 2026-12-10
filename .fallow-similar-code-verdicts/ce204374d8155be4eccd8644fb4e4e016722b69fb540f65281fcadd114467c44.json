@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ce204374d8155be4eccd8644fb4e4e016722b69fb540f65281fcadd114467c44",
+  "review_key": "similar-code:review:v1:67651fb8834ab953ad0ecf2342c80f55f21ee0845b7c58b26cc22ad7be667c05",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AndKeepsWhichOneWasBeforeIt requires a decided group's under to be the import's topGroup before; Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

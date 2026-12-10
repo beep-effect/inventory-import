@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8d05a69ec1c86e145277922ec7f78b0591c2ba046acf33e391188a61f6ac6352",
+  "review_key": "similar-code:review:v1:a79a33f283f853e311cfcf618d9a221084c7b370765641fafcfe28e182f3c1a7",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "shapesCode typesNotDual reports type annotations of one two-argument function not written as dual, while failuresCode stringDies reports Effect.die calls with a string argument."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a6e0cc3e5d1de5dabb06c5302fe6581d9366a09f3caf3be9cd2d4a8aa6b29581",
+  "review_key": "similar-code:review:v1:19b64bb7d6569fc98b048b81704b98f01839271cd1e8c346682829cad98dcee5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Vendored FilterFieldSelector reads a TanStack column's meta label and writes getDefaultFilter by filterId; the scratchpad's FilterFieldSelector takes {id,label} columns and writes a query draft (defaultDraft) keyed by filterKey."
+}

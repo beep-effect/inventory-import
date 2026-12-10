@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:d99e1026739f98b14104893a4d2c7cfb3a1335ee1c5401f0bf367443929361cf",
+  "review_key": "similar-code:review:v1:5bc4a0d89e895ffaed7d024a4d5acf0a6e59c6c7dcf25f50f6d7a03b5762e6cf",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Jsonc.stripComments blanks JSON-with-comments comment spans through commentsRewritten, while Yaml.stripComments blanks YAML comment spans through stripCommentSpans; each is its package's public API over its own scanner."
+}

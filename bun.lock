@@ -13,13 +13,13 @@
         "@effect/tsgo": "catalog:",
         "@effect/vitest": "catalog:",
         "@tailwindcss/vite": "^4.3.5",
+        "@tanstack/react-table": "catalog:",
         "@types/bun": "catalog:",
         "effect": "catalog:",
         "fallow": "catalog:",
         "fallow-similar-code": "catalog:",
         "fallow-type-aware": "catalog:",
         "lefthook": "2.3.2",
-        "lucide-react": "catalog:",
         "oxfmt": "catalog:",
         "oxlint": "catalog:",
         "oxlint-tsgolint": "catalog:",
@@ -345,6 +345,7 @@
         "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@beep/table-schema": "workspace:*",
         "@beep/xlsx": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "effect": "catalog:",
@@ -413,12 +414,14 @@
         "@beep/identity": "workspace:*",
         "@beep/locale": "workspace:*",
         "@beep/schema": "workspace:*",
+        "@beep/table-schema": "workspace:*",
         "@beep/unsafe-assert": "workspace:*",
         "@beep/xlsx": "workspace:*",
         "@effect/atom-react": "catalog:",
         "@inventory/catalog-contract": "workspace:*",
         "@inventory/catalog-domain": "workspace:*",
         "@inventory/client": "workspace:*",
+        "@inventory/data-table": "workspace:*",
         "@inventory/form": "workspace:*",
         "@inventory/kernel": "workspace:*",
         "@inventory/review": "workspace:*",
@@ -754,6 +757,12 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/jsonc": "workspace:*",
+        "@beep/npm-spec": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/semver": "workspace:*",
+        "@beep/utils": "workspace:*",
+        "@beep/yaml": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -767,11 +776,13 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
+        "immer": "11.1.18",
         "vitest": "catalog:",
       },
     },
@@ -780,11 +791,15 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
         "@effect/vitest": "catalog:",
+        "@types/commonmark": "0.27.10",
         "@types/node": "catalog:",
+        "commonmark": "0.31.2",
         "vitest": "catalog:",
       },
     },
@@ -793,6 +808,9 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/semver": "workspace:*",
+        "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -819,6 +837,11 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/iri": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/spdx": "workspace:*",
+        "@beep/text": "workspace:*",
+        "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -908,6 +931,9 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/iri": "workspace:*",
+        "@beep/jsonc": "workspace:*",
+        "@beep/schema": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -937,6 +963,9 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/jsonc": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/utils": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {
@@ -985,6 +1014,7 @@
         "effect": "catalog:",
       },
       "devDependencies": {
+        "@alchemy.run/domain": "2.0.0-beta.88-62821d8",
         "@effect/vitest": "catalog:",
         "@types/node": "catalog:",
         "vitest": "catalog:",
@@ -2912,7 +2942,7 @@
 
     "ignore": ["ignore@7.0.14", "", {}, "sha512-wCBiZ77u1tuWde6G/nfOtLaCTYcFDU5yCzARzK10y+rLhzYoL7a7yEemcopcc2Mzow7gZOIjnV2ym1NYmdiJOQ=="],
 
-    "immer": ["immer@11.2.10", "", {}, "sha512-pzANBj+0A9u+prdhBJ14DVi44vCvVUQzBa8DKt6I0AMCokPHtt722BK9IX5bFC70xUSU9TnzLRIJLTGqIzjEFw=="],
+    "immer": ["immer@11.1.18", "", {}, "sha512-EQyQtLiYW029lyoczMl/Hh4Xu7cDecSc58JRYpHyL4tIAu3eqd1yJzQX04d2BZHDkzFFvm6qJEJWOtfDSWAXbQ=="],
 
     "internmap": ["internmap@2.0.3", "", {}, "sha512-5Hh7Y1wQbvY5ooGgPbDaL5iYLAPzMTUrjMulskHLH6wnv/A+1q5rgEaiuqEjB+oxGXIVZs1FF+R/KPN3ZSQYYg=="],
 
@@ -3494,6 +3524,8 @@
 
     "@openapi-contrib/json-schema-to-openapi-schema/@apidevtools/json-schema-ref-parser": ["@apidevtools/json-schema-ref-parser@15.5.2", "", { "dependencies": { "js-yaml": "^5.2.2", "undici": "^6.28.0" }, "peerDependencies": { "@types/json-schema": "^7.0.15" } }, "sha512-B+C9Ok0DF/rjANIUHgwcV5/d4C72MB7f2IbKFL8jDGcGq2qn3yr893s8vAn2kbhmyaelAin0JK8EKF9P1+y7aQ=="],
 
+    "@reduxjs/toolkit/immer": ["immer@11.2.10", "", {}, "sha512-pzANBj+0A9u+prdhBJ14DVi44vCvVUQzBa8DKt6I0AMCokPHtt722BK9IX5bFC70xUSU9TnzLRIJLTGqIzjEFw=="],
+
     "@reduxjs/toolkit/reselect": ["reselect@5.3.0", "", {}, "sha512-XGoLeRAVzUTcJ1qkxPQhDJyIZ5d6zzZD9nT7AEZOaaU9UbWclhycElmhO+VD5bFeLuzhPBaOV2oXC8uG35ZSpg=="],
 
     "@rolldown/binding-wasm32-wasi/@oxc-project/types": ["@oxc-project/types@0.161.0", "", {}, "sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg=="],
@@ -3553,6 +3585,8 @@
     "postcss/source-map-js": ["source-map-js@1.3.0", "", {}, "sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q=="],
 
     "prompts/kleur": ["kleur@3.0.3", "", {}, "sha512-eTIzlVOSUR+JxdDFepEYcBMtZ9Qqdef+rnzWdRZuMbOywu5tO2w2N7rqjoANZ5k9vywhL6Br1VRjUIgTQx4E8w=="],
+
+    "recharts/immer": ["immer@11.2.10", "", {}, "sha512-pzANBj+0A9u+prdhBJ14DVi44vCvVUQzBa8DKt6I0AMCokPHtt722BK9IX5bFC70xUSU9TnzLRIJLTGqIzjEFw=="],
 
     "retire/zod": ["zod@4.6.7", "", {}, "sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg=="],
 

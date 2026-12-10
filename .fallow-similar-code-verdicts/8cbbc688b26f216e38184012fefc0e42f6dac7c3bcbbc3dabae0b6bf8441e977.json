@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8cbbc688b26f216e38184012fefc0e42f6dac7c3bcbbc3dabae0b6bf8441e977",
+  "review_key": "similar-code:review:v1:87f816acd104df867957bc36d07d6c122ab147f4e3c61bc2d39ecb9a9b132d8d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "CardDescription (card.tsx) renders `card-description` as <div> with \"text-sm text-muted-foreground\"; Card (card.tsx) renders `card` as <div> with \"flex flex-col gap-6 rounded-lg\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

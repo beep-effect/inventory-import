@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:549246a420d092521d7075444faa0889102b666ee821e5eb9401aa55adade650",
+  "review_key": "similar-code:review:v1:d583909de9fe9014880e2ec9aca83bd7d8a7e805258f612c739bf2ea1c8d5e46",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.NothingReopensOrConfirmsWhileItemsAreTakenBack requires tookBackAt === walkedAt before a reopen or confirm; Import.OnlyAConfirmWithItemsWrittenIsTakenBack requires writtenAt === confirmedAt before a TakeBackImport. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

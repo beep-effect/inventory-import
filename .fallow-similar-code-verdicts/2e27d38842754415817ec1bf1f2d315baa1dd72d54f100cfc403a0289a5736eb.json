@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2e27d38842754415817ec1bf1f2d315baa1dd72d54f100cfc403a0289a5736eb",
+  "review_key": "similar-code:review:v1:e6a8f0f511c2bbfd9f425e6bdffed9329d584e988a6091d0f19f01498f448da7",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "listed grewFindingFields builds the schema fields of a ledger finding with a boolean `grew`, while standingFindingFields builds them with a Standing literal and a default file description; two finding shapes of different ledger laws."
+}

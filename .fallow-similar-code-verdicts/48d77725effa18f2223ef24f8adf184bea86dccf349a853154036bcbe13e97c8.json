@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48d77725effa18f2223ef24f8adf184bea86dccf349a853154036bcbe13e97c8",
+  "review_key": "similar-code:review:v1:58d48d0d18d4310eec14e3d16e3b84f665878e7fcc96147aae339917e635a24b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "encodeQualified writes RDF quads for a qualified PROV relation; decodeQualifiedRefs reads and validates parent/target references back from quads. Inverse encode/decode operations."
+}

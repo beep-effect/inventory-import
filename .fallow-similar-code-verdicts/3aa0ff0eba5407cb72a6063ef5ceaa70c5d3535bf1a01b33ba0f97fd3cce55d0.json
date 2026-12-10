@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3aa0ff0eba5407cb72a6063ef5ceaa70c5d3535bf1a01b33ba0f97fd3cce55d0",
+  "review_key": "similar-code:review:v1:cd591ab114711ed877217cd978ca61ccb59b4848ed703b81e49d390b3559889e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.TheMatchingMovesOnlyOnAnOpenImport requires matching unchanged on any step from a non-open staged import; UndoingGroup.ThenTheOneUnderItIsTheLastInForce requires the import's topGroup after to be the undone group's under. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

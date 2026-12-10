@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:397d5855ff25482976f34c9bd5b9c9fe773da194d77f0aa7564c7e7554cbe0d5",
+  "review_key": "similar-code:review:v1:080b1b1d81383d522e82474d1df4b49af284ba45871e1cdb461bb053c35b29f6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "waitsCode isMemberOf unwraps the object with bare and accepts a computed string-literal property via memberProperty, while atomNamesCode isMemberOf requires a plain dotted member on a bare identifier."
+}

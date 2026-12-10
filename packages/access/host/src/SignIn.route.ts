@@ -71,7 +71,6 @@ export const signIn = (options: {
       const { settings, operators, providers, usernames, oneTap, billing, dub, keys } = yield* authStartup({
         production: options.production
       })
-      const context = yield* Effect.context()
       return BetterAuth.layer(keys, (resolved) => {
         const built = authRules({
           baseURL: resolved.baseURL,
@@ -91,7 +90,6 @@ export const signIn = (options: {
           backgroundTasks: options.backgroundTasks,
           rateLimit: options.rateLimit,
           outbound: options.signInCodes,
-          logContext: context,
           providers
         })
         // The plugins declared to run on both stores; one that needs PostgreSQL is left out here.

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:8f556b9b4ac2b7b9fc985f063c0fe2f35c92a5ef7731cd0f06c63dcffab226a6",
+  "review_key": "similar-code:review:v1:7e59851ed3f4a741987033c8f97f2d43bf0ff66b20bec36781b4c1d970032e4f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "GridRow OtherRowAnswers draws the main answer with the others behind a More overlay; EditableRowAnswers picks which answers a row offers and delegates. Caller and callee."
+}

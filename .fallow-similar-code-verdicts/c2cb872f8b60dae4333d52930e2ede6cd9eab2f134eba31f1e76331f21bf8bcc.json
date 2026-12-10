@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2cb872f8b60dae4333d52930e2ede6cd9eab2f134eba31f1e76331f21bf8bcc",
+  "review_key": "similar-code:review:v1:005bc1d67e2bcc03603f313414205379b4dafade46e056ae765d3147842379fe",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stepQuoted reads one character inside quotes and ends them or escapes a backslash in double quotes. stepBare reads one character outside quotes: an escape, an opening quote, a separator, a blank or a word. The shell lexer calls one or the other from the quote it is in."
+}

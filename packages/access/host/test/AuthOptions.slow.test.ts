@@ -9,16 +9,22 @@ import { assertDefined } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Layer from "effect/Layer"
 import * as Logger from "effect/Logger"
 import * as O from "effect/Option"
+import type * as Scope from "effect/Scope"
 
+import { Memory } from "@alchemy.run/better-auth/Memory"
 import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
+import type { BetterAuthConfigError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { withTestUtils } from "@inventory/access-host/AccessTest"
-import { authOptions } from "@inventory/access-host/AuthOptions"
+import { authOptions, authRules } from "@inventory/access-host/AuthOptions"
 
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
@@ -162,53 +168,48 @@ it.effect(
 
 it.effect(
   "keeps the severity and discards SDK text on failed sign-in and duplicate sign-up",
-  Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthConfigError | BetterAuthError, Scope.Scope> {
     const lines = A.empty<readonly [string, unknown]>()
     const logger = Logger.make(({ logLevel, message }) => {
       lines.push([logLevel, message])
     })
+    const email = "private-identity@example.test"
+    const password = "synthetic-long-password"
+    const body = { name: "Fixture", email, password }
+    const signingUp = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect(body))
+    const signingIn = yield* Effect.orDie(
+      UnknownValue.FromJson.encodeEffect({ email, password: "incorrect-synthetic-password" })
+    )
+    const authLayer = BetterAuth.layer(BetterAuthSettings.make({ production: false, secret: O.some(secret) }), () => {
+      const rules = authRules({ ...choices, rateLimit: false })
+      expect(rules.logger.level).toBe("warn")
+      return { ...rules, logger: { ...rules.logger, level: "info" } }
+    }).pipe(Layer.provide(Memory()), Layer.provideMerge(Logger.layer([logger])))
+    const authContext = yield* Layer.build(authLayer)
     yield* Effect.gen(function* () {
-      const logContext = yield* Effect.context()
-      const options = authOptions({
-        ...choices,
-        database: memoryAdapter(makeStore()),
-        secret,
-        rateLimit: false,
-        logContext
-      })
-      expect(options.logger.level).toBe("warn")
-      const auth = betterAuth({ ...options, logger: { ...options.logger, level: "info" } })
-      const email = "private-identity@example.test"
-      const password = "synthetic-long-password"
-      const body = { name: "Fixture", email, password }
-
-      const signingUp = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect(body))
-      const signingIn = yield* Effect.orDie(
-        UnknownValue.FromJson.encodeEffect({ email, password: "incorrect-synthetic-password" })
+      const auth = yield* BetterAuth
+      const first = yield* auth.handle(
+        new Request("http://localhost/api/auth/sign-up/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost" },
+          body: signingUp
+        })
       )
-      yield* Effect.tryPromise({ try: () => auth.api.signUpEmail({ body }), catch: rejectedAuthCall })
-      const duplicate = yield* Effect.tryPromise({
-        try: () =>
-          auth.handler(
-            new Request("https://app.example.test/api/auth/sign-up/email", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: signingUp
-            })
-          ),
-        catch: rejectedAuthCall
-      })
-      const refused = yield* Effect.tryPromise({
-        try: () =>
-          auth.handler(
-            new Request("https://app.example.test/api/auth/sign-in/email", {
-              method: "POST",
-              headers: { "content-type": "application/json" },
-              body: signingIn
-            })
-          ),
-        catch: rejectedAuthCall
-      })
+      expect(first.status).toBe(200)
+      const duplicate = yield* auth.handle(
+        new Request("http://localhost/api/auth/sign-up/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost" },
+          body: signingUp
+        })
+      )
+      const refused = yield* auth.handle(
+        new Request("http://localhost/api/auth/sign-in/email", {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: "http://localhost" },
+          body: signingIn
+        })
+      )
       expect(duplicate.status).toBeGreaterThanOrEqual(400)
       expect(refused.status).toBe(401)
       expect(lines).toContainEqual(["Info", ["Better Auth reported a diagnostic"]])
@@ -216,6 +217,6 @@ it.effect(
       const logged = yield* Effect.orDie(UnknownValue.FromJson.encodeEffect(lines))
       expect(logged).not.toContain(email)
       expect(logged).not.toContain(password)
-    }).pipe(Effect.withLogger(logger))
-  })
+    }).pipe(Effect.provideContext(authContext))
+  }, Effect.scoped)
 )

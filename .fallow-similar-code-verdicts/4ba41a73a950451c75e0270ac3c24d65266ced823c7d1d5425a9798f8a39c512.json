@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4ba41a73a950451c75e0270ac3c24d65266ced823c7d1d5425a9798f8a39c512",
+  "review_key": "similar-code:review:v1:1d1ef0cbaa3ca5d689c2826890162900e30f1b41854cfd0159680d891f27ddea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The kit's DataTableSliderFilterContent drives TanStack Table; @inventory/data-table's DataTableSliderFilter drives the schema-driven table package's own query and view state. Different packages and state models."
+}
