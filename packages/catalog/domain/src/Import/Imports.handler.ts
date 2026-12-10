@@ -232,15 +232,15 @@ const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
   )
 
 /**
- * A press on an import the catalog's model has no record of: written as before, with its own line, and logged with the
- * import and the press.
+ * A press on an import the catalog's model has no record of: written as before, with its own line, and its warning
+ * logged with the import and the press.
  */
 const writtenAsBefore = (unrecorded: {
-  readonly message: string
+  readonly warning: Effect.Effect<void>
   readonly importId: string
   readonly commandId: string
 }): Effect.Effect<LineKept> =>
-  Effect.logWarning(unrecorded.message).pipe(
+  unrecorded.warning.pipe(
     Effect.annotateLogs({ "import.id": unrecorded.importId, "domain.correlation_id": unrecorded.commandId }),
     Effect.as<LineKept>(LineKept.Enum.WithTheWrite)
   )
@@ -1403,7 +1403,9 @@ export const importsEndpoints = Effect.gen(function* () {
             // As before, with its line: the model keeps none for an import it has no record of.
             ImportNotFound: () =>
               writtenAsBefore({
-                message: "The catalog's model has no record of the import, so its confirm is written as before",
+                warning: Effect.logWarning(
+                  "The catalog's model has no record of the import, so its confirm is written as before"
+                ),
                 importId: draft.id,
                 commandId: payload.commandId
               }),
@@ -1513,7 +1515,9 @@ export const importsEndpoints = Effect.gen(function* () {
                   // An import the model has no record of is taken back as before, and logged.
                   ImportNotFound: () =>
                     writtenAsBefore({
-                      message: "The catalog's model has no record of the import, so its take-back is written as before",
+                      warning: Effect.logWarning(
+                        "The catalog's model has no record of the import, so its take-back is written as before"
+                      ),
                       importId: draft.id,
                       commandId: payload.commandId
                     }),

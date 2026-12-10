@@ -53,8 +53,9 @@ export declare namespace LineKept {
  * Flipped to `ByTheModel`, a take-back the model recorded writes no `activity` line, and Activity shows the model's
  * line once `importBatch` holds the take-back.
  *
+ * **Example** (Until EditItem, a take-back writes its own line)
+ *
  * ```ts
- * // Until EditItem, a take-back writes its own line.
  * import { LineKept, takeBackLineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
  *
  * LineKept.is.WithTheWrite(takeBackLineKept) // => true
