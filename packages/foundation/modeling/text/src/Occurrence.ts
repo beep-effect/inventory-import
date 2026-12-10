@@ -182,7 +182,7 @@ export const OccurrenceId = ContentHash.pipe(
  * const id: OccurrenceId = OccurrenceId.make(
  *   "sha256:654d949fc9259fd7b3b3d90ef96c270b444cfece9feb03f15dfe29013001a06d"
  * )
- * console.log(id)
+ * id.startsWith("sha256:") // => true
  * ```
  *
  * @category identifiers
@@ -326,7 +326,7 @@ export const OccurrencePreimage = definePreimage({
  * import { mintOccurrenceId } from "@beep/text/Occurrence"
  *
  * const idOf = (anchored: Anchored) => mintOccurrenceId(anchored).pipe(Effect.provide(Digest.layerWebCrypto))
- * console.log(typeof idOf)
+ * typeof idOf // => "function"
  * ```
  *
  * @param anchored - The anchors-table row.

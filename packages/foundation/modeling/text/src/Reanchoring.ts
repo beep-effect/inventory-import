@@ -71,7 +71,7 @@ export const UnmappedReason = LiteralKit(["capture-mismatch", "outside-map", "Sp
  * import type { UnmappedReason } from "@beep/text/Reanchoring"
  *
  * const reason: UnmappedReason = "capture-mismatch"
- * console.log(reason)
+ * reason // => "capture-mismatch"
  * ```
  *
  * @category models
@@ -123,7 +123,7 @@ export const Reanchoring = S.TaggedUnion({
  * import type { Reanchoring } from "@beep/text/Reanchoring"
  *
  * const isMapped = (outcome: Reanchoring): boolean => outcome._tag !== "Unmapped"
- * console.log(typeof isMapped)
+ * typeof isMapped // => "function"
  * ```
  *
  * @category models
@@ -209,7 +209,7 @@ const imageOf = (
  *
  * const tagOf = (anchored: Anchored, map: LocatorMap, target: VerifiedSourceText) =>
  *   reanchor(anchored, map, target).pipe(Effect.map((outcome) => outcome._tag))
- * console.log(typeof tagOf)
+ * typeof tagOf // => "function"
  * ```
  *
  * @category mapping

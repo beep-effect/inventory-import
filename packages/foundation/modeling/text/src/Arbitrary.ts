@@ -88,7 +88,7 @@ export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
  * import { wellFormedTextWith } from "@beep/text/Arbitrary"
  *
  * const shortText = wellFormedTextWith({ minLength: 1, maxLength: 12 })
- * console.log(shortText)
+ * shortText !== undefined // => true
  * ```
  *
  * @param options - The least and greatest number of scalars.
@@ -111,7 +111,7 @@ export const wellFormedTextWith = (options: { readonly minLength: number; readon
  * import { scalarRangeIn } from "@beep/text/Arbitrary"
  *
  * const ranges = scalarRangeIn(5)
- * console.log(ranges)
+ * ranges !== undefined // => true
  * ```
  *
  * @param scalars - The number of scalars in the text, at least one.
@@ -161,7 +161,7 @@ const utf8 = new TextEncoder();
  * import { textDigestOf } from "@beep/text/Arbitrary"
  *
  * const digestOf = (sha256: JsoncDigest) => textDigestOf(sha256)("fact")
- * console.log(typeof digestOf)
+ * typeof digestOf // => "function"
  * ```
  *
  * @param digest - A synchronous SHA-256 of bytes in memory.
@@ -197,7 +197,7 @@ const CaptureFields = Arbitrary.all({
  * import { sourceFor } from "@beep/text/Arbitrary"
  *
  * const capturesOf = (sha256: JsoncDigest) => sourceFor(sha256)("Note: fact.")
- * console.log(typeof capturesOf)
+ * typeof capturesOf // => "function"
  * ```
  *
  * @param digest - A synchronous SHA-256 of bytes in memory.
@@ -235,7 +235,7 @@ type Utf16Range = { readonly start: number; readonly end: number };
  *
  * const anchorFact = anchoredOn("Note: fact.", { start: 6, end: 10 })
  * const quoteOf = (source: SourceTextIdentity) => anchorFact(source).receipt.anchor.quote
- * console.log(typeof quoteOf)
+ * typeof quoteOf // => "function"
  * ```
  *
  * @category constructors

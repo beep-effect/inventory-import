@@ -55,7 +55,7 @@ export const TextNormalization = LiteralKit(["nfkc", "dehyphenate"]).pipe(
  * import type { TextNormalization } from "@beep/text/TextNormalization"
  *
  * const normalization: TextNormalization = "nfkc"
- * console.log(normalization)
+ * normalization // => "nfkc"
  * ```
  *
  * @category models

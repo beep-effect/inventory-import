@@ -102,7 +102,7 @@ export const VerifiedTextAnchorErrorReason = LiteralKit([
  * import type { VerifiedTextAnchorErrorReason } from "@beep/text/VerifiedTextAnchor"
  *
  * const reason: VerifiedTextAnchorErrorReason = "stale-source"
- * console.log(reason)
+ * reason // => "stale-source"
  * ```
  *
  * @category errors

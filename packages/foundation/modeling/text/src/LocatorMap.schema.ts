@@ -68,7 +68,7 @@ export const AlignedSegment = S.TaggedUnion({
  *
  * const range = Position.make({ unit: "Utf16CodeUnit", start: 0, end: 4 })
  * const segment: AlignedSegment = { _tag: "Kept", from: range, to: range }
- * console.log(segment._tag)
+ * segment._tag // => "Kept"
  * ```
  *
  * @category models
@@ -90,7 +90,7 @@ const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity);
  * import type { CaptureMismatch } from "@beep/text/LocatorMap"
  *
  * const scopes = (mismatch: CaptureMismatch) => [mismatch.left.scopeRef, mismatch.right.scopeRef]
- * console.log(typeof scopes)
+ * typeof scopes // => "function"
  * ```
  *
  * @category errors
@@ -243,7 +243,7 @@ const composeSegments = (first: SegmentList, second: SegmentList): SegmentList =
  * import { LocatorMap } from "@beep/text/LocatorMap"
  *
  * const selfMap = (capture: SourceTextIdentity, text: string) => LocatorMap.identity(capture, text.length)
- * console.log(typeof selfMap)
+ * typeof selfMap // => "function"
  * ```
  *
  * @category models

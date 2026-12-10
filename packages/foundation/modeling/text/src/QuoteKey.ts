@@ -62,7 +62,7 @@ export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
  * import type { QuoteNormalization } from "@beep/text/QuoteKey"
  *
  * const normalization: QuoteNormalization = "nfkc-dehyphenate/v1"
- * console.log(normalization)
+ * normalization // => "nfkc-dehyphenate/v1"
  * ```
  *
  * @category models
@@ -103,7 +103,7 @@ export const QuoteKey = ContentHash.pipe(
  * import { QuoteKey } from "@beep/text/QuoteKey"
  *
  * const key: QuoteKey = QuoteKey.make("sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab")
- * console.log(key)
+ * key.startsWith("sha256:") // => true
  * ```
  *
  * @category identifiers
