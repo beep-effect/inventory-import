@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:e21f531f6188a0d13f0e1ee7d30bd97713200227a28e8206825806441f039ba2",
+  "review_key": "similar-code:review:v1:8d0b9e5d31ae28ef0f29cbec2475dca855c8d8ed0eefb5dccaf858f87936ce8a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "LiteralMarkerDialect.literalMatchers memoizes compiled literal-marker scanners; SectionDialect.matchers memoizes ruled-marker scanners from compileMatchers."
+}

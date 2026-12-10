@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2c25cec14117ff798dec39c0117816bb0145c0dd677cf3c6a2f2f7dd6b09340",
+  "review_key": "similar-code:review:v1:bd776f3cdd14a12c72fd5bf9e542819daf3eb04ad0bf33a3e544b5e015063f07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Review.story.test counted takes the row and madeOn from its input; Group.story.test counted takes the row from rowStart and pins madeOn 0. Each story's own defaults."
+}

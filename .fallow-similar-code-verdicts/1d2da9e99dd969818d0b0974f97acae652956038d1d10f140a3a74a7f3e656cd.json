@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1d2da9e99dd969818d0b0974f97acae652956038d1d10f140a3a74a7f3e656cd",
+  "review_key": "similar-code:review:v1:8333c747fb7545ea348fb431ec0de1dfffd18143e871b2f75d513c84b4f19509",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "unrelated",
+  "rationale": "tryCode lawReadOf calls readProgram and maps its result to a law's own read or stopped cases; layered caller and helper."
+}

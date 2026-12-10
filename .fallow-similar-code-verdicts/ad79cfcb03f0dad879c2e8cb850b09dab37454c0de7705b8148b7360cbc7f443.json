@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ad79cfcb03f0dad879c2e8cb850b09dab37454c0de7705b8148b7360cbc7f443",
+  "review_key": "similar-code:review:v1:df2d4632dd1fe0e380fe48f04750f1fd37e347d0db9e953d9ce96e548b1fa18d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "FieldTitle (field.tsx) renders `field-label` as <div> with \"flex w-fit items-center gap-2\"; FieldLabel (field.tsx) renders `field-label` as <Label> with \"group/field-label peer/field-label flex w-fit\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9808792292d402bd12a46286536f8152dcdf5603d2eeab84e09be492e6186514",
+  "review_key": "similar-code:review:v1:d9b0a2f886622ee42103b3193086f4697d47d82783601e1cd070f71c3c464459",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "SelectGroupLabel and SelectLabel are two parts of select.tsx: SelectGroupLabel renders <SelectGroupLabelPart> with \"px-2 py-1.5 text-xs text-muted-foreground\"; SelectLabel renders <SelectLabelPart> with \"flex items-center gap-2 text-sm leading-none font-medium ...\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ccd701f3b2b8337f70faef7acf73764b5c3ff81817be9c62894de63d155b6bcf",
+  "review_key": "similar-code:review:v1:4dd0fa1539957ee93700f34a0c8faa78a02dc9e5d47a330e87f5cdd1265a8f71",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "refCallbacksCode writtenKey also reads bracketed string and number keys, while tryCode dottedProperty refuses every bracketed member."
+}

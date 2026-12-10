@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:30db88038f75e9fcd00287f21dd093ae222f291188ad26a11bcefc90f91a1177",
+  "review_key": "similar-code:review:v1:477ef0b3d992591ae661c01a2939b31a1fbf853e96c21100c63e8742fc6e29e3",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "optionIdentityFix handlerOf reads an O.match onSome handler as an identity import, an owner's member import, or a plain arrow. testAssertsFix importFor finds the import of the test helper a node names. Different questions about different rewrites."
+}

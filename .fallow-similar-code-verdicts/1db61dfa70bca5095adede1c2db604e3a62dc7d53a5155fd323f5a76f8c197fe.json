@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:1db61dfa70bca5095adede1c2db604e3a62dc7d53a5155fd323f5a76f8c197fe",
+  "review_key": "similar-code:review:v1:0548e399afce2bbbfab5a0161176f596b78ae0dacc4ce0803181250f14096f31",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "parsedComment reads any comment (line or block) with its block flag, while tryCode docComment keeps only `/** */` doc blocks; different filters and results."
+}

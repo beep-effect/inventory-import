@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:48b80d9e3073be9149137702931abdce3bee4fbd830312dcb252c22a7abeb208",
+  "review_key": "similar-code:review:v1:0cbfb66ecf7eb8a1148a48aae369d041821f106de0b008dd71badfc0b29f7d0f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "collectionsCode isGlobalRead matches reads of specific global objects' value names (e.g. Number.NaN), while defaultsCode propRead matches any dotted or string-keyed member read."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:846f55e23cbb1f4f39007bb6e4a134811d7d830aef95bcb249f45eea464205ae",
+  "review_key": "similar-code:review:v1:f0fab5aaf93e1d29fc6808bf19e6a31c586b110c9ff9bceab00164a898a87976",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Group.AGroupNeverChangesImportOrOrganization compares a Group's importId and organizationId across two touched GroupStates; Row.ARowNeverChangesImportOrOrganization compares a Row's importId and organizationId across two touched RowStates. The same shape over two different aggregates' states (GroupState vs RowState tags); each aggregate's rule is locked as its own text in Catalog.lock.json."
+}

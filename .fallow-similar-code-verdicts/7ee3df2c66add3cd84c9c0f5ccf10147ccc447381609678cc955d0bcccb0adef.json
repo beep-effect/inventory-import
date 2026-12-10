@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7ee3df2c66add3cd84c9c0f5ccf10147ccc447381609678cc955d0bcccb0adef",
+  "review_key": "similar-code:review:v1:b04c8ed2a8d3c481d989db5ede5fac9fef3e17fdf9aa5cf864399f786ecdb9e1",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ReplaceUsername decide releases the previous claim and claims the replacement; ClaimUsername decide claims a first username for an account without one. Different commands and events."
+}

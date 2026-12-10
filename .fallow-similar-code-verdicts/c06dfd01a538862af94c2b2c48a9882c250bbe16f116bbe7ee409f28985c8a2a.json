@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c06dfd01a538862af94c2b2c48a9882c250bbe16f116bbe7ee409f28985c8a2a",
+  "review_key": "similar-code:review:v1:4616d2ab7fef84f7f001967a85d5a37f96dd7cb9b0c11eda26c98152158daa75",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "review HeldCsv heldCsv writes the review screen's held rows with its words, columns and problem kinds; catalog-domain notImportedCsv writes the stored file's rows not imported with their row place and reason. Different inputs and columns."
+}

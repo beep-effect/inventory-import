@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c2b5ca3200c077dd8aafae1cd6f98f76487fdf69768d6a767a82a9e2cd418336",
+  "review_key": "similar-code:review:v1:bb5ba921f8d1190dfae913feb231cf45fff8abcc1df347ae5755c48e05c8e2a0",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Item.ARestoreIsOnlyOfAnUnchangedItemAndExact checks RestoreItem against command.after (the version since the replace); Item.ASecondCreateChangesNothing requires CreateItem on a stored item to leave its organization, creator, fields and version. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

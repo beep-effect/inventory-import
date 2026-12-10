@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6cdae9e88f27dfaff79d2b18122767ef94256921dc87559b0a1eae93377be04a",
+  "review_key": "similar-code:review:v1:8a757d22711d98b9ba1a26a0f25996a9de1a4e19fe8af0a933da50ac07637ff9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "StepperIndicator (stepper.tsx) renders `stepper-indicator` as <IndicatorPrimitive> with \"flex size-7 shrink-0 items-center\"; Stepper (stepper.tsx) renders `stepper` as <ScopeContext.Provider> with \"flex gap-6\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:20779a7112b20b576b198c280ece422c15fd1336041e62c62ffc1055da348786",
+  "review_key": "similar-code:review:v1:6d0d8083a0d2715439ea9a2a54b0feeee4c2f9667aa5823919377ad702b82764",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "internalsCode rootOf walks qualified names and member chains to their root identifier, while blocksCode identifierOf reads only a node that is itself an identifier after unwrapping."
+}

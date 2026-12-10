@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:32eb1b6c699ffef7f4201d4d1e84d2280017ccf6a4cffc97244de426f3d408ce",
+  "review_key": "similar-code:review:v1:b777abd8984ebf96af399025b842bcd9dad577fa857f2cf8f626c868ddf4d6dd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Test arbitrary helpers that swap BlankNode terms for pooled blanks while preserving the distinct Subject and GraphTerm union types."
+}

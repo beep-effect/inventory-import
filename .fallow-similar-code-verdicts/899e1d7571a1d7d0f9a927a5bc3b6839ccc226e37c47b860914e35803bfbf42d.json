@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:899e1d7571a1d7d0f9a927a5bc3b6839ccc226e37c47b860914e35803bfbf42d",
+  "review_key": "similar-code:review:v1:880c7dd6e47681d726f6bbe257d532b6227af370e70506acdada586bd22116c9",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "rootsOf builds Root records from TypeScript statements for the doc model; declaredBy in commentsCode lists the names an oxc statement declares, including default. Different parsers and outputs."
+}

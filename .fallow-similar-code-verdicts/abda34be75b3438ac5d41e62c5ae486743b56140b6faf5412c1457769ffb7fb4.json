@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:abda34be75b3438ac5d41e62c5ae486743b56140b6faf5412c1457769ffb7fb4",
+  "review_key": "similar-code:review:v1:abac4292a925026df2882e80385feff795ed1ec98178df4a2bac8030ff76f2ea",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "madeLines turns counts of names, categories and columns into those lines, or one line that nothing was made. suggestLines counts what a request made, calls madeLines, then adds a refused line and, when the rules left categories, a line for those. One calls the other."
+}

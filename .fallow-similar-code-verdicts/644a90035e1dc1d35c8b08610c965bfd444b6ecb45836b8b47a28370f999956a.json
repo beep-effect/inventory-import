@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:644a90035e1dc1d35c8b08610c965bfd444b6ecb45836b8b47a28370f999956a",
+  "review_key": "similar-code:review:v1:f3aaaa81acd8bda7044f4d123457dc8e8bae45c4287f6310548d578fabeadb0a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "PopoverClose (popover.tsx) renders `popover-close` as <PopoverPrimitive.Close>; SheetClose (sheet.tsx) renders `sheet-close` as <SheetPrimitive.Close>. The same Close wrapper over two different primitives (PopoverPrimitive.Close, SheetPrimitive.Close), kept as shadcn ships them."
+}

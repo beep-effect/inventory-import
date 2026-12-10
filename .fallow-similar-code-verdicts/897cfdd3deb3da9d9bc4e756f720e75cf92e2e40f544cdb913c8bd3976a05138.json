@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:897cfdd3deb3da9d9bc4e756f720e75cf92e2e40f544cdb913c8bd3976a05138",
+  "review_key": "similar-code:review:v1:b325eb734825c80b8ed21588ef6abbf66bf1435bcf525e79f16d55da5077702b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "presentRedacted filters a given Config by NonEmptyString; secretOf reads a named variable and filters by NonBlankSecret. Different inputs and rule."
+}

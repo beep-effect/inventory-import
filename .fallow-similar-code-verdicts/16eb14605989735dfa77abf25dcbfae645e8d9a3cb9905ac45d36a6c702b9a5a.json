@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:16eb14605989735dfa77abf25dcbfae645e8d9a3cb9905ac45d36a6c702b9a5a",
+  "review_key": "similar-code:review:v1:7b8a9aac43b7079c1ff68566134ce652a0f7d4dc9cd923ed09164263c2f8cc71",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "stagingReferencesStop checks required staging and preview references; misplacedCredentialsStop checks references located in the tracked file."
+}

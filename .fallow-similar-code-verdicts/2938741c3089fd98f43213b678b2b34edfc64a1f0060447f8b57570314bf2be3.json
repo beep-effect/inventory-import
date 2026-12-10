@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2938741c3089fd98f43213b678b2b34edfc64a1f0060447f8b57570314bf2be3",
+  "review_key": "similar-code:review:v1:55ae77774e9be17059507743a82e778e5541521d601a2013a6565bfaaa3e9105",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DecidingGroup.AGroupIsOneChange implies changes rise by one only when the import is open before and after (vacuously true when closed); DecidingGroup.OnTheGroupToo requires the decided group's change to equal the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

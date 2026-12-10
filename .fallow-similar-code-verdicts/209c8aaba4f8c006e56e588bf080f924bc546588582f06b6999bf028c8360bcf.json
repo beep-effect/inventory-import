@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:209c8aaba4f8c006e56e588bf080f924bc546588582f06b6999bf028c8360bcf",
+  "review_key": "similar-code:review:v1:e06cd2d6ac3ad34e549059d9b26912dd4b4e740cbd45703b2c7c5ca8431ab62e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "legacyKeptFor keeps a legacy lease folder that is not proven ours or is in use; legacyRefKeptFor keeps a legacy ref whose base folder is kept. Different objects with different keep reasons, sharing only the hook and age checks."
+}

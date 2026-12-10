@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:559bc9671eb764bf8e157d20b01d0e6f4d6b33c11a909bc75a0e15171bf99e3d",
+  "review_key": "similar-code:review:v1:43769b0a578d672c1d63990c58f5da2fc318ab38b30beed33270bfeff837f3eb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ImportStatus.api.test told maps ImportNotFound and NotSignedIn; CatalogApi.api.test told adds NotPermitted and ItemNotFound. Each test's own expected refusals."
+}

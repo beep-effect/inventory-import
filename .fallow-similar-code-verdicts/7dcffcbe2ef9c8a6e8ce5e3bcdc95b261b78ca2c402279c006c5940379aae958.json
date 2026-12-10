@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:7dcffcbe2ef9c8a6e8ce5e3bcdc95b261b78ca2c402279c006c5940379aae958",
+  "review_key": "similar-code:review:v1:4b9b90cb3e892ff955eb41c1bd1dbaad16b8c69e2e34e8f607db2e2c1270bdaa",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "openPage in the access session test stubs a window with shared and tab storage twins; openTab in the client's stored-keys test stubs only session storage and the navigator's locks. Different browser surfaces for different tests."
+}

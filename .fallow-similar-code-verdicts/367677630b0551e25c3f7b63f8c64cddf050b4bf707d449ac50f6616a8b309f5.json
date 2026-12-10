@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:367677630b0551e25c3f7b63f8c64cddf050b4bf707d449ac50f6616a8b309f5",
+  "review_key": "similar-code:review:v1:4be1ded2def04cfc7ea56dcdb73319efb42b56eb6a8087618085193933b98063",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "continueFenced orchestrates fenced code continuation, closing, and fence-offset indentation stripping, while closingFenceLength is its helper detecting whether the current line closes the fence."
+}

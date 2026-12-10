@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9af4405569bc27e7665093c30e69d2daa79c09327642a3d3a909cd3aa37e1a77",
+  "review_key": "similar-code:review:v1:c8e50633a3cf3f21ebe162958cb83146134e803bf2069ac180c3089d7b72ed7e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "uncheckedCode isEncodedMake recognises S.toEncoded(...).make calls; isDecodeCall recognises SchemaTransformation members and S.decode or S.decodeTo. Different callee patterns."
+}

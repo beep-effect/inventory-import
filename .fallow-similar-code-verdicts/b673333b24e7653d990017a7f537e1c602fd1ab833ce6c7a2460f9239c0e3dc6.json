@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b673333b24e7653d990017a7f537e1c602fd1ab833ce6c7a2460f9239c0e3dc6",
+  "review_key": "similar-code:review:v1:a61aa12bc65228a08b60eac53a03c48d1293a90ec443c388c7cf5a02a1551aaf",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "isCauseByName matches a `cause` identifier or `.cause` member, while isIgnore matches Effect.ignore or Effect.ignoreCause; different names for different failure rules."
+}

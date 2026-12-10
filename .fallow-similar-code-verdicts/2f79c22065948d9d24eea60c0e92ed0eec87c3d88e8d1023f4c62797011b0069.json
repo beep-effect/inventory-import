@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:2f79c22065948d9d24eea60c0e92ed0eec87c3d88e8d1023f4c62797011b0069",
+  "review_key": "similar-code:review:v1:1edff707ef0a8aa3fc2b4da276c61cc09ff0675f6f3d059d840b2eeae23b1f65",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "readNoIdOp reads a singleton entity through invokeEntity and returns an envelope. queryNoArgOp runs a query operation through invokeQuery and returns a page. Both take an optional request and no id; the method and the result differ."
+}

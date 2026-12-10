@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9c13da8eb8e18952db8ea8ae48c2b551f3244170aaf87a71f2da0c519409940e",
+  "review_key": "similar-code:review:v1:28ddd1b310861f08596014c1791be7b3f7290fc7cc03ba0f51c1ab6adbc9da60",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TeamCard renders a team with its members and add control; TeamMemberRow renders one member with a Remove button. Container and row."
+}

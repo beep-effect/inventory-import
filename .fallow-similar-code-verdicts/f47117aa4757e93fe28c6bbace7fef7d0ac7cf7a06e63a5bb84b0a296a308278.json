@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f47117aa4757e93fe28c6bbace7fef7d0ac7cf7a06e63a5bb84b0a296a308278",
+  "review_key": "similar-code:review:v1:68a1860d68385d13617de596fc9e3e8cea599fdbea2585b0a4513ddebd9dcfa5",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "CommandItem and CommandItemIcon are two parts of command.tsx: CommandItem renders <CommandItemPart> with \"relative flex cursor-default items-center gap-2 rounded-sm ...\"; CommandItemIcon renders <CommandItemIconPart> with \"flex shrink-0 items-center justify-center\". Each is the kit's one public name for its own part, with its own props type and classes; one generic wrapper for both would hide them."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:61c8df58839901341a84ab09d38bf08eeded4e5574df80efb66a1abac0a725b8",
+  "review_key": "similar-code:review:v1:5349ae9d9ddbc1496f44a8424952e1436080853752da8ffc65c4ba9453868c2a",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "generatorsNotDual finds Effect.fn declarations taking two values or more that are not dual, while stringDies finds Effect.die calls given text; different laws over the same node walk."
+}

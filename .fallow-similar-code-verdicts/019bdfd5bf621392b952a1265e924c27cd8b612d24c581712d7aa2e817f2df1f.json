@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:019bdfd5bf621392b952a1265e924c27cd8b612d24c581712d7aa2e817f2df1f",
+  "review_key": "similar-code:review:v1:319986594714eacc7ef287ffc49f8106541bbcf6d0b58586ea3466b262ad70f8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Leftovers runRecordLeftovers groups old run records by worktree; worktreeLeftovers lists merged, non-primary, non-bare worktrees. Different leftover kinds and filters."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:da6e0f3e9239a900fbc299b53c3892748586b2cc97717e9196d68eb252d41f67",
+  "review_key": "similar-code:review:v1:797fc3a667d95ce6a27310dbe042a614afabc16d3b227baa6350d5b51a47126f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Two field sets of different finding cases: a place alone, and a listed file with how its number stands against the ledger and its words."
+}

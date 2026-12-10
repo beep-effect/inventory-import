@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:9ffd9ac35dfc0988db658e9438a4ff4312496a2fd30c5cb0a7869b97ac27d8bf",
+  "review_key": "similar-code:review:v1:e07614af5c0588b7c5eac099aba7fb37670fbb3fa165c7445025cbbed15d9070",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "importTakeBack ofTakeBack selects the batches a given take-back took back (takeBackId equals it); inForce selects an import's batches with no take-back (takeBackId null). Opposite filters."
+}

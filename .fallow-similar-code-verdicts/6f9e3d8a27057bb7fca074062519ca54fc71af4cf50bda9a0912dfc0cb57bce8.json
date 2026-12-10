@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6f9e3d8a27057bb7fca074062519ca54fc71af4cf50bda9a0912dfc0cb57bce8",
+  "review_key": "similar-code:review:v1:65d221014b305d49098721b55e7337039bdbee5857a89a6f80a6bc5088f7c53c",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "extendedOf follows a tsconfig's extends chain and yields the configs it extends; configsOf follows a tsconfig's project references and yields the config itself and each referenced one."
+}

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:f2c469469e47aa1c3a1a33e02b3a48b45931658fcf3f323d3594015523fff1e7",
+  "review_key": "similar-code:review:v1:5403fca7e095ecf23a2ecfdbb9d557d8e6cd1de6efef8d028b7cb8f16f59d27d",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "ItemFooter (item.tsx) renders `item-footer` as <div> with \"flex basis-full items-center justify-between\"; AlertDialogFooter (alert-dialog.tsx) renders `alert-dialog-footer` as <div> with \"flex flex-col-reverse gap-2 group-data-[size=sm]/alert-dialog-content:grid\". The same Footer part in two vendored components with different primitives or classes, kept as shadcn ships them."
+}

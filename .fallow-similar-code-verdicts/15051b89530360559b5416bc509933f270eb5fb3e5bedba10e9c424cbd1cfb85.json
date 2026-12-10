@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:15051b89530360559b5416bc509933f270eb5fb3e5bedba10e9c424cbd1cfb85",
+  "review_key": "similar-code:review:v1:8f5509b96e63d8d11215c05951d943ecf832b5643da693bc94d9b0c6f32306a6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "unwrapped in TemporalIdioms.rules strips wrappers over oxc ESTree Expression (including TSTypeAssertion); unwrapped in DocFacets.rules strips them over the TypeScript compiler API (including ExpressionWithTypeArguments). Different AST libraries."
+}

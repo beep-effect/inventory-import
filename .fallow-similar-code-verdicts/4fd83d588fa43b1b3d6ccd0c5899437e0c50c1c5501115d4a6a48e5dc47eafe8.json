@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4fd83d588fa43b1b3d6ccd0c5899437e0c50c1c5501115d4a6a48e5dc47eafe8",
+  "review_key": "similar-code:review:v1:eb9c934b212bb65cb225b234de2c4b7b6c0b8b9735c376b74b27113d7475b2cd",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "auditLine activityOf maps a stored Line to an Activity; lineOf maps an Activity to a Line. Inverse directions of one mapping."
+}

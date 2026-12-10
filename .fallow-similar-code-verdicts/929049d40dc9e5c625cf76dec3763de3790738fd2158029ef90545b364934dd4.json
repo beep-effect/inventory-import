@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:929049d40dc9e5c625cf76dec3763de3790738fd2158029ef90545b364934dd4",
+  "review_key": "similar-code:review:v1:bb8bf0106be296e09739a3b0c463a781a9dc7fd6fa7165e82dbd0eb33ce3719f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "DataTableDateFilter and DataTableSliderFilter (both vendored) are the same Subscribe-on-column-filters shell but each hands the value to its own content: a calendar date filter versus a numeric range slider."
+}

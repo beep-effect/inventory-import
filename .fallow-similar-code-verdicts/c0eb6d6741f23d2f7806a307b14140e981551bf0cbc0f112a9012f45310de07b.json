@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c0eb6d6741f23d2f7806a307b14140e981551bf0cbc0f112a9012f45310de07b",
+  "review_key": "similar-code:review:v1:1afae50f7638abf57d225d38e82c7349ab4a9f36976c605d5dd6692e7d552e62",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Assertions.check callsHelper asks whether a callee is a named helper or a namespace member that names an unsafe assertion. failuresCode callOf asks whether a node is a call of one object's listed members. Different callee tests for different laws."
+}

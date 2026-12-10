@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:821b9c4b01ec7788a8b587adfa63b5d3a844ba16123bf90feed74eccab232876",
+  "review_key": "similar-code:review:v1:2c6b2c15171c47fd7d8094ac6b15d0c51c26e2acd07ca5853074ea3c664f64ee",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "MenuItemIndicator (menu.tsx) renders <MenuItemIndicatorPart> with \"flex items-center justify-center\"; CheckboxIndicator (checkbox.tsx) renders <CheckboxIndicatorPart> with \"grid place-content-center text-current transition-none\". The kit's thin-wrapper shape over different parts in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

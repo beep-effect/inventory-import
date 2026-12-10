@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b9b8cbc94c1fea8c228355f734144af6f2f321127011272fe98075f4487d59d5",
+  "review_key": "similar-code:review:v1:ebb51d89f7607993f2fbfb08dec20a90c1ba765ec6b68065d916c46967dad519",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "DialogHeader (dialog.tsx) renders <div> (slot `dialog-header`) with \"flex flex-col gap-2 text-center sm:text-left\"; DrawerHeader (drawer.tsx) renders <div> (slot `drawer-header`) with \"flex flex-col gap-1.5 p-4 group-[[data-side=bottom]]/drawer-content:gap-0.5 group-[[data-side=bottom]]/drawer-content:text-center ...\". The kit's thin-wrapper shape over the same element in two components, each the one public name for its part with its own props type and classes; kept apart so each component reads on its own."
+}

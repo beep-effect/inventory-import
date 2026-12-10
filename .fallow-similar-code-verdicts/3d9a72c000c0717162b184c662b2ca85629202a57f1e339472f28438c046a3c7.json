@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:3d9a72c000c0717162b184c662b2ca85629202a57f1e339472f28438c046a3c7",
+  "review_key": "similar-code:review:v1:bf2fa8aaafc521b87a015b1b50d5fdd69562798b27559d7eb57888c0103a8e57",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "ListTable puts the columns, rows and drawing into ListScope and renders ListBody. useListTable reads that scope and builds the data table ListBody draws. The component sets up the scope; the hook reads it."
+}

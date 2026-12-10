@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c26f8c8435e5d9a71cf9c5084f7e3ebe536967c6e480bbf4c765a7c4a65c4398",
+  "review_key": "similar-code:review:v1:564b97487f496464321788d3ff3b479c49141fc75548e115c05945611be8cad8",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "orDieCode readOrDie lists orDie call lines through lawReadOf; waitsCode readWaits classifies waits by kind with test-file sensitivity and returns LawRead cases."
+}

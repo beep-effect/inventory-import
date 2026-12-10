@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:a293347df0e9b2b3387228f05bd7f8725cf2d15511a9e272286465a09365ecc9",
+  "review_key": "similar-code:review:v1:34baa02c82ba68ab6ca5208c23044684ffd0be6979ec0f47dc6f390d2b9e871c",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "checkAnchoredPlainValue checks an anchor on a plain map value after a colon, while checkAnchoredMultilineKey checks an anchor and folded value on a multi-line explicit key; they cover different block-map paths."
+}

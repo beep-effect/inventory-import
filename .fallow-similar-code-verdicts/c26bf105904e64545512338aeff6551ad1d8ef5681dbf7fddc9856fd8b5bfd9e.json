@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:c26bf105904e64545512338aeff6551ad1d8ef5681dbf7fddc9856fd8b5bfd9e",
+  "review_key": "similar-code:review:v1:19131c72ec37b0a1cb277374c54257d414057c7e6fe046170a1f84e397a9111f",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "KbdGroup (kbd.tsx) renders `kbd-group` as <kbd> with \"inline-flex items-center gap-1\"; Kbd (kbd.tsx) renders `kbd` as <kbd> with \"pointer-events-none inline-flex h-5 w-fit\". Two parts of one vendored compound (different slot and element or classes), kept as the registry ships them."
+}

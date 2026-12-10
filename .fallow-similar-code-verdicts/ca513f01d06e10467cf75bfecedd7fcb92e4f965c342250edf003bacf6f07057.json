@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:ca513f01d06e10467cf75bfecedd7fcb92e4f965c342250edf003bacf6f07057",
+  "review_key": "similar-code:review:v1:f45e904e449bcee35748f8b1df47582cf77d75711c810c4dcbe345bcb0cde052",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TOML's guardContainerDepth checks one depth while stringifying and reports offset 0; Markdown's BlockParser.validateDepth walks the parsed node tree recursively and reports the offending node's source offset. Each guards its own package's limit."
+}

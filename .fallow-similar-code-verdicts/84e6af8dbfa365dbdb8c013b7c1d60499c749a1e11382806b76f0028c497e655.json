@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:84e6af8dbfa365dbdb8c013b7c1d60499c749a1e11382806b76f0028c497e655",
+  "review_key": "similar-code:review:v1:2eb0ad843c5169ea2390615da4049a0b8848b3f0ef73fe8b9f75b737de937c12",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Deciding.OnTheRowToo requires the decided row's change to equal the import's last change; Undoing.AnUndoDoesNotReachPastAConfirm requires a row's decided change to be after the import's confirmedAt. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}

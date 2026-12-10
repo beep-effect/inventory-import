@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:85bf10a9ffd6ee28bf3aead36757355a02c562d9d98aff118ed4667ea20c774b",
+  "review_key": "similar-code:review:v1:c387ec7f29563d8a48536d48f5b4f4c1e7a618c51a47243b56d52474909ec9df",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Import.ASuggestionWritesNothing requires RecordSuggestion to leave an open import's matching and changes as they were; Import.TheRestNameEveryChangeToo requires take-back, reopen and remove commands to have seen the import's last change. Each is a separate rule of the model, kept as its own text in Catalog.lock.json and proved on its own."
+}
