@@ -21,6 +21,10 @@ on:
         description: Run only the complexity report, to measure a branch
         type: boolean
         default: false
+      coverage:
+        description: 'Packages whose CRAP to measure from their tests, as a JSON list of folders (["apps/model"])'
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -198,6 +202,44 @@ jobs:
             ${{ runner.temp }}/complexity.json
             ${{ runner.temp }}/dead-code.json
             ${{ runner.temp }}/dupes.json
+          if-no-files-found: warn
+
+  # CRAP from measured coverage (goals/fallow-burndown, step 7; decision 2026-12-04-fallow-crap-proof): a package's own
+  # tests run with V8 coverage, and fallow scores that package's functions from it, every score listed so a flagged
+  # function's measured value shows beside its estimate. On request only, for the packages named.
+  crap:
+    name: Fallow measured CRAP, ${{ matrix.package }}
+    if: github.event_name == 'workflow_dispatch' && inputs.coverage != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(inputs.coverage || '[]') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .tool-versions
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun add --dev --exact @vitest/coverage-v8@5.1.2
+      - name: The package's tests, with coverage
+        continue-on-error: true
+        working-directory: ${{ matrix.package }}
+        run: bun run test --coverage --coverage.reporter=json '--coverage.include=src/**/*.{ts,tsx}' --coverage.reportsDirectory="$RUNNER_TEMP/coverage"
+      - name: Its functions' CRAP from that coverage
+        continue-on-error: true
+        run: bunx fallow health ${{ matrix.package }} --complexity --max-crap 0.1 --coverage "$RUNNER_TEMP/coverage" --format json --quiet > "$RUNNER_TEMP/crap.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: fallow-crap-${{ strategy.job-index }}
+          path: |
+            ${{ runner.temp }}/crap.json
+            ${{ runner.temp }}/coverage/coverage-final.json
           if-no-files-found: warn
 
   similar-code:
