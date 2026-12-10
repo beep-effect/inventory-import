@@ -248,57 +248,47 @@ const reader = ({
       ? declaration.initializer
       : undefined
 
-  /** Resolve a global DOM constructor or a local immutable alias. A local binding shadows the global. */
-  const nativeFormConstructor = (expression: ts.Expression): boolean => {
+  /** Following only earlier initializers in the same file keeps a chain of immutable aliases finite. */
+  const localConstValue = (expression: ts.Expression): ts.Expression => {
     const node = unwrapped(expression)
-    const symbol = checker.getSymbolAtLocation(node)
-    const declaration = symbol?.valueDeclaration
-    const initializer = constInitializer(declaration)
-    if (
-      initializer !== undefined &&
+    const initializer = constInitializer(checker.getSymbolAtLocation(node)?.valueDeclaration)
+    return initializer !== undefined &&
       initializer.getSourceFile() === node.getSourceFile() &&
       initializer.end < node.getStart()
-    ) {
-      return nativeFormConstructor(initializer)
-    }
+      ? localConstValue(initializer)
+      : node
+  }
+
+  const browserGlobal = (node: ts.Expression): boolean => {
+    const declarationFile = pathOf(checker.getSymbolAtLocation(node))
+    return declarationFile === "" || /\/lib\.dom\.d\.ts$/.test(declarationFile)
+  }
+
+  /** Recognize the browser constructor by its binding, including a qualified reference. */
+  const nativeFormConstructor = (expression: ts.Expression): boolean => {
+    const node = localConstValue(expression)
+    if (ts.isIdentifier(node)) return node.text === "FormData" && browserGlobal(node)
     const member = memberAccess(node)
-    if (member !== undefined) {
-      return (
-        member.key === "FormData" &&
-        ts.isIdentifier(member.object) &&
-        /^(?:window|globalThis)$/.test(member.object.text) &&
-        checker.getSymbolAtLocation(member.object)?.valueDeclaration === undefined
-      )
-    }
     return (
-      ts.isIdentifier(node) &&
-      node.text === "FormData" &&
-      (symbol === undefined ||
-        (declaration !== undefined && /\/lib\.dom\.d\.ts$/.test(declaration.getSourceFile().fileName)))
+      member?.key === "FormData" &&
+      ts.isIdentifier(member.object) &&
+      /^(?:window|globalThis)$/.test(member.object.text) &&
+      browserGlobal(member.object)
     )
   }
 
-  /** Follow immutable local snapshots to a browser constructor. Backward references keep alias walks finite. */
-  const submittedFormData = (expression: ts.Expression): boolean => {
-    const node = unwrapped(expression)
-    if (ts.isIdentifier(node)) {
-      const initializer = constInitializer(checker.getSymbolAtLocation(node)?.valueDeclaration)
-      return (
-        initializer !== undefined &&
-        initializer.getSourceFile() === node.getSourceFile() &&
-        initializer.end < node.getStart() &&
-        submittedFormData(initializer)
-      )
-    }
-    if (!ts.isNewExpression(node)) return false
+  const hasFormArgument = (node: ts.NewExpression): boolean => {
     const argument = node.arguments?.[0]
-    if (
-      argument === undefined ||
-      ts.isVoidExpression(argument) ||
-      (ts.isIdentifier(argument) && argument.text === "undefined")
+    return (
+      argument !== undefined &&
+      !ts.isVoidExpression(argument) &&
+      !(ts.isIdentifier(argument) && argument.text === "undefined")
     )
-      return false
-    return nativeFormConstructor(node.expression)
+  }
+
+  const submittedFormData = (expression: ts.Expression): boolean => {
+    const node = localConstValue(expression)
+    return ts.isNewExpression(node) && hasFormArgument(node) && nativeFormConstructor(node.expression)
   }
 
   /** The symbol a `const` alias names: `const x = y` or `const x = y.z`. */
@@ -814,7 +804,7 @@ const reader = ({
       const message = inlineMessage({ factory, operand, owner })
       if (P.isNotUndefined(message)) report({ node, message })
     }
-    const atCall = (node: ts.CallExpression): void => {
+    const checkFormRead = (node: ts.CallExpression): void => {
       const member = memberAccess(node.expression)
       if (
         member !== undefined &&
@@ -828,6 +818,9 @@ const reader = ({
             "Decode the submission with S.fromFormData and its field schema. For scalar text use readScalarForm(Fields)(event.currentTarget)."
         })
       }
+    }
+    const atCall = (node: ts.CallExpression): void => {
+      checkFormRead(node)
       const factory = factoryOf(node.expression)
       if (P.isUndefined(factory)) return
       const [operand] = node.arguments
