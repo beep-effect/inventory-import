@@ -218,6 +218,7 @@ const isSequenceChild = (child?: AST | string): child is AST =>
   child.type === null
 
 interface ParseFrame {
+  readonly pos: number
   readonly extDepth: number
   readonly maxDepth: number
   readonly opt: EngineOptionsInput
@@ -1303,51 +1304,46 @@ export class AST {
       guardDepth(structDepth)
       const frame: ParseFrame = {
         str,
+        pos,
         opt,
         extDepth,
         structDepth,
         maxDepth: opt.maxExtglobRecursion ?? MAX_EXTGLOB_RECURSION
       }
-      return ast.type === null ? AST.#parseSequence(ast, pos, frame) : AST.#parseExtglob(ast, pos, frame)
+      return ast.type === null ? ast.#parseSequence(frame) : ast.#parseExtglob(frame)
     }
   )
 
-  static readonly #parseSequence: {
-    (self: AST, pos: number, frame: ParseFrame): number
-    (pos: number, frame: ParseFrame): (self: AST) => number
-  } = dual(3, (self: AST, pos: number, frame: ParseFrame): number => {
+  #parseSequence(frame: ParseFrame): number {
     const { str, opt, extDepth, structDepth, maxDepth } = frame
-    const sequence = new LiteralScanner(str, pos)
+    const sequence = new LiteralScanner(str, frame.pos)
     for (const c of sequence) {
       if (opensExtglob(c, str, sequence.position(), opt) && extDepth <= maxDepth) {
-        self.push(sequence.take())
-        const ext = new AST(c, self)
+        this.push(sequence.take())
+        const ext = new AST(c, this)
         sequence.seek(AST.#parseAST(str, ext, sequence.position(), opt, extDepth + 1, structDepth + 1))
-        self.push(ext)
+        this.push(ext)
         continue
       }
       sequence.accumulate(c)
     }
-    self.push(sequence.pending())
+    this.push(sequence.pending())
     return sequence.position()
-  })
+  }
 
-  static readonly #parseExtglob: {
-    (self: AST, pos: number, frame: ParseFrame): number
-    (pos: number, frame: ParseFrame): (self: AST) => number
-  } = dual(3, (self: AST, pos: number, frame: ParseFrame): number => {
+  #parseExtglob(frame: ParseFrame): number {
     const state: ExtglobParse = {
-      scan: new LiteralScanner(frame.str, pos + 1),
-      part: MutableRef.make(new AST(null, self)),
+      scan: new LiteralScanner(frame.str, frame.pos + 1),
+      part: MutableRef.make(new AST(null, this)),
       parts: makeBuffer<AST>([])
     }
     for (const c of state.scan) {
-      if (AST.#extglobStep(self, state, c, frame)) return state.scan.position()
+      if (AST.#extglobStep(this, state, c, frame)) return state.scan.position()
     }
 
-    self.#demoteUnclosedExtglobToLiteralText(Str.slice(pos - 1)(frame.str))
+    this.#demoteUnclosedExtglobToLiteralText(Str.slice(frame.pos - 1)(frame.str))
     return state.scan.position()
-  })
+  }
 
   #demoteUnclosedExtglobToLiteralText(text: string): void {
     MutableRef.set(this.#type, null)
@@ -1489,7 +1485,7 @@ export class AST {
   )
 
   /**
-   * Adds an empty alternative to a nested operator before adopting its alternatives.
+   * Adds an empty alternative so flattening an optional operator preserves its empty match.
    *
    * **Example** (Retain optional alternatives during flattening)
    *
@@ -1502,15 +1498,11 @@ export class AST {
    *
    * @category utilities
    */
-  static readonly #adoptWithSpace: {
-    (self: AST, gc: AST & { readonly type: ExtglobType }, index: number): void
-    (gc: AST & { readonly type: ExtglobType }, index: number): (self: AST) => void
-  } = dual(3, (self: AST, gc: AST & { readonly type: ExtglobType }, index: number): void => {
-    const blank = new AST(null, gc, self.options)
+  #appendEmptyAlternative(options: EngineOptionsInput): void {
+    const blank = new AST(null, this, options)
     blank.#parts.push("")
-    gc.push(blank)
-    AST.#adopt(self, gc, index)
-  })
+    this.push(blank)
+  }
 
   /**
    * Replaces a nested sequence wrapper with its extglob alternatives and reparents them.
@@ -2323,7 +2315,8 @@ export class AST {
     }
     const adoptWithSpace = self.#canAdoptWithSpace(c)
     if (O.isSome(adoptWithSpace)) {
-      AST.#adoptWithSpace(self, adoptWithSpace.value, i)
+      adoptWithSpace.value.#appendEmptyAlternative(self.options)
+      AST.#adopt(self, adoptWithSpace.value, i)
       return true
     }
     const usurp = self.#canUsurp(c)
