@@ -265,7 +265,7 @@ export const listConstruct = new BlockConstruct("list", false, {
       children: listItemChildren(children),
       position: context.position(block.startOffset, block.endOffset),
       ...O.getSomesStruct({
-        start: ordered ? O.fromUndefinedOr(listData.start) : O.none(),
+        start: ordered ? O.fromUndefinedOr(listData.start) : O.none<number>(),
         bulletChar: O.fromUndefinedOr(listData.bulletChar),
         delimiter: O.fromUndefinedOr(listData.delimiter)
       })

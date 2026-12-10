@@ -7,8 +7,7 @@ import * as HashMap from "effect/HashMap"
 import type { Definition } from "@beep/markdown/MarkdownNode"
 import { Paragraph, Point, Position, Root } from "@beep/markdown/MarkdownNode"
 
-import type { BlockNode } from "../../src/internal/blockTypes.ts"
-import { makeBlockNode } from "../../src/internal/blockTypes.ts"
+import { BlockNode } from "../../src/internal/blockTypes.ts"
 import { prepareInline, trimWithSegments } from "../../src/internal/rawInline.ts"
 import { stringifyTree } from "../../src/internal/stringify.ts"
 import { fcRuns } from "../support/fcRuns.ts"
@@ -27,13 +26,11 @@ const position: {
   })
 )
 const block = (text: string): BlockNode => {
-  const node = makeBlockNode("paragraph", 0, 1)
+  const node = new BlockNode("paragraph", 0, 1, 1)
   node.open = false
   node.stringContent = text
-  node.segments = [{ textOffset: 0, sourceOffset: 0, length: text.length }]
+  node.segments.push({ textOffset: 0, sourceOffset: 0, length: text.length })
   node.endOffset = text.length
-  node.endLine = 1
-  node.depth = 1
   return node
 }
 describe("raw inline properties", () => {

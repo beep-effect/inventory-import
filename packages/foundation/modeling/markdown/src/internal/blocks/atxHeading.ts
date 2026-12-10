@@ -28,7 +28,14 @@ import * as Str from "effect/String"
 
 import type { Heading } from "../../MarkdownNode.ts"
 import { HeadingDepth } from "../../MarkdownNode.ts"
-import type { BlockNode, BlockScanner, BlockStartResult } from "../blockTypes.ts"
+import type {
+  BlockData,
+  BlockNode,
+  BlockScanner,
+  BlockStartResult,
+  MaterializeContext,
+  PreparedInline
+} from "../blockTypes.ts"
 import { BlockConstruct, BlockStart, containsNothing, inlineHostMaterializer, neverContinues } from "../blockTypes.ts"
 import { trustedNode } from "../nodes.ts"
 
@@ -58,9 +65,9 @@ export const headingConstruct = new BlockConstruct("heading", false, {
   canContain: containsNothing,
   // A heading can never contain more than one line, so it never continues.
   continue: neverContinues,
-  materialize: inlineHostMaterializer((block, inline, context) => {
-    const level = block.data.level
-    const headingStyle = block.data.headingStyle
+  materialize: inlineHostMaterializer((block: BlockNode, inline: PreparedInline, context: MaterializeContext) => {
+    const data: BlockData = block.data
+    const { headingStyle, level } = data
     return trustedNode<Heading>({
       type: "heading",
       depth: P.isUndefined(level) ? 1 : level,

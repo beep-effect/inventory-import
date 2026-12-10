@@ -217,8 +217,14 @@ it("mutable engine records start from their documented defaults", () => {
   const data = new BlockData()
   assert.isUndefined(data.lang)
   assert.isUndefined(data.listData)
+  assert.isUndefined(data.headingStyle)
+  assert.isUndefined(data.level)
   data.lang = "ts"
+  data.headingStyle = "atx"
+  data.level = 2
   assert.strictEqual(data.lang, "ts")
+  assert.strictEqual(data.headingStyle, "atx")
+  assert.strictEqual(data.level, 2)
   assert.isFalse(containsNothing("paragraph"))
   assert.isTrue(containsFlow("paragraph"))
   assert.isFalse(containsFlow("listItem"))

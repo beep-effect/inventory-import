@@ -19,7 +19,6 @@
 
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
-import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
@@ -246,11 +245,23 @@ class ResolvedParseOptions extends S.Opaque<ResolvedParseOptions, { readonly bra
   )
 ) {}
 
-const resolveOptions = (options?: MarkdownParseOptions.Encoded): ResolvedParseOptions =>
-  O.match(O.fromUndefinedOr(options), {
-    onNone: () => ResolvedParseOptions.make({}),
-    onSome: (provided) => ResolvedParseOptions.make(provided)
-  })
+const resolveOptions = (options?: MarkdownParseOptions.Encoded): ResolvedParseOptions => {
+  if (P.isUndefined(options)) {
+    return ResolvedParseOptions.make({})
+  }
+  const dialect = options.dialect
+  const frontmatter = options.frontmatter
+  if (P.isNotUndefined(dialect) && P.isNotUndefined(frontmatter)) {
+    return ResolvedParseOptions.make({ dialect, frontmatter })
+  }
+  if (P.isNotUndefined(dialect)) {
+    return ResolvedParseOptions.make({ dialect })
+  }
+  if (P.isNotUndefined(frontmatter)) {
+    return ResolvedParseOptions.make({ frontmatter })
+  }
+  return ResolvedParseOptions.make({})
+}
 
 const guardParseError = (args: { readonly text: string; readonly caught: GuardExceeded }): MarkdownParseError =>
   MarkdownParseError.make({
