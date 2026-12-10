@@ -20,7 +20,6 @@ import * as Console from "effect/Console"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
-import * as R from "effect/Record"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -36,7 +35,7 @@ import { $I } from "../../internal/identity.ts"
 import { gitListed } from "../Alchemy/AlchemyCheck.check.ts"
 
 /**
- * The committed verdicts folder, from the root: one JSON file for each verdict, named by its review key.
+ * The committed verdicts folder, from the root: one JSON file for each verdict, named by its candidate id.
  *
  * **Details**
  *
@@ -422,7 +421,7 @@ export const similarCodeSentence: (finding: SimilarCodeFinding) => Line = Simila
     ),
   Unreviewed: ({ count, candidates }) =>
     err(
-      `similar-code FAIL  ${count} candidates have no verdict in ${verdictsFolder}. Inspect each (bunx fallow similar-code inspect <id> --candidates ${candidates}); consolidate a real duplicate into one implementation, or record {"candidate_id", "review_key", "candidate_worthy", "behaviorally_equivalent", "refactor_safe", "outcome", "rationale"} for it as ${verdictsFolder}/<the review key's last part>.json:`
+      `similar-code FAIL  ${count} candidates have no verdict in ${verdictsFolder}. Inspect each (bunx fallow similar-code inspect <id> --candidates ${candidates}); consolidate a real duplicate into one implementation, or record {"candidate_id", "review_key", "candidate_worthy", "behaviorally_equivalent", "refactor_safe", "outcome", "rationale"} for it as ${verdictsFolder}/<the candidate id's last part>.json:`
     ),
   Open: ({ id, key, score, left, right }) => err(`  ${id}  review_key ${key}  ${score.toFixed(3)}  ${left}  ${right}`),
   ReviewFailed: ({ file, code, why }) =>
@@ -569,38 +568,31 @@ export const verdictsOf = (input: {
 }
 
 /**
- * The file of the verdicts folder that holds a review key's verdict: the key's last part, which fallow writes as a
- * hash, with `.json`.
+ * The file of the verdicts folder that holds a candidate's verdict: its id's last part, which fallow writes as a hash,
+ * with `.json`. fallow needs a verdict for each candidate id, and several candidates can share one review key (ten
+ * identical one-line methods of one class), so the id, not the key, names the file.
  *
  * @category getters
  */
-export const verdictFileName = (reviewKey: string): string =>
-  `${O.getOrElse(A.last(Str.split(reviewKey, ":")), () => reviewKey)}.json`
+export const verdictFileName = (candidateId: string): string =>
+  `${O.getOrElse(A.last(Str.split(candidateId, ":")), () => candidateId)}.json`
 
 /**
  * The verdicts document built from the files of the verdicts folder, or why it cannot be: a file whose name is not its
- * review key's, or a candidate id two files give. One file for each review key keeps the review keys apart; fallow
- * refuses a document that names one twice.
+ * candidate id's. One file for each candidate id keeps the candidates apart; fallow refuses a document that names one
+ * twice.
  *
  * @category combinators
  */
 export const gatheredVerdicts = (
   read: ReadonlyArray<{ readonly file: string; readonly verdict: SimilarCodeVerdict }>
 ): Result.Result<SimilarCodeVerdicts, string> => {
-  const misnamed = A.findFirst(read, ({ file, verdict }) => file !== verdictFileName(verdict.review_key))
+  const misnamed = A.findFirst(read, ({ file, verdict }) => file !== verdictFileName(verdict.candidate_id))
   if (O.isSome(misnamed)) {
     const { file, verdict } = misnamed.value
     return Result.fail(
-      `${file} holds the verdict on ${verdict.review_key}, whose file is ${verdictFileName(verdict.review_key)}`
+      `${file} holds the verdict on ${verdict.candidate_id}, whose file is ${verdictFileName(verdict.candidate_id)}`
     )
-  }
-  const twice = A.findFirst(R.values(A.groupBy(read, ({ verdict }) => verdict.candidate_id)), (same) => same.length > 1)
-  if (O.isSome(twice)) {
-    const files = A.join(
-      A.map(twice.value, ({ file }) => file),
-      " and "
-    )
-    return Result.fail(`${files} both give a verdict on ${twice.value[0].verdict.candidate_id}`)
   }
   return Result.succeed(
     SimilarCodeVerdicts.make({ schema_version: "1", verdicts: A.map(read, ({ verdict }) => verdict) })
@@ -645,12 +637,12 @@ export const formerVerdictsFile = ".fallow-similar-code-verdicts.json"
 
 const encodeVerdictText = S.encodeEffect(S.fromJsonString(SimilarCodeVerdict, { space: 2 }))
 
-/** Writes a verdict to its file of the folder, unless that file is there; whether it wrote it. */
+/** Writes a verdict to its candidate's file of the folder, unless that file is there; whether it wrote it. */
 const placeVerdict = Effect.fn("Ci.similarCodePlace")(function* (
   verdict: SimilarCodeVerdict
 ): Effect.fn.Return<boolean, RepoError, Repo> {
   const repo = yield* Repo
-  const target = repo.join(repo.root, verdictsFolder, verdictFileName(verdict.review_key))
+  const target = repo.join(repo.root, verdictsFolder, verdictFileName(verdict.candidate_id))
   if (yield* repo.exists(target)) return false
   const text = yield* encodeVerdictText(verdict).pipe(
     Effect.mapError((issue) => RepoError.make({ path: target, message: issue.message }))
@@ -661,7 +653,7 @@ const placeVerdict = Effect.fn("Ci.similarCodePlace")(function* (
 
 /**
  * `ci similar-code-split`: moves every verdict left in the former verdicts file into the folder, one file for each,
- * skipping a review key whose file is there, then deletes the former file. A branch runs it after merging `main`, so
+ * skipping a candidate whose file is there, then deletes the former file. A branch runs it after merging `main`, so
  * the verdicts it added to the former file are kept.
  *
  * @category programs
@@ -682,7 +674,7 @@ export const similarCodeSplitStep = Effect.fn("Ci.similarCodeSplit")(function* (
   yield* repo.remove(former)
   const moved = A.length(A.filter(placed, (wrote) => wrote))
   yield* Console.log(
-    `similar-code split: moved ${moved} verdicts into ${verdictsFolder}, left ${placed.length - moved} whose review key had its file there, and deleted ${formerVerdictsFile}`
+    `similar-code split: moved ${moved} verdicts into ${verdictsFolder}, left ${placed.length - moved} whose candidate had its file there, and deleted ${formerVerdictsFile}`
   )
 })
 

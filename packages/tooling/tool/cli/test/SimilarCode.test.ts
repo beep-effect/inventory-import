@@ -260,7 +260,7 @@ describe("ci similar-code", () => {
     ])
   })
 
-  it("names a verdict's file by its review key, and refuses a misnamed file or a candidate given twice", () => {
+  it("names a verdict's file by its candidate id, keeps two candidates of one review key apart, and refuses a misnamed file", () => {
     const verdict = (ids: { readonly id: string; readonly key: string }) =>
       S.decodeResult(SimilarCodeVerdict)({
         candidate_id: ids.id,
@@ -272,24 +272,17 @@ describe("ci similar-code", () => {
         rationale: "Both read rows; only one keeps empty cells."
       }).pipe(Result.getOrThrow)
     const first = verdict({ id: "similar-code:candidate:v1:c1", key: "similar-code:review:v1:aa11" })
-    const second = verdict({ id: "similar-code:candidate:v1:c2", key: "similar-code:review:v1:bb22" })
-    expect(verdictFileName(first.review_key)).toBe("aa11.json")
+    const second = verdict({ id: "similar-code:candidate:v1:c2", key: "similar-code:review:v1:aa11" })
+    expect(verdictFileName(first.candidate_id)).toBe("c1.json")
     const gathered = gatheredVerdicts([
-      { file: "aa11.json", verdict: first },
-      { file: "bb22.json", verdict: second }
+      { file: "c1.json", verdict: first },
+      { file: "c2.json", verdict: second }
     ]).pipe(Result.getOrThrow)
     expect(A.map(gathered.verdicts, (one) => one.candidate_id)).toEqual([first.candidate_id, second.candidate_id])
     expect(gathered.schema_version).toBe("1")
-    expect(gatheredVerdicts([{ file: "bb22.json", verdict: first }])).toEqual(
-      Result.fail("bb22.json holds the verdict on similar-code:review:v1:aa11, whose file is aa11.json")
+    expect(gatheredVerdicts([{ file: "aa11.json", verdict: first }])).toEqual(
+      Result.fail("aa11.json holds the verdict on similar-code:candidate:v1:c1, whose file is c1.json")
     )
-    const again = verdict({ id: first.candidate_id, key: "similar-code:review:v1:cc33" })
-    expect(
-      gatheredVerdicts([
-        { file: "aa11.json", verdict: first },
-        { file: "cc33.json", verdict: again }
-      ])
-    ).toEqual(Result.fail("aa11.json and cc33.json both give a verdict on similar-code:candidate:v1:c1"))
   })
 
   it.effect(
