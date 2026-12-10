@@ -25,3 +25,10 @@ check, and nobody has looked at the step on screen. Left: Activity reads `import
 both tables, each import line once, his answer of 2026-12-10); the step's read of `TakeBackPreview` in place of
 `ImportView.takeBack` (catalog-21); `ImportView.result` leaves the contract once no import without a model record
 remains.
+
+catalog-23 closes with this change and needs no code of its own. The model's half is already in main: `ImportConfirmed`
+names its plan, `MarkItemsWritten` records `ItemsWritten` once (`CatalogApis.api.test.ts`, the `mark-first` and
+`mark-repeat` presses), `TakeBackImport` is refused `ItemsStillBeingWritten` until it is recorded
+(`CatalogApis.api.test.ts:368`, `CreateItems.test.ts:289`), the rule `OnlyAConfirmWithItemsWrittenIsTakenBack` is in
+the lock with its mutant, and the refusal has its sentence (`ReviewFailure.catalog.ts`). Its one hold was the Result
+step's "Writing your items" read from the model, which this change makes.
