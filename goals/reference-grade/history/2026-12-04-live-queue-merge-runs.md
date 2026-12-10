@@ -596,3 +596,18 @@ and `e1147a967` share the run of the next commit of their queue batch. Read at a
 
 Twenty-one main push runs passed in a row on their first attempt, with no bypass among the merges, which meets the
 twenty again after the second reset.
+
+## December 9 nightly proof failure
+
+The [December 9 scheduled proof run](https://github.com/beep-effect/inventory-import/actions/runs/48431661783) started at
+23:33:54 UTC on `f2e34a891693d75560e70902c2c68913e5ce3ad8` and finished failed at 02:08:36 UTC on December 10. Five of
+its six jobs passed (`proofs`, `explore`, `usage-mutants`, `story-mutants` and `slow-mutant`). The
+[mutants job](https://github.com/beep-effect/inventory-import/actions/runs/48431661783/job/148759592733)
+(`@inventory/catalog-domain#mutants`, wall 9,224 s) failed on two `UndoRowStep` mutants where
+`WhatLiesUnderIsWhatWasRecorded` became `not decided`:
+
+- `undo-seal`: `a rule got weaker: no longer named, WhatLiesUnderIsWhatWasRecorded.`
+- `undo-stepundone-below`: `a rule got weaker: no rule is named now, where the trial saw Violated WhatLiesUnderIsWhatWasRecorded.`
+
+The workflow updated [issue #822](https://github.com/beep-effect/inventory-import/issues/822). This ends the five-night
+scheduled proof streak (December 4 to December 8) and resets the count to zero of seven.
