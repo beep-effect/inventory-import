@@ -10,7 +10,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../internal/identity.ts"
 
 /**
- * How a heading is drawn.
+ * How a heading is drawn: a menu, a menu at the end, or its label alone.
  *
  * **Details**
  *

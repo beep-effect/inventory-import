@@ -24,7 +24,9 @@ import { perKey } from "@beep/browser/PerKey"
 export interface OneTimer {
   /** Runs `run` after `delay`, in place of anything still waiting. */
   readonly start: {
+    /** Data-last: the `delay` first, for a pipe from the callback. */
     (delay: Duration.Input): (run: () => void) => void
+    /** Data-first: the callback and the `delay` before it runs. */
     (run: () => void, delay: Duration.Input): void
   }
   /** Lets go of what is waiting, if anything. */

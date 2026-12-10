@@ -24,7 +24,7 @@ import { AccountEmail } from "../../values/AccountEmail.value.ts"
 const drawnBy = (name: string) => ColumnDrawing.cases.Cell.make({ name: CellName.make(name) })
 
 /**
- * One member as the People table reads them.
+ * One member as the People table reads them
  *
  * **Details**
  *

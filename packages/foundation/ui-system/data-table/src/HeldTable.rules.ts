@@ -184,7 +184,7 @@ export interface HeldOpening<Row> {
  * A heading is a plain label where the definition says so, else a menu, at the end for a column of numbers. A row's key
  * and title are its primary key's and title property's text.
  *
- * @category projections
+ * @category getters
  */
 export const openingOf = <Row>(table: DefinedTable<Row>): HeldOpening<Row> => {
   const { definition, metadata } = table

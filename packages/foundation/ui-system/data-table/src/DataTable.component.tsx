@@ -75,8 +75,11 @@ export interface FrameColumn {
  * @category models
  */
 export interface DataTableLines extends BodyLines {
+  /** Draws one line of the table's body at `index`, with its `rowIndex` for a screen reader when windowed. */
   readonly draw: {
+    /** Data-last: the screen-reader `rowIndex` first, for a pipe from the line index. */
     (rowIndex: number | undefined): (index: number) => React.ReactNode
+    /** Data-first: the line `index` and its screen-reader `rowIndex`. */
     (index: number, rowIndex: number | undefined): React.ReactNode
   }
 }
@@ -334,7 +337,9 @@ export interface ColumnResize {
   readonly range: readonly [number, number]
   /** A drag begins at the pointer's `x`, in a frame `frame` pixels wide inside. */
   readonly onStart: {
+    /** Data-last: the frame's inner width first, for a pipe from the pointer's `x`. */
     (frame: number): (x: number) => void
+    /** Data-first: the pointer's `x` and the frame's inner width. */
     (x: number, frame: number): void
   }
   readonly onMove: (x: number) => void
