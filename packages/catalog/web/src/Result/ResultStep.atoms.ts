@@ -25,6 +25,7 @@ import { readerWording } from "@inventory/client/Reader.atoms"
 import { catalogApi, catalogModel } from "../Catalog.runtime.ts"
 import { saveCsvAfter } from "../Catalog/Download.runtime.ts"
 import { importViewOf } from "../Import/ImportView.atoms.ts"
+import { shownResultOf } from "./ResultRead.atoms.ts"
 import { filterOf, shownRows, takeBackAvailability } from "./ResultStep.rules.ts"
 import type { ResultFilter } from "./values/ResultFilter.value.ts"
 
@@ -105,14 +106,14 @@ export const saveNotImported = apiRuntime.fn<ImportView>()((view, get) => {
 const viewAnswerOf = perKey((id: ImportId) => answerOf(importViewOf(id)))
 
 /**
- * The rows the view on screen shows: the same rows while the result and the view are the same, so the table keeps its state.
+ * The rows the view on screen shows, of the result the step draws (`shownResultOf`, the read its counts come from): the
+ * same rows while the result and the view are the same, so the table keeps its state.
  *
  * @category constructors
  */
 export const shownRowsOf = perKey((id: ImportId) =>
   Atom.readable((get): ImportResult["rows"] =>
-    get(viewAnswerOf(id)).pipe(
-      O.flatMap((view) => O.map(view.result, (result) => ({ view, result }))),
+    O.all({ view: get(viewAnswerOf(id)), result: get(shownResultOf(id)) }).pipe(
       O.match({
         onNone: A.empty,
         onSome: ({ view, result }) => {

@@ -6,9 +6,11 @@
  */
 
 import { expect } from "@effect/vitest"
+import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
+import * as O from "effect/Option"
 import type * as Scope from "effect/Scope"
 
 import type { RepoError } from "../../src/Cli.errors.ts"
@@ -17,12 +19,25 @@ import { FixEnd, FixSubject } from "../../src/commands/Fix/Fix.schema.ts"
 import { fixedOnce, fixedPoint, fixesFile } from "../../src/commands/Fix/SafeFixes.rules.ts"
 import type { SafeFixes } from "../../src/commands/Fix/SafeFixes.service.ts"
 import type { ListedSpec } from "../../src/commands/Laws/internal/listed.ts"
+import { parsedAs } from "../../src/commands/Laws/internal/tryCode.ts"
 
 /** The file a fix is tried on: code in a package's source, which a law that reads code reads. */
 export const fixedFile = "packages/fixed/src/Fixed.ts"
 
 /** The test file a fix is tried on, for a law that reads only tests. */
 export const fixedTestFile = "packages/fixed/test/Fixed.test.ts"
+
+/** The offsets of `at.source`, read as `at.file`, that `spec`'s law refuses; none for a text that does not parse. */
+export const refusedAt: {
+  (at: { readonly file: string; readonly source: string }): (spec: ListedSpec) => ReadonlyArray<number>
+  (spec: ListedSpec, at: { readonly file: string; readonly source: string }): ReadonlyArray<number>
+} = dual(2, (spec: ListedSpec, at: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
+  const parsed = parsedAs(at)
+  return O.match(parsed.program, {
+    onNone: () => A.empty(),
+    onSome: (program) => spec.offsets(program, { file: at.file, source: at.source, comments: parsed.comments })
+  })
+})
 
 /**
  * Asserts that `spec`'s fix reads `at.source` as `at.file`, settles it within the passes allowed, and writes nothing

@@ -7,7 +7,14 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./CompilerOptions": "./src/CompilerOptions.ts",
+    "./CompilerOptionsFromProgrammatic": "./src/CompilerOptionsFromProgrammatic.schema.ts",
+    "./JsxConfig": "./src/JsxConfig.ts",
+    "./PortableTsconfig": "./src/PortableTsconfig.schema.ts",
+    "./ResolvedTsconfig": "./src/ResolvedTsconfig.schema.ts",
+    "./TsEnumCodec": "./src/TsEnumCodec.ts",
+    "./TsconfigJson": "./src/TsconfigJson.ts"
   },
   "scripts": {
     "check": "tsrs -p tsconfig.test.json",
@@ -21,6 +28,9 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/jsonc": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
