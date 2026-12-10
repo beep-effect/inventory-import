@@ -80,3 +80,7 @@ Selection of tasks inside a job by the diff, and the change classes as a closed 
   ([report 05](research/05-what-twenty-merged-pull-requests-ran.md)). Ten decisions by dialog, each as recommended;
   a second goal, [check-relevance](../../goals/check-relevance/SPEC.md), owns the report, tasks by declared inputs
   and the workflows beside `ci.yml`. "Selection of tasks inside a job" is no longer left for later.
+- 2026-12-10: Benjamin asked for back pressure ten times faster. The latest 30 failed pull-request runs were read
+  ([baseline](../../goals/back-pressure/history/2026-12-10-baseline.md)). Three decisions by dialog, each as
+  recommended; a third goal, [back-pressure](../../goals/back-pressure/SPEC.md), owns the time from a mistake being
+  written to its refusal being read.

@@ -13637,6 +13637,33 @@
       "rationale": "catalog-contract ItemQuery facetsOf counts facets of FacetItem values with their own countsOf/rangeOf over BigDecimal costs; catalog-domain Catalog.memory facetsOf computes facets of StoredItems in the in-memory store, reading stocking and cost digits."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:f5b151584cd42e8b40ae251a98fdce163cef183efdacfd776f2e4d2f20c10b3b",
+      "review_key": "similar-code:review:v1:3835e82ebb0d0318356938cd314928013e3bb030b8b873caf33f43ac6760c27b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "built writes a temporary app folder and provides the CLI's App service, file system and console for one command-line case; provideLayerThroughScope gives the jsonl journal's layer to an integration test through its scope. Both provide a layer in a test, for different services and packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8c5fb57243aa53b721ffdab2da0943be0beb8fab856f38d7a4a4b6d3b15121af",
+      "review_key": "similar-code:review:v1:11d7e67e23f06d3fa74bc1368f22cf021b79abecc1e5c580da8781e924dc3704",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both now hand their record to the one verdictJson; what remains in each is the shape of its own journey's reading. recordJson nulls the import-sample Seen's rowsRead and confirmed; tookBackJson nulls the take-back's nested imported reading and its Activity line, and takes differences it is given."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2fd7bbc9e5a80eb4bdee199034a05e2ebf2607030b1f8c960ac22e38545d0ffc",
+      "review_key": "similar-code:review:v1:3ac4191d72f336511e4c0d6e1cc73e6cc3aab365b7f76632fa510573f163224a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultAgrees checks the Result step's Imported plus Updated against the confirm's number, and says when either is missing; confirmAgrees checks the confirm's number against the Review's Ready count and says nothing when either is missing. Two different steps compared, with different rules for an absent count."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:d5e1ffe6ffd33aba1b4032fb6768b01a6b504b73ba92c6cf7df8481bd31a441a",
       "review_key": "similar-code:review:v1:5088897c18ab273a1d64fd5b2c29b55944b368d55b57f76e24c804b2661ca6b0",
       "candidate_worthy": true,
@@ -22358,31 +22385,13 @@
       "rationale": "worktreeLeftovers filters snapshot.worktrees for non-primary, non-bare, non-prunable merged linked worktrees and maps them via worktreeLeftover; orphanFolderLeftovers filters snapshot.folders for manifest-free folders not nested inside another orphan in the same worktree and maps them via orphanFolderLeftover. Two distinct leftover kinds sharing only the filter-and-map shape."
     },
     {
-      "candidate_id": "similar-code:candidate:v1:f5b151584cd42e8b40ae251a98fdce163cef183efdacfd776f2e4d2f20c10b3b",
-      "review_key": "similar-code:review:v1:3835e82ebb0d0318356938cd314928013e3bb030b8b873caf33f43ac6760c27b",
+      "candidate_id": "similar-code:candidate:v1:818ee8b691cfe815aa26787521d4cd5f9b48e754cd47277259a05b20d5249a2c",
+      "review_key": "similar-code:review:v1:a1ade8cc6dbcb7e7bf6286d96fa1aff0d7360bcc85fe7db80e42f404590dc737",
       "candidate_worthy": true,
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "built writes a temporary app folder and provides the CLI's App service, file system and console for one command-line case; provideLayerThroughScope gives the jsonl journal's layer to an integration test through its scope. Both provide a layer in a test, for different services and packages."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:8c5fb57243aa53b721ffdab2da0943be0beb8fab856f38d7a4a4b6d3b15121af",
-      "review_key": "similar-code:review:v1:11d7e67e23f06d3fa74bc1368f22cf021b79abecc1e5c580da8781e924dc3704",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "Both now hand their record to the one verdictJson; what remains in each is the shape of its own journey's reading. recordJson nulls the import-sample Seen's rowsRead and confirmed; tookBackJson nulls the take-back's nested imported reading and its Activity line, and takes differences it is given."
-    },
-    {
-      "candidate_id": "similar-code:candidate:v1:2fd7bbc9e5a80eb4bdee199034a05e2ebf2607030b1f8c960ac22e38545d0ffc",
-      "review_key": "similar-code:review:v1:3ac4191d72f336511e4c0d6e1cc73e6cc3aab365b7f76632fa510573f163224a",
-      "candidate_worthy": true,
-      "behaviorally_equivalent": false,
-      "refactor_safe": false,
-      "outcome": "related-but-distinct",
-      "rationale": "resultAgrees checks the Result step's Imported plus Updated against the confirm's number, and says when either is missing; confirmAgrees checks the confirm's number against the Review's Ready count and says nothing when either is missing. Two different steps compared, with different rules for an absent count."
+      "rationale": "markDispatchedLaunch wraps Playwright's server dispatcher launch method to toggle dispatchingLaunch around client-dispatched launches; refuseUndispatchedLaunch wraps the server browser-type launch method via gatedMethod to reject launches called while dispatchingLaunch is false. They are complementary halves of the launch gate, not duplicates."
     }
   ]
 }
