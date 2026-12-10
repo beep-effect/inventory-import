@@ -156,15 +156,34 @@ export const TheImportsEventSaysHowManyRows: Rule = ({ before, events }) =>
  *
  * @category properties
  */
+/** Both copies of a decided group undone, and at the same change. */
+const bothUndoneAtTheSameChange = (groups: {
+  readonly before: GroupState.State
+  readonly after: GroupState.State
+}): boolean => {
+  if (!GroupState.guards.Decided(groups.before) || !GroupState.guards.Decided(groups.after)) return false
+  return (
+    ActStanding.guards.Undone(groups.before.standing)
+    && ActStanding.guards.Undone(groups.after.standing)
+    && groups.after.standing.at === groups.before.standing.at
+  )
+}
+
+/** Both copies of a group still in force, or both undone at the same change. A group not decided is not this case. */
+const sameStanding = (groups: { readonly before: GroupState.State; readonly after: GroupState.State }): boolean => {
+  if (!GroupState.guards.Decided(groups.before) || !GroupState.guards.Decided(groups.after)) return false
+  return (
+    (ActStanding.guards.InForce(groups.before.standing) && ActStanding.guards.InForce(groups.after.standing))
+    || bothUndoneAtTheSameChange(groups)
+  )
+}
+
 export const NobodyUndoesAnotherPersonsGroup: Asked = Effect.fn("UndoingGroup.NobodyUndoesAnotherPersonsGroup")(
   function* ({ before, after }) {
     if (
       !GroupState.guards.Decided(before.group)
       || !GroupState.guards.Decided(after.group)
-      || (ActStanding.guards.InForce(before.group.standing) && ActStanding.guards.InForce(after.group.standing))
-      || (ActStanding.guards.Undone(before.group.standing)
-        && ActStanding.guards.Undone(after.group.standing)
-        && after.group.standing.at === before.group.standing.at)
+      || sameStanding({ before: before.group, after: after.group })
     ) {
       return true
     }
