@@ -1108,6 +1108,84 @@ const widthsOf: {
   })
 )
 
+/** A view and the options it is written against, the one value each key's writer reads. */
+type ViewWrite = { readonly view: TableView; readonly options: ViewAddressOptions }
+
+/**
+ * The `hide` or `show` key. While the view only shows columns the table opened hidden, it is written as `show`, those
+ * columns; once it hides one the table opened shown, as `hide`, every hidden column. The key depends on the view
+ * alone, never on which control changed it, so an address opened with `show` keeps `show`.
+ */
+const hiddenEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> => {
+  const hidden = hiddenOf(view)
+  const openedHidden = hiddenOf(options.base)
+  if (sameList(hidden, openedHidden)) return []
+  return A.every(hidden, (name) => A.contains(openedHidden, name))
+    ? listKey(
+        options.prefix,
+        "show",
+        A.filter(openedHidden, (name) => !A.contains(hidden, name))
+      )
+    : listKey(options.prefix, "hide", hidden)
+}
+
+/** The `pin` key, the held columns, when they differ from the table's opening. */
+const pinEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> =>
+  sameList(pinsOf(view), pinsOf(options.base)) ? [] : listKey(options.prefix, "pin", pinsOf(view))
+
+/** The `format` key, the formatted columns, when there are some and they differ from the table's opening. */
+const formatEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> =>
+  sameList(formatsOf(view), formatsOf(options.base)) || A.isReadonlyArrayEmpty(formatsOf(view))
+    ? []
+    : [[keyOf(options.prefix, "format"), listText(formatsOf(view))] as const]
+
+/** The `total` key, the calculations under the columns, when they differ from the table's opening. */
+const totalEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> =>
+  sameList(totalsOf(view), totalsOf(options.base)) ? [] : listKey(options.prefix, "total", totalsOf(view))
+
+/** The `coverage` key, when the view turned coverage on and the table opened without it. */
+const coverageEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> =>
+  view.coverage && !options.base.coverage ? [[keyOf(options.prefix, "coverage"), coverageOn] as const] : []
+
+/** The `icons` key, when the view turned the type icons on and the table opened without them. */
+const iconEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> =>
+  view.typeIcons && !options.base.typeIcons ? [[keyOf(options.prefix, "icons"), iconsOn] as const] : []
+
+/** The `group` key, the grouping columns, when they differ from the table's opening. */
+const groupEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> =>
+  sameList(view.groupBy, options.base.groupBy) ? [] : listKey(options.prefix, "group", view.groupBy)
+
+/** The `closed` key, the closed groups, when any is closed. */
+const closedEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> =>
+  A.isReadonlyArrayEmpty(view.closed) ? [] : [[keyOf(options.prefix, "closed"), closedText(view)] as const]
+
+/**
+ * The `order` key, when the columns' order is not the one the pins alone give. A view out of its held groups (none a
+ * gesture makes) is written as it is drawn, grouped.
+ */
+const orderEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> =>
+  sameList(namesIn(groupByPin(view).columns), orderFromPins(view, options.base))
+    ? []
+    : listKey(options.prefix, "order", namesIn(groupByPin(view).columns))
+
+/** The `width` key, the columns whose width the view changed. */
+const widthEntries = ({ view, options }: ViewWrite): ReadonlyArray<AddressEntry> =>
+  listKey(options.prefix, "width", widthsOf(view, options.base))
+
+/** Each key's writer, in the order an address writes the keys. */
+const viewEntries: ReadonlyArray<(write: ViewWrite) => ReadonlyArray<AddressEntry>> = [
+  hiddenEntries,
+  pinEntries,
+  formatEntries,
+  totalEntries,
+  coverageEntries,
+  iconEntries,
+  groupEntries,
+  closedEntries,
+  orderEntries,
+  widthEntries
+]
+
 /**
  * Writes a view as address keys: `hide`, the hidden columns (`show`, the ones it opened hidden, when none is),
  * `pin`, the held ones (`name.start`), `format`, the formatted ones (`quantityOnHand.Number.Scale.Thousands`, an
@@ -1156,57 +1234,9 @@ export const writeView: {
    * ```
    */
   (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry>
-} = dual(2, (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry> => {
-  const hidden = hiddenOf(view)
-  const openedHidden = hiddenOf(options.base)
-  // While the view only shows columns the table opened hidden, it is written as `show`, those columns; once it hides
-  // one the table opened shown, as `hide`, every hidden column. The key depends on the view alone, never on which
-  // control changed it, so an address opened with `show` keeps `show`.
-  const onlyShows = A.every(hidden, (name) => A.contains(openedHidden, name))
-  return A.appendAll(
-    sameList(hidden, openedHidden)
-      ? []
-      : onlyShows
-        ? listKey(
-            options.prefix,
-            "show",
-            A.filter(openedHidden, (name) => !A.contains(hidden, name))
-          )
-        : listKey(options.prefix, "hide", hidden),
-    A.appendAll(
-      sameList(pinsOf(view), pinsOf(options.base)) ? [] : listKey(options.prefix, "pin", pinsOf(view)),
-      A.appendAll(
-        sameList(formatsOf(view), formatsOf(options.base)) || A.isReadonlyArrayEmpty(formatsOf(view))
-          ? []
-          : [[keyOf(options.prefix, "format"), listText(formatsOf(view))] as const],
-        A.appendAll(
-          sameList(totalsOf(view), totalsOf(options.base)) ? [] : listKey(options.prefix, "total", totalsOf(view)),
-          A.appendAll(
-            view.coverage && !options.base.coverage ? [[keyOf(options.prefix, "coverage"), coverageOn] as const] : [],
-            A.appendAll(
-              view.typeIcons && !options.base.typeIcons ? [[keyOf(options.prefix, "icons"), iconsOn] as const] : [],
-              A.appendAll(
-                sameList(view.groupBy, options.base.groupBy) ? [] : listKey(options.prefix, "group", view.groupBy),
-                A.appendAll(
-                  A.isReadonlyArrayEmpty(view.closed)
-                    ? []
-                    : [[keyOf(options.prefix, "closed"), closedText(view)] as const],
-                  A.appendAll(
-                    // A view out of its held groups (none a gesture makes) is written as it is drawn, grouped.
-                    sameList(namesIn(groupByPin(view).columns), orderFromPins(view, options.base))
-                      ? []
-                      : listKey(options.prefix, "order", namesIn(groupByPin(view).columns)),
-                    listKey(options.prefix, "width", widthsOf(view, options.base))
-                  )
-                )
-              )
-            )
-          )
-        )
-      )
-    )
-  )
-})
+} = dual(2, (view: TableView, options: ViewAddressOptions): ReadonlyArray<AddressEntry> =>
+  A.flatMap(viewEntries, (entries) => entries({ view, options }))
+)
 
 const namesOf = (text: string): ReadonlyArray<string> => (Str.isEmpty(text) ? [] : Str.split(text, ","))
 
