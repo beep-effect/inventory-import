@@ -163,14 +163,18 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
 })
 
 /** A Better Auth that cannot read the session's row. */
-const unreadSessions = Layer.sync(BetterAuth, () => {
-  const fails = BetterAuthError.make({ operation: "Session", cause: down })
-  const handle: BetterAuthShape["handle"] = () => Effect.fail(fails)
-  const session: BetterAuthShape["session"] = () => Effect.fail(fails)
-  const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
-  const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
-  return BetterAuth.of({ handle, endpoint, session, publicOrigin })
-})
+const unreadSessions = Layer.effect(
+  BetterAuth,
+  Effect.gen(function* () {
+    const fails = BetterAuthError.make({ operation: "Session", cause: down })
+    const handle: BetterAuthShape["handle"] = () => Effect.fail(fails)
+    const session: BetterAuthShape["session"] = () => Effect.fail(fails)
+    const publicOrigin: BetterAuthShape["publicOrigin"] = O.none()
+    const endpoint: BetterAuthShape["endpoint"] = () => "unknown"
+    const api: BetterAuthShape["api"] = yield* BetterAuth.memoryApi
+    return BetterAuth.of({ handle, endpoint, session, api, publicOrigin })
+  })
+)
 
 /** One endpoint behind `Identity`, as every `/api/v1` endpoint is. */
 class ProbeApi extends HttpApi.make("probe").add(

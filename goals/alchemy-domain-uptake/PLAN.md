@@ -260,6 +260,20 @@ as the [Result decision](../../explorations/alchemy-domain/decisions/2026-12-03-
 and [Activity decision](../../explorations/alchemy-domain/decisions/2026-12-03-activity-reads-the-model-s-import-lines-with-the-result-move.md)
 require. The [acceptance plan](../repository-acceptance/PLAN.md) owns the comparison and browser evidence.
 
+## Moves 3 and 4 on 2026-12-10
+
+[Read again](history/2026-12-10-moves-3-and-4-read-again.md) at 72a1ddf3e5: about 40 of move 3's items already pass
+their check, the old save is gone, and what is left is the Result step and Activity on the model, Review's last reads of
+`GET /imports/:id`, and the hosted items. Benjamin answered the four questions that held them, each as recommended:
+the Result step keeps the old read for an import the model has no record of
+([decision](../../decisions/2026-12-10-an-import-the-model-has-no-record-of-keeps-its-old-result.md)); Activity reads
+both tables, each import line once ([decision](../../decisions/2026-12-10-activity-reads-both-tables-without-doubles.md));
+items stored before the model are seeded into it once with `CreateItem`
+([decision](../../explorations/alchemy-domain/decisions/2026-12-10-items-stored-before-the-model-are-seeded-once.md));
+and `GET /items` leaves when the Items page is a query
+([decision](../../explorations/alchemy-domain/decisions/2026-12-10-get-items-leaves-when-the-items-page-is-a-query.md)).
+Next: catalog-19 and catalog-23 (the Result step), then catalog-17 (Activity), then the read-again's build order.
+
 ## What Benjamin does by hand
 
 - Signed the brief on 2026-11-26.
