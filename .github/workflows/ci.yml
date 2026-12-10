@@ -918,8 +918,11 @@ jobs:
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
           restore-keys: fallow-similar-code-model-
       - run: bunx fallow similar-code setup --local --yes
+      # Saved from main only. Each pull request and each queue group saved its own copy of the 282 MB model whenever
+      # its lockfile differed from main's, 34 copies of one model on 2026-12-10, and the repository's 10 GB of caches
+      # then dropped main's vectors. A change restores main's model by the prefix.
       - uses: actions/cache/save@v6
-        if: ${{ steps.model.outputs.cache-hit != 'true' }}
+        if: ${{ steps.model.outputs.cache-hit != 'true' && github.event_name != 'pull_request' && github.event_name != 'merge_group' }}
         with:
           path: ~/.cache/fallow/similar-code/models
           key: fallow-similar-code-model-${{ hashFiles('bun.lock') }}
@@ -943,8 +946,9 @@ jobs:
       - name: Similar functions across the repository
         if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: bun run beep ci similar-code-full "$RUNNER_TEMP/similar-code"
+      # Not from a queue group: its ref is deleted once the group is done, and no other run can read its caches.
       - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
+        if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' && github.event_name != 'merge_group' }}
         with:
           path: ~/.cache/fallow/similar-code/vectors
           key: fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
