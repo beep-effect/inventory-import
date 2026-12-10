@@ -7355,6 +7355,24 @@
       "rationale": "keepModelRules in doc-model DocModel.schema repairs an arbitrary generated model so it keeps the model's invariants (ids, placement, FQN counts, link fqns); modelOf in DocExtract.service builds the real model from read modules and resolves links."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:fa3b19e87c67f43e1b659e49da675e47c511d846e38efb1d0d5d19c3345f4087",
+      "review_key": "similar-code:review:v1:2bcd8691108f8f84503299f2797200121fb9a8de3cdb781354587fddb0d8b291",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planLines formats plain-text terminal log lines with partition weights and reasons. planSummaryMarkdown renders a GitHub Actions Markdown summary with computed marks and pipe-escaped tables showing the stage or job of each partition."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e37081fe3c35ea1d2b3c24607c8f9d4147cbedc6b1d4729396b053278bed2f08",
+      "review_key": "similar-code:review:v1:1f4d524ea18ff7414fcc3e5816c16ee68cac169917472cdba1c1df140a540efc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "planMarks computes the lane:* and skipped:* GitHub label strings from a CiPlan. planLines formats human-readable terminal log lines for each allocated and left-out partition. Different return semantics and consumers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:e73fb1df838ad49c4c5ec48d1232b8ad8cad0275016bb9e09d75230fdd718653",
       "review_key": "similar-code:review:v1:a29084baf219dcb5e6605aa11980b8357d9ae35244c2a82f4cae2673ffb4a802",
       "candidate_worthy": true,
@@ -11198,6 +11216,24 @@
       "rationale": "Ci.test standIn records comment, edit and issue writes in a Ref and lets the label and comment reads be given; Census.test standIn refuses every write and lets only repository, runsIn and jobsOf be given."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:208943554c89f5ab007f81558673b3ef36f7ec418e32e478245875d3f8253847",
+      "review_key": "similar-code:review:v1:14420729552874fff2e18d4d4d6829125668cb43978368b5cd1cea53bbe5f093",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "heldByMe passes the record through only when this session holds its unreleased generation and refuses Empty or NotHolder; claim decides a new or renewed generation over empty, released, own, lapsed and held records and refuses Unidentified or HeldByAnother. Both match on the current record, but their outcomes and refusals differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:5cc854fc34b993b1ba90ab7a1fb88d224672c3d106f68d348fbe9be6b75e3e08",
+      "review_key": "similar-code:review:v1:406cfeafbacd71428b8774daf3998d7faf9b16383e94b57d055e2aa2e33e576f",
+      "candidate_worthy": false,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "unrelated",
+      "rationale": "given provides a command group's loaded layers to the CLI's call; provideLayerThroughScope is a test helper of the JSONL journal that builds a layer in a scope for an integration test. They share only Layer plumbing, in different packages and for different callers."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:acfbfcfb548246666e835518474f1d7963c77e870acfda6bc7d379fe88e2a340",
       "review_key": "similar-code:review:v1:3461b940f014a55dc22aef0ee9f11e1a001f004257c5b427210f7d251cbc15a0",
       "candidate_worthy": true,
@@ -13655,6 +13691,33 @@
       "rationale": "catalog-contract ItemQuery facetsOf counts facets of FacetItem values with their own countsOf/rangeOf over BigDecimal costs; catalog-domain Catalog.memory facetsOf computes facets of StoredItems in the in-memory store, reading stocking and cost digits."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:f5b151584cd42e8b40ae251a98fdce163cef183efdacfd776f2e4d2f20c10b3b",
+      "review_key": "similar-code:review:v1:3835e82ebb0d0318356938cd314928013e3bb030b8b873caf33f43ac6760c27b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "built writes a temporary app folder and provides the CLI's App service, file system and console for one command-line case; provideLayerThroughScope gives the jsonl journal's layer to an integration test through its scope. Both provide a layer in a test, for different services and packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8c5fb57243aa53b721ffdab2da0943be0beb8fab856f38d7a4a4b6d3b15121af",
+      "review_key": "similar-code:review:v1:11d7e67e23f06d3fa74bc1368f22cf021b79abecc1e5c580da8781e924dc3704",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both now hand their record to the one verdictJson; what remains in each is the shape of its own journey's reading. recordJson nulls the import-sample Seen's rowsRead and confirmed; tookBackJson nulls the take-back's nested imported reading and its Activity line, and takes differences it is given."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2fd7bbc9e5a80eb4bdee199034a05e2ebf2607030b1f8c960ac22e38545d0ffc",
+      "review_key": "similar-code:review:v1:3ac4191d72f336511e4c0d6e1cc73e6cc3aab365b7f76632fa510573f163224a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultAgrees checks the Result step's Imported plus Updated against the confirm's number, and says when either is missing; confirmAgrees checks the confirm's number against the Review's Ready count and says nothing when either is missing. Two different steps compared, with different rules for an absent count."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:d5e1ffe6ffd33aba1b4032fb6768b01a6b504b73ba92c6cf7df8481bd31a441a",
       "review_key": "similar-code:review:v1:5088897c18ab273a1d64fd5b2c29b55944b368d55b57f76e24c804b2661ca6b0",
       "candidate_worthy": true,
@@ -14939,7 +15002,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -20342,6 +20405,33 @@
       "rationale": "FacetedContent wraps a Popover+Command searchable list; SelectContent wraps ui-sdk's SelectContentPart popup."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:b4fa601f5f06ad36f2cad463b69606d0b82be3bdb26b1e80fa3dbfcb971c28f3",
+      "review_key": "similar-code:review:v1:03b71610c502edf8f9271f4c5ebde21d069cb5f8a8e55d678f0dd4f9c1a49d04",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "DataTableFacetedFilter in @inventory/data-table takes the selected values and onChange for the schema-driven table. DataTableFacetedFilterContent in the kit reads and writes a TanStack column filter, and names its trigger with the column's filter phrase. Same chip shape, two state models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:9fb20c602f9186308a6745215bd826543de795bcc28bb18d6b7f98034af72567",
+      "review_key": "similar-code:review:v1:78efda014d755cd622f58ddaf817ea5e0ebd223f6b518e82104efceee5fd0291",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "SelectFilterValue in the kit's filter menu writes one filter row's option value through onFilterUpdate. DataTableFacetedFilterContent is the toolbar chip that writes the whole column filter and shows counts and Clear. Different controls."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2c02a93a1b8e3c647450dab35c4966b4e2ff06d3b45cfb5bb3c2f97e07968bcc",
+      "review_key": "similar-code:review:v1:d61001b2047e39c909f5bc5a70272d963bff8ea5e09b0e23f118622dd7877d9f",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The kit's DataTableFacetedFilterContent writes a TanStack column filter from the toolbar. SelectFilterValue in @inventory/data-table writes one filter-menu row draft from that package's column options. Different packages, places and writes."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:ca23a8dd5cf626b4dce4d929750b3e779bacfe00e6e355345506b276435c7f72",
       "review_key": "similar-code:review:v1:e21f7cc304a9355098706bd43386b0755fa98dcf6989ebda9e89a25c2bba728b",
       "candidate_worthy": true,
@@ -20520,6 +20610,33 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:245d046483788f1a76f2641050f72ac938de6b9c5da1ebb8569467d01e7586bf",
+      "review_key": "similar-code:review:v1:3584323ba71b260e1f8c487aa3155da17bed32e55124c461f8a738b2cae124c7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreachableStates reports each state the start cannot reach. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed097dcaab83d1a3d4613957fb341791186c1910f53f9fa0c2b9e6bde1ce2788",
+      "review_key": "similar-code:review:v1:57d17bef7569ff95499133cccfa17a268641c8a022022f5c7a601e37aa308a02",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreachableStates reports states the start cannot reach. transitionProblems reports an unknown end or a repeated state and event. Each writes a different DefinitionProblem."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e42226d9b439f0033bf1b52ece62d7360a9a5c378b6361f8b587884417b82fb7",
+      "review_key": "similar-code:review:v1:b174a5c0c297f5f2a8a9ad051742b6c901c098cea5b0136e05d1e29defc93ea0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "transitionProblems reports an unknown end or a repeated state and event. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
     },
     {
       "candidate_id": "similar-code:candidate:v1:cd85b0dfdb1d574bcf534ac65f67294a640a271e8f483b038aa5cd2bf9d49c6b",
@@ -22383,6 +22500,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "markDispatchedLaunch wraps Playwright's server dispatcher launch method to toggle dispatchingLaunch around client-dispatched launches; refuseUndispatchedLaunch wraps the server browser-type launch method via gatedMethod to reject launches called while dispatchingLaunch is false. They are complementary halves of the launch gate, not duplicates."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:b12702e906237f572bb70d64de499fb2df264d0d293f5299a3295610c014c7df",
+      "review_key": "similar-code:review:v1:863b0b5dbcfe1bad1d467fc245078c6b72f0947e70cc1dd65e4712d44f580e3c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial's PostgreSQL browser and directory drivers with the SCIM handoff to D1, the closed organization writes, the integration stage's plugin routes and the stage password rule. Their stores and handlers differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed7c1095bf66ff5c80578faad05f82a8da441f0295e97da80471be6eb6e0deb9",
+      "review_key": "similar-code:review:v1:ad89b4787d0b25998b73062202065818d727f23d553aa4a9f42c1b4b8fcfdce5",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
     }
   ]
 }

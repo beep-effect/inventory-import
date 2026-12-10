@@ -103,6 +103,11 @@ A FAIL is a finding. Report it with the evidence; never change the journey to ma
 
 To keep a second run's evidence apart, give it its own folder: `--evidence .scratch/shots/verify-import/<label>`.
 
+To verify a take-back instead, run `bun run beep app journey take-back --origin <origin>` on a fresh stack in place of
+`import-sample`: it imports the sample the same way, takes it back on the Result step, and checks that the Items page
+lists none of its items and that the Result step and Activity record the take-back
+([feature](features/take-back.md)). Its evidence goes to `.scratch/shots/verify-import/take-back/`.
+
 ## Evidence
 
 The journey writes to `.scratch/shots/verify-import/` (git-ignored; from the checkout's root):
@@ -150,6 +155,8 @@ There is no script. The one helper is the journey command, code of the app's CLI
   names) and the evidence it writes.
 - `apps/inventory/cli/src/commands/Journey/ImportSample.rules.ts`: how it reads a count and judges what it read.
 - `apps/inventory/cli/test/ImportSample.test.ts`: the judging, on the counts read on 2026-12-09.
+- `apps/inventory/cli/src/commands/Journey/TakeBack.command.ts` and `TakeBack.rules.ts`: the take-back's drive and
+  judging; `apps/inventory/cli/test/TakeBack.test.ts` its tests.
 
 `bun run beep app journey import-sample --help` prints its flags.
 
