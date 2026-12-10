@@ -92,11 +92,7 @@ const memory = WorkflowRunner.layerMemory.pipe(
 
 type StoryError = DefinitionRefused | VersionTaken | DefinitionNotFound | RunNotFound | EventRejected | CatalogMiss
 
-const story = Effect.fnUntraced(function* (): Effect.fn.Return<
-  void,
-  StoryError,
-  WorkflowCatalog | WorkflowDefinitions | WorkflowRunner
-> {
+const story = Effect.fnUntraced(function* (): Effect.fn.Return<void, StoryError, WorkflowDefinitions | WorkflowRunner> {
   recorded = 0
   const stored = yield* WorkflowDefinitions
   const runner = yield* WorkflowRunner
@@ -133,8 +129,10 @@ const story = Effect.fnUntraced(function* (): Effect.fn.Return<
 })
 
 describe("WorkflowRunner", () => {
-  it.effect(
-    "saves a two-state workflow, refuses an unknown action, and steps the first run to its end on the version it started on",
-    story().pipe(Effect.provide(memory))
-  )
+  it.layer(memory)((it) => {
+    it.effect(
+      "saves a two-state workflow, refuses an unknown action, and steps the first run to its end on the version it started on",
+      () => story()
+    )
+  })
 })

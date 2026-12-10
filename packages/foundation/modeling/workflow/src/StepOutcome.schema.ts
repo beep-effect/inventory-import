@@ -7,9 +7,11 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { CatalogName } from "./CatalogName.schema.ts"
 import { WorkflowSnapshot } from "./WorkflowSnapshot.schema.ts"
-import { $I, described } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * The workflow had already finished
@@ -226,7 +228,7 @@ const actions = S.Array(CatalogName.pipe(S.annotateKey({ description: "One actio
 export class Moved extends S.Opaque<Moved, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Moved"),
-    snapshot: described(WorkflowSnapshot, "The snapshot after the event"),
+    snapshot: WorkflowSnapshot.pipe(S.annotateKey({ description: "The snapshot after the event" })),
     actions: actions
   }).pipe($I.annotate("Moved", { description: "The workflow moved to another state and has not finished" }))
 ) {}
@@ -252,7 +254,7 @@ export declare namespace Moved {
 export class Finished extends S.Opaque<Finished, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Finished"),
-    snapshot: described(WorkflowSnapshot, "The snapshot after the event"),
+    snapshot: WorkflowSnapshot.pipe(S.annotateKey({ description: "The snapshot after the event" })),
     actions: actions
   }).pipe($I.annotate("Finished", { description: "The workflow moved into a state that ends it" }))
 ) {}
@@ -278,8 +280,8 @@ export declare namespace Finished {
 export class Refused extends S.Opaque<Refused, { readonly brand: unique symbol }>()(
   S.Struct({
     kind: S.tag("Refused"),
-    refusal: described(StepRefusal, "Why the event was refused"),
-    snapshot: described(WorkflowSnapshot, "The snapshot, unchanged")
+    refusal: StepRefusal.pipe(S.annotateKey({ description: "Why the event was refused" })),
+    snapshot: WorkflowSnapshot.pipe(S.annotateKey({ description: "The snapshot, unchanged" }))
   }).pipe($I.annotate("Refused", { description: "The workflow was refused and stayed where it was" }))
 ) {}
 
@@ -303,7 +305,10 @@ export declare namespace Refused {
  */
 export const StepOutcome = S.Union([Moved, Finished, Refused]).pipe(
   S.toTaggedUnion("kind"),
-  $I.annotate("StepOutcome", { description: "What one event did to a running workflow" })
+  $I.annotate("StepOutcome", { description: "What one event did to a running workflow" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type StepOutcome = typeof StepOutcome.Type

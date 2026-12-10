@@ -10,7 +10,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { CatalogName } from "./CatalogName.schema.ts"
-import { $I, described } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
 const emptyNames = Effect.succeed<ReadonlyArray<CatalogName>>([])
 
@@ -19,12 +19,15 @@ const emptyNames = Effect.succeed<ReadonlyArray<CatalogName>>([])
  *
  * @category models
  */
-export class WorkflowState extends S.Opaque<WorkflowState, { readonly brand: unique symbol }>()(
-  S.Struct({
+export class WorkflowState extends S.Class<WorkflowState, { readonly brand: unique symbol }>($I.id("WorkflowState"))(
+  {
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The state's name" })),
     ending: S.Boolean.pipe(S.annotateKey({ description: "Whether a workflow in this state has finished" }))
-  }).pipe($I.annotate("WorkflowState", { description: "One state a workflow can be in" }))
-) {}
+  },
+  { description: "One state a workflow can be in" }
+) {
+  static readonly decodeOption = S.decodeOption(this)
+}
 
 export declare namespace WorkflowState {
   /**
@@ -48,8 +51,8 @@ export declare namespace WorkflowState {
  *
  * @category models
  */
-export class Transition extends S.Opaque<Transition, { readonly brand: unique symbol }>()(
-  S.Struct({
+export class Transition extends S.Class<Transition, { readonly brand: unique symbol }>($I.id("Transition"))(
+  {
     from: S.NonEmptyString.pipe(S.annotateKey({ description: "The state the transition leaves" })),
     event: S.NonEmptyString.pipe(S.annotateKey({ description: "The event that takes the transition" })),
     guards: S.Array(CatalogName.pipe(S.annotateKey({ description: "One guard that must pass" }))).pipe(
@@ -63,8 +66,11 @@ export class Transition extends S.Opaque<Transition, { readonly brand: unique sy
       S.withDecodingDefaultTypeKey(emptyNames)
     ),
     to: S.NonEmptyString.pipe(S.annotateKey({ description: "The state the transition arrives in" }))
-  }).pipe($I.annotate("Transition", { description: "One way a workflow leaves a state when an event arrives" }))
-) {}
+  },
+  { description: "One way a workflow leaves a state when an event arrives" }
+) {
+  static readonly decodeOption = S.decodeOption(this)
+}
 
 export declare namespace Transition {
   /**
@@ -97,21 +103,27 @@ const emptyTransitions = Effect.succeed<ReadonlyArray<Transition>>([])
  *
  * @category models
  */
-export class WorkflowDefinition extends S.Opaque<WorkflowDefinition, { readonly brand: unique symbol }>()(
-  S.Struct({
+export class WorkflowDefinition extends S.Class<WorkflowDefinition, { readonly brand: unique symbol }>(
+  $I.id("WorkflowDefinition")
+)(
+  {
     id: S.NonEmptyString.pipe(S.annotateKey({ description: "The definition's id" })),
     version: version.pipe(S.annotateKey({ description: "The definition's version, counting from 1" })),
-    states: S.NonEmptyArray(described(WorkflowState, "One state")).pipe(
+    states: S.NonEmptyArray(WorkflowState.pipe(S.annotateKey({ description: "One state" }))).pipe(
       S.annotateKey({ description: "The states the workflow can be in" })
     ),
     initial: S.NonEmptyString.pipe(S.annotateKey({ description: "The state a new workflow starts in" })),
-    transitions: S.Array(described(Transition, "One transition")).pipe(
+    transitions: S.Array(Transition.pipe(S.annotateKey({ description: "One transition" }))).pipe(
       S.annotateKey({ description: "The transitions between states" }),
       S.withConstructorDefault(emptyTransitions),
       S.withDecodingDefaultTypeKey(emptyTransitions)
     )
-  }).pipe($I.annotate("WorkflowDefinition", { description: "A workflow a customer defines" }))
-) {}
+  },
+  { description: "A workflow a customer defines" }
+) {
+  static readonly decodeOption = S.decodeOption(this)
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 export declare namespace WorkflowDefinition {
   /**
@@ -137,12 +149,16 @@ export declare namespace WorkflowDefinition {
  *
  * @category models
  */
-export class WorkflowEvent extends S.Opaque<WorkflowEvent, { readonly brand: unique symbol }>()(
-  S.Struct({
+export class WorkflowEvent extends S.Class<WorkflowEvent, { readonly brand: unique symbol }>($I.id("WorkflowEvent"))(
+  {
     name: S.NonEmptyString.pipe(S.annotateKey({ description: "The event's name" })),
     payload: S.Json.pipe(S.annotateKey({ description: "The event's payload" }))
-  }).pipe($I.annotate("WorkflowEvent", { description: "An event offered to a running workflow" }))
-) {}
+  },
+  { description: "An event offered to a running workflow" }
+) {
+  static readonly decodeOption = S.decodeOption(this)
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this)
+}
 
 export declare namespace WorkflowEvent {
   /**

@@ -6,7 +6,6 @@
 
 import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
-import * as S from "effect/Schema"
 
 import { CatalogName } from "@beep/workflow/CatalogName"
 import { DefinitionProblem, NoEndingState, UnknownName } from "@beep/workflow/DefinitionProblem"
@@ -44,12 +43,12 @@ const valid = {
 
 describe("WorkflowDefinition", () => {
   it("decodes a valid definition", () => {
-    assertSome(S.decodeUnknownOption(WorkflowDefinition)(valid), definition)
+    assertSome(WorkflowDefinition.decodeUnknownOption(valid), definition)
   })
 
   it("reads a missing transition list as empty", () => {
     assertSome(
-      S.decodeUnknownOption(WorkflowDefinition)({
+      WorkflowDefinition.decodeOption({
         id: "order-approval",
         version: 1,
         states: [{ name: "Approved", ending: true }],
@@ -65,23 +64,23 @@ describe("WorkflowDefinition", () => {
   })
 
   it("refuses a definition with no states", () => {
-    assertNone(S.decodeUnknownOption(WorkflowDefinition)({ ...valid, states: [] }))
+    assertNone(WorkflowDefinition.decodeUnknownOption({ ...valid, states: [] }))
   })
 
   it("refuses a version below 1", () => {
-    assertNone(S.decodeUnknownOption(WorkflowDefinition)({ ...valid, version: 0 }))
+    assertNone(WorkflowDefinition.decodeUnknownOption({ ...valid, version: 0 }))
   })
 
   it("refuses an empty id", () => {
-    assertNone(S.decodeUnknownOption(WorkflowDefinition)({ ...valid, id: "" }))
+    assertNone(WorkflowDefinition.decodeUnknownOption({ ...valid, id: "" }))
   })
 })
 
 describe("the other workflow schemas", () => {
   it("decodes a state, a transition, an event, a problem, a snapshot and an outcome", () => {
-    assertSome(S.decodeUnknownOption(WorkflowState)({ name: "Draft", ending: false }), draft)
+    assertSome(WorkflowState.decodeOption({ name: "Draft", ending: false }), draft)
     assertSome(
-      S.decodeUnknownOption(Transition)({ from: "Draft", event: "submit", to: "Approved" }),
+      Transition.decodeOption({ from: "Draft", event: "submit", to: "Approved" }),
       Transition.make({
         from: "Draft",
         event: "submit",
@@ -89,22 +88,22 @@ describe("the other workflow schemas", () => {
       })
     )
     assertSome(
-      S.decodeUnknownOption(WorkflowEvent)({ name: "submit", payload: {} }),
+      WorkflowEvent.decodeOption({ name: "submit", payload: {} }),
       WorkflowEvent.make({
         name: "submit",
         payload: {}
       })
     )
     assertSome(
-      S.decodeUnknownOption(UnknownName)({ kind: "UnknownName", role: "Action", name: "record" }),
+      UnknownName.decodeOption({ kind: "UnknownName", role: "Action", name: "record" }),
       UnknownName.make({ role: "Action", name: CatalogName.make("record") })
     )
-    assertSome(S.decodeUnknownOption(DefinitionProblem)({ kind: "NoEndingState" }), NoEndingState.make({}))
+    assertSome(DefinitionProblem.decodeOption({ kind: "NoEndingState" }), NoEndingState.make({}))
     const snapshot = WorkflowSnapshot.make({ definition, state: "Draft" })
-    assertSome(S.decodeUnknownOption(WorkflowSnapshot)({ definition, state: "Draft" }), snapshot)
+    assertSome(WorkflowSnapshot.decodeOption({ definition, state: "Draft" }), snapshot)
     expect(snapshot.definition).toBe(definition)
     assertSome(
-      S.decodeUnknownOption(StepOutcome)({
+      StepOutcome.decodeOption({
         kind: "Refused",
         refusal: { kind: "AlreadyFinished" },
         snapshot
@@ -114,7 +113,7 @@ describe("the other workflow schemas", () => {
   })
 
   it("refuses an empty catalogue name and an event with no payload", () => {
-    assertNone(S.decodeUnknownOption(CatalogName)(""))
-    assertNone(S.decodeUnknownOption(WorkflowEvent)({ name: "submit" }))
+    assertNone(CatalogName.decodeOption(""))
+    assertNone(WorkflowEvent.decodeUnknownOption({ name: "submit" }))
   })
 })

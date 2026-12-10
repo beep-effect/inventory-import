@@ -258,78 +258,75 @@ export interface WorkflowRunnerShape {
  *
  * @category services
  */
-export class WorkflowRunner extends Context.Service<WorkflowRunner, WorkflowRunnerShape>()($I.id("WorkflowRunner")) {}
-
-const memory: Layer.Layer<WorkflowRunner, never, WorkflowCatalog | WorkflowDefinitions> = Layer.effect(
-  WorkflowRunner,
-  Effect.gen(function* () {
-    const catalog = yield* WorkflowCatalog
-    const definitions = yield* WorkflowDefinitions
-    const runs = MutableHashMap.empty<string, WorkflowSnapshot>()
-    let nextId = 1
-    const readRun = (run: string): Effect.Effect<WorkflowSnapshot, RunNotFound> =>
-      Effect.fromOption(MutableHashMap.get(runs, run), () => RunNotFound.make({ run }))
-    const start: WorkflowRunnerShape["start"] = dual(
-      2,
-      Effect.fn("WorkflowRunner.start")(function* (
-        self: string,
-        version: number
-      ): Effect.fn.Return<string, DefinitionNotFound> {
-        const definition = yield* definitions.read(self, version)
-        const snapshot = WorkflowSnapshot.make({ definition, state: definition.initial })
-        const run = String(nextId)
-        nextId = nextId + 1
-        MutableHashMap.set(runs, run, snapshot)
-        return run
-      })
-    )
-    const send: WorkflowRunnerShape["send"] = dual(
-      3,
-      Effect.fn("WorkflowRunner.send")(function* (
-        self: string,
-        name: string,
-        payload: unknown
-      ): Effect.fn.Return<StepOutcome, RunNotFound | EventRejected | CatalogMiss> {
-        const snapshot = yield* readRun(self)
-        const event = yield* catalog.decodeEvent(name, payload)
-        const matches = A.filter(
-          snapshot.definition.transitions,
-          (transition) => transition.from === snapshot.state && transition.event === event.name
-        )
-        const guards = A.match(matches, {
-          onEmpty: () => [],
-          onNonEmpty: (found) => (A.isReadonlyArrayNonEmpty(A.tailNonEmpty(found)) ? [] : A.headNonEmpty(found).guards)
-        })
-        const answers = yield* Effect.forEach(
-          guards,
-          (guard) => catalog.runGuard(guard, event).pipe(Effect.map((passed) => ({ name: guard, passed }))),
-          { concurrency: 1 }
-        )
-        const outcome = step(snapshot, event, answers)
-        yield* StepOutcome.match(outcome, {
-          Refused: () => Effect.void,
-          Moved: (moved) =>
-            Effect.forEach(moved.actions, (action) => catalog.runAction(action, event), { concurrency: 1 }).pipe(
-              Effect.andThen(Effect.sync(() => MutableHashMap.set(runs, self, moved.snapshot)))
-            ),
-          Finished: (done) =>
-            Effect.forEach(done.actions, (action) => catalog.runAction(action, event), { concurrency: 1 }).pipe(
-              Effect.andThen(Effect.sync(() => MutableHashMap.set(runs, self, done.snapshot)))
-            )
-        })
-        return outcome
-      })
-    )
-    const read: WorkflowRunnerShape["read"] = readRun
-    return WorkflowRunner.of({ start, send, read })
-  })
-)
-
-export namespace WorkflowRunner {
+export class WorkflowRunner extends Context.Service<WorkflowRunner, WorkflowRunnerShape>()($I.id("WorkflowRunner")) {
   /**
    * A runner kept in memory for the length of one run. Run ids count from 1 in the order runs are started.
    *
    * @category layers
    */
-  export const layerMemory = memory
+  static readonly layerMemory: Layer.Layer<WorkflowRunner, never, WorkflowCatalog | WorkflowDefinitions> = Layer.effect(
+    WorkflowRunner,
+    Effect.gen(function* () {
+      const catalog = yield* WorkflowCatalog
+      const definitions = yield* WorkflowDefinitions
+      const runs = MutableHashMap.empty<string, WorkflowSnapshot>()
+      let nextId = 1
+      const readRun = (run: string): Effect.Effect<WorkflowSnapshot, RunNotFound> =>
+        Effect.fromOption(MutableHashMap.get(runs, run), () => RunNotFound.make({ run }))
+      const start: WorkflowRunnerShape["start"] = dual(
+        2,
+        Effect.fn("WorkflowRunner.start")(function* (
+          self: string,
+          version: number
+        ): Effect.fn.Return<string, DefinitionNotFound> {
+          const definition = yield* definitions.read(self, version)
+          const snapshot = WorkflowSnapshot.make({ definition, state: definition.initial })
+          const run = String(nextId)
+          nextId = nextId + 1
+          MutableHashMap.set(runs, run, snapshot)
+          return run
+        })
+      )
+      const send: WorkflowRunnerShape["send"] = dual(
+        3,
+        Effect.fn("WorkflowRunner.send")(function* (
+          self: string,
+          name: string,
+          payload: unknown
+        ): Effect.fn.Return<StepOutcome, RunNotFound | EventRejected | CatalogMiss> {
+          const snapshot = yield* readRun(self)
+          const event = yield* catalog.decodeEvent(name, payload)
+          const matches = A.filter(
+            snapshot.definition.transitions,
+            (transition) => transition.from === snapshot.state && transition.event === event.name
+          )
+          const guards = A.match(matches, {
+            onEmpty: () => [],
+            onNonEmpty: (found) =>
+              A.isReadonlyArrayNonEmpty(A.tailNonEmpty(found)) ? [] : A.headNonEmpty(found).guards
+          })
+          const answers = yield* Effect.forEach(
+            guards,
+            (guard) => catalog.runGuard(guard, event).pipe(Effect.map((passed) => ({ name: guard, passed }))),
+            { concurrency: 1 }
+          )
+          const outcome = step(snapshot, event, answers)
+          yield* StepOutcome.match(outcome, {
+            Refused: () => Effect.void,
+            Moved: (moved) =>
+              Effect.forEach(moved.actions, (action) => catalog.runAction(action, event), { concurrency: 1 }).pipe(
+                Effect.andThen(Effect.sync(() => MutableHashMap.set(runs, self, moved.snapshot)))
+              ),
+            Finished: (done) =>
+              Effect.forEach(done.actions, (action) => catalog.runAction(action, event), { concurrency: 1 }).pipe(
+                Effect.andThen(Effect.sync(() => MutableHashMap.set(runs, self, done.snapshot)))
+              )
+          })
+          return outcome
+        })
+      )
+      const read: WorkflowRunnerShape["read"] = readRun
+      return WorkflowRunner.of({ start, send, read })
+    })
+  )
 }

@@ -146,60 +146,56 @@ export interface WorkflowDefinitionsShape {
  */
 export class WorkflowDefinitions extends Context.Service<WorkflowDefinitions, WorkflowDefinitionsShape>()(
   $I.id("WorkflowDefinitions")
-) {}
-
-const memory: Layer.Layer<WorkflowDefinitions, never, WorkflowCatalog> = Layer.effect(
-  WorkflowDefinitions,
-  Effect.gen(function* () {
-    const catalog = yield* WorkflowCatalog
-    const byId = MutableHashMap.empty<string, MutableHashMap.MutableHashMap<number, WorkflowDefinition>>()
-    const save: WorkflowDefinitionsShape["save"] = Effect.fn("WorkflowDefinitions.save")(
-      function* (definition): Effect.fn.Return<WorkflowDefinition, DefinitionRefused | VersionTaken> {
-        const guards = yield* catalog.guards
-        const actions = yield* catalog.actions
-        const problems = checkDefinition(definition, guards, actions)
-        if (A.isReadonlyArrayNonEmpty(problems)) return yield* DefinitionRefused.make({ problems })
-        let versions = MutableHashMap.empty<number, WorkflowDefinition>()
-        if (MutableHashMap.has(byId, definition.id)) {
-          MutableHashMap.modify(
-            byId,
-            definition.id,
-            (held: MutableHashMap.MutableHashMap<number, WorkflowDefinition>) => {
-              versions = held
-              return held
-            }
-          )
-        } else {
-          MutableHashMap.set(byId, definition.id, versions)
-        }
-        if (MutableHashMap.has(versions, definition.version)) {
-          return yield* VersionTaken.make({ id: definition.id, version: definition.version })
-        }
-        MutableHashMap.set(versions, definition.version, definition)
-        return definition
-      }
-    )
-    const read: WorkflowDefinitionsShape["read"] = dual(
-      2,
-      Effect.fn("WorkflowDefinitions.read")(function* (
-        self: string,
-        version: number
-      ): Effect.fn.Return<WorkflowDefinition, DefinitionNotFound> {
-        const found = MutableHashMap.get(byId, self).pipe(
-          O.flatMap((versions) => MutableHashMap.get(versions, version))
-        )
-        return yield* Effect.fromOption(found, () => DefinitionNotFound.make({ id: self, version }))
-      })
-    )
-    return WorkflowDefinitions.of({ save, read })
-  })
-)
-
-export namespace WorkflowDefinitions {
+) {
   /**
    * Definitions kept in memory for the length of one run. Saving asks the catalogue which names it holds.
    *
    * @category layers
    */
-  export const layerMemory = memory
+  static readonly layerMemory: Layer.Layer<WorkflowDefinitions, never, WorkflowCatalog> = Layer.effect(
+    WorkflowDefinitions,
+    Effect.gen(function* () {
+      const catalog = yield* WorkflowCatalog
+      const byId = MutableHashMap.empty<string, MutableHashMap.MutableHashMap<number, WorkflowDefinition>>()
+      const save: WorkflowDefinitionsShape["save"] = Effect.fn("WorkflowDefinitions.save")(
+        function* (definition): Effect.fn.Return<WorkflowDefinition, DefinitionRefused | VersionTaken> {
+          const guards = yield* catalog.guards
+          const actions = yield* catalog.actions
+          const problems = checkDefinition(definition, guards, actions)
+          if (A.isReadonlyArrayNonEmpty(problems)) return yield* DefinitionRefused.make({ problems })
+          let versions = MutableHashMap.empty<number, WorkflowDefinition>()
+          if (MutableHashMap.has(byId, definition.id)) {
+            MutableHashMap.modify(
+              byId,
+              definition.id,
+              (held: MutableHashMap.MutableHashMap<number, WorkflowDefinition>) => {
+                versions = held
+                return held
+              }
+            )
+          } else {
+            MutableHashMap.set(byId, definition.id, versions)
+          }
+          if (MutableHashMap.has(versions, definition.version)) {
+            return yield* VersionTaken.make({ id: definition.id, version: definition.version })
+          }
+          MutableHashMap.set(versions, definition.version, definition)
+          return definition
+        }
+      )
+      const read: WorkflowDefinitionsShape["read"] = dual(
+        2,
+        Effect.fn("WorkflowDefinitions.read")(function* (
+          self: string,
+          version: number
+        ): Effect.fn.Return<WorkflowDefinition, DefinitionNotFound> {
+          const found = MutableHashMap.get(byId, self).pipe(
+            O.flatMap((versions) => MutableHashMap.get(versions, version))
+          )
+          return yield* Effect.fromOption(found, () => DefinitionNotFound.make({ id: self, version }))
+        })
+      )
+      return WorkflowDefinitions.of({ save, read })
+    })
+  )
 }

@@ -9,7 +9,7 @@ import * as S from "effect/Schema"
 
 import { CatalogName } from "./CatalogName.schema.ts"
 import { CatalogRole, DefinitionProblem } from "./DefinitionProblem.schema.ts"
-import { $I, described } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * A definition was refused because the save-time check found problems
@@ -21,7 +21,7 @@ export class DefinitionRefused extends S.TaggedError<DefinitionRefused, { readon
 )(
   "DefinitionRefused",
   {
-    problems: S.Array(described(DefinitionProblem, "One problem the check found")).pipe(
+    problems: S.Array(DefinitionProblem.pipe(S.annotateKey({ description: "One problem the check found" }))).pipe(
       S.annotateKey({ description: "The problems that stopped the save" })
     )
   },

@@ -9,19 +9,20 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 
 import { WorkflowDefinition } from "./WorkflowDefinition.schema.ts"
-import { $I, described } from "./internal/identity.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * One transition a run has taken
  *
  * @category models
  */
-export class TakenStep extends S.Opaque<TakenStep, { readonly brand: unique symbol }>()(
-  S.Struct({
+export class TakenStep extends S.Class<TakenStep, { readonly brand: unique symbol }>($I.id("TakenStep"))(
+  {
     event: S.NonEmptyString.pipe(S.annotateKey({ description: "The event that was taken" })),
     from: S.NonEmptyString.pipe(S.annotateKey({ description: "The state the run left" })),
     to: S.NonEmptyString.pipe(S.annotateKey({ description: "The state the run arrived in" }))
-  }).pipe($I.annotate("TakenStep", { description: "One transition a run has taken" }))
+  },
+  { description: "One transition a run has taken" }
 ) {}
 
 export declare namespace TakenStep {
@@ -48,32 +49,22 @@ const emptySteps = Effect.succeed<ReadonlyArray<TakenStep>>([])
  *
  * @category models
  */
-export class WorkflowSnapshot extends S.Opaque<WorkflowSnapshot, { readonly brand: unique symbol }>()(
-  S.Struct({
-    definition: described(WorkflowDefinition, "The definition the run started on"),
+export class WorkflowSnapshot extends S.Class<WorkflowSnapshot, { readonly brand: unique symbol }>(
+  $I.id("WorkflowSnapshot")
+)(
+  {
+    definition: WorkflowDefinition.pipe(S.annotateKey({ description: "The definition the run started on" })),
     state: S.NonEmptyString.pipe(S.annotateKey({ description: "The state the run is in" })),
-    steps: S.Array(described(TakenStep, "One transition the run has taken")).pipe(
+    steps: S.Array(TakenStep.pipe(S.annotateKey({ description: "One transition the run has taken" }))).pipe(
       S.annotateKey({ description: "The transitions the run has taken, in order" }),
       S.withConstructorDefault(emptySteps),
       S.withDecodingDefaultTypeKey(emptySteps)
     )
-  }).pipe($I.annotate("WorkflowSnapshot", { description: "A running workflow on the definition it started on" }))
-) {}
-
-/** Keeps the definition object the caller passed. The struct constructor copies it, and a run follows that object. */
-const keepCallerDefinition = (input: { readonly definition: WorkflowDefinition }): WorkflowSnapshot => {
-  const parent = Object.getPrototypeOf(WorkflowSnapshot) as {
-    readonly make: (value: { readonly definition: WorkflowDefinition }) => WorkflowSnapshot
-  }
-  return Object.assign(parent.make(input), { definition: input.definition })
+  },
+  { description: "A running workflow on the definition it started on" }
+) {
+  static readonly decodeOption = S.decodeOption(this)
 }
-
-Object.defineProperty(WorkflowSnapshot, "make", {
-  value: keepCallerDefinition,
-  writable: true,
-  configurable: true,
-  enumerable: true
-})
 
 export declare namespace WorkflowSnapshot {
   /**

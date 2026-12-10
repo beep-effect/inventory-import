@@ -8,6 +8,7 @@
 import * as S from "effect/Schema"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CatalogName } from "./CatalogName.schema.ts"
 import { $I } from "./internal/identity.ts"
@@ -219,7 +220,9 @@ export class UnknownName extends S.Opaque<UnknownName, { readonly brand: unique 
       description: "A transition names a guard or an action the catalogue does not hold"
     })
   )
-) {}
+) {
+  static readonly decodeOption = S.decodeOption(this)
+}
 
 export declare namespace UnknownName {
   /**
@@ -250,7 +253,10 @@ export const DefinitionProblem = S.Union([
   UnknownName
 ]).pipe(
   S.toTaggedUnion("kind"),
-  $I.annotate("DefinitionProblem", { description: "Why a workflow definition cannot be saved" })
+  $I.annotate("DefinitionProblem", { description: "Why a workflow definition cannot be saved" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type DefinitionProblem = typeof DefinitionProblem.Type

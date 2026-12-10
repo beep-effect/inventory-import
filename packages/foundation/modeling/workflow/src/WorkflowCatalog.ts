@@ -272,58 +272,54 @@ export interface WorkflowCatalogShape {
  */
 export class WorkflowCatalog extends Context.Service<WorkflowCatalog, WorkflowCatalogShape>()(
   $I.id("WorkflowCatalog")
-) {}
-
-const memory = (catalogue: {
-  readonly guards: ReadonlyArray<{ readonly name: CatalogName; readonly passes: (event: WorkflowEvent) => boolean }>
-  readonly actions: ReadonlyArray<{
-    readonly name: CatalogName
-    readonly run: (event: WorkflowEvent) => Effect.Effect<void>
-  }>
-  readonly events: ReadonlyArray<{
-    readonly name: string
-    readonly decode: (payload: unknown) => Effect.Effect<S.Json, EventRejected>
-  }>
-}): Layer.Layer<WorkflowCatalog> =>
-  Layer.sync(WorkflowCatalog, () => {
-    const guards: WorkflowCatalogShape["guards"] = Effect.sync(() => A.map(catalogue.guards, (guard) => guard.name))
-    const actions: WorkflowCatalogShape["actions"] = Effect.sync(() =>
-      A.map(catalogue.actions, (action) => action.name)
-    )
-    const decodeEvent: WorkflowCatalogShape["decodeEvent"] = dual(
-      2,
-      (self: string, payload: unknown): Effect.Effect<WorkflowEvent, EventRejected> => {
-        const entry = A.findFirst(catalogue.events, (event) => event.name === self)
-        if (O.isNone(entry)) return Effect.fail(EventRejected.make({ event: self }))
-        return entry.value
-          .decode(payload)
-          .pipe(Effect.map((decoded) => WorkflowEventSchema.make({ name: self, payload: decoded })))
-      }
-    )
-    const runGuard: WorkflowCatalogShape["runGuard"] = dual(
-      2,
-      (self: CatalogName, event: WorkflowEvent): Effect.Effect<boolean, CatalogMiss> => {
-        const entry = A.findFirst(catalogue.guards, (guard) => guard.name === self)
-        if (O.isNone(entry)) return Effect.fail(CatalogMiss.make({ role: "Guard", entry: self }))
-        return Effect.sync(() => entry.value.passes(event))
-      }
-    )
-    const runAction: WorkflowCatalogShape["runAction"] = dual(
-      2,
-      (self: CatalogName, event: WorkflowEvent): Effect.Effect<void, CatalogMiss> => {
-        const entry = A.findFirst(catalogue.actions, (action) => action.name === self)
-        if (O.isNone(entry)) return Effect.fail(CatalogMiss.make({ role: "Action", entry: self }))
-        return entry.value.run(event)
-      }
-    )
-    return WorkflowCatalog.of({ guards, actions, decodeEvent, runGuard, runAction })
-  })
-
-export namespace WorkflowCatalog {
+) {
   /**
    * A catalogue kept in memory for the length of one run.
    *
    * @category layers
    */
-  export const layerMemory = memory
+  static readonly layerMemory = (catalogue: {
+    readonly guards: ReadonlyArray<{ readonly name: CatalogName; readonly passes: (event: WorkflowEvent) => boolean }>
+    readonly actions: ReadonlyArray<{
+      readonly name: CatalogName
+      readonly run: (event: WorkflowEvent) => Effect.Effect<void>
+    }>
+    readonly events: ReadonlyArray<{
+      readonly name: string
+      readonly decode: (payload: unknown) => Effect.Effect<S.Json, EventRejected>
+    }>
+  }): Layer.Layer<WorkflowCatalog> =>
+    Layer.sync(WorkflowCatalog, () => {
+      const guards: WorkflowCatalogShape["guards"] = Effect.sync(() => A.map(catalogue.guards, (guard) => guard.name))
+      const actions: WorkflowCatalogShape["actions"] = Effect.sync(() =>
+        A.map(catalogue.actions, (action) => action.name)
+      )
+      const decodeEvent: WorkflowCatalogShape["decodeEvent"] = dual(
+        2,
+        (self: string, payload: unknown): Effect.Effect<WorkflowEvent, EventRejected> => {
+          const entry = A.findFirst(catalogue.events, (event) => event.name === self)
+          if (O.isNone(entry)) return Effect.fail(EventRejected.make({ event: self }))
+          return entry.value
+            .decode(payload)
+            .pipe(Effect.map((decoded) => WorkflowEventSchema.make({ name: self, payload: decoded })))
+        }
+      )
+      const runGuard: WorkflowCatalogShape["runGuard"] = dual(
+        2,
+        (self: CatalogName, event: WorkflowEvent): Effect.Effect<boolean, CatalogMiss> => {
+          const entry = A.findFirst(catalogue.guards, (guard) => guard.name === self)
+          if (O.isNone(entry)) return Effect.fail(CatalogMiss.make({ role: "Guard", entry: self }))
+          return Effect.sync(() => entry.value.passes(event))
+        }
+      )
+      const runAction: WorkflowCatalogShape["runAction"] = dual(
+        2,
+        (self: CatalogName, event: WorkflowEvent): Effect.Effect<void, CatalogMiss> => {
+          const entry = A.findFirst(catalogue.actions, (action) => action.name === self)
+          if (O.isNone(entry)) return Effect.fail(CatalogMiss.make({ role: "Action", entry: self }))
+          return entry.value.run(event)
+        }
+      )
+      return WorkflowCatalog.of({ guards, actions, decodeEvent, runGuard, runAction })
+    })
 }

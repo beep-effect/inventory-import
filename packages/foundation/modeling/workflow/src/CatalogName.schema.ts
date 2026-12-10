@@ -7,6 +7,8 @@
 
 import * as S from "effect/Schema"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -16,7 +18,10 @@ import { $I } from "./internal/identity.ts"
  */
 export const CatalogName = S.NonEmptyString.pipe(
   S.brand("CatalogName"),
-  $I.annotate("CatalogName", { description: "The name of a guard or an action in the catalogue" })
+  $I.annotate("CatalogName", { description: "The name of a guard or an action in the catalogue" }),
+  withStatics((schema) => ({
+    decodeOption: S.decodeOption(schema)
+  }))
 )
 
 export type CatalogName = typeof CatalogName.Type
