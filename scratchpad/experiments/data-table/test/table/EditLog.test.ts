@@ -25,9 +25,6 @@ import {
 } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
-import { SaveAnswer } from "../../primitives/CellEdit.state.ts"
-import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
-import type { SampleItems } from "../../source/SampleItems.service.ts"
 import {
   afterSent,
   cannotUndoSentence,
@@ -39,7 +36,11 @@ import {
   undoOf,
   undoRefusedSentence,
   undoneSentence
-} from "../../table/EditLog.rules.ts"
+} from "@inventory/data-table/EditLog.rules"
+import { SaveAnswer } from "@inventory/data-table/values/SaveAnswer.value"
+
+import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
+import type { SampleItems } from "../../source/SampleItems.service.ts"
 import type { UndoSent } from "./EditLog.fixture.ts"
 import { visitOf, whole } from "./EditLog.fixture.ts"
 

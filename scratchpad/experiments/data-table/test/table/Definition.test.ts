@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertDefined } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
@@ -11,6 +12,7 @@ import * as S from "effect/Schema"
 
 import * as ReactDOMServer from "react-dom/server"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { ObjectTypeApiName, PropertyApiName } from "@beep/table-schema/Identifier"
 import {
   CellName,
@@ -21,22 +23,28 @@ import {
   TableDefinition
 } from "@beep/table-schema/TableDefinition"
 
+import type { Checked, RowFacts } from "@inventory/data-table/Definition.rules"
+import { checkDefinition, decodeDefinition } from "@inventory/data-table/Definition.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { Drawn, Kit } from "@inventory/data-table/Kit.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import { NamedCell } from "@inventory/data-table/NamedCell.rules"
+import { Table, TableProblem } from "@inventory/data-table/Table.rules"
+
 import { itemsDefinitionJson } from "../../../../../packages/foundation/modeling/table-schema/test/TableDefinition.fixture.ts"
+import { Text } from "../../../../../packages/foundation/ui-system/data-table/test/Table.fixture.ts"
 import { itemsMetadata } from "../../DataTable.data.tsx"
 import { everyTypeKit, everyTypeMetadata } from "../../EveryType.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
 import { $I } from "../../internal/identity.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
 import { ScratchItems } from "../../source/ScratchItems.query.ts"
-import type { Checked, RowFacts } from "../../table/Definition.rules.ts"
-import { checkDefinition, decodeDefinition } from "../../table/Definition.rules.ts"
-import { Drawn, Kit } from "../../table/Kit.ts"
-import { Metadata } from "../../table/Metadata.ts"
-import { NamedCell } from "../../table/NamedCell.ts"
-import { Table, TableProblem } from "../../table/Table.ts"
-import { Text } from "./Table.fixture.ts"
 
 // A format drawing whose rule is still in its encoded form, as a written definition holds it.
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
+
 const EncodedFormatDrawing = ColumnDrawing.cases.Format.mapFields(({ rule, ...fields }) => ({
   ...fields,
   rule: S.toEncoded(rule)
@@ -277,12 +285,12 @@ describe("a definition held against its row and kit", () => {
     const optionalRow = S.decodeResult(FlagAsOption)
     expect(
       A.map([{ id: "a", flag: true }, { id: "b" }], (input) =>
-        text(optionTable.columns[0]?.draw(Result.getOrThrow(optionalRow(input))))
+        text(optionTable.columns[0]?.draw(Result.getOrThrow(optionalRow(input)), reading))
       )
     ).toEqual(["yes", "missing"])
-    expect(text(plainTable.columns[0]?.draw(PlainFlag.make({ id: "c", flag: false })))).toBe("no")
-    expect(text(nullableTable.columns[0]?.draw(NullableFlag.make({ id: "d", flag: true })))).toBe("yes")
-    expect(text(nullableTable.columns[0]?.draw(NullableFlag.make({ id: "e", flag: null })))).toBe("null")
+    expect(text(plainTable.columns[0]?.draw(PlainFlag.make({ id: "c", flag: false }), reading))).toBe("no")
+    expect(text(nullableTable.columns[0]?.draw(NullableFlag.make({ id: "d", flag: true }), reading))).toBe("yes")
+    expect(text(nullableTable.columns[0]?.draw(NullableFlag.make({ id: "e", flag: null }), reading))).toBe("null")
     expect(
       A.map([plain, nullable], (row) =>
         decodeDefinition({ ...column("OptionFlag"), objectType: row.objectType.apiName }, row, kit).pipe(
@@ -378,7 +386,7 @@ describe("a definition held against its row and kit", () => {
     })
     expect(
       A.map(table.columns, (column) => {
-        const drawn = column.draw(row)
+        const drawn = column.draw(row, reading)
         return Drawn.$is("Shown")(drawn) ? ReactDOMServer.renderToStaticMarkup(drawn.element) : undefined
       })
     ).toEqual(["yes", "missing, no"])

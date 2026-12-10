@@ -32,15 +32,21 @@ import { ColumnView, TableView } from "@beep/table-schema/TableView"
 import type { Calculation, TableSummary } from "@beep/table-schema/Totals"
 import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Totals"
 
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
+import { summaryRequestOf } from "@inventory/data-table/TotalChoice.rules"
+
 import { itemsMetadata, itemsSearch, itemsTable, readableItemCodes } from "../DataTable.data.tsx"
 import { itemsDerived } from "../ItemsDerived.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../source/ScratchItems.layer.ts"
 import { ItemSample } from "../source/ScratchItems.query.ts"
-import { Drawn } from "../table/Kit.ts"
-import { TableSource } from "../table/TableSource.ts"
-import { summaryRequestOf } from "../table/TotalChoice.rules.ts"
 
 // What a drawn cell reads, its tags left out: a plain-text cell carries its text on hover too.
+// The moment every cell is drawn at.
+const now = DateTime.makeUnsafe("2024-01-04T10:00:00.000Z")
+const reading = readerSettings(now, readerTags.english)
+
 const textOf = (element: React.ReactElement): string =>
   Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
 
@@ -406,7 +412,7 @@ layer(scratchItemsLayer)("the totals against the oracle", (it) => {
 describe("a total drawn in its column's money", () => {
   const unitCost = O.getOrThrow(A.findFirst(table.columns, (column) => column.property.name === "unitCost"))
   const drawnText = (value: BigDecimal.BigDecimal) =>
-    Drawn.$match(unitCost.drawTotal(value, "Decimal", O.none(), O.none()), {
+    Drawn.$match(unitCost.drawTotal(value, "Decimal", O.none(), O.none(), reading), {
       Blank: () => "BLANK",
       Missing: () => "MISSING",
       Shown: ({ element }) => textOf(element),

@@ -134,7 +134,10 @@ export class QueryRefused extends S.TaggedError<QueryRefused, { readonly brand: 
   "QueryRefused",
   { reasons: S.NonEmptyArray(Refusal) },
   { description: "A table's query that was not run, with every reason." }
-) {}
+) {
+  /** Whether a value is a refused query. */
+  static readonly is = S.is(this)
+}
 
 export declare namespace QueryRefused {
   /**

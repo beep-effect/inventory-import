@@ -21,10 +21,9 @@ import type { AddressEntry } from "@beep/table-schema/TableAddress"
 import { TableQuery } from "@beep/table-schema/TableQuery"
 import { ColumnView, TableView } from "@beep/table-schema/TableView"
 
-import { itemsLayout, itemsTable } from "../../DataTable.data.tsx"
-import { columnFormats } from "../../table/FormatChoice.rules.ts"
-import { groupableColumns } from "../../table/Group.rules.ts"
-import { toFilter } from "../../table/QueryEdit.rules.ts"
+import { columnFormats } from "@inventory/data-table/FormatChoice.rules"
+import { groupableColumns } from "@inventory/data-table/Group.rules"
+import { toFilter } from "@inventory/data-table/QueryEdit.rules"
 import {
   ownsQueryKey,
   ownsViewKey,
@@ -33,7 +32,7 @@ import {
   replaceOwned,
   writeQuery,
   writeView
-} from "../../table/TableAddress.rules.ts"
+} from "@inventory/data-table/TableAddress.rules"
 import {
   chooseTotal,
   groupByPin,
@@ -43,9 +42,11 @@ import {
   switchCoverage,
   switchTypeIcons,
   toggleGroup
-} from "../../table/TableView.rules.ts"
-import { calculationsOf } from "../../table/TotalChoice.rules.ts"
-import { passed } from "./Checks.fixture.ts"
+} from "@inventory/data-table/TableView.rules"
+import { calculationsOf } from "@inventory/data-table/TotalChoice.rules"
+
+import { passed } from "../../../../../packages/foundation/ui-system/data-table/test/Checks.fixture.ts"
+import { itemsLayout, itemsTable } from "../../DataTable.data.tsx"
 
 const columns = Result.match(itemsTable, { onFailure: () => [], onSuccess: (table) => table.columns })
 const page = { prefix: "", columns }

@@ -21,6 +21,12 @@ import { TableQuery } from "@beep/table-schema/TableQuery"
 import type { Calculation, TableSummary } from "@beep/table-schema/Totals"
 import { SummaryRequest, TotalRequest, TotalValue } from "@beep/table-schema/Totals"
 
+import type { TableRows } from "@inventory/data-table/Interpret.rules"
+import { interpret } from "@inventory/data-table/Interpret.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import { TableSource } from "@inventory/data-table/TableSource.rules"
+import { ValueTypes } from "@inventory/data-table/ValueType.rules"
+
 import { itemsMetadata, itemsSearch, readableItemCodes } from "../../DataTable.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
 import { $I } from "../../internal/identity.ts"
@@ -28,11 +34,6 @@ import type { ItemRow } from "../../source/ItemsSource.service.ts"
 import { ItemsSource } from "../../source/ItemsSource.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { ItemSample } from "../../source/ScratchItems.query.ts"
-import type { TableRows } from "../../table/Interpret.rules.ts"
-import { interpret } from "../../table/Interpret.rules.ts"
-import { Metadata } from "../../table/Metadata.ts"
-import { TableSource } from "../../table/TableSource.ts"
-import { ValueTypes } from "../../table/ValueType.ts"
 
 const metadata = Result.getOrThrow(itemsMetadata)
 const options = { locale: readerTags.english, search: itemsSearch, words: readableItemCodes }

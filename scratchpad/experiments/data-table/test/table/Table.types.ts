@@ -24,23 +24,36 @@ import { isValue } from "@beep/table-schema/ValueBehavior"
 import { Stocking } from "@inventory/catalog-contract/Item/values/Stocking.value"
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
+import type { CellValue } from "@inventory/data-table/CellValue.rules"
+import { asANumber } from "@inventory/data-table/FormatChoice.rules"
+import type { CellFor, CellProps, Entry, ValueEntry } from "@inventory/data-table/Kit.rules"
+import { Drawn, Kit } from "@inventory/data-table/Kit.rules"
+import type { DynamicRow } from "@inventory/data-table/Metadata.rules"
+import { Metadata } from "@inventory/data-table/Metadata.rules"
+import type { CellReadingProps } from "@inventory/data-table/NamedCell.rules"
+import { NamedCell } from "@inventory/data-table/NamedCell.rules"
+import { resolve } from "@inventory/data-table/Resolve.rules"
+import { Table } from "@inventory/data-table/Table.rules"
+import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
 
+import type {
+  Cents,
+  Sku as SkuValue
+} from "../../../../../packages/foundation/ui-system/data-table/test/Table.fixture.ts"
+import {
+  CentsType,
+  ItemRow,
+  Sku,
+  SkuType,
+  Text,
+  Whole,
+  catalogKit,
+  floor,
+  testFloor
+} from "../../../../../packages/foundation/ui-system/data-table/test/Table.fixture.ts"
 import { $I } from "../../internal/identity.ts"
 import { catalogValueTypes } from "../../kit/CatalogValueTypes.data.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
-import type { CellValue } from "../../table/CellValue.ts"
-import { asANumber } from "../../table/FormatChoice.rules.ts"
-import type { CellFor, CellProps, Entry, ValueEntry } from "../../table/Kit.ts"
-import { Drawn, Kit } from "../../table/Kit.ts"
-import type { DynamicRow } from "../../table/Metadata.ts"
-import { Metadata } from "../../table/Metadata.ts"
-import type { CellReadingProps } from "../../table/NamedCell.ts"
-import { NamedCell } from "../../table/NamedCell.ts"
-import { resolve } from "../../table/Resolve.ts"
-import { Table } from "../../table/Table.ts"
-import { ValueType, ValueTypes } from "../../table/ValueType.ts"
-import type { Cents, Sku as SkuValue } from "./Table.fixture.ts"
-import { CentsType, ItemRow, Sku, SkuType, Text, Whole, catalogKit, floor, testFloor } from "./Table.fixture.ts"
 
 // Only declared: they exist for the checker, and the attacks below read them inside a function nobody calls.
 declare const metadata: Metadata<ItemRow>
@@ -153,7 +166,7 @@ export const attacks = () => {
   // HOLDS V2/T2/E2: an optional key's cell gets a number only when the row has one; an absent one draws Blank.
   const v2 = Table.of(metadata, cellKit).columns("reorderPoint").column("reorderPoint", { cell: "Whole" })
   // @ts-expect-error V2b: the accessor admits absence: it gives Option<number>, never a bare number
-  const v2b = (row: ItemRow): number => metadata.property("reorderPoint").get(row)
+  const v2b = (row: ItemRow): number => metadata.properties.reorderPoint.get(row)
 
   // --- Offers an override or an entry cannot have ------------------------------------------------------------------
 

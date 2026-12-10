@@ -7,8 +7,6 @@ import * as Result from "effect/Result"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 import type { TableView } from "@beep/table-schema/TableView"
 
-import { itemsAround, itemsLayout } from "../../DataTable.data.tsx"
-import { everyTypeAround, everyTypeLayout } from "../../EveryType.data.tsx"
 import {
   drawnEdge,
   groupByPin,
@@ -33,7 +31,10 @@ import {
   unpinColumn,
   widthForEdge,
   widthRange
-} from "../../table/TableView.rules.ts"
+} from "@inventory/data-table/TableView.rules"
+
+import { itemsAround, itemsLayout } from "../../DataTable.data.tsx"
+import { everyTypeAround, everyTypeLayout } from "../../EveryType.data.tsx"
 
 const name = PropertyApiName.make
 const wide = 1440
