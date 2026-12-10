@@ -59,6 +59,13 @@ const notTenantData = [
 // before any organization is known.
 const crossTenantIndexes = ["member_userId_idx", "member_userId_createdAt_idx", "organizationRole_role_idx"]
 
+/** The tables whose own primary key on `id` alone is Better Auth's. */
+const pluginKeyed = ["member", "team", "organizationRole"]
+
+/** Whether an index is Better Auth's primary key of its table, which starts with `id` rather than the tenant. */
+const isPluginKey = ({ table, index }: { readonly table: string; readonly index: string }) =>
+  A.contains(pluginKeyed, table) && Str.startsWith(`sqlite_autoindex_${table}_1`)(index)
+
 layer(TestDatabase)("tenancy in the database", (it) => {
   it.effect(
     "every table of customer data has organizationId, and every index on one starts with it",
@@ -124,12 +131,7 @@ layer(TestDatabase)("tenancy in the database", (it) => {
           })(index.name)
           // A table's own primary key on `id` alone (member) is the plugin's; every other key starts with the tenant.
           const leads = A.map(first, (column) => column.name)
-          if (
-            (table.name === "member" && Str.startsWith("sqlite_autoindex_member_1")(index.name)) ||
-            (table.name === "team" && Str.startsWith("sqlite_autoindex_team_1")(index.name)) ||
-            (table.name === "organizationRole" && Str.startsWith("sqlite_autoindex_organizationRole_1")(index.name))
-          )
-            continue
+          if (isPluginKey({ table: table.name, index: index.name })) continue
           expect([table.name, index.name, leads]).toEqual([table.name, index.name, ["organizationId"]])
         }
       }
