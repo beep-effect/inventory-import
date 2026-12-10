@@ -31,6 +31,108 @@ const retention = Duration.hours(24)
 const epoch = DateTime.makeUnsafe(0)
 const pageSize = 100
 
+/**
+ * The hourly cron expression that triggers the confirm-plan sweep on the model Worker.
+ *
+ * @category constants
+ */
+export const confirmPlanSweepCron = "0 * * * *"
+
+const ScheduledInstant = S.Natural.pipe(S.decodeTo(S.DateTimeUtcFromMillis))
+
+/**
+ * A scheduled cron fire decoded before starting one confirm-plan sweep instance
+ *
+ * **Details**
+ *
+ * Decodes the cron expression and scheduled fire time from Cloudflare's `ScheduledController` so each hourly fire
+ * derives a deterministic workflow instance id.
+ *
+ * @category models
+ */
+export class ScheduledSweepFire extends S.Opaque<ScheduledSweepFire, { readonly brand: unique symbol }>()(
+  S.Struct({
+    cron: S.NonEmptyString.annotateKey({ description: "The cron expression that fired" }),
+    scheduledTime: ScheduledInstant.annotateKey({ description: "When Cloudflare scheduled the fire" })
+  }).pipe(
+    $I.annotate("ScheduledSweepFire", {
+      description: "A scheduled cron fire decoded before starting one confirm-plan sweep instance"
+    })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(ScheduledSweepFire)
+  static readonly instanceId = (fire: ScheduledSweepFire): string =>
+    `confirm-plan-sweep-${DateTime.toEpochMillis(fire.scheduledTime)}`
+}
+
+export declare namespace ScheduledSweepFire {
+  /**
+   * The scheduled controller fields before they are decoded into a sweep fire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly cron: string
+    readonly scheduledTime: number
+  }
+}
+
+/**
+ * Starts one confirm-plan sweep workflow instance for a decoded scheduled fire.
+ *
+ * @category services
+ */
+export interface ConfirmPlanSweepLauncherShape {
+  readonly start: (fire: ScheduledSweepFire) => Effect.Effect<void>
+}
+
+/**
+ * Starts one confirm-plan sweep workflow instance when the model Worker's hourly cron fires.
+ *
+ * @category services
+ */
+export class ConfirmPlanSweepLauncher extends Context.Service<
+  ConfirmPlanSweepLauncher,
+  ConfirmPlanSweepLauncherShape
+>()($I.id("ConfirmPlanSweepLauncher")) {}
+
+/**
+ * Build a sweep launcher over a Cloudflare Workflow handle, deriving an idempotent instance id per scheduled fire.
+ *
+ * @category constructors
+ */
+export const confirmPlanSweepLauncher = (workflow: {
+  readonly create: (options: { readonly id: string }) => Effect.Effect<unknown>
+}): ConfirmPlanSweepLauncherShape =>
+  ConfirmPlanSweepLauncher.of({
+    start: Effect.fn("ConfirmPlanSweep.start")((fire: ScheduledSweepFire) =>
+      workflow.create({ id: ScheduledSweepFire.instanceId(fire) }).pipe(Effect.asVoid)
+    )
+  })
+
+/**
+ * Decode a Cloudflare scheduled controller and ask the launcher to start one confirm-plan sweep instance.
+ *
+ * **Details**
+ *
+ * A malformed controller payload logs a warning and returns without starting an instance, leaving the next hour's fire
+ * to sweep again.
+ *
+ * @category programs
+ */
+export const startScheduledConfirmPlanSweep = Effect.fn("ConfirmPlanSweep.scheduled")(function* (
+  controller: unknown
+): Effect.fn.Return<void, never, ConfirmPlanSweepLauncher> {
+  const fire = yield* ScheduledSweepFire.decodeUnknownEffect(controller).pipe(Effect.option)
+  if (O.isNone(fire)) {
+    return yield* Effect.logWarning(
+      "Confirm plan sweep cron trigger could not decode the scheduled fire; the next run sweeps again"
+    )
+  }
+  const launcher = yield* ConfirmPlanSweepLauncher
+  yield* launcher.start(fire.value)
+})
+
 /** Said when a step's recorded result no longer reads: the run stops, and the next hour's sweeps again. */
 const stoppedUnread = "Confirm plan sweep stopped: a step's recorded result no longer reads; the next run sweeps again"
 
@@ -175,10 +277,15 @@ export const makeConfirmPlanSweep = Effect.gen(function* () {
 /**
  * One hourly sweep, with its cutoff and each page recorded before it asks the imports.
  *
+ * **Details**
+ *
+ * Starts from the model Worker's hourly cron trigger (`confirmPlanSweepCron`) rather than a Workflow-native schedule.
+ * Passing `schedules: []` clears any prior Workflow schedule on deploy while keeping the sweep's durable steps.
+ *
  * @category programs
  */
 export class ConfirmPlanSweep extends Cloudflare.Workflow<ConfirmPlanSweep>()(
   "ConfirmPlanSweep",
-  { schedules: ["0 * * * *"] },
+  { schedules: [] },
   makeConfirmPlanSweep
 ) {}
