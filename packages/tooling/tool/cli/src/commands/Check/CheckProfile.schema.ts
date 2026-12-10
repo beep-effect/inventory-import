@@ -1179,41 +1179,18 @@ const runsEverything = (input: ProfileInput): O.Option<{ readonly rule: ChangeKi
 /** "1 changed file", "2 changed files". */
 const changed = (count: number): string => `${count} changed file${count === 1 ? "" : "s"}`
 
-/**
- * The profile of a change for one job. The always-run list first, then an unknown path, each of which runs every
- * job; then documents only, which runs `rest` alone, for the root laws; then code, which runs a job when a changed
- * file is in a workspace the job's subjects reach, or is read by a task of one. No changed file at all cannot be
- * told from a diff that was not read, and runs everything.
- *
- * @category converting
- */
-export const changeProfile = (input: ProfileInput): ChangeProfile => {
-  const since = `since ${Str.slice(0, 8)(input.base)}`
-  const answer: {
+type PlacedProfileInput = {
+  readonly input: ProfileInput
+  readonly placed: ReadonlyArray<Placed>
+  readonly since: string
+  readonly answer: {
     (run: boolean, sentence: string): (change: ChangeKind) => ChangeProfile
     (change: ChangeKind, run: boolean, sentence: string): ChangeProfile
-  } = dual(3, (change: ChangeKind, run: boolean, sentence: string) =>
-    ChangeProfile.make({ job: input.job, change, run, sentence })
-  )
-  if (!A.isReadonlyArrayNonEmpty(input.changedFiles))
-    return answer(
-      ChangeKind.cases.Unreadable.make({ why: `no file changed ${since}` }),
-      true,
-      `runs: no file changed ${since}, which cannot be told from a change that was not read.`
-    )
-  const listed = runsEverything(input)
-  if (O.isSome(listed)) {
-    const { rule, why } = listed.value
-    return answer(rule, true, `runs: ${rule.file} changed ${since}, and ${why}.`)
   }
-  const placed = A.map(input.changedFiles, place(input))
-  const unknown = A.findFirst(placed, Placed.guards.Unknown)
-  if (O.isSome(unknown))
-    return answer(
-      ChangeKind.cases.Unknown.make({ file: unknown.value.path }),
-      true,
-      `runs: ${unknown.value.path} changed ${since}; it is no document, in no workspace and no task's named input, so what it reaches cannot be told.`
-    )
+}
+
+/** Decides a job’s profile after every changed file has been placed. */
+const placedProfile = ({ input, placed, since, answer }: PlacedProfileInput): ChangeProfile => {
   const count = placed.length
   const documentsSaid =
     count === 1 ? `the 1 changed file ${since} is a document` : `all ${changed(count)} ${since} are documents`
@@ -1221,6 +1198,12 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
     return JobRule.guards.RootLaws(jobs[input.job])
       ? answer(ChangeKind.cases.Documents.make({ files: count }), true, `runs the root laws only: ${documentsSaid}.`)
       : answer(ChangeKind.cases.Documents.make({ files: count }), false, `skips: ${documentsSaid}.`)
+  return codeProfile({ input, placed, since, answer })
+}
+
+/** Decides whether code changes reach the job. */
+const codeProfile = ({ input, placed, since, answer }: PlacedProfileInput): ChangeProfile => {
+  const count = placed.length
   const code = ChangeKind.cases.Code.make({ files: count })
   const rule = jobs[input.job]
   if (!JobRule.guards.Reaches(rule))
@@ -1265,6 +1248,44 @@ export const changeProfile = (input: ProfileInput): ChangeProfile => {
         }).`
       )
   })
+}
+
+/**
+ * The profile of a change for one job. The always-run list first, then an unknown path, each of which runs every
+ * job; then documents only, which runs `rest` alone, for the root laws; then code, which runs a job when a changed
+ * file is in a workspace the job's subjects reach, or is read by a task of one. No changed file at all cannot be
+ * told from a diff that was not read, and runs everything.
+ *
+ * @category converting
+ */
+export const changeProfile = (input: ProfileInput): ChangeProfile => {
+  const since = `since ${Str.slice(0, 8)(input.base)}`
+  const answer: {
+    (run: boolean, sentence: string): (change: ChangeKind) => ChangeProfile
+    (change: ChangeKind, run: boolean, sentence: string): ChangeProfile
+  } = dual(3, (change: ChangeKind, run: boolean, sentence: string) =>
+    ChangeProfile.make({ job: input.job, change, run, sentence })
+  )
+  if (!A.isReadonlyArrayNonEmpty(input.changedFiles))
+    return answer(
+      ChangeKind.cases.Unreadable.make({ why: `no file changed ${since}` }),
+      true,
+      `runs: no file changed ${since}, which cannot be told from a change that was not read.`
+    )
+  const listed = runsEverything(input)
+  if (O.isSome(listed)) {
+    const { rule, why } = listed.value
+    return answer(rule, true, `runs: ${rule.file} changed ${since}, and ${why}.`)
+  }
+  const placed = A.map(input.changedFiles, place(input))
+  const unknown = A.findFirst(placed, Placed.guards.Unknown)
+  if (O.isSome(unknown))
+    return answer(
+      ChangeKind.cases.Unknown.make({ file: unknown.value.path }),
+      true,
+      `runs: ${unknown.value.path} changed ${since}; it is no document, in no workspace and no task's named input, so what it reaches cannot be told.`
+    )
+  return placedProfile({ input, placed, since, answer })
 }
 
 /**

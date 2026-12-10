@@ -157,6 +157,10 @@ export const tarMembers = (tar: Uint8Array): Result.Result<ReadonlyArray<TarMemb
   return Result.all(members)
 }
 
+/** A regular file entry cannot have a directory name. */
+const regularMember = ({ type, name }: { readonly type: number; readonly name: string }): boolean =>
+  isRegularFile(type) && !Str.endsWith("/")(name)
+
 /** The numbers of one header (its checksum checked), its full name and its type; or why it is not a member taken. */
 const headerRead = ({
   header,
@@ -201,7 +205,7 @@ const headerRead = ({
   const textual = A.every([names.name, names.linkname, names.uname, names.gname, names.prefix], asciiAt(header))
   const full = Str.isEmpty(prefix) ? name : `${prefix}/${name}`
   if (!textual) return Result.fail(`${full}: a name in its header is not ASCII`)
-  if (!isRegularFile(type) || Str.endsWith("/")(name))
+  if (!regularMember({ type, name }))
     return Result.fail(`${full}: a member of type ${`'${String.fromCharCode(type)}'`}, not a regular file`)
   return Result.succeed({ numbers: read, full, type })
 }

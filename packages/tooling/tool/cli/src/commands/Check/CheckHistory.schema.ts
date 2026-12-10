@@ -252,21 +252,18 @@ const folderName = (folder: string): string =>
 /** A width as a turbo run's note holds it. */
 type NoteWidth = O.Option.Value<TurboNote["turbo"]>
 
+/** The fixed descriptions of width sources without more detail. */
+const fixedSourceText = (source: NoteWidth["source"]): string => {
+  if (source === "Caller") return "--concurrency"
+  if (source === "HostFile") return "host file"
+  if (source === "Derived") return "host"
+  if (source === "Memory") return "memory above the floor"
+  return source
+}
+
 /** Where a width came from, in the words history uses. */
 const sourceText = (width: NoteWidth): string =>
-  O.getOrElse(width.variable, () =>
-    width.source === "Caller"
-      ? "--concurrency"
-      : width.source === "HostFile"
-        ? "host file"
-        : width.source === "Derived"
-          ? "host"
-          : width.source === "Shared"
-            ? sharedText(width)
-            : width.source === "Memory"
-              ? "memory above the floor"
-              : width.source
-  )
+  O.getOrElse(width.variable, () => (width.source === "Shared" ? sharedText(width) : fixedSourceText(width.source)))
 
 /** A shared width's source: the runs it was shared by, alone when it was one, and the turbo runs its part was split by. */
 const sharedText = (width: NoteWidth): string => {
