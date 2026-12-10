@@ -95,6 +95,50 @@ const textOf = (node: unknown): string =>
 
 const lastAdmin = LastAdmin.make({ reason: Sentence.make("This organization must have an admin.") })
 
+/** What the server received for a change: its route, its role payload, and whether it was sent `keepalive`. */
+type Sent = { readonly route: string; readonly payload: O.Option<ChangeRole>; readonly keptAlive: boolean }
+
+/** The server's refusal of either change: the organization would lose its last admin. */
+const refusedWrite = Effect.map(LastAdmin.JsonValue.encodeEffect(lastAdmin), (problem) =>
+  Response.json(problem, { status: 409 })
+)
+
+/**
+ * Each change's press, what it sends and shows while it waits, the people stored after it and the server's success,
+ * how it settles, and what a refusal says.
+ */
+const byOperation = {
+  role: {
+    press: (registry: AtomRegistry.AtomRegistry) => changeRole(registry)(dana, "editor"),
+    expectPending: ({ sent, shown }: { readonly sent: Sent; readonly shown: unknown }) => {
+      expect(sent.route).toBe("POST /api/v1/people/mem_dana/role")
+      assertSome(sent.payload, ChangeRole.make({ role: "editor" }))
+      expect(shown).toEqual([
+        { person: danaAsEditor, saving: true },
+        { person: sam, saving: false }
+      ])
+    },
+    reconciled: [danaAsEditor, reconciledSam],
+    succeeded: Effect.map(Person.JsonValue.encodeEffect(danaAsEditor), (json) => Response.json(json)),
+    settled: (registry: AtomRegistry.AtomRegistry) =>
+      AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result),
+    refused: "Dana Whitfield's role was not changed. This organization must have an admin."
+  },
+  removal: {
+    press: (registry: AtomRegistry.AtomRegistry) => registry.set(remove, dana),
+    expectPending: ({ sent, shown }: { readonly sent: Sent; readonly shown: unknown }) => {
+      expect(sent.route).toBe("DELETE /api/v1/people/mem_dana")
+      assertNone(sent.payload)
+      expect(shown).toEqual([{ person: sam, saving: false }])
+    },
+    reconciled: [reconciledSam],
+    succeeded: Effect.sync(() => new Response(null, { status: 204 })),
+    settled: (registry: AtomRegistry.AtomRegistry) =>
+      AtomRegistry.getResult(registry, remove, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result),
+    refused: "Dana Whitfield was not removed. This organization must have an admin."
+  }
+}
+
 const cases = [
   { operation: "role", outcome: "refusal" },
   { operation: "role", outcome: "success" },
@@ -110,11 +154,7 @@ it.effect.each(cases)(
   }: (typeof cases)[number]): Effect.fn.Return<void, S.SchemaError, Scope.Scope> {
     toast.mockClear()
     const write = yield* Deferred.make<Response>()
-    const arrived = yield* Deferred.make<{
-      readonly route: string
-      readonly payload: O.Option<ChangeRole>
-      readonly keptAlive: boolean
-    }>()
+    const arrived = yield* Deferred.make<Sent>()
     const refreshedActivity = yield* Deferred.make<void>()
     const activity = { count: 0 }
     const reads = { people: 0 }
@@ -156,40 +196,16 @@ it.effect.each(cases)(
     expect(activity.count).toBe(1)
     expect(reads.people).toBe(1)
 
-    if (operation === "role") changeRole(registry)(dana, "editor")
-    else registry.set(remove, dana)
+    const handling = byOperation[operation]
+    handling.press(registry)
     const sent = yield* Deferred.await(arrived)
     // A change pressed just before the page is left still reaches the server.
     expect(sent.keptAlive).toBe(true)
-    const shown = registry.get(peopleRows)
-    if (operation === "role") {
-      expect(sent.route).toBe("POST /api/v1/people/mem_dana/role")
-      assertSome(sent.payload, ChangeRole.make({ role: "editor" }))
-      expect(shown).toEqual([
-        { person: danaAsEditor, saving: true },
-        { person: sam, saving: false }
-      ])
-    } else {
-      expect(sent.route).toBe("DELETE /api/v1/people/mem_dana")
-      assertNone(sent.payload)
-      expect(shown).toEqual([{ person: sam, saving: false }])
-    }
-
-    if (outcome === "refusal") {
-      const problem = yield* LastAdmin.JsonValue.encodeEffect(lastAdmin)
-      yield* Deferred.succeed(write, Response.json(problem, { status: 409 }))
-    } else if (operation === "role") {
-      stored.list = [danaAsEditor, reconciledSam]
-      const json = yield* Person.JsonValue.encodeEffect(danaAsEditor)
-      yield* Deferred.succeed(write, Response.json(json))
-    } else {
-      stored.list = [reconciledSam]
-      yield* Deferred.succeed(write, new Response(null, { status: 204 }))
-    }
-
-    const result = yield* operation === "role"
-      ? AtomRegistry.getResult(registry, setRole, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result)
-      : AtomRegistry.getResult(registry, remove, { suspendOnWaiting: true }).pipe(Effect.asVoid, Effect.result)
+    handling.expectPending({ sent, shown: registry.get(peopleRows) })
+    if (outcome === "success") stored.list = handling.reconciled
+    const response = yield* outcome === "refusal" ? refusedWrite : handling.succeeded
+    yield* Deferred.succeed(write, response)
+    const result = yield* handling.settled(registry)
     if (outcome === "refusal") {
       assertFailure(result, lastAdmin)
       expect(registry.get(peopleRows)).toEqual([
@@ -199,10 +215,7 @@ it.effect.each(cases)(
       expect(toast).toHaveBeenCalledExactlyOnceWith(
         expect.any(String),
         expect.objectContaining({
-          description:
-            operation === "role"
-              ? "Dana Whitfield's role was not changed. This organization must have an admin."
-              : "Dana Whitfield was not removed. This organization must have an admin."
+          description: handling.refused
         })
       )
     } else {
