@@ -22,8 +22,9 @@ import * as Command from "effect/cli/Command"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import * as TestConsole from "effect/testing/TestConsole"
 
-import type { AppShape } from "../../src/App.service.ts"
+import type { AppShape, ToolRun } from "../../src/App.service.ts"
 import { App } from "../../src/App.service.ts"
+import { ToolUnstarted } from "../../src/Cli.errors.ts"
 
 /** File contents by path from the app's folder. */
 export type Tree = Readonly<Record<string, string>>
@@ -143,3 +144,13 @@ export const ranIn = Effect.fnUntraced(function* <E>(input: {
     return { out, err, result, root }
   }).pipe(Effect.provideContext(context))
 }, Effect.scoped)
+
+/** The App's tools for a case that starts none: attaching, capturing or running any tool fails, naming it. */
+export const noTools = (_root: string): Effect.Effect<Partial<AppShape>> => {
+  const asked = (tool: ToolRun) =>
+    Effect.fail(ToolUnstarted.make({ tool: tool.command, reason: "a case here starts no tool" }))
+  const attach: AppShape["attach"] = asked
+  const capture: AppShape["capture"] = asked
+  const running: AppShape["running"] = asked
+  return Effect.succeed({ attach, capture, running })
+}

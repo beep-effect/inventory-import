@@ -227,17 +227,29 @@ export const seenLines = (seen: Seen): ReadonlyArray<string> => [
  * @category rules
  */
 export const recordJson = (input: { readonly origin: string; readonly seen: Seen }): string =>
-  Formatter.formatJson(
-    {
-      origin: input.origin,
-      seen: {
-        ...input.seen,
-        rowsRead: O.getOrNull(input.seen.rowsRead),
-        confirmed: O.getOrNull(input.seen.confirmed)
-      },
-      differences: differences(input.seen),
-      verdict: A.isReadonlyArrayNonEmpty(differences(input.seen)) ? "FAIL" : "PASS"
+  verdictJson({
+    origin: input.origin,
+    seen: {
+      ...input.seen,
+      rowsRead: O.getOrNull(input.seen.rowsRead),
+      confirmed: O.getOrNull(input.seen.confirmed)
     },
+    differences: differences(input.seen)
+  })
+
+/**
+ * A journey's record as JSON: where it ran, what it read (its absent values already `null`), every difference, and
+ * the verdict, FAIL when there is any difference.
+ *
+ * @category rules
+ */
+export const verdictJson = (input: {
+  readonly origin: string
+  readonly seen: unknown
+  readonly differences: ReadonlyArray<string>
+}): string =>
+  Formatter.formatJson(
+    { ...input, verdict: A.isReadonlyArrayNonEmpty(input.differences) ? "FAIL" : "PASS" },
     { space: 2 }
   )
 
