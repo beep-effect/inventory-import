@@ -7,12 +7,11 @@
  */
 
 import * as A from "effect/Array"
-import * as Formatter from "effect/Formatter"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Seen } from "./ImportSample.rules.ts"
-import { countLabels, firstNumber, sampleFile, spaced } from "./ImportSample.rules.ts"
+import { countLabels, firstNumber, sampleFile, spaced, verdictJson } from "./ImportSample.rules.ts"
 
 /**
  * The words the journey presses and waits for after the import.
@@ -162,23 +161,19 @@ export const tookBackJson = (input: {
   readonly seen: TookBackSeen
   readonly differences: ReadonlyArray<string>
 }): string =>
-  Formatter.formatJson(
-    {
-      origin: input.origin,
-      seen: {
-        ...input.seen,
-        imported: {
-          ...input.seen.imported,
-          rowsRead: O.getOrNull(input.seen.imported.rowsRead),
-          confirmed: O.getOrNull(input.seen.imported.confirmed)
-        },
-        activity: O.getOrNull(input.seen.activity)
+  verdictJson({
+    origin: input.origin,
+    seen: {
+      ...input.seen,
+      imported: {
+        ...input.seen.imported,
+        rowsRead: O.getOrNull(input.seen.imported.rowsRead),
+        confirmed: O.getOrNull(input.seen.imported.confirmed)
       },
-      differences: input.differences,
-      verdict: A.isReadonlyArrayNonEmpty(input.differences) ? "FAIL" : "PASS"
+      activity: O.getOrNull(input.seen.activity)
     },
-    { space: 2 }
-  )
+    differences: input.differences
+  })
 
 /**
  * The last line when the take-back left nothing behind.
