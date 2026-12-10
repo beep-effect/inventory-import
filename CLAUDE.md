@@ -70,7 +70,9 @@ the line to write; `bun run beep laws imports --write` repairs code, and so do `
   alone is not enough: it can pass on a field the screen does not use. Where nobody looked, say "not seen on screen".
   Never change stored rows by hand to reach a case: show it from a real import on a fresh database, or write "seen on
   a row edited by hand". Look in the headless browser (`mcp__playwright__*`). Screenshots go to `.scratch/shots/`
-  (git-ignored); what they showed is written down as text.
+  (git-ignored); what they showed is written down as text. For the import's flow (its screens, its counts, its
+  confirm), run the `verify-import` skill first: it drives the sample file from the first screen to the Result step
+  and checks the counts agree; then look by hand at whatever it does not cover.
 - **Decisions by dialog.** Ask Benjamin through the harness's own ask tool (`AskUserQuestion` in Claude Code).
   Ask at most four questions a round, most consequential first, with two to four options each, within the tool's
   limits. Put your recommendation first with its label ending "(Recommended)" where the tool allows it, in every question, and

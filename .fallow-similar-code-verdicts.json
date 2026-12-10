@@ -14921,7 +14921,7 @@
       "behaviorally_equivalent": false,
       "refactor_safe": false,
       "outcome": "related-but-distinct",
-      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source \u00b7 confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
+      "rationale": "sourceAndConfidence (ProposalSource.rules.ts) writes the Why card tag 'source · confidence'; sourceLead writes the Why sentence's lead with special cases (a Rule only names low confidence, a Person reads 'You')."
     },
     {
       "candidate_id": "similar-code:candidate:v1:e8cf0d0fa58b99a7c5cd6e059be42498f8889f354345504bc869810de999ca0c",
@@ -22347,6 +22347,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "AppShell is the page frame: with a sidebar it renders SidebarFrame, and without one it draws the signed-out bar and a centred column. SidebarFrame is the signed-in frame, the sidebar beside the slim bar and the page. One renders the other."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f1e160bbc9035cf414944d3193b3ac9ea27d664bebad07ffa286bbf5dd8feb32",
+      "review_key": "similar-code:review:v1:7d34973e9e0367725fee5e1c4452fb03271dfae02f219ea6b9119d94e650b82b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "worktreeLeftovers filters snapshot.worktrees for non-primary, non-bare, non-prunable merged linked worktrees and maps them via worktreeLeftover; orphanFolderLeftovers filters snapshot.folders for manifest-free folders not nested inside another orphan in the same worktree and maps them via orphanFolderLeftover. Two distinct leftover kinds sharing only the filter-and-map shape."
     },
     {
       "candidate_id": "similar-code:candidate:v1:245d046483788f1a76f2641050f72ac938de6b9c5da1ebb8569467d01e7586bf",
