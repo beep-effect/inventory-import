@@ -18,7 +18,7 @@ import {
 import { fcRuns, roundTrips } from "./support/fcRuns.ts"
 
 const runs = { arbitrary: fcRuns(100) }
-const decodeUppercase = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toUpperCase())))
+const decodeUppercase = S.decodeEffect(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toUpperCase())))
 
 describe("CompilerOptions property floor", () => {
   roundTrips({ name: "Target", schema: Target })
@@ -35,8 +35,9 @@ it.effect.prop(
   "README fidelity: case-varying targets canonicalize while unknown options survive",
   [Arbitrary.schema(Target), Arbitrary.schema(S.Json)],
   Effect.fnUntraced(function* ([target, extension]): Effect.fn.Return<void, S.SchemaError> {
+    const upperTarget = yield* decodeUppercase(target)
     const decoded = yield* S.decodeEffect(CompilerOptions)({
-      target: decodeUppercase(target),
+      target: upperTarget,
       futureOption: extension
     })
     const encoded = yield* S.encodeEffect(CompilerOptions)(decoded)

@@ -16,7 +16,6 @@ import * as MutableHashMap from "effect/MutableHashMap"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
-import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 import type * as Types from "effect/Types"
 
@@ -245,12 +244,13 @@ const decode: {
   (family: EnumFamily, value: number): O.Option<string>
 } = dual(2, (family: EnumFamily, value: number): O.Option<string> => MutableHashMap.get(TABLES[family].reverse, value))
 
-const decodeLowercase = S.decodeSync(S.String.pipe(S.decodeTo(S.String, SchemaTransformation.toLowerCase())))
+const toAsciiLower = (value: string): string =>
+  Str.replace(/[A-Z]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 32))(value)
 
 const normalizeLibReference = (lib: string): string => {
   const lastSlash = Str.lastIndexOf("/")(lib)
   const sliceStart = O.isSome(lastSlash) ? lastSlash.value + 1 : 0
-  const base = decodeLowercase(Str.slice(sliceStart)(lib))
+  const base = toAsciiLower(Str.slice(sliceStart)(lib))
   const withoutPrefix = Str.startsWith("lib.")(base) ? Str.slice(4)(base) : base
   return Str.endsWith(".d.ts")(withoutPrefix) ? Str.slice(0, -5)(withoutPrefix) : withoutPrefix
 }
