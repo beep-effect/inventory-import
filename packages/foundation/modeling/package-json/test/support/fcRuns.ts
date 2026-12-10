@@ -65,7 +65,7 @@ class GenerationOnlyError extends S.TaggedError<GenerationOnlyError, { readonly 
  * @category errors
  */
 export const generationOnlyDefect = (_value: unknown): Effect.Effect<never> =>
-  Effect.die(new GenerationOnlyError({ message: "generation-only representation" }))
+  Effect.die(GenerationOnlyError.make({ message: "generation-only representation" }))
 
 /**
  * Assert that a codec round-trips values generated directly by the schema itself.

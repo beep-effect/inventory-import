@@ -168,8 +168,6 @@ const PackageNameSchemaBase = S.Union([ScopedPackageName, UnscopedPackageName])
 
 const PackageNameUnion = PackageNameSchemaBase.pipe(withStatics(fieldValueStatics))
 
-const isValid: (name: string) => boolean = PackageNameUnion.is
-
 const scope = (name: string): O.Option<string> => {
   if (!Str.startsWith("@")(name)) return O.none()
   return O.map(Str.indexOf("/")(name), (slash) => Str.slice(1, slash)(name))
@@ -236,7 +234,7 @@ export const PackageName = class extends opaquePackageName(
    *
    * @category predicates
    */
-  static readonly isValid = isValid
+  static readonly isValid = (name: string): boolean => PackageNameUnion.is(name)
 
   /**
    * The scope of a scoped name (`@scope/x` -> `Some("scope")`), else `None`.
