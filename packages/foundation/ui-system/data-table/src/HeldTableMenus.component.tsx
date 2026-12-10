@@ -70,15 +70,28 @@ const columnNamed: {
 )
 
 // The facet of a property the screen counted, of the kind asked: none until the facets are counted.
-const facetOf = <F extends Facet>(
-  facets: AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>,
-  property: string,
-  guard: (facet: Facet) => facet is F
-): O.Option<F> =>
-  facets.pipe(
-    AsyncResult.value,
-    O.flatMap((counted) => A.findFirst(counted, (facet): facet is F => guard(facet) && facet.property === property))
-  )
+const facetOf: {
+  <F extends Facet>(
+    property: string,
+    guard: (facet: Facet) => facet is F
+  ): (facets: AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>) => O.Option<F>
+  <F extends Facet>(
+    facets: AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>,
+    property: string,
+    guard: (facet: Facet) => facet is F
+  ): O.Option<F>
+} = dual(
+  3,
+  <F extends Facet>(
+    facets: AsyncResult.AsyncResult<ReadonlyArray<Facet>, unknown>,
+    property: string,
+    guard: (facet: Facet) => facet is F
+  ): O.Option<F> =>
+    facets.pipe(
+      AsyncResult.value,
+      O.flatMap((counted) => A.findFirst(counted, (facet): facet is F => guard(facet) && facet.property === property))
+    )
+)
 
 // The kind a column is read as: the table's own choice for it, else its data type's.
 const kindOf: {
