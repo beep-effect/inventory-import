@@ -12,7 +12,8 @@ import { PageHeader, PageHeaderContent, PageHeaderLine, PageHeaderTitle } from "
 import { Spinner } from "@inventory/ui/components/spinner"
 
 import type { ResultAnswer } from "./ResultRead.atoms.ts"
-import { writingLine, writingSentence, writingTitle } from "./ResultWords.rules.ts"
+import { writingTitle } from "./ResultWords.data.ts"
+import { writingLine, writingSentence } from "./ResultWords.rules.ts"
 
 /**
  * The file the items come from, and who confirmed it and when, when the model said so.

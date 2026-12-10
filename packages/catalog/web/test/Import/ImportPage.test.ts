@@ -103,7 +103,7 @@ const world = Effect.fnUntraced(function* (
     signedIn: O.some(session.signedIn),
     asked: O.some(session.asked),
     // The model has no record of the import: the Result step keeps the result today's read stored.
-    model: O.some(noModelRecord.client)
+    model: O.some((yield* noModelRecord).client)
   })
   // The page is drawn: it reads the import and its rows, and follows what it mounts.
   registry.mount(importViewShownOf(id))

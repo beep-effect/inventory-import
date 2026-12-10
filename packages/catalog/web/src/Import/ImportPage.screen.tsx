@@ -73,9 +73,9 @@ export function ImportPage() {
   const step = importStepOf({ ...standing, malformed, wanted: stepInAddress(params) })
   // The Result step's counts and rows: read only while it is the step drawn, so no other step asks the model for them.
   const resultRead = useAtomValue(
-    O.match(
-      O.filter(importId, () => ImportStep.is.result(step)),
-      { onNone: () => noImport, onSome: resultAnswerOf }
+    importId.pipe(
+      O.filter(() => ImportStep.is.result(step)),
+      O.match({ onNone: () => noImport, onSome: resultAnswerOf })
     )
   )
 

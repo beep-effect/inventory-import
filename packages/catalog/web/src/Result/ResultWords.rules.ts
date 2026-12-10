@@ -24,13 +24,6 @@ export const theyWere = (n: number) => (n === 1 ? "it was" : "they were")
 export const rowCount = (n: number) => `${n} ${n === 1 ? "row" : "rows"}`
 
 /**
- * The title of the Result step while the confirm's items are being written.
- *
- * @category constants
- */
-export const writingTitle = "Writing your items"
-
-/**
  * Who confirmed and when, under the title while the items are being written: "Dana Whitfield · 19 Nov 2026, 05:06".
  *
  * @category formatting

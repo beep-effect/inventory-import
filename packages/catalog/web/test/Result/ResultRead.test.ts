@@ -7,11 +7,12 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
-import { assertSome } from "@effect/vitest/utils"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
+import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as AtomRegistry from "effect/reactivity/AtomRegistry"
 
@@ -74,7 +75,7 @@ describe("the Result step's read", () => {
   it.effect(
     "makes the model's counts and every page of its rows, in order, into a result that adds up",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const model = resultModelWith({
+      const model = yield* resultModelWith({
         counts: Effect.succeed(
           written({
             importedBy: "Dana Whitfield",
@@ -113,9 +114,9 @@ describe("the Result step's read", () => {
 
   it.effect(
     "refuses counts the rows do not add up to, and shows no result",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
       // The model says two rows were created; its pages hold one.
-      const model = resultModelWith({
+      const model = yield* resultModelWith({
         counts: Effect.succeed(
           written({
             importedBy: "Dana Whitfield",
@@ -137,7 +138,7 @@ describe("the Result step's read", () => {
       const read = yield* Effect.flip(
         AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
       )
-      expect(read).toMatchObject({ _tag: "SchemaError" })
+      assertTrue(S.isSchemaError(read))
       expect(registry.get(shownResultOf(importId))).toEqual(O.none())
     })
   )
@@ -145,7 +146,7 @@ describe("the Result step's read", () => {
   it.effect(
     "keeps the result today's read stored for an import the model has no record of",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const registry = yield* resultPage({ model: noModelRecord, result: O.some(stored) })
+      const registry = yield* resultPage({ model: yield* noModelRecord, result: O.some(stored) })
       registry.mount(shownResultOf(importId))
       const answer = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
       expect(answer).toEqual(ResultAnswer.Stored({ result: O.some(stored) }))
@@ -156,7 +157,7 @@ describe("the Result step's read", () => {
   it.effect(
     "says the items are being written, with who and when and no rows, while the model says so",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
-      const model = resultModelWith({
+      const model = yield* resultModelWith({
         counts: Effect.succeed(writing({ importedBy: "Dana Whitfield", importedAt })),
         pages: [[bolt]]
       })

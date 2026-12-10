@@ -42,8 +42,14 @@ type ModelReadError = Exclude<CountsError, { readonly _tag: "ImportNotFound" }> 
 /** What today's read of the import can fail with. */
 type ViewReadError = Atom.Failure<ReturnType<typeof importViewOf>>
 
+export type ResultAnswer = Data.TaggedEnum<{
+  readonly Counted: { readonly result: ImportResult }
+  readonly Writing: { readonly confirmed: O.Option<{ readonly importedBy: string; readonly importedAt: DateTime.Utc }> }
+  readonly Stored: { readonly result: O.Option<ImportResult> }
+}>
+
 /**
- * What the Result step shows for one import.
+ * What the Result step shows for one import, with its constructors, matcher (`ResultAnswer.$match`) and guards.
  *
  * **Details**
  *
@@ -53,17 +59,6 @@ type ViewReadError = Atom.Failure<ReturnType<typeof importViewOf>>
  * progress. `Stored` is today's read of the import (`ImportView.result`), for an import the model has no record of.
  *
  * @category models
- */
-export type ResultAnswer = Data.TaggedEnum<{
-  Counted: { readonly result: ImportResult }
-  Writing: { readonly confirmed: O.Option<{ readonly importedBy: string; readonly importedAt: DateTime.Utc }> }
-  Stored: { readonly result: O.Option<ImportResult> }
-}>
-
-/**
- * The answers' constructors, matcher (`ResultAnswer.$match`) and guards.
- *
- * @category constants
  */
 export const ResultAnswer = Data.taggedEnum<ResultAnswer>()
 
@@ -106,16 +101,16 @@ const modelAnswer = Effect.fnUntraced(function* (input: {
   readonly atLeast: ReadonlyArray<Commit>
 }): Effect.fn.Return<O.Option<ResultAnswer>, ModelReadError> {
   const counts = yield* input.client.ImportResultCounts({ importId: input.importId }, { atLeast: input.atLeast }).pipe(
-    Effect.map(O.some),
-    Effect.catchTag("ImportNotFound", () => Effect.succeed(O.none<ResultCounts>()))
+    Effect.asSome,
+    Effect.catchTag("ImportNotFound", () => Effect.succeedNone)
   )
   if (O.isNone(counts)) return O.none()
   return yield* ResultCounts.match(counts.value, {
     // The model holds the import and no confirm of it while the step is open on a confirmed import: today's read has
     // the result its confirm stored, and showing that loses nothing.
-    NotConfirmed: (): Effect.Effect<O.Option<ResultAnswer>> => Effect.succeed(O.none()),
+    NotConfirmed: (): Effect.Effect<O.Option<ResultAnswer>> => Effect.succeedNone,
     Writing: ({ importedBy, importedAt }): Effect.Effect<O.Option<ResultAnswer>> =>
-      Effect.succeed(O.some(ResultAnswer.Writing({ confirmed: O.some({ importedBy, importedAt }) }))),
+      Effect.succeedSome(ResultAnswer.Writing({ confirmed: O.some({ importedBy, importedAt }) })),
     Written: (written): Effect.Effect<O.Option<ResultAnswer>, OutcomesError | S.SchemaError> =>
       everyRow(input).pipe(
         Effect.flatMap((rows) =>
