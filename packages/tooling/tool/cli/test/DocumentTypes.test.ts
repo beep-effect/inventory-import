@@ -80,6 +80,99 @@ const refusalOf = (change: Tree) =>
     return printed(report)
   })
 
+/** A value for every possible key, including unknown keys. */
+const frontmatterValues = (type: DocumentTypeName): Record<string, unknown> => {
+  const stamp = { by: "reader", at: "2026-11-18T18:30:00Z" }
+  return {
+    type,
+    title: "T",
+    description: "D",
+    date: "2026-12-03",
+    state: "open",
+    chose: "benjamin",
+    asked: "dialog",
+    options: ["A", "B"],
+    recommended: "A",
+    answer: "B",
+    confirms: ["decisions/2026-12-03-b"],
+    reversal: "undo",
+    supersedes: ["a"],
+    superseded_by: ["b"],
+    governs: ["src/a.ts"],
+    from: "explorations/e",
+    about: "goals/g",
+    carriedFrom: "goals/g",
+    section: "How we work",
+    aliases: ["task"],
+    terms: ["terms/work"],
+    mistake: "Example.",
+    broader: "terms/work",
+    vocabulary: "Member",
+    status: type === "Goal" || type === "Exploration" ? "active" : "draft",
+    reach: "kit",
+    verified: stamp,
+    generated: stamp,
+    tags: ["a"],
+    stage: "capture",
+    next: "ask",
+    goals: ["g"],
+    unknown: "x"
+  }
+}
+
+/** A vocabulary-backed term accepts vocabulary instead of its description, never both. */
+const assertVocabulary = ({
+  decode,
+  minimal,
+  value
+}: {
+  readonly decode: (value: unknown) => O.Option<{ readonly type: DocumentTypeName }>
+  readonly minimal: Record<string, unknown>
+  readonly value: unknown
+}): void => {
+  assertNone(decode({ ...minimal, vocabulary: value }))
+  assertSome(
+    O.map(decode({ ...R.remove(minimal, "description"), vocabulary: value }), (doc) => doc.type),
+    "Term"
+  )
+}
+
+/** Checks all required and optional keys of a member or union decoder. */
+const assertDecodedKeys = ({
+  decode,
+  type,
+  minimal,
+  required,
+  allowed,
+  values
+}: {
+  readonly decode: (value: unknown) => O.Option<{ readonly type: DocumentTypeName }>
+  readonly type: DocumentTypeName
+  readonly minimal: Record<string, unknown>
+  readonly required: ReadonlyArray<string>
+  readonly allowed: ReadonlyArray<string>
+  readonly values: Record<string, unknown>
+}): void => {
+  assertSome(
+    O.map(decode(minimal), (value) => value.type),
+    type
+  )
+  for (const key of required) assertNone(decode(R.remove(minimal, key)))
+  for (const [key, value] of R.toEntries(values)) {
+    if (type === "Term" && key === "vocabulary") {
+      assertVocabulary({ decode, minimal, value })
+      continue
+    }
+    const decoded = decode({ ...minimal, [key]: value })
+    if (A.contains([...required, ...allowed], key))
+      assertSome(
+        O.map(decoded, (document) => document.type),
+        type
+      )
+    else assertNone(decoded)
+  }
+}
+
 describe("docs check, the schemas of the document types", () => {
   const common = ["type", "title", "description"]
   const matrix: Record<DocumentTypeName, readonly [ReadonlyArray<string>, ReadonlyArray<string>]> = {
@@ -123,70 +216,14 @@ describe("docs check, the schemas of the document types", () => {
     for (const type of DocumentTypeName.literals) {
       const [required, specific] = matrix[type]
       const allowed = type === "Term" ? specific : [...specific, "terms"]
-      const stamp = { by: "reader", at: "2026-11-18T18:30:00Z" }
-      const values: Record<string, unknown> = {
-        type,
-        title: "T",
-        description: "D",
-        date: "2026-12-03",
-        state: "open",
-        chose: "benjamin",
-        asked: "dialog",
-        options: ["A", "B"],
-        recommended: "A",
-        answer: "B",
-        confirms: ["decisions/2026-12-03-b"],
-        reversal: "undo",
-        supersedes: ["a"],
-        superseded_by: ["b"],
-        governs: ["src/a.ts"],
-        from: "explorations/e",
-        about: "goals/g",
-        carriedFrom: "goals/g",
-        section: "How we work",
-        aliases: ["task"],
-        terms: ["terms/work"],
-        mistake: "Example.",
-        broader: "terms/work",
-        vocabulary: "Member",
-        status: type === "Goal" || type === "Exploration" ? "active" : "draft",
-        reach: "kit",
-        verified: stamp,
-        generated: stamp,
-        tags: ["a"],
-        stage: "capture",
-        next: "ask",
-        goals: ["g"],
-        unknown: "x"
-      }
+      const values = frontmatterValues(type)
       const minimal = R.fromEntries(A.map(required, (key) => [key, values[key]] as const))
       const member = DocumentFrontmatter.cases[type]
       expect(A.sort(R.keys<string, S.Top>(member.fields), Order.String)).toEqual(
         A.sort([...required, ...allowed], Order.String)
       )
       for (const decode of [S.decodeUnknownOption(member), DocumentFrontmatter.decodeUnknownOption]) {
-        assertSome(
-          O.map(decode(minimal), (value) => value.type),
-          type
-        )
-        for (const key of required) assertNone(decode(R.remove(minimal, key)))
-        for (const [key, value] of R.toEntries(values)) {
-          if (type === "Term" && key === "vocabulary") {
-            assertNone(decode({ ...minimal, vocabulary: value }))
-            assertSome(
-              O.map(decode({ ...R.remove(minimal, "description"), vocabulary: value }), (doc) => doc.type),
-              "Term"
-            )
-            continue
-          }
-          const decoded = decode({ ...minimal, [key]: value })
-          if (A.contains([...required, ...allowed], key))
-            assertSome(
-              O.map(decoded, (document) => document.type),
-              type
-            )
-          else assertNone(decoded)
-        }
+        assertDecodedKeys({ decode, type, minimal, required, allowed, values })
       }
       expect(S.resolveAnnotationsKey(member.fields.type)?.description).toBeDefined()
     }

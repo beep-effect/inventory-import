@@ -16713,6 +16713,51 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "issuerOf builds the Entra v2.0 issuer URL string from tenantId; oidcRegistration composes the full Better Auth /sso/register payload with skipDiscovery: true, explicit OAuth endpoints, PKCE and client credentials."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:104d595032b80d9170c1dbff066da2a64f7b47ac5d16f25c6efd295a963862c5",
+      "review_key": "similar-code:review:v1:512ef872090466bbb3a1107340c27ec0867cb5546a24ac83e3dca276e96c4b7b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "statLine writes the kernel's positional, space-delimited stat fields including scheduling and CPU times; statusText writes the named, newline-delimited status fields including optional memory measurements. They describe the same fixture process but have different consumers and formats."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:94f3ffcd2c8ece8e228ce0158fc954a25078938febe4f6e46c18d6d89b8bb14f",
+      "review_key": "similar-code:review:v1:69a99f16b2381db08de5a9b270fe6cfb04ee06ef96134546d1db2f6102e8e896",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "basicGitAnswer replies to repository discovery commands, including rev-parse and ls-files; ledgerGitAnswer replies to commands reading the ledger tree or contents. Their command sets and produced replies are distinct."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f1604d13cd9d37443ffa62ae05fd04087903ae3f9e9d78ff1e9711184300ab7f",
+      "review_key": "similar-code:review:v1:73fddfdd6ed512636e93872ef0ca5bdcd7a9c4cc90b28a34571848c3ff7e67e6",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "ledgerGitAnswer selects commands that read ledger data; listTreeAnswer supplies the tree listing for the selected ls-tree command and simulates missing shards or an unreadable tip. One dispatches, the other implements one case."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:026d142688d23a05da46030892a8268d63b9f48c56267e446808c8f258036910",
+      "review_key": "similar-code:review:v1:640dc74cf2a9159427556d0e308b064ea3077c780fb81c6a4f6b841e07be3b2a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "profileShowReply returns one profile's configured providers and account or login failure; profileListReply lists all profiles, decrements the fixture's failure counter, or creates a named profile. Their output and state changes differ."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a49e7fe29b90bd4c62b3d70d2df8c64d2f5e91ac7e1a241b21ea5b4322cd96c9",
+      "review_key": "similar-code:review:v1:8fe6dcdb26654b2cbd0b6a9b0a2a6b06efee42b1ef30b36cadff581b12b218d7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "basicGitAnswer dispatches several git discovery commands; revParseAnswer implements only the rev-parse branch and distinguishes shallow status, the broken tip reference and the main tip. They are a caller and its case handler."
     }
   ]
 }
