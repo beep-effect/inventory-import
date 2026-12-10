@@ -43,7 +43,7 @@ import { RowKey } from "../values/RowKey.id.ts"
 import { HeldItems } from "./HeldItems.port.ts"
 import { Item } from "./Item.aggregate.ts"
 import type { ItemNotFound } from "./Item.rejection.ts"
-import { ItemRows, receiptsOf } from "./ItemRows.projection.ts"
+import { ItemRows, pieceCaughtUp } from "./ItemRows.projection.ts"
 import { Fields, SkuKey, Version, itemKeyOf } from "./ItemText.schema.ts"
 import * as RemoveItem from "./commands/RemoveItem.command.ts"
 import * as RestoreItem from "./commands/RestoreItem.command.ts"
@@ -322,10 +322,7 @@ export const TakeBackItemsLive = TakeBackItems.toLayer(
           { concurrency: sendsAtOnce }
         )
         const sent = A.flatten(byItemSent)
-        yield* Effect.forEach(receiptsOf(sent), (receipt) => itemRows.caughtUp(receipt, { timeout: piecePatience }), {
-          concurrency: sendsAtOnce,
-          discard: true
-        })
+        yield* pieceCaughtUp(itemRows, sent, { concurrency: sendsAtOnce, patience: piecePatience })
         return A.map(A.sort(sent, byPlace), ([, one]) => one.walked)
       })
 
