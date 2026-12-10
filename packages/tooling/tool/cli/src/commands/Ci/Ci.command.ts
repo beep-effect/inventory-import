@@ -77,12 +77,12 @@ import { PrePushLeases, ciLeftovers } from "./PrePushLeases.service.ts"
 import { ciRelevanceCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
 import {
+  formerVerdictsFile,
   scanAttempts,
   similarCodeFullStep,
   similarCodeScanStep,
   similarCodeSplitStep,
   similarCodeStep,
-  formerVerdictsFile,
   sliceFiles,
   verdictsFolder
 } from "./SimilarCode.task.ts"
