@@ -694,7 +694,17 @@ export const comparisonCapped = (discovery: SimilarCodeDiscovery): boolean =>
  *
  * @category constants
  */
-export const sourcePathspecs = ["*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.jsx", "*.mjs", "*.cjs", ":(exclude)*.d.ts"]
+export const sourcePathspecs = [
+  "*.ts",
+  "*.tsx",
+  "*.mts",
+  "*.cts",
+  "*.js",
+  "*.jsx",
+  "*.mjs",
+  "*.cjs",
+  ":(exclude)*.d.ts"
+]
 
 /**
  * The argv of fallow's discovery of every pair touching one slice's files, all its candidates listed, into `file`.
@@ -752,7 +762,9 @@ const scanSlice: (slice: Slice) => Effect.Effect<ReadonlyArray<string>, RepoErro
   const discovery = yield* repo.json(SimilarCodeDiscovery)(repo.resolve(repo.root, file))
   if (!comparisonCapped(discovery) || slice.files.length < 2) return [file]
   yield* repo.remove(repo.resolve(repo.root, file))
-  yield* Console.log(`similar-code slice ${slice.name}: comparison limit reached; halving its ${slice.files.length} files`)
+  yield* Console.log(
+    `similar-code slice ${slice.name}: comparison limit reached; halving its ${slice.files.length} files`
+  )
   const kept = yield* Effect.forEach(halvedSlices(slice), scanSlice, { concurrency: 1 })
   return A.flatten(kept)
 })
@@ -776,7 +788,8 @@ export const similarCodeFullStep = Effect.fn("Ci.similarCodeFull")(function* (
   const repo = yield* Repo
   yield* repo.write(repo.resolve(repo.root, repo.join(dir, "sources.txt")), `${A.join(files, "\n")}\n`)
   yield* Console.log(`similar-code full scan: ${files.length} source files in ${slices.length} slices`)
-  const kept = A.flatten(yield* Effect.forEach(slices, scanSlice, { concurrency: 1 }))
+  const scanned = yield* Effect.forEach(slices, scanSlice, { concurrency: 1 })
+  const kept = A.flatten(scanned)
   yield* Console.log(`similar-code full scan: ${kept.length} discoveries in ${dir}`)
   return kept
 })

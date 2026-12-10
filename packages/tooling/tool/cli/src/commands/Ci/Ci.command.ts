@@ -78,10 +78,10 @@ import { ciRelevanceCommand } from "./Relevance.command.ts"
 import { RunnerLive } from "./Runner.service.ts"
 import {
   scanAttempts,
-  sliceFiles,
   similarCodeFullStep,
   similarCodeScanStep,
   similarCodeStep,
+  sliceFiles,
   verdictsFile
 } from "./SimilarCode.task.ts"
 
