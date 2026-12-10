@@ -1,0 +1,708 @@
+import { describe, expect, it } from "@effect/vitest"
+import { assertExitFailure, assertFalse, assertNone, assertSome, assertTrue } from "@effect/vitest/utils"
+import * as Arbitrary from "effect/Arbitrary"
+import * as A from "effect/Array"
+import * as Cause from "effect/Cause"
+import * as Effect from "effect/Effect"
+import * as Eq from "effect/Equal"
+import * as Exit from "effect/Exit"
+import { flow, pipe } from "effect/Function"
+import * as HashSet from "effect/HashSet"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { AbsoluteIRI, IRI } from "@beep/iri/Iri"
+import {
+  JsonLdBlankNodeIdentifier,
+  JsonLdContext,
+  JsonLdDocument,
+  JsonLdFrame,
+  JsonLdKeyword,
+  JsonLdLiteralValue,
+  JsonLdNodeIdentifier,
+  JsonLdNodeObject,
+  JsonLdPropertyValue,
+  JsonLdReferenceValue,
+  JsonLdTermDefinition
+} from "@beep/rdf/JsonLd"
+import { ProvBundle } from "@beep/rdf/Prov"
+import {
+  BlankNode,
+  DefaultGraph,
+  GraphTerm,
+  LanguageTag,
+  Literal,
+  MakeQuadOptionsInput,
+  NamedNode,
+  NamespaceBinding,
+  ObjectTerm,
+  PrefixLabel,
+  PrefixMap,
+  Quad,
+  SimpleLiteralForm,
+  Subject,
+  Term,
+  makeBlankNode,
+  makeDataset,
+  makeLiteral,
+  makeNamedNode,
+  makeQuad,
+  prefixMapFromRegistry,
+  serializeQuad,
+  serializeTerm
+} from "@beep/rdf/Rdf"
+import {
+  SemanticRepresentationKind,
+  SemanticSchemaMetadata,
+  SemanticSchemaMetadataKind,
+  SemanticSchemaSpecification,
+  SemanticSchemaSpecificationDisposition,
+  SemanticSchemaStatus,
+  annotateSemanticSchema,
+  getSemanticSchemaMetadata,
+  makeSemanticSchemaMetadata
+} from "@beep/rdf/SemanticSchemaMetadata"
+import {
+  AbsoluteURI,
+  RelativeURIReference,
+  URI,
+  URIReference,
+  areUrisEquivalent,
+  normalizeUriReference,
+  resolveUriReference
+} from "@beep/rdf/Uri"
+import { OA_ANNOTATION, OA_HAS_SELECTOR, OA_HAS_TARGET, OA_NAMESPACE } from "@beep/rdf/Vocab/Oa"
+import { OWL_CLASS, OWL_DATATYPE_PROPERTY, OWL_NAMESPACE, OWL_OBJECT_PROPERTY } from "@beep/rdf/Vocab/Owl"
+import {
+  PROV_ACTIVITY,
+  PROV_AGENT,
+  PROV_ENTITY,
+  PROV_NAMESPACE,
+  PROV_USED,
+  PROV_WAS_GENERATED_BY
+} from "@beep/rdf/Vocab/Prov"
+import { RDF_FIRST, RDF_NAMESPACE, RDF_NIL, RDF_REST, RDF_TYPE } from "@beep/rdf/Vocab/Rdf"
+import { RDFS_CLASS, RDFS_COMMENT, RDFS_LABEL, RDFS_NAMESPACE } from "@beep/rdf/Vocab/Rdfs"
+import {
+  SKOS_ALT_LABEL,
+  SKOS_BROADER,
+  SKOS_BROAD_MATCH,
+  SKOS_CLOSE_MATCH,
+  SKOS_CONCEPT,
+  SKOS_CONCEPT_SCHEME,
+  SKOS_DEFINITION,
+  SKOS_EDITORIAL_NOTE,
+  SKOS_EXACT_MATCH,
+  SKOS_HAS_TOP_CONCEPT,
+  SKOS_HIDDEN_LABEL,
+  SKOS_HISTORY_NOTE,
+  SKOS_IN_SCHEME,
+  SKOS_NAMESPACE,
+  SKOS_NARROWER,
+  SKOS_NARROW_MATCH,
+  SKOS_PREF_LABEL,
+  SKOS_RELATED,
+  SKOS_RELATED_MATCH,
+  SKOS_SCOPE_NOTE,
+  SKOS_TOP_CONCEPT_OF
+} from "@beep/rdf/Vocab/Skos"
+import { XSD_ANY_URI, XSD_BOOLEAN, XSD_DOUBLE, XSD_INTEGER, XSD_NAMESPACE, XSD_STRING } from "@beep/rdf/Vocab/Xsd"
+
+import { mapFailureTags } from "./helpers/FailureTags.ts"
+import { fcRuns } from "./support/fcRuns.ts"
+
+const LanguageTagEncodeEffect = S.encodeEffect(LanguageTag)
+const LanguageTagDecodeEffect = S.decodeEffect(LanguageTag)
+const PrefixMapDecodeEffect = S.decodeEffect(PrefixMap)
+const LiteralDecodeEffect = S.decodeEffect(Literal)
+const TermEncodeEffect = S.encodeEffect(Term)
+const TermDecodeEffect = S.decodeEffect(Term)
+const SubjectEncodeEffect = S.encodeEffect(Subject)
+const SubjectDecodeEffect = S.decodeEffect(Subject)
+const ObjectTermEncodeEffect = S.encodeEffect(ObjectTerm)
+const ObjectTermDecodeEffect = S.decodeEffect(ObjectTerm)
+const GraphTermEncodeEffect = S.encodeEffect(GraphTerm)
+const GraphTermDecodeEffect = S.decodeEffect(GraphTerm)
+const JsonLdDocumentDecodeEffect = S.decodeEffect(JsonLdDocument)
+const SemanticSchemaMetadataDecodeEffect = S.decodeEffect(SemanticSchemaMetadata)
+const decodeBlankNode = S.decodeUnknownEffect(BlankNode)
+const decodeJsonLdContext = S.decodeUnknownEffect(JsonLdContext)
+const decodeJsonLdDocument = S.decodeUnknownEffect(JsonLdDocument)
+const decodeJsonLdFrame = S.decodeUnknownEffect(JsonLdFrame)
+const decodeJsonLdNodeObject = S.decodeUnknownEffect(JsonLdNodeObject)
+const decodeJsonLdReferenceValue = S.decodeUnknownEffect(JsonLdReferenceValue)
+const decodeJsonLdTermDefinition = S.decodeUnknownEffect(JsonLdTermDefinition)
+const decodeNamespaceBinding = S.decodeUnknownEffect(NamespaceBinding)
+const decodeSemanticSchemaMetadata = S.decodeUnknownEffect(SemanticSchemaMetadata)
+const encodeJsonLdDocument = S.encodeEffect(JsonLdDocument)
+const encodeJsonLdFrame = S.encodeEffect(JsonLdFrame)
+const encodeLiteral = S.encodeEffect(Literal)
+const encodeProvBundle = S.encodeEffect(ProvBundle)
+const encodeSemanticSchemaSpecification = S.encodeEffect(SemanticSchemaSpecification)
+const encodeSemanticSchemaMetadata = S.encodeEffect(SemanticSchemaMetadata)
+const isJsonLdKeyword = S.is(JsonLdKeyword)
+const isQuad = S.is(Quad)
+const isSemanticRepresentationKind = S.is(SemanticRepresentationKind)
+const isSemanticSchemaMetadata = S.is(SemanticSchemaMetadata)
+const isSemanticSchemaMetadataKind = S.is(SemanticSchemaMetadataKind)
+const isSemanticSchemaSpecificationDisposition = S.is(SemanticSchemaSpecificationDisposition)
+const isSemanticSchemaStatus = S.is(SemanticSchemaStatus)
+
+const decodeIri = flow(S.decodeUnknownResult(IRI), Result.getOrThrow)
+const decodeAbsoluteIri = flow(S.decodeUnknownResult(AbsoluteIRI), Result.getOrThrow)
+const decodeJsonLdLiteralValue = S.decodeUnknownEffect(JsonLdLiteralValue)
+const decodeUri = flow(S.decodeUnknownResult(URI), Result.getOrThrow)
+const decodeAbsoluteUri = flow(S.decodeUnknownResult(AbsoluteURI), Result.getOrThrow)
+const decodeUriReference = flow(S.decodeUnknownResult(URIReference), Result.getOrThrow)
+const decodeRelativeUriReference = flow(S.decodeUnknownResult(RelativeURIReference), Result.getOrThrow)
+const decodePrefixLabel = flow(S.decodeUnknownResult(PrefixLabel), Result.getOrThrow)
+const decodePrefixMap = flow(S.decodeUnknownResult(PrefixMap), Result.getOrThrow)
+const encodePrefixMap = S.encodeEffect(PrefixMap)
+const LiteralFromJson = S.fromJsonString(Literal)
+
+describe("@beep/rdf URI schemas and helpers", () => {
+  it.effect("publishes a canonical arbitrary for URI values", () =>
+    Effect.gen(function* () {
+      const sampleEffect2 = yield* Arbitrary.sampleEffect(Arbitrary.schema(URI), { count: 20, seed: 0x5eed })
+      pipe(A.every(sampleEffect2, S.is(URI)), assertTrue)
+    })
+  )
+
+  it("accepts representative absolute and relative URI forms", () => {
+    expect(decodeUri("https://example.com/path?q=1#frag")).toBe("https://example.com/path?q=1#frag")
+    expect(decodeAbsoluteUri("mailto:user@example.com")).toBe("mailto:user@example.com")
+    expect(decodeUriReference("../child?q=1")).toBe("../child?q=1")
+    expect(decodeRelativeUriReference("../child?q=1")).toBe("../child?q=1")
+    expect(decodeUriReference("")).toBe("")
+    expect(decodeRelativeUriReference("")).toBe("")
+  })
+
+  it("normalizes scheme, host, default ports, mailto, relative references, and unreserved percent encoding", () => {
+    expect(normalizeUriReference("HTTPS://Example.com:443/%7Ealice?q=%41#%7e")).toBe("https://example.com/~alice?q=A#~")
+    expect(normalizeUriReference("HTTP://Example.com:80/%2F?q=%7E")).toBe("http://example.com/%2F?q=~")
+    expect(normalizeUriReference("https://Example.com:444/%7Ealice")).toBe("https://example.com:444/~alice")
+    expect(normalizeUriReference("mailto:USER%40Example.COM?subject=%48i")).toBe("mailto:USER%40Example.COM?subject=Hi")
+    expect(normalizeUriReference("../%7Echild")).toBe("../~child")
+  })
+
+  it("resolves and compares URI references through both dual forms", () => {
+    const base = "https://example.com/root/base/"
+
+    expect(resolveUriReference(base, "../next?id=1")).toBe("https://example.com/root/next?id=1")
+    expect(resolveUriReference("../next?id=1")(base)).toBe("https://example.com/root/next?id=1")
+    pipe(areUrisEquivalent("https://example.com:443/%7Ealice", "https://example.com/~alice"), assertTrue)
+    pipe(areUrisEquivalent("https://example.com/~alice")("https://example.com:443/%7Ealice"), assertTrue)
+    pipe(areUrisEquivalent("https://example.com/a", "https://example.com/b"), assertFalse)
+  })
+
+  it("rejects malformed URI values", () => {
+    expect(() => decodeAbsoluteUri("folder/child")).toThrow("Expected a valid RFC 3986 absolute URI")
+    expect(() => decodeAbsoluteUri("https://example.com/#frag")).toThrow("Expected a valid RFC 3986 absolute URI")
+    expect(() => decodeAbsoluteUri("")).toThrow("Absolute URI values must not be empty")
+    expect(() => decodeUri(" https://example.com")).toThrow(
+      "URI values must not contain leading or trailing whitespace"
+    )
+    expect(() => decodeUri("folder/child")).toThrow("Expected a valid RFC 3986 URI")
+    expect(() => decodeRelativeUriReference("scheme://example.com")).toThrow(
+      "Expected a valid RFC 3986 relative URI reference"
+    )
+  })
+})
+
+describe("@beep/rdf RDF term and dataset models", () => {
+  const alice = makeNamedNode("https://example.com/people/alice")
+  const bob = makeNamedNode("https://example.com/people/bob")
+  const person = makeNamedNode("https://schema.org/Person")
+  const graph = makeNamedNode("https://example.com/graphs/main")
+  const blank = makeBlankNode("b0")
+  const label = Literal.langTagged("Alice", "EN")
+  const typed = makeLiteral("Alice")
+
+  it.effect("decodes scalar RDF helpers and rejects malformed labels", () =>
+    Effect.gen(function* () {
+      expect(Result.getOrThrow(S.decodeResult(PrefixLabel)("schema"))).toBe("schema")
+      expect(Result.getOrThrow(S.decodeResult(PrefixLabel)(""))).toBe("")
+      expect(Result.getOrThrow(S.decodeResult(LanguageTag)("en-US"))).toBe("en-us")
+      expect(() => Result.getOrThrow(S.decodeResult(PrefixLabel)("bad prefix"))).toThrow(
+        "Prefix labels must be empty for the default prefix or begin with an ASCII letter"
+      )
+      expect(() => Result.getOrThrow(S.decodeResult(LanguageTag)("en_US"))).toThrow(
+        "Language tags must use lowercase alphanumeric subtags"
+      )
+      expect(() => makeBlankNode("")).toThrow("Blank node labels must not be empty")
+      const emptyBlank = yield* Effect.exit(decodeBlankNode({ termType: "BlankNode", value: "" }))
+      assertExitFailure(mapFailureTags(emptyBlank), Cause.fail("SchemaError"))
+      if (Exit.isFailure(emptyBlank)) {
+        expect(Cause.pretty(emptyBlank.cause)).toContain("Blank node labels must not be empty")
+      }
+      const whitespaceBlank = yield* Effect.exit(decodeBlankNode({ termType: "BlankNode", value: " b0" }))
+      assertExitFailure(mapFailureTags(whitespaceBlank), Cause.fail("SchemaError"))
+      if (Exit.isFailure(whitespaceBlank)) {
+        expect(Cause.pretty(whitespaceBlank.cause)).toContain(
+          "Blank node labels must not contain leading or trailing whitespace"
+        )
+      }
+    })
+  )
+
+  it("constructs and decodes every RDF term family", () => {
+    const defaultGraph = DefaultGraph.make({ termType: "DefaultGraph", value: "" })
+    const quad = makeQuad(alice, RDF_TYPE, MakeQuadOptionsInput.make({ object: label, graph }))
+    const decodedNamedNode = pipe(
+      NamedNode.decodeUnknownResult({ termType: "NamedNode", value: alice.value }),
+      Result.getOrThrow
+    )
+    const decodedLiteral = pipe(
+      Literal.decodeUnknownResult({
+        termType: "Literal",
+        value: "Alice",
+        form: SimpleLiteralForm.make({})
+      }),
+      Result.getOrThrow
+    )
+
+    expect(makeNamedNode(alice.value)).toEqual(NamedNode.make({ termType: "NamedNode", value: alice.value }))
+    expect(decodedNamedNode).toEqual(alice)
+    expect(decodedLiteral).toEqual(typed)
+    expect(blank).toEqual(BlankNode.make({ termType: "BlankNode", value: "b0" }))
+    assertSome<string>(Literal.languageOf(label), "en")
+    assertNone(Literal.languageOf(typed))
+    expect(Literal.datatypeOf(typed).value).toBe(XSD_STRING.value)
+    expect(quad.graph).toEqual(graph)
+    pipe(S.is(Term)(alice), assertTrue)
+    pipe(S.is(Term)(blank), assertTrue)
+    pipe(S.is(Term)(label), assertTrue)
+    pipe(S.is(Term)(defaultGraph), assertTrue)
+    pipe(S.is(Subject)(alice), assertTrue)
+    pipe(S.is(Subject)(blank), assertTrue)
+    pipe(S.is(ObjectTerm)(person), assertTrue)
+    pipe(S.is(ObjectTerm)(blank), assertTrue)
+    pipe(S.is(ObjectTerm)(label), assertTrue)
+    pipe(S.is(GraphTerm)(graph), assertTrue)
+    pipe(S.is(GraphTerm)(blank), assertTrue)
+    pipe(S.is(GraphTerm)(defaultGraph), assertTrue)
+    pipe(isQuad(quad), assertTrue)
+  })
+
+  it("supports direct and curried literal, quad, and dataset helpers", () => {
+    const languageLiteral = Literal.langTagged("Alice", "EN")
+    const directLanguageLiteral = Literal.langTagged("Alice", "en")
+    const defaultGraphQuad = makeQuad(alice, RDF_TYPE, typed)
+    const curriedQuad = makeQuad(RDF_TYPE, MakeQuadOptionsInput.make({ object: person, graph }))(alice)
+    const directOptionsQuad = makeQuad(alice, RDF_TYPE, MakeQuadOptionsInput.make({ object: blank }))
+    const directDataset = makeDataset([curriedQuad, defaultGraphQuad])
+    const reorderedDataset = makeDataset([defaultGraphQuad, curriedQuad])
+
+    assertSome<string>(Literal.languageOf(languageLiteral), "en")
+    expect(languageLiteral).toEqual(directLanguageLiteral)
+    expect(serializeTerm(alice)).toBe("<https://example.com/people/alice>")
+    expect(serializeTerm(blank)).toBe("_:b0")
+    expect(serializeTerm(languageLiteral)).toBe('"Alice"@en')
+    expect(serializeTerm(typed)).toBe('"Alice"')
+    expect(serializeTerm(Literal.typed("1", XSD_INTEGER.value))).toBe('"1"^^<http://www.w3.org/2001/XMLSchema#integer>')
+    expect(serializeTerm(defaultGraphQuad.graph)).toBe("")
+    expect(serializeQuad(defaultGraphQuad)).toBe(
+      '<https://example.com/people/alice> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> "Alice" .'
+    )
+    expect(serializeQuad(curriedQuad)).toBe(
+      "<https://example.com/people/alice> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <https://schema.org/Person> <https://example.com/graphs/main> ."
+    )
+    expect(directOptionsQuad.graph).toEqual(DefaultGraph.make({ termType: "DefaultGraph", value: "" }))
+    pipe(Eq.equals(directDataset, reorderedDataset), assertTrue)
+    pipe(Eq.equals(directDataset, makeDataset([curriedQuad, defaultGraphQuad, curriedQuad])), assertTrue)
+    pipe(Eq.equals(directDataset, makeDataset([makeQuad(bob, RDF_TYPE, person)])), assertFalse)
+    expect(HashSet.size(makeDataset([curriedQuad, curriedQuad]).quads)).toBe(1)
+  })
+
+  it("escapes every STRING_LITERAL_QUOTE control character in serialized literals", () => {
+    const hostile = 'a\\b"c\nd\re\tf\bg\fh\u0000i\u007Fj\u001Fk'
+    const escaped = 'a\\\\b\\"c\\nd\\re\\tf\\bg\\fh\\u0000i\\u007Fj\\u001Fk'
+
+    expect(serializeTerm(makeLiteral(hostile))).toBe(`"${escaped}"`)
+    expect(serializeTerm(Literal.langTagged(hostile, "EN"))).toBe(`"${escaped}"@en`)
+    expect(serializeQuad(makeQuad(alice, RDF_TYPE, makeLiteral(hostile)))).toBe(
+      `<https://example.com/people/alice> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> "${escaped}" .`
+    )
+  })
+
+  it.effect("decodes namespace bindings and prefix maps", () =>
+    Effect.gen(function* () {
+      const prefixMap = {
+        "": "https://default.example/",
+        ex: "https://example.com/",
+        schema: "https://schema.org/"
+      }
+
+      const decodedNamespaceBinding = yield* decodeNamespaceBinding({
+        prefix: "schema",
+        namespace: "https://schema.org/"
+      })
+      expect(decodedNamespaceBinding).toEqual(
+        NamespaceBinding.make({ prefix: decodePrefixLabel("schema"), namespace: decodeIri("https://schema.org/") })
+      )
+      expect(decodePrefixMap(prefixMap)).toEqual(prefixMap)
+      const encodedPrefixMap = yield* encodePrefixMap(decodePrefixMap(prefixMap))
+      expect(encodedPrefixMap).toEqual(prefixMap)
+      expect(() => decodePrefixMap({ "bad prefix": "https://example.com/" })).toThrow(
+        "Prefix labels must be empty for the default prefix or begin with an ASCII letter"
+      )
+    })
+  )
+
+  it("builds a prefix map from registry namespaces", () => {
+    expect(prefixMapFromRegistry(["rdf", "skos", "xsd"])).toEqual(
+      decodePrefixMap({
+        rdf: "http://www.w3.org/1999/02/22-rdf-syntax-ns#",
+        skos: "http://www.w3.org/2004/02/skos/core#",
+        xsd: "http://www.w3.org/2001/XMLSchema#"
+      })
+    )
+    expect(prefixMapFromRegistry([])).toEqual({})
+  })
+})
+
+describe("@beep/rdf JSON-LD models", () => {
+  it.effect("decodes keyword, context, identifier, value, document, and frame shapes", () =>
+    Effect.gen(function* () {
+      const rawContext = {
+        "@base": "https://example.com/",
+        "@vocab": "https://schema.org/",
+        terms: {
+          homepage: { "@id": "https://schema.org/url", "@type": "https://schema.org/URL" },
+          name: "https://schema.org/name"
+        }
+      } as const
+      const context = yield* decodeJsonLdContext(rawContext)
+      const rawNode = {
+        "@id": "_:alice",
+        "@type": ["https://schema.org/Person"],
+        properties: {
+          "https://schema.org/knows": [{ "@id": "_:bob" }],
+          "https://schema.org/name": [{ "@value": "Alice", "@language": "en" }]
+        }
+      } as const
+      const node = yield* decodeJsonLdNodeObject(rawNode)
+      const document = yield* decodeJsonLdDocument({ "@context": rawContext, "@graph": [rawNode] })
+      const frame = yield* decodeJsonLdFrame({
+        "@type": "https://schema.org/Person",
+        includeProperties: ["https://schema.org/name"]
+      })
+
+      pipe(isJsonLdKeyword("@context"), assertTrue)
+      pipe(isJsonLdKeyword("@invalid"), assertFalse)
+      assertSome(context["@base"], decodeAbsoluteIri("https://example.com/"))
+      assertNone((yield* decodeJsonLdTermDefinition({ "@id": "https://schema.org/name" }))["@type"])
+      expect(Result.getOrThrow(S.decodeResult(JsonLdBlankNodeIdentifier)("_:alice"))).toBe("_:alice")
+      expect(Result.getOrThrow(S.decodeResult(JsonLdNodeIdentifier)("_:alice"))).toBe("_:alice")
+      expect((yield* decodeJsonLdReferenceValue({ "@id": "https://example.com/alice" }))["@id"]).toBe(
+        "https://example.com/alice"
+      )
+      pipe((yield* decodeJsonLdLiteralValue({ "@value": true }))["@value"], assertTrue)
+      const decodedJsonLdReferenceValue = yield* decodeJsonLdReferenceValue({ "@id": "_:bob" })
+      expect(Result.getOrThrow(S.decodeResult(JsonLdPropertyValue)({ "@id": "_:bob" }))).toEqual(
+        decodedJsonLdReferenceValue
+      )
+      const decodedJsonLdLiteralValue = yield* decodeJsonLdLiteralValue({ "@value": 1 })
+      expect(Result.getOrThrow(S.decodeResult(JsonLdPropertyValue)({ "@value": 1 }))).toEqual(decodedJsonLdLiteralValue)
+      expect(document["@graph"]).toEqual([node])
+      assertSome(frame.includeProperties, ["https://schema.org/name"])
+    })
+  )
+
+  it("rejects malformed JSON-LD identifiers", () => {
+    expect(() => Result.getOrThrow(S.decodeResult(JsonLdBlankNodeIdentifier)("alice"))).toThrow(
+      "Blank-node identifiers must begin with `_:`, and must not contain whitespace"
+    )
+    expect(() => Result.getOrThrow(S.decodeResult(JsonLdBlankNodeIdentifier)("_:bad node"))).toThrow(
+      "Blank-node identifiers must begin with `_:`, and must not contain whitespace"
+    )
+    expect(() => Result.getOrThrow(S.decodeResult(JsonLdNodeIdentifier)("\u202Ebad"))).toThrow()
+  })
+})
+
+describe("@beep/rdf semantic metadata", () => {
+  const semanticMetadataInput = {
+    kind: "Identifier",
+    canonicalName: "ExampleIdentifier",
+    overview: "Example semantic schema metadata.",
+    status: "Stable",
+    specifications: [{ name: "Example Profile", section: "1", disposition: "Informative" }],
+    equivalenceBasis: "String equality.",
+    canonicalizationRequired: true,
+    representations: [{ kind: "JSON-LD", note: "Example representation." }]
+  } as const
+
+  it("constructs metadata and exposes literal domains", () => {
+    const metadata = makeSemanticSchemaMetadata(semanticMetadataInput)
+    const decodedMetadata = pipe(SemanticSchemaMetadata.decodeUnknownResult(semanticMetadataInput), Result.getOrThrow)
+
+    pipe(isSemanticSchemaMetadataKind("Identifier"), assertTrue)
+    pipe(isSemanticSchemaStatus("Stable"), assertTrue)
+    pipe(isSemanticSchemaSpecificationDisposition("Informative"), assertTrue)
+    pipe(isSemanticRepresentationKind("JSON-LD"), assertTrue)
+    pipe(isSemanticSchemaMetadata(metadata), assertTrue)
+    expect(decodedMetadata).toEqual(metadata)
+    expect(metadata.canonicalName).toBe("ExampleIdentifier")
+  })
+
+  it.effect("rejects unknown semantic schema metadata kinds", () =>
+    Effect.gen(function* () {
+      const invalid = yield* Effect.exit(
+        decodeSemanticSchemaMetadata({
+          ...semanticMetadataInput,
+          kind: "Unknown"
+        })
+      )
+      assertExitFailure(mapFailureTags(invalid), Cause.fail("SchemaError"))
+      if (Exit.isFailure(invalid)) {
+        expect(Cause.pretty(invalid.cause)).toContain("SemanticSchemaMetadataKind")
+      }
+    })
+  )
+
+  it("annotates schemas in direct and curried forms and finds nested metadata", () => {
+    const direct = annotateSemanticSchema(S.String, semanticMetadataInput)
+    const curried = annotateSemanticSchema({
+      ...semanticMetadataInput,
+      canonicalName: "NestedIdentifier"
+    })(S.Finite)
+    const wrapped = S.Array(curried)
+
+    assertSome(
+      O.map(getSemanticSchemaMetadata(direct), (m) => m.canonicalName),
+      "ExampleIdentifier"
+    )
+    assertSome(
+      O.map(getSemanticSchemaMetadata(wrapped), (m) => m.canonicalName),
+      "NestedIdentifier"
+    )
+    pipe(S.String, S.Array, getSemanticSchemaMetadata, assertNone)
+    pipe(S.Boolean, getSemanticSchemaMetadata, assertNone)
+  })
+
+  it.effect.prop(
+    "round-trips decode/encode for metadata derived from the source schema",
+    [Arbitrary.schema(SemanticSchemaMetadata)],
+    ([metadata]) =>
+      Effect.gen(function* () {
+        const encodedSemanticSchemaMetadata = yield* encodeSemanticSchemaMetadata(metadata)
+        const decodedSemanticSchemaMetadata = yield* decodeSemanticSchemaMetadata(encodedSemanticSchemaMetadata)
+        expect(decodedSemanticSchemaMetadata).toEqual(metadata)
+
+        return true
+      }),
+    { arbitrary: fcRuns(50) }
+  )
+})
+
+describe("@beep/rdf crispening parity", () => {
+  it.effect("keeps constructor-defaulted encoded shapes byte-identical", () =>
+    Effect.gen(function* () {
+      const literal = makeLiteral("Alice")
+      const specification = SemanticSchemaSpecification.make({
+        name: "RDF 1.1 Concepts",
+        disposition: "Informative"
+      })
+      const document = JsonLdDocument.make({ "@graph": [] })
+      const frame = JsonLdFrame.make({})
+      const bundle = ProvBundle.make({ records: [] })
+
+      assertNone(Literal.languageOf(literal))
+
+      expect(Result.getOrThrow(S.encodeResult(LiteralFromJson)(literal))).toBe(
+        '{"termType":"Literal","value":"Alice","form":{"_tag":"Simple"}}'
+      )
+      const encodedSemanticSchemaSpecification = yield* encodeSemanticSchemaSpecification(specification)
+      expect(encodedSemanticSchemaSpecification).toEqual({
+        name: "RDF 1.1 Concepts",
+        disposition: "Informative"
+      })
+      const encodedJsonLdDocument = yield* encodeJsonLdDocument(document)
+      expect(encodedJsonLdDocument).toEqual({ "@graph": [] })
+      const encodedJsonLdFrame = yield* encodeJsonLdFrame(frame)
+      expect(encodedJsonLdFrame).toEqual({})
+      const encodedProvBundle = yield* encodeProvBundle(bundle)
+      expect(encodedProvBundle).toEqual({ records: [] })
+    })
+  )
+
+  describe("round-trips schema-derived arbitrary values through crispened schemas", () => {
+    it.effect.prop(
+      "LanguageTag",
+      [Arbitrary.schema(LanguageTag)],
+      ([input]) =>
+        Effect.gen(function* () {
+          const firstEncoded = yield* LanguageTagEncodeEffect(input)
+          const decoded = yield* LanguageTagDecodeEffect(firstEncoded)
+          const encoded = yield* LanguageTagEncodeEffect(decoded)
+          const decodedAgain = yield* LanguageTagDecodeEffect(encoded)
+          pipe(Eq.equals(decodedAgain, decoded), assertTrue)
+
+          return true
+        }),
+      { arbitrary: fcRuns(25) }
+    )
+    it.effect.prop(
+      "PrefixMap",
+      [Arbitrary.schema(PrefixMap)],
+      ([value]) =>
+        Effect.gen(function* () {
+          const encoded = yield* encodePrefixMap(value)
+          const decoded = yield* PrefixMapDecodeEffect(encoded)
+          pipe(Eq.equals(decoded, value), assertTrue)
+
+          return true
+        }),
+      { arbitrary: fcRuns(25) }
+    )
+    it.effect.prop(
+      "Literal",
+      [Arbitrary.schema(Literal)],
+      ([input]) =>
+        Effect.gen(function* () {
+          const firstEncoded = yield* encodeLiteral(input)
+          const decoded = yield* LiteralDecodeEffect(firstEncoded)
+          const encoded = yield* encodeLiteral(decoded)
+          const decodedAgain = yield* LiteralDecodeEffect(encoded)
+          pipe(Eq.equals(decodedAgain, decoded), assertTrue)
+
+          return true
+        }),
+      { arbitrary: fcRuns(25) }
+    )
+    it.effect.prop(
+      "Term",
+      [Arbitrary.schema(Term)],
+      ([value]) =>
+        Effect.gen(function* () {
+          const encoded = yield* TermEncodeEffect(value)
+          const decoded = yield* TermDecodeEffect(encoded)
+          pipe(Eq.equals(decoded, value), assertTrue)
+
+          return true
+        }),
+      { arbitrary: fcRuns(25) }
+    )
+    it.effect.prop(
+      "Subject",
+      [Arbitrary.schema(Subject)],
+      ([value]) =>
+        Effect.gen(function* () {
+          const encoded = yield* SubjectEncodeEffect(value)
+          const decoded = yield* SubjectDecodeEffect(encoded)
+          pipe(Eq.equals(decoded, value), assertTrue)
+
+          return true
+        }),
+      { arbitrary: fcRuns(25) }
+    )
+    it.effect.prop(
+      "ObjectTerm",
+      [Arbitrary.schema(ObjectTerm)],
+      ([value]) =>
+        Effect.gen(function* () {
+          const encoded = yield* ObjectTermEncodeEffect(value)
+          const decoded = yield* ObjectTermDecodeEffect(encoded)
+          pipe(Eq.equals(decoded, value), assertTrue)
+
+          return true
+        }),
+      { arbitrary: fcRuns(25) }
+    )
+    it.effect.prop(
+      "GraphTerm",
+      [Arbitrary.schema(GraphTerm)],
+      ([value]) =>
+        Effect.gen(function* () {
+          const encoded = yield* GraphTermEncodeEffect(value)
+          const decoded = yield* GraphTermDecodeEffect(encoded)
+          pipe(Eq.equals(decoded, value), assertTrue)
+
+          return true
+        }),
+      { arbitrary: fcRuns(25) }
+    )
+    it.effect.prop(
+      "JsonLdDocument",
+      [Arbitrary.schema(JsonLdDocument)],
+      ([value]) =>
+        Effect.gen(function* () {
+          const encoded = yield* encodeJsonLdDocument(value)
+          const decoded = yield* JsonLdDocumentDecodeEffect(encoded)
+          pipe(Eq.equals(decoded, value), assertTrue)
+
+          return true
+        }),
+      { arbitrary: fcRuns(25) }
+    )
+    it.effect.prop(
+      "SemanticSchemaMetadata",
+      [Arbitrary.schema(SemanticSchemaMetadata)],
+      ([value]) =>
+        Effect.gen(function* () {
+          const encoded = yield* encodeSemanticSchemaMetadata(value)
+          const decoded = yield* SemanticSchemaMetadataDecodeEffect(encoded)
+          pipe(Eq.equals(decoded, value), assertTrue)
+
+          return true
+        }),
+      { arbitrary: fcRuns(25) }
+    )
+  })
+})
+
+describe("@beep/rdf package and vocabulary exports", () => {
+  it("exports all core vocabulary named nodes", () => {
+    expect(OA_NAMESPACE).toBe("http://www.w3.org/ns/oa#")
+    expect(OA_ANNOTATION.value).toBe(`${OA_NAMESPACE}Annotation`)
+    expect(OA_HAS_TARGET.value).toBe(`${OA_NAMESPACE}hasTarget`)
+    expect(OA_HAS_SELECTOR.value).toBe(`${OA_NAMESPACE}hasSelector`)
+    expect(OWL_NAMESPACE).toBe("http://www.w3.org/2002/07/owl#")
+    expect(OWL_CLASS.value).toBe(`${OWL_NAMESPACE}Class`)
+    expect(OWL_OBJECT_PROPERTY.value).toBe(`${OWL_NAMESPACE}ObjectProperty`)
+    expect(OWL_DATATYPE_PROPERTY.value).toBe(`${OWL_NAMESPACE}DatatypeProperty`)
+    expect(PROV_NAMESPACE).toBe("http://www.w3.org/ns/prov#")
+    expect(PROV_ENTITY.value).toBe(`${PROV_NAMESPACE}Entity`)
+    expect(PROV_ACTIVITY.value).toBe(`${PROV_NAMESPACE}Activity`)
+    expect(PROV_AGENT.value).toBe(`${PROV_NAMESPACE}Agent`)
+    expect(PROV_WAS_GENERATED_BY.value).toBe(`${PROV_NAMESPACE}wasGeneratedBy`)
+    expect(PROV_USED.value).toBe(`${PROV_NAMESPACE}used`)
+    expect(RDF_NAMESPACE).toBe("http://www.w3.org/1999/02/22-rdf-syntax-ns#")
+    expect(RDF_TYPE.value).toBe(`${RDF_NAMESPACE}type`)
+    expect(RDF_FIRST.value).toBe(`${RDF_NAMESPACE}first`)
+    expect(RDF_REST.value).toBe(`${RDF_NAMESPACE}rest`)
+    expect(RDF_NIL.value).toBe(`${RDF_NAMESPACE}nil`)
+    expect(RDFS_NAMESPACE).toBe("http://www.w3.org/2000/01/rdf-schema#")
+    expect(RDFS_LABEL.value).toBe(`${RDFS_NAMESPACE}label`)
+    expect(RDFS_COMMENT.value).toBe(`${RDFS_NAMESPACE}comment`)
+    expect(RDFS_CLASS.value).toBe(`${RDFS_NAMESPACE}Class`)
+    expect(SKOS_NAMESPACE).toBe("http://www.w3.org/2004/02/skos/core#")
+    expect(SKOS_CONCEPT.value).toBe(`${SKOS_NAMESPACE}Concept`)
+    expect(SKOS_CONCEPT_SCHEME.value).toBe(`${SKOS_NAMESPACE}ConceptScheme`)
+    expect(SKOS_PREF_LABEL.value).toBe(`${SKOS_NAMESPACE}prefLabel`)
+    expect(SKOS_ALT_LABEL.value).toBe(`${SKOS_NAMESPACE}altLabel`)
+    expect(SKOS_HIDDEN_LABEL.value).toBe(`${SKOS_NAMESPACE}hiddenLabel`)
+    expect(SKOS_DEFINITION.value).toBe(`${SKOS_NAMESPACE}definition`)
+    expect(SKOS_SCOPE_NOTE.value).toBe(`${SKOS_NAMESPACE}scopeNote`)
+    expect(SKOS_EDITORIAL_NOTE.value).toBe(`${SKOS_NAMESPACE}editorialNote`)
+    expect(SKOS_HISTORY_NOTE.value).toBe(`${SKOS_NAMESPACE}historyNote`)
+    expect(SKOS_BROADER.value).toBe(`${SKOS_NAMESPACE}broader`)
+    expect(SKOS_NARROWER.value).toBe(`${SKOS_NAMESPACE}narrower`)
+    expect(SKOS_RELATED.value).toBe(`${SKOS_NAMESPACE}related`)
+    expect(SKOS_EXACT_MATCH.value).toBe(`${SKOS_NAMESPACE}exactMatch`)
+    expect(SKOS_CLOSE_MATCH.value).toBe(`${SKOS_NAMESPACE}closeMatch`)
+    expect(SKOS_BROAD_MATCH.value).toBe(`${SKOS_NAMESPACE}broadMatch`)
+    expect(SKOS_NARROW_MATCH.value).toBe(`${SKOS_NAMESPACE}narrowMatch`)
+    expect(SKOS_RELATED_MATCH.value).toBe(`${SKOS_NAMESPACE}relatedMatch`)
+    expect(SKOS_IN_SCHEME.value).toBe(`${SKOS_NAMESPACE}inScheme`)
+    expect(SKOS_HAS_TOP_CONCEPT.value).toBe(`${SKOS_NAMESPACE}hasTopConcept`)
+    expect(SKOS_TOP_CONCEPT_OF.value).toBe(`${SKOS_NAMESPACE}topConceptOf`)
+    expect(XSD_NAMESPACE).toBe("http://www.w3.org/2001/XMLSchema#")
+    expect(XSD_STRING.value).toBe(`${XSD_NAMESPACE}string`)
+    expect(XSD_ANY_URI.value).toBe(`${XSD_NAMESPACE}anyURI`)
+    expect(XSD_BOOLEAN.value).toBe(`${XSD_NAMESPACE}boolean`)
+    expect(XSD_INTEGER.value).toBe(`${XSD_NAMESPACE}integer`)
+    expect(XSD_DOUBLE.value).toBe(`${XSD_NAMESPACE}double`)
+  })
+})
