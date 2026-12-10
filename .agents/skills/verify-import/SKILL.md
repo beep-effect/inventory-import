@@ -166,6 +166,9 @@ There is no script. The one helper is the journey command, code of the app's CLI
 - **The screens show a count only when it holds rows**: Left out and Already there are absent from the Review of a
   fresh stack, Updated from the Result step. The journey reads an absent count as 0.
 - **`.scratch/shots/` is the checkout's own**: a worktree's evidence is under that worktree's root.
+- **A worktree needs its own `node_modules`**: if `node_modules/` is missing in a worktree, Vite resolves
+  `@inventory/*` packages up the directory tree to the primary clone and silently tests the wrong checkout. Run
+  `bun install --frozen-lockfile` in the worktree before Launch.
 
 ## Keeping it true
 

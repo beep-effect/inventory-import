@@ -58,6 +58,7 @@ A trial is done when it has been seen to fail on a broken variant of the code it
 | --- | --- |
 | [01 The ladder, rung by rung and checked](research/01-the-ladder-rung-by-rung-and-checked.md) | What the repository holds on each rung, the best tool for each gap, the ranked gaps, the three trials, a draft of the rule evals and the census of stray Markdown. Three lanes; 95 of 307 claims read by sceptics: 89 confirmed, 5 corrected, 1 refuted. |
 | [02 Trial 1: a Quint model replayed on the writer](research/02-trial-1-a-quint-model-replayed-on-the-writer.md) | The confirm writer and the take-back walk modelled in Quint and checked with TLC (229 states, four rules, each seen failing on a planted break), and 80 of its traces replayed on the real sagas: a deleted wait on `ItemRows` in the writer fails 39 of them, in the walk 19, and the code as it is passes. The same two deletions pass every existing test and Verify's search on hosted CI, so the gap is real; it gets two plain tests, and the replay no goal. |
+| [04 Trial 3: a generated verify skill](research/04-trial-3-a-generated-verify-skill.md) | `.agents/skills/verify-import` following pstack's contract plus a new `import-sample` CLI journey: launches a fresh Dev stack (4 s), drives the sample import to the Result step (34–38 s), catches a planted Result-count break in 48 s (`Imported 154` vs confirmed `155`, sum `199` vs `200`), and passes once restored. Worth keeping now; no separate goal needed. |
 
 ## Decisions
 
@@ -93,3 +94,6 @@ its research [starts now on three lanes](../ideal-architecture/decisions/2026-12
 - 2026-12-09 — The same two breaks passed every job of hosted CI, the catalog's tests and Verify's search
   included (two draft pull requests, read and closed). Benjamin chose two plain tests for the waits and no goal
   for the replay.
+- 2026-12-09 — Trial 3 run: `.agents/skills/verify-import` and the new `import-sample` journey caught a planted
+  Result-count break in 48 s and passed the restored app in 38 s
+  ([report 04](research/04-trial-3-a-generated-verify-skill.md)). Worth keeping now; no separate goal needed.
