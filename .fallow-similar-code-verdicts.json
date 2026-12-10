@@ -16029,6 +16029,15 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Two test fixtures. ResultParts' resultOf builds a result from stored (outcome, reason, decided-by) tuples and counts it with RowOutcome.Collection.countOutcomes, so the parts tests vary the stored reason and who decided. ResultSentences' resultOf takes outcome kinds only, gives every row one fixed reason and nobody, and counts by hand. Different inputs and counting, each local to its test."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f859f20b256eada1a305ad08ede537f356bf1a3a30606095a68ae895fcf1d015",
+      "review_key": "similar-code:review:v1:221a5c48965280c4f1598a896d4997f2554358476cacf3ca34224cbe73f60fa9",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both start from authStartup and compose the shared plugin set. signIn builds the D1 Better Auth layer for the ordinary site (rate limit, reference page in development); trialSignIn builds the trial PostgreSQL browser and directory drivers with the SCIM handoff to D1, the stage password check, the closed organization writes and the integration stage plugin routes. Their stores and handlers differ."
     }
   ]
 }
