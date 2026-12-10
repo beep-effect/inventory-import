@@ -1,7 +1,8 @@
+import type { RenderProp } from "@ui-sdk/react/primitive"
+import { renderElement } from "@ui-sdk/react/primitive"
 import type { VariantProps } from "class-variance-authority"
 import { cva } from "class-variance-authority"
 import { cn } from "cn"
-import { Slot } from "radix-ui"
 
 const markerVariants = cva(
   "group/marker relative flex min-h-4 w-full items-center gap-2 text-left text-sm text-muted-foreground [&_svg:not([class*='size-'])]:size-4 [a]:underline [a]:underline-offset-3 [a]:hover:text-foreground",
@@ -20,16 +21,16 @@ const markerVariants = cva(
 function Marker({
   className,
   variant = "default",
-  asChild = false,
+  render,
   ...props
 }: React.ComponentProps<"div"> &
   VariantProps<typeof markerVariants> & {
-    asChild?: boolean
+    readonly render?: RenderProp
   }) {
-  const Comp = asChild ? Slot.Root : "div"
-
-  return (
-    <Comp data-slot="marker" data-variant={variant} className={cn(markerVariants({ variant, className }))} {...props} />
+  return renderElement(
+    "div",
+    { "data-slot": "marker", "data-variant": variant, className: cn(markerVariants({ variant, className })), ...props },
+    render
   )
 }
 

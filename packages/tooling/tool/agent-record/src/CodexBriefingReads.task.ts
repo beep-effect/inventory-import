@@ -129,21 +129,24 @@ const readRollout = (rollout: ReadonlyArray<TranscriptPart>) => {
   }
 }
 
+/** Whether a rollout event completes a call to the briefing tool that did not fail. */
+const isBriefingCompletion = ({ type, item }: RolloutEvent): boolean =>
+  type === "item_completed" &&
+  item.type === "McpToolCall" &&
+  item.server === name &&
+  item.tool === tool &&
+  !RolloutMcpStatus.is.failed(item.status)
+
+/** The briefing subject of a completed call whose result is not an error. */
+const succeededSubject = ({ item }: RolloutEvent): O.Option<BriefingSubject> =>
+  RolloutMcpStatus.is.completed(item.status) && O.exists(item.result, ({ isError }) => !O.contains(true)(isError))
+    ? BriefingSubject.decodeUnknownOption(item.arguments)
+    : O.none()
+
 const completionSubject = (payload: unknown) => {
   const event = RolloutEvent.decodeUnknownOption(payload)
-  return O.flatMap(event, ({ type, item }) =>
-    type === "item_completed" &&
-    item.type === "McpToolCall" &&
-    item.server === name &&
-    item.tool === tool &&
-    !RolloutMcpStatus.is.failed(item.status)
-      ? O.some(
-          RolloutMcpStatus.is.completed(item.status) &&
-            O.exists(item.result, ({ isError }) => !O.contains(true)(isError))
-            ? BriefingSubject.decodeUnknownOption(item.arguments)
-            : O.none()
-        )
-      : O.none()
+  return O.flatMap(event, (completed) =>
+    isBriefingCompletion(completed) ? O.some(succeededSubject(completed)) : O.none()
   )
 }
 

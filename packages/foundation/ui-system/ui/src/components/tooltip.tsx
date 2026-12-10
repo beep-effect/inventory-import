@@ -1,16 +1,29 @@
+import {
+  TooltipArrow as TooltipArrowPart,
+  TooltipContent as TooltipContentPart,
+  Tooltip as TooltipPart,
+  TooltipTrigger as TooltipTriggerPart
+} from "@ui-sdk/react/tooltip"
 import { cn } from "cn"
-import { Tooltip as TooltipPrimitive } from "radix-ui"
 
-function TooltipProvider({ delayDuration = 0, ...props }: React.ComponentProps<typeof TooltipPrimitive.Provider>) {
-  return <TooltipPrimitive.Provider data-slot="tooltip-provider" delayDuration={delayDuration} {...props} />
+// ui-sdk's Tooltip: no provider. Tooltips group on their own (the next one within 400 ms opens at once, with
+// `data-instant`, and skips its animation), and the delay is set here once: 0 ms, as the sidebar's provider gave every
+// workspace screen. A tooltip that wants a delay passes `delay`. The content is in the page from the start, hidden,
+// so it names or describes its trigger before focus reaches it; the trigger gets no state attributes.
+
+function Tooltip({ delay = 0, ...props }: React.ComponentProps<typeof TooltipPart>) {
+  return <TooltipPart delay={delay} {...props} />
 }
 
-function Tooltip({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />
+function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipTriggerPart>) {
+  return <TooltipTriggerPart {...props} />
 }
 
-function TooltipTrigger({ ...props }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />
+function TooltipArrow({
+  className,
+  ...props
+}: Omit<React.ComponentProps<typeof TooltipArrowPart>, "className"> & { readonly className?: string }) {
+  return <TooltipArrowPart className={cn("size-2.5 rotate-45 rounded-[2px] bg-foreground", className)} {...props} />
 }
 
 function TooltipContent({
@@ -18,28 +31,28 @@ function TooltipContent({
   sideOffset = 0,
   children,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+}: Omit<React.ComponentProps<typeof TooltipContentPart>, "className" | "children"> & {
+  readonly className?: string
+  readonly children?: React.ReactNode
+}) {
   return (
-    <TooltipPrimitive.Portal>
-      <TooltipPrimitive.Content
-        data-slot="tooltip-content"
-        sideOffset={sideOffset}
-        className={cn(
-          "z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
-      </TooltipPrimitive.Content>
-    </TooltipPrimitive.Portal>
+    <TooltipContentPart
+      sideOffset={sideOffset}
+      className={cn(
+        "w-fit origin-(--transform-origin) rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background transition-[opacity,scale] duration-150 data-ending-style:scale-95 data-ending-style:opacity-0 data-instant:transition-none data-starting-style:scale-95 data-starting-style:opacity-0 motion-reduce:transition-none",
+        className
+      )}
+      {...props}
+    >
+      {children}
+      <TooltipArrow />
+    </TooltipContentPart>
   )
 }
 
 export {
   /**
-   * Associate a trigger with the short hint it opens.
+   * Associate a trigger with the short hint it opens; it opens at once unless `delay` says otherwise.
    *
    * @category constructors
    */
@@ -57,9 +70,9 @@ export {
    */
   TooltipContent,
   /**
-   * Set the delay before tooltips appear for all triggers in a subtree.
+   * See which control the hint belongs to; `TooltipContent` already draws one.
    *
    * @category constructors
    */
-  TooltipProvider
+  TooltipArrow
 }

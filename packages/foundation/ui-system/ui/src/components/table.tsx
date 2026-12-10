@@ -59,7 +59,7 @@ function TableFooter({
 // Local addition: `still` is a row that is not a record, so hovering it draws nothing (a second heading row, a totals
 // row); `spacer` is one that stands for rows not drawn, with no line either.
 const tableRowVariants = cva(
-  "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+  "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-selected:bg-muted",
   {
     variants: {
       variant: {
@@ -86,7 +86,7 @@ function TableRow({
 // arrow keys move to. A heading's `size="menu"` lets a menu fill it, `size="sub"` is a second heading row's small line.
 const tableCellPlaces = {
   default: "",
-  held: "bg-background transition-colors group-hover/row:bg-muted-solid group-has-aria-expanded/row:bg-muted-solid group-data-[state=selected]/row:bg-muted"
+  held: "bg-background transition-colors group-hover/row:bg-muted-solid group-has-aria-expanded/row:bg-muted-solid group-data-selected/row:bg-muted"
 }
 
 const tableCellFocus = {
@@ -104,7 +104,7 @@ const tableHeadVariants = cva(
       focus: tableCellFocus,
       size: {
         default: "",
-        menu: "has-[>[data-slot=dropdown-menu-trigger]]:p-0",
+        menu: "has-[>[data-slot=menu-trigger]]:p-0",
         sub: "h-6 py-0 text-xs tabular-nums"
       }
     },
@@ -138,7 +138,7 @@ const tableCellVariants = cva(
       },
       size: {
         default: "",
-        menu: "has-[>[data-slot=dropdown-menu-trigger]]:p-0",
+        menu: "has-[>[data-slot=menu-trigger]]:p-0",
         spacer: "border-0 p-0",
         group: "py-1"
       }

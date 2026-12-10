@@ -10,21 +10,20 @@
 
 import * as A from "effect/Array"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 
 import { CalendarIcon, XCircle } from "lucide-react"
 import type * as React from "react"
-import type { DateRange } from "react-day-picker"
 
 import type { LocaleTag } from "@beep/locale/LocaleTag"
 
 import { Button } from "@inventory/ui/components/button"
 import { Calendar } from "@inventory/ui/components/calendar"
-import { formatFilterDate } from "@inventory/ui/components/data-table/data-table-utils"
 import { useDirection } from "@inventory/ui/components/direction"
 import { Popover, PopoverContent, PopoverTrigger } from "@inventory/ui/components/popover"
 import { Separator } from "@inventory/ui/components/separator"
 
-import { dateOfDay, daysLabel } from "./RangeFilter.rules.ts"
+import { daysLabel } from "./RangeFilter.rules.ts"
 
 /**
  * The days chosen: one, or a first and a last.
@@ -67,39 +66,33 @@ export interface DataTableDateFilterProps {
  */
 export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, quick }: DataTableDateFilterProps) => {
   const dir = useDirection()
-  // Worked out in each draw from the filter's value; nothing here is held between draws.
-  const from = O.flatMap(value, (days) => dateOfDay(days.from))
-  const to = O.flatMap(value, (days) => O.flatMap(days.to, dateOfDay))
-  // The calendar's range: its start, and its end where it has one.
-  const selectedRange: DateRange = {
-    ...O.match(from, { onNone: () => ({ from: undefined }), onSome: (day) => ({ from: day }) }),
-    ...O.match(to, { onNone: () => ({ to: undefined }), onSome: (day) => ({ to: day }) })
+  // The calendar reads and writes year-month-day strings, the column's own days: the filter's value is its value.
+  const selectedRange = O.match(value, {
+    onNone: () => null,
+    onSome: (days) =>
+      O.match(days.to, {
+        onNone: (): [string, string] => [days.from, days.from],
+        onSome: (to): [string, string] => [days.from, to]
+      })
+  })
+  const selectedDay = O.match(value, { onNone: () => null, onSome: (days) => days.from })
+
+  // A range comes back as its first and last day, or `null` once cleared; one day is the same day twice.
+  function onRangeChange(next: unknown) {
+    if (!A.isArray(next)) {
+      onChange(O.none())
+      return
+    }
+    const [first, last] = next
+    if (!P.isString(first) || !P.isString(last)) {
+      onChange(O.none())
+      return
+    }
+    onChange(O.some({ from: first, to: first === last ? O.none() : O.some(last) }))
   }
 
-  // A range picked from either end: its first day and its last, one day when both are the same.
-  const onRange = (range: DateRange) =>
-    O.match(
-      O.all([
-        O.orElse(O.fromUndefinedOr(range.from), () => O.fromUndefinedOr(range.to)),
-        O.orElse(O.fromUndefinedOr(range.to), () => O.fromUndefinedOr(range.from))
-      ]),
-      {
-        onNone: () => onChange(O.none()),
-        onSome: ([first, last]) =>
-          first.toDateString() === last.toDateString()
-            ? onChange(O.some({ from: formatFilterDate(first), to: O.none() }))
-            : onChange(O.some({ from: formatFilterDate(first), to: O.some(formatFilterDate(last)) }))
-      }
-    )
-
-  function onSelect(picked: Date | DateRange | undefined) {
-    O.match(O.fromUndefinedOr(picked), {
-      onNone: () => onChange(O.none()),
-      onSome: (date) => {
-        if (multiple && !("getTime" in date)) onRange(date)
-        else if (!multiple && "getTime" in date) onChange(O.some({ from: formatFilterDate(date), to: O.none() }))
-      }
-    })
+  function onDayChange(next: unknown) {
+    onChange(P.isString(next) ? O.some({ from: next, to: O.none() }) : O.none())
   }
 
   function onReset(event: React.MouseEvent) {
@@ -137,23 +130,30 @@ export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, 
 
   return (
     <Popover>
-      <PopoverTrigger asChild>
-        <Button variant="outline" className="max-w-full shrink">
-          {hasValue ? (
-            <span
-              aria-hidden="true"
-              className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
-              onClick={onReset}
-            >
-              <XCircle />
-            </span>
-          ) : (
-            <CalendarIcon />
-          )}
-          {label}
-        </Button>
+      <PopoverTrigger render={<Button variant="outline" className="max-w-full shrink" />}>
+        {hasValue ? (
+          <span
+            aria-hidden="true"
+            className="rounded-sm opacity-70 transition-opacity hover:opacity-100"
+            onClick={onReset}
+          >
+            <XCircle />
+          </span>
+        ) : (
+          <CalendarIcon />
+        )}
+        {label}
       </PopoverTrigger>
-      <PopoverContent aria-label={`${title} filter`} dir={dir} size="flush" className="w-auto" align="start">
+      <PopoverContent
+        aria-label={`${title} filter`}
+        dir={dir}
+        size="flush"
+        className="w-auto"
+        align="start"
+        // The calendar's day with the tab stop (the chosen day, else today) takes focus on open, as the old
+        // calendar's `autoFocus` did.
+        initialFocus="[data-slot=calendar-day][tabindex='0']"
+      >
         {quick === undefined ? null : (
           // Two a row, so the choices are never wider than the calendar under them, on a phone too.
           <div role="group" aria-label={quick.label} className="grid grid-cols-2 gap-1 border-b p-2">
@@ -176,20 +176,9 @@ export const DataTableDateFilter = ({ title, locale, multiple, value, onChange, 
           </div>
         )}
         {multiple ? (
-          <Calendar
-            autoFocus
-            captionLayout="dropdown"
-            mode="range"
-            selected={hasValue ? selectedRange : { from: undefined, to: undefined }}
-            onSelect={onSelect}
-          />
+          <Calendar captionLayout="dropdown" mode="range" value={selectedRange} onValueChange={onRangeChange} />
         ) : (
-          <Calendar
-            captionLayout="dropdown"
-            mode="single"
-            {...O.match(from, { onNone: () => ({}), onSome: (day) => ({ selected: day }) })}
-            onSelect={onSelect}
-          />
+          <Calendar captionLayout="dropdown" mode="single" value={selectedDay} onValueChange={onDayChange} />
         )}
         {hasValue && (
           <div className="border-t p-3">

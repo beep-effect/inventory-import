@@ -974,3 +974,96 @@ Not tested: the "was removed" notice (blocked by finding 1), two notices at once
 a screen reader, the focus ring's look on Dismiss (only its computed style, outline none with a box-shadow ring), and
 the main import end to end through Confirm (this pass was about the notice). Screenshots:
 `.scratch/shots/notices-01-taken-up-1440.png`, `.scratch/shots/notices-02-taken-up-dark-390.png`.
+
+## 2026-12-09: ui-sdk migration browser walk and agent test (commit 5ccce7706f, branch ui-sdk-migration/integration)
+
+One headless Chromium browser (`playwright`), run from DankStation against the lightweight local Inventory dev server
+(`apps/inventory` Vite + Wrangler on `https://inventory-vite-ui-sdk-integration-5u1gnf.localhost:2443/?agent`, fresh
+local database via `bun run db:reset`, signed in as Dana Whitfield, Admin, Example Works (test)). The deployed PR #1518
+preview (`https://inventory-website-pr-1518-kss6kd5efoaqlysb.elpresidank.workers.dev`) is behind Cloudflare Access
+(`inventory-Access-pr-1518-65uspzfb2wf6k2a5`), which requires a one-time email PIN sent to an address in
+`PREVIEW_ACCESS`, so the browser walk ran on the local dev server instead.
+
+**What I did (1440 × 900 and 390 × 844).**
+
+- **Upload**: loaded `/?agent`; tested `.pdf` refusal (`notes.pdf` -> `"notes.pdf" is not a spreadsheet. Choose a .csv
+  or .xlsx file.`); tested dropping two `.csv` files (`one.csv` + `two.csv` -> accepted `one.csv` and navigated to
+  Match instead of showing the refusal on screen, see finding 1); pressed `Use items_messy.csv`.
+- **Match**: opened `match-check.csv` (`?step=match`) and the Match tab of `items_messy.csv`. Column pickers stayed
+  disabled because lightweight Vite runs without the Model Worker WebSocket (see not seen on screen).
+- **Review**: read counts on `items_messy.csv`: `200 rows read · 20 values fixed automatically`, Needs a decision 24,
+  Cannot import 21, Ready 155, All 200 (24 + 21 + 155 = 200), `Import 155, skip 45`, Stock value `$40,259,038.27`.
+  Pressed `Leave out 2` -> Needs a decision 20, Cannot import 21, Ready 157, Left out 2 (20 + 21 + 157 + 2 = 200),
+  toast `"2 rows left out"` with `"Undo"` button. Pressed `"Undo"` on the toast (and also tested `agent.act` Undo) ->
+  restored Needs a decision 24, Cannot import 21, Ready 155. At 390 × 844: opened the mobile sidebar drawer
+  (`288 × 844`) and swiped left across it -> drawer closed (`visible: false`).
+- **Confirm and Result**: pressed `Import 155, skip 45` -> dialog opened; pressed `Import 155 items` -> Result read
+  `Imported 155, Not imported 45, Already there 0, All 200`, `Not imported 45: Needs a decision 24 · Cannot import 21`,
+  `Imported 155 + Not imported 45 = 200 rows in items_messy.csv`. `Take back this import` stayed disabled because
+  `ImportStatus.watch` requires the Model Worker WebSocket (see not seen on screen).
+- **Items**: read 155 stored items (agrees with Result); searched `"Poly"` via `agent.act` ->
+  `10 of 155 items, best matches first` (`Poly Cutting Oil`, `Poly Spring`, `Poly Label Roll`, …); cleared search;
+  clicked `Name` column header; opened and closed `Edit Brass Washer M6` dialog.
+- **Activity**: read `Decisions 20`, `Events 8`, `Imports 1` at 1440 × 900 and 390 × 844.
+- **People**: read 3 members (Dana Whitfield, Marcus Oyelaran, Priya Raman), role selects, team and role forms at
+  1440 × 900 and 390 × 844.
+
+**Keyboard and focus on overlays.**
+
+- **Menu** (Org switcher on Upload): Enter opened -> focus on `menuitem "Example Works (test)"`; ArrowDown ->
+  `menuitem "Sample Supply Co. (test)"`; Escape -> focus returned to `menu-trigger "Example Works (test)..."`.
+- **Menu** (Items `Category` column header): Enter opened -> focus on `menuitemcheckbox "Asc"`; ArrowDown -> `"Desc"`;
+  Escape -> focus returned to `menu-trigger "Category"`.
+- **Popover** (`Why?` on Review): Enter opened -> focus on `popover-content[role=dialog] "Why this change?..."`;
+  Escape -> focus returned to `button "Why?"`.
+- **Alert dialog** (`Import 155, skip 45` on Review): opened -> focus on `button "Keep reviewing"`; Tab ->
+  `button "Import 155 items"`; Escape -> closed (focus landed on `toggle "Needs a decision 24"`).
+- **Dialog** (`Edit Brass Washer M6` on Items): Enter opened -> focus on `input[data-slot=input]`; Tab ->
+  `select-trigger "components"`; Escape -> focus returned to `button "Edit Brass Washer M6"`.
+- **Select** (`Role of Marcus Oyelaran` on People): Enter opened -> focus on `select-item "Editor: can import"`;
+  ArrowDown -> `"Admin: can manage people"`; Escape -> focus returned to `select-trigger "Role of Marcus Oyelaran"`.
+- **Drawer** (mobile sidebar at 390 × 844): opened (`288 × 844`) and swiped left -> closed.
+- **Toast with action** (`Leave out 2` on Review): toast `"2 rows left out"` rendered with `"Undo"` button; pressing
+  `"Undo"` reversed the action and restored counts.
+
+**Agent test (`createAgent` via `?agent`).**
+
+Initially caught 3 unnamed entries (`avatar` in `AppSidebar.component.tsx`; `scroll-area` and `toggle` in
+`WorkList.component.tsx`). After adding `aria-hidden="true"` to the decorative `Avatar` and `aria-label` to the
+Review `ScrollArea` and `ToggleGroup`, every screen returned 0 unnamed visible entries and passed one harmless
+`agent.act` step:
+
+| Screen | Visible entries | Unnamed | Harmless `agent.act` |
+| --- | --- | --- | --- |
+| Upload | 39 | 0 | `Switch to dark theme` -> `ok: true` |
+| Match | 25 | 0 | `Switch to dark theme` (pickers disabled without Model Worker) |
+| Review | 62 | 0 | `Undo` -> `ok: true` (`Pressed "Undo: 2 rows left out".`) |
+| Result | 27 | 0 | `Switch to dark theme` -> `ok: true` |
+| Items | 73 | 0 | `Search` `setValue ["Poly"]` -> `ok: true`, `10 of 155 items` |
+| Activity | 31 | 0 | `Switch to dark theme` -> `ok: true` |
+| People | 35 | 0 | `Switch to dark theme` -> `ok: true` |
+
+**Step 6 values.**
+
+| Measure | Review 1440 | Review 390 | Items 1440 | Items 390 | Activity 1440 | People 1440 |
+| --- | --- | --- | --- | --- | --- | --- |
+| page does not scroll | true | true | true | true | true | true |
+| filled buttons | `["Accept for the 2 ticked"]` | `["Accept for 2"]` | `["Import a file"]` | `["Import a file"]` | `[]` | `["Add a person"]` |
+| words / sentences outside table | 87 / 0 | 21 / 0 | 34 / 0 | 331 / 0 | 30 / 0 | 103 / 4 |
+| table does not scroll sideways | true | true | true | true | true | true |
+| past the right edge | `[]` | `[]` | `[]` | `[]` | `[]` | `[]` |
+
+Console: 0 UI/React errors; 4 expected `400` WebSocket handshake errors on `/api/model/catalog/member` because
+lightweight Vite runs without the Model Worker.
+
+**Findings.**
+
+| # | Finding | Steps | Expected | What happened |
+| --- | --- | --- | --- | --- |
+| 1 | Dropping two files at once takes the first file and leaves Upload | Upload > drop `one.csv` and `two.csv` together on the dropzone | Refusal `Choose one file at a time: "two.csv" was not taken.` shown on Upload | `FileUpload` (`maxFiles={1}`) fired `onAccept([one.csv])`, which immediately staged `one.csv` and navigated to Match |
+| 2 | Unnamed controls in `agent.snapshot()` (fixed in this commit) | Load `/?agent` and Review | 0 unnamed entries | Sidebar `Avatar`, Review problems `ScrollArea`, and `ToggleGroup` had no label; fixed in `AppSidebar.component.tsx` and `WorkList.component.tsx` |
+
+**Not seen on screen:** hosted preview behind Cloudflare Access email OTP (`inventory-Access-pr-1518-65uspzfb2wf6k2a5`);
+Match column picker interaction ("None" and re-picking) and Result take-back + re-import (both require the Model
+Worker WebSocket, not started in lightweight Vite); command palette; tooltip keyboard focus; combobox popup.
+Screenshots saved under `.scratch/shots/ui-sdk/` (git-ignored).

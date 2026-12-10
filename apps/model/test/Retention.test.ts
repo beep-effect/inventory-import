@@ -17,6 +17,8 @@ import { vi } from "vitest"
 
 import ModelWorker, { ModelWorkerEnv, modelWorkerEnv } from "@inventory/model-app/Worker"
 
+import { confirmPlanSweepCron } from "../src/ConfirmPlanSweep.host.ts"
+
 vi.mock("@alchemy.run/domain/Cloudflare", { spy: true })
 
 describe("the model Worker's deployment", () => {
@@ -67,8 +69,11 @@ describe("the model Worker's deployment", () => {
         expect(worker.Props).not.toHaveProperty("routes")
         const workflows = A.filter(R.values(stack.resources), isWorkflowResource)
         expect(A.map(workflows, (workflow) => workflow.Props)).toContainEqual(
-          expect.objectContaining({ className: "ConfirmPlanSweep", schedules: ["0 * * * *"] })
+          expect.objectContaining({ className: "ConfirmPlanSweep", schedules: [] })
         )
+        const bindings = stack.bindings[worker.FQN]
+        assertDefined(bindings)
+        expect(A.map(bindings, (binding) => binding.data)).toContainEqual({ crons: [confirmPlanSweepCron] })
       })
     )
 })

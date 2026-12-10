@@ -13,21 +13,41 @@ import * as React from "react"
 import { vi } from "vitest"
 
 import { ReviewStep } from "@inventory/catalog-web/Review/ReviewStep.screen"
-import { TooltipProvider } from "@inventory/ui/components/tooltip"
 
 import { emptyTable, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
 import type { RenderBodyFailed, RenderFailed } from "../support/render.ts"
 import { rendered } from "../support/render.ts"
 
 vi.hoisted(() => {
-  vi.stubGlobal("document", { cookie: "", createElement: () => ({ getContext: () => null }) })
+  vi.stubGlobal(
+    "document",
+    Object.assign(new EventTarget(), { cookie: "", createElement: () => ({ getContext: () => null }) })
+  )
   vi.stubGlobal(
     "window",
     Object.assign(new EventTarget(), { innerWidth: 1440, location: { pathname: "/", search: "" } })
   )
 })
 
-vi.mock("sonner", () => ({ toast: vi.fn() }))
+const toastModule = vi.hoisted(() => ({
+  toast: Object.assign(
+    vi.fn(() => "1"),
+    {
+      success: vi.fn(() => "1"),
+      info: vi.fn(() => "1"),
+      warning: vi.fn(() => "1"),
+      error: vi.fn(() => "1"),
+      loading: vi.fn(() => "1"),
+      promise: vi.fn(() => "1"),
+      update: vi.fn(() => true),
+      dismiss: vi.fn()
+    }
+  ),
+  Toaster: () => null
+}))
+vi.mock("@inventory/ui/components/toast", () => toastModule)
+// The client's own toasts (`Toast.browser.ts`) come from ui-sdk's module: they reach the same stub.
+vi.mock("@ui-sdk/react/toast", () => ({ toast: toastModule.toast }))
 
 it.effect(
   "an import started before an update says to load the file again, and an editor is offered Remove",
@@ -39,9 +59,7 @@ it.effect(
         React.createElement(
           RegistryContext,
           { value: registry },
-          React.createElement(TooltipProvider, {
-            children: React.createElement(ReviewStep, { view, table: emptyTable, canImport })
-          })
+          React.createElement(ReviewStep, { view, table: emptyTable, canImport })
         )
       )
     const editor = yield* page(true)

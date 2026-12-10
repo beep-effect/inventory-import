@@ -250,6 +250,140 @@ export const eraseHandlers = (env: IngestBindings) => {
         })
       )
     )
+  /** Rewrites a manifest to list only its retained segments, unless an earlier attempt already wrote it. */
+  const rewriteRetained = Effect.fnUntraced(function* ({
+    edit,
+    old,
+    retained
+  }: {
+    readonly edit: EraseBatch["edits"][number]
+    readonly old: O.Option<R2ObjectBody>
+    readonly retained: NonNullable<EraseBatch["edits"][number]["retained"]>
+  }): Effect.fn.Return<void, HttpApiError.Conflict | HttpApiError.InternalServerError> {
+    if (O.isNone(old)) return yield* conflict()
+    const encoded = yield* Manifest.FromJson.encodeEffect(Manifest.make(retained)).pipe(Effect.mapError(failed))
+    const current = yield* textOf(old.value)
+    if (current === encoded) return
+    const digest = yield* Effect.tryPromise({
+      try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(current)),
+      catch: failed
+    })
+    if (Hex.encode(new Uint8Array(digest)) !== edit.before) return yield* conflict()
+    const replaced = yield* Effect.tryPromise({
+      try: () =>
+        bucket.put(edit.key, encoded, {
+          onlyIf: { etagMatches: old.value.etag },
+          customMetadata: { ...old.value.customMetadata }
+        }),
+      catch: failed
+    })
+    if (O.isNone(O.fromNullOr(replaced))) return yield* conflict()
+  })
+  /** Seals a removed object's key under the erase and deletes it, when what is stored is what was checked. */
+  const sealRemoved = Effect.fnUntraced(function* ({
+    edit,
+    old,
+    operation
+  }: {
+    readonly edit: EraseBatch["edits"][number]
+    readonly old: O.Option<R2ObjectBody>
+    readonly operation: string
+  }): Effect.fn.Return<void, HttpApiError.Conflict | HttpApiError.InternalServerError> {
+    if (O.isSome(old) && (yield* hashOf(old.value)) !== edit.before) return yield* conflict()
+    yield* put({ key: `erase/sealed/${edit.key}`, text: operation })
+    yield* drop(edit.key)
+  })
+  /** Applies one checked edit: a retained manifest is rewritten, any other object is sealed and deleted. */
+  const applyEdit = Effect.fnUntraced(function* ({
+    edit,
+    operation
+  }: {
+    readonly edit: EraseBatch["edits"][number]
+    readonly operation: string
+  }): Effect.fn.Return<void, HttpApiError.Conflict | HttpApiError.InternalServerError> {
+    const retained = O.fromUndefinedOr(edit.retained)
+    const old = yield* read(edit.key)
+    if (O.isSome(retained)) return yield* rewriteRetained({ edit, old, retained: retained.value })
+    yield* sealRemoved({ edit, old, operation })
+  })
+  /** Records how many edits are applied, conditional on the progress the attempt read. */
+  const saveProgress = Effect.fnUntraced(function* ({
+    key,
+    progress,
+    next
+  }: {
+    readonly key: string
+    readonly progress: O.Option<R2ObjectBody>
+    readonly next: number
+  }): Effect.fn.Return<void, HttpApiError.InternalServerError> {
+    const onlyIf = O.isSome(progress) ? { etagMatches: progress.value.etag } : { etagDoesNotMatch: "*" }
+    yield* Effect.tryPromise({ try: () => bucket.put(key, String(next), { onlyIf }), catch: failed })
+  })
+  /** Deletes the loop's candidates of the erase, then writes its tombstone. */
+  const writeTombstone = Effect.fnUntraced(function* ({
+    batch,
+    by,
+    object
+  }: {
+    readonly batch: EraseBatch
+    readonly by: Writer
+    readonly object: R2ObjectBody
+  }): Effect.fn.Return<void, HttpApiError.InternalServerError> {
+    const candidates = yield* eraseCandidates(batch)
+    const tombstone = Tombstone.make({
+      erased: batch.erased,
+      reason: batch.reason,
+      by,
+      erasedAt: DateTime.fromDateUnsafe(object.uploaded),
+      objects: A.filter(batch.edits, (edit) => O.isNone(O.fromUndefinedOr(edit.retained))).length,
+      candidates
+    })
+    const encoded = yield* Tombstone.FromJson.encodeEffect(tombstone).pipe(Effect.mapError(failed))
+    yield* put({ key: `erase/tombstones/${batch.operation}`, text: encoded })
+  })
+  /** When the published witness names the generation and came after the erase started, the time it was published. */
+  const publishedSince = Effect.fnUntraced(function* ({
+    generation,
+    started
+  }: {
+    readonly generation: string
+    readonly started: R2ObjectBody
+  }): Effect.fn.Return<DateTime.Utc, HttpApiError.Conflict | HttpApiError.InternalServerError> {
+    const current = yield* read("witness/current")
+    if (
+      O.isNone(current) ||
+      (yield* textOf(current.value)) !== generation ||
+      DateTime.isLessThan(DateTime.fromDateUnsafe(current.value.uploaded), DateTime.fromDateUnsafe(started.uploaded))
+    )
+      return yield* conflict()
+    return DateTime.fromDateUnsafe(current.value.uploaded)
+  })
+  /** Deletes every witness object of another generation published before this one. */
+  const dropOlderWitness = Effect.fnUntraced(function* ({
+    generation,
+    publishedAt
+  }: {
+    readonly generation: string
+    readonly publishedAt: DateTime.Utc
+  }): Effect.fn.Return<void, HttpApiError.InternalServerError> {
+    let cursor = O.none<string>()
+    do {
+      const page = yield* Effect.tryPromise({
+        try: () => bucket.list({ prefix: "witness/", ...(O.isSome(cursor) ? { cursor: cursor.value } : {}) }),
+        catch: failed
+      })
+      const old = A.filter(
+        page.objects,
+        (part) =>
+          /^witness\/[0-9a-f-]{36}\//.test(part.key) &&
+          !Str.startsWith(part.key, `witness/${generation}/`) &&
+          DateTime.isLessThan(DateTime.fromDateUnsafe(part.uploaded), publishedAt)
+      )
+      if (A.isReadonlyArrayNonEmpty(old))
+        yield* Effect.tryPromise({ try: () => bucket.delete(A.map(old, (part) => part.key)), catch: failed })
+      cursor = page.truncated ? O.some(page.cursor) : O.none()
+    } while (O.isSome(cursor))
+  })
   return HttpApiBuilder.group(IngestApi, "erase", (handlers) =>
     handlers
       .handle(
@@ -312,53 +446,13 @@ export const eraseHandlers = (env: IngestBindings) => {
           const progress = yield* read(progressKey)
           const first = O.isSome(progress) ? yield* textOf(progress.value).pipe(Effect.map(Number)) : 0
           const edits = A.take(A.drop(batch.edits, first), 12)
-          for (const edit of edits) {
-            const retained = O.fromUndefinedOr(edit.retained)
-            const old = yield* read(edit.key)
-            if (O.isSome(retained)) {
-              if (O.isNone(old)) return yield* conflict()
-              const encoded = yield* Manifest.FromJson.encodeEffect(Manifest.make(retained.value)).pipe(
-                Effect.mapError(failed)
-              )
-              const current = yield* textOf(old.value)
-              if (current === encoded) continue
-              const digest = yield* Effect.tryPromise({
-                try: () => crypto.subtle.digest("SHA-256", new TextEncoder().encode(current)),
-                catch: failed
-              })
-              if (Hex.encode(new Uint8Array(digest)) !== edit.before) return yield* conflict()
-              const replaced = yield* Effect.tryPromise({
-                try: () =>
-                  bucket.put(edit.key, encoded, {
-                    onlyIf: { etagMatches: old.value.etag },
-                    customMetadata: { ...old.value.customMetadata }
-                  }),
-                catch: failed
-              })
-              if (O.isNone(O.fromNullOr(replaced))) return yield* conflict()
-            } else {
-              if (O.isSome(old) && (yield* hashOf(old.value)) !== edit.before) return yield* conflict()
-              yield* put({ key: `erase/sealed/${edit.key}`, text: batch.operation })
-              yield* drop(edit.key)
-            }
-          }
+          for (const edit of edits) yield* applyEdit({ edit, operation: batch.operation })
           const next = first + edits.length
           if (next < batch.edits.length) {
-            const onlyIf = O.isSome(progress) ? { etagMatches: progress.value.etag } : { etagDoesNotMatch: "*" }
-            yield* Effect.tryPromise({ try: () => bucket.put(progressKey, String(next), { onlyIf }), catch: failed })
+            yield* saveProgress({ key: progressKey, progress, next })
             return false
           }
-          const candidates = yield* eraseCandidates(batch)
-          const tombstone = Tombstone.make({
-            erased: batch.erased,
-            reason: batch.reason,
-            by,
-            erasedAt: DateTime.fromDateUnsafe(object.uploaded),
-            objects: A.filter(batch.edits, (edit) => O.isNone(O.fromUndefinedOr(edit.retained))).length,
-            candidates
-          })
-          const encoded = yield* Tombstone.FromJson.encodeEffect(tombstone).pipe(Effect.mapError(failed))
-          yield* put({ key: `erase/tombstones/${batch.operation}`, text: encoded })
+          yield* writeTombstone({ batch, by, object })
           return true
         })
       )
@@ -375,34 +469,8 @@ export const eraseHandlers = (env: IngestBindings) => {
           yield* operator(request.headers.authorization)
           const { batch, object } = yield* load(params.operation)
           if (yield* head(`erase/tombstones/${batch.operation}`).pipe(Effect.map(O.isNone))) return yield* conflict()
-          const current = yield* read("witness/current")
-          if (
-            O.isNone(current) ||
-            (yield* textOf(current.value)) !== query.generation ||
-            DateTime.isLessThan(
-              DateTime.fromDateUnsafe(current.value.uploaded),
-              DateTime.fromDateUnsafe(object.uploaded)
-            )
-          )
-            return yield* conflict()
-          const publishedAt = DateTime.fromDateUnsafe(current.value.uploaded)
-          let cursor = O.none<string>()
-          do {
-            const page = yield* Effect.tryPromise({
-              try: () => bucket.list({ prefix: "witness/", ...(O.isSome(cursor) ? { cursor: cursor.value } : {}) }),
-              catch: failed
-            })
-            const old = A.filter(
-              page.objects,
-              (part) =>
-                /^witness\/[0-9a-f-]{36}\//.test(part.key) &&
-                !Str.startsWith(part.key, `witness/${query.generation}/`) &&
-                DateTime.isLessThan(DateTime.fromDateUnsafe(part.uploaded), publishedAt)
-            )
-            if (A.isReadonlyArrayNonEmpty(old))
-              yield* Effect.tryPromise({ try: () => bucket.delete(A.map(old, (part) => part.key)), catch: failed })
-            cursor = page.truncated ? O.some(page.cursor) : O.none()
-          } while (O.isSome(cursor))
+          const publishedAt = yield* publishedSince({ generation: query.generation, started: object })
+          yield* dropOlderWitness({ generation: query.generation, publishedAt })
           yield* put({ key: `erase/complete/${batch.operation}`, text: query.generation })
           yield* Effect.tryPromise({
             try: () =>

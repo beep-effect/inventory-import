@@ -11,6 +11,8 @@ options:
   - "Queue plus offline reads"
 recommended: "No offline queue"
 answer: "No offline queue"
+superseded_by:
+  - "explorations/federated-knowledge/decisions/2026-12-10-a-synced-folder-is-a-guarded-read-cache#that the pilot keeps no local copy to read"
 ---
 
 # The pilot has no offline queue

@@ -2,6 +2,7 @@
 
 import * as A from "effect/Array"
 import * as Order from "effect/Order"
+import * as P from "effect/Predicate"
 
 import type { ReactTable, RowData } from "@tanstack/react-table"
 import { cn } from "cn"
@@ -116,12 +117,14 @@ function DataTablePaginationContent<TData extends RowData>({
           </p>
           <Select
             value={`${pageSize}`}
+            // The sizes as data, so the trigger shows the size before the list first opens.
+            items={A.map(sizeOptions, String)}
             onValueChange={(value) => {
-              table.setPageSize(Number(value))
+              if (P.isString(value)) table.setPageSize(Number(value))
             }}
           >
             <SelectTrigger aria-labelledby={pageSizeLabelId} className="w-18">
-              <SelectValue placeholder={pageSize} />
+              <SelectValue placeholder={String(pageSize)} />
             </SelectTrigger>
             <SelectContent side="top">
               <SelectGroup>

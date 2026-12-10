@@ -33,14 +33,16 @@ import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
 import { checkRunCommand } from "../src/commands/Check/Check.command.ts"
 import type { LocalStage } from "../src/commands/Check/CheckChanged.schema.ts"
+import { ChangeRead, ProfilePackage } from "../src/commands/Check/CheckProfile.schema.ts"
 import { TurboCounts } from "../src/commands/Check/CheckRecord.schema.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
 import type { CheckRunFailed } from "../src/commands/Check/CheckSummary.schema.ts"
 import { CheckFinding, FixLine } from "../src/commands/Check/CheckSummary.schema.ts"
 import { checkSentence } from "../src/commands/Check/CheckSummary.task.ts"
 import { CheckTier } from "../src/commands/Check/CheckTier.schema.ts"
-import { LeftOutReason } from "../src/commands/Check/CiPartition.schema.ts"
+import { CiPlan, LeftOutReason } from "../src/commands/Check/CiPartition.schema.ts"
 import { partitions } from "../src/commands/Check/CiPartitions.data.ts"
+import { planFor, planLines } from "../src/commands/Check/CiPlan.rules.ts"
 import {
   Ceilings,
   HostBudgetFile,
@@ -95,10 +97,9 @@ const planWith = Effect.fn("planWith")(function* ({
   })
   return yield* inTree(
     {
-      // A stand-in bun answers every `check profile` and `ci plan` the hook asks with the selection the test names
-      // and the plan: each reads the lines it looks for.
-      "bin/bun": "#!/bin/sh\ncat profile.txt\n",
-      "profile.txt": `run=true\ndocuments=${documents}\n${plan}\n`
+      // A stand-in bun answers only `ci plan` with the plan the test names, failing if `check profile` is asked.
+      "bin/bun": '#!/bin/sh\n[ "$4" = "ci" ] && [ "$5" = "plan" ] || exit 1\ncat profile.txt\n',
+      "profile.txt": `${plan}\n`
     },
     Effect.gen(function* () {
       const repo = yield* Repo
@@ -473,6 +474,84 @@ describe("the push's plan", () => {
           "--no-cache"
         ])
       )
+    })
+  )
+
+  it.effect(
+    "agrees with ci plan on a single-package change, printing the plan in the hook's receipt and selecting only what it allocates",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
+      const checks: ReadonlyArray<string> = ["check", "lint", "test"]
+      const rows: ReadonlyArray<readonly [string, string, ReadonlyArray<string>, ReadonlyArray<string>]> = [
+        ["@inventory/ontology", "packages/ontology", [...checks, "reason"], []],
+        ["@beep/repo-cli", "packages/tooling/tool/cli", [...checks, "test:second", "test:slow"], []],
+        ["@inventory/catalog-contract", "packages/catalog/contract", [...checks, "mutants:sample"], []],
+        [
+          "@inventory/catalog-domain",
+          "packages/catalog/domain",
+          [...checks, "prove", "verify", "mutants:sample"],
+          ["@inventory/catalog-contract"]
+        ],
+        ["@inventory/catalog-host", "packages/catalog/host", [...checks, "test:slow"], ["@inventory/catalog-domain"]],
+        ["@inventory/catalog-web", "packages/catalog/web", [...checks, "fold"], ["@inventory/catalog-domain"]],
+        ["@inventory/access-contract", "packages/access/contract", checks, []],
+        ["@inventory/access-domain", "packages/access/domain", checks, []],
+        ["@inventory/access-host", "packages/access/host", checks, []],
+        ["@inventory/access-web", "packages/access/web", checks, []],
+        ["@inventory/review", "packages/review", [...checks, "mutants:sample"], []],
+        ["@inventory/model-app", "apps/model", checks, []],
+        ["@beep/infra", "packages/infra", checks, []],
+        [
+          "@inventory/app",
+          "apps/inventory",
+          [...checks, "build", "test:slow", "test:live"],
+          ["@inventory/catalog-web", "@inventory/catalog-host", "@inventory/review"]
+        ]
+      ]
+      const ontologyPackages = A.map(rows, ([name, dir, scripts, dependencies]) =>
+        ProfilePackage.make({ name, dir, scripts, dependencies })
+      )
+      const change = ChangeRead.cases.Read.make({
+        base: "0123456789abcdef",
+        packages: ontologyPackages,
+        taskReads: [],
+        changedFiles: ["packages/ontology/src/Vocabulary.ts"]
+      })
+      const realPlan = planFor({ event: "pull_request", change, table: partitions })
+      const encoded = yield* CiPlan.FromJson.encodeEffect(realPlan)
+      const rendered = A.join([...planLines({ plan: realPlan, table: partitions }), `plan=${encoded}`], "\n")
+      const mark = yield* consoleMark
+      const first = yield* inTree(
+        {
+          "bin/bun": '#!/bin/sh\n[ "$4" = "ci" ] && [ "$5" = "plan" ] || exit 1\ncat profile.txt\n',
+          "profile.txt": `${rendered}\n`
+        },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          const fs = yield* FileSystem.FileSystem
+          yield* fs.chmod(repo.join(repo.root, "bin/bun"), 0o755)
+          return yield* prePushPlan({ cwd: repo.root, base: "0123abc", stage: "first" }).pipe(
+            withEnv({ PATH: `${repo.join(repo.root, "bin")}:/usr/bin:/bin` })
+          )
+        })
+      )
+      const [logs] = yield* linesSince(mark)
+      const printed = A.flatMap(logs, (line) => Str.split("\n")(String(line)))
+      expect(printed).toContain("ci plan (pull_request): 13 of 23 partitions allocated")
+      expect(A.map(first, checked)).toEqual(A.map(todaysLaws, checked))
+      expect(A.filter(printed, Str.startsWith("CI ONLY: "))).toEqual([
+        "CI ONLY: CI packages (CLI and catalog domain)",
+        "CI ONLY: CI CLI tests (second set)",
+        "CI ONLY: CI packages (the app and the longest tests)",
+        "CI ONLY: CI packages (documentation site)",
+        "CI ONLY: CI packages (other workspaces)",
+        "CI ONLY: CI static reference",
+        "CI ONLY: Workstation check for catalog web",
+        "CI ONLY: CI vocabulary reasoner",
+        "CI ONLY: Fallow audit",
+        "CI ONLY: Fallow test functions",
+        "CI ONLY: Fallow security candidates (advisory findings)",
+        "CI ONLY: Remaining workstation check tasks"
+      ])
     })
   )
 })

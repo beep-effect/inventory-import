@@ -8,9 +8,17 @@
 
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
+import * as R from "effect/Record"
 
 import { ResizeKey } from "./values/ResizeKey.value.ts"
 import type { ResizeKeyAt } from "./values/ResizeKeyAt.value.ts"
+
+/** What each key does where it was pressed, by the browser's name for the key: F2 on the heading enters the handle;
+ * on the handle the arrows narrow and widen, Enter resets, and F2 or Escape leave. */
+const keysAt: Record<ResizeKeyAt, Record<string, ResizeKey>> = {
+  Heading: { F2: "Enter" },
+  Handle: { ArrowLeft: "Narrow", ArrowRight: "Widen", Enter: "Reset", F2: "Leave", Escape: "Leave" }
+}
 
 /**
  * What `key` does where it was pressed; none where the handle leaves it alone (Home, End, Tab and the rest), so the
@@ -53,18 +61,4 @@ export const resizeKey: {
    * ```
    */
   (key: string, at: ResizeKeyAt): O.Option<ResizeKey>
-} = dual(2, (key: string, at: ResizeKeyAt): O.Option<ResizeKey> =>
-  at === "Heading"
-    ? key === "F2"
-      ? O.some("Enter")
-      : O.none()
-    : key === "ArrowLeft"
-      ? O.some("Narrow")
-      : key === "ArrowRight"
-        ? O.some("Widen")
-        : key === "Enter"
-          ? O.some("Reset")
-          : key === "F2" || key === "Escape"
-            ? O.some("Leave")
-            : O.none()
-)
+} = dual(2, (key: string, at: ResizeKeyAt): O.Option<ResizeKey> => R.get(keysAt[at], key))

@@ -10,8 +10,6 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as O from "effect/Option"
 
-import { toast } from "sonner"
-
 import { catalogEditionOf } from "@beep/locale/Catalog"
 import type { WordsShape } from "@beep/locale/Words"
 
@@ -31,6 +29,7 @@ import { RegionMode } from "@inventory/review/Region/ReviewRegion.rules"
 import { ReviewRow } from "@inventory/review/Region/values/ReviewRow.value"
 import { navigate } from "@inventory/ui/Route.browser"
 import { Button } from "@inventory/ui/components/button"
+import { toast } from "@inventory/ui/components/toast"
 
 import { importAddress } from "../Import/ImportAddress.rules.ts"
 import { followMatchReviewOf } from "../Import/Imports.atoms.ts"

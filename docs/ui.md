@@ -13,7 +13,12 @@ Moved here from `CLAUDE.md` word for word on 2026-11-26 (goals/focus-and-frictio
 The house style for screens of dense business tables: quiet chrome, a hairline grid, numbers that line up, and colour
 only where it means something.
 
-- Components are in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`) (shadcn, all installed). Compose them. Do not add another UI library.
+- Components are in `packages/foundation/ui-system/ui/src/components` (`@inventory/ui`): our wrappers on ui-sdk
+  (`@ui-sdk/react`), which handles focus, the keyboard and the top layer while the wrapper gives it the theme. Compose
+  them; a screen imports them from `@inventory/ui/components/*`, never from `@ui-sdk/*`. Do not add another UI
+  library. How a component is meant to be used is in ui-sdk's own docs, at the installed version:
+  `node_modules/@ui-sdk/react/docs/llms.txt`, then the component's page (`docs/kit.md`, "Finding and adding a
+  component").
   `bun run check` holds this: a raw `button`, `input`, `select`, `textarea`, `label` or table outside `ui/` fails, and so
   does a colour, size or restyle that does not come from the theme (`docs/kit.md`, "The two design lints").
 - The [API reference](../goals/doc-site/SPEC.md) uses `effect/ui` in `apps/docs`. Its pages are prerendered, and
@@ -25,7 +30,8 @@ only where it means something.
   decorative colour.
 - Class names are in Tailwind's order, read from the theme (`sortTailwindcss` in `.oxfmtrc.json`, also inside `cn(...)`
   and `cva(...)`). `bun run beep laws format` refuses a class string out of order and `bun run format -- <files>` repairs
-  it; the copied components in `packages/foundation/ui-system/ui/src/components` keep the order they came with.
+  it; the kit's wrappers in `packages/foundation/ui-system/ui/src/components` are left out of the sort (an override in
+  `.oxfmtrc.json`).
 - **Type** is IBM Plex Sans for text, names, quantities and money. Codes are set in a monospace face (JetBrains Mono)
   whose 0 and O, and 1, l and I, cannot be confused, and numbers keep plain figures that line up.
 - **Red text is `text-destructive`.** `bg-danger text-danger-foreground` is the tinted pair for chips and cells;
@@ -62,7 +68,7 @@ only where it means something.
 - **Codes in `font-mono`**: a record's code, a SKU, a part number, a barcode, a lot or serial, a document number,
   anything a person compares character by character, wherever a table or card shows it. In `ReviewRegion` that is
   `code: true` on the column; elsewhere wrap the value in `Code`. Names, descriptions, quantities and money stay in the text face.
-- shadcn's `TableCell` does not wrap. A column of sentences (a reason) takes `whitespace-normal min-w-72 max-w-md`
+- The kit's `TableCell` does not wrap. A column of sentences (a reason) takes `whitespace-normal min-w-72 max-w-md`
   and sits before the number columns; row buttons stay in reach with `data-sticky="end"` on the cell and its header
   (`table.tsx` draws the sticky edge; a collapsed table border does not stick). A plain helper is never named
   `useSomething`: the linter reads it as a hook.

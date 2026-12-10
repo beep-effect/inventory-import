@@ -123,6 +123,8 @@ type Field = {
 
 type Attribute = Extract<Property, { readonly kind: "Datatype" }>
 
+type Relation = Extract<Property, { readonly kind: "Object" }>
+
 const refused: {
   (reason: string): (field: O.Option<string>) => Effect.Effect<never, LiftRefused, never>
   (field: O.Option<string>, reason: string): Effect.Effect<never, LiftRefused, never>
@@ -139,6 +141,65 @@ const RecordSegment = S.String.check(S.isPattern(/^[A-Za-z0-9_-]{1,64}$/)).pipe(
     is: S.is(schema)
   }))
 )
+
+/**
+ * A link to another record (section 4.3): the relation's range names its class, the field's value is its id. A range
+ * that is a scheme the field's schema does not point at, a class that stores no id, and a value that is no id are
+ * refused.
+ */
+const recordLinkOf = Effect.fnUntraced(function* (input: {
+  readonly context: LiftContext
+  readonly organization: string
+  readonly property: Relation
+  readonly field: Field
+  readonly value: O.Option<unknown>
+}): Effect.fn.Return<Iri, LiftRefused> {
+  const { context, organization, property, field, value } = input
+  const { vocabulary } = context
+  const at = O.some(field.name)
+  if (!RangeTarget.guards.Class(property.range)) {
+    return yield* refused(at, `${property.key} ranges over a scheme the field's schema does not point at`)
+  }
+  if (storesNoId(vocabulary, property.range.key)) {
+    return yield* refused(at, `${property.key} ranges over ${property.range.key}, which stores no id to link to`)
+  }
+  if (O.isNone(value) || !RecordSegment.is(value.value)) {
+    return yield* refused(at, "the field's value is no id")
+  }
+  return `${vocabulary.base}/data/${organization}/${property.range.key}/${value.value}`
+})
+
+/**
+ * A concept of the scheme the field's own schema points at (section 4.1, cases (b) and (c)): the value is one of its
+ * notations, and the relation's range admits it. A value that is no notation of the scheme, and a concept the range
+ * does not admit, are refused.
+ */
+const conceptOf = Effect.fnUntraced(function* (input: {
+  readonly context: LiftContext
+  readonly scheme: string
+  readonly property: Relation
+  readonly field: Field
+  readonly value: O.Option<unknown>
+}): Effect.fn.Return<Iri, LiftRefused> {
+  const { context, scheme, property, field, value } = input
+  const { vocabulary } = context
+  const at = O.some(field.name)
+  const notation = value.pipe(O.filter(P.isString), O.map(notationOf(field.ast)))
+  const concept = O.flatMap(notation, (code) =>
+    O.flatMap(R.get(vocabulary.schemes, scheme), (term) => R.get(term.concepts, code))
+  )
+  if (O.isNone(concept) || O.isNone(notation)) {
+    return yield* refused(at, `the field's value is no notation of ${scheme}`)
+  }
+  const fits = RangeTarget.match(property.range, {
+    Scheme: (range) => range.key === scheme,
+    Class: (range) => O.isSome(concept.value.alsoInstanceOf) && concept.value.alsoInstanceOf.value === range.key
+  })
+  if (!fits) {
+    return yield* refused(at, `${property.key}'s range does not admit the concept ${scheme}-${notation.value}`)
+  }
+  return conceptIri(vocabulary, scheme, notation.value)
+})
 
 /** The object a property takes from one field's value: a concept, or a link to another record (sections 4.1, 4.3). */
 const objectOf: {
@@ -178,35 +239,9 @@ const objectOf: {
       O.filter((local) => R.has(vocabulary.schemes, local))
     )
     if (O.isNone(pointed)) {
-      // A link to another record: the property's range names its class, the field's value is its id.
-      if (!RangeTarget.guards.Class(property.range)) {
-        return yield* refused(at, `${property.key} ranges over a scheme the field's schema does not point at`)
-      }
-      if (storesNoId(vocabulary, property.range.key)) {
-        return yield* refused(at, `${property.key} ranges over ${property.range.key}, which stores no id to link to`)
-      }
-      if (O.isNone(value) || !RecordSegment.is(value.value)) {
-        return yield* refused(at, "the field's value is no id")
-      }
-      return `${vocabulary.base}/data/${organization}/${property.range.key}/${value.value}`
+      return yield* recordLinkOf({ context, organization, property, field, value })
     }
-    // Cases (b) and (c): the scheme is read from the field's own schema, and the value is one of its notations.
-    const scheme = pointed.value
-    const notation = value.pipe(O.filter(P.isString), O.map(notationOf(field.ast)))
-    const concept = O.flatMap(notation, (code) =>
-      O.flatMap(R.get(vocabulary.schemes, scheme), (term) => R.get(term.concepts, code))
-    )
-    if (O.isNone(concept) || O.isNone(notation)) {
-      return yield* refused(at, `the field's value is no notation of ${scheme}`)
-    }
-    const fits = RangeTarget.match(property.range, {
-      Scheme: (range) => range.key === scheme,
-      Class: (range) => O.isSome(concept.value.alsoInstanceOf) && concept.value.alsoInstanceOf.value === range.key
-    })
-    if (!fits) {
-      return yield* refused(at, `${property.key}'s range does not admit the concept ${scheme}-${notation.value}`)
-    }
-    return conceptIri(vocabulary, scheme, notation.value)
+    return yield* conceptOf({ context, scheme: pointed.value, property, field, value })
   })
 )
 
@@ -280,6 +315,26 @@ const literalsOf: {
 )
 
 /**
+ * The organization a record names in its one tenant field: that field's value, refused when another organization is
+ * given beside the record or the value is no id.
+ */
+const namedTenantOf = Effect.fnUntraced(function* (input: {
+  readonly context: LiftContext
+  readonly tenant: Field
+  readonly valueOf: (field: Field) => O.Option<unknown>
+}): Effect.fn.Return<string, LiftRefused> {
+  const { context, tenant, valueOf } = input
+  const at = O.some(tenant.name)
+  if (O.isSome(context.organization)) {
+    return yield* refused(at, "the record names its tenant here, and another is given beside it")
+  }
+  const value = valueOf(tenant)
+  return O.isSome(value) && RecordSegment.is(value.value)
+    ? value.value
+    : yield* refused(at, "the field's value is no id")
+})
+
+/**
  * The organization a record's IRIs take (section 4.1): its one field that names a property ranging over the tenant, or,
  * when it has none, the organization given beside the rows. A record that names its tenant and is given one too, a
  * record that names it twice, and one that names none and is given none are refused.
@@ -310,14 +365,7 @@ const organizationOf: {
       )
     }
     if (O.isSome(tenant)) {
-      const at = O.some(tenant.value.name)
-      if (O.isSome(context.organization)) {
-        return yield* refused(at, "the record names its tenant here, and another is given beside it")
-      }
-      const value = valueOf(tenant.value)
-      return O.isSome(value) && RecordSegment.is(value.value)
-        ? value.value
-        : yield* refused(at, "the field's value is no id")
+      return yield* namedTenantOf({ context, tenant: tenant.value, valueOf })
     }
     if (O.isNone(context.organization)) {
       return yield* refused(
@@ -541,6 +589,37 @@ const pathTriples: {
 )
 
 /**
+ * The class a record's schema points at and its fields, each with the mark its key carries. A schema that is no
+ * struct pointing at a class of the vocabulary, and a class that stores no id (decision 135), are refused.
+ */
+const recordShapeOf = Effect.fnUntraced(function* (input: {
+  readonly context: LiftContext
+  readonly ast: SchemaAST.AST
+}): Effect.fn.Return<{ readonly own: string; readonly fields: ReadonlyArray<Field> }, LiftRefused> {
+  const { context, ast } = input
+  const { vocabulary } = context
+  const none = O.none<string>()
+  const own = schemaTermOf(ast).pipe(
+    O.flatMap(localOf(context.prefix)),
+    O.filter((key) => R.has(vocabulary.classes, key))
+  )
+  const signatures = fieldsOf(ast)
+  if (O.isNone(own) || O.isNone(signatures)) {
+    return yield* refused(none, "the record is no struct pointing at a class of the vocabulary")
+  }
+  if (storesNoId(vocabulary, own.value)) {
+    return yield* refused(none, `${own.value} stores no id, so the lift makes no node of it (decision 135)`)
+  }
+  const fields = A.map(signatures.value, (signature): Field => ({
+    key: signature.name,
+    name: String(signature.name),
+    ast: signature.type,
+    mark: readKeyMark(signature.type)
+  }))
+  return { own: own.value, fields }
+})
+
+/**
  * The triples one decoded record states (section 4.2): its type, one triple for each field that names a property, and
  * what each path creates. A field that names the record's own class is its id and is in the IRI; a field that stands
  * for no term states nothing.
@@ -618,23 +697,7 @@ export const lift: {
     const { vocabulary } = context
     const none = O.none<string>()
     const local = localOf(context.prefix)
-    const own = schemaTermOf(record.ast).pipe(
-      O.flatMap(local),
-      O.filter((key) => R.has(vocabulary.classes, key))
-    )
-    const signatures = fieldsOf(record.ast)
-    if (O.isNone(own) || O.isNone(signatures)) {
-      return yield* refused(none, "the record is no struct pointing at a class of the vocabulary")
-    }
-    if (storesNoId(vocabulary, own.value)) {
-      return yield* refused(none, `${own.value} stores no id, so the lift makes no node of it (decision 135)`)
-    }
-    const fields = A.map(signatures.value, (signature): Field => ({
-      key: signature.name,
-      name: String(signature.name),
-      ast: signature.type,
-      mark: readKeyMark(signature.type)
-    }))
+    const { own, fields } = yield* recordShapeOf({ context, ast: record.ast })
     // No property of the graph is named by a symbol, so a field keyed by one states nothing the lift can write. One
     // marked as standing for no term states nothing anyway, and is left to lift.
     const symbolKeyed = A.findFirst(fields, (field) => P.isSymbol(field.key) && !MarkReading.guards.NoTerm(field.mark))
@@ -648,7 +711,7 @@ export const lift: {
       P.hasProperty(value, field.key) ? O.some(value[field.key]) : O.none()
     const termOf = (field: Field): O.Option<string> =>
       MarkReading.guards.Term(field.mark) ? local(field.mark.term) : O.none()
-    const isId = (field: Field): boolean => O.contains(termOf(field), own.value)
+    const isId = (field: Field): boolean => O.contains(termOf(field), own)
     const isTenant = (field: Field): boolean =>
       termOf(field).pipe(
         O.flatMap((key) => propertyOf(vocabulary, key)),
@@ -670,8 +733,8 @@ export const lift: {
     )
     const encodedOf = (field: Field): O.Option<unknown> =>
       P.hasProperty(encoded, field.key) ? O.some(encoded[field.key]) : O.none()
-    const subject = `${vocabulary.base}/data/${organization}/${own.value}/${identifier.value}`
-    const typed = link(subject, typeIri, `${vocabulary.namespace}${own.value}`)
+    const subject = `${vocabulary.base}/data/${organization}/${own}/${identifier.value}`
+    const typed = link(subject, typeIri, `${vocabulary.namespace}${own}`)
     const statements = yield* Effect.forEach(
       fields,
       Effect.fnUntraced(function* (field): Effect.fn.Return<ReadonlyArray<Triple>, LiftRefused> {

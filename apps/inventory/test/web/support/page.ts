@@ -34,7 +34,7 @@ import { Member } from "@inventory/kernel/Member"
 import { DisplayName } from "@inventory/kernel/Text"
 import { StorageTwin } from "@inventory/ui/StorageTwin"
 
-import "./sonner.ts"
+import "./toast.ts"
 
 /** What a page did and has, for the test to look at and to set. */
 interface Page {
@@ -192,6 +192,11 @@ export const openPage = (input: {
   Object.assign(globalThis, {
     window,
     location,
+    // ui-sdk asks whether the browser has the top layer before it draws a popup: this one has, so a popup is drawn in
+    // place, as in a browser.
+    HTMLElement: class {
+      showPopover() {}
+    },
     document: Object.assign(new EventTarget(), {
       cookie: "",
       visibilityState: "visible",

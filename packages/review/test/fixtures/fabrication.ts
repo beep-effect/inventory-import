@@ -478,17 +478,26 @@ const Role = LiteralKit(["Each", "Length", "Cost", "CopyA", "CopyB", "Below", "N
 )
 type Role = typeof Role.Type
 
-const roleOf = (rank: number): Role => {
-  if (rank < 9) return "Each"
-  if (rank < 12) return "Length"
-  if (rank < 21) return "Cost"
-  if (rank < 29) return rank % 2 === 1 ? "CopyA" : "CopyB"
-  if (rank < 36) return "Below"
-  if (rank < 42) return "Name"
-  if (rank < 50) return "Kg"
-  if (rank < 59) return "Pcs"
-  return "Clean"
-}
+/** Each role's band of ranks, in order: a rank takes the first band it is under. The copies alternate by rank. */
+const roleBands: ReadonlyArray<{ readonly under: number; readonly role: (rank: number) => Role }> = [
+  { under: 9, role: () => "Each" },
+  { under: 12, role: () => "Length" },
+  { under: 21, role: () => "Cost" },
+  { under: 29, role: (rank) => (rank % 2 === 1 ? "CopyA" : "CopyB") },
+  { under: 36, role: () => "Below" },
+  { under: 42, role: () => "Name" },
+  { under: 50, role: () => "Kg" },
+  { under: 59, role: () => "Pcs" }
+]
+
+const roleOf = (rank: number): Role =>
+  O.match(
+    A.findFirst(roleBands, (band) => rank < band.under),
+    {
+      onNone: (): Role => "Clean",
+      onSome: (band) => band.role(rank)
+    }
+  )
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" })
 const whole = new Intl.NumberFormat("en-US")

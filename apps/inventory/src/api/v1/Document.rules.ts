@@ -113,6 +113,18 @@ const operationsOf = (
 
 const refPrefix = "#/components/schemas/"
 
+/** The new `$ref` of a reference to a renamed component schema; none for any other value. */
+const renamedRef = ({
+  ref,
+  renamed
+}: {
+  readonly ref: unknown
+  readonly renamed: Readonly<Record<string, string>>
+}): O.Option<string> =>
+  P.isString(ref) && Str.startsWith(refPrefix)(ref)
+    ? O.map(R.get(renamed, Str.slice(refPrefix.length)(ref)), (name) => `${refPrefix}${name}`)
+    : O.none()
+
 /** Every `$ref` to a component schema, anywhere in the document, pointed at the component's new name. */
 const renameRefs: {
   (renamed: Readonly<Record<string, string>>): (node: unknown) => void
@@ -123,11 +135,8 @@ const renameRefs: {
     return
   }
   if (!P.isObject(node)) return
-  const ref = node["$ref"]
-  if (P.isString(ref) && Str.startsWith(refPrefix)(ref)) {
-    const name = Str.slice(refPrefix.length)(ref)
-    if (R.has(renamed, name)) node["$ref"] = `${refPrefix}${renamed[name]}`
-  }
+  const ref = renamedRef({ ref: node["$ref"], renamed })
+  if (O.isSome(ref)) node["$ref"] = ref.value
   for (const value of R.values(node)) renameRefs(value, renamed)
 })
 

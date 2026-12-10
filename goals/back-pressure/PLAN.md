@@ -1,0 +1,58 @@
+---
+type: Plan
+title: "back-pressure, plan"
+description: The steps of the back-pressure goal, what each returns and waits on, which are Benjamin's, and where the two measured weeks are written.
+---
+
+# Plan
+
+[SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `dropped`. A lane
+writes what it measured in `history/<date>-<lane>.md` and links it from its status cell.
+
+The report comes first: it replaces the [baseline](history/2026-12-10-baseline.md)'s 30 runs with a week, counts
+refusals by check, and is what every later step is compared with.
+
+| # | Step | Returns | Waits on | Status |
+| --- | --- | --- | --- | --- |
+| 0 | The report: the schema of a refusal (check, stage, harness, when written, when refused, when read), the edit record gaining the harness, the call's time and its peak memory, then `bun run beep check pressure` over the record and the runs of `ci.yml`, the late checks as a list, and the "before" week | the number, and the refusals counted by check and stage | nothing | todo |
+| 1 | The edit stage in every harness: Codex, Cursor, Junie and Grok run `bun run beep hook edit` after an edit as Claude Code does, each through its own hook or the nearest thing it has | four harnesses no longer wait for CI to hear a law | nothing | todo |
+| 2 | Laws by file at the edit: every law on check-selection's by-file list joins the edit stage under the ceiling, and a law of that list left out is refused | the laws' refusals read in seconds | step 0; check-selection step 3 | todo |
+| 3 | The type-check server: the schema of a question and an answer, the service contract, then one server a machine that the edit stage asks about the one file; its memory measured with several sessions | type errors read at the edit | step 0; Benjamin, for the measurement and the server's ceiling | todo |
+| 4 | The checks that read more than a file: each whole-tree law, the Fallow audit and the similar-code review, with what it can say at the edit or the commit under the ceiling, proved against the whole run, or the reason it stays in CI | the kinds that fail first most often, earlier or named | step 0's counts | todo |
+| 5 | The red job told: the failing job's refusal lines reach the session that owns the pull request, which asks GitHub nothing more for them | the two minutes between asks, and the read of a log, gone | step 0 | todo |
+| 6 | The "after" week against the line, the documents, and the closing note | the goal's proof | steps 1 to 5 | todo |
+
+## Blocker
+
+None for steps 0 and 1. Step 0 reads GitHub and a file and runs no check. Step 2 waits on
+[check-selection](../check-selection/PLAN.md)'s step 3, which proves a law by file.
+
+## Benjamin's
+
+- **Step 3's measurement.** A type-check server held open beside several sessions is local work that the standing
+  rule against local checks does not allow. The run is asked for by dialog with its expected load, on the machine
+  he names.
+- **Step 3's ceiling.** How much memory one server may hold on a machine, asked with the measurement.
+- **The ceiling of a call**, if step 0 shows today's hook already passes 5 seconds or 1 GiB.
+- **The 90th percentile**, if step 0's counts show it cannot be met under the ceilings
+  ([SPEC](SPEC.md), "What ten times requires").
+
+## Open, to settle in the step that meets it
+
+One that turns out to be a product or architecture choice is asked of Benjamin by dialog.
+
+- Step 0: what "written" is for a refusal read in CI. The commit's time is known to GitHub and is later than the
+  write; the edit record knows the write and holds no path to join on.
+- Step 0: what "read" is for a refusal in CI: the job's end, or the session's first call that returns the log.
+- Step 0: whether a refusal repeated on the next push of the same mistake counts once or twice.
+- Step 1: what each of Codex, Cursor, Junie and Grok offers after an edit. A harness with no such hook gets the
+  nearest thing it has, and the step says which and what it costs.
+- Step 3: whether the server is the type-checker the packages' `check` task runs, kept open, and how it tells one
+  worktree's files from another's.
+- Step 4: whether the similar-code review can name its candidates for one file under the ceiling.
+- Step 5: what carries the lines to the session: T3's watch of a pull request, a comment the session is told of, or
+  another route. No new workflow file is added.
+
+## Before and after
+
+Written by steps 0 and 6.

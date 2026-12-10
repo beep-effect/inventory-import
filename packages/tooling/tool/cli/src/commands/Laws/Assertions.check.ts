@@ -83,7 +83,7 @@ import {
   standingOf,
   standingWords
 } from "./internal/ledger.ts"
-import { ledgerSaidCase, silencedCase } from "./internal/listed.ts"
+import { isBombadilSpec, ledgerSaidCase, silencedCase } from "./internal/listed.ts"
 import type { Node } from "./internal/tryCode.ts"
 import { children, isNode, namespaceImports, parsedAs, syntaxNodeTypes } from "./internal/tryCode.ts"
 
@@ -525,7 +525,7 @@ const reachesCastThrough: {
   )
 })
 
-const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome)
+const isCode = (file: string) => Str.match(/\.[cm]?[jt]sx?$/)(file).pipe(O.isSome) && !isBombadilSpec(file)
 const ownFiles = PathFilter.select(["**", "!.agents/**", "!.codex/**", "!vendor/**"], {
   dot: true
 })

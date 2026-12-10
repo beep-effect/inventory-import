@@ -166,7 +166,7 @@ function DataTableHeadCell<TData extends RowData>({ header, pinned }: DataTableH
           colSpan={header.colSpan}
           // Local change: a heading that is a sort menu fills its cell (the menu brings the padding), so its
           // label lines up with the values under it.
-          className={cn(getCellClassName(pinned), "has-[>[data-slot=dropdown-menu-trigger]]:p-0")}
+          className={cn(getCellClassName(pinned), "has-[>[data-slot=menu-trigger]]:p-0")}
           style={getColumnPinningStyle(header.column, { isPinned: pinned })}
         >
           {header.isPlaceholder ? null : <FlexRender header={header} />}
@@ -178,7 +178,7 @@ function DataTableHeadCell<TData extends RowData>({ header, pinned }: DataTableH
 
 function getCellClassName(pinned: ColumnPinningPosition) {
   return pinned !== false
-    ? "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"
+    ? "overflow-hidden bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-selected/row:bg-muted"
     : "overflow-hidden"
 }
 
@@ -249,7 +249,7 @@ function DataTableRowImpl<TData extends RowData>({ row }: DataTableRowProps<TDat
       })}
     >
       {({ isSelected }) => (
-        <TableRow data-state={isSelected ? "selected" : undefined} className="group/row">
+        <TableRow data-selected={isSelected ? "" : undefined} className="group/row">
           {A.map(row.getVisibleCells(), (cell) => (
             <DataTableCell key={cell.id} cell={cell} pinned={cell.column.getIsPinned()} />
           ))}
