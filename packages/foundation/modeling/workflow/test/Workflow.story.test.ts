@@ -105,8 +105,8 @@ const story = Effect.fnUntraced(function* (): Effect.fn.Return<
     Effect.matchEffect({
       onFailure: (error) =>
         Effect.sync(() => {
-          expect(error._tag).toBe("DefinitionRefused")
-          if (error._tag === "DefinitionRefused") {
+          expect(S.is(DefinitionRefused)(error)).toBe(true)
+          if (S.is(DefinitionRefused)(error)) {
             expect(error.problems).toEqual([UnknownName.make({ role: "Action", name: missing })])
           }
         }),

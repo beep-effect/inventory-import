@@ -288,9 +288,7 @@ function UserMenuSettings({ offers }: UserMenuSettingsProps) {
   const openUsername = useAtomSet(usernameSettingsOpen)
   return (
     <>
-      {offers.authenticator ? (
-        <MenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</MenuItem>
-      ) : null}
+      {offers.authenticator ? <MenuItem onSelect={() => openAuthenticator(true)}>Authenticator app</MenuItem> : null}
       {offers.passkeys ? <MenuItem onSelect={() => openPasskeys(true)}>Passkeys</MenuItem> : null}
       <MenuItem onSelect={() => openAccounts(true)}>Accounts on this browser</MenuItem>
       <MenuItem onSelect={() => openHandoff(true)}>Sign in on another browser</MenuItem>
