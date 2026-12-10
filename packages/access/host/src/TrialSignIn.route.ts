@@ -24,7 +24,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 import type { Pool } from "pg"
 
 import type { BetterAuthShape, ResolvedAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuth, loopbackIssuer } from "@beep/better-auth/BetterAuth"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
@@ -36,6 +36,7 @@ import type { PeopleStore } from "@inventory/access-domain/People/PeopleStore.po
 import type { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { passwordToVerify } from "@inventory/access-domain/Session/StagePassword.rules"
+import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
 import { accountRecovery } from "./AccountRecovery.config.ts"
@@ -161,7 +162,7 @@ const trialApiSecret = ({
   readonly random: SecureRandom.SecureRandom["Service"]
 }) =>
   Effect.fromResult(resolveAuthSecret(keys)).pipe(
-    Effect.orDie,
+    Effect.catchTag("BetterAuthConfigError", (failure) => Effect.die(Invariant.make({ message: failure.message }))),
     Effect.flatMap(
       AuthSecret.match({
         Configured: ({ secret }) => Effect.succeed(secret),
@@ -353,12 +354,8 @@ export const trialSignIn = (input: {
         const response = yield* auth.handle(request)
         return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
-      const publicOrigin: BetterAuthShape["publicOrigin"] = O.map(settings.publicUrl, (url) => url.origin)
-      const issuer = O.match(settings.publicUrl, { onNone: () => loopbackIssuer, onSome: (url) => url.origin })
-      const secureCookies = O.match(settings.publicUrl, {
-        onNone: () => input.production,
-        onSome: (url) => url.protocol === "https:"
-      })
+      const resolved = BetterAuth.publicSettings(keys)
+      const publicOrigin: BetterAuthShape["publicOrigin"] = resolved.baseURL
       const browserDatabase = Layer.sync(Database, () => {
         const provider: DatabaseShape["provider"] = "postgres"
         const runtime: DatabaseShape["runtime"] = Effect.map(input.connection, (pool) =>
@@ -369,12 +366,7 @@ export const trialSignIn = (input: {
       const random = Context.get(services, SecureRandom.SecureRandom)
       const apiContext = yield* Layer.build(
         BetterAuth.sessionsFrom({
-          ...composeOptions({
-            resolved: { baseURL: publicOrigin, issuer, secureCookies },
-            outbound: input.delivery,
-            plugins: browserPlugins,
-            reference: false
-          }),
+          ...composeOptions({ resolved, outbound: input.delivery, plugins: browserPlugins, reference: false }),
           secret: trialApiSecret({ keys, random })
         }).pipe(Layer.provide(browserDatabase))
       )

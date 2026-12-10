@@ -371,9 +371,11 @@ layer(production.pipe(Layer.provideMerge(recording(productionSpans))))(
 
 const customPrefixSpans: Array<Tracer.NativeSpan> = []
 const customPrefixOptions = () => ({ ...authServerOptions(), baseURL: `${origin}/custom`, basePath: "/api/auth" })
-const customPrefix = BetterAuth.layer(settings, () =>
-  Struct.omit(customPrefixOptions(), ["database", "secret"])
-).pipe(Layer.provide(Memory()))
+const customPrefix = BetterAuth.layer(settings, () => ({
+  ...authLayerOptions(),
+  baseURL: `${origin}/custom`,
+  basePath: "/api/auth"
+})).pipe(Layer.provide(Memory()))
 
 layer(customPrefix.pipe(Layer.provideMerge(recording(customPrefixSpans))))("auth with a static URL path", (it) => {
   it.effect(
@@ -688,38 +690,34 @@ describe("the mounted auth route", () => {
   )
 })
 
-layer(BetterAuth.layer(settings, () => authLayerOptions()).pipe(Layer.provide(Memory())))("server api", (it) => {
+const adaSignup = { name: "Ada Park", email: "ada@example.test", password: "a valid local password" }
+const adaBadLogin = { email: "ada@example.test", password: "wrong password value" }
+
+layer(
+  Layer.merge(
+    BetterAuth.layer(settings, () => authLayerOptions()).pipe(Layer.provide(Memory())),
+    RuntimeContext.phantom
+  )
+)("server api", (it) => {
   it.effect(
     "runs endpoints through Alchemy and maps API errors to BetterAuthApiError",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthApiError, BetterAuth> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void | BetterAuthApiError, BetterAuth | RuntimeContext> {
       const auth = yield* BetterAuth
-      const created = yield* auth.api
-        .signUpEmail({
-          body: { name: "Ada Park", email: "ada@example.test", password: "a valid local password" }
-        })
-        .pipe(Effect.provide(RuntimeContext.phantom), Effect.scoped)
+      const created = yield* auth.api.signUpEmail({ body: adaSignup }).pipe(Effect.scoped)
       expect(created.user.email).toBe("ada@example.test")
-      const failed = yield* auth.api
-        .signInEmail({
-          body: { email: "ada@example.test", password: "wrong password value" }
-        })
-        .pipe(Effect.provide(RuntimeContext.phantom), Effect.scoped, Effect.asVoid, Effect.flip)
+      const failed = yield* auth.api.signInEmail({ body: adaBadLogin }).pipe(Effect.scoped, Effect.asVoid, Effect.flip)
       expect(failed).toBeInstanceOf(BetterAuthApiError)
       expect(failed.statusCode).toBe(401)
     })
   )
 })
 
-layer(BetterAuthTest.signedOut)("sessionsOnly test stand-in", (it) => {
+layer(Layer.merge(BetterAuthTest.signedOut, RuntimeContext.phantom))("sessionsOnly test stand-in", (it) => {
   it.effect(
     "provides a working api over Alchemy's Memory database",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthApiError, BetterAuth> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, BetterAuthApiError, BetterAuth | RuntimeContext> {
       const auth = yield* BetterAuth
-      const created = yield* auth.api
-        .signUpEmail({
-          body: { name: "Ada Park", email: "ada@example.test", password: "a valid local password" }
-        })
-        .pipe(Effect.provide(RuntimeContext.phantom), Effect.scoped)
+      const created = yield* auth.api.signUpEmail({ body: adaSignup }).pipe(Effect.scoped)
       expect(created.user.email).toBe("ada@example.test")
       expect(auth.api.addMember).toEqual(expect.any(Function))
       expect(auth.api.verifyApiKey).toEqual(expect.any(Function))
