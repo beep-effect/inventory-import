@@ -168,12 +168,13 @@ export const confirmDeletedProject = <E, R>({
   readonly list: Effect.Effect<ReadonlyArray<DeletedProjectRecord>, E, R>
 }): Effect.Effect<void, CommandFailed, R> =>
   list.pipe(
-    Effect.mapError(() =>
-      CommandFailed.make({
-        message: "Removal unverified: Neon could not list deleted projects in the trial organization."
-      })
-    ),
-    Effect.map((records) => hasDeletedProject({ organization, project, observedAt, records })),
+    Effect.mapBoth({
+      onFailure: () =>
+        CommandFailed.make({
+          message: "Removal unverified: Neon could not list deleted projects in the trial organization."
+        }),
+      onSuccess: (records) => hasDeletedProject({ organization, project, observedAt, records })
+    }),
     Effect.repeat({ schedule: Schedule.spaced("10 seconds"), times: 24, until: (found) => found }),
     Effect.flatMap((found) =>
       found ? Effect.void : Effect.fail(CommandFailed.make({ message: deletionRecordMissing }))
