@@ -35,6 +35,17 @@ const read = (text: string) => {
   return P.isNull(doc.contents) ? null : doc.contents.toValue()
 }
 
+const assertDocumentRoundTrips = (value: unknown): void => {
+  const input = stringifyValue(value, StringifyOptionsInput.make({}))
+  const doc = composeFirstDocument(input, ParseOptionsInput.make({}))
+  const text = stringifyDocument(doc, StringifyOptionsInput.make({}))
+  assert.deepStrictEqual(read(text), read(input))
+  assert.strictEqual(
+    stringifyDocument(composeFirstDocument(text, ParseOptionsInput.make({})), StringifyOptionsInput.make({})),
+    text
+  )
+}
+
 describe("stringifier property floor", () => {
   it.effect.prop(
     "StringifyFailure encoding decodes successfully and preserves both diagnostic fields",
@@ -72,19 +83,14 @@ describe("stringifier property floor", () => {
   it.effect.prop(
     "stringifyDocument is idempotent after composition and preserves values",
     [Arbitrary.schema(S.Json)],
-    ([value]) =>
-      Effect.sync(() => {
-        const input = stringifyValue(value, StringifyOptionsInput.make({}))
-        const doc = composeFirstDocument(input, ParseOptionsInput.make({}))
-        const text = stringifyDocument(doc, StringifyOptionsInput.make({}))
-        assert.deepStrictEqual(read(text), read(input))
-        assert.strictEqual(
-          stringifyDocument(composeFirstDocument(text, ParseOptionsInput.make({})), StringifyOptionsInput.make({})),
-          text
-        )
-      }),
+    ([value]) => Effect.sync(() => assertDocumentRoundTrips(value)),
     runs
   )
+  it("preserves a newline key sibling after a compact block sequence inside a sequence mapping", () => {
+    const value = [{ "": { "": [false] }, "\n": null }]
+    assertDocumentRoundTrips(value)
+    assert.deepStrictEqual(read(stringifyValue(value, StringifyOptionsInput.make({}))), value)
+  })
   it.effect.prop(
     "double quoted rendering preserves strings and is stable after decoding in either mode",
     [Arbitrary.schema(S.String), Arbitrary.schema(S.Boolean)],
