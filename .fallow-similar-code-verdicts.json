@@ -16013,6 +16013,15 @@
       "rationale": "Both are a rehearsal Workflow's run: check the run, address the object, then one step. CaptureStagingObject runs in the source account, answers identify, signs a capture and stores the capsule in the source buffer. RestoreStagingObject runs in the isolated account, checks an approved schema digest, reads the capsule and signs a restore. Each is deployed alone on its own operator Worker in a different account, so their checks, permits and buffers stay separate on purpose."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:689e5a3605585eef9485ce0b0fb666ca298c60d31e3c38088b943c45fc3bc23f",
+      "review_key": "similar-code:review:v1:05e578218702a5e9f7785122f67cd12221c19b3afad648d00317ba06376c7808",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two test fixtures. ResultParts' resultOf builds a result from stored (outcome, reason, decided-by) tuples and counts it with RowOutcome.Collection.countOutcomes, so the parts tests vary the stored reason and who decided. ResultSentences' resultOf takes outcome kinds only, gives every row one fixed reason and nobody, and counts by hand. Different inputs and counting, each local to its test."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:95301fbbbc1fc54272fed78dc4e2304bdcff08cf813efd6f15db35514bae0a5a",
       "review_key": "similar-code:review:v1:e2f259304bca8ae7fa4998747d1b99e819f98d1452dba32a88a3d96767593ac2",
       "candidate_worthy": true,
