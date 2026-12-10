@@ -15,7 +15,8 @@ asks: each confirm and take-back is said once, and no earlier line disappears.
 
 - The access context defines `ImportLineSource`, with a `none` layer that leaves the trail as it was. The catalog
   defines `ModelLineStore`, with a D1 adapter and a memory twin. The app joins the two in `ImportLinesFromCatalog`
-  (`src/server/App.layer.ts`). Neither context imports the other's domain or host.
+  (`src/server/App.layer.ts`). Neither context imports the other's domain or host: both speak one schema of the
+  line, `ImportLines` in the kernel.
 - A model line names its press in a new column, `importLineRow.pressId` (migration `20261210140025_import_line_press`):
   the confirm's batch id, or the take-back's command id. Activity reads a model line only once `importBatch` holds
   that press. A press whose D1 write was refused shows its failure line and no model line
@@ -30,6 +31,10 @@ asks: each confirm and take-back is said once, and no earlier line disappears.
 
 - Each confirm and take-back write carries `line` (`LineKept`). A confirm the model took writes no `activity` line;
   its fallback for an import the model has no record of still writes one, as does a server that runs no model.
+- The model's confirm answers where the line is kept. A press it lets through over an earlier press whose D1 write
+  failed is not recorded by the model, which still holds the earlier press's confirm, so it answers `WithTheWrite`
+  and D1 writes that press's line. Before this, the next press after a refused one had no line at all: the model's
+  only line named the refused press, which `importBatch` never holds.
 - A take-back keeps writing and reading today's line, and the model's take-back line is kept but not shown, until
   `EditItem` lands in move 4
   ([decision](../../../explorations/alchemy-domain/decisions/2026-12-10-a-take-back-s-activity-line-stays-d1-s-until-edititem.md)).

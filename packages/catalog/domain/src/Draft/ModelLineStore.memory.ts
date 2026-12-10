@@ -20,6 +20,7 @@ import * as Order from "effect/Order"
 import * as Ref from "effect/Ref"
 
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { ImportLine, ImportLines } from "@inventory/kernel/ImportLine"
 
 import { LineKept, takeBackLineKept } from "../Import/values/LineKept.value.ts"
 import { ImportBatchesMemory } from "./ImportBatchStore.memory.ts"
@@ -27,13 +28,12 @@ import type { ModelLineStoreShape } from "./ModelLineStore.port.ts"
 import { ModelLineStore } from "./ModelLineStore.port.ts"
 import type { BatchLine } from "./values/BatchLine.value.ts"
 import { BatchAction } from "./values/BatchLine.value.ts"
-import { ModelLine, ModelLines } from "./values/ModelLine.value.ts"
 
 const newestFirst: Order.Order<BatchLine> = Order.flip(Order.mapInput(DateTime.Order, (line: BatchLine) => line.at))
 
 /** A line as `importLineRow` stores it: beside a fact, the fact's tag and no detail, as the D1 write stores them. */
-const storedOf = (line: BatchLine): ModelLine =>
-  ModelLine.make({
+const storedOf = (line: BatchLine): ImportLine =>
+  ImportLine.make({
     id: ActivityId.make(line.id),
     organizationId: OrganizationId.make(line.organizationId),
     actorId: MemberId.make(line.by),
@@ -56,7 +56,7 @@ export const ModelLineStoreMemory: Layer.Layer<ModelLineStore, never, ImportBatc
   Effect.gen(function* () {
     const { ref } = yield* ImportBatchesMemory
     const recent: ModelLineStoreShape["recent"] = Effect.fn("ModelLineStore.recent")(
-      function* (asked): Effect.fn.Return<ModelLines> {
+      function* (asked): Effect.fn.Return<ImportLines> {
         const state = yield* Ref.get(ref)
         const ours = A.filter(
           state.lines,
@@ -64,7 +64,7 @@ export const ModelLineStoreMemory: Layer.Layer<ModelLineStore, never, ImportBatc
             line.organizationId === asked.organizationId &&
             (BatchAction.is.ImportedItems(line.action) || LineKept.is.ByTheModel(takeBackLineKept))
         )
-        return ModelLines.make({ lines: A.map(A.take(A.sort(ours, newestFirst), asked.most), storedOf), standIn: [] })
+        return ImportLines.make({ lines: A.map(A.take(A.sort(ours, newestFirst), asked.most), storedOf), standIn: [] })
       }
     )
     return ModelLineStore.of({ recent })

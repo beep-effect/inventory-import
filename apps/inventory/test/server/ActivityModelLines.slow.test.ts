@@ -9,8 +9,9 @@
  */
 
 import { expect, layer } from "@effect/vitest"
-import { assertNone, assertTrue } from "@effect/vitest/utils"
+import { assertNone } from "@effect/vitest/utils"
 import * as A from "effect/Array"
+import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
@@ -51,6 +52,7 @@ type Failure =
   | Effect.Error<ReturnType<TestClient["imports"]["takeBack"]>>
   | Effect.Error<ReturnType<TestClient["activity"]["recent"]>>
   | ImportView
+  | Cause.NoSuchElementError
   | StorageUnavailable
   | SqlError.SqlError
   | S.SchemaError
@@ -94,7 +96,8 @@ layer(TypedApp)("a confirm the catalog's model took", (it) => {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
-      const staged = yield* upload({ client, table: yield* stage(new File([clean], "model_once.csv")) }).pipe(marcus)
+      const table = yield* stage(new File([clean], "model_once.csv"))
+      const staged = yield* upload({ client, table }).pipe(marcus)
       const payload = confirmOf(staged)
       const confirmed = yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus)
       expect(confirmed.status).toBe("Imported")
@@ -112,7 +115,8 @@ layer(TypedApp)("a confirm the catalog's model took", (it) => {
           AND json_extract(fact, '$.fileName') = 'model_once.csv'`
       })(undefined)
       expect(kept).toEqual([{ pressId: payload.commandId }])
-      expect(yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "model_once.csv" })).toBe(0)
+      const own = yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "model_once.csv" })
+      expect(own).toBe(0)
     })
   )
 })
@@ -136,10 +140,12 @@ layer(TypedApp)("an import the catalog's model has no record of", (it) => {
         discard: true
       }).pipe(marcus)
       const store = yield* ImportStore
-      const pending = yield* store.findUpload(begun.id, marcusMember)
-      assertTrue(O.isSome(pending), "expected the upload's pieces stored in D1")
-      yield* store.finishUpload(pending.value, marcusMember, needsAtStart({ table, itemsOf: itemsOfRow }))
-      assertNone(yield* statusOf({ importId: begun.id, memberId: "mem_marcus" }))
+      // The upload's pieces are stored in D1.
+      const found = yield* store.findUpload(begun.id, marcusMember)
+      const pending = yield* Effect.fromOption(found)
+      yield* store.finishUpload(pending, marcusMember, needsAtStart({ table, itemsOf: itemsOfRow }))
+      const unrecorded = yield* statusOf({ importId: begun.id, memberId: "mem_marcus" })
+      assertNone(unrecorded)
 
       const staged = yield* client.imports.get({ query: { row: [] }, params: { id: begun.id } }).pipe(marcus)
       const confirmed = yield* client.imports
@@ -148,7 +154,8 @@ layer(TypedApp)("an import the catalog's model has no record of", (it) => {
       expect(confirmed.status).toBe("Imported")
       const trail = yield* client.activity.recent().pipe(marcus)
       expect(A.filter(trail, importedFrom("fallback.csv")).length).toBe(1)
-      expect(yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "fallback.csv" })).toBe(1)
+      const own = yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "fallback.csv" })
+      expect(own).toBe(1)
     })
   )
 })
@@ -165,7 +172,8 @@ layer(TypedApp)("a confirm, then a take-back, both taken by the model", (it) => 
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
-      const staged = yield* upload({ client, table: yield* stage(new File([clean], "both.csv")) }).pipe(marcus)
+      const table = yield* stage(new File([clean], "both.csv"))
+      const staged = yield* upload({ client, table }).pipe(marcus)
       const confirmed = yield* client.imports
         .commit({ params: { id: staged.id }, payload: confirmOf(staged) })
         .pipe(marcus)
@@ -193,7 +201,8 @@ layer(TypedApp)("a confirm, then a take-back, both taken by the model", (it) => 
       expect(held).toEqual([{ n: 1 }])
       const trail = yield* client.activity.recent().pipe(marcus)
       expect([A.filter(trail, importedFrom("both.csv")).length, A.filter(trail, tookBack).length]).toEqual([1, 1])
-      expect(yield* ownLines({ actions: ["TookBack", "TookBackAnImport"], fileName: "both.csv" })).toBe(1)
+      const own = yield* ownLines({ actions: ["TookBack", "TookBackAnImport"], fileName: "both.csv" })
+      expect(own).toBe(1)
     })
   )
 })
@@ -210,7 +219,8 @@ layer(TypedApp)("a confirm the model took whose D1 write is refused", (it) => {
       const client = yield* HttpApiTest.groups(Api, ["imports", "activity"])
       const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
-      const staged = yield* upload({ client, table: yield* stage(new File([clean], "refused.csv")) }).pipe(marcus)
+      const table = yield* stage(new File([clean], "refused.csv"))
+      const staged = yield* upload({ client, table }).pipe(marcus)
       // D1 refuses the batch's insert of the items: nothing of the confirm is stored.
       yield* sql`CREATE TRIGGER confirm_refused BEFORE INSERT ON item
         BEGIN SELECT RAISE(ABORT, 'the test refuses the insert'); END`
@@ -233,7 +243,8 @@ layer(TypedApp)("a confirm the model took whose D1 write is refused", (it) => {
       ).toEqual(["refused.csv"])
       expect(A.filter(afterRefusal, importedFrom("refused.csv"))).toEqual([])
 
-      // Pressed again on the import as it is now, it is written and said once.
+      // Pressed again on the import as it is now, it is written and said once. The model still holds the refused
+      // press's confirm and lets this one through without recording it, so its line is today's, written with it.
       const still = yield* client.imports.get({ query: { row: [] }, params: { id: staged.id } }).pipe(marcus)
       const confirmed = yield* client.imports
         .commit({ params: { id: staged.id }, payload: confirmOf(still) })
@@ -246,6 +257,8 @@ layer(TypedApp)("a confirm the model took whose D1 write is refused", (it) => {
       })
       const said = A.filter(trail, importedFrom("refused.csv"))
       expect([said.length, A.some(said, (line) => Str.includes("the refused press")(line.detail))]).toEqual([1, false])
+      const own = yield* ownLines({ actions: ["Imported", "ImportedItems"], fileName: "refused.csv" })
+      expect(own).toBe(1)
     })
   )
 })
@@ -263,7 +276,8 @@ layer(TypedApp)("a page of Activity over both tables", (it) => {
       const sql = yield* SqlClient.SqlClient
       const marcus = as("mem_marcus")
       // One confirm the model took, so a press `importBatch` holds is there for the model's lines to name.
-      const staged = yield* upload({ client, table: yield* stage(new File([clean], "paged.csv")) }).pipe(marcus)
+      const table = yield* stage(new File([clean], "paged.csv"))
+      const staged = yield* upload({ client, table }).pipe(marcus)
       const payload = confirmOf(staged)
       yield* client.imports.commit({ params: { id: staged.id }, payload }).pipe(marcus)
       yield* itemsWritten({ importId: staged.id, memberId: "mem_marcus" })

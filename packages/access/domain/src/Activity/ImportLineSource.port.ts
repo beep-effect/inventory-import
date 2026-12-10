@@ -11,10 +11,10 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import { ImportLines } from "@inventory/kernel/ImportLine"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import { ImportLines } from "./ImportLine.value.ts"
 
 /**
  * What the read of the model's lines does.

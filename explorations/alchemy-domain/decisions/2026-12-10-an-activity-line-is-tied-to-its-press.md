@@ -3,6 +3,9 @@ type: Decision
 title: "A model's import line is tied to its press, and shown once D1 holds that press"
 date: 2026-12-10
 state: answered
+governs:
+  - packages/catalog/host/src/ModelLineStore.adapter.ts
+  - apps/inventory/src/server/Models.service.ts#ImportCommandsOverCatalog
 chose: orchestrator
 asked: delegated
 options:

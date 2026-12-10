@@ -56,6 +56,14 @@ const withFields: {
   StoredItem.make(Struct.assign(item, Struct.omit(fields, ["sku"])))
 )
 
+// The trail after a confirm or take-back: with the press's line where it is kept with the write; the model's
+// `ImportBatches` keeps it otherwise, and the trail is left as it was.
+const trailAfter = (press: {
+  readonly trail: ReadonlyArray<Activity>
+  readonly line: LineKept
+  readonly said: Activity
+}): ReadonlyArray<Activity> => (LineKept.is.WithTheWrite(press.line) ? A.append(press.trail, press.said) : press.trail)
+
 // -- The confirm, as one step -----------------------------------------------------------------------------------
 
 /**
@@ -403,6 +411,7 @@ export const commitStep: {
         detail: `Created ${confirm.created} items${confirm.updated === 0 ? "" : ` and replaced ${confirm.updated}`} from ${write.fileName}`
       })
     )
+    const activity = trailAfter({ trail: state.activity, line: write.line, said })
     const next = mapDraft(
       Struct.assign(state, {
         items,
@@ -410,8 +419,7 @@ export const commitStep: {
         outcomes,
         changes,
         confirms: A.append(state.confirms, confirm),
-        // The confirm's line, where it is kept with the write: the model's `ImportBatches` keeps it otherwise.
-        activity: LineKept.is.WithTheWrite(write.line) ? A.append(state.activity, said) : state.activity
+        activity
       }),
       org,
       write.draft,
@@ -817,14 +825,14 @@ export const takeBackStep: {
     confirms,
     (confirm) => confirm.organizationId === org && confirm.importId === write.draft && inForce(confirm)
   )
+  const activity = trailAfter({ trail: state.activity, line: write.line, said })
   const next = mapDraft(
     Struct.assign(state, {
+      activity,
       items,
       replaced: put.replaced,
       confirms,
-      outcomes,
-      // The take-back's line, where it is kept with the write: the model's `ImportBatches` keeps it otherwise.
-      activity: LineKept.is.WithTheWrite(write.line) ? A.append(state.activity, said) : state.activity
+      outcomes
     }),
     org,
     write.draft,

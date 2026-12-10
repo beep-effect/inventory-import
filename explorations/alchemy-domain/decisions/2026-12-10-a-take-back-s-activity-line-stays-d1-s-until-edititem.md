@@ -3,6 +3,8 @@ type: Decision
 title: "A take-back's Activity line stays D1's until EditItem"
 date: 2026-12-10
 state: answered
+governs:
+  - packages/catalog/host/src/ModelLineStore.adapter.ts
 chose: orchestrator
 asked: delegated
 options:

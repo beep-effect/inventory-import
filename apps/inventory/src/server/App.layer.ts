@@ -7,7 +7,6 @@
  */
 
 import type * as D1Client from "@effect/sql-d1/D1Client"
-import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
@@ -27,7 +26,6 @@ import type { D1 } from "@beep/d1/D1"
 import { RequestValidationLive } from "@beep/locale/RequestValidationLayer"
 import type { OpenRouter } from "@beep/openrouter/OpenRouter"
 
-import { ImportLine, ImportLines } from "@inventory/access-domain/Activity/ImportLine.value"
 import type { ImportLineSourceShape } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { authReferenceUrl } from "@inventory/access-host/AuthReference"
@@ -185,7 +183,8 @@ export const McpItemsFromImports = Layer.effect(
 
 /**
  * The confirm and take-back lines the catalog's model keeps, as Activity reads them, over whatever provides
- * `ModelLineStore`: the lines as they are stored, and the trail's lines they stand in for.
+ * `ModelLineStore`: both speak the kernel's `ImportLines`, so the lines pass as they are stored, with the trail's lines
+ * they stand in for.
  *
  * @category layers
  */
@@ -194,12 +193,7 @@ export const ImportLinesFromCatalog = Layer.effect(
   Effect.gen(function* () {
     const store = yield* ModelLineStore
     const recent: ImportLineSourceShape["recent"] = ({ organization, most }) =>
-      Effect.map(store.recent({ organizationId: organization, most }), (read) =>
-        ImportLines.make({
-          lines: A.map(read.lines, (line) => ImportLine.make({ ...line })),
-          standIn: read.standIn
-        })
-      )
+      store.recent({ organizationId: organization, most })
     return ImportLineSource.of({ recent })
   })
 )

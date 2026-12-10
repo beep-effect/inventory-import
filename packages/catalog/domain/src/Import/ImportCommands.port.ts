@@ -26,6 +26,7 @@ import type { ConfirmPlanExpired, NotWhatWasShown, PlanBehind } from "./commands
 import type { HasItemsInForce } from "./commands/RemoveImport.command.ts"
 import type { NotClosed } from "./commands/ReopenImport.command.ts"
 import type { ItemsStillBeingWritten, MoreKeptThanInForce, NotImported } from "./commands/TakeBackImport.command.ts"
+import type { LineKept } from "./values/LineKept.value.ts"
 import type { TakeBackCounts } from "./values/TakeBackCounts.value.ts"
 
 /**
@@ -94,7 +95,10 @@ export interface ImportCommandsShape {
   /**
    * Waits for `DraftRows` to reach the import's last change (at most 10 seconds), stages the plan under `commandId`
    * and sends `ConfirmImport` under it. A resend under the same id is answered with the first receipt. `NotOpen`
-   * means another press's confirm stands: an import closed by this press's own confirm is answered as taken.
+   * means another press's confirm stands: an import closed by this press's own confirm is answered as taken. Answers
+   * where the press's Activity line is kept: `ByTheModel` where the model holds this press's confirm, `WithTheWrite`
+   * where it let the press through over an earlier press whose D1 write failed, whose confirm it still holds, so the
+   * model keeps no line for this one.
    */
   readonly confirm: (input: {
     readonly importId: ImportId
@@ -102,7 +106,7 @@ export interface ImportCommandsShape {
     readonly commandId: ConfirmId
     readonly seen: number
     readonly shown: string
-  }) => Effect.Effect<void, ConfirmRefused | StorageUnavailable>
+  }) => Effect.Effect<LineKept, ConfirmRefused | StorageUnavailable>
   /** Sends `TakeBackImport` with what D1 counts of the changed items, under the press's id. */
   readonly takeBack: (input: {
     readonly importId: ImportId

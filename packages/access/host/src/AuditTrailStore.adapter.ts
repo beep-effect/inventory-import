@@ -25,11 +25,11 @@ import * as English from "@beep/locale/English"
 import { newestTrail, ownLinesToRead, trailPage } from "@inventory/access-domain/Activity/ActivityTrail.rules"
 import type { AuditTrailStoreShape } from "@inventory/access-domain/Activity/AuditTrailStore.port"
 import { AuditTrailStore } from "@inventory/access-domain/Activity/AuditTrailStore.port"
-import { ImportLines } from "@inventory/access-domain/Activity/ImportLine.value"
 import { ImportLineSource } from "@inventory/access-domain/Activity/ImportLineSource.port"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact, activityActionCode, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { OrganizationId } from "@inventory/kernel/Ids"
+import { ImportLines } from "@inventory/kernel/ImportLine"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -170,7 +170,7 @@ export const AuditTrailStoreD1: Layer.Layer<AuditTrailStore, never, D1Client.D1C
         )
       // The model's lines carry no agent, operator or reference, and are worded as the trail's are.
       const kept = A.map(model.lines, (line) =>
-        worded(StoredActivity.make({ ...line, agent: O.none(), operator: O.none(), reference: O.none() }))
+        worded(StoredActivity.make(Struct.assign(line, { agent: O.none(), operator: O.none(), reference: O.none() })))
       )
       return newestTrail({ own: A.map(rows, worded), model: kept, standIn: model.standIn })
     })

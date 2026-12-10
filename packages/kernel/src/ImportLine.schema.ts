@@ -1,7 +1,8 @@
 /**
- * A confirm's or take-back's line of Activity that the catalog's model keeps, as Activity reads it, and what one read of
- * them answers: the newest lines, and the ids of the trail's own lines they stand in for. The one thing not to break:
- * a line of the trail named in `standIn` is never shown beside the model's line for the same confirm or take-back.
+ * A confirm's or take-back's line of Activity that the catalog's model keeps, and one read of them: the newest lines,
+ * and the ids of the trail's own lines they stand in for. The catalog reads them and Activity shows them, so both
+ * speak this one schema. The one thing not to break: a line is read as it was stored, its fact and its time unchanged,
+ * and a line of the trail named in `standIn` is never shown beside the model's line for the same press.
  *
  * @packageDocumentation
  */
@@ -10,19 +11,19 @@ import type * as DateTime from "effect/DateTime"
 import type * as O from "effect/Option"
 import * as S from "effect/Schema"
 
-import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
-import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
-import { DisplayName } from "@inventory/kernel/Text"
-
-import { $I } from "../internal/identity.ts"
+import { ActivityFact } from "./Activity.catalog.ts"
+import { ActivityId, MemberId, OrganizationId } from "./Ids.id.ts"
+import { DisplayName } from "./Text.schema.ts"
+import { $I } from "./internal/identity.ts"
 
 /**
  * A confirm's or take-back's line the catalog's model keeps
  *
  * **Details**
  *
- * The line as it is stored, before it is worded for the reader: who pressed, the recorded fact and when the items it
- * speaks of were written. It has no agent, operator or reference: the model's lines carry none.
+ * The line as it is stored, before it is worded for the reader: who pressed, the action and detail as written (the
+ * fact's tag and no detail, beside a fact), the recorded fact and when the items it speaks of were written. It has no
+ * agent, operator or reference: the model's lines carry none.
  *
  * @category models
  */
@@ -68,8 +69,8 @@ export declare namespace ImportLine {
  * **Details**
  *
  * `lines` are the newest lines the model keeps, newest first. `standIn` names every line of the trail (`activity`)
- * that a confirm or take-back wrote before the model kept its line, where the model has since kept its own: the same
- * press, said twice. Activity shows the model's line and leaves the trail's out.
+ * that a confirm or take-back wrote where the model has since kept its own line for that same press: the same press,
+ * said twice. Activity shows the model's line and leaves the trail's out.
  *
  * **Gotchas**
  *

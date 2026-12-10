@@ -10,10 +10,10 @@ import * as Context from "effect/Context"
 import type * as Effect from "effect/Effect"
 
 import type { OrganizationId } from "@inventory/kernel/Ids"
+import type { ImportLines } from "@inventory/kernel/ImportLine"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../internal/identity.ts"
-import type { ModelLines } from "./values/ModelLine.value.ts"
 
 /**
  * What `ModelLineStore` does.
@@ -28,7 +28,7 @@ export interface ModelLineStoreShape {
   readonly recent: (asked: {
     readonly organizationId: OrganizationId
     readonly most: number
-  }) => Effect.Effect<ModelLines, StorageUnavailable>
+  }) => Effect.Effect<ImportLines, StorageUnavailable>
 }
 
 /**

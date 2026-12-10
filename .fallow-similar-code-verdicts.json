@@ -22518,6 +22518,60 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "requestSession reads an already-resolved RequestSession from middleware context and falls back to input.auth.session; tracedSession implements BetterAuthShape['session'] inside the driver by invoking the raw Better Auth session lookup under a BetterAuth.session span, decoding via authSessionOf and recording auth.signed_in."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:f8080bbd2dcfe26dab51492d4ae5d5db52126831466d12bc9ac08ae48e7ca40a",
+      "review_key": "similar-code:review:v1:368d7c5d045c5fa0aa730aff2fa4d4a508707f2721feef058c9ba90d25976395",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The ActivityTrail test's line builds a fixture Activity for the trail's merge rules from a number id, a fixed organization and member and a millisecond, so a test reads as ids and instants; memoryState's line is the catalog twin's constructor of the confirm's line from the write's own id, member, name and detail. A test fixture and a production constructor, each over Activity.make."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2d9ded1e29a763530c10b24cbfba7d9936eba6cd14ce323c14d2402d2fe8ac43",
+      "review_key": "similar-code:review:v1:289a775d6802a8015c459a12d6020f2100fe53d4311be6fecbf3a174bc1c1003",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "servicesWith composes the services the handlers use (access with Activity's model lines, the models, the catalog and its commands); makeApp composes the whole app around it: the routes, observability, identity, sign-in, the database and the address limit. makeApp calls servicesWith, so the two are layers of one composition, not two copies."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1e95c371a4c3992c47515a0522ced050da659527aabe0c95be2096c75e8a5e8d",
+      "review_key": "similar-code:review:v1:5cb16e51ac8516dba7a653491ee59a283ad52183f96da7a08d8fa78544dc8c07",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Two test fixtures in different packages: the ActivityTrail test's line varies the id, the instant and the action to show the trail's merge and paging; the access D1 test's audit takes only an id and writes one fixed 'Changed people' line for the people adapter. Each test keeps its own fixture values beside its cases."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:1fdbd4621ac5fcc1c27c8498d63e2cf3dc27c6f275d71c9f922a05afffc1b270",
+      "review_key": "similar-code:review:v1:dd44623ba909b4f45599aafdd6e46cd62942f821583cf218bf93c195e4dc0dfc",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "activityOf turns the activity table's stored columns (org, actor, name, at, agent, operator, reference) back into the Activity a handler made; storedOf turns a BatchLine the catalog twin's ImportBatches wrote into the kernel's ImportLine as importLineRow stores it, with the fact's tag as its action beside a fact and no agent or operator. Different source records, different targets."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:a67c0f3c5b154c78591f6585b94b84547aa2adab4a69e9fd043809340eb335bf",
+      "review_key": "similar-code:review:v1:25ad82998bb08debb166d4e24bee5b073648364daad7c52d9dd95ba4606c5052",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "makeApp builds the Worker's app on a given D1, identity, Better Auth and models; inMemoryAppLimited is the test harness that builds the routes on in-memory access, the header identity and in-memory models acting as one member. Both call makeRoutes, but over different storage and identity, so the composition is shared and the layers fed to it are not."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3a8395c10de995c38b87786001be5da8c012514eae6ae92f3fb98c40a9672533",
+      "review_key": "similar-code:review:v1:87e2a25701cb06f03abf43bb189f3436c12e59c4bffda8830fbf11fef6864e83",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "lineOf maps the Activity a handler made onto the activity table's column names for the D1 write; storedOf maps a BatchLine of the catalog twin's ImportBatches onto the kernel's ImportLine, reading the fact's tag as the action. Opposite directions over different records: one writes the trail, the other reads the model's lines in memory."
     }
   ]
 }

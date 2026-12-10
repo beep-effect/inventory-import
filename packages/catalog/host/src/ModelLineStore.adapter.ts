@@ -5,8 +5,9 @@
  *
  * **Details**
  *
- * decision: 2026-12-10-activity-reads-both-tables-without-doubles, 2026-12-10-an-activity-line-is-tied-to-its-press,
- * 2026-12-10-a-take-back-s-activity-line-stays-d1-s-until-edititem
+ * decision: 2026-12-10-activity-reads-both-tables-without-doubles
+ * decision: 2026-12-10-an-activity-line-is-tied-to-its-press
+ * decision: 2026-12-10-a-take-back-s-activity-line-stays-d1-s-until-edititem
  *
  * A model line names its press (`pressId`): the confirm's batch id, or the take-back's command id. It is read once
  * `importBatch` holds that press, so a confirm or take-back the model took and D1 then refused shows its failure line
@@ -31,10 +32,13 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
+import * as Struct from "effect/Struct"
 import type * as SqlError from "effect/sql/SqlError"
 import * as SqlSchema from "effect/sql/SqlSchema"
 
+import type { SQL } from "drizzle-orm"
 import { and, desc, eq, inArray, or } from "drizzle-orm"
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core"
 
 import type { D1Error } from "@beep/d1/D1Error"
 import { D1Instant } from "@beep/d1/D1Instant"
@@ -43,10 +47,10 @@ import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
 import { activity } from "@inventory/access-host/Activity.table"
 import type { ModelLineStoreShape } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
 import { ModelLineStore } from "@inventory/catalog-domain/Draft/ModelLineStore.port"
-import { ModelLine, ModelLines } from "@inventory/catalog-domain/Draft/values/ModelLine.value"
 import { LineKept, takeBackLineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityId, MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { ImportLine, ImportLines } from "@inventory/kernel/ImportLine"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -146,66 +150,62 @@ export const ModelLineStoreD1: Layer.Layer<ModelLineStore, never, D1Client.D1Cli
     })
     const decodeLines = decodeStoredRows({ row: StoredLineRow, step: "ModelLineStore.recent" })
 
-    // A confirm's `activity` line, found by its `importBatch` row (same member, same instant), whose model line names
-    // that confirm and is read.
-    const findConfirmsStoodIn = SqlSchema.findAll({
-      Request: OrganizationAsked,
-      Result: StoodIn,
-      execute: ({ organizationId }) =>
-        query((db) =>
-          db
-            .selectDistinct({ id: activity.id })
-            .from(importBatch)
-            .innerJoin(importLineRow, and(eq(importLineRow.organizationId, importBatch.organizationId), confirmHeld))
-            .innerJoin(
-              activity,
-              and(
-                eq(activity.organizationId, importBatch.organizationId),
-                eq(activity.createdAt, importBatch.confirmedAt),
-                eq(activity.actorId, importBatch.confirmedById),
-                inArray(activity.action, confirmActions)
+    // The `activity` lines of one kind of press (confirm or take-back) whose model line is read, each found by what
+    // its write stored beside it on `importBatch`: the same member, at the same instant.
+    const findStoodIn = (written: {
+      readonly held: SQL | undefined
+      readonly at: AnySQLiteColumn
+      readonly by: AnySQLiteColumn
+      readonly actions: ReadonlyArray<string>
+    }) =>
+      SqlSchema.findAll({
+        Request: OrganizationAsked,
+        Result: StoodIn,
+        execute: ({ organizationId }) =>
+          query((db) =>
+            db
+              .selectDistinct({ id: activity.id })
+              .from(importBatch)
+              .innerJoin(importLineRow, and(eq(importLineRow.organizationId, importBatch.organizationId), written.held))
+              .innerJoin(
+                activity,
+                and(
+                  eq(activity.organizationId, importBatch.organizationId),
+                  eq(activity.createdAt, written.at),
+                  eq(activity.actorId, written.by),
+                  inArray(activity.action, written.actions)
+                )
               )
-            )
-            .where(eq(importBatch.organizationId, organizationId))
-        )
+              .where(eq(importBatch.organizationId, organizationId))
+          )
+      })
+    // A confirm's line is found by its `importBatch` row; a take-back's by a confirm it stamped, and none is read
+    // until the model keeps take-back lines.
+    const findConfirmsStoodIn = findStoodIn({
+      held: confirmHeld,
+      at: importBatch.confirmedAt,
+      by: importBatch.confirmedById,
+      actions: confirmActions
     })
-
-    // A take-back's `activity` line, found by a confirm it stamped (same member, same instant), whose model line names
-    // that take-back and is read: none until the model keeps take-back lines.
-    const findTakeBacksStoodIn = SqlSchema.findAll({
-      Request: OrganizationAsked,
-      Result: StoodIn,
-      execute: ({ organizationId }) =>
-        query((db) =>
-          db
-            .selectDistinct({ id: activity.id })
-            .from(importBatch)
-            .innerJoin(importLineRow, and(eq(importLineRow.organizationId, importBatch.organizationId), takeBackHeld))
-            .innerJoin(
-              activity,
-              and(
-                eq(activity.organizationId, importBatch.organizationId),
-                eq(activity.createdAt, importBatch.takenBackAt),
-                eq(activity.actorId, importBatch.takenBackById),
-                inArray(activity.action, takeBackActions)
-              )
-            )
-            .where(eq(importBatch.organizationId, organizationId))
-        )
+    const findTakeBacksStoodIn = findStoodIn({
+      held: takeBackHeld,
+      at: importBatch.takenBackAt,
+      by: importBatch.takenBackById,
+      actions: takeBackActions
     })
 
     const recent: ModelLineStoreShape["recent"] = Effect.fn("ModelLineStore.recent")(
       function* (
         asked
-      ): Effect.fn.Return<ModelLines, S.SchemaError | D1Error | SqlError.SqlError | StorageUnavailable> {
+      ): Effect.fn.Return<ImportLines, S.SchemaError | D1Error | SqlError.SqlError | StorageUnavailable> {
         const rows = yield* decodeLines(
           findLines(LinesAsked.make({ organizationId: asked.organizationId, most: asked.most }))
         )
         const organization = OrganizationAsked.make({ organizationId: asked.organizationId })
         const confirms = yield* findConfirmsStoodIn(organization)
         const takeBacks = takeBacksRead ? yield* findTakeBacksStoodIn(organization) : []
-        return ModelLines.make({
-          lines: A.map(rows, (row) => ModelLine.make({ ...row })),
+        return ImportLines.make({
+          lines: A.map(rows, (row) => ImportLine.make(Struct.assign(row, {}))),
           standIn: A.dedupe(A.map(A.appendAll(confirms, takeBacks), (row) => row.id))
         })
       },

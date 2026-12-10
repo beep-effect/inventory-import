@@ -231,6 +231,20 @@ const countRows = (counts: Review["counts"]): Effect.Effect<void> =>
     { discard: true, concurrency: 1 }
   )
 
+/**
+ * A press on an import the catalog's model has no record of: written as before, with its own line, and logged with the
+ * import and the press.
+ */
+const writtenAsBefore = (unrecorded: {
+  readonly message: string
+  readonly importId: string
+  readonly commandId: string
+}): Effect.Effect<LineKept> =>
+  Effect.logWarning(unrecorded.message).pipe(
+    Effect.annotateLogs({ "import.id": unrecorded.importId, "domain.correlation_id": unrecorded.commandId }),
+    Effect.as<LineKept>(LineKept.Enum.WithTheWrite)
+  )
+
 /** How many tries a request has left, what overtook the earlier ones, and what they answered. */
 class DraftContention extends S.TaggedError<DraftContention, { readonly brand: unique symbol }>(
   $I.id("DraftContention")
@@ -1379,22 +1393,20 @@ export const importsEndpoints = Effect.gen(function* () {
       const model = commands.value
       const sent = (draft: Draft) => (itemsChanged: ReturnType<typeof itemsChangedFailure>) =>
         model.confirm(press).pipe(
-          // Taken by the model: its `ImportBatches` keeps the confirm's line once the items are written, and today's
-          // write puts none in the trail, so the confirm is said once.
-          Effect.as<LineKept>(LineKept.Enum.ByTheModel),
-          // A refusal of the confirm by the catalog's model, in today's words: a screen behind the import's last
-          // change, or shown something else than the confirm would now do, reads the import again (`DraftMoved`); rows
-          // not caught up in time are said as a busy import. Nothing was written. Every refusal is named, so a new one
-          // is a type error here.
+          // The model answers where the confirm's line is kept (its `ImportBatches` keeps it where it recorded this
+          // press, and today's write then puts none in the trail), so the confirm is said once. A refusal of the
+          // confirm by the catalog's model, in today's words: a screen behind the import's last change, or shown
+          // something else than the confirm would now do, reads the import again (`DraftMoved`); rows not caught up in
+          // time are said as a busy import. Nothing was written. Every refusal is named, so a new one is a type error
+          // here.
           Effect.catchTags({
+            // As before, with its line: the model keeps none for an import it has no record of.
             ImportNotFound: () =>
-              Effect.logWarning(
-                "The catalog's model has no record of the import, so its confirm is written as before"
-              ).pipe(
-                Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId }),
-                // As before, with its line: the model keeps none for an import it has no record of.
-                Effect.as<LineKept>(LineKept.Enum.WithTheWrite)
-              ),
+              writtenAsBefore({
+                message: "The catalog's model has no record of the import, so its confirm is written as before",
+                importId: draft.id,
+                commandId: payload.commandId
+              }),
             NotPermitted: () => Effect.fail(notPermitted(actor)),
             // Another press's confirm stands in the model, and its write is not known to have failed (two tabs pressed
             // at once): this press is answered as already imported, and D1 writes only the press the model took. A
@@ -1500,12 +1512,11 @@ export const importsEndpoints = Effect.gen(function* () {
                   MoreKeptThanInForce: () => Effect.succeed<LineKept>(LineKept.Enum.WithTheWrite),
                   // An import the model has no record of is taken back as before, and logged.
                   ImportNotFound: () =>
-                    Effect.logWarning(
-                      "The catalog's model has no record of the import, so its take-back is written as before"
-                    ).pipe(
-                      Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": payload.commandId }),
-                      Effect.as<LineKept>(LineKept.Enum.WithTheWrite)
-                    ),
+                    writtenAsBefore({
+                      message: "The catalog's model has no record of the import, so its take-back is written as before",
+                      importId: draft.id,
+                      commandId: payload.commandId
+                    }),
                   // A refusal in words the Result step shows. Nothing was written.
                   NotPermitted: () => Effect.fail(notPermitted(actor)),
                   ItemsStillBeingWritten: () =>

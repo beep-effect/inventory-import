@@ -30,14 +30,6 @@ import type { Activity } from "@inventory/kernel/Activity"
  * `holds` decides when to stop, so it must also hold for the trail the test then checks: a test that counts lines
  * waits for the count, not for the first line.
  *
- * ```ts broken
- * // A confirm's line, once the model has written its items.
- * const trail = yield* trailHolding({
- *   read: client.activity.recent().pipe(marcus),
- *   holds: (lines) => A.some(lines, (line) => line.action === "ImportedItems")
- * })
- * ```
- *
  * @category testing
  */
 export const trailHolding = Effect.fnUntraced(function* <E, R>(input: {
