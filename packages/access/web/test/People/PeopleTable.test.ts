@@ -26,12 +26,16 @@ vi.hoisted(() => {
   )
 })
 
+type CheckFailure =
+  | Result.Result.Failure<typeof peopleDefinition>
+  | Result.Result.Failure<typeof peopleMetadata>
+  | Result.Result.Failure<ReturnType<typeof checkDefinition>>
 type TableFailure = Result.Result.Failure<typeof peopleTable>
 
 describe("People's table, read from the annotation on its row", () => {
   it.effect(
     "is a definition the check finds no problem with",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, TableFailure> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, CheckFailure> {
       const { definition, metadata } = yield* Effect.fromResult(
         Result.all({ definition: peopleDefinition, metadata: peopleMetadata })
       )
