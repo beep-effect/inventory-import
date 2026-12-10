@@ -764,6 +764,12 @@
       "version": "0.0.0",
       "dependencies": {
         "@beep/identity": "workspace:*",
+        "@beep/jsonc": "workspace:*",
+        "@beep/npm-spec": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/semver": "workspace:*",
+        "@beep/utils": "workspace:*",
+        "@beep/yaml": "workspace:*",
         "effect": "catalog:",
       },
       "devDependencies": {

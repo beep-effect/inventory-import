@@ -42,6 +42,7 @@ const readerTextLeftOut = [
   "packages/foundation/modeling/managed-section/",
   "packages/foundation/modeling/rdf/",
   "packages/foundation/modeling/spdx/",
+  "packages/foundation/modeling/lockfiles/",
   "packages/foundation/modeling/text/",
   "packages/foundation/modeling/markdown/",
   "packages/foundation/modeling/yaml/"

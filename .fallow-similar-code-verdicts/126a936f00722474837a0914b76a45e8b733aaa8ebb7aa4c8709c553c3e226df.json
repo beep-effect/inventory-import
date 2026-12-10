@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:126a936f00722474837a0914b76a45e8b733aaa8ebb7aa4c8709c553c3e226df",
+  "review_key": "similar-code:review:v1:dafa66493130a9d8ebdb1e2ecb4f8098fdfe2362127fa9a9e834d6f829a1c0da",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Package-local schema-static builders in separate modeling packages (package-json fieldValueStatics versus lockfiles lockfileStatics) kept local to each package's internal/ directory."
+}

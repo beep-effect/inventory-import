@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:942b4359d55adaf96d7d1e5b6df9214053ca3bc416701281d9da90a337a5d447",
+  "review_key": "similar-code:review:v1:0f773610a1af454efc685fb09b3027a53aabc3538ef982f83779ecb4302b78af",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Separate bun lockfile projection stages producing workspace rows versus LockfileImporter records."
+}

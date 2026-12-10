@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:75ad1bbc17aea528814bee0103f7d0e9f4cc875072afd8ce63e67df02acd0145",
+  "review_key": "similar-code:review:v1:1d8abea98a6674ebd74193f5ce46684c0ceea67cf8fb9586502e63fc1ec631dc",
+  "candidate_worthy": false,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Complementary schema field builders in statics.ts where rawPeerMetaField wraps peerMetaEntrySchema into an optional keyed record field."
+}
