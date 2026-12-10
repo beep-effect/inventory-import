@@ -35,9 +35,18 @@ const propertyOf =
  * load the worker's code: after a deploy, its file is no longer served, so it is a chunk that did not load.
  */
 const stopped = ({ event, fileName }: { readonly event: Event; readonly fileName: string }): ReadMessage => {
-  const where = O.getOrElse(O.filter(propertyOf("filename")(event), P.isString), () => "")
-  const message = O.getOrElse(O.filter(propertyOf("message")(event), P.isString), () => "")
-  const line = O.getOrElse(O.filter(propertyOf("lineno")(event), P.isNumber), () => 0)
+  const where = propertyOf("filename")(event).pipe(
+    O.filter(P.isString),
+    O.getOrElse(() => "")
+  )
+  const message = propertyOf("message")(event).pipe(
+    O.filter(P.isString),
+    O.getOrElse(() => "")
+  )
+  const line = propertyOf("lineno")(event).pipe(
+    O.filter(P.isNumber),
+    O.getOrElse(() => 0)
+  )
   if (Str.isEmpty(message)) {
     const unloaded = ChunkNotLoaded.make({ cause: { message: "The reader's code did not load", where } })
     return unloaded.pipe(
