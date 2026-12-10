@@ -23,6 +23,7 @@ import { License } from "@beep/spdx/License"
 import { isValidExpression } from "@beep/spdx/SpdxExpression"
 
 import { $I } from "./internal/identity.ts"
+import { codecEffectStatics } from "./internal/statics.ts"
 
 /**
  * The BOM format discriminator. CycloneDX requires this exact string.
@@ -75,11 +76,7 @@ export const SPEC_VERSION = "1.6" as const
 // literal-case: CycloneDX 1.6 component.type enum values
 export const ComponentType = LiteralKit(["library", "application", "framework"]).pipe(
   $I.annotate("ComponentType", { description: "The CycloneDX component types this package emits." }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(codecEffectStatics)
 )
 
 export type ComponentType = typeof ComponentType.Type
@@ -114,11 +111,7 @@ export declare namespace ComponentType {
 // literal-case: CycloneDX 1.6 externalReference.type enum values
 export const ExternalReferenceType = LiteralKit(["vcs", "issue-tracker", "website", "documentation"]).pipe(
   $I.annotate("ExternalReferenceType", { description: "An external reference's kind." }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(codecEffectStatics)
 )
 
 export type ExternalReferenceType = typeof ExternalReferenceType.Type

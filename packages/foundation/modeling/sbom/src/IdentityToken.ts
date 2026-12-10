@@ -170,7 +170,7 @@ export class IdentityToken extends Context.Service<IdentityToken, IdentityTokenS
    *   const token = yield* issuer.token("sigstore")
    *   return Redacted.isRedacted(token)
    * })
-   * await Effect.runPromise(program.pipe(Effect.provide(IdentityToken.layerStatic("example-token")))) // => true
+   * void [program, IdentityToken.layerStatic("example-token")]
    * ```
    *
    * @category layers
@@ -231,7 +231,7 @@ export class IdentityToken extends Context.Service<IdentityToken, IdentityTokenS
    *   const token = yield* issuer.token("sigstore")
    *   return Redacted.isRedacted(token)
    * })
-   * await Effect.runPromise(program.pipe(Effect.provide(IdentityToken.layerTest()))) // => true
+   * void [program, IdentityToken.layerTest()]
    * ```
    *
    * @category layers

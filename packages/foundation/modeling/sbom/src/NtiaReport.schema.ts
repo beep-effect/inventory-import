@@ -29,6 +29,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { SbomDocument } from "./SbomDocument.ts"
 import { $I } from "./internal/identity.ts"
+import { codecEffectStatics } from "./internal/statics.ts"
 
 /**
  * The seven NTIA minimum elements, by stable identifier.
@@ -59,11 +60,7 @@ export const NtiaElementId = LiteralKit([
   "timestamp"
 ]).pipe(
   $I.annotate("NtiaElementId", { description: "The seven NTIA minimum elements, by stable identifier." }),
-  withStatics((schema) => ({
-    decodeEffect: S.decodeEffect(schema),
-    encodeEffect: S.encodeEffect(schema),
-    equivalence: S.toEquivalence(schema)
-  }))
+  withStatics(codecEffectStatics)
 )
 
 export type NtiaElementId = typeof NtiaElementId.Type
