@@ -122,7 +122,7 @@ export declare namespace WorkflowDefinition {
   export interface Encoded {
     readonly id: string
     readonly version: number
-    readonly states: readonly [WorkflowState.Encoded, ...Array<WorkflowState.Encoded>]
+    readonly states: readonly [WorkflowState.Encoded, ...ReadonlyArray<WorkflowState.Encoded>]
     readonly initial: string
     readonly transitions?: ReadonlyArray<Transition.Encoded>
   }

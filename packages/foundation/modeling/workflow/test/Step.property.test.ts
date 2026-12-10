@@ -23,7 +23,7 @@ const names = HashSet.make("A", "B", "C")
 
 const events = S.Array(
   S.Struct({
-    name: LiteralKit(["go", "stop", "other"]),
+    name: LiteralKit(["Go", "Stop", "Other"]),
     pass: S.Boolean
   })
 ).check(S.isMaxLength(6))
@@ -63,7 +63,7 @@ describe("step", () => {
         transitions: S.Array(
           S.Struct({
             from: stateName,
-            event: LiteralKit(["go", "stop"]),
+            event: LiteralKit(["Go", "Stop"]),
             to: stateName
           })
         ).check(S.isMaxLength(5)),

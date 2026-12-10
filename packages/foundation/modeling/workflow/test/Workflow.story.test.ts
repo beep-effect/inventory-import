@@ -6,6 +6,7 @@
  */
 
 import { describe, expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as S from "effect/Schema"
@@ -18,7 +19,6 @@ import { Transition, WorkflowDefinition, WorkflowState } from "@beep/workflow/Wo
 import { WorkflowDefinitions } from "@beep/workflow/WorkflowDefinitions"
 import {
   CatalogMiss,
-  CheckBypassed,
   DefinitionNotFound,
   DefinitionRefused,
   EventRejected,
@@ -101,18 +101,8 @@ const story = Effect.fnUntraced(function* (): Effect.fn.Return<
   const stored = yield* WorkflowDefinitions
   const runner = yield* WorkflowRunner
   const saved = yield* stored.save(approval)
-  yield* stored.save(unknownAction).pipe(
-    Effect.matchEffect({
-      onFailure: (error) =>
-        Effect.sync(() => {
-          expect(S.is(DefinitionRefused)(error)).toBe(true)
-          if (S.is(DefinitionRefused)(error)) {
-            expect(error.problems).toEqual([UnknownName.make({ role: "Action", name: missing })])
-          }
-        }),
-      onSuccess: () => Effect.die(CheckBypassed.make({ message: "an unknown action was saved" }))
-    })
-  )
+  const refused = yield* stored.save(unknownAction).pipe(Effect.result)
+  assertFailure(refused, DefinitionRefused.make({ problems: [UnknownName.make({ role: "Action", name: missing })] }))
   const started = yield* runner.start(saved.id, saved.version)
   yield* stored.save(later)
   const outcome = yield* runner.send(started, "submit", {})
