@@ -408,15 +408,23 @@ const substituteConfigDir: {
   const substituteList = (list: ReadonlyArray<string> | undefined): O.Option<ReadonlyArray<string>> =>
     O.map(O.fromUndefinedOr(list), A.map(substitute))
 
-  return Struct.assign(resolved, {
-    compilerOptions,
-    ...O.getSomesStruct({
-      files: substituteList(resolved.files),
-      include: substituteList(resolved.include),
-      exclude: substituteList(resolved.exclude),
-      watchOptions: O.fromUndefinedOr(substituteWatchExcludes(resolved.watchOptions, substitute))
-    })
-  })
+  return Object.assign(
+    ResolvedTsconfig.make({
+      configPath: resolved.configPath,
+      extendedPaths: resolved.extendedPaths,
+      compilerOptions: {}
+    }),
+    resolved,
+    {
+      compilerOptions,
+      ...O.getSomesStruct({
+        files: substituteList(resolved.files),
+        include: substituteList(resolved.include),
+        exclude: substituteList(resolved.exclude),
+        watchOptions: O.fromUndefinedOr(substituteWatchExcludes(resolved.watchOptions, substitute))
+      })
+    }
+  )
 })
 
 /**

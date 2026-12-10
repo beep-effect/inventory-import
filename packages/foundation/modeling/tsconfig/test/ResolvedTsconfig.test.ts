@@ -518,7 +518,7 @@ describe("ResolvedTsconfig.substituteConfigDir — E5 final phase", () => {
         return [escapedConfigDirPrefixedForNoTemplateCurlyInString("/constructor")]
       }
     }
-    const result = substituteConfigDir(Struct.assign(emptyBaseMostFoldSeed(), { compilerOptions: { paths } }), "/final")
+    const result = substituteConfigDir(Object.assign(emptyBaseMostFoldSeed(), { compilerOptions: { paths } }), "/final")
     assert.deepStrictEqual(reads, ["2", "ordinary", "__proto__", "constructor"])
     assert.deepStrictEqual(result.compilerOptions.paths, {
       "2": ["/final/two"],
