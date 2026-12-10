@@ -206,6 +206,13 @@ export const openingSource: Readonly<Record<string, { readonly fact: string; rea
   }
 }
 
+// The line after the last item of the list whose key is on line `start`.
+const listEnd = ({ lines, start }: { readonly lines: ReadonlyArray<string>; readonly start: number }): number => {
+  let end = start + 1
+  while (end < lines.length && /^\s*-\s+/.test(lines[end] ?? "")) end++
+  return end
+}
+
 /**
  * Remove a list without serializing the enclosing YAML or Markdown again.
  *
@@ -220,7 +227,5 @@ export const dropGoals = (input: {
   const lines = Str.split("\n")(text)
   const start = (mapping.keys.goals ?? 0) - 1
   if (!/^goals\s*:/.test(lines[start] ?? "")) return Result.fail("cannot locate the goals key in the source")
-  let end = start + 1
-  while (end < lines.length && /^\s*-\s+/.test(lines[end] ?? "")) end++
-  return Result.succeed(A.join([...A.take(lines, start), ...A.drop(lines, end)], "\n"))
+  return Result.succeed(A.join([...A.take(lines, start), ...A.drop(lines, listEnd({ lines, start }))], "\n"))
 }
