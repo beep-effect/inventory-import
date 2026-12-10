@@ -235,6 +235,58 @@ export declare namespace RunRef {
   }
 }
 
+/**
+ * Labels to add to an issue or pull request
+ *
+ * @category models
+ */
+export class LabelChange extends S.Opaque<LabelChange, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository,
+    number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" })),
+    labels: S.Array(S.String).pipe(S.annotateKey({ description: "The label names to add" }))
+  }).pipe($I.annotate("LabelChange", { description: "Labels to add to an issue or pull request" }))
+) {}
+
+export declare namespace LabelChange {
+  /**
+   * `LabelChange` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly repository: string
+    readonly number: number
+    readonly labels: ReadonlyArray<string>
+  }
+}
+
+/**
+ * A label to remove from an issue or pull request
+ *
+ * @category models
+ */
+export class LabelRemoval extends S.Opaque<LabelRemoval, { readonly brand: unique symbol }>()(
+  S.Struct({
+    repository,
+    number: S.Int.pipe(S.annotateKey({ description: "The issue's or pull request's number" })),
+    label: S.String.pipe(S.annotateKey({ description: "The label name to remove" }))
+  }).pipe($I.annotate("LabelRemoval", { description: "A label to remove from an issue or pull request" }))
+) {}
+
+export declare namespace LabelRemoval {
+  /**
+   * `LabelRemoval` on the wire.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly repository: string
+    readonly number: number
+    readonly label: string
+  }
+}
+
 interface PassingPushQuery {
   readonly branch: string
   readonly limit: number
@@ -255,6 +307,10 @@ export interface CiGitHubShape {
   readonly greenNightHead: (branch: string) => Effect.Effect<O.Option<string>, RepoError>
   /** The current labels on a pull request. A missing pull request fails the lookup. */
   readonly pullRequestLabels: (pull: IssueRef) => Effect.Effect<PullRequestLabels, RepoError>
+  /** Adds labels to an issue or pull request, creating any missing label. */
+  readonly addLabels: (change: LabelChange) => Effect.Effect<void, RepoError>
+  /** Removes one label from an issue or pull request. */
+  readonly removeLabel: (removal: LabelRemoval) => Effect.Effect<void, RepoError>
   /** Every comment on an issue or a pull request, oldest first, every page. */
   readonly comments: (issue: IssueRef) => Effect.Effect<ReadonlyArray<IssueComment>, RepoError>
   /** Writes a comment's new body. */
@@ -404,6 +460,19 @@ class IssueDocument extends S.Opaque<IssueDocument, { readonly brand: unique sym
   )
 }
 
+/** The document that adds labels to an issue or pull request. */
+class LabelsDocument extends S.Opaque<LabelsDocument, { readonly brand: unique symbol }>()(
+  S.Struct({
+    labels: S.Array(S.String).pipe(S.annotateKey({ description: "The label names to add" }))
+  }).pipe($I.annotate("LabelsDocument", { description: "The JSON labels are added with" }))
+) {
+  static readonly FromJson = S.fromJsonString(LabelsDocument).pipe(
+    withStatics((codec) => ({
+      encodeEffect: S.encodeEffect(codec)
+    }))
+  )
+}
+
 /** The real GitHub over a cache of attempts' jobs given to it. */
 const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Layer.effect(
   CiGitHub,
@@ -508,6 +577,39 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       return yield* PullRequestLabels.FromJson.decodeEffect(said).pipe(
         Effect.mapError(RepoError.fromGhCodecError(step))
       )
+    })
+
+    const addLabels: CiGitHubShape["addLabels"] = Effect.fn("CiGitHub.addLabels")(function* (
+      change: LabelChange
+    ): Effect.fn.Return<void, RepoError> {
+      if (A.isReadonlyArrayEmpty(change.labels)) return
+      const step = `Adding labels to #${change.number}`
+      const document = yield* LabelsDocument.FromJson.encodeEffect(LabelsDocument.make({ labels: change.labels })).pipe(
+        Effect.mapError(RepoError.fromGhCodecError(step))
+      )
+      yield* send({
+        step,
+        method: "POST",
+        path: `repos/${change.repository}/issues/${change.number}/labels`,
+        document
+      })
+    })
+
+    const removeLabel: CiGitHubShape["removeLabel"] = Effect.fn("CiGitHub.removeLabel")(function* (
+      removal: LabelRemoval
+    ): Effect.fn.Return<void, RepoError> {
+      const step = `Removing label "${removal.label}" from #${removal.number}`
+      yield* gh({
+        step,
+        args: [
+          "api",
+          "-X",
+          "DELETE",
+          `repos/${removal.repository}/issues/${removal.number}/labels/${encodeURIComponent(removal.label)}`,
+          "--silent"
+        ],
+        stdin: ""
+      })
     })
 
     const comments: CiGitHubShape["comments"] = Effect.fn("CiGitHub.comments")(function* (
@@ -666,6 +768,8 @@ const CiGitHubOverCache: Layer.Layer<CiGitHub, never, Repo | CensusCache> = Laye
       passingPushHeads,
       greenNightHead,
       pullRequestLabels,
+      addLabels,
+      removeLabel,
       comments,
       editComment,
       addComment,

@@ -121,6 +121,8 @@ In [the exploration's decisions](../../explorations/ideal-architecture/decisions
 - [toml-test's common-17 path is respelled](../../explorations/ideal-architecture/decisions/2026-12-09-toml-fixture-path-respelled.md)
 - [Ported guard and TOML errors use their class names](../../explorations/ideal-architecture/decisions/2026-12-09-ported-guard-and-toml-errors-use-their-class-names.md)
 - [YAML structured scalar keys use compact JSON](decisions/2026-12-10-yaml-structured-scalar-keys-use-compact-json.md)
+- [JSON-LD property value tags only the decoded side](../../explorations/ideal-architecture/decisions/2026-12-10-rdf-jsonld-property-value-tags-decoded-only.md)
+- [ProvBundle tags only the decoded side for ProvO](../../explorations/ideal-architecture/decisions/2026-12-10-rdf-prov-bundle-tags-decoded-only.md)
 
 From before: [create-package round one](../../explorations/ideal-architecture/decisions/2026-11-29-create-package-round-one.md),
 [exact exports](../../explorations/ideal-architecture/decisions/2026-12-03-exact-exports-holds-where-no-later-decision-gives-pattern-keys.md),

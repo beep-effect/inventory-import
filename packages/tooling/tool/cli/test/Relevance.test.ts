@@ -203,14 +203,10 @@ describe("what a job is to a change", () => {
     expect(timesArtifactOf({ name: "Two reviewers on one draft", table: partitions })).toStrictEqual(O.none())
   })
 
-  it("allocates the laws alone for documents, and everything when the paths were not all read", () => {
+  it("allocates `laws-root` alone for documents, and everything when the paths were not all read", () => {
     const facts = { packages: [], taskReads: [], table: partitions }
     expect(allocatedFor({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"] }), ...facts })).toStrictEqual([
-      "laws-ledgers",
-      "laws-scratch",
-      "laws-heavy",
-      "laws-root",
-      "laws-documentation"
+      "laws-root"
     ])
     expect(
       allocatedFor({ pull: mergedPullOf({ number: 1, paths: ["docs/a.md"], fileCount: 200 }), ...facts })

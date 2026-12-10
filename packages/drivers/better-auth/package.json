@@ -29,12 +29,15 @@
     "test:slow": "vitest run --project slow"
   },
   "dependencies": {
+    "@alchemy.run/better-auth": "2.0.0-beta.88-62821d8",
     "@beep/identity": "workspace:*",
     "@beep/locale": "workspace:*",
     "@beep/observability": "workspace:*",
     "@beep/schema": "workspace:*",
+    "@better-auth/api-key": "catalog:",
     "@better-auth/oauth-provider": "catalog:",
     "@better-auth/passkey": "catalog:",
+    "alchemy": "2.0.0-beta.88-62821d8",
     "better-auth": "catalog:",
     "effect": "catalog:",
     "jose": "6.3.1"

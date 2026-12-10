@@ -1037,8 +1037,8 @@ layer(here)("CI's check", (it) => {
         A.flatMap(R.values(jobs), (job) => job.steps ?? []),
         (step) => O.exists(O.fromUndefinedOr(step.run), (run) => /beep check (packages|laws)\b/.test(run))
       )
-      // The four parts of the package checks and the two of the laws, each a step of its own.
-      expect(runs.length).toBe(6)
+      // The four parts of the package checks, the two of the laws matrix, and the two first-stage laws in `plan`.
+      expect(runs.length).toBe(8)
       // A host whose every source says something else: CI's own words and variables still win.
       const host = HostReadings.make({
         turboVariable: O.some("9"),

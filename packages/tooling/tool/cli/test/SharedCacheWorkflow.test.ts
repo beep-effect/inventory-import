@@ -59,9 +59,23 @@ const ciWorkflow = Effect.fn("ciWorkflow")(function* (): Effect.fn.Return<Workfl
   return yield* S.decodeUnknownEffect(Workflow)(parsed)
 })
 
-/** The jobs that run cached turbo tasks: each takes the shared cache. */
+/** The jobs that run cached turbo tasks and write on forcing runs: each takes the shared cache with write settings. */
 // literal-case: job names of the CI workflow
 const shared = ["laws", "parts", "model"] as const
+
+/**
+ * The jobs that run cached turbo tasks on pull requests alone and never write: each takes the shared cache read-only,
+ * with no write environment and no `--force`.
+ */
+// literal-case: job names of the CI workflow
+const readOnlyShared = ["plan"] as const
+
+const readOnlySettings = {
+  API: "${{ vars.TURBO_CACHE_API }}",
+  TEAM: "${{ vars.TURBO_CACHE_TEAM }}",
+  TOKEN: "${{ secrets.TURBO_CACHE_READ_TOKEN }}",
+  MODE: "local:rw,remote:r"
+}
 
 /**
  * The jobs whose turbo steps run with `--force`: `laws` and `parts` when the run writes and on the nightly run of
@@ -317,7 +331,7 @@ layer(here)("the shared cache in ci.yml", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* ciWorkflow()
       const turbo = R.keys(R.filter(jobs, (job) => A.some(job.steps ?? [], runsTurbo)))
-      expect(A.sort(turbo, byName)).toEqual(A.sort([...shared, ...localOnly], byName))
+      expect(A.sort(turbo, byName)).toEqual(A.sort([...shared, ...readOnlyShared, ...localOnly], byName))
     })
   )
 
@@ -327,6 +341,14 @@ layer(here)("the shared cache in ci.yml", (it) => {
       const { jobs } = yield* ciWorkflow()
       const expected = { environment: writeEnvironment, cacheFirst: true, name: "The shared cache", env: settings }
       for (const name of shared) expect(O.map(R.get(jobs, name), cacheOf), name).toEqual(O.some(expected))
+      const expectedReadOnly = {
+        environment: undefined,
+        cacheFirst: true,
+        name: "The shared cache",
+        env: readOnlySettings
+      }
+      for (const name of readOnlyShared)
+        expect(O.map(R.get(jobs, name), cacheOf), name).toEqual(O.some(expectedReadOnly))
     })
   )
 
@@ -399,7 +421,7 @@ layer(here)("the shared cache in ci.yml", (it) => {
     "a job without the shared cache names no write environment and calls no cache step",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError | S.SchemaError, Repo> {
       const { jobs } = yield* ciWorkflow()
-      const others = R.filter(jobs, (_, name) => !A.contains(shared, name))
+      const others = R.filter(jobs, (_, name) => !A.contains(shared, name) && !A.contains(readOnlyShared, name))
       expect(R.keys(others).length).toBeGreaterThan(0)
       for (const [name, job] of R.toEntries(others)) {
         // The preview deploys in its own environment, whose secrets are the preview account's, never the cache's.
