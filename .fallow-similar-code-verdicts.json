@@ -11333,6 +11333,33 @@
       "rationale": "routeOf chooses the source: the footer's sessions when it names any, else fromRegister; fromRegister reads only the register for units naming the pull request and says why the footer named nobody. One calls the other."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:85e7067a3eaa6290a9b4c6d67043c801b1423f81257be88c5407f4cb78f10707",
+      "review_key": "similar-code:review:v1:85189f598f9e7358083f27b217c89a477a560d5dbac6cfe2403586e8b707982c",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "The role's sessionWords names a session in a merge-fence refusal with its ids and model; the sweep's names a pull request's owner in a table cell with only its title and T3 thread. Different fields for different lines."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:93ded61e226a1774c1bbccdfdef927e2aa5183283a89bf9bc0797f37f8a34e74",
+      "review_key": "similar-code:review:v1:02b24ef7be6954d6e1a9f00b653d4258d7073a2b4903c80dd8895465ad6ac215",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Test fakes: the census support's runOf builds a census WorkflowRun; the sweep test's builds a SweepRun with its name, attempt and conclusion. They build different schemas for different services' fakes."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ace3a7aab4bfb20b70aaad0b1134157addac5f033a7ce48da6882f0bba6a8cc5",
+      "review_key": "similar-code:review:v1:2b398ce5d2ed4a0a2aa8677019724cdb74371aad5c8ebec39e695a5a94bdc8c4",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "sweepOf is the rule that sorts the open pull requests into standings; swept is the test helper that calls sweepOf over fakes with a fixed clock and returns its rows. The helper wraps the rule, it does not repeat it."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:c516e29cd0053fd82ad6692435f2c4cfe9dbac64e382b2bc2fe58e6c01ed0fdc",
       "review_key": "similar-code:review:v1:b83edfff00db015e0c8d2c20f4ac0c9163e13b88c2e562bbb60f380834b5fd68",
       "candidate_worthy": true,
