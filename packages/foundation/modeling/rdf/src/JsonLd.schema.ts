@@ -269,10 +269,14 @@ export declare namespace JsonLdNodeIdentifier {
   export type Encoded = IRIReference.Encoded | JsonLdBlankNodeIdentifier.Encoded
 }
 
-class JsonLdReferenceDecoded extends S.Opaque<JsonLdReferenceDecoded>()(
+class JsonLdReferenceDecoded extends S.Opaque<JsonLdReferenceDecoded, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Reference", {
     "@id": JsonLdNodeIdentifier.pipe(S.toType)
-  })
+  }).pipe(
+    $I.annotate("JsonLdReferenceDecoded", {
+      description: "Decoded JSON-LD node reference payload."
+    })
+  )
 ) {}
 
 /**
@@ -336,12 +340,16 @@ export declare namespace JsonLdReferenceValue {
   }
 }
 
-class JsonLdLiteralDecoded extends S.Opaque<JsonLdLiteralDecoded>()(
+class JsonLdLiteralDecoded extends S.Opaque<JsonLdLiteralDecoded, { readonly brand: unique symbol }>()(
   S.TaggedStruct("Literal", {
     "@value": JsonLdScalar.pipe(S.toType),
     "@type": IRIReference.pipe(S.toType, S.Option, S.withConstructorDefault(Effect.succeedNone)),
     "@language": S.Option(S.String).pipe(S.withConstructorDefault(Effect.succeedNone))
-  })
+  }).pipe(
+    $I.annotate("JsonLdLiteralDecoded", {
+      description: "Decoded JSON-LD literal value payload."
+    })
+  )
 ) {}
 
 /**
