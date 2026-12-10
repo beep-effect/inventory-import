@@ -260,8 +260,8 @@ jobs:
   # - The slow tests (workerd, a real D1 database, sign-in), which turbo replays until what they read changes; the one
   #   test that calls a real service (`test:live`), which it never replays; and the data grid typed on in a real
   #   browser. The app's slow tests are two halves (`SLOW_SHARD`, which the app's `slowShard` reads): the first, with
-  #   WriteLimits (255 to 368 s on cold runs), has the runner alone; the second shares its runner with the live test
-  #   and the browser grid, and every other workspace's slow tests have a runner of their own.
+  #   WriteLimits (255 to 368 s on cold runs), has the runner alone; the second shares its runner with the app's live
+  #   test, and every other workspace's slow tests share a runner with the browser grid.
   # - Two reviewers on one draft, in a real browser (the app CLI's `journey two-reviewers`; goals/repository-acceptance,
   #   step 4): Dana accepts a group, Marcus changes one of its rows, Dana undoes the group, and both screens are read
   #   after a reload, then the other journeys. It runs when the change reaches what those journeys go through
@@ -322,14 +322,14 @@ jobs:
       # workers each, not one, as the app's slow files ran one after another with three of the four cores idle
       # (run 47050687871; goals/ci-speed, step 15).
       - name: The slow tests and the live one
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-others') }}
         run: bunx turbo run test:slow test:live --filter=@inventory/app --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
           SLOW_SHARD: 2/2
-      # Every other workspace's slow tests, on a runner of their own: no `SLOW_SHARD`, which only the app's read.
+      # Every other workspace's slow tests, sharing a runner with the browser grid: no `SLOW_SHARD`, which only the app's read.
       - name: The other workspaces' slow tests
-        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-others') }}
+        if: ${{ !cancelled() && steps.verified.outcome == 'success' && contains(matrix.partitions, 'slow-grid') }}
         run: bunx turbo run test:slow test:live --filter='!@inventory/app' --summarize --continue --concurrency=2 ${{ (github.event_name == 'merge_group' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.pusher.name != 'github-merge-queue[bot]') && '--force' || '' }}
         env:
           VITEST_MAX_WORKERS: 2
