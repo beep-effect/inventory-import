@@ -72,8 +72,6 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
       - uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
@@ -101,9 +99,12 @@ jobs:
           restore-keys: |
             fallow-similar-code-vectors-${{ hashFiles('bun.lock') }}-
             fallow-similar-code-vectors-
+      # One file's functions against every function of the repository: fallow embeds them all to compare, whatever the
+      # push changed (a scan of the push's own change embeds nothing when it touched no function). This file always
+      # exists and stays well under fallow's 1,000,000 comparisons.
       - name: Every function's vector
         continue-on-error: true
-        run: bun run beep ci similar-code-scan HEAD^1 "$RUNNER_TEMP/similar-code.json"
+        run: bunx fallow similar-code --file packages/tooling/tool/cli/src/commands/Ci/SimilarCode.task.ts --format json --quiet --output-file "$RUNNER_TEMP/similar-code.json"
       - uses: actions/cache/save@v6
         if: ${{ !cancelled() && steps.vectors.outputs.cache-hit != 'true' }}
         with:

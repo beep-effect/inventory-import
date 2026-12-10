@@ -28,11 +28,6 @@ export class SignInCodeUndelivered extends S.TaggedError<SignInCodeUndelivered, 
   { description: "A sign-in code was not accepted for sending" }
 ) {}
 
-/**
- * A sign-in code was not accepted for sending
- *
- * @category errors
- */
 export declare namespace SignInCodeUndelivered {
   /**
    * The provider that refused delivery and its error tag.

@@ -35,9 +35,11 @@ const readerTextLeftOut = [
   "packages/foundation/modeling/jsonl/",
   "packages/foundation/modeling/toml/",
   "packages/foundation/modeling/glob/",
+  "packages/foundation/modeling/rdf/",
   "packages/foundation/modeling/spdx/",
-  "packages/foundation/modeling/yaml/",
-  "packages/foundation/modeling/markdown/"
+  "packages/foundation/modeling/text/",
+  "packages/foundation/modeling/markdown/",
+  "packages/foundation/modeling/yaml/"
 ]
 
 /** Reader formatting goes through the shared locale package and catalogs are checked against their cases.
