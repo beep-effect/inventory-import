@@ -10,8 +10,6 @@ options:
   - "Wait for upstream"
 recommended: "Pin 62821d8 now"
 answer: "Pin 62821d8 now"
-governs:
-  - vendor/alchemy/sources.json
 ---
 
 [alchemy-run/alchemy#3873](https://github.com/alchemy-run/alchemy/pull/3873) ("feat(ontology): classes and

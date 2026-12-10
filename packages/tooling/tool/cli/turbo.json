@@ -10,22 +10,6 @@
     // no inputs (every file git would commit), a law names every file under the root and leaves out by name what
     // .gitignore leaves out, since a glob from the root does not read .gitignore.
     //
-    // The Alchemy packages kept as files are the ones `vendor/alchemy/sources.json` names, hash for hash, and the
-    // overrides, every package.json git lists, the README's table and the lockfile agree with it (`beep vendor alchemy
-    // check`). About a second, so it runs every time.
-    "alchemy:check": {
-      "cache": false,
-      "inputs": [
-        "$TURBO_ROOT$/.gitignore",
-        "$TURBO_ROOT$/vendor/alchemy/**",
-        "$TURBO_ROOT$/**/package.json",
-        "$TURBO_ROOT$/bun.lock",
-        "!$TURBO_ROOT$/**/node_modules/**",
-        "!$TURBO_ROOT$/.claude/worktrees/**",
-        "src/**"
-      ],
-      "outputs": []
-    },
     // No type assertion is written (oxlint, `.oxlintrc.assertions.jsonc`, from the root), and its lists only shrink
     // (`beep laws assertions`).
     "assertions:check": {
@@ -784,8 +768,8 @@
       "outputs": []
     },
     // bun.lock says what every package.json asks for, so a fresh `bun install` changes nothing (`beep deps
-    // lockfile`). A copy of the manifests, and the patches and `file:` packages they name, is resolved again from
-    // bun's cache, never the network, and compared with bun.lock byte for byte; the working tree is never written.
+    // lockfile`). A copy of the manifests, and the patches they name, is resolved again from bun's cache, never
+    // the network, and compared with bun.lock byte for byte; the working tree is never written.
     // bun's own `--frozen-lockfile` misses a workspace's `workspace:*` dependency that bun.lock lacks.
     "lockfile:check": {
       "dependsOn": ["transit"],
@@ -794,7 +778,6 @@
         "$TURBO_ROOT$/apps/**/package.json",
         "$TURBO_ROOT$/packages/**/package.json",
         "$TURBO_ROOT$/packages/patches/**",
-        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
         "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/bunfig.toml",
         "src/**",
@@ -1061,13 +1044,12 @@
     // runs every time; it takes about a second.
     "patches:check": { "cache": false },
     // Each patch's test fails beside the package with that one patch left out and the others applied (`beep patches
-    // prove`): the patches and their tests, the kept files they are applied to, and what the tests are run with.
+    // prove`): the patches and their tests, the release bun.lock names, and what the tests are run with.
     "patches:prove": {
       "dependsOn": ["transit"],
       "inputs": [
         "$TURBO_ROOT$/packages/patches/**",
         "!$TURBO_ROOT$/packages/patches/node_modules/**",
-        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/bun.lock",
         "src/**",
@@ -1883,7 +1865,6 @@
         "$TURBO_ROOT$/apps/**/wrangler*.jsonc",
         "$TURBO_ROOT$/packages/**/wrangler*.jsonc",
         "$TURBO_ROOT$/packages/**/src/**/*.ts",
-        "$TURBO_ROOT$/vendor/alchemy/sources.json",
         "$TURBO_ROOT$/bun.lock",
         "!$TURBO_ROOT$/**/node_modules/**",
         "$TURBO_ROOT$/turbo.json"

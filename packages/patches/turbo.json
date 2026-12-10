@@ -21,13 +21,14 @@
       "inputs": ["*.patch", "$TURBO_ROOT$/package.json"]
     },
     // A patch's test proves a small model with the patched package. What it reads beyond this folder (the patches
-    // are here, and the file bun applies): the kept file the patches are applied to, and the root's package.json,
-    // which says which file bun applies to which package. bun.lock holds a patch's path and never its content.
+    // are here, and the file bun applies): the release bun.lock names, which the patches are applied to, and the
+    // root's package.json, which says which file bun applies to which package. bun.lock holds a patch's path and
+    // never its content.
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json"
       ],
       "outputs": []
@@ -40,7 +41,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/vitest.shared.ts",
-        "$TURBO_ROOT$/vendor/alchemy/*.tgz",
+        "$TURBO_ROOT$/bun.lock",
         "$TURBO_ROOT$/package.json"
       ],
       "outputs": []

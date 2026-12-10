@@ -122,6 +122,32 @@ describe("docs check, a plan against main", () => {
   )
 
   it.effect(
+    "holds a plan whose only change is taking out a link to a file the branch deleted",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
+      const linked = plan({
+        rows: ["| 1 | One | nothing | done |", "| 2 | Two | 1 | doing |"],
+        after: ["", "[the README](../../vendor/alchemy/README.md) says so."]
+      })
+      const unlinked = plan({
+        rows: ["| 1 | One | nothing | done |", "| 2 | Two | 1 | doing |"],
+        after: ["", "the README says so."]
+      })
+      const report = yield* inTree(
+        { "goals/a/PLAN.md": linked, "vendor/alchemy/README.md": "The pin.\n" },
+        Effect.gen(function* () {
+          const repo = yield* Repo
+          yield* onMain()
+          yield* repo.remove(repo.join(repo.root, "vendor/alchemy/README.md"))
+          yield* repo.write(repo.join(repo.root, "goals/a/PLAN.md"), unlinked)
+          yield* repo.write(repo.join(repo.root, "src/a.ts"), "export const a = 1\n")
+          return yield* planChanges()
+        })
+      )
+      expect(report).toEqual([found.Held.make({ plans: 1 })])
+    })
+  )
+
+  it.effect(
     "does not compare a branch whose changed files are all Markdown, so a plan's owner reshapes it",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const report = yield* inTree(

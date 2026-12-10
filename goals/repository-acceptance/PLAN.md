@@ -114,7 +114,7 @@ moved to `449ba5c`, and the patches are now 7 to 3 packages.
   move that passed ended with "Nothing is committed. Read `git status` and `git diff`, then commit.", and the README
   said the same, so leaving a rehearsal or an unwanted build meant working out the line by hand. Now a move that passes
   ends with the same line (`wayBack` in `packages/tooling/tool/cli/src/commands/Alchemy/AlchemyRepin.task.ts`), and
-  [the README](../../vendor/alchemy/README.md) says so. Rerun with the fix, `bun run beep vendor alchemy repin 8ccd5f2
+  the README says so. Rerun with the fix, `bun run beep vendor alchemy repin 8ccd5f2
   --no-full-check` (76 s, steps 1 to 9 passed) ended "To leave the move instead: `git checkout HEAD -- <17 files>
   vendor/alchemy/README.md vendor/alchemy/sources.json vendor/alchemy && git clean -f -- vendor/alchemy && bun
   install`". That line, run as printed, gave back the starting tree with nothing untracked and no file of

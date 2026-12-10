@@ -1,7 +1,7 @@
 /**
  * The root command, `beep`, as a person meets it: its help names every group and command it mounts, and a flag it
  * does not know is named on standard error. Parsing runs no command, so the services are the real ones, built on this
- * repository, and nothing they reach is started: no request goes to the Alchemy registry and the proxy is not opened.
+ * repository, and nothing they reach is started.
  *
  * @packageDocumentation
  */
@@ -27,9 +27,6 @@ import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import { rootCommand } from "@beep/repo-cli/Root"
 
 import { Repo } from "../src/Repo.service.ts"
-import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
-import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
-import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
 import { CacheWorker } from "../src/commands/Cache/CacheWorker.service.ts"
 import { TurboCache } from "../src/commands/Cache/TurboCache.service.ts"
 import { CheckRecorder } from "../src/commands/Check/CheckRecorder.service.ts"
@@ -67,9 +64,6 @@ const services = Layer.mergeAll(
   MergeCheckLive,
   SessionSourcesLive,
   CheckedOutLive,
-  AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
-  Deflate.layer,
-  RefusingProxy.layer,
   HostBudget.layer,
   secretCaptureLive,
   // The recorder that records nothing: a test writes no line to the host's records.
@@ -162,11 +156,9 @@ layer(services)("beep, the root command", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       never,
-      | AlchemyRegistry
       | CacheWorker
       | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
-      | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
@@ -182,7 +174,6 @@ layer(services)("beep, the root command", (it) => {
       | MergeCheck
       | MergeGitHub
       | Path.Path
-      | RefusingProxy
       | Repo
       | Scope.Scope
       | SessionSources
@@ -204,11 +195,9 @@ layer(services)("beep, the root command", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       never,
-      | AlchemyRegistry
       | CacheWorker
       | CheckRecorder
       | ChildProcessSpawner.ChildProcessSpawner
-      | Deflate
       | Digest.Digest
       | FileSystem.FileSystem
       | GitHub
@@ -224,7 +213,6 @@ layer(services)("beep, the root command", (it) => {
       | MergeCheck
       | MergeGitHub
       | Path.Path
-      | RefusingProxy
       | Repo
       | Scope.Scope
       | SessionSources

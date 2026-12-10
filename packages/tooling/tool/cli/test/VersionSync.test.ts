@@ -560,20 +560,11 @@ describe("version-sync", () => {
   )
 
   it.effect(
-    "Alchemy kept as files: each dependency is its version at the pinned commit, each override its file",
+    "Alchemy follows the alchemy the package.json files state, and a leftover sources.json does not pin them",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {
       const result = yield* run(
         {
-          "package.json": lines([
-            "{",
-            '  "name": "root",',
-            '  "workspaces": ["packages/*"],',
-            '  "overrides": {',
-            '    "@alchemy.run/cloudflare": "file:vendor/alchemy/alchemy.run-cloudflare-aaa1111.tgz",',
-            '    "alchemy": "file:vendor/alchemy/alchemy-bbb2222.tgz"',
-            "  }",
-            "}"
-          ]),
+          "package.json": lines(["{", '  "name": "root",', '  "workspaces": ["packages/*"]', "}"]),
           "vendor/alchemy/sources.json": json({
             commit: "bbb2222",
             packages: [
@@ -589,23 +580,20 @@ describe("version-sync", () => {
             "{",
             '  "name": "@x/infra",',
             '  "dependencies": {',
-            '    "@alchemy.run/cloudflare": "2.0.0-beta.87-aaa1111",',
-            '    "alchemy": "2.0.0-beta.88-bbb2222"',
+            '    "@alchemy.run/cloudflare": "2.0.0-beta.87",',
+            '    "alchemy": "2.0.0-beta.88"',
             "  }",
             "}"
           ])
         },
-        { files: ["package.json", "packages/infra/package.json"] }
+        { files: ["packages/infra/package.json"] }
       )
       expect(result.before).toEqual([
-        "err: version-sync FAIL  2 places differ from what they are derived from (`bun run version-sync -- --write` writes them)",
-        "err:   package.json:5  a kept package's override, from vendor/alchemy/sources.json: found file:vendor/alchemy/alchemy.run-cloudflare-aaa1111.tgz, expected file:vendor/alchemy/alchemy.run-cloudflare-bbb2222.tgz",
-        "err:   packages/infra/package.json:4  a kept package's version and commit, from vendor/alchemy/sources.json: found 2.0.0-beta.87-aaa1111, expected 2.0.0-beta.88-bbb2222"
+        "err: version-sync FAIL  1 place differs from what it is derived from (`bun run version-sync -- --write` writes it)",
+        "err:   packages/infra/package.json:4  an Alchemy package's version, from `alchemy`: found 2.0.0-beta.87, expected 2.0.0-beta.88"
       ])
-      expect(result.files["packages/infra/package.json"]).toContain(
-        '"@alchemy.run/cloudflare": "2.0.0-beta.88-bbb2222"'
-      )
-      expect(result.files["package.json"]).toContain("file:vendor/alchemy/alchemy.run-cloudflare-bbb2222.tgz")
+      expect(result.files["packages/infra/package.json"]).toContain('"@alchemy.run/cloudflare": "2.0.0-beta.88"')
+      expect(result.files["vendor/alchemy/sources.json"]).toBeUndefined()
       expect(result.after[0]).toMatch(/^out: version-sync OK /)
       expect(result.again).toEqual(result.after)
     })

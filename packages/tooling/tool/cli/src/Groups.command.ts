@@ -90,23 +90,8 @@ const pullRequestLayers = (loaded: {
     loaded.checkedOut.CheckedOutLive
   ] as const
 
-/** The services `vendor alchemy` runs with: the library's registry over fetch, deflate and the refusing proxy. */
-const alchemyModules = {
-  registry: Effect.promise(() => import("./commands/Alchemy/AlchemyRegistry.service.ts")),
-  deflate: Effect.promise(() => import("./commands/Alchemy/Deflate.service.ts")),
-  proxy: Effect.promise(() => import("./commands/Alchemy/RefusingProxy.service.ts")),
-  fetchClient: Effect.promise(() => import("effect/http/FetchHttpClient"))
-}
-
-/** The layers of the library's services, once loaded. */
-const alchemyLayers = (loaded: {
-  readonly [K in keyof typeof alchemyModules]: Effect.Success<(typeof alchemyModules)[K]>
-}) =>
-  [
-    loaded.registry.AlchemyRegistry.layer.pipe(Layer.provide(loaded.fetchClient.layer)),
-    loaded.deflate.Deflate.layer,
-    loaded.proxy.RefusingProxy.layer
-  ] as const
+/** Fetch, for the cache Worker. */
+const fetchClient = Effect.promise(() => import("effect/http/FetchHttpClient"))
 
 /** The guard a run starts beside each child it must not outlive, loaded for a group whose commands run such children. */
 const guarding = Effect.promise(() => import("./commands/Guard/RunGuard.service.ts"))
@@ -124,8 +109,8 @@ const forwarded = (cli: "agents" | "app" | "map" | "ontology") => (call: Call) =
 
 /**
  * The whole tree, with what the commands run with: the workstation's tools, vitest, GitHub, the merge gate's checks
- * and a session's sources (`pr`), the branch checked out in a folder, the library's registry, deflate and the refusing
- * proxy (`vendor alchemy`), the host a check runs on, what the commands left on it (`leftovers`), and the repository.
+ * and a session's sources (`pr`), the branch checked out in a folder, fetch for the cache Worker, the host a check
+ * runs on, what the commands left on it (`leftovers`), and the repository.
  */
 const whole = (call: Call) =>
   Effect.all(
@@ -137,7 +122,7 @@ const whole = (call: Call) =>
       workstation: Effect.promise(() => import("./commands/Infra/Workstation.service.ts")),
       vitest: Effect.promise(() => import("./commands/Mutants/Vitest.service.ts")),
       ...pullRequestModules,
-      ...alchemyModules,
+      fetchClient,
       secrets: Effect.promise(() => import("./commands/Secrets/SecretCapture.service.ts")),
       leftoverHost: Effect.promise(() => import("./commands/Leftovers/LeftoverHost.service.ts")),
       signals: Effect.promise(() => import("./commands/Check/ProcessSignals.service.ts")),
@@ -154,7 +139,6 @@ const whole = (call: Call) =>
           loaded.workstation.Workstation.layer,
           loaded.vitest.Vitest.layer,
           ...pullRequestLayers(loaded),
-          ...alchemyLayers(loaded),
           loaded.secrets.secretCaptureLive,
           loaded.leftoverHost.LeftoverHost.layer.pipe(Layer.provide(loaded.recording.table.ProcessTable.layer)),
           loaded.signals.ProcessSignals.layer,
@@ -508,19 +492,9 @@ const groups = {
       withRepo
     ),
   vendor: (call: Call) =>
-    Effect.flatMap(
-      Effect.all(
-        {
-          vendor: Effect.promise(() => import("./commands/Vendor/Vendor.command.ts")),
-          ...alchemyModules,
-          repo
-        },
-        { concurrency: 1 }
-      ),
-      (loaded) =>
-        given(Layer.mergeAll(...alchemyLayers(loaded)).pipe(Layer.provideMerge(loaded.repo.Repo.layer())))(
-          alone(loaded.vendor.vendorCommand)(call)
-        )
+    Effect.promise(() => import("./commands/Vendor/Vendor.command.ts")).pipe(
+      Effect.flatMap(({ vendorCommand }) => alone(vendorCommand)(call)),
+      withRepo
     ),
   "version-sync": (call: Call) =>
     Effect.promise(() => import("./commands/VersionSync/VersionSync.command.ts")).pipe(

@@ -62,7 +62,6 @@ export const EFFECT_MODULE_NEEDS: Readonly<Record<string, A.NonEmptyReadonlyArra
   "@effect/platform-node-shared": ["wiring", "files-processes", "network", "distributed", "crypto"],
   "@effect/sql-d1": ["storage"],
   "@effect/sql-libsql": ["storage"],
-  "@effect/sql-sqlite-do": ["storage"],
   "@effect/vitest": ["testing"],
   "effect/ai/AgUi": ["ai"],
   "effect/ai/AgUiSchema": ["ai"],

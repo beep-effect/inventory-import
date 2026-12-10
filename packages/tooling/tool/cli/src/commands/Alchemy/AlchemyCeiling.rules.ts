@@ -493,24 +493,18 @@ export const releasesWords = (releases: ReadonlyArray<AlchemyRelease>): string =
   )
 
 /**
- * The closing sentence. For npm's newest releases: every block held and the way out open, or how many are not and the
- * pin stays. For the releases installed, which the code type-checks against: every block held, or the count of the
- * command's own mistakes.
+ * The closing sentence for the releases installed, which the code type-checks against: every block held, or the count
+ * of the command's own mistakes.
  *
  * @category formatting
  */
 export const ceilingSentence = (input: {
-  readonly installed: boolean
   readonly releases: ReadonlyArray<AlchemyRelease>
   readonly blocks: number
   readonly gaps: number
 }): string => {
-  const what = `${input.installed ? "The releases installed" : "npm's newest releases"} (${releasesWords(input.releases)})`
-  if (input.installed)
-    return input.gaps === 0
-      ? `${what} hold all ${input.blocks} blocks of Alchemy the code imports, as they must: the code type-checks against them.`
-      : `${what} do not hold ${input.gaps} of the ${input.blocks} blocks of Alchemy the code imports, though the code type-checks against them: the command misreads them.`
+  const what = `The releases installed (${releasesWords(input.releases)})`
   return input.gaps === 0
-    ? `${what} hold all ${input.blocks} blocks of Alchemy the code imports: the way out of the pin is open, as vendor/alchemy/README.md says ("The way out").`
-    : `${what} do not hold ${input.gaps} of the ${input.blocks} blocks of Alchemy the code imports; the pin stays.`
+    ? `${what} hold all ${input.blocks} blocks of Alchemy the code imports, as they must: the code type-checks against them.`
+    : `${what} do not hold ${input.gaps} of the ${input.blocks} blocks of Alchemy the code imports, though the code type-checks against them: the command misreads them.`
 }

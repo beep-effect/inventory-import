@@ -186,17 +186,14 @@ describe("gapsIn", () => {
 describe("ceilingSentence", () => {
   const releases = [AlchemyRelease.make({ name: "alchemy", version: "2.0.0-beta.88", from: "npm" })]
 
-  it("says the way out is open when npm's newest releases hold every block, and the pin stays otherwise", () => {
-    expect(ceilingSentence({ installed: false, releases, blocks: 3, gaps: 0 })).toBe(
-      `npm's newest releases (alchemy 2.0.0-beta.88) hold all 3 blocks of Alchemy the code imports: the way out of the pin is open, as vendor/alchemy/README.md says ("The way out").`
-    )
-    expect(ceilingSentence({ installed: false, releases, blocks: 3, gaps: 1 })).toBe(
-      "npm's newest releases (alchemy 2.0.0-beta.88) do not hold 1 of the 3 blocks of Alchemy the code imports; the pin stays."
+  it("says the installed releases hold every block the code imports", () => {
+    expect(ceilingSentence({ releases, blocks: 3, gaps: 0 })).toBe(
+      "The releases installed (alchemy 2.0.0-beta.88) hold all 3 blocks of Alchemy the code imports, as they must: the code type-checks against them."
     )
   })
 
   it("names a gap in the releases installed as the command's own mistake", () => {
-    expect(ceilingSentence({ installed: true, releases, blocks: 3, gaps: 1 })).toBe(
+    expect(ceilingSentence({ releases, blocks: 3, gaps: 1 })).toBe(
       "The releases installed (alchemy 2.0.0-beta.88) do not hold 1 of the 3 blocks of Alchemy the code imports, though the code type-checks against them: the command misreads them."
     )
   })

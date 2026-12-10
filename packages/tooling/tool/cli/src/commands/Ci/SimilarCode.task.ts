@@ -30,8 +30,25 @@ import { RepoError } from "../../Cli.errors.ts"
 import { Repo } from "../../Repo.service.ts"
 import type { Line } from "../../Report.schema.ts"
 import { emit, err, out } from "../../Report.schema.ts"
+import { readEntries, readLine } from "../../Text.schema.ts"
 import { $I } from "../../internal/identity.ts"
-import { gitListed } from "../Alchemy/AlchemyCheck.check.ts"
+
+/**
+ * The paths `git ls-files -z` prints for `args`, in git's order: a failure of git is a `RepoError` with its first line.
+ *
+ * @category programs
+ */
+const gitListed = Effect.fn("SimilarCode.gitListed")(function* (
+  args: ReadonlyArray<string>
+): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
+  const repo = yield* Repo
+  const listed = yield* repo.run("git", ["ls-files", "-z", ...args])
+  if (listed.code !== 0) {
+    const said = yield* readLine(listed.stderr)
+    return yield* RepoError.make({ path: "git", message: `git ls-files failed: ${said}` })
+  }
+  return yield* readEntries(listed.stdout)
+})
 
 /**
  * The committed verdicts file, from the root.

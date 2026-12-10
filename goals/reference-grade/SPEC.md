@@ -70,7 +70,7 @@ most of it is research.
   84,000 and `goals/` 28,000, 32 of its 41 goals done: the archive. Nothing tells an agent from another project which
   is which.
 - **Alchemy.** 19 packages of one commit, `449ba5c`, kept as files, for `@alchemy.run/domain`'s blocks that exist
-  only on the library's `main` ([vendor/alchemy/README.md](../../vendor/alchemy/README.md)). The repin was rehearsed
+  only on the library's `main` (vendor/alchemy/README.md). The repin was rehearsed
   ([repository-acceptance](../repository-acceptance/PLAN.md), step 2). The session found no check that says when a
   published release holds what the pin is kept for.
 - **Not run.** The app was not opened. Type-check and tests ran in two packages only.

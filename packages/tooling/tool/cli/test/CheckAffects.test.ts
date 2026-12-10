@@ -17,9 +17,6 @@ import { rootCommand } from "@beep/repo-cli/Root"
 
 import { RepoError } from "../src/Cli.errors.ts"
 import { Repo } from "../src/Repo.service.ts"
-import { AlchemyRegistry } from "../src/commands/Alchemy/AlchemyRegistry.service.ts"
-import { Deflate } from "../src/commands/Alchemy/Deflate.service.ts"
-import { RefusingProxy } from "../src/commands/Alchemy/RefusingProxy.service.ts"
 import { CacheWorker } from "../src/commands/Cache/CacheWorker.service.ts"
 import {
   AffectsInput,
@@ -238,9 +235,6 @@ const runRoot = Effect.gen(function* () {
     MergeCheckLive,
     SessionSourcesLive,
     CheckedOutLive,
-    AlchemyRegistry.layer.pipe(Layer.provide(FetchHttpClient.layer)),
-    Deflate.layer,
-    RefusingProxy.layer,
     ProcessSignals.layer,
     secretCaptureLive,
     LeftoverHost.layer.pipe(Layer.provide(ProcessTable.layer)),

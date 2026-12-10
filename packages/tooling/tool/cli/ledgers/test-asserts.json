@@ -1,5 +1,4 @@
 {
-  "packages/tooling/tool/cli/test/AlchemyCommand.test.ts": 1,
   "packages/tooling/tool/cli/test/AtomBuilds.test.ts": 2,
   "packages/tooling/tool/cli/test/CreatePackage.test.ts": 1,
   "packages/tooling/tool/cli/test/EffectIdiomsCommand.test.ts": 1,
