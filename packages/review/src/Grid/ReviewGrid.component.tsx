@@ -243,9 +243,15 @@ function ReviewGridHeading(props: ReviewGridHeadingProps) {
   )
 }
 
-/** The width of a loading line's bar, varied along the line and down the table. */
-const skeletonWidth = (place: number): string =>
-  place % 3 === 0 ? "h-3.5 w-2/3" : place % 3 === 1 ? "h-3.5 w-1/2" : "h-3.5 w-4/5"
+/** What `ReviewGridSkeletonBar` draws from: the bar's place, along the line and down the table. */
+type ReviewGridSkeletonBarProps = { readonly place: number }
+
+/** A loading line's bar, its width varied along the line and down the table. */
+function ReviewGridSkeletonBar(props: ReviewGridSkeletonBarProps) {
+  if (props.place % 3 === 0) return <Skeleton className="h-3.5 w-2/3" />
+  if (props.place % 3 === 1) return <Skeleton className="h-3.5 w-1/2" />
+  return <Skeleton className="h-3.5 w-4/5" />
+}
 
 /** What `ReviewGridSkeleton` draws from: how many cells a line spans. */
 type ReviewGridSkeletonProps = { readonly span: number }
@@ -257,7 +263,7 @@ function ReviewGridSkeleton(props: ReviewGridSkeletonProps) {
     <StickyTableRow key={index}>
       {A.makeBy(span, (at) => (
         <StickyTableCell key={at}>
-          {at === span - 1 ? null : <Skeleton className={skeletonWidth(index + at)} />}
+          {at === span - 1 ? null : <ReviewGridSkeletonBar place={index + at} />}
         </StickyTableCell>
       ))}
     </StickyTableRow>
