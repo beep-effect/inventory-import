@@ -1,0 +1,177 @@
+/**
+ * The Result step's read: the model's counts and every page of its rows once the confirm's items are written, "Writing
+ * your items" with no rows while they are being written, and the result today's read stored for an import the model
+ * has no record of.
+ *
+ * @packageDocumentation
+ */
+
+import { describe, expect, it } from "@effect/vitest"
+import { assertSome, assertTrue } from "@effect/vitest/utils"
+import * as DateTime from "effect/DateTime"
+import * as Effect from "effect/Effect"
+import * as MutableRef from "effect/MutableRef"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import type * as Scope from "effect/Scope"
+import * as AtomRegistry from "effect/reactivity/AtomRegistry"
+
+import { DecidedBy } from "@inventory/catalog-contract/Import/values/DecidedBy.value"
+import { ImportResult } from "@inventory/catalog-contract/Import/values/ImportResult.value"
+import { OutcomeReason, RowOutcome } from "@inventory/catalog-contract/Import/values/RowOutcome.value"
+import { writing, written } from "@inventory/catalog-domain/Draft/values/ResultCounts.value"
+import { importViewOf } from "@inventory/catalog-web/Import/ImportView.atoms"
+import { ResultAnswer, resultAnswerOf, shownResultOf } from "@inventory/catalog-web/Result/ResultRead.atoms"
+import { shownRowsOf } from "@inventory/catalog-web/Result/ResultStep.atoms"
+import { settle } from "@inventory/client/TestWorld"
+
+import { importId, registryOnTestClock, registryStart, viewAt } from "../support/catalog.ts"
+import type { ResultModel } from "../support/resultModel.ts"
+import { noModelRecord, resultModelWith } from "../support/resultModel.ts"
+
+const importedAt = DateTime.makeUnsafe("2026-11-19T05:06:15.445Z")
+const bolt = RowOutcome.cases.Created.make({ rowNumber: 2, part: O.none(), sku: "BOLT", name: "Hex bolt" })
+const nut = RowOutcome.cases.Created.make({ rowNumber: 3, part: O.none(), sku: "NUT", name: "Hex nut" })
+const washer = RowOutcome.cases.Already.make({
+  rowNumber: 4,
+  part: O.none(),
+  sku: "WASHER",
+  name: "Washer",
+  reason: OutcomeReason.cases.AsWritten.make({ text: "Already stored." })
+})
+const pin = RowOutcome.cases.NotImported.make({
+  rowNumber: 5,
+  part: O.none(),
+  sku: "PIN",
+  name: "Cotter pin",
+  reason: OutcomeReason.cases.AsWritten.make({ text: "Cost is missing." }),
+  decidedBy: DecidedBy.cases.Nobody.make({})
+})
+
+/** What today's read of the import stored: one row created, which none of the model's answers below says. */
+const stored = ImportResult.make({
+  importedBy: "Dana Whitfield",
+  importedAt,
+  created: 1,
+  updated: 0,
+  already: 0,
+  notImported: 0,
+  takenBack: 0,
+  fixed: { rows: 0, cells: 0 },
+  rows: [bolt]
+})
+
+/** A page on a confirmed import, whose today's read answers `result` and whose model is `model`. */
+const resultPage = (input: { readonly model: ResultModel; readonly result: O.Option<ImportResult> }) =>
+  registryOnTestClock({
+    ...registryStart,
+    model: O.some(input.model.client),
+    endpoints: {
+      imports: { get: () => Effect.succeed(viewAt({ revision: 4, status: "Imported", result: input.result })) }
+    }
+  })
+
+describe("the Result step's read", () => {
+  it.effect(
+    "makes the model's counts and every page of its rows, in order, into a result that adds up",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const model = yield* resultModelWith({
+        counts: Effect.succeed(
+          written({
+            importedBy: "Dana Whitfield",
+            importedAt,
+            created: 2,
+            updated: 0,
+            already: 1,
+            notImported: 1,
+            takenBack: 0,
+            rows: 4,
+            fixedRows: 1,
+            fixedCells: 2
+          })
+        ),
+        pages: [[bolt, nut], [washer], [pin]]
+      })
+      // Today's read holds no result: whatever the step shows comes from the model.
+      const registry = yield* resultPage({ model, result: O.none() })
+      registry.mount(shownResultOf(importId))
+      const answer = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
+      expect(ResultAnswer.$is("Counted")(answer)).toBe(true)
+      const shown = registry.get(shownResultOf(importId))
+      assertSome(
+        O.map(shown, (result) => ({
+          counts: [result.created, result.updated, result.already, result.notImported, result.takenBack],
+          fixed: result.fixed,
+          rows: result.rows,
+          addsUp: ImportResult.is(result)
+        })),
+        { counts: [2, 0, 1, 1, 0], fixed: { rows: 1, cells: 2 }, rows: [bolt, nut, washer, pin], addsUp: true }
+      )
+      // Each page asked with the cursor the one before handed out, to the last.
+      expect(MutableRef.get(model.asked)).toEqual([O.none(), O.some("1"), O.some("2")])
+    })
+  )
+
+  it.effect(
+    "refuses counts the rows do not add up to, and shows no result",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      // The model says two rows were created; its pages hold one.
+      const model = yield* resultModelWith({
+        counts: Effect.succeed(
+          written({
+            importedBy: "Dana Whitfield",
+            importedAt,
+            created: 2,
+            updated: 0,
+            already: 0,
+            notImported: 0,
+            takenBack: 0,
+            rows: 2,
+            fixedRows: 0,
+            fixedCells: 0
+          })
+        ),
+        pages: [[bolt]]
+      })
+      const registry = yield* resultPage({ model, result: O.some(stored) })
+      registry.mount(shownResultOf(importId))
+      const read = yield* Effect.flip(
+        AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
+      )
+      assertTrue(S.isSchemaError(read))
+      expect(registry.get(shownResultOf(importId))).toEqual(O.none())
+    })
+  )
+
+  it.effect(
+    "keeps the result today's read stored for an import the model has no record of",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const registry = yield* resultPage({ model: yield* noModelRecord, result: O.some(stored) })
+      registry.mount(shownResultOf(importId))
+      const answer = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
+      expect(answer).toEqual(ResultAnswer.Stored({ result: O.some(stored) }))
+      expect(registry.get(shownResultOf(importId))).toEqual(O.some(stored))
+    })
+  )
+
+  it.effect(
+    "says the items are being written, with who and when and no rows, while the model says so",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, unknown, Scope.Scope> {
+      const model = yield* resultModelWith({
+        counts: Effect.succeed(writing({ importedBy: "Dana Whitfield", importedAt })),
+        pages: [[bolt]]
+      })
+      // Today's read already holds a result: while the model says the items are being written, it is not shown.
+      const registry = yield* resultPage({ model, result: O.some(stored) })
+      registry.mount(importViewOf(importId))
+      registry.mount(shownRowsOf(importId))
+      const answer = yield* AtomRegistry.getResult(registry, resultAnswerOf(importId), { suspendOnWaiting: true })
+      yield* settle
+      expect(answer).toEqual(ResultAnswer.Writing({ confirmed: O.some({ importedBy: "Dana Whitfield", importedAt }) }))
+      expect(registry.get(shownResultOf(importId))).toEqual(O.none())
+      expect(registry.get(shownRowsOf(importId))).toEqual([])
+      // No page of rows is asked while the items are being written.
+      expect(MutableRef.get(model.asked)).toEqual([])
+    })
+  )
+})
