@@ -131,7 +131,6 @@ describe("WorkflowRunner on the saga engine", () => {
         const id = yield* CustomerRun.execute({ run, event: "submit", payload: {}, step: 0 }, { discard: true })
         const first = yield* awaitComplete(id)
         yield* CustomerRun.resume(id)
-        yield* Effect.sleep("200 millis")
         const again = yield* awaitComplete(id)
         expect({
           recorded,

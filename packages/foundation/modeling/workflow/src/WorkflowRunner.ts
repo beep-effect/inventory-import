@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
 import * as Layer from "effect/Layer"
 import * as MutableHashMap from "effect/MutableHashMap"
+import * as MutableRef from "effect/MutableRef"
 import * as S from "effect/Schema"
 import * as Activity from "effect/workflow/Activity"
 import * as Workflow from "effect/workflow/Workflow"
@@ -62,11 +63,11 @@ const ActivityFailure = S.Union([CatalogMiss, S.String])
 /** The runs a runner keeps, and the next id it will give out. */
 const openRuns = (): {
   readonly runs: MutableHashMap.MutableHashMap<string, WorkflowSnapshot>
-  readonly ids: { next: number }
+  readonly ids: MutableRef.MutableRef<number>
   readonly read: (run: string) => Effect.Effect<WorkflowSnapshot, RunNotFound>
 } => {
   const runs = MutableHashMap.empty<string, WorkflowSnapshot>()
-  const ids = { next: 1 }
+  const ids = MutableRef.make(1)
   const read = (run: string): Effect.Effect<WorkflowSnapshot, RunNotFound> =>
     Effect.fromOption(MutableHashMap.get(runs, run), () => RunNotFound.make({ run }))
   return { runs, ids, read }
@@ -75,15 +76,14 @@ const openRuns = (): {
 /** Start pins the stored definition. Later saves of the same id do not move this run. */
 const pin = Effect.fnUntraced(function* (options: {
   readonly runs: MutableHashMap.MutableHashMap<string, WorkflowSnapshot>
-  readonly ids: { next: number }
+  readonly ids: MutableRef.MutableRef<number>
   readonly definitions: WorkflowDefinitions["Service"]
   readonly id: string
   readonly version: number
 }): Effect.fn.Return<string, DefinitionNotFound> {
   const definition = yield* options.definitions.read(options.id, options.version)
   const snapshot = WorkflowSnapshot.make({ definition, state: definition.initial })
-  const run = String(options.ids.next)
-  options.ids.next = options.ids.next + 1
+  const run = String(MutableRef.getAndUpdate(options.ids, (next) => next + 1))
   MutableHashMap.set(options.runs, run, snapshot)
   return run
 })
