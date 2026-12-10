@@ -273,13 +273,13 @@ describe("the root laws' partitions", () => {
 })
 
 describe("the plan of a run", () => {
-  it("a documents-only pull request allocates the root laws alone, the rest left out as documents", () => {
+  it("a documents-only pull request allocates `laws-root` alone, the rest left out as documents", () => {
     const plan = planFor({
       event: "pull_request",
       change: changeOf(["docs/ci.md", "goals/x/PLAN.md"]),
       table: partitions
     })
-    expect(ids(plan)).toEqual(["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root", "laws-documentation"])
+    expect(ids(plan)).toEqual(["laws-root"])
     expect(A.every(plan.leftOut, (entry) => LeftOutReason.guards.DocumentsOnly(entry.reason))).toBe(true)
     expect(A.appendAll(ids(plan), leftIds(plan))).toHaveLength(23)
     expect(startedFor({ plan, table: partitions })).toEqual([])
@@ -400,12 +400,18 @@ describe("the plan of a run", () => {
 describe("the first stage of a plan", () => {
   const rootLaws = ["laws-ledgers", "laws-scratch", "laws-heavy", "laws-root"]
 
-  it("is the law partitions of each half the plan allocates, for a documents change and a code change alike", () => {
-    for (const files of [["docs/ci.md"], ["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]]) {
-      const plan = planFor({ event: "pull_request", change: changeOf(files), table: partitions })
-      expect(firstStage({ plan, table: partitions, shard: "Root" })).toEqual(rootLaws)
-      expect(firstStage({ plan, table: partitions, shard: "Documentation" })).toEqual(["laws-documentation"])
-    }
+  it("is `laws-root` alone for a documents-only pull request, and all five law partitions for a code pull request", () => {
+    const docsPlan = planFor({ event: "pull_request", change: changeOf(["docs/ci.md"]), table: partitions })
+    expect(firstStage({ plan: docsPlan, table: partitions, shard: "Root" })).toEqual(["laws-root"])
+    expect(firstStage({ plan: docsPlan, table: partitions, shard: "Documentation" })).toEqual([])
+
+    const codePlan = planFor({
+      event: "pull_request",
+      change: changeOf(["packages/tooling/tool/cli/src/commands/Ci/Census.task.ts"]),
+      table: partitions
+    })
+    expect(firstStage({ plan: codePlan, table: partitions, shard: "Root" })).toEqual(rootLaws)
+    expect(firstStage({ plan: codePlan, table: partitions, shard: "Documentation" })).toEqual(["laws-documentation"])
   })
 
   it("leaves out a law partition the plan does not allocate, and holds no other partition", () => {
@@ -658,7 +664,7 @@ describe("pull request marks and summary from the plan", () => {
   it("renders a Markdown summary naming marks, plan first-stage laws, and left-out partitions", () => {
     const plan = planFor({ event: "pull_request", change: changeOf(["goals/x/PLAN.md"]), table: partitions })
     const markdown = planSummaryMarkdown({ plan, table: partitions, lawsInPlan: true })
-    expect(markdown).toContain("## CI Plan (`pull_request`): 5 of 23 partitions allocated")
+    expect(markdown).toContain("## CI Plan (`pull_request`): 1 of 23 partitions allocated")
     expect(markdown).toContain("Marks: `lane:documents`")
     expect(markdown).toContain("| The root laws (`laws-root`) | plan (first stage) |")
     expect(markdown).toContain("### Left out")

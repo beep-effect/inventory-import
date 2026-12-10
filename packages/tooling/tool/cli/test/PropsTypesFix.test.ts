@@ -25,7 +25,7 @@ import { propsTypesSpec } from "../src/commands/Laws/PropsTypes.check.ts"
 import { scopedToUi } from "../src/commands/Laws/internal/listed.ts"
 import { propsTypesRewrites } from "../src/commands/Laws/internal/propsTypesFix.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPointAt, withFixes } from "./support/fixes.ts"
+import { expectFixedPointAt, refusedAt, withFixes } from "./support/fixes.ts"
 import type { Tree } from "./support/tree.ts"
 import { inTree, json } from "./support/tree.ts"
 
@@ -43,13 +43,7 @@ const fixedAs = (at: { readonly file: string; readonly source: string }): FixOut
 const fixedText = (source: string): string => fixedAs({ file: webFile, source }).text
 
 /** The offsets of `source`, read as `webFile`, that the law refuses; none for a text that does not parse. */
-const refused = (source: string): ReadonlyArray<number> => {
-  const parsed = parsedAs({ file: webFile, source })
-  return O.match(parsed.program, {
-    onNone: () => A.empty(),
-    onSome: (program) => scoped.offsets(program, { file: webFile, source, comments: parsed.comments })
-  })
-}
+const refused = (source: string): ReadonlyArray<number> => refusedAt(scoped, { file: webFile, source })
 
 /** The fix's drafts for `source`, read as `webFile`. */
 const draftsOf = (source: string): ReadonlyArray<RewriteDraft> => {

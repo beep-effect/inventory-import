@@ -20,7 +20,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { optionIdentitySpec, testBodiesSpec } from "../src/commands/Laws/LoopLaws.check.ts"
 import { testBodyRewrites } from "../src/commands/Laws/internal/loopLawsCode.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPointAt, fixedFile, fixedTestFile, withFixes } from "./support/fixes.ts"
+import { expectFixedPointAt, fixedFile, fixedTestFile, refusedAt, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** The import every rewritten file has: `Effect` is the module and nothing else. */
@@ -31,14 +31,8 @@ const fixedText = (source: string): string =>
   fixedPoint(FixSubject.make({ file: fixedTestFile, source, hashedKit: [] }), [testBodiesSpec]).text
 
 /** The offsets of `source`, read as `file`, that the test-bodies law refuses; none for a text that does not parse. */
-const refusedIn = (at: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
-  const parsed = parsedAs(at)
-  return O.match(parsed.program, {
-    onNone: () => A.empty(),
-    onSome: (program) =>
-      testBodiesSpec.offsets(program, { file: at.file, source: at.source, comments: parsed.comments })
-  })
-}
+const refusedIn = (at: { readonly file: string; readonly source: string }): ReadonlyArray<number> =>
+  refusedAt(testBodiesSpec, at)
 
 /** The offsets of `source`, read as `fixedTestFile`, that the test-bodies law refuses. */
 const refused = (source: string): ReadonlyArray<number> => refusedIn({ file: fixedTestFile, source })

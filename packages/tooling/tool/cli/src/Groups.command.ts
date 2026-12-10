@@ -75,6 +75,7 @@ const pullRequestModules = {
   gitHub: Effect.promise(() => import("./commands/Pr/GitHub.service.ts")),
   mergeGitHub: Effect.promise(() => import("./commands/Pr/MergeGitHub.service.ts")),
   mergeCheck: Effect.promise(() => import("./commands/Pr/MergeCheck.service.ts")),
+  roleStore: Effect.promise(() => import("./commands/Orchestrator/RoleStore.service.ts")),
   sources: Effect.promise(() => import("./commands/Pr/SessionSources.service.ts"))
 }
 
@@ -86,6 +87,7 @@ const pullRequestLayers = (loaded: {
     loaded.gitHub.GitHubLive,
     loaded.mergeGitHub.MergeGitHubLive,
     loaded.mergeCheck.MergeCheckLive,
+    loaded.roleStore.RoleStore.layer,
     loaded.sources.SessionSourcesLive,
     loaded.checkedOut.CheckedOutLive
   ] as const

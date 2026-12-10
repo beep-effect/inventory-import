@@ -7,6 +7,9 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./Markdown": "./src/Markdown.ts",
+    "./MarkdownDiagnostic": "./src/MarkdownDiagnostic.schema.ts",
+    "./MarkdownNode": "./src/MarkdownNode.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -21,11 +24,15 @@
   },
   "dependencies": {
     "@beep/identity": "workspace:*",
+    "@beep/schema": "workspace:*",
+    "@beep/utils": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@types/commonmark": "0.27.10",
     "@types/node": "catalog:",
+    "commonmark": "0.31.2",
     "vitest": "catalog:"
   },
   "beep": {

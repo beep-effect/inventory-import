@@ -1,5 +1,5 @@
 /**
- * `orchestrator who`, `claim`, `renew` and `release`: the one record of who holds the orchestrator role, on the ref
+ * `orchestrator who`, `claim`, `renew`, `release` and `handover`: the one record of who holds the orchestrator role, on the ref
  * `roleRef` of `origin`.
  *
  * @packageDocumentation
@@ -8,11 +8,20 @@
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as Command from "effect/cli/Command"
+import * as Flag from "effect/cli/Flag"
 
 import { example } from "../../Door.data.ts"
 import { emit } from "../../Report.schema.ts"
-import { orchestratorClaim, orchestratorRelease, orchestratorRenew, orchestratorWho } from "./Orchestrator.task.ts"
+import { SessionKey } from "../Pr/Provenance.schema.ts"
+import {
+  orchestratorClaim,
+  orchestratorHandover,
+  orchestratorRelease,
+  orchestratorRenew,
+  orchestratorWho
+} from "./Orchestrator.task.ts"
 import { roleSentence } from "./Role.rules.ts"
+import { MachineName } from "./Role.schema.ts"
 
 const say = emit(roleSentence)
 
@@ -71,6 +80,30 @@ export const orchestratorReleaseCommand = Command.make("release", {}, () =>
 )
 
 /**
+ * `orchestrator handover`.
+ *
+ * @category programs
+ */
+export const orchestratorHandoverCommand = Command.make(
+  "handover",
+  {
+    to: Flag.String("to").pipe(Flag.withDescription("The T3 thread that takes the role"), Flag.withSchema(SessionKey)),
+    machine: Flag.String("machine").pipe(
+      Flag.withDescription("The machine that thread runs on, as uname -n prints it"),
+      Flag.withSchema(MachineName),
+      Flag.withDefault("unknown")
+    )
+  },
+  (flags) => Effect.flatMap(orchestratorHandover({ thread: flags.to, machine: flags.machine }), say)
+).pipe(
+  Command.withShortDescription("Hand the orchestrator role to another thread; refused for any session but the holder"),
+  Command.withDescription(
+    "Write the thread named by --to as the holder of the next generation, in one commit on the tip read, with the sweep's interval unchanged and this session as its predecessor. The successor then runs `orchestrator claim`, which fills in its title, harness, model and machine and renews its lease; it has one whole lease to do so. Refused, naming the holder, when this session does not hold the current generation"
+  ),
+  example({ words: "--to <thread> --machine <machine>", does: "Hands the role to that thread" })
+)
+
+/**
  * The `orchestrator` group.
  *
  * @category programs
@@ -79,6 +112,12 @@ export const orchestratorCommand = Command.make("orchestrator").pipe(
   Command.withDescription("The one record of who holds the orchestrator role, on a ref of origin"),
   example({ words: "--help", does: "Lists the orchestrator commands" }),
   Command.withSubcommands(
-    A.make(orchestratorWhoCommand, orchestratorClaimCommand, orchestratorRenewCommand, orchestratorReleaseCommand)
+    A.make(
+      orchestratorWhoCommand,
+      orchestratorClaimCommand,
+      orchestratorRenewCommand,
+      orchestratorReleaseCommand,
+      orchestratorHandoverCommand
+    )
   )
 )
