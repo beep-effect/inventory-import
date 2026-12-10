@@ -5,7 +5,7 @@
  * **Details**
  *
  * Must not break: a delivery reads the record when it sends, so a handover needs nothing rebound, and it renews
- * nothing. Install writes a unit file only when its text differs from what is there, and a dry run writes nothing and
+ * nothing. A lapsed lease starts at most one successor thread a sweep's interval, however many timers find it. Install writes a unit file only when its text differs from what is there, and a dry run writes nothing and
  * runs nothing.
  *
  * @packageDocumentation
@@ -28,11 +28,14 @@ import { readLines } from "../../Text.schema.ts"
 import type { MergeGitHub } from "../Pr/MergeGitHub.service.ts"
 import { LookupFailed } from "../Pr/Sources.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
+import type { SuccessorAccount } from "./Successor.schema.ts"
+import { orchestratorSuccessor } from "./Successor.task.ts"
 import type { OrchestratorSweep } from "./Sweep.schema.ts"
 import { orchestratorSweep } from "./Sweep.task.ts"
 import type { SweepGitHub } from "./SweepGitHub.service.ts"
 import type { ThreadSendShape } from "./ThreadSend.service.ts"
 import { ThreadSend } from "./ThreadSend.service.ts"
+import type { ThreadStart } from "./ThreadStart.service.ts"
 import { deliveryMessage, deliveryOf, fileStateLine, fileStateOf, timerFiles } from "./Wake.rules.ts"
 import type { SweepTarget, TimerUnitFile } from "./Wake.schema.ts"
 import {
@@ -71,14 +74,18 @@ const sendTo = (ask: {
 
 /**
  * `orchestrator sweep --deliver`: the sweep, then the record read again and the sweep sent to the thread of the
- * generation held now; an empty, released or lapsed record, or a holder with no thread, is said instead.
+ * generation held now; an empty, released or lapsed record, or a holder with no thread, is said instead. A lapsed
+ * lease is then filled: one successor thread is started on the account given, unless one started less than a sweep
+ * ago.
  *
  * @category programs
  */
-export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* (): Effect.fn.Return<
+export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* (ask: {
+  readonly account: SuccessorAccount
+}): Effect.fn.Return<
   OrchestratorDelivery,
   RepoError,
-  SweepGitHub | MergeGitHub | RoleStore | ThreadSend
+  SweepGitHub | MergeGitHub | RoleStore | ThreadSend | ThreadStart
 > {
   const report = yield* orchestratorSweep()
   const store = yield* RoleStore
@@ -95,7 +102,16 @@ export const orchestratorDeliver = Effect.fn("Orchestrator.deliver")(function* (
       onSuccess: (found) => sendTo({ threads, report, target: found })
     })
   )
-  return OrchestratorDelivery.make({ report, delivery })
+  const successor = yield* tip.pipe(
+    Result.match({
+      onFailure: () => Effect.succeedNone,
+      onSuccess: (read) =>
+        SweepDelivery.guards.Lapsed(delivery)
+          ? orchestratorSuccessor({ tip: read, account: ask.account }).pipe(Effect.map(O.some))
+          : Effect.succeedNone
+    })
+  )
+  return OrchestratorDelivery.make({ report, delivery, successor })
 })
 
 /** Each unit file install writes, at its place in the systemd user folder, built from this clone and the T3 CLI. */

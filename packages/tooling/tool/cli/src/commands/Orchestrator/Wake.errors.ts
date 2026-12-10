@@ -1,5 +1,6 @@
 /**
- * Tagged errors of the orchestrator's wake: a sweep the T3 CLI could not deliver.
+ * Tagged errors of the orchestrator's wake: a sweep the T3 CLI could not deliver, and a successor thread it could not
+ * start.
  *
  * @packageDocumentation
  */
@@ -31,6 +32,33 @@ export declare namespace ThreadSendFailed {
    */
   export interface Encoded {
     readonly _tag: "ThreadSendFailed"
+    readonly said: string
+  }
+}
+
+/**
+ * The T3 CLI could not start a thread, or printed no thread id
+ *
+ * @category errors
+ */
+export class ThreadStartFailed extends S.TaggedError<ThreadStartFailed, { readonly brand: unique symbol }>(
+  $I.id("ThreadStartFailed")
+)(
+  "ThreadStartFailed",
+  {
+    said: S.String.annotateKey({ description: "What the T3 CLI said, or why its answer named no thread, on one line" })
+  },
+  { description: "The T3 CLI could not start a thread, or printed no thread id" }
+) {}
+
+export declare namespace ThreadStartFailed {
+  /**
+   * The encoded failure.
+   *
+   * @category models
+   */
+  export interface Encoded {
+    readonly _tag: "ThreadStartFailed"
     readonly said: string
   }
 }

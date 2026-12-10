@@ -1,7 +1,9 @@
 /**
  * The orchestrator's wake: a sweep is sent to the T3 thread of the generation held now, with a first line naming it,
  * and to nobody when the record is empty, released or lapsed or names no thread; a send the CLI refuses is said on
- * standard error; the timer's unit files run the sweep in the clone every half hour, and a file on disk is compared
+ * standard error; a lapsed lease starts one successor thread, recorded in the register before it is started, and none
+ * while a successor younger than one sweep is on its way or when another session wrote the record first; the timer's
+ * unit files run the sweep in the clone every half hour, and a file on disk is compared
  * with them.
  *
  * @packageDocumentation
@@ -17,17 +19,23 @@ import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Tuple from "effect/Tuple"
 import * as TestClock from "effect/testing/TestClock"
 
 import type { Stream } from "../src/Report.schema.ts"
-import { RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
+import { StaleTip } from "../src/commands/Orchestrator/Role.errors.ts"
+import { RegisterUnit, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import type { RoleStoreShape } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
+import type { ThreadOpening } from "../src/commands/Orchestrator/Successor.schema.ts"
+import { SuccessorAccount, SuccessorOutcome } from "../src/commands/Orchestrator/Successor.schema.ts"
 import { SweepGitHub } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
 import type { ThreadSendShape } from "../src/commands/Orchestrator/ThreadSend.service.ts"
 import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
-import { ThreadSendFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
+import type { ThreadStartShape } from "../src/commands/Orchestrator/ThreadStart.service.ts"
+import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
+import { ThreadSendFailed, ThreadStartFailed } from "../src/commands/Orchestrator/Wake.errors.ts"
 import { deliveryLines, fileStateOf, timerFiles } from "../src/commands/Orchestrator/Wake.rules.ts"
 import type { OrchestratorDelivery, ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
 import { SweepDelivery, TimerSetting, TimerUnitFile } from "../src/commands/Orchestrator/Wake.schema.ts"
@@ -70,29 +78,54 @@ const heldBy = ({ holder, released }: { readonly holder: RoleHolder; readonly re
 
 const reachable = heldBy({ holder: holderOn(O.some("thread-holder")), released: false })
 
-/** `sweep --deliver` at `at` over a record and a GitHub with no open pull request, and the posts the T3 CLI took. */
-const deliveredAt = Effect.fnUntraced(function* (ask: {
-  readonly record: O.Option<RoleRecord>
+/** What a delivery runs against: the role's store, the send, and the start of a successor thread. */
+type Fakes = {
+  readonly read: RoleStoreShape["read"]
+  readonly write: RoleStoreShape["write"]
+  readonly send: ThreadSendShape["send"]
+  readonly start: ThreadStartShape["start"]
+}
+
+/** `sweep --deliver` at `at`, on the account the timer uses, over a GitHub with no open pull request. */
+const deliverAt = Effect.fnUntraced(function* (ask: {
   readonly at: string
-  readonly refuse: boolean
-}): Effect.fn.Return<readonly [OrchestratorDelivery, ReadonlyArray<ThreadPost>], never, Scope.Scope> {
+  readonly fakes: Fakes
+}): Effect.fn.Return<OrchestratorDelivery, never, Scope.Scope> {
   yield* DateTime.makeUnsafe(ask.at).pipe(DateTime.toEpochMillis, TestClock.setTime)
-  const posts = yield* Ref.make(A.empty<ThreadPost>())
-  const send: ThreadSendShape["send"] = (post) =>
-    ask.refuse
-      ? Effect.fail(ThreadSendFailed.make({ said: "t3 thread send exited 1: thread not found" }))
-      : Ref.update(posts, A.append(post))
-  const read: RoleStoreShape["read"] = Effect.succeed(RoleTip.make({ commit: O.none(), record: ask.record }))
   const noRun = Effect.succeed(MainRun.cases.None.make({}))
   const built = yield* Layer.build(
     Layer.mergeAll(
       Layer.mock(SweepGitHub)({ openPulls: Effect.succeed([]), pullThreads: Effect.succeed([]) }),
       Layer.mock(MergeGitHub)({ mainRun: noRun, nightRun: noRun }),
-      Layer.mock(RoleStore)({ read }),
-      Layer.succeed(ThreadSend, ThreadSend.of({ send }))
+      Layer.succeed(RoleStore, RoleStore.of({ read: ask.fakes.read, write: ask.fakes.write })),
+      Layer.succeed(ThreadSend, ThreadSend.of({ send: ask.fakes.send })),
+      Layer.succeed(ThreadStart, ThreadStart.of({ start: ask.fakes.start, machine: Effect.succeed("dankstation") }))
     )
   )
-  const done = yield* orchestratorDeliver().pipe(Effect.provideContext(built), Effect.orDie)
+  const account = SuccessorAccount.make({ provider: "claude_gmail", model: "claude-opus-5-5" })
+  return yield* orchestratorDeliver({ account }).pipe(Effect.provideContext(built), Effect.orDie)
+})
+
+/** `sweep --deliver` at `at` over a record that is never written, and the posts the T3 CLI took. */
+const deliveredAt = Effect.fnUntraced(function* (ask: {
+  readonly record: O.Option<RoleRecord>
+  readonly at: string
+  readonly refuse: boolean
+}): Effect.fn.Return<readonly [OrchestratorDelivery, ReadonlyArray<ThreadPost>], never, Scope.Scope> {
+  const posts = yield* Ref.make(A.empty<ThreadPost>())
+  const send: ThreadSendShape["send"] = (post) =>
+    ask.refuse
+      ? Effect.fail(ThreadSendFailed.make({ said: "t3 thread send exited 1: thread not found" }))
+      : Ref.update(posts, A.append(post))
+  const done = yield* deliverAt({
+    at: ask.at,
+    fakes: {
+      read: Effect.succeed(RoleTip.make({ commit: O.none(), record: ask.record })),
+      write: () => Effect.void,
+      send,
+      start: () => Effect.succeed("thread-successor")
+    }
+  })
   const sent = yield* Ref.get(posts)
   return Tuple.make(done, sent)
 })
@@ -180,6 +213,193 @@ describe("orchestrator sweep --deliver", () => {
       expect(SweepDelivery.guards.SendFailed(done.delivery)).toBe(true)
       expect(A.some(deliveryLines(done), (line) => Str.includes("thread not found")(line.text))).toBe(true)
       assertSome(lastStream(done), "Err")
+    }, Effect.scoped)
+  )
+})
+
+/** A successor row for generation 5, last written at `at`, reached at `address`. */
+const successorRowAt = (row: { readonly at: string; readonly address: string }): RegisterUnit =>
+  RegisterUnit.make({
+    id: "orchestrator-successor-5",
+    kind: "thread",
+    address: row.address,
+    machine: "dankstation",
+    owns: "orchestrator successor for generation 5",
+    state: "running",
+    waitsOn: O.none(),
+    lastContact: DateTime.makeUnsafe(row.at),
+    orphanPlan: "Start another after one sweep"
+  })
+
+/** The reachable record, lapsed at nine, with these rows in its register. */
+const lapsedWith = (register: ReadonlyArray<RegisterUnit>): RoleRecord =>
+  RoleRecord.make(Struct.assign(reachable, { register }))
+
+/**
+ * `sweep --deliver` at `at` over a record the store keeps: each write lands unless `beatenBy` names the record another
+ * session wrote first, which the write is refused for; and the threads the T3 CLI started, unless it refuses.
+ */
+const successorAt = Effect.fnUntraced(function* (ask: {
+  readonly record: RoleRecord
+  readonly at: string
+  readonly beatenBy: O.Option<RoleRecord>
+  readonly startRefused: boolean
+}): Effect.fn.Return<
+  readonly [OrchestratorDelivery, ReadonlyArray<RoleRecord>, ReadonlyArray<ThreadOpening>],
+  never,
+  Scope.Scope
+> {
+  const tip = yield* Ref.make(RoleTip.make({ commit: O.none(), record: O.some(ask.record) }))
+  const writes = yield* Ref.make(A.empty<RoleRecord>())
+  const starts = yield* Ref.make(A.empty<ThreadOpening>())
+  const write: RoleStoreShape["write"] = (input) =>
+    ask.beatenBy.pipe(
+      O.match({
+        onNone: () =>
+          Ref.update(writes, A.append(input.record)).pipe(
+            Effect.andThen(Ref.set(tip, RoleTip.make({ commit: O.none(), record: O.some(input.record) })))
+          ),
+        onSome: (other) =>
+          Ref.set(tip, RoleTip.make({ commit: O.none(), record: O.some(other) })).pipe(
+            Effect.andThen(Effect.fail(StaleTip.make({ said: "! [rejected] (fetch first)" })))
+          )
+      })
+    )
+  const start: ThreadStartShape["start"] = (opening) =>
+    ask.startRefused
+      ? Effect.fail(ThreadStartFailed.make({ said: "t3 thread start exited 1: no such provider instance" }))
+      : Ref.update(starts, A.append(opening)).pipe(Effect.as("thread-successor"))
+  const done = yield* deliverAt({
+    at: ask.at,
+    fakes: { read: Ref.get(tip), write, send: () => Effect.void, start }
+  })
+  const written = yield* Ref.get(writes)
+  const started = yield* Ref.get(starts)
+  return Tuple.make(done, written, started)
+})
+
+/** Where each written record's register says its units are reached. */
+const addresses = (written: ReadonlyArray<RoleRecord>): ReadonlyArray<ReadonlyArray<string>> =>
+  A.map(written, (record) => A.map(record.register, (unit) => unit.address))
+
+describe("orchestrator sweep --deliver on a lapsed lease", () => {
+  it.effect(
+    "writes the successor's row, starts one thread with /orchestrate and the lapsed record, and names it in the row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [done, written, started] = yield* successorAt({
+        record: lapsedWith([]),
+        at: "2026-12-10T09:10:00Z",
+        beatenBy: O.none(),
+        startRefused: false
+      })
+      expect(SweepDelivery.guards.Lapsed(done.delivery)).toBe(true)
+      expect(O.exists(done.successor, SuccessorOutcome.guards.Started)).toBe(true)
+      expect(addresses(written)).toStrictEqual([["pending"], ["thread-successor"]])
+      expect(A.map(written, (record) => record.generation)).toStrictEqual([4, 4])
+      expect(A.map(written, (record) => record.holder.machine)).toStrictEqual(["beep-worker", "beep-worker"])
+      expect(A.map(started, (opening) => opening.title)).toStrictEqual(["Orchestrator successor (generation 5)"])
+      expect(A.map(started, (opening) => [opening.provider, opening.model])).toStrictEqual([
+        ["claude_gmail", "claude-opus-5-5"]
+      ])
+      expect(A.map(started, (opening) => Str.startsWith("/orchestrate\n")(opening.message))).toStrictEqual([true])
+      expect(
+        A.map(started, (opening) => Str.includes("lease lapsed at 2026-12-10T09:00:00.000Z")(opening.message))
+      ).toStrictEqual([true])
+      expect(
+        A.map(started, (opening) => Str.includes("register retire --id orchestrator-successor-5")(opening.message))
+      ).toStrictEqual([true])
+      assertSome(lastStream(done), "Out")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "starts nothing while a successor started less than one sweep ago is on its way",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [done, written, started] = yield* successorAt({
+        record: lapsedWith([successorRowAt({ at: "2026-12-10T09:05:00Z", address: "thread-earlier" })]),
+        at: "2026-12-10T09:20:00Z",
+        beatenBy: O.none(),
+        startRefused: false
+      })
+      expect(O.exists(done.successor, SuccessorOutcome.guards.Waiting)).toBe(true)
+      expect(A.isReadonlyArrayEmpty(written)).toBe(true)
+      expect(A.isReadonlyArrayEmpty(started)).toBe(true)
+      expect(A.some(deliveryLines(done), (line) => Str.includes("thread-earlier); waiting.")(line.text))).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "starts a new successor once the earlier one is a whole sweep old, in place of its row",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [done, written, started] = yield* successorAt({
+        record: lapsedWith([successorRowAt({ at: "2026-12-10T09:05:00Z", address: "thread-earlier" })]),
+        at: "2026-12-10T09:35:00Z",
+        beatenBy: O.none(),
+        startRefused: false
+      })
+      expect(O.exists(done.successor, SuccessorOutcome.guards.Started)).toBe(true)
+      expect(addresses(written)).toStrictEqual([["pending"], ["thread-successor"]])
+      expect(A.length(started)).toBe(1)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "starts nothing when another session wrote the record first, and says the successor it started",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [done, written, started] = yield* successorAt({
+        record: lapsedWith([]),
+        at: "2026-12-10T09:10:00Z",
+        beatenBy: O.some(lapsedWith([successorRowAt({ at: "2026-12-10T09:09:00Z", address: "pending" })])),
+        startRefused: false
+      })
+      expect(O.exists(done.successor, SuccessorOutcome.guards.Waiting)).toBe(true)
+      expect(A.isReadonlyArrayEmpty(written)).toBe(true)
+      expect(A.isReadonlyArrayEmpty(started)).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "starts nothing when another session wrote the record first and no successor is in it",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [done, , started] = yield* successorAt({
+        record: lapsedWith([]),
+        at: "2026-12-10T09:10:00Z",
+        beatenBy: O.some(lapsedWith([])),
+        startRefused: false
+      })
+      expect(O.exists(done.successor, SuccessorOutcome.guards.Raced)).toBe(true)
+      expect(A.isReadonlyArrayEmpty(started)).toBe(true)
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "says on standard error a start the T3 CLI refused, and leaves the row pending",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [done, written] = yield* successorAt({
+        record: lapsedWith([]),
+        at: "2026-12-10T09:10:00Z",
+        beatenBy: O.none(),
+        startRefused: true
+      })
+      expect(O.exists(done.successor, SuccessorOutcome.guards.StartFailed)).toBe(true)
+      expect(addresses(written)).toStrictEqual([["pending"]])
+      assertSome(lastStream(done), "Err")
+    }, Effect.scoped)
+  )
+
+  it.effect(
+    "starts nothing while the lease is held, and delivers as before",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, never, Scope.Scope> {
+      const [done, written, started] = yield* successorAt({
+        record: lapsedWith([]),
+        at: "2026-12-10T08:30:00Z",
+        beatenBy: O.none(),
+        startRefused: false
+      })
+      expect(SweepDelivery.guards.Sent(done.delivery)).toBe(true)
+      expect(O.isNone(done.successor)).toBe(true)
+      expect(A.isReadonlyArrayEmpty(written)).toBe(true)
+      expect(A.isReadonlyArrayEmpty(started)).toBe(true)
     }, Effect.scoped)
   )
 })

@@ -37,6 +37,7 @@ import { Vitest } from "../src/commands/Mutants/Vitest.service.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { SweepGitHubLive } from "../src/commands/Orchestrator/SweepGitHub.service.ts"
 import { ThreadSend } from "../src/commands/Orchestrator/ThreadSend.service.ts"
+import { ThreadStart } from "../src/commands/Orchestrator/ThreadStart.service.ts"
 import { CheckedOutLive } from "../src/commands/Pr/CheckedOut.service.ts"
 import { GitHubLive } from "../src/commands/Pr/GitHub.service.ts"
 import { MergeCheckLive } from "../src/commands/Pr/MergeCheck.service.ts"
@@ -250,7 +251,8 @@ const runRoot = Effect.gen(function* () {
     CacheWorker.layer.pipe(Layer.provide(FetchHttpClient.layer)),
     RoleStore.layer,
     SweepGitHubLive,
-    ThreadSend.layer
+    ThreadSend.layer,
+    ThreadStart.layer
   ).pipe(
     Layer.provideMerge(Repo.layer({ cwd: repo.root })),
     Layer.provideMerge(NodeServices.layer),

@@ -39,6 +39,13 @@ import {
 } from "./Role.schema.ts"
 import { routeSentence } from "./Route.rules.ts"
 import { orchestratorRoute } from "./Route.task.ts"
+import {
+  ModelSlug,
+  ProviderInstance,
+  SuccessorAccount,
+  defaultSuccessorModel,
+  defaultSuccessorProvider
+} from "./Successor.schema.ts"
 import { sweepLines } from "./Sweep.rules.ts"
 import { orchestratorSweep } from "./Sweep.task.ts"
 import { deliveryLines } from "./Wake.rules.ts"
@@ -333,22 +340,40 @@ export const orchestratorSweepCommand = Command.make(
         "Also send the report to the T3 thread of the role's holder with `t3 thread send`, read from the record now; renews nothing"
       ),
       Flag.withDefault(false)
+    ),
+    provider: Flag.String("provider").pipe(
+      Flag.withDescription(
+        "With --deliver, the T3 Code provider instance a successor thread is started on when the lease has lapsed"
+      ),
+      Flag.withSchema(ProviderInstance),
+      Flag.withDefault(defaultSuccessorProvider)
+    ),
+    model: Flag.String("model").pipe(
+      Flag.withDescription("With --deliver, the model a successor thread runs when the lease has lapsed"),
+      Flag.withSchema(ModelSlug),
+      Flag.withDefault(defaultSuccessorModel)
     )
   },
   (flags) =>
     flags.deliver
-      ? orchestratorDeliver().pipe(Effect.flatMap((done) => emit<Line>(identity)(deliveryLines(done))))
+      ? orchestratorDeliver({
+          account: SuccessorAccount.make({ provider: flags.provider, model: flags.model })
+        }).pipe(Effect.flatMap((done) => emit<Line>(identity)(deliveryLines(done))))
       : Effect.flatMap(orchestratorSweep(), (report) => emit<Line>(identity)(sweepLines(report)))
 ).pipe(
   Command.withShortDescription(
     "Every open pull request as green, red introduced, red inherited, cancelled, conflicting, waiting on threads or running"
   ),
   Command.withDescription(
-    "Read every open pull request once (one REST list: head, body, labels), their mergeability and unresolved review threads (one GraphQL query), the workflow runs on each head (one call a head, the newest run of each workflow speaking for it), main's last push run and last night run, and the role's record, and print one line per pull request: where it stands (conflicting, red introduced, red inherited when every red job is also red on main's last push run, still running, cancelled and superseded, no run on its head, waiting on threads, or green), its owner as `orchestrator route` finds it, and the facts under that. Then the register's units not heard from for longer than the role's lease, the open pull requests per goal (a title or body naming goals/<slug>), and main's two runs. A red run's jobs are read only while main is red, at most ten a sweep; the others count as red introduced. With --deliver it then reads the role's record again and sends the report, its first line `Orchestrator sweep <instant>`, to the holder's T3 thread through the T3 CLI that T3CODE_CLI_PATH names (`t3 thread send <thread> -`, the text on standard input); an empty or released record or a lapsed lease is said and nothing is sent; a record that cannot be read, a holder with no thread, or a send the CLI refuses is said on standard error and the command fails. Writes nothing and renews nothing"
+    "Read every open pull request once (one REST list: head, body, labels), their mergeability and unresolved review threads (one GraphQL query), the workflow runs on each head (one call a head, the newest run of each workflow speaking for it), main's last push run and last night run, and the role's record, and print one line per pull request: where it stands (conflicting, red introduced, red inherited when every red job is also red on main's last push run, still running, cancelled and superseded, no run on its head, waiting on threads, or green), its owner as `orchestrator route` finds it, and the facts under that. Then the register's units not heard from for longer than the role's lease, the open pull requests per goal (a title or body naming goals/<slug>), and main's two runs. A red run's jobs are read only while main is red, at most ten a sweep; the others count as red introduced. With --deliver it then reads the role's record again and sends the report, its first line `Orchestrator sweep <instant>`, to the holder's T3 thread through the T3 CLI that T3CODE_CLI_PATH names (`t3 thread send <thread> -`, the text on standard input); an empty or released record or a lapsed lease is said and nothing is sent; a record that cannot be read, a holder with no thread, or a send the CLI refuses is said on standard error and the command fails. A lapsed lease is then filled: unless the register holds a successor row for the next generation written less than one sweep's interval ago, it writes that row (address pending) on the tip it read, without force, then starts one T3 thread in this clone with `t3 thread start --title 'Orchestrator successor (generation N)' --provider <--provider> --model <--model> . -`, whose message is `/orchestrate`, the lapsed record and its register, and the take-over procedure, then names the new thread in the row. A row write another session beat starts nothing; a start the CLI refuses is said on standard error and leaves the row pending for the next sweep after one interval. The sweep itself renews nothing, and the successor row is the only write"
   ),
   examples([
     { does: "Prints the picture of every open pull request" },
-    { words: "--deliver", does: "Prints the picture and sends it to the role's holder" }
+    { words: "--deliver", does: "Prints the picture and sends it to the role's holder, or starts a successor" },
+    {
+      words: "--deliver --provider codex_gmail --model gpt-6.2-sol",
+      does: "As --deliver, a successor on a ChatGPT plan"
+    }
   ])
 )
 

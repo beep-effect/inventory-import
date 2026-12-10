@@ -41,7 +41,11 @@ T3 Code is the only route between sessions: `t3_thread_send` in a session that h
    units are the register's rows of kind `thread` (`bun run beep orchestrator register list`) and the owners of the
    open pull requests (`bun run beep orchestrator sweep`, then `bun run beep orchestrator route <n>` for the call that
    reaches each). One `clientRequestId` per recipient, such as `g7-takeover-<thread>`.
-5. `bun run beep orchestrator timer status`. The timer should be active and its files as `timer install` writes
+5. If the timer started this thread (its first message is `/orchestrate` and the lapsed record), the register holds
+   a row for it, `orchestrator-successor-<generation>`. Once your claim holds that generation, retire the row:
+   `bun run beep orchestrator register retire --id orchestrator-successor-<generation>`. Until then the timer starts
+   no other successor for a sweep's interval; after that it starts another.
+6. `bun run beep orchestrator timer status`. The timer should be active and its files as `timer install` writes
    them. If not, say so in the hand-back; installing it is the owner of goals/orchestrate's step, not part of taking
    over.
 

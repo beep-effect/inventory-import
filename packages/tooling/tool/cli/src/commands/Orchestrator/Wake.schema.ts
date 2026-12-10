@@ -5,7 +5,7 @@
  * **Details**
  *
  * Must not break: a delivery goes only to the thread the record names for a generation that is held, neither released
- * nor lapsed, and it renews nothing; only the holder renews. The timer's files are built from the clone and the T3 CLI
+ * nor lapsed, and it renews nothing; only the holder renews. A lapsed lease is filled by a successor thread instead. The timer's files are built from the clone and the T3 CLI
  * alone, so the same clone always writes the same files.
  *
  * @packageDocumentation
@@ -18,6 +18,7 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { $I } from "../../internal/identity.ts"
 import { SessionKey } from "../Pr/Provenance.schema.ts"
 import { Generation, MachineName, RoleHolder } from "./Role.schema.ts"
+import { SuccessorOutcome } from "./Successor.schema.ts"
 import { OrchestratorSweep } from "./Sweep.schema.ts"
 
 /**
@@ -150,12 +151,17 @@ export declare namespace SweepDelivery {
 /**
  * One sweep and what became of its delivery to the role's holder
  *
+ * **Details**
+ *
+ * `successor` is what became of filling the lease, present only when the delivery found it lapsed.
+ *
  * @category models
  */
 export class OrchestratorDelivery extends S.Opaque<OrchestratorDelivery, { readonly brand: unique symbol }>()(
   S.Struct({
     report: OrchestratorSweep,
-    delivery: SweepDelivery
+    delivery: SweepDelivery,
+    successor: S.OptionFromOptionalKey(SuccessorOutcome)
   }).pipe(
     $I.annotate("OrchestratorDelivery", {
       description: "One sweep and what became of its delivery to the role's holder"
@@ -172,6 +178,7 @@ export declare namespace OrchestratorDelivery {
   export interface Encoded {
     readonly report: OrchestratorSweep.Encoded
     readonly delivery: SweepDelivery.Encoded
+    readonly successor?: SuccessorOutcome.Encoded
   }
 }
 

@@ -30,8 +30,12 @@ import type { RegisterUnitId, RoleRecord } from "./Role.schema.ts"
 import { MachineName, RoleFinding, RoleHolder } from "./Role.schema.ts"
 import { RoleStore } from "./RoleStore.service.ts"
 
-/** The machine this runs on, as `uname -n` prints it; `unknown` when it cannot be read. */
-const machineName = Effect.fn("Orchestrator.machine")(function* (): Effect.fn.Return<MachineName, never, Repo> {
+/**
+ * The machine this runs on, as `uname -n` prints it; `unknown` when it cannot be read.
+ *
+ * @category programs
+ */
+export const machineName = Effect.fn("Orchestrator.machine")(function* (): Effect.fn.Return<MachineName, never, Repo> {
   const repo = yield* Repo
   const answer = yield* Effect.option(repo.run("uname", ["-n"]))
   const said = O.flatMap(answer, (done) => (done.code === 0 ? O.some(Str.trim(done.stdout)) : O.none()))

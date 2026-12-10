@@ -23,6 +23,7 @@ import type { Line } from "../../Report.schema.ts"
 import { err, out } from "../../Report.schema.ts"
 import { isLapsed, lapsesAt, titleOf } from "./Role.rules.ts"
 import type { RoleHolder, RoleRecord } from "./Role.schema.ts"
+import { successorLine } from "./Successor.rules.ts"
 import { sweepLines } from "./Sweep.rules.ts"
 import type { OrchestratorSweep } from "./Sweep.schema.ts"
 import type { OrchestratorDelivery, TimerSetting } from "./Wake.schema.ts"
@@ -107,7 +108,7 @@ export const deliveryLine = (delivery: SweepDelivery): Line =>
       ),
     Lapsed: (lapsed) =>
       out(
-        `Not sent: generation ${lapsed.generation}'s lease lapsed at ${DateTime.formatIso(lapsed.lapsedAt)}; it was held by ${holderWords(lapsed.holder)}. Any session may claim the next generation.`
+        `Not sent: generation ${lapsed.generation}'s lease lapsed at ${DateTime.formatIso(lapsed.lapsedAt)}; it was held by ${holderWords(lapsed.holder)}. Any session may claim the next generation, and a successor thread is started to.`
       ),
     NoThread: (held) =>
       err(
@@ -121,12 +122,17 @@ export const deliveryLine = (delivery: SweepDelivery): Line =>
   })
 
 /**
- * The lines `sweep --deliver` prints: the sweep's own, then what became of its delivery.
+ * The lines `sweep --deliver` prints: the sweep's own, then what became of its delivery, then, when the lease had
+ * lapsed, what became of filling it.
  *
  * @category formatting
  */
 export const deliveryLines = (done: OrchestratorDelivery): ReadonlyArray<Line> =>
-  A.append(sweepLines(done.report), deliveryLine(done.delivery))
+  A.flatten([
+    sweepLines(done.report),
+    [deliveryLine(done.delivery)],
+    done.successor.pipe(A.fromOption, A.map(successorLine))
+  ])
 
 /** A value inside a unit file: `%` doubled, since systemd reads `%` as a specifier. */
 const specifierSafe = (text: string): string => Str.replaceAll(text, "%", "%%")
