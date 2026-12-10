@@ -159,13 +159,15 @@ prFixtures("pr open", (it) => {
           const { result, github } = yield* withStandIns(openPr(request), [], {})
           const created = yield* Ref.get(github.created)
           const writes = yield* Ref.get(github.writes)
+          const expectedBody = `${Str.trimEnd(BODY)}\n\nChange-Class: packet\n`
           expect(A.map(created, (made) => [made.title, made.body, made.base, made.head, made.draft])).toEqual([
-            ["feat: the demo", BODY, "main", "feat/demo", false]
+            ["feat: the demo", expectedBody, "main", "feat/demo", false]
           ])
           expect(prOutcomeIs.Opened(result)).toBe(true)
           expect(A.length(writes)).toBe(1)
           const written = O.getOrThrow(A.head(writes)).body
-          expect(Str.startsWith(`${Str.trimEnd(BODY)}\n\n---\n\n${START_MARKER}\n## Provenance\n`)(written)).toBe(true)
+          const expectedHeader = `${Str.trimEnd(expectedBody)}\n\n---\n\n${START_MARKER}\n## Provenance\n`
+          expect(Str.startsWith(expectedHeader)(written)).toBe(true)
           expect(Str.includes("- Packets: `goals/demo`")(written)).toBe(true)
           expect(Str.includes("- Branch: `feat/demo`")(written)).toBe(true)
           expect(
