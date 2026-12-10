@@ -72,7 +72,7 @@ import { socialAuthOptions } from "./SocialSignIn.config.ts"
 import { ssoSession } from "./SsoSession.config.ts"
 import { isHandoffSession } from "./internal/handoffSession.ts"
 import { $I } from "./internal/identity.ts"
-import { OrganizationAuditHooks, TeamAuditHooks, TeamAuditKind } from "./internal/organizationHooks.ts"
+import { OrganizationAuditHooks, TeamAuditHooks } from "./internal/organizationHooks.ts"
 
 /**
  * The configured sign-in address is invalid
@@ -707,22 +707,15 @@ export const authRules = (input: AuthRulesInput) => {
               })
             ),
           afterCreateTeam: () =>
-            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange(TeamAuditKind.Enum.Created) })),
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Created") })),
           afterUpdateTeam: () =>
-            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange(TeamAuditKind.Enum.Updated) })),
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Updated") })),
           afterDeleteTeam: () =>
-            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange(TeamAuditKind.Enum.Deleted) })),
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("Deleted") })),
           afterAddTeamMember: () =>
-            hook(
-              runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange(TeamAuditKind.Enum.MemberAdded) })
-            ),
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("MemberAdded") })),
           afterRemoveTeamMember: () =>
-            hook(
-              runAuditHook({
-                tag: TeamAuditHooks,
-                run: (hooks) => hooks.onTeamChange(TeamAuditKind.Enum.MemberRemoved)
-              })
-            )
+            hook(runAuditHook({ tag: TeamAuditHooks, run: (hooks) => hooks.onTeamChange("MemberRemoved") }))
         },
         ...invitationSender(O.fromUndefinedOr(settings.outbound).pipe(O.flatten))
       }),
