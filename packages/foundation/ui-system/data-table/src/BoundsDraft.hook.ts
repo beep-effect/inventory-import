@@ -7,9 +7,8 @@
 
 import { useAtom, useAtomValue } from "@effect/atom-react"
 
-import { oneTimer } from "@inventory/ui/components/data-table/data-table-state"
-
 import { boundsDraftOf } from "./DataTableSliderFilter.atoms.ts"
+import { timerOf } from "./Timer.atoms.ts"
 import { BoundsDraft, RangeBoxText } from "./values/BoundsDraft.value.ts"
 
 // How long a box that cannot be read waits before its ring shows, so typing through a half-written number is quiet.
@@ -51,7 +50,7 @@ export interface BoundsBoxes {
  */
 export const useBoundsDraft = (instance: string): BoundsBoxes => {
   const [draft, setDraft] = useAtom(boundsDraftOf(instance))
-  const invalidTimer = useAtomValue(oneTimer(instance))
+  const invalidTimer = useAtomValue(timerOf(instance))
   const setShowInvalid = (next: boolean) =>
     setDraft((previous) => BoundsDraft.make({ start: previous.start, end: previous.end, showInvalid: next }))
   const onInvalidChange = (isInvalid: boolean) => {
