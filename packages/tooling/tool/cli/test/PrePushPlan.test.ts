@@ -480,44 +480,36 @@ describe("the push's plan", () => {
   it.effect(
     "agrees with ci plan on a single-package change, printing the plan in the hook's receipt and selecting only what it allocates",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure> {
-      const checks = ["check", "lint", "test"]
-      const one = (
-        name: string,
-        dir: string,
-        scripts: ReadonlyArray<string>,
-        dependencies: ReadonlyArray<string> = []
-      ) => ProfilePackage.make({ name, dir, scripts, dependencies })
-      const ontologyPackages: ReadonlyArray<ProfilePackage> = [
-        one("@inventory/ontology", "packages/ontology", [...checks, "reason"]),
-        one("@beep/repo-cli", "packages/tooling/tool/cli", [...checks, "test:second", "test:slow"]),
-        one("@inventory/catalog-contract", "packages/catalog/contract", [...checks, "mutants:sample"]),
-        one(
+      const checks: ReadonlyArray<string> = ["check", "lint", "test"]
+      const rows: ReadonlyArray<readonly [string, string, ReadonlyArray<string>, ReadonlyArray<string>]> = [
+        ["@inventory/ontology", "packages/ontology", [...checks, "reason"], []],
+        ["@beep/repo-cli", "packages/tooling/tool/cli", [...checks, "test:second", "test:slow"], []],
+        ["@inventory/catalog-contract", "packages/catalog/contract", [...checks, "mutants:sample"], []],
+        [
           "@inventory/catalog-domain",
           "packages/catalog/domain",
           [...checks, "prove", "verify", "mutants:sample"],
           ["@inventory/catalog-contract"]
-        ),
-        one(
-          "@inventory/catalog-host",
-          "packages/catalog/host",
-          [...checks, "test:slow"],
-          ["@inventory/catalog-domain"]
-        ),
-        one("@inventory/catalog-web", "packages/catalog/web", [...checks, "fold"], ["@inventory/catalog-domain"]),
-        one("@inventory/access-contract", "packages/access/contract", checks),
-        one("@inventory/access-domain", "packages/access/domain", checks),
-        one("@inventory/access-host", "packages/access/host", checks),
-        one("@inventory/access-web", "packages/access/web", checks),
-        one("@inventory/review", "packages/review", [...checks, "mutants:sample"]),
-        one("@inventory/model-app", "apps/model", checks),
-        one("@beep/infra", "packages/infra", checks),
-        one(
+        ],
+        ["@inventory/catalog-host", "packages/catalog/host", [...checks, "test:slow"], ["@inventory/catalog-domain"]],
+        ["@inventory/catalog-web", "packages/catalog/web", [...checks, "fold"], ["@inventory/catalog-domain"]],
+        ["@inventory/access-contract", "packages/access/contract", checks, []],
+        ["@inventory/access-domain", "packages/access/domain", checks, []],
+        ["@inventory/access-host", "packages/access/host", checks, []],
+        ["@inventory/access-web", "packages/access/web", checks, []],
+        ["@inventory/review", "packages/review", [...checks, "mutants:sample"], []],
+        ["@inventory/model-app", "apps/model", checks, []],
+        ["@beep/infra", "packages/infra", checks, []],
+        [
           "@inventory/app",
           "apps/inventory",
           [...checks, "build", "test:slow", "test:live"],
           ["@inventory/catalog-web", "@inventory/catalog-host", "@inventory/review"]
-        )
+        ]
       ]
+      const ontologyPackages = A.map(rows, ([name, dir, scripts, dependencies]) =>
+        ProfilePackage.make({ name, dir, scripts, dependencies })
+      )
       const change = ChangeRead.cases.Read.make({
         base: "0123456789abcdef",
         packages: ontologyPackages,
