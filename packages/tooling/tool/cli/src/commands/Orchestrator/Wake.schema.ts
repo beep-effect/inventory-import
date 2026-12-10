@@ -45,7 +45,9 @@ export class ThreadPost extends S.Opaque<ThreadPost, { readonly brand: unique sy
     threadId: SessionKey.pipe(S.annotateKey({ description: "The T3 thread the message goes to" })),
     message: S.String.pipe(S.annotateKey({ description: "The text the thread receives, as its next turn" }))
   }).pipe($I.annotate("ThreadPost", { description: "One message for a T3 thread: the thread and the text" }))
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(ThreadPost)
+}
 
 export declare namespace ThreadPost {
   /**
@@ -74,7 +76,9 @@ export class SweepTarget extends S.Opaque<SweepTarget, { readonly brand: unique 
       description: "The holder a sweep is sent to: its generation, its thread and its machine"
     })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(SweepTarget)
+}
 
 export declare namespace SweepTarget {
   /**
@@ -167,7 +171,9 @@ export class OrchestratorDelivery extends S.Opaque<OrchestratorDelivery, { reado
       description: "One sweep and what became of its delivery to the role's holder"
     })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(OrchestratorDelivery)
+}
 
 export declare namespace OrchestratorDelivery {
   /**
@@ -204,7 +210,9 @@ export class TimerSetting extends S.Opaque<TimerSetting, { readonly brand: uniqu
       description: "What the sweep's timer is written from: the clone it runs in and the T3 CLI it sends with"
     })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(TimerSetting)
+}
 
 export declare namespace TimerSetting {
   /**
@@ -232,7 +240,9 @@ export class TimerUnitFile extends S.Opaque<TimerUnitFile, { readonly brand: uni
       description: "One systemd user unit file of the sweep's timer: its name and its text"
     })
   )
-) {}
+) {
+  static readonly encodeEffect = S.encodeEffect(TimerUnitFile)
+}
 
 export declare namespace TimerUnitFile {
   /**

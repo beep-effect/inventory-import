@@ -17,8 +17,6 @@ import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Ref from "effect/Ref"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
@@ -154,9 +152,13 @@ describe("orchestrator sweep --deliver", () => {
         refuse: false
       })
       expect(SweepDelivery.guards.Sent(done.delivery)).toBe(true)
-      const posted: ReadonlyArray<ThreadPost.Encoded> = A.map(sent, (post) => S.encodeSync(ThreadPost)(post))
+      const posted: ReadonlyArray<ThreadPost.Encoded> = yield* Effect.forEach(
+        sent,
+        (post) => ThreadPost.encodeEffect(post),
+        { concurrency: 1 }
+      ).pipe(Effect.orDie)
       expect(A.map(posted, (post) => post.threadId)).toStrictEqual(["thread-holder"])
-      const written: OrchestratorDelivery.Encoded = S.encodeSync(OrchestratorDelivery)(done)
+      const written: OrchestratorDelivery.Encoded = yield* OrchestratorDelivery.encodeEffect(done).pipe(Effect.orDie)
       expect(written.report.at).toBe("2026-12-10T08:30:00.000Z")
       expect(
         A.map(sent, (post) => Str.startsWith("Orchestrator sweep 2026-12-10T08:30:00.000Z\n")(post.message))
@@ -168,15 +170,18 @@ describe("orchestrator sweep --deliver", () => {
     }, Effect.scoped)
   )
 
-  it("aims at the holder's thread and machine while its generation is held", () => {
-    const expected: SweepTarget.Encoded = { generation: 4, threadId: "thread-holder", machine: "beep-worker" }
-    assertSuccess(
-      deliveryOf({ current: O.some(reachable), now: DateTime.makeUnsafe("2026-12-10T08:59:59Z") }).pipe(
-        Result.map(S.encodeSync(SweepTarget))
-      ),
-      expected
-    )
-  })
+  it.effect(
+    "aims at the holder's thread and machine while its generation is held",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const expected = SweepTarget.make({ generation: 4, threadId: "thread-holder", machine: "beep-worker" })
+      assertSuccess(
+        deliveryOf({ current: O.some(reachable), now: DateTime.makeUnsafe("2026-12-10T08:59:59Z") }),
+        expected
+      )
+      const written: SweepTarget.Encoded = yield* SweepTarget.encodeEffect(expected).pipe(Effect.orDie)
+      expect(written.machine).toBe("beep-worker")
+    })
+  )
 
   it.effect(
     "sends nothing when the record is empty",
@@ -469,16 +474,19 @@ describe("orchestrator timer", () => {
     ])
   })
 
-  it("writes a setting without a T3 CLI with no key for it, and a unit file as its name and text", () => {
-    const bare = TimerSetting.make({ root: "/srv/clone", t3Cli: O.none() })
-    const setting: TimerSetting.Encoded = S.encodeSync(TimerSetting)(bare)
-    expect(setting).toStrictEqual({ root: "/srv/clone" })
-    const file = TimerUnitFile.make({ name: "beep-orchestrator-sweep.timer", text: "[Timer]\n" })
-    const unit: TimerUnitFile.Encoded = S.encodeSync(TimerUnitFile)(file)
-    expect(unit).toStrictEqual({ name: "beep-orchestrator-sweep.timer", text: "[Timer]\n" })
-    const refused: ThreadSendFailed.Encoded = S.encodeSync(ThreadSendFailed)(refusal)
-    expect(refused.said).toBe("t3 thread send exited 1: thread not found")
-  })
+  it.effect(
+    "writes a setting without a T3 CLI with no key for it, and a unit file as its name and text",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+      const bare = TimerSetting.make({ root: "/srv/clone", t3Cli: O.none() })
+      const setting: TimerSetting.Encoded = yield* TimerSetting.encodeEffect(bare).pipe(Effect.orDie)
+      expect(setting).toStrictEqual({ root: "/srv/clone" })
+      const file = TimerUnitFile.make({ name: "beep-orchestrator-sweep.timer", text: "[Timer]\n" })
+      const unit: TimerUnitFile.Encoded = yield* TimerUnitFile.encodeEffect(file).pipe(Effect.orDie)
+      expect(unit).toStrictEqual({ name: "beep-orchestrator-sweep.timer", text: "[Timer]\n" })
+      const refused: ThreadSendFailed.Encoded = yield* ThreadSendFailed.encodeEffect(refusal).pipe(Effect.orDie)
+      expect(refused.said).toBe("t3 thread send exited 1: thread not found")
+    })
+  )
 
   it("carries no T3 CLI when none was set, and doubles a percent sign systemd would read as a specifier", () => {
     const files = timerFiles(TimerSetting.make({ root: "/srv/100%/clone", t3Cli: O.none() }))
