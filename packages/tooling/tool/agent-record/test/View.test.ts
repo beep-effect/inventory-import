@@ -16,17 +16,22 @@ import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as Ref from "effect/Ref"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
 import * as Str from "effect/String"
+import * as Headers from "effect/http/Headers"
 import * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientError from "effect/http/HttpClientError"
 import * as HttpClientRequest from "effect/http/HttpClientRequest"
+import * as HttpServerRequest from "effect/http/HttpServerRequest"
+import * as HttpServerResponse from "effect/http/HttpServerResponse"
 import * as ChildProcess from "effect/process/ChildProcess"
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 import * as TestSchema from "effect/testing/TestSchema"
 
 import { ViewerSpan } from "../src/Viewer.schema.ts"
+import { viewerRoute } from "../src/Viewer.task.ts"
 
 const span = { spanId: "1", name: "Session", attributes: [] }
 const viewerSpan = new TestSchema.Asserts(ViewerSpan)
@@ -50,6 +55,75 @@ it.effect("round-trips an epoch instant to the decimal nanosecond wire value", (
 it("rejects a nanosecond timestamp outside the UTC range", () => {
   assertNone(ViewerSpan.decodeOption({ ...span, startTimeUnixNano: "8640000000000001000000" }))
 })
+
+const viewerHost = "127.0.0.1:4100"
+const viewerToken = "00000000-0000-4000-8000-000000000000"
+const emptyTrace = '{"resourceSpans":[]}'
+
+/** One request to the viewer's route, answered as the browser or the CLI would read it. */
+const ask = (input: {
+  readonly page: Ref.Ref<O.Option<string>>
+  readonly method: "GET" | "POST"
+  readonly path: string
+  readonly headers: Readonly<Record<string, string>>
+  readonly body?: string
+}) =>
+  viewerRoute({ host: viewerHost, token: viewerToken, page: input.page }).pipe(
+    Effect.provideService(
+      HttpServerRequest.HttpServerRequest,
+      HttpServerRequest.fromWeb(
+        new Request(`http://${viewerHost}${input.path}`, {
+          method: input.method,
+          ...(input.body === undefined ? {} : { body: input.body })
+        })
+      ).modify({ headers: Headers.fromInput(input.headers) })
+    ),
+    Effect.map((response) => HttpServerResponse.toWeb(response))
+  )
+
+it.effect(
+  "serves the page only after one trace arrives with the token, and answers every other request with a refusal",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const page = yield* Ref.make(O.none<string>())
+    const pagePath = `/${viewerToken}`
+    const local = { host: viewerHost }
+    const authorized = { host: viewerHost, authorization: `Bearer ${viewerToken}` }
+    const early = yield* ask({ page, method: "GET", path: pagePath, headers: local })
+    expect(early.status).toBe(404)
+    const unsigned = yield* ask({ page, method: "POST", path: "/v1/traces", headers: local, body: emptyTrace })
+    expect(unsigned.status).toBe(404)
+    const elsewhere = yield* ask({
+      page,
+      method: "POST",
+      path: "/v1/traces",
+      headers: { ...authorized, host: "elsewhere.invalid" },
+      body: emptyTrace
+    })
+    expect(elsewhere.status).toBe(404)
+    const malformed = yield* ask({ page, method: "POST", path: "/v1/traces", headers: authorized, body: "{}" })
+    expect(malformed.status).toBe(400)
+    const stillEmpty = yield* Ref.get(page)
+    expect(stillEmpty).toEqual(O.none())
+    const received = yield* ask({ page, method: "POST", path: "/v1/traces", headers: authorized, body: emptyTrace })
+    expect(received.status).toBe(200)
+    const acknowledged = yield* Effect.promise(() => received.text())
+    expect(acknowledged).toBe("{}")
+    const shown = yield* ask({ page, method: "GET", path: pagePath, headers: local })
+    expect(shown.status).toBe(200)
+    expect(shown.headers.get("cache-control")).toBe("no-store")
+    const html = yield* Effect.promise(() => shown.text())
+    expect(html).toContain("No session span was received.")
+    const duplicate = yield* ask({ page, method: "POST", path: "/v1/traces", headers: authorized, body: emptyTrace })
+    expect(duplicate.status).toBe(409)
+    const kept = yield* ask({ page, method: "GET", path: pagePath, headers: local })
+    const keptHtml = yield* Effect.promise(() => kept.text())
+    expect(keptHtml).toBe(html)
+    const root = yield* ask({ page, method: "GET", path: "/", headers: local })
+    expect(root.status).toBe(404)
+    const foreign = yield* ask({ page, method: "GET", path: pagePath, headers: { host: "elsewhere.invalid" } })
+    expect(foreign.status).toBe(404)
+  })
+)
 
 const transcript = [
   '{"type":"user","sessionId":"viewer-fixture","timestamp":"2031-01-02T00:00:01Z","cwd":"/invented/widgets","message":{"content":"invented-prompt-body"}}',

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:98bf642b2969f11f56ce00e696c16bda29787112f5c0f410247c8fd3da788fec",
+  "review_key": "similar-code:review:v1:d16d98ee33ff807e144e2a9536fd1053615837908572d336455a1e8dccfdc81b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "modelTrace.test.ts recorder delegates to Tracer.nativeTracer.span and records projected {name, kind, spanId, parentId} summaries returning {spans, tracer}; BetterAuthHooks.test.ts makeSpanRecorder captures raw Tracer.NativeSpan instances and returns {spans, tracerLayer} as a Layer. Different packages and return shapes."
+}
