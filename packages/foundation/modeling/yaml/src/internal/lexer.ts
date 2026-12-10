@@ -1093,8 +1093,8 @@ export function createScanner(text: string): YamlScanner {
   }
 
   function collectBlockBody(contentIndent: number): {
-    readonly lines: Array<string>
-    readonly trailingNewlines: Array<string>
+    readonly lines: ReadonlyArray<string>
+    readonly trailingNewlines: ReadonlyArray<string>
   } {
     const lines: Array<string> = []
     const trailingNewlines: Array<string> = []

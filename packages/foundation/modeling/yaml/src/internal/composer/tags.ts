@@ -205,17 +205,9 @@ const standaloneTagSpan: {
   (tag: string, state: ComposerState): O.Option<CstNode>
   (state: ComposerState): (tag: string) => O.Option<CstNode>
 } = dual(2, (tag: string, state: ComposerState): O.Option<CstNode> => {
-  const nodes = state.tagCstCache.pipe(
-    MutableRef.get,
-    O.match({
-      onNone: () => {
-        const found = tagNodesInDocumentOrder(state.text)
-        MutableRef.set(state.tagCstCache, O.some(found))
-        return found
-      },
-      onSome: identity
-    })
-  )
+  const cached = MutableRef.get(state.tagCstCache)
+  const nodes = O.isSome(cached) ? cached.value : tagNodesInDocumentOrder(state.text)
+  if (O.isNone(cached)) MutableRef.set(state.tagCstCache, O.some(nodes))
   return A.findFirst(nodes, (node) => isUnflaggedTagOccurrence(node, tag, state))
 })
 

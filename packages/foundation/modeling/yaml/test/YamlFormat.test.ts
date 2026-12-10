@@ -25,8 +25,10 @@ import {
 
 import { composeAllDocuments } from "../src/internal/composer/document.ts"
 import { ParseOptionsInput } from "../src/internal/options.ts"
-import { deliberatelyInvalid } from "./deliberatelyInvalid.ts"
 import { fixtureText } from "./fixture-text.ts"
+
+// Exercise the runtime constructors with inputs a typed caller could not supply.
+const yamlFormattingOptionsSchema: S.Top = YamlFormattingOptions
 
 const apply: {
   (edits: ReadonlyArray<YamlEdit>): (text: string) => string
@@ -394,7 +396,7 @@ describe("YamlFormat", () => {
       const options = YamlFormattingOptions.make({ indentSequences: true, preserveComments: false })
       assert.isTrue(S.is(YamlFormattingOptions)(options))
       assert.strictEqual(options.indentSequences, true)
-      assert.throws(() => YamlFormattingOptions.make({ indentSequences: deliberatelyInvalid<boolean>("yes") }))
+      assert.throws(() => yamlFormattingOptionsSchema.make({ indentSequences: "yes" }))
     })
   })
 
@@ -446,7 +448,7 @@ describe("YamlFormat", () => {
       const options = YamlFormattingOptions.make({ quoteStyle: "Double", preserveComments: false })
       assert.isTrue(S.is(YamlFormattingOptions)(options))
       assert.strictEqual(options.quoteStyle, "Double")
-      assert.throws(() => YamlFormattingOptions.make({ quoteStyle: deliberatelyInvalid<"Single">("backtick") }))
+      assert.throws(() => yamlFormattingOptionsSchema.make({ quoteStyle: "backtick" }))
     })
   })
 
@@ -615,7 +617,7 @@ describe("YamlFormat", () => {
     it("YamlFormattingOptions.make validates the requoteScalars field", () => {
       const options = YamlFormattingOptions.make({ requoteScalars: true })
       assert.strictEqual(options.requoteScalars, true)
-      assert.throws(() => YamlFormattingOptions.make({ requoteScalars: deliberatelyInvalid<boolean>("yes") }))
+      assert.throws(() => yamlFormattingOptionsSchema.make({ requoteScalars: "yes" }))
     })
   })
 

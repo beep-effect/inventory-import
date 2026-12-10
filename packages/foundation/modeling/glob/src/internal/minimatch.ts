@@ -2092,15 +2092,18 @@ export class Minimatch {
       if (av === undefined || bv === undefined) return false
       if (av === bv) return claimEqual(merge, av, bv)
       if (emptyGSMatch && skipEmptyGlobstar(merge, a, b, av, bv)) return true
-      return self.#claimCoveringStar(merge, av, bv)
+      return Minimatch.#claimCoveringStar(self, merge, av, bv)
     }
   )
 
-  #claimCoveringStar(merge: PartsMatchMergeCursor, av: string, bv: string): boolean {
-    if (Minimatch.#starCovers(this, av, bv)) return claimStar(merge, "a", av)
-    if (Minimatch.#starCovers(this, bv, av)) return claimStar(merge, "b", bv)
+  static readonly #claimCoveringStar: {
+    (self: Minimatch, merge: PartsMatchMergeCursor, av: string, bv: string): boolean
+    (merge: PartsMatchMergeCursor, av: string, bv: string): (self: Minimatch) => boolean
+  } = dual(4, (self: Minimatch, merge: PartsMatchMergeCursor, av: string, bv: string): boolean => {
+    if (Minimatch.#starCovers(self, av, bv)) return claimStar(merge, "a", av)
+    if (Minimatch.#starCovers(self, bv, av)) return claimStar(merge, "b", bv)
     return false
-  }
+  })
 
   static readonly #starCovers: {
     (self: Minimatch, star: string, other: string): boolean

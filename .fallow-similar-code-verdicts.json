@@ -17235,6 +17235,24 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "Both methods already call latestBy. With versions 1.0.0 and 1.1.0, latestByMajor returns only 1.1.0 and latestByMinor returns both."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:3633b158f26036f10263794341e7e2aea67828c3c98caf5b0e924a99b95ff536",
+      "review_key": "similar-code:review:v1:9729398e846eae66b5558b4ccd2a36142051e002d4f23eccef404941ce972980",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both wrappers use listedRun. listedLawOf selects requested files without a changed-file baseline. listedLawByFile compares the changed files with the main ledger, including decreases and deletions."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:eddbf463533ff3fb37f0515189a5c0c6e23af8941576ffef88e0963bde48735a",
+      "review_key": "similar-code:review:v1:0b3cf2a74cc369c4b9f4eaa5aa32f281c11ce14a7838b1834bf865b1ea4cf2c0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "grewFindingFields describes a file, its growth flag and an explanation. placeAtCase describes a single source location. These schemas encode different law findings."
     }
   ]
 }

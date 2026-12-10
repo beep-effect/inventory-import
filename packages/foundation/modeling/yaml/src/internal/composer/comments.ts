@@ -75,13 +75,13 @@ export declare namespace CommentFields {
  * **Example** (Build leading fields)
  *
  * ```ts
- * import * as R from "effect/Record"
+ * import * as P from "effect/Predicate"
  * import * as O from "effect/Option"
  * import { leadingCommentFields } from "./comments.ts"
  *
  * const fields = leadingCommentFields(O.some(" head"), false)
  * fields.commentBefore // => " head"
- * R.has(fields, "spaceBefore") // => false
+ * P.hasProperty(fields, "spaceBefore") // => false
  * ```
  *
  * @category constructors
@@ -93,14 +93,14 @@ export const leadingCommentFields: {
    * **Example** (Build leading fields in a pipe)
    *
    * ```ts
-   * import * as R from "effect/Record"
+   * import * as P from "effect/Predicate"
    * import * as O from "effect/Option"
    * import { leadingCommentFields } from "./comments.ts"
    * import { pipe } from "effect/Function"
    *
    * const fields = pipe(O.some(" head"), leadingCommentFields(false))
    * fields.commentBefore // => " head"
-   * R.has(fields, "spaceBefore") // => false
+   * P.hasProperty(fields, "spaceBefore") // => false
    * ```
    */
   (spaceBefore: boolean): (commentBefore: O.Option<string>) => CommentFields
@@ -110,13 +110,13 @@ export const leadingCommentFields: {
    * **Example** (Build leading fields)
    *
    * ```ts
-   * import * as R from "effect/Record"
+   * import * as P from "effect/Predicate"
    * import * as O from "effect/Option"
    * import { leadingCommentFields } from "./comments.ts"
    *
    * const fields = leadingCommentFields(O.some(" head"), false)
    * fields.commentBefore // => " head"
-   * R.has(fields, "spaceBefore") // => false
+   * P.hasProperty(fields, "spaceBefore") // => false
    * ```
    */
   (commentBefore: O.Option<string>, spaceBefore: boolean): CommentFields

@@ -103,7 +103,7 @@ export declare namespace EngineOptions {
    *
    * @category models
    */
-  export type Encoded = GlobPatternOptions.Encoded
+  export interface Encoded extends GlobPatternOptions.Encoded {}
 }
 
 /**

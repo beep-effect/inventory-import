@@ -45,10 +45,9 @@ let singleEntryMemoLineStarts: ReadonlyArray<number> = []
  * **Example** (Locate line boundaries)
  *
  * ```ts
- * import * as A from "effect/Array"
  * import { getLineStarts } from "./state.ts"
  *
- * A.join(getLineStarts("a\nb\n"), ",") // => "0,2,4"
+ * getLineStarts("a\nb\n") // => [0, 2, 4]
  * ```
  *
  * @category utilities
@@ -344,13 +343,13 @@ export function clearMeta(m: MutableRef.MutableRef<NodeMeta>): void {
  * **Example** (Copy comments while omitting absent fields)
  *
  * ```ts
- * import * as R from "effect/Record"
+ * import * as P from "effect/Predicate"
  * import { commentProps } from "./state.ts"
  *
  * const copied = commentProps({ comment: "settings", spaceBefore: false })
  * copied.comment // => "settings"
  * copied.spaceBefore // => false
- * R.has(copied, "commentBefore") // => false
+ * P.hasProperty(copied, "commentBefore") // => false
  * ```
  *
  * @category utilities
@@ -508,14 +507,14 @@ type CollectionPropsView = Pick<YamlMap, "tag" | "anchor" | "commentBefore" | "c
  * **Example** (Copy collection properties)
  *
  * ```ts
- * import * as R from "effect/Record"
+ * import * as P from "effect/Predicate"
  * import { collectionProps } from "./state.ts"
  * import { YamlSeq } from "@beep/yaml/YamlNode"
  *
  * const seq = YamlSeq.make({ items: [], style: "flow", anchor: "list", offset: 0, length: 2 })
  * const copied = collectionProps(seq)
  * copied.anchor // => "list"
- * R.has(copied, "tag") // => false
+ * P.hasProperty(copied, "tag") // => false
  * ```
  *
  * @category utilities

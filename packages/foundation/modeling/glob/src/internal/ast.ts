@@ -1308,40 +1308,46 @@ export class AST {
         structDepth,
         maxDepth: opt.maxExtglobRecursion ?? MAX_EXTGLOB_RECURSION
       }
-      return ast.type === null ? ast.#parseSequence(pos, frame) : ast.#parseExtglob(pos, frame)
+      return ast.type === null ? AST.#parseSequence(ast, pos, frame) : AST.#parseExtglob(ast, pos, frame)
     }
   )
 
-  #parseSequence(pos: number, frame: ParseFrame): number {
+  static readonly #parseSequence: {
+    (self: AST, pos: number, frame: ParseFrame): number
+    (pos: number, frame: ParseFrame): (self: AST) => number
+  } = dual(3, (self: AST, pos: number, frame: ParseFrame): number => {
     const { str, opt, extDepth, structDepth, maxDepth } = frame
     const sequence = new LiteralScanner(str, pos)
     for (const c of sequence) {
       if (opensExtglob(c, str, sequence.position(), opt) && extDepth <= maxDepth) {
-        this.push(sequence.take())
-        const ext = new AST(c, this)
+        self.push(sequence.take())
+        const ext = new AST(c, self)
         sequence.seek(AST.#parseAST(str, ext, sequence.position(), opt, extDepth + 1, structDepth + 1))
-        this.push(ext)
+        self.push(ext)
         continue
       }
       sequence.accumulate(c)
     }
-    this.push(sequence.pending())
+    self.push(sequence.pending())
     return sequence.position()
-  }
+  })
 
-  #parseExtglob(pos: number, frame: ParseFrame): number {
+  static readonly #parseExtglob: {
+    (self: AST, pos: number, frame: ParseFrame): number
+    (pos: number, frame: ParseFrame): (self: AST) => number
+  } = dual(3, (self: AST, pos: number, frame: ParseFrame): number => {
     const state: ExtglobParse = {
       scan: new LiteralScanner(frame.str, pos + 1),
-      part: MutableRef.make(new AST(null, this)),
+      part: MutableRef.make(new AST(null, self)),
       parts: makeBuffer<AST>([])
     }
     for (const c of state.scan) {
-      if (AST.#extglobStep(this, state, c, frame)) return state.scan.position()
+      if (AST.#extglobStep(self, state, c, frame)) return state.scan.position()
     }
 
-    this.#demoteUnclosedExtglobToLiteralText(Str.slice(pos - 1)(frame.str))
+    self.#demoteUnclosedExtglobToLiteralText(Str.slice(pos - 1)(frame.str))
     return state.scan.position()
-  }
+  })
 
   #demoteUnclosedExtglobToLiteralText(text: string): void {
     MutableRef.set(this.#type, null)
@@ -1496,12 +1502,15 @@ export class AST {
    *
    * @category utilities
    */
-  #adoptWithSpace(gc: AST & { readonly type: ExtglobType }, index: number): void {
-    const blank = new AST(null, gc, this.options)
+  static readonly #adoptWithSpace: {
+    (self: AST, gc: AST & { readonly type: ExtglobType }, index: number): void
+    (gc: AST & { readonly type: ExtglobType }, index: number): (self: AST) => void
+  } = dual(3, (self: AST, gc: AST & { readonly type: ExtglobType }, index: number): void => {
+    const blank = new AST(null, gc, self.options)
     blank.#parts.push("")
     gc.push(blank)
-    this.#adopt(gc, index)
-  }
+    AST.#adopt(self, gc, index)
+  })
 
   /**
    * Replaces a nested sequence wrapper with its extglob alternatives and reparents them.
@@ -1522,14 +1531,17 @@ export class AST {
    *
    * @category utilities
    */
-  #adopt(gc: AST & { readonly type: ExtglobType }, index: number): void {
-    const parts = this.#parts.items()
-    this.#parts.replace([...A.take(parts, index), ...gc.#parts.items(), ...A.drop(parts, index + 1)])
+  static readonly #adopt: {
+    (self: AST, gc: AST & { readonly type: ExtglobType }, index: number): void
+    (gc: AST & { readonly type: ExtglobType }, index: number): (self: AST) => void
+  } = dual(3, (self: AST, gc: AST & { readonly type: ExtglobType }, index: number): void => {
+    const parts = self.#parts.items()
+    self.#parts.replace([...A.take(parts, index), ...gc.#parts.items(), ...A.drop(parts, index + 1)])
     for (const p of gc.#parts.items()) {
-      if (P.isObjectKeyword(p) && !P.isFunction(p)) MutableRef.set(p.#parent, this)
+      if (P.isObjectKeyword(p) && !P.isFunction(p)) MutableRef.set(p.#parent, self)
     }
-    MutableRef.set(this.#toString, undefined)
-  }
+    MutableRef.set(self.#toString, undefined)
+  })
 
   /**
    * Checks whether a sole nested operator can replace this node according to the usurp map.
@@ -1847,7 +1859,7 @@ export class AST {
       const mode = allowDot ? 1 : 0
       if (compiled.leaf) return AST.#leafEnds(compiled, mode, candidate, start)
       if (compiled.node.type === null) return AST.#sequenceEnds(compiled, mode, candidate, start, allowDot, memo)
-      return compiled.node.#extglobEnds(compiled, candidate, start, allowDot, memo)
+      return AST.#extglobEnds(compiled.node, compiled, candidate, start, allowDot, memo)
     }
   )
 
@@ -1905,25 +1917,45 @@ export class AST {
       : ends
   )
 
-  #extglobEnds(
-    compiled: CompiledSegment,
-    text: string,
-    from: number,
-    dotOk: boolean,
-    memo: SegmentMemo
-  ): HashSet.HashSet<number> {
-    const alternatives: {
-      (offset: number, dot: boolean): HashSet.HashSet<number>
-      (dot: boolean): (offset: number) => HashSet.HashSet<number>
-    } = dual(2, (offset: number, dot: boolean): HashSet.HashSet<number> =>
-      AST.#alternativeEnds(compiled, text, offset, dot, memo)
-    )
-    const ends = alternatives(from, dotOk)
-    if (ExtglobType.is["!"](this.type)) return this.#negatedEnds(ends, text, from, dotOk)
-    if (ExtglobType.is["*"](this.type) || ExtglobType.is["+"](this.type))
-      return repeatedEnds(this.type, ends, from, alternatives)
-    return ExtglobType.is["?"](this.type) ? HashSet.add(ends, from) : ends
-  }
+  static readonly #extglobEnds: {
+    (
+      self: AST,
+      compiled: CompiledSegment,
+      text: string,
+      from: number,
+      dotOk: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number>
+    (
+      compiled: CompiledSegment,
+      text: string,
+      from: number,
+      dotOk: boolean,
+      memo: SegmentMemo
+    ): (self: AST) => HashSet.HashSet<number>
+  } = dual(
+    6,
+    (
+      self: AST,
+      compiled: CompiledSegment,
+      text: string,
+      from: number,
+      dotOk: boolean,
+      memo: SegmentMemo
+    ): HashSet.HashSet<number> => {
+      const alternatives: {
+        (offset: number, dot: boolean): HashSet.HashSet<number>
+        (dot: boolean): (offset: number) => HashSet.HashSet<number>
+      } = dual(2, (offset: number, dot: boolean): HashSet.HashSet<number> =>
+        AST.#alternativeEnds(compiled, text, offset, dot, memo)
+      )
+      const ends = alternatives(from, dotOk)
+      if (ExtglobType.is["!"](self.type)) return AST.#negatedEnds(self, ends, text, from, dotOk)
+      if (ExtglobType.is["*"](self.type) || ExtglobType.is["+"](self.type))
+        return repeatedEnds(self.type, ends, from, alternatives)
+      return ExtglobType.is["?"](self.type) ? HashSet.add(ends, from) : ends
+    }
+  )
 
   static readonly #alternativeEnds: {
     (
@@ -1958,28 +1990,52 @@ export class AST {
     }
   )
 
-  #negatedEnds(
-    ends: HashSet.HashSet<number>,
-    candidate: string,
-    start: number,
-    allowDot: boolean
-  ): HashSet.HashSet<number> {
-    const forbidden = this.#negationForbidden(ends, candidate)
-    const blocked = this.#negationBlocked(candidate, start, allowDot)
-    let result = HashSet.empty<number>()
-    if (forbidden || blocked) return result
-    for (let end = start + (MutableRef.get(this.#emptyExt) ? 1 : 0); end <= candidate.length; end++)
-      result = HashSet.add(result, end)
-    return result
-  }
+  static readonly #negatedEnds: {
+    (
+      self: AST,
+      ends: HashSet.HashSet<number>,
+      candidate: string,
+      start: number,
+      allowDot: boolean
+    ): HashSet.HashSet<number>
+    (
+      ends: HashSet.HashSet<number>,
+      candidate: string,
+      start: number,
+      allowDot: boolean
+    ): (self: AST) => HashSet.HashSet<number>
+  } = dual(
+    5,
+    (
+      self: AST,
+      ends: HashSet.HashSet<number>,
+      candidate: string,
+      start: number,
+      allowDot: boolean
+    ): HashSet.HashSet<number> => {
+      const forbidden = AST.#negationForbidden(self, ends, candidate)
+      const blocked = AST.#negationBlocked(self, candidate, start, allowDot)
+      let result = HashSet.empty<number>()
+      if (forbidden || blocked) return result
+      for (let end = start + (MutableRef.get(self.#emptyExt) ? 1 : 0); end <= candidate.length; end++)
+        result = HashSet.add(result, end)
+      return result
+    }
+  )
 
-  #negationForbidden(ends: HashSet.HashSet<number>, candidate: string): boolean {
-    return MutableRef.get(this.#emptyExt) === false && HashSet.has(ends, candidate.length)
-  }
+  static readonly #negationForbidden: {
+    (self: AST, ends: HashSet.HashSet<number>, candidate: string): boolean
+    (ends: HashSet.HashSet<number>, candidate: string): (self: AST) => boolean
+  } = dual(3, (self: AST, ends: HashSet.HashSet<number>, candidate: string): boolean => {
+    return MutableRef.get(self.#emptyExt) === false && HashSet.has(ends, candidate.length)
+  })
 
-  #negationBlocked(candidate: string, start: number, allowDot: boolean): boolean {
-    return this.isStart() && this.#options.dot !== true && !allowDot && candidate[start] === "."
-  }
+  static readonly #negationBlocked: {
+    (self: AST, candidate: string, start: number, allowDot: boolean): boolean
+    (candidate: string, start: number, allowDot: boolean): (self: AST) => boolean
+  } = dual(4, (self: AST, candidate: string, start: number, allowDot: boolean): boolean => {
+    return self.isStart() && self.#options.dot !== true && !allowDot && candidate[start] === "."
+  })
 
   /**
    * Exposes the root options shared by every node in this tree.
@@ -2262,12 +2318,12 @@ export class AST {
     c.#flatten(depth + 1)
     const adopt = AST.#canAdopt(self, c, adoptionMap)
     if (O.isSome(adopt)) {
-      self.#adopt(adopt.value, i)
+      AST.#adopt(self, adopt.value, i)
       return true
     }
     const adoptWithSpace = self.#canAdoptWithSpace(c)
     if (O.isSome(adoptWithSpace)) {
-      self.#adoptWithSpace(adoptWithSpace.value, i)
+      AST.#adoptWithSpace(self, adoptWithSpace.value, i)
       return true
     }
     const usurp = self.#canUsurp(c)

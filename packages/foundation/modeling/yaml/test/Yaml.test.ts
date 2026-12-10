@@ -19,8 +19,11 @@ import { YamlFormat, YamlFormattingOptions } from "@beep/yaml/YamlFormat"
 import { YamlMap, YamlScalar } from "@beep/yaml/YamlNode"
 
 import { trimmedEnd } from "../src/internal/text.ts"
-import { deliberatelyInvalid } from "./deliberatelyInvalid.ts"
 import { fixtureText } from "./fixture-text.ts"
+
+// Exercise the runtime constructors with inputs a typed caller could not supply.
+const yamlParseOptionsSchema: S.Top = YamlParseOptions
+const yamlStringifyOptionsSchema: S.Top = YamlStringifyOptions
 
 const JsonString = S.fromJsonString(S.String).pipe(withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) })))
 
@@ -916,7 +919,7 @@ describe("Yaml", () => {
       it("validates the field and reads back off the options class", () => {
         const options = YamlStringifyOptions.make({ quoteStyle: "Double", sortKeys: true })
         assert.strictEqual(options.quoteStyle, "Double")
-        assert.throws(() => YamlStringifyOptions.make({ quoteStyle: deliberatelyInvalid<"Single">("backtick") }))
+        assert.throws(() => yamlStringifyOptionsSchema.make({ quoteStyle: "backtick" }))
       })
 
       describe('"auto"', () => {
@@ -1172,7 +1175,7 @@ describe("Yaml", () => {
       it("validates the field and reads back off the options class", () => {
         const options = YamlStringifyOptions.make({ quoteCompat: "yaml-1.1" })
         assert.strictEqual(options.quoteCompat, "yaml-1.1")
-        assert.throws(() => YamlStringifyOptions.make({ quoteCompat: deliberatelyInvalid<"yaml-1.1">("yaml-9.9") }))
+        assert.throws(() => yamlStringifyOptionsSchema.make({ quoteCompat: "yaml-9.9" }))
       })
     })
 
@@ -1459,8 +1462,8 @@ describe("Yaml", () => {
     })
 
     it(".make validates its input", () => {
-      assert.throws(() => YamlStringifyOptions.make({ indent: deliberatelyInvalid<number>("four") }))
-      assert.throws(() => YamlParseOptions.make({ strict: deliberatelyInvalid<boolean>(1) }))
+      assert.throws(() => yamlStringifyOptionsSchema.make({ indent: "four" }))
+      assert.throws(() => yamlParseOptionsSchema.make({ strict: 1 }))
     })
   })
 

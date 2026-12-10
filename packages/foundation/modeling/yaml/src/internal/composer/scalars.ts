@@ -13,7 +13,7 @@ import * as Str from "effect/String"
 
 import * as O from "@beep/utils/Option"
 
-import type { ScalarStyle } from "../../YamlNode.ts"
+import type { ScalarChomp, ScalarStyle } from "../../YamlNode.ts"
 import { YamlScalar } from "../../YamlNode.ts"
 import { RawDiagnostic } from "../../YamlRawDocument.schema.ts"
 import { findKeyIndent, foldBlockLines, hasBlockContent, lineStartOf } from "../blockScalar.ts"
@@ -242,7 +242,7 @@ export function getScalarStyle(node: CstNode): ScalarStyle {
  *
  * @category parsing
  */
-export function getBlockChomp(node: CstNode): O.Option<"strip" | "clip" | "keep"> {
+export function getBlockChomp(node: CstNode): O.Option<ScalarChomp> {
   if (!CstNodeType.is.BlockScalar(node.type)) return O.none()
   const headerIndicatorRun = blockHeaderIndicators(node)
   if (O.exists(headerIndicatorRun, Str.includes("+"))) return O.some("keep")
@@ -1817,19 +1817,12 @@ const isLineEnd: {
 } = dual(2, (raw: string, i: number): boolean => i >= raw.length || raw[i] === "\n" || raw[i] === "\r")
 
 /**
- * How a block scalar's final line breaks are kept: `clip` keeps one, `strip` none, `keep` all.
- *
- * @category models
- */
-type BlockChomp = "clip" | "strip" | "keep"
-
-/**
  * A block scalar's header as it is read: its chomping, its explicit indentation and the offset read next.
  *
  * @category models
  */
 interface BlockHeader {
-  readonly chomp: MutableRef.MutableRef<BlockChomp>
+  readonly chomp: MutableRef.MutableRef<ScalarChomp>
   readonly explicitIndent: MutableRef.MutableRef<number>
   readonly i: MutableRef.MutableRef<number>
 }
@@ -1985,9 +1978,9 @@ const collectBlockBody: {
 })
 
 const chompSuffix: {
-  (chomp: BlockChomp, hasContent: boolean, trailing: number): string
-  (hasContent: boolean, trailing: number): (chomp: BlockChomp) => string
-} = dual(3, (chomp: BlockChomp, hasContent: boolean, trailing: number): string => {
+  (chomp: ScalarChomp, hasContent: boolean, trailing: number): string
+  (hasContent: boolean, trailing: number): (chomp: ScalarChomp) => string
+} = dual(3, (chomp: ScalarChomp, hasContent: boolean, trailing: number): string => {
   if (chomp === "strip") return ""
   const finalBreakOnlyAfterContent = hasContent ? "\n" : ""
   return chomp === "keep" ? finalBreakOnlyAfterContent + Str.repeat(trailing)("\n") : finalBreakOnlyAfterContent

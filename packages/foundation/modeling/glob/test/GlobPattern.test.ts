@@ -11,8 +11,10 @@ import { minimatch as oracle } from "minimatch"
 
 import { GlobPattern, GlobPatternError, GlobPatternOptions } from "@beep/glob/GlobPattern"
 
-import { deliberatelyInvalid } from "./deliberatelyInvalid.ts"
 import { legacySamples } from "./legacyOracle.ts"
+
+// Exercise the runtime constructors with inputs a typed caller could not supply.
+const globPatternOptionsSchema: S.Top = GlobPatternOptions
 
 describe("GlobPattern.compile", () => {
   it.effect(
@@ -291,11 +293,11 @@ describe("GlobPattern construction and schema", () => {
 
 describe("GlobPatternOptions", () => {
   it("rejects an explicit undefined for an optionalKey field", () => {
-    assert.throws(() => GlobPatternOptions.make({ dot: deliberatelyInvalid<boolean>(undefined) }))
+    assert.throws(() => globPatternOptionsSchema.make({ dot: undefined }))
   })
 
   it("rejects an unknown platform", () => {
-    assert.throws(() => GlobPatternOptions.make({ platform: deliberatelyInvalid<"posix">("vms") }))
+    assert.throws(() => globPatternOptionsSchema.make({ platform: "vms" }))
   })
 
   it("rejects out-of-range or non-integer caps as wiring defects", () => {
