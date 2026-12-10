@@ -108,7 +108,7 @@ const pluginPrefixes = [
   "/api/auth/admin/",
   "/api/auth/mcp/",
   "/api/auth/oauth2/",
-  "/api/auth/.well-known/",
+  "/.well-known/",
   "/api/auth/api-key/"
 ]
 const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])

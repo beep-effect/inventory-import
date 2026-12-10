@@ -234,6 +234,18 @@ class StoredConsent extends S.Opaque<StoredConsent, { readonly brand: unique sym
   )
 ) {}
 
+class AuthorizationMetadata extends S.Opaque<AuthorizationMetadata, { readonly brand: unique symbol }>()(
+  S.Struct({ issuer: S.String, token_endpoint: S.String }).pipe(
+    $I.annotate("AuthorizationMetadata", { description: "The published OAuth authorization server metadata" })
+  )
+) {}
+
+class ResourceMetadata extends S.Opaque<ResourceMetadata, { readonly brand: unique symbol }>()(
+  S.Struct({ resource: S.String }).pipe(
+    $I.annotate("ResourceMetadata", { description: "The published OAuth protected resource metadata" })
+  )
+) {}
+
 const redirectedTo = readJson(Redirected)
 
 const signIn = Effect.fn("signIn")(function* (sent: {
@@ -379,6 +391,29 @@ layer(ports)("OAuth and MCP", (it) => {
         new Request(`${issuer}/api/auth/token`, { method: "POST", headers: { origin: issuer } })
       )
       expect(response.status).toBe(404)
+    })
+  )
+
+  it.effect(
+    "serves OAuth authorization server and MCP protected resource metadata",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const auth = yield* openAuth()
+      const browser = yield* openBrowser(auth)
+      const serverResponse = yield* send(
+        browser,
+        new Request(`${issuer}/.well-known/oauth-authorization-server`, { headers: { origin: issuer } })
+      )
+      expect(serverResponse.status).toBe(200)
+      const serverMetadata = yield* readJson(AuthorizationMetadata)(serverResponse)
+      expect(serverMetadata.issuer).toBe(issuer)
+      expect(serverMetadata.token_endpoint).toBe(`${issuer}/api/auth/oauth2/token`)
+      const resourceResponse = yield* send(
+        browser,
+        new Request(`${issuer}/.well-known/oauth-protected-resource/mcp`, { headers: { origin: issuer } })
+      )
+      expect(resourceResponse.status).toBe(200)
+      const resourceMetadata = yield* readJson(ResourceMetadata)(resourceResponse)
+      expect(resourceMetadata.resource).toBe(resource)
     })
   )
 
