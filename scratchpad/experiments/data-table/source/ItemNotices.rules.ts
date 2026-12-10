@@ -11,12 +11,13 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as R from "effect/Record"
 
+import * as English from "@beep/locale/English"
 import { EditValue } from "@beep/table-schema/Edit"
 
 import { labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
+import { formatWhole } from "@inventory/data-table/CellFormat.rules"
+import { noticeWords } from "@inventory/data-table/EditWords.data"
 
-import { formatWhole } from "../primitives/CellFormat.rules.ts"
-import { noticeWords } from "../primitives/EditWords.data.ts"
 import type { ItemRow } from "./ItemsSource.service.ts"
 
 /**
@@ -31,9 +32,10 @@ export const uomNoticeSentence = (input: {
   readonly reorder: O.Option<number>
 }): string =>
   O.match(input.reorder, {
-    onNone: () => `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity)} ${input.unit}`,
+    onNone: () =>
+      `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity, English.formatters)} ${input.unit}`,
     onSome: (reorder) =>
-      `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity)} ${input.unit}; ${labels.reorderPoint} ${formatWhole(reorder)} ${input.unit}`
+      `${labels.quantityOnHand} ${noticeWords.willRead} ${formatWhole(input.quantity, English.formatters)} ${input.unit}; ${labels.reorderPoint} ${formatWhole(reorder, English.formatters)} ${input.unit}`
   })
 
 /**

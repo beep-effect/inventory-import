@@ -19,9 +19,18 @@ import { IsoDate } from "@inventory/catalog-contract/Item/values/IsoDate.value"
 import { UnitCost, costDigits } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 import { Category } from "@inventory/catalog-contract/values/Category.value"
 import { readDate, readUnitCost } from "@inventory/catalog-domain/Review/CellReading.rules"
+import { unreadWords } from "@inventory/data-table/EditWords.data"
+import { ValueType, ValueTypes } from "@inventory/data-table/ValueType.rules"
 
-import { catalogUnreadWords } from "../primitives/EditWords.data.ts"
-import { ValueType, ValueTypes } from "../table/ValueType.ts"
+/**
+ * What follows a column's heading when its box holds what a catalog value type's owner cannot read: a cost, a day.
+ *
+ * @category data
+ */
+export const catalogUnreadWords = {
+  cost: "is not an amount in dollars with up to 4 decimals. Write it as digits, for example 12.50.",
+  day: unreadWords.Day
+} as const
 
 /**
  * The catalog's cost: an exact decimal, matched by its identifier `@inventory/catalog-contract/UnitCost`. A box

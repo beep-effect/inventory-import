@@ -17,6 +17,7 @@ import type { Internals } from "@alchemy.run/domain/Model"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { readerTags } from "@beep/locale/LocaleTag"
 import { DoubleType, FloatType, IntegerType, StringType } from "@beep/table-schema/DataType"
 import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
 import { FormatParameters } from "@beep/table-schema/FormatChoice"
@@ -27,16 +28,18 @@ import { allowedDatetimePresets, allowedFormats, allowedNumberFormats } from "@b
 import { NumberFormatKind } from "@beep/table-schema/ValueFormatValues"
 
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
+import { todayOf } from "@inventory/data-table/DayOnInstant.rules"
+import { withheldKinds } from "@inventory/data-table/FormatChoice.data"
+import { everyDigitOptions, formatChoicesFor, keptInItsUnit } from "@inventory/data-table/FormatChoice.rules"
+import { readerSettings } from "@inventory/data-table/Formatted.rules"
+import { Drawn } from "@inventory/data-table/Kit.rules"
+import type { ResolvedColumn } from "@inventory/data-table/Resolve.rules"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 import { EveryTypeRow, everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { ItemSample } from "../../source/ScratchItems.query.ts"
-import { todayOf } from "../../table/DayOnInstant.rules.ts"
-import { everyDigitOptions, formatChoicesFor, keptInItsUnit, withheldKinds } from "../../table/FormatChoice.rules.ts"
-import { Drawn } from "../../table/Kit.ts"
-import type { ResolvedColumn } from "../../table/Resolve.ts"
 
 const columns = Result.match(everyTypeTable, { onFailure: () => [], onSuccess: (table) => table.columns })
 
@@ -194,7 +197,7 @@ describe("a column whose own format reads a unit lists only the choices that kee
 // Two choices of one column that read the same for every value are one choice listed twice: "ISO 8601" and "ISO 8601,
 // in Asia/Tokyo" read the same instant in UTC whatever the zone; a choice that reads as Default does for every value
 // ("Currency (USD)" on Unit cost, as its money cell writes it) is Default listed twice. Default reads as the column's cell
-// does, its tags left out.
+// does, its tags left out. Every reading is at `now`, in English, the moment the rows near today were made at.
 const textOf = (element: React.ReactElement): string =>
   Str.replace(/<[^>]*>/g, "")(ReactDOMServer.renderToStaticMarkup(element))
 
@@ -205,12 +208,12 @@ const twinsOf: {
   const readings = A.prepend(
     A.map(column.formats, (found) => ({
       id: `${found.id}`,
-      read: A.map(rows, (row) => O.filter(column.previewAs(row, found.rule), Str.isNonEmpty))
+      read: A.map(rows, (row) => O.filter(column.previewAs(row, found.rule, reading), Str.isNonEmpty))
     })),
     {
       id: "Default",
       read: A.map(rows, (row) =>
-        Drawn.$match(column.draw(row), {
+        Drawn.$match(column.draw(row, reading), {
           Shown: ({ element }) => O.liftPredicate(textOf(element), Str.isNonEmpty),
           Blank: () => O.none(),
           Missing: () => O.none(),
@@ -230,6 +233,7 @@ const twinsOf: {
 // The fixture's rows, and one more at the moment the test runs, since "Relative to today, within a day" reads a day
 // near today differently from the day written out.
 const now = Effect.runSync(DateTime.now)
+const reading = readerSettings(now, readerTags.english)
 
 // Two instants at a month's turn in Asia/Tokyo, the zone the Timestamp column offers: half an hour before it, and the
 // moment of it. A reader in any zone but one at Tokyo's own offset reads one of them in another month than Tokyo does,

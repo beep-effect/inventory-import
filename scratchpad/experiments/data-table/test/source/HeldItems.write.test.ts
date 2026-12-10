@@ -24,6 +24,8 @@ import { CalendarDay } from "@beep/schema/LocalDate"
 import { CellAt, CellEdit, EditValue, RecordKey } from "@beep/table-schema/Edit"
 import { PropertyApiName } from "@beep/table-schema/Identifier"
 
+import { SaveRefused } from "@inventory/data-table/values/SaveRefused.value"
+
 import { itemsTable } from "../../DataTable.data.tsx"
 import { HeldItems } from "../../source/HeldItems.service.ts"
 import { heldItemsWrite } from "../../source/HeldItems.write.ts"
@@ -33,7 +35,6 @@ import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
 import { SampleItems } from "../../source/SampleItems.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { ItemSample } from "../../source/ScratchItems.query.ts"
-import { SaveRefused } from "../../table/TableWrite.ts"
 
 const items = Result.getOrThrow(itemsTable)
 

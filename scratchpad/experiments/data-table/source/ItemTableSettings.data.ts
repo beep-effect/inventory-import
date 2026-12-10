@@ -14,8 +14,7 @@ import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schem
 
 import type { ColumnId } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import { quickFilters, widths } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
-
-import { everyDigitOptions } from "../table/FormatChoice.rules.ts"
+import { everyDigitOptions } from "@inventory/data-table/FormatChoice.rules"
 
 const uomText = PropertyOrConstant.cases.PropertyType.make({ propertyApiName: PropertyApiName.make("uom") })
 
