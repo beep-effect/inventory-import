@@ -48,10 +48,13 @@ const isUndoPress = (event: KeyPress): boolean =>
 const modified = (event: KeyPress): boolean => event.ctrlKey || event.metaKey || event.altKey
 
 // Tab leaves a choice as it is and confirms any other box; with Shift it goes back.
-const tabKeyOf = (kind: EditorKind, event: KeyPress): EditorKey => {
+const tabKeyOf: {
+  (event: KeyPress): (kind: EditorKind) => EditorKey
+  (kind: EditorKind, event: KeyPress): EditorKey
+} = dual(2, (kind: EditorKind, event: KeyPress): EditorKey => {
   const leave = event.shiftKey ? "Previous" : "Next"
   return EditorKind.is.Choice(kind) ? EditorKey.cases.Keep.make({ leave }) : EditorKey.cases.Confirm.make({ leave })
-}
+})
 
 // The keys an editor reads besides Tab, each pressed with no modifier.
 const plainEditorKeys: { readonly [key: string]: EditorKey } = {

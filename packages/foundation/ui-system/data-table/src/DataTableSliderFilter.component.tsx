@@ -45,8 +45,14 @@ import { KeptBounds } from "./values/KeptBounds.value.ts"
 const readSliderEnds = S.decodeUnknownOption(S.Tuple([S.Finite, S.Finite]))
 
 // A box is marked unreadable once the delay has passed, and only while it holds typed text.
-const invalidMark = (showInvalid: boolean, box: RangeBoxText): true | undefined =>
-  (showInvalid && RangeBoxText.guards.Typed(box)) || undefined
+const invalidMark: {
+  (box: RangeBoxText): (showInvalid: boolean) => true | undefined
+  (showInvalid: boolean, box: RangeBoxText): true | undefined
+} = dual(
+  2,
+  (showInvalid: boolean, box: RangeBoxText): true | undefined =>
+    (showInvalid && RangeBoxText.guards.Typed(box)) || undefined
+)
 
 // Whether no typed end is a number the column does not hold; an end left empty is readable.
 const readableEnds =

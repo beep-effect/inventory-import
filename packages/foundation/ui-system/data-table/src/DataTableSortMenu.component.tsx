@@ -39,15 +39,10 @@ import {
 import { sortItemListsOf, sortMenuOpenOf, sortMenuShortcutOf, sortMenuTriggerOf } from "./DataTableSortMenu.atoms.ts"
 import { FieldList } from "./FieldList.component.tsx"
 import { focusAfterDraw } from "./FocusAfterDraw.runtime.ts"
+import { MenuCount, MenuHeading, MenuReset } from "./Menu.component.tsx"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
-import { MenuCount, MenuHeading, MenuReset } from "./MenuParts.component.tsx"
+import { sortMenuHeadingWords } from "./QueryWords.data.ts"
 import { Said } from "./values/Said.value.ts"
-
-// The menu's title and the line under it, for a menu with sort keys and for one without.
-const headingWords = {
-  filled: { title: "Sort by", description: "Modify sorting to organize your rows." },
-  empty: { title: "No sorting applied", description: "Add sorting to organize your rows." }
-} as const
 
 /** The two directions in today's words (`SORT_ORDERS`). */
 const sortOrders = [
@@ -198,8 +193,8 @@ export const DataTableSortMenu = ({
             held={sorted}
             labelId={labelId}
             descriptionId={descriptionId}
-            filled={headingWords.filled}
-            empty={headingWords.empty}
+            filled={sortMenuHeadingWords.filled}
+            empty={sortMenuHeadingWords.empty}
           />
           <SortMenuKeys
             sorting={sorting}

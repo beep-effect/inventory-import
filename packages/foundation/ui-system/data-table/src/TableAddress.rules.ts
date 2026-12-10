@@ -310,8 +310,14 @@ const itemOf = (at: ListRead): Chunk.Chunk<string> =>
 
 // A quote read: inside a quoted item, a quote followed by another is one quote of the item (the second is skipped);
 // any other quote opens or closes the quoted item.
-const quoteRead = (at: ListRead, nextIsQuote: boolean): ListRead =>
-  at.quoted && nextIsQuote ? { ...at, item: `${at.item}"`, skip: true } : { ...at, quoted: !at.quoted, wasQuoted: true }
+const quoteRead: {
+  (nextIsQuote: boolean): (at: ListRead) => ListRead
+  (at: ListRead, nextIsQuote: boolean): ListRead
+} = dual(
+  2,
+  (at: ListRead, nextIsQuote: boolean): ListRead =>
+    at.quoted && nextIsQuote ? { ...at, item: `${at.item}"`, skip: true } : { ...at, quoted: !at.quoted, wasQuoted: true }
+)
 
 // One character of a list read: the second of two quotes is skipped, a quote is read as `quoteRead` says, a comma
 // outside quotes ends the item, and any other character is part of it.

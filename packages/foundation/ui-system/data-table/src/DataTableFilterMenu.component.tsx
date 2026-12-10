@@ -66,22 +66,16 @@ import {
   filterRowListOf
 } from "./DataTableFilterMenu.atoms.ts"
 import { DataTableRangeFilter } from "./DataTableRangeFilter.component.tsx"
-import { MenuCount, MenuHeading, MenuReset } from "./MenuParts.component.tsx"
 import { draftOf, textsFor } from "./FilterMenu.rules.ts"
+import { MenuCount, MenuHeading, MenuReset } from "./Menu.component.tsx"
 import { getIsEditableTarget, getIsRemoveKey } from "./MenuKeys.rules.ts"
-import { joinWords } from "./QueryWords.data.ts"
+import { filterMenuHeadingWords, joinWords } from "./QueryWords.data.ts"
 import { dateOfDay, daysLabel } from "./RangeFilter.rules.ts"
 import type { FilterMenuRow } from "./values/FilterMenuState.value.ts"
 import type { RowDraft } from "./values/FilterMenuState.value.ts"
 
 // The pause after the last key before a typed value filters the rows, as today's table waits (`use-data-table.ts`).
 const TYPING_PAUSE_MS = 300
-
-// The menu's title and the line under it, for a menu with filters and for one without.
-const headingWords = {
-  filled: { title: "Filters", description: "Modify filters to refine your rows." },
-  empty: { title: "No filters applied", description: "Add filters to refine your rows." }
-} as const
 
 const FilterSelector = LiteralKit(["Field", "Operator", "Value"])
 type FilterSelector = typeof FilterSelector.Type
@@ -205,8 +199,8 @@ export const DataTableFilterMenu = ({
             held={hasFilters}
             labelId={labelId}
             descriptionId={descriptionId}
-            filled={headingWords.filled}
-            empty={headingWords.empty}
+            filled={filterMenuHeadingWords.filled}
+            empty={filterMenuHeadingWords.empty}
           />
           <FilterMenuRows {...rowProps} filters={filters} menuId={id} onFilterRemove={onFilterRemove} />
           <div className="flex w-full items-center gap-2">
