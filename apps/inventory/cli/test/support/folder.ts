@@ -145,7 +145,7 @@ export const ranIn = Effect.fnUntraced(function* <E>(input: {
   }).pipe(Effect.provideContext(context))
 }, Effect.scoped)
 
-/** Every tool a journey would start, refused: a case that uses it must stop before any is asked. */
+/** The App's tools for a case that starts none: attaching, capturing or running any tool fails, naming it. */
 export const noTools = (_root: string): Effect.Effect<Partial<AppShape>> => {
   const asked = (tool: ToolRun) =>
     Effect.fail(ToolUnstarted.make({ tool: tool.command, reason: "a case here starts no tool" }))
