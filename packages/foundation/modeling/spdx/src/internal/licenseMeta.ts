@@ -814,12 +814,14 @@ export const LICENSE_META_ROWS: readonly string[] = [
  * @category constants
  */
 export const LICENSE_META: HashMap.HashMap<string, LicenseMetaEntry> = HashMap.fromIterable(
-  A.filterMap(LICENSE_META_ROWS, (row): O.Option<readonly [string, LicenseMetaEntry]> =>
-    O.flatMap(Str.indexOf("\t")(row), (tab) =>
-      O.map(Str.lastIndexOf("\t")(row), (last): readonly [string, LicenseMetaEntry] => {
-        const id = Str.slice(0, tab)(row)
-        return [id, [id, Str.slice(tab + 1, last)(row), Number(Str.slice(last + 1)(row))]]
-      })
+  A.flatMap(LICENSE_META_ROWS, (row) =>
+    O.toArray(
+      O.flatMap(Str.indexOf("\t")(row), (tab) =>
+        O.map(Str.lastIndexOf("\t")(row), (last): readonly [string, LicenseMetaEntry] => {
+          const id = Str.slice(0, tab)(row)
+          return [id, [id, Str.slice(tab + 1, last)(row), Number(Str.slice(last + 1)(row))]]
+        })
+      )
     )
   )
 )
