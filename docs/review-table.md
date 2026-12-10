@@ -45,7 +45,7 @@ month its own row of the region, labelled "3 · Feb").
 | `words` | An atom of the task's own words for the tabs and the statuses, each set once and used on every tab, tag, count, sentence and downloaded file; what is left out keeps its default (`defaultReviewWords` in `packages/review/src/Region/ReviewWords.data.ts`). The tabs: `needs` (Needs you), `cannot` (Can't fix here), `ready`, `out` (Left out), `all`; a row's tag: `stored` (Already there), `auto` (Auto-fixed), `accepted`, `kept`, `edited`, `chosen`; and `nothingNew` ("Nothing new: this file is already in") and `nothingToImport` ("Nothing here can be imported") in place of the import button. `{ needs: "Waiting on you" }`. The table's caption follows them |
 | `totals` | `[{ label, value }]`: the sums that matter, worked out by you from the rows you will import ("Purchase $3,771.18"), shown in the footer. Never add different units or currencies in one |
 | `rowAction` | An atom of `Option<(row) => ({ label, onSelect }) \| undefined>` (none while there is no such answer): one more answer on a row that needs the person, for rows with a parent ("Leave job J-2044 out"). Each such row keeps its own answers, under a group heading too (no ticks there; the heading's button then says "for all 3"): its fix, pick or typing, then "Other answers" with typing a value beside a fix, "Leave row 8 out" and yours, each in full; a phone card lists them as buttons. Return `undefined` for a row it does not fit. The widths of the table's answers are worked out from it, so it is an atom like the rows: `Atom.make(O.some(fn))` at module level, or a derived atom when it reads the page's state |
-| `decisions` | The person's decisions with their undo and redo, as the caller's own atom (`Atom.Atom<ReviewState>`). The region reads it and never writes it: after every press it hands the decisions as they stand to `keepState` (`saved(state)` is the plain data), and whoever keeps them writes them where `decisions` reads; a caller's own writable atom is given as both. Start it with `proposing(rows)` (the rules' fixes as proposals), `emptyState`, `restored(saved)` for decisions kept as plain data (a new history), or `fromDraft(draft)` for a review kept with its Undo and Redo (`toDraft(state)`) |
+| `decisions` | The person's decisions with their undo and redo, as the caller's own atom (`Atom.Atom<ReviewState>`). The region reads it and never writes it: after every press it hands the decisions as they stand to `keepState` (`saved(state)` is the plain data), and whoever keeps them writes them where `decisions` reads; a caller's own writable atom is given as both. Start it with `proposing(rows)` (the rules' fixes as proposals), `emptyState`, or `restored(saved)` for decisions kept as plain data (a new history). A caller whose server records each step gives the region `history` as well, and Undo and Redo come from there, after a refresh too |
 | `keepState` | Where the decisions go after every press, an undo and a redo too (`Atom.Writable<unknown, ReviewState>`): the caller's own `decisions` atom, or a write that saves them |
 | `keepAct` | Optional. Where each press that changed something goes as one act (`Act`): a `row` act with its step, the row and the row's whole decision, or a `group` act with its step, its rows split by the exact patch each got, and their count. Undo and redo hand on no act |
 
@@ -188,8 +188,8 @@ holds several records, is [patterns](patterns.md) section 16):
   holds that atom: the app's registry lets an atom nobody reads go after 400 ms, and an `Atom.make` read again
   starts from its first value, with no answers and no history. So the page reads or mounts the atom in both views
   (`useAtomMount(decisions)`), or makes it `Atom.keepAlive`; the region then comes back with its answers and with
-  "Undo last step". After a refresh, `fromDraft(draft)` brings the decisions and their history back; the plain
-  decisions alone (`restored(saved)`) bring them back and start a new history.
+  "Undo last step". After a refresh, the plain decisions (`restored(saved)`) come back with a new history; a page
+  whose server records each step passes `history`, and "Undo last step" comes back from there.
 - **Twelve parent rows at 1440 by 900.** The parent table is the data table (`RecordsTable`), one line a row with
   the reason cut to one line and the whole sentence in its `title`, one status pill, the totals on one line beside
   the import button and the filters on the same row as the view tabs.
@@ -276,19 +276,20 @@ choice suggested), a decimal comma under one labelled group, a SKU not in stock,
   how, basis?, confidence }` (`basis` and `confidence` are the fix's `why.basis` and `confidence`, the latter an `Option`; `how` is `"AcceptedProposal"`, `"Typed"` or `"AppliedByRule"`, and
   `changeHowWords[how]`, from `@inventory/review/Region/ImportChange.data`, says it in an Activity row's words), `kept` marks a row
   kept over another, and `result.held[i].decidedBy` is `"Person"` for a row left out, `"Nobody"` for one still open.
-- **A refresh does not lose work**: decisions are plain data. Keep them with their history (`toDraft(state)`) and
-  start again from them (`fromDraft(draft)`); kept as `saved(state)` alone they come back with a new history:
+- **A refresh does not lose work**: decisions are plain data. Keep them (`saved(state)`) and start again from them
+  (`restored(saved)`), with a new history; the history survives a refresh only where the server records each step and
+  the page passes `history` (the Review step reads the person's steps, `MySteps`):
 
 ```tsx
-// One atom per file. Read: what is held, or what was kept, with its Undo and Redo. A write holds it and keeps it
-// (your server draft or localStorage; `readDraft` gives an Option of what `toDraft` made). `held` is kept alive: the
+// One atom per file. Read: what is held, or the decisions that were kept. A write holds it and keeps the decisions
+// (your server draft or localStorage; `readDraft` gives an Option of what `saved` made). `held` is kept alive: the
 // registry lets an atom nobody reads go after 400 ms, and without it a region that comes back after the other view
 // would read the kept draft again in place of what the person did since the last write landed.
 const decisionsOf = perKey((fileId: string) => {
   const held = Atom.keepAlive(Atom.make<O.Option<ReviewState>>(O.none()))
   return Atom.writable(
-    (get) => O.getOrElse(get(held), () => O.match(readDraft(fileId), { onNone: () => emptyState, onSome: fromDraft })),
-    (ctx, next: ReviewState) => { ctx.set(held, O.some(next)); writeDraft(fileId, toDraft(next)) }
+    (get) => O.getOrElse(get(held), () => O.match(readDraft(fileId), { onNone: () => emptyState, onSome: restored })),
+    (ctx, next: ReviewState) => { ctx.set(held, O.some(next)); writeDraft(fileId, saved(next)) }
   )
 })
 <ReviewRegion key={fileId} decisions={decisionsOf(fileId)} … />
@@ -311,9 +312,8 @@ const decisionsOf = perKey((fileId: string) => {
   atom (read or mounted somewhere, or `Atom.keepAlive`: an atom nobody reads is let go after 400 ms and starts again
   from its first value), and across a reload only if the caller's atom writes them somewhere (see "A refresh does
   not lose work"). The
-  undo and redo history lives in the state the atom holds; to keep it across a refresh, store `toDraft(state)`
-  and start again from `fromDraft(draft)` (the Review step does this with the saved progress; a draft saved
-  before redo existed opens with nothing to redo).
+  undo and redo history lives in the state the atom holds, and the region keeps none across a refresh: a caller
+  whose server records each step passes `history`, as the Review step does with the person's steps (`MySteps`).
 
 ## Wired to the example Record
 

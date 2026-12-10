@@ -115,8 +115,8 @@ const scopeFor: {
 )
 
 /**
- * A confirm made ends the review's kept progress for the person signed in: its undo history and the file kept beside
- * it do not come back on the next visit.
+ * A confirm made ends the review's kept progress for the person signed in: its unticked rows and the file kept
+ * beside it do not come back on the next visit.
  *
  * @category combinators
  */
