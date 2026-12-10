@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:59dcb268f7273a647244dd5aa3a2a59989cda6e60901769e9bbd10b19da9c6a5",
+  "review_key": "similar-code:review:v1:3b040001a89f8923b314ce5cf938d871170d1876e22f9eab1b57348d1a1673cb",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "finishedLateSentence and headerLineSentence both find the last TakenBack event while the import stands taken back, then say different things: the grey header line (who, when, removed, restored) always, against an alert sentence only for a take-back finished late, naming the file and kept. Different notices with different words and conditions."
+}

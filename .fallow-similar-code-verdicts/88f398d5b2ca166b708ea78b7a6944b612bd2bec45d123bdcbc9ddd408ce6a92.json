@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:88f398d5b2ca166b708ea78b7a6944b612bd2bec45d123bdcbc9ddd408ce6a92",
+  "review_key": "similar-code:review:v1:9d004e9ef86f5f811f5c906d4163998376c619489250fe28aee97a4f60692d1e",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "finishedLateSentence and tookBackSentence share the restored/kept tail, but tookBackSentence is the toast after a press, read from the last event whatever the status and with a nothing-left fallback; finishedLateSentence is the Result step's alert for a take-back the server finished late, only while the import stands taken back. Different triggers and words."
+}
