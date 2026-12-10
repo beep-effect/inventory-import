@@ -47,8 +47,7 @@ import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner"
 
-import type { HookRefused } from "../../Cli.errors.ts"
-import { RepoError, Unencodable } from "../../Cli.errors.ts"
+import { HookRefused, RepoError, Unencodable } from "../../Cli.errors.ts"
 import type { ToolAnswer } from "../../Repo.service.ts"
 import { Repo } from "../../Repo.service.ts"
 import { PeakBytes, PressureHarness } from "../Check/Pressure.schema.ts"
@@ -63,6 +62,7 @@ import type { Edited, LawHookAnswer } from "./EditHook.task.ts"
 import { askItsCheckout, editedIn, fromHere, idiomHints, lawHooksAnswerOn, sayAnswer } from "./EditHook.task.ts"
 import type { EditOutcome, FixStageEnd } from "./EditOnce.schema.ts"
 import { EditDone, EditEnding, EditRecord, EditTimes, LawFixed, editNotice, lawCountsOf } from "./EditOnce.schema.ts"
+import { payloadsOf } from "./EditPayload.schema.ts"
 import type { EditRecordsShape } from "./EditRecords.service.ts"
 import { EditRecords } from "./EditRecords.service.ts"
 import { codeFile } from "./Hook.rules.ts"
@@ -534,13 +534,23 @@ const recordedCall = Effect.fn("EditOnce.recordedCall")(function* (input: {
 
 /**
  * The program of `hook edit`: the refusals on standard error with exit 2, the notice and the idioms hint after them;
- * else the notice and the idioms hint on standard output with exit 0; else nothing with exit 0.
+ * else the notice and the idioms hint on standard output with exit 0; else nothing with exit 0. A payload that names
+ * several files is judged one file at a time, and the call refuses at the end when any of them refused.
  *
  * @category programs
  */
 export const editHookMain = Effect.fn("EditOnce.editHookMain")(function* (
   payload: string
 ): Effect.fn.Return<void, HookRefused, Platform | Stdio.Stdio> {
-  const answer = yield* fromHere((here) => recordedCall({ payload, here, fixes: hereFixes }))
-  yield* sayAnswer(answer)
+  const refused = yield* Effect.forEach(
+    payloadsOf(payload),
+    (one) =>
+      fromHere((here) => recordedCall({ payload: one, here, fixes: hereFixes })).pipe(
+        Effect.flatMap(sayAnswer),
+        Effect.as(false),
+        Effect.catchTag("HookRefused", () => Effect.succeed(true))
+      ),
+    { concurrency: 1 }
+  )
+  if (A.some(refused, (one) => one)) return yield* Effect.fail(HookRefused.make({}))
 })
