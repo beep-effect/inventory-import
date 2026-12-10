@@ -17,6 +17,7 @@ import * as TestConsole from "effect/testing/TestConsole"
 
 import { Repo } from "../src/Repo.service.ts"
 import { HostBudget } from "../src/commands/Check/HostBudget.service.ts"
+import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
 import { GitHub } from "../src/commands/Pr/GitHub.service.ts"
 import { MergeCheck } from "../src/commands/Pr/MergeCheck.service.ts"
 import { MergeGitHub } from "../src/commands/Pr/MergeGitHub.service.ts"
@@ -33,6 +34,7 @@ const Unreached = Layer.mergeAll(
   Layer.mock(MergeGitHub)({}),
   Layer.mock(SessionSources)({}),
   Layer.mock(HostBudget)({}),
+  Layer.mock(RoleStore)({}),
   Repo.layer()
 ).pipe(
   Layer.provideMerge(Layer.merge(NodeServices.layer, Digest.layerWebCrypto)),

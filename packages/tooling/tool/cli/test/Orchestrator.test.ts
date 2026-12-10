@@ -26,6 +26,8 @@ import {
   handover,
   isLapsed,
   lapsesAt,
+  mergeLeave,
+  ownsPull,
   release,
   renew,
   successor,
@@ -33,7 +35,7 @@ import {
 } from "../src/commands/Orchestrator/Role.rules.ts"
 import { RoleFinding, RoleHolder, RoleRecord, RoleTip } from "../src/commands/Orchestrator/Role.schema.ts"
 import { RoleStore } from "../src/commands/Orchestrator/RoleStore.service.ts"
-import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import { Footer, Session, SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
 import { inTree } from "./support/tree.ts"
 
 const at = (iso: string): DateTime.Utc => DateTime.makeUnsafe(iso)
@@ -226,4 +228,76 @@ describe("orchestrator role store", () => {
       })
     )
   )
+})
+
+/** A pull request's footer that names one session, as the one that opened it. */
+const footerNaming = (owner: RoleHolder): Footer =>
+  Footer.make({
+    pr: O.some(12),
+    branch: O.some("orchestrate/step-9-fence"),
+    workspace: O.some("inventory-import"),
+    packets: [],
+    sessions: [
+      Session.make({
+        threadId: owner.session.threadId,
+        sessionId: owner.session.sessionId,
+        threadTitle: owner.session.threadTitle,
+        sessionName: owner.session.sessionName,
+        harness: owner.session.harness,
+        entrypoint: owner.session.entrypoint,
+        model: owner.session.model,
+        role: "Opened",
+        stampedAt: start
+      })
+    ]
+  })
+
+describe("the merge fence", () => {
+  it("the session a pull request's footer names owns it, and no other does", () => {
+    const footer = O.some(footerNaming(first))
+    expect(ownsPull({ footer, me: first.session })).toBe(true)
+    expect(ownsPull({ footer, me: second.session })).toBe(false)
+    expect(ownsPull({ footer: O.none(), me: first.session })).toBe(false)
+  })
+
+  it("the holder of the current generation may merge another session's pull request", () => {
+    const record = won(claim({ current: O.none(), me: second, now: start }))
+    const leave = mergeLeave({
+      number: 12,
+      footer: O.some(footerNaming(first)),
+      me: second.session,
+      current: O.some(record),
+      now: start
+    })
+    expect(Result.getOrThrow(leave)).toBe(1)
+  })
+
+  it("any other session is refused, naming the owner and the holder", () => {
+    const record = won(claim({ current: O.none(), me: first, now: start }))
+    const leave = mergeLeave({
+      number: 12,
+      footer: O.some(footerNaming(first)),
+      me: second.session,
+      current: O.some(record),
+      now: start
+    })
+    const said = Result.getOrThrow(Result.flip(leave))
+    expect(Str.includes("neither owns #12")(said)).toBe(true)
+    expect(Str.includes('its footer names "Thread thread-a" thread thread-a')(said)).toBe(true)
+    expect(Str.includes("generation 1 of the orchestrator role is held by")(said)).toBe(true)
+  })
+
+  it("an empty record and a lapsed holder give no leave", () => {
+    const empty = mergeLeave({ number: 12, footer: O.none(), me: second.session, current: O.none(), now: start })
+    expect(Str.includes("no session holds the orchestrator role")(Result.getOrThrow(Result.flip(empty)))).toBe(true)
+    const record = won(claim({ current: O.none(), me: second, now: start }))
+    const lapsed = mergeLeave({
+      number: 12,
+      footer: O.none(),
+      me: second.session,
+      current: O.some(record),
+      now: at("2026-12-10T07:00:00Z")
+    })
+    expect(Str.includes("lease lapsed")(Result.getOrThrow(Result.flip(lapsed)))).toBe(true)
+  })
 })
