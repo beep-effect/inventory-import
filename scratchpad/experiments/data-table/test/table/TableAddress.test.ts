@@ -313,6 +313,17 @@ describe("a table's query in the address", () => {
   })
 })
 
+// A change a person makes to one column's view, as the property below generates it.
+const ViewChange = S.Literals(["Hidden", "Shown", "Start", "None", "Format0", "Format1", "Format5", "Default"])
+type ViewChange = typeof ViewChange.Type
+
+// The catalogue slot each format change picks.
+const formatSlots: Partial<Record<ViewChange, number>> = { Format0: 0, Format1: 1, Format5: 5 }
+
+/** Whether a column is hidden after a change. */
+const hiddenAfter = (input: { readonly now: ColumnView; readonly change: ViewChange }): boolean =>
+  input.change === "Hidden" ? true : input.change === "Shown" ? false : input.now.hidden
+
 describe("a table's view in the address", () => {
   const base = itemsLayout.pipe(Result.getOrThrow, initialView(1440 - 255, 74))
   const formats = columnFormats(columns)
@@ -438,12 +449,7 @@ describe("a table's view in the address", () => {
     "reads back every view it wrote",
     Effect.fnUntraced(function* (): Effect.fn.Return<void> {
       const at = S.Int.check(S.isBetween({ minimum: 0, maximum: base.columns.length - 1 }))
-      const changes = Arbitrary.schema(
-        S.Tuple([
-          at,
-          S.Literals(["Hidden", "Shown", "Start", "None", "Format0", "Format1", "Format5", "Default"])
-        ]).pipe(S.Array)
-      )
+      const changes = Arbitrary.schema(S.Tuple([at, ViewChange]).pipe(S.Array))
       // The column's k-th choice, if its catalogue has one.
       const nth: {
         (k: number): (property: string) => O.Option<FormatChoiceId>
@@ -454,6 +460,17 @@ describe("a table's view in the address", () => {
           (column) => A.get(column.choices, k)
         )
       )
+      // A column's format after a change: none for the default, the slot's choice when its catalogue has one.
+      const formatAfter = (input: {
+        readonly now: ColumnView
+        readonly change: ViewChange
+      }): O.Option<FormatChoiceId> =>
+        input.change === "Default"
+          ? O.none()
+          : O.match(O.fromUndefinedOr(formatSlots[input.change]), {
+              onNone: () => input.now.format,
+              onSome: (k) => O.orElse(nth(input.now.property, k), () => input.now.format)
+            })
       const views = Arbitrary.map(changes, (list) =>
         TableView.make({
           columns: A.map(base.columns, (column, index) =>
@@ -463,18 +480,10 @@ describe("a table's view in the address", () => {
               (now, [, change]) =>
                 ColumnView.make(
                   Struct.assign(now, {
-                    hidden: change === "Hidden" ? true : change === "Shown" ? false : now.hidden,
+                    hidden: hiddenAfter({ now, change }),
                     // A person pins to the start only; a link's pin to the end is refused (its own test).
                     pin: change === "Start" || change === "None" ? change : now.pin,
-                    format:
-                      change === "Default"
-                        ? O.none()
-                        : change === "Format0" || change === "Format1" || change === "Format5"
-                          ? O.orElse(
-                              nth(now.property, change === "Format0" ? 0 : change === "Format1" ? 1 : 5),
-                              () => now.format
-                            )
-                          : now.format
+                    format: formatAfter({ now, change })
                   })
                 )
             )
