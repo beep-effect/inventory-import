@@ -83,7 +83,7 @@ const pin = Effect.fnUntraced(function* (options: {
 }): Effect.fn.Return<string, DefinitionNotFound> {
   const definition = yield* options.definitions.read(options.id, options.version)
   const snapshot = WorkflowSnapshot.make({ definition, state: definition.initial })
-  const run = String(MutableRef.getAndUpdate(options.ids, (next) => next + 1))
+  const run = String(MutableRef.getAndIncrement(options.ids))
   MutableHashMap.set(options.runs, run, snapshot)
   return run
 })
