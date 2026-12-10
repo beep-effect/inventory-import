@@ -917,12 +917,17 @@ export const deepMerge: {
 
   const next = { ...current } as Record<string, unknown>;
   for (const [key, value] of entries(patch)) {
-    if (isBlockedObjectKey(key)) continue;
-    if (value === undefined) continue;
-
-    const existing = next[key];
-    next[key] = P.isObject(existing) && P.isObject(value) ? deepMerge(existing, value) : value;
+    if (!mergesEntry([key, value])) continue;
+    next[key] = mergedValue({ existing: next[key], value });
   }
 
   return cast(next);
 });
+
+/** Whether a patch entry is merged: a blocked key or an undefined value leaves the current value as it is. */
+const mergesEntry = ([key, value]: readonly [string, unknown]): boolean =>
+  !isBlockedObjectKey(key) && value !== undefined;
+
+/** The merged value of one key: two objects merge deeply, anything else is replaced by the patch's value. */
+const mergedValue = ({ existing, value }: { readonly existing: unknown; readonly value: unknown }): unknown =>
+  P.isObject(existing) && P.isObject(value) ? deepMerge(existing, value) : value;

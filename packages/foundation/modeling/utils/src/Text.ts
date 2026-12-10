@@ -120,8 +120,21 @@ const lineBreakWidth = (text: string, index: number, pairEnd: number, unicodeSep
   if (char === CARRIAGE_RETURN) {
     return index + 1 < pairEnd && text[index + 1] === LINE_FEED ? 2 : 1;
   }
-  return char === LINE_FEED || (unicodeSeparators && (char === LINE_SEPARATOR || char === PARAGRAPH_SEPARATOR)) ? 1 : 0;
+  return breaksAlone({ char, unicodeSeparators }) ? 1 : 0;
 };
+
+/** Whether a character other than `\r` is a line break by itself: `\n`, and U+2028 or U+2029 when they count. */
+const breaksAlone = ({
+  char,
+  unicodeSeparators,
+}: {
+  readonly char: string | undefined;
+  readonly unicodeSeparators: boolean;
+}): boolean => char === LINE_FEED || (unicodeSeparators && isUnicodeSeparator(char));
+
+/** Whether a character is U+2028 (line separator) or U+2029 (paragraph separator). */
+const isUnicodeSeparator = (char: string | undefined): boolean =>
+  char === LINE_SEPARATOR || char === PARAGRAPH_SEPARATOR;
 
 /**
  * Converts a code-unit offset into a zero-based line and character position.
