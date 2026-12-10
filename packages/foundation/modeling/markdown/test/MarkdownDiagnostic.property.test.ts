@@ -15,7 +15,8 @@ describe("MarkdownDiagnostic schema property floor", () => {
     [Arbitrary.schema(MarkdownParseErrorCode)],
     Effect.fnUntraced(function* ([value]): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* S.encodeEffect(MarkdownParseErrorCode)(value)
-      assert.strictEqual(yield* S.decodeEffect(MarkdownParseErrorCode)(encoded), value)
+      const decoded = yield* S.decodeEffect(MarkdownParseErrorCode)(encoded)
+      assert.strictEqual(decoded, value)
     }),
     runs
   )
