@@ -12,13 +12,14 @@ import * as S from "effect/Schema"
  * Validated SPDX license identifiers and the package's single typed error.
  *
  * @packageDocumentation
-
  */
 import { $I } from "./internal/identity.ts"
 import { ACTIVE_LICENSE_IDS, DEPRECATED_LICENSE_ID_LIST, DEPRECATED_LICENSE_IDS } from "./internal/licenseIds.ts"
 import { LICENSE_META, META_FLAG_FSF_LIBRE, META_FLAG_OSI_APPROVED } from "./internal/licenseMeta.ts"
 
 /**
+ * Indicates that a string is not a valid SPDX expression fragment: an unrecognized license or exception identifier, or a malformed `LicenseRef-`/`DocumentRef-` reference.
+ *
  * **Details**
  *
  * This is the package's single typed error. Both malformed grammar and an
@@ -33,13 +34,11 @@ import { LICENSE_META, META_FLAG_FSF_LIBRE, META_FLAG_OSI_APPROVED } from "./int
  * import { InvalidSpdxExpressionError } from "@beep/spdx/License";
  *
  * const error = InvalidSpdxExpressionError.make({ input: "unknown" });
- * error.message // => Invalid SPDX expression: "unknown"
+ * error.message // => "Invalid SPDX expression: \"unknown\""
  * ```
  *
  * @see {@link https://spdx.github.io/spdx-spec/v2.3/SPDX-license-expressions/ | SPDX License Expressions} for the SPDX expression grammar
-
  * @category errors
-
  */
 export class InvalidSpdxExpressionError extends S.TaggedError<
   InvalidSpdxExpressionError,
@@ -55,11 +54,10 @@ export class InvalidSpdxExpressionError extends S.TaggedError<
      * ```ts
      * import { InvalidSpdxExpressionError } from "@beep/spdx/License";
      *
-     * InvalidSpdxExpressionError.make({ input: "unknown" }).input // => unknown
+     * InvalidSpdxExpressionError.make({ input: "unknown" }).input // => "unknown"
      * ```
      *
      * @category models
-
      */
     input: S.String.pipe(S.annotateKey({ description: "The raw input string that failed to validate." }))
   },
@@ -76,11 +74,10 @@ export class InvalidSpdxExpressionError extends S.TaggedError<
    * ```ts
    * import { InvalidSpdxExpressionError } from "@beep/spdx/License";
    *
-   * InvalidSpdxExpressionError.make({ input: "unknown" }).message // => Invalid SPDX expression: "unknown"
+   * InvalidSpdxExpressionError.make({ input: "unknown" }).message // => "Invalid SPDX expression: \"unknown\""
    * ```
    *
    * @category getters
-
    */
   override get message(): string {
     return `Invalid SPDX expression: "${this.input}"`
@@ -102,6 +99,8 @@ const LicenseRefId = S.String.check(
 const isLicenseRefId = S.is(LicenseRefId)
 
 /**
+ * A validated SPDX license identifier: an Effect `Schema.Class` whose `id` is either a member of the SPDX License List or a well-formed `LicenseRef-`/`DocumentRef-` reference. The class doubles as its own schema — there is no `*Schema` suffix.
+ *
  * **Details**
  *
  * This is the catalog-level model: it validates and resolves an identifier and
@@ -125,13 +124,11 @@ const isLicenseRefId = S.is(LicenseRefId)
  *   return [mit.id, mit.deprecated];
  * });
  *
- * JSON.stringify(Effect.runSync(program)) // => ["MIT",false]
+ * Effect.runSync(program) // => ["MIT", false]
  * ```
  *
  * @see {@link https://spdx.org/licenses/ | SPDX License List} for the catalog of SPDX license identifiers
-
  * @category models
-
  */
 export class License extends S.Class<License, { readonly brand: unique symbol }>($I.id("License"))(
   {
@@ -144,11 +141,10 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
      * ```ts
      * import { License } from "@beep/spdx/License";
      *
-     * License.of("MIT").id // => MIT
+     * License.of("MIT").id // => "MIT"
      * ```
      *
      * @category models
-
      */
     id: S.String.pipe(
       S.annotateKey({
@@ -168,7 +164,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
      * ```
      *
      * @category models
-
      */
     deprecated: S.Boolean.pipe(
       S.annotateKey({
@@ -198,7 +193,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * ```
    *
    * @category constants
-
    */
   static readonly catalog: HashMap.HashMap<string, License> = HashMap.fromIterable([
     ...A.map(ACTIVE_LICENSE_IDS, (id): readonly [string, License] => [id, License.make({ id, deprecated: false })]),
@@ -223,7 +217,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * ```
    *
    * @category predicates
-
    */
   static isKnownId(id: string): boolean {
     return HashMap.has(License.catalog, id)
@@ -241,7 +234,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * ```
    *
    * @category predicates
-
    */
   static isDeprecatedId(id: string): boolean {
     return HashSet.has(DEPRECATED_LICENSE_IDS, id)
@@ -262,7 +254,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * ```
    *
    * @category predicates
-
    */
   static isLicenseRef(id: string): boolean {
     return isLicenseRefId(id)
@@ -294,8 +285,7 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * @param id - the license identifier to validate
    * @returns a `Result` succeeding with the resolved {@link License}, or
    * failing with {@link InvalidSpdxExpressionError}.
-   * @category parsing
-
+   * @category converting
    */
   static parseResult(id: string): Result.Result<License, InvalidSpdxExpressionError> {
     const known = HashMap.get(License.catalog, id)
@@ -315,15 +305,14 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * import { License } from "@beep/spdx/License";
    * import * as Effect from "effect/Effect";
    *
-   * Effect.runSync(License.parse("MIT")).id // => MIT
+   * Effect.runSync(License.parse("MIT")).id // => "MIT"
    * ```
    *
    * @param id - the license identifier to validate
    * @returns the resolved {@link License}. Fails with
    * {@link InvalidSpdxExpressionError} when `id` is neither a catalog member
    * nor a valid reference.
-   * @category parsing
-
+   * @category converting
    */
   static readonly parse = Effect.fn("License.parse")((id: string) => Effect.fromResult(License.parseResult(id)))
 
@@ -340,7 +329,7 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * ```ts
    * import { License } from "@beep/spdx/License";
    *
-   * License.of("unknown").id // => unknown
+   * License.of("unknown").id // => "unknown"
    * ```
    *
    * @param id - the SPDX short identifier or `LicenseRef`/`DocumentRef` reference
@@ -348,7 +337,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * `false`
    * @returns the constructed {@link License}
    * @category constructors
-
    */
   static readonly of: {
     (id: string, deprecated?: boolean): License
@@ -376,12 +364,11 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * import { License } from "@beep/spdx/License";
    * import * as O from "effect/Option";
    *
-   * O.getOrNull(License.of("MIT").referenceUrl) // => https://spdx.org/licenses/MIT.html
+   * O.getOrNull(License.of("MIT").referenceUrl) // => "https://spdx.org/licenses/MIT.html"
    * O.getOrNull(License.of("LicenseRef-Acme").referenceUrl) // => null
    * ```
    *
    * @category getters
-
    */
   get referenceUrl(): O.Option<string> {
     return HashMap.has(LICENSE_META, this.id) ? O.some(`https://spdx.org/licenses/${this.id}.html`) : O.none()
@@ -398,12 +385,11 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * import { License } from "@beep/spdx/License";
    * import * as O from "effect/Option";
    *
-   * O.getOrNull(License.of("MIT").name) // => MIT License
+   * O.getOrNull(License.of("MIT").name) // => "MIT License"
    * O.getOrNull(License.of("LicenseRef-Acme").name) // => null
    * ```
    *
    * @category getters
-
    */
   get name(): O.Option<string> {
     return O.map(HashMap.get(LICENSE_META, this.id), (meta) => meta[1])
@@ -424,7 +410,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * ```
    *
    * @category getters
-
    */
   get osiApproved(): boolean {
     return O.exists(HashMap.get(LICENSE_META, this.id), (meta) => (meta[2] & META_FLAG_OSI_APPROVED) !== 0)
@@ -452,7 +437,6 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * ```
    *
    * @category getters
-
    */
   get fsfLibre(): boolean {
     return O.exists(HashMap.get(LICENSE_META, this.id), (meta) => (meta[2] & META_FLAG_FSF_LIBRE) !== 0)
@@ -466,11 +450,10 @@ export class License extends S.Class<License, { readonly brand: unique symbol }>
    * ```ts
    * import { License } from "@beep/spdx/License";
    *
-   * License.of("MIT").toString() // => MIT
+   * License.of("MIT").toString() // => "MIT"
    * ```
    *
    * @category formatting
-
    */
   override toString(): string {
     return this.id

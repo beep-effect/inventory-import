@@ -68,13 +68,12 @@ const RawOr = S.Struct({
  * ```ts
  * import * as S from "effect/Schema"
  * import { parse, RawExpression } from "./parser.ts"
+ * import * as O from "effect/Option"
  *
- * S.is(RawExpression)(parse("MIT AND Apache-2.0")) // => true
+ * S.is(RawExpression)(O.getOrThrow(parse("MIT AND Apache-2.0"))) // => true
  * ```
  *
- * @internal
  * @category models
-
  */
 export const RawExpression: S.Codec<RawExpression> = S.Union([RawSimpleLicense, RawWith, RawAnd, RawOr]).pipe(
   $I.annotate("RawExpression", { description: "The recursive plain-object expression tree emitted by the parser." })
@@ -103,9 +102,7 @@ export const RawExpression: S.Codec<RawExpression> = S.Union([RawSimpleLicense, 
  * MAX_NESTING_DEPTH // => 256
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const MAX_NESTING_DEPTH = 256
 
@@ -120,9 +117,7 @@ export const MAX_NESTING_DEPTH = 256
  * shape a `WITH` clause may bind to. Emitted by the parser and materialized
  * into the public AST by the facade; carries no validation behavior of its own.
  *
- * @internal
- * @category type-level
-
+ * @category models
  */
 export type RawSimpleLicense = typeof RawSimpleLicense.Type
 
@@ -136,9 +131,7 @@ export type RawSimpleLicense = typeof RawSimpleLicense.Type
  * Only the recursive branches need an explicit type anchor; the leaf and WITH
  * shapes are derived from their schemas.
  *
- * @internal
- * @category type-level
-
+ * @category models
  */
 export type RawExpression =
   | RawSimpleLicense
@@ -389,8 +382,8 @@ function parseOrUndefined(input: string): RawExpression | undefined {
  * import * as O from "effect/Option"
  *
  * const expression = O.getOrThrow(parse("MIT OR Apache-2.0 AND BSD-3-Clause"))
- * expression.kind // => or
- * expression.kind === "or" && expression.right.kind // => and
+ * expression.kind // => "or"
+ * expression.kind === "or" && expression.right.kind // => "and"
  * ```
  *
  * **Example** (Reject malformed and deeply nested input)
@@ -404,9 +397,7 @@ function parseOrUndefined(input: string): RawExpression | undefined {
  * O.isNone(parse(nested)) // => true
  * ```
  *
- * @internal
- * @category parsing
-
+ * @category converting
  */
 export function parse(input: string): O.Option<RawExpression> {
   return O.fromUndefinedOr(parseOrUndefined(input))

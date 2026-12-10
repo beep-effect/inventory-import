@@ -15,9 +15,7 @@ import * as HashSet from "effect/HashSet"
  * A.some(ACTIVE_EXCEPTION_IDS, (id) => id === "Bison-exception-2.2") // => true
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const ACTIVE_EXCEPTION_IDS = [
   "389-exception",
@@ -100,9 +98,7 @@ export const ACTIVE_EXCEPTION_IDS = [
  * A.some(DEPRECATED_EXCEPTION_ID_LIST, (id) => id === "Nokia-Qt-exception-1.1") // => true
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const DEPRECATED_EXCEPTION_ID_LIST = ["Nokia-Qt-exception-1.1"] as const
 
@@ -118,9 +114,7 @@ export const DEPRECATED_EXCEPTION_ID_LIST = ["Nokia-Qt-exception-1.1"] as const
  * HashSet.has(EXCEPTION_IDS, "Bison-exception-2.2") // => true
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const EXCEPTION_IDS: HashSet.HashSet<string> = HashSet.fromIterable(ACTIVE_EXCEPTION_IDS)
 
@@ -136,8 +130,6 @@ export const EXCEPTION_IDS: HashSet.HashSet<string> = HashSet.fromIterable(ACTIV
  * HashSet.has(DEPRECATED_EXCEPTION_IDS, "Nokia-Qt-exception-1.1") // => true
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const DEPRECATED_EXCEPTION_IDS: HashSet.HashSet<string> = HashSet.fromIterable(DEPRECATED_EXCEPTION_ID_LIST)

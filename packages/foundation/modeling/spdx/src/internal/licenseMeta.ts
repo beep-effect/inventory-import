@@ -18,9 +18,7 @@ import * as Str from "effect/String"
  * META_FLAG_OSI_APPROVED // => 1
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const META_FLAG_OSI_APPROVED = 1
 
@@ -35,9 +33,7 @@ export const META_FLAG_OSI_APPROVED = 1
  * META_FLAG_FSF_LIBRE // => 2
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const META_FLAG_FSF_LIBRE = 2
 
@@ -45,9 +41,7 @@ export const META_FLAG_FSF_LIBRE = 2
  * One vendored metadata entry: the SPDX identifier, its full title, and the
  * approval bitfield ({@link META_FLAG_OSI_APPROVED} | {@link META_FLAG_FSF_LIBRE}).
  *
- * @internal
- * @category type-level
-
+ * @category models
  */
 export type LicenseMetaEntry = readonly [id: string, name: string, flags: number]
 
@@ -68,12 +62,10 @@ export type LicenseMetaEntry = readonly [id: string, name: string, flags: number
  * ```ts
  * import { LICENSE_META_ROWS } from "./licenseMeta.ts";
  *
- * LICENSE_META_ROWS[0]?.split("\t").join(" | ") // => 0BSD | BSD Zero Clause License | 1
+ * LICENSE_META_ROWS[0]?.split("\t").join(" | ") // => "0BSD | BSD Zero Clause License | 1"
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const LICENSE_META_ROWS: readonly string[] = [
   "0BSD\tBSD Zero Clause License\t1",
@@ -811,11 +803,9 @@ export const LICENSE_META_ROWS: readonly string[] = [
  * import * as O from "effect/Option";
  *
  * const title = O.map(HashMap.get(LICENSE_META, "MIT"), (entry) => entry[1]);
- * O.getOrElse(title, () => "missing") // => MIT License
+ * O.getOrElse(title, () => "missing") // => "MIT License"
  * ```
- * @internal
  * @category constants
-
  */
 export const LICENSE_META: HashMap.HashMap<string, LicenseMetaEntry> = HashMap.fromIterable(
   A.map(LICENSE_META_ROWS, (row): readonly [string, LicenseMetaEntry] => {

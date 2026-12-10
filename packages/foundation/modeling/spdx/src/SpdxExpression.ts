@@ -14,7 +14,6 @@ import { InvalidSpdxExpressionError, License } from "./License.schema.ts"
  * SPDX license-expression AST nodes and the parse/serialize facade over them.
  *
  * @packageDocumentation
-
  */
 import { $I } from "./internal/identity.ts"
 import type { RawExpression, RawSimpleLicense } from "./internal/parser.ts"
@@ -48,18 +47,18 @@ const serializeCanonical: (node: InstanceOrEncodedNode) => string = Match.type<I
 )
 
 /**
+ * A simple-license leaf of an SPDX expression: a license identifier with the trailing `+` ("or later") marker. This is the expression-level license node, distinct from the catalog License class, which validates and resolves an identifier but does not model the `+` operator.
+ *
  * **Example** (Construct a LicenseNode expression)
  *
  * ```ts
  * import { LicenseNode } from "@beep/spdx/SpdxExpression";
  *
  * const node = LicenseNode.make({ id: "GPL-2.0", plus: true });
- * node.toString() // => GPL-2.0+
+ * node.toString() // => "GPL-2.0+"
  * ```
  *
-
  * @category models
-
  */
 export class LicenseNode extends S.TaggedClass<
   LicenseNode,
@@ -88,27 +87,21 @@ export class LicenseNode extends S.TaggedClass<
    * import { LicenseNode } from "@beep/spdx/SpdxExpression";
    *
    * const node = LicenseNode.make({ id: "GPL-2.0", plus: true });
-   * node.toString() // => GPL-2.0+
+   * node.toString() // => "GPL-2.0+"
    * ```
    *
    * @category formatting
-
    */
   override toString(): string {
     return serializeCanonical(this)
   }
 }
 
-/**
- * @category type-level
-
- */
 export declare namespace LicenseNode {
   /**
    * Encoded license identifier and its optional later-version marker.
    *
-   * @category type-level
-
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "License"
@@ -118,18 +111,18 @@ export declare namespace LicenseNode {
 }
 
 /**
+ * A `LicenseRef`/`DocumentRef` reference leaf. The `LicenseRef-`/`DocumentRef-` prefixes and the `:` separator are structural and are not stored; only the bare idstrings are kept, so the node round-trips to canonical form without duplicating the grammar.
+ *
  * **Example** (Construct a LicenseRefNode expression)
  *
  * ```ts
  * import { LicenseRefNode } from "@beep/spdx/SpdxExpression";
  *
  * const node = LicenseRefNode.make({ documentRef: "acme", ref: "custom" });
- * node.toString() // => DocumentRef-acme:LicenseRef-custom
+ * node.toString() // => "DocumentRef-acme:LicenseRef-custom"
  * ```
  *
-
  * @category models
-
  */
 export class LicenseRefNode extends S.TaggedClass<
   LicenseRefNode,
@@ -162,27 +155,21 @@ export class LicenseRefNode extends S.TaggedClass<
    * import { LicenseRefNode } from "@beep/spdx/SpdxExpression";
    *
    * const node = LicenseRefNode.make({ documentRef: "acme", ref: "custom" });
-   * node.toString() // => DocumentRef-acme:LicenseRef-custom
+   * node.toString() // => "DocumentRef-acme:LicenseRef-custom"
    * ```
    *
    * @category formatting
-
    */
   override toString(): string {
     return serializeCanonical(this)
   }
 }
 
-/**
- * @category type-level
-
- */
 export declare namespace LicenseRefNode {
   /**
    * Encoded custom license reference, optionally scoped to an external document.
    *
-   * @category type-level
-
+   * @category models
    */
   export interface Encoded {
     readonly _tag: "LicenseRef"
@@ -192,6 +179,8 @@ export declare namespace LicenseRefNode {
 }
 
 /**
+ * A `license WITH exception` node. Per the SPDX grammar, `WITH` binds to a simple expression — a license identifier (optionally `+`) or a `LicenseRef`/`DocumentRef` reference — never a compound expression, so `license` is a LicenseNode or a LicenseRefNode.
+ *
  * **Example** (Construct a WithExceptionNode expression)
  *
  * ```ts
@@ -201,12 +190,10 @@ export declare namespace LicenseRefNode {
  *   license: LicenseNode.make({ id: "GPL-2.0", plus: false }),
  *   exception: "Bison-exception-2.2",
  * });
- * node.toString() // => GPL-2.0 WITH Bison-exception-2.2
+ * node.toString() // => "GPL-2.0 WITH Bison-exception-2.2"
  * ```
  *
-
  * @category models
-
  */
 export class WithExceptionNode extends S.TaggedClass<
   WithExceptionNode,
@@ -247,11 +234,10 @@ export class WithExceptionNode extends S.TaggedClass<
    *   license: LicenseNode.make({ id: "GPL-2.0", plus: false }),
    *   exception: "Bison-exception-2.2",
    * });
-   * node.toString() // => GPL-2.0 WITH Bison-exception-2.2
+   * node.toString() // => "GPL-2.0 WITH Bison-exception-2.2"
    * ```
    *
    * @category formatting
-
    */
   override toString(): string {
     return serializeCanonical(this)
@@ -259,6 +245,8 @@ export class WithExceptionNode extends S.TaggedClass<
 }
 
 /**
+ * The conjunction (`AND`) of two sub-expressions. Recursive: its children are any (SpdxExpression:type), expressed via `Schema.suspend`.
+ *
  * **Example** (Construct a AndNode expression)
  *
  * ```ts
@@ -271,9 +259,7 @@ export class WithExceptionNode extends S.TaggedClass<
  * node.toString()); // (MIT AND Apache-2.0
  * ```
  *
-
  * @category models
-
  */
 export class AndNode extends S.TaggedClass<
   AndNode,
@@ -313,7 +299,6 @@ export class AndNode extends S.TaggedClass<
    * ```
    *
    * @category formatting
-
    */
   override toString(): string {
     return serializeCanonical(this)
@@ -321,6 +306,8 @@ export class AndNode extends S.TaggedClass<
 }
 
 /**
+ * The disjunction (`OR`) of two sub-expressions. Recursive: its children are any (SpdxExpression:type), expressed via `Schema.suspend`.
+ *
  * **Example** (Construct a OrNode expression)
  *
  * ```ts
@@ -333,9 +320,7 @@ export class AndNode extends S.TaggedClass<
  * node.toString()); // (MIT OR Apache-2.0
  * ```
  *
-
  * @category models
-
  */
 export class OrNode extends S.TaggedClass<
   OrNode,
@@ -375,7 +360,6 @@ export class OrNode extends S.TaggedClass<
    * ```
    *
    * @category formatting
-
    */
   override toString(): string {
     return serializeCanonical(this)
@@ -387,9 +371,7 @@ export class OrNode extends S.TaggedClass<
  * `WITH`-exception, or an `AND`/`OR` compound. The five variants form a
  * discriminated union on `_tag`.
  *
-
- * @category type-level
-
+ * @category models
  */
 export type SpdxExpression = LicenseNode | LicenseRefNode | WithExceptionNode | AndNode | OrNode
 
@@ -459,9 +441,7 @@ const parseResult = (input: string): Result.Result<SpdxExpression, InvalidSpdxEx
  *
  * @param input - the candidate SPDX expression
  * @returns `true` when `input` parses, `false` otherwise
-
  * @category predicates
-
  */
 export function isValidExpression(input: string): boolean {
   return Result.isSuccess(parseResult(input))
@@ -538,7 +518,7 @@ const appendResolvedLicensesInWrittenOrder: (expr: SpdxExpression) => (into: Arr
  * import * as Result from "effect/Result";
  *
  * const expr = Result.getOrThrow(SpdxExpression.parseResult("(MIT OR Apache-2.0)"));
- * SpdxExpression.licensesOf(expr).map((license) => license.id).join(", ") // => MIT, Apache-2.0
+ * SpdxExpression.licensesOf(expr).map((license) => license.id).join(", ") // => "MIT, Apache-2.0"
  * ```
  *
  * @param expr - the expression to read
@@ -584,7 +564,7 @@ const licensesOf = (expr: SpdxExpression): ReadonlyArray<License> => {
  * const parse = (input: string) => Result.getOrThrow(SpdxExpression.parseResult(input));
  *
  * const primary = O.map(SpdxExpression.primaryLicense(parse("(MIT OR Apache-2.0)")), (license) => license.id);
- * O.getOrElse(primary, () => "none") // => MIT
+ * O.getOrElse(primary, () => "none") // => "MIT"
  * O.isNone(SpdxExpression.primaryLicense(parse("(MIT AND Apache-2.0)"))) // => true
  * ```
  *
@@ -616,9 +596,7 @@ const primaryLicense: (expr: SpdxExpression) => O.Option<License> = Match.type<S
  * expression.toString()); // (MIT OR Apache-2.0
  * ```
  *
-
- * @category parsing
-
+ * @category converting
  */
 export const SpdxExpression = {
   /**

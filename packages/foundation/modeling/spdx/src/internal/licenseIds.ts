@@ -15,9 +15,7 @@ import * as HashSet from "effect/HashSet"
  * A.some(ACTIVE_LICENSE_IDS, (id) => id === "MIT") // => true
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const ACTIVE_LICENSE_IDS = [
   "0BSD",
@@ -729,9 +727,7 @@ export const ACTIVE_LICENSE_IDS = [
  * A.some(DEPRECATED_LICENSE_ID_LIST, (id) => id === "GPL-2.0") // => true
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const DEPRECATED_LICENSE_ID_LIST = [
   "AGPL-1.0",
@@ -774,9 +770,7 @@ export const DEPRECATED_LICENSE_ID_LIST = [
  * HashSet.has(LICENSE_IDS, "MIT") // => true
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const LICENSE_IDS: HashSet.HashSet<string> = HashSet.fromIterable(ACTIVE_LICENSE_IDS)
 
@@ -792,8 +786,6 @@ export const LICENSE_IDS: HashSet.HashSet<string> = HashSet.fromIterable(ACTIVE_
  * HashSet.has(DEPRECATED_LICENSE_IDS, "GPL-2.0") // => true
  * ```
  *
- * @internal
  * @category constants
-
  */
 export const DEPRECATED_LICENSE_IDS: HashSet.HashSet<string> = HashSet.fromIterable(DEPRECATED_LICENSE_ID_LIST)

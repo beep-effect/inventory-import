@@ -14,11 +14,12 @@ import { ACTIVE_EXCEPTION_IDS, DEPRECATED_EXCEPTION_ID_LIST, DEPRECATED_EXCEPTIO
  * Validated SPDX license-exception identifiers backed by the vendored exception catalog.
  *
  * @packageDocumentation
-
  */
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A validated SPDX license-exception identifier: an Effect `Schema.Class` whose `id` is a member of the SPDX exception list. The class doubles as its own schema.
+ *
  * **Details**
  *
  * Unlike {@link License}, an exception has no reference grammar — an exception
@@ -39,13 +40,11 @@ import { $I } from "./internal/identity.ts"
  *   return e.id;
  * });
  *
- * Effect.runSync(program) // => Classpath-exception-2.0
+ * Effect.runSync(program) // => "Classpath-exception-2.0"
  * ```
  *
  * @see {@link https://spdx.org/licenses/exceptions-index.html | SPDX Exceptions List} for the catalog of SPDX license exceptions
-
  * @category models
-
  */
 export class LicenseException extends S.Class<LicenseException, { readonly brand: unique symbol }>(
   $I.id("LicenseException")
@@ -59,11 +58,10 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
      * ```ts
      * import { LicenseException } from "@beep/spdx/LicenseException";
      *
-     * LicenseException.of("Classpath-exception-2.0").id // => Classpath-exception-2.0
+     * LicenseException.of("Classpath-exception-2.0").id // => "Classpath-exception-2.0"
      * ```
      *
      * @category models
-
      */
     id: S.String.pipe(
       S.annotateKey({
@@ -82,7 +80,6 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
      * ```
      *
      * @category models
-
      */
     deprecated: S.Boolean.pipe(
       S.annotateKey({
@@ -110,7 +107,6 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * ```
    *
    * @category constants
-
    */
   static readonly catalog: HashMap.HashMap<string, LicenseException> = HashMap.fromIterable([
     ...A.map(ACTIVE_EXCEPTION_IDS, (id): readonly [string, LicenseException] => [
@@ -137,7 +133,6 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * ```
    *
    * @category predicates
-
    */
   static isKnownId(id: string): boolean {
     return HashMap.has(LicenseException.catalog, id)
@@ -155,7 +150,6 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * ```
    *
    * @category predicates
-
    */
   static isDeprecatedId(id: string): boolean {
     return HashSet.has(DEPRECATED_EXCEPTION_IDS, id)
@@ -186,8 +180,7 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * @param id - the exception identifier to validate
    * @returns a `Result` succeeding with the resolved {@link LicenseException},
    * or failing with {@link InvalidSpdxExpressionError}.
-   * @category parsing
-
+   * @category converting
    */
   static parseResult(id: string): Result.Result<LicenseException, InvalidSpdxExpressionError> {
     const known = HashMap.get(LicenseException.catalog, id)
@@ -206,14 +199,13 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * import { LicenseException } from "@beep/spdx/LicenseException";
    * import * as Effect from "effect/Effect";
    *
-   * Effect.runSync(LicenseException.parse("Classpath-exception-2.0")).id // => Classpath-exception-2.0
+   * Effect.runSync(LicenseException.parse("Classpath-exception-2.0")).id // => "Classpath-exception-2.0"
    * ```
    *
    * @param id - the exception identifier to validate
    * @returns the resolved {@link LicenseException}. Fails with
    * {@link InvalidSpdxExpressionError} when `id` is not a catalog member.
-   * @category parsing
-
+   * @category converting
    */
   static readonly parse = Effect.fn("LicenseException.parse")((id: string) =>
     Effect.fromResult(LicenseException.parseResult(id))
@@ -233,7 +225,7 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * ```ts
    * import { LicenseException } from "@beep/spdx/LicenseException";
    *
-   * LicenseException.of("unknown").id // => unknown
+   * LicenseException.of("unknown").id // => "unknown"
    * ```
    *
    * @param id - the SPDX exception short identifier
@@ -241,7 +233,6 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * `false`
    * @returns the constructed {@link LicenseException}
    * @category constructors
-
    */
   static readonly of: {
     (id: string, deprecated?: boolean): LicenseException
@@ -259,11 +250,10 @@ export class LicenseException extends S.Class<LicenseException, { readonly brand
    * ```ts
    * import { LicenseException } from "@beep/spdx/LicenseException";
    *
-   * LicenseException.of("Classpath-exception-2.0").toString() // => Classpath-exception-2.0
+   * LicenseException.of("Classpath-exception-2.0").toString() // => "Classpath-exception-2.0"
    * ```
    *
    * @category formatting
-
    */
   override toString(): string {
     return this.id
