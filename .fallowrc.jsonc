@@ -14,8 +14,15 @@
     "packages/foundation/package.json",
     "packages/tooling/package.json",
     // Bombadil specifications run in Bombadil's own browser-page runtime, outside Node/Bun and Effect.
-    "scratchpad/experiments/**/*.bombadil.ts"
+    "scratchpad/experiments/**/*.bombadil.ts",
+    // The documentation-site experiment's index.html links its stylesheet by URL (`/site.css`), which Vite resolves
+    // from the experiment's root and fallow does not read.
+    "scratchpad/experiments/documentation-site/site.css"
   ],
+  // `beep vendor alchemy` pins every package of the vendored alchemy set in the root's overrides, and its check
+  // (`expectedOverrides` in AlchemyPin.rules.ts) refuses a pin that leaves one out. @alchemy.run/ontology is one of the
+  // set's roots (`roots` there) for the ontology experiment, which no workspace installs yet.
+  "ignoreDependencyOverrides": [{ "package": "@alchemy.run/ontology", "source": "package.json" }],
   // The root has no alchemy dependency, so fallow's alchemy plugin does not read the root stack file as an entry.
   // The Traits server started from .mcp.json and .codex/config.toml loads traits.ts; no code imports it. The agent
   // record's stack is deployed on its own, by hand, only when Benjamin asks: no stack file or workflow imports it.
@@ -270,6 +277,12 @@
     // follow to the class.
     {
       "files": ["apps/model/src/internal/rehearsalEntrypoints.ts"],
+      "rules": { "unused-class-members": "off" }
+    },
+    // The xlsx reader's SheetReader is called from Xlsx.ts through a HashMap of readers by path (`reader.push`,
+    // `reader.finish()`, `reader.warnings`), a value fallow cannot follow to the class; every public member is used.
+    {
+      "files": ["packages/foundation/modeling/xlsx/src/internal/sheet.ts"],
       "rules": { "unused-class-members": "off" }
     }
   ],

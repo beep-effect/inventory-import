@@ -26,10 +26,11 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { TypedUsername } from "@inventory/access-contract/Session/values/Username.value"
 import type { ChunkNotLoaded } from "@inventory/client/Chunk.browser"
-import { sayError, sayRequestIssue } from "@inventory/client/SayError.rules"
+import { sayError } from "@inventory/client/SayError.rules"
 
 import { accessFormsWith } from "../Access/AccessForms.runtime.ts"
 import { auth } from "../Access/Auth.browser.ts"
+import { emailRefused } from "../Access/AuthWords.data.ts"
 import { authSentence } from "../Access/AuthWords.rules.ts"
 import { withPageContext } from "../Access/PageContext.runtime.ts"
 import type { AuthStep } from "../Access/values/AuthStep.value.ts"
@@ -50,18 +51,6 @@ export const nameMissing = "Give your name."
  * @category constants
  */
 export const emailMissing = "Give your email."
-
-/**
- * The same email validation message appears on the sign-in form and in Add person, whether the browser or the
- * server detects the malformed address.
- *
- * **Details**
- *
- * decision: 2026-11-29-what-a-malformed-email-says-in-add-person
- *
- * @category constants
- */
-export const emailRefused = sayRequestIssue(["email"], { fields: {} })
 
 /**
  * What the password box says when it is empty.

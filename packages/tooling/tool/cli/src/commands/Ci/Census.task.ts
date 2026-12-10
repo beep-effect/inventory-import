@@ -90,18 +90,6 @@ const runsListed = (listings: ReadonlyArray<SpanListing>): ReadonlyArray<Workflo
     A.flatMap((listing) => listing.runs)
   )
 
-/**
- * Every completed run of `ci.yml` made in a window: one listing when it fits, else each half listed the same way.
- *
- * @category programs
- */
-export const runsOf = Effect.fn("Census.runsOf")(function* (
-  query: RunsQuery
-): Effect.fn.Return<ReadonlyArray<WorkflowRun>, RepoError, CiGitHub> {
-  const listings = yield* listingsOf(query)
-  return runsListed(listings)
-})
-
 /** What a guarded read of a window is given. */
 interface RunsWithJobsOptions {
   /** The window and the repository. */
