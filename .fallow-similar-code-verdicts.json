@@ -13655,6 +13655,33 @@
       "rationale": "catalog-contract ItemQuery facetsOf counts facets of FacetItem values with their own countsOf/rangeOf over BigDecimal costs; catalog-domain Catalog.memory facetsOf computes facets of StoredItems in the in-memory store, reading stocking and cost digits."
     },
     {
+      "candidate_id": "similar-code:candidate:v1:f5b151584cd42e8b40ae251a98fdce163cef183efdacfd776f2e4d2f20c10b3b",
+      "review_key": "similar-code:review:v1:3835e82ebb0d0318356938cd314928013e3bb030b8b873caf33f43ac6760c27b",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "built writes a temporary app folder and provides the CLI's App service, file system and console for one command-line case; provideLayerThroughScope gives the jsonl journal's layer to an integration test through its scope. Both provide a layer in a test, for different services and packages."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:8c5fb57243aa53b721ffdab2da0943be0beb8fab856f38d7a4a4b6d3b15121af",
+      "review_key": "similar-code:review:v1:11d7e67e23f06d3fa74bc1368f22cf021b79abecc1e5c580da8781e924dc3704",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "Both now hand their record to the one verdictJson; what remains in each is the shape of its own journey's reading. recordJson nulls the import-sample Seen's rowsRead and confirmed; tookBackJson nulls the take-back's nested imported reading and its Activity line, and takes differences it is given."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:2fd7bbc9e5a80eb4bdee199034a05e2ebf2607030b1f8c960ac22e38545d0ffc",
+      "review_key": "similar-code:review:v1:3ac4191d72f336511e4c0d6e1cc73e6cc3aab365b7f76632fa510573f163224a",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "resultAgrees checks the Result step's Imported plus Updated against the confirm's number, and says when either is missing; confirmAgrees checks the confirm's number against the Review's Ready count and says nothing when either is missing. Two different steps compared, with different rules for an absent count."
+    },
+    {
       "candidate_id": "similar-code:candidate:v1:d5e1ffe6ffd33aba1b4032fb6768b01a6b504b73ba92c6cf7df8481bd31a441a",
       "review_key": "similar-code:review:v1:5088897c18ab273a1d64fd5b2c29b55944b368d55b57f76e24c804b2661ca6b0",
       "candidate_worthy": true,
@@ -20520,6 +20547,33 @@
       "refactor_safe": false,
       "outcome": "related-but-distinct",
       "rationale": "The new @inventory/data-table package component (backed by the table query/view model) and the legacy @inventory/ui/components/data-table component (backed by TanStack Table) serve separate consumers and data models."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:245d046483788f1a76f2641050f72ac938de6b9c5da1ebb8569467d01e7586bf",
+      "review_key": "similar-code:review:v1:3584323ba71b260e1f8c487aa3155da17bed32e55124c461f8a738b2cae124c7",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreachableStates reports each state the start cannot reach. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:ed097dcaab83d1a3d4613957fb341791186c1910f53f9fa0c2b9e6bde1ce2788",
+      "review_key": "similar-code:review:v1:57d17bef7569ff95499133cccfa17a268641c8a022022f5c7a601e37aa308a02",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "unreachableStates reports states the start cannot reach. transitionProblems reports an unknown end or a repeated state and event. Each writes a different DefinitionProblem."
+    },
+    {
+      "candidate_id": "similar-code:candidate:v1:e42226d9b439f0033bf1b52ece62d7360a9a5c378b6361f8b587884417b82fb7",
+      "review_key": "similar-code:review:v1:b174a5c0c297f5f2a8a9ad051742b6c901c098cea5b0136e05d1e29defc93ea0",
+      "candidate_worthy": true,
+      "behaviorally_equivalent": false,
+      "refactor_safe": false,
+      "outcome": "related-but-distinct",
+      "rationale": "transitionProblems reports an unknown end or a repeated state and event. repeatedStates reports a state name given a second time. Each writes a different DefinitionProblem."
     },
     {
       "candidate_id": "similar-code:candidate:v1:cd85b0dfdb1d574bcf534ac65f67294a640a271e8f483b038aa5cd2bf9d49c6b",

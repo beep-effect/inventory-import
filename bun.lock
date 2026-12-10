@@ -978,6 +978,20 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/modeling/workflow": {
+      "name": "@beep/workflow",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/modeling/xlsx": {
       "name": "@beep/xlsx",
       "version": "0.0.0",
@@ -1701,6 +1715,8 @@
     "@beep/utils": ["@beep/utils@workspace:packages/foundation/modeling/utils"],
 
     "@beep/vocabulary": ["@beep/vocabulary@workspace:packages/foundation/modeling/vocabulary"],
+
+    "@beep/workflow": ["@beep/workflow@workspace:packages/foundation/modeling/workflow"],
 
     "@beep/xlsx": ["@beep/xlsx@workspace:packages/foundation/modeling/xlsx"],
 
