@@ -74,13 +74,13 @@ import * as Buttons from "@inventory/ui/components/button"
 import * as Cards from "@inventory/ui/components/card"
 import * as Inputs from "@inventory/ui/components/input"
 
+import { emailRefused } from "../../src/Access/AuthWords.data.ts"
 import {
   RefusedBox,
   SignInForm,
   SignInRefused,
   SignUpForm,
   emailMissing,
-  emailRefused,
   identifierMissing,
   identifierRefused,
   makeSignInForms,

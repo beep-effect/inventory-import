@@ -53,8 +53,9 @@ import { ActivityId, MemberId, OrganizationId, TraceId, referenceHeader } from "
 import { Invariant } from "@inventory/kernel/Invariant"
 import { DisplayName } from "@inventory/kernel/Text"
 
+import { emailRefused } from "../../src/Access/AuthWords.data.ts"
 import type { AddPersonForm } from "../../src/People/AddPerson.form.ts"
-import { addPersonForm, emailMissing, emailRefused, roleRefused } from "../../src/People/AddPerson.form.ts"
+import { addPersonForm, emailMissing, roleRefused } from "../../src/People/AddPerson.form.ts"
 import { accessRegistry, mount } from "../Fixtures.ts"
 
 // The form toasts through the kit and the client's `Toast.browser.ts` through ui-sdk's own: both get the same stub,
