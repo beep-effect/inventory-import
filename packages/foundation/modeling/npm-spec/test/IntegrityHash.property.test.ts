@@ -24,15 +24,15 @@ const CompleteSha512DigestsTheSriBridgeCanInvert = CorepackIntegrityHash.check(S
 describe("IntegrityHash property floor", () => {
   roundTrips("IntegrityAlgorithm", IntegrityAlgorithm)
   roundTrips("InvalidIntegrityHashError", InvalidIntegrityHashError)
-  roundTripsWith("IntegrityHash", IntegrityHash, GeneratableIntegrity)
+  roundTripsWith({ name: "IntegrityHash", schema: IntegrityHash, generation: GeneratableIntegrity })
   roundTrips("SriIntegrityHash", SriIntegrityHash)
   roundTrips("InvalidSriIntegrityHashError", InvalidSriIntegrityHashError)
   roundTrips("CorepackIntegrityHash", CorepackIntegrityHash)
-  roundTripsWith(
-    "CorepackIntegrityHash.FromSri",
-    CorepackIntegrityHash.FromSri,
-    CompleteSha512DigestsTheSriBridgeCanInvert
-  )
+  roundTripsWith({
+    name: "CorepackIntegrityHash.FromSri",
+    schema: CorepackIntegrityHash.FromSri,
+    generation: CompleteSha512DigestsTheSriBridgeCanInvert
+  })
 })
 
 it.effect.prop(
