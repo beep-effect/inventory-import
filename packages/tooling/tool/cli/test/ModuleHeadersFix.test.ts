@@ -22,7 +22,7 @@ import { SafeFixes } from "../src/commands/Fix/SafeFixes.service.ts"
 import { moduleHeadersSpec } from "../src/commands/Laws/IdiomRules.check.ts"
 import { moduleHeaderRewrites } from "../src/commands/Laws/internal/moduleHeadersFix.ts"
 import { parsedAs } from "../src/commands/Laws/internal/tryCode.ts"
-import { expectFixedPointAt, fixedFile, fixedTestFile, withFixes } from "./support/fixes.ts"
+import { expectFixedPointAt, fixedFile, fixedTestFile, refusedAt, withFixes } from "./support/fixes.ts"
 import { inTree } from "./support/tree.ts"
 
 /** The header the fix writes for one line of words, lines ended by `\n`. */
@@ -36,14 +36,8 @@ const fixedText = (at: { readonly file: string; readonly source: string }): stri
   fixedPoint(FixSubject.make({ file: at.file, source: at.source, hashedKit: [] }), [moduleHeadersSpec]).text
 
 /** The offsets of `at.source`, read as `at.file`, that the module-headers law refuses; none when it does not parse. */
-const refusedIn = (at: { readonly file: string; readonly source: string }): ReadonlyArray<number> => {
-  const parsed = parsedAs(at)
-  return O.match(parsed.program, {
-    onNone: () => A.empty(),
-    onSome: (program) =>
-      moduleHeadersSpec.offsets(program, { file: at.file, source: at.source, comments: parsed.comments })
-  })
-}
+const refusedIn = (at: { readonly file: string; readonly source: string }): ReadonlyArray<number> =>
+  refusedAt(moduleHeadersSpec, at)
 
 /** Asserts that the fix writes `at.source` as `after` at its fixed point, the law refusing it before and not after. */
 const expectRewritten = (at: { readonly file: string; readonly source: string; readonly after: string }): void => {

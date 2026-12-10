@@ -33,6 +33,7 @@ import { CheckTier, RootRun as RootRunSchema, proofsTasks } from "./CheckTier.sc
 import { PartitionId } from "./CiPartition.schema.ts"
 import { LedgerLawsMode } from "./LawsByFile.schema.ts"
 import { LedgerLaw } from "./LedgerLaws.schema.ts"
+import { checkPressureCommand } from "./Pressure.command.ts"
 
 /**
  * Run a command as a tracked check, retaining its exit status even if its summary cannot be read.
@@ -494,6 +495,7 @@ export const checkCommand = Command.make("check").pipe(
     checkLintCommand,
     checkBuildCommand,
     checkHistoryCommand,
-    checkBaselineCommand
+    checkBaselineCommand,
+    checkPressureCommand
   ])
 )
