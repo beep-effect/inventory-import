@@ -17,29 +17,24 @@ import type { Internals } from "@alchemy.run/domain/Model"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { DoubleType, FloatType, IntegerType, StringType } from "@beep/table-schema/DataType"
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { FormatParameters } from "@beep/table-schema/FormatChoice"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { PropertyDefinition } from "@beep/table-schema/Property"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
+import { allowedDatetimePresets, allowedFormats, allowedNumberFormats } from "@beep/table-schema/ValueFormatPolicy"
+import { NumberFormatKind } from "@beep/table-schema/ValueFormatValues"
+
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 
 import { itemsTable } from "../../DataTable.data.tsx"
 import { EveryTypeRow, everyTypeRows, everyTypeTable } from "../../EveryType.data.tsx"
 import { itemsDerived } from "../../ItemsDerived.data.ts"
-import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
-import { DoubleType, FloatType, IntegerType, StringType } from "../../core/DataType/index.ts"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { PropertyDefinition } from "../../core/Property/Property.model.ts"
-import {
-  NumberFormat,
-  NumberFormatKind,
-  PropertyOrConstant,
-  ValueFormat,
-  allowedDatetimePresets,
-  allowedFormats,
-  allowedNumberFormats
-} from "../../core/ValueFormat/index.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { ItemSample } from "../../source/ScratchItems.query.ts"
 import { todayOf } from "../../table/DayOnInstant.rules.ts"
 import { everyDigitOptions, formatChoicesFor, keptInItsUnit, withheldKinds } from "../../table/FormatChoice.rules.ts"
-import { FormatParameters } from "../../table/FormatChoice.ts"
 import { Drawn } from "../../table/Kit.ts"
 import type { ResolvedColumn } from "../../table/Resolve.ts"
 

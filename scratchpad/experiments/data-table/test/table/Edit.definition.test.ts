@@ -7,15 +7,16 @@ import * as A from "effect/Array"
 import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 
+import { ColumnAccess } from "@beep/table-schema/Edit"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { DefinitionProblem } from "@beep/table-schema/TableDefinition"
+
+import { itemsDefinitionJson } from "../../../../../packages/foundation/modeling/table-schema/test/TableDefinition.fixture.ts"
 import { itemsMetadata, itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeTable } from "../../EveryType.data.tsx"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
 import { experimentKit } from "../../kit/ExperimentKit.data.ts"
 import { decodeDefinition } from "../../table/Definition.rules.ts"
-import { ColumnAccess } from "../../table/Edit.ts"
 import { Table } from "../../table/Table.ts"
-import { DefinitionProblem } from "../../table/TableDefinition.ts"
-import { itemsDefinitionJson } from "./TableDefinition.fixture.ts"
 
 const items = Result.getOrThrow(itemsTable)
 const metadata = Result.getOrThrow(itemsMetadata)

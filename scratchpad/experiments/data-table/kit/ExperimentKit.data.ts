@@ -11,11 +11,12 @@
 
 import * as S from "effect/Schema"
 
+import { allowedGroupings, allowedMetrics } from "@beep/table-schema/AggregationPolicy"
+import { DatetimeFormat, PropertyOrConstant } from "@beep/table-schema/ValueFormat"
+
 import { Vendor } from "@inventory/catalog-contract/Item/values/Vendor.value"
 import { categoryWords } from "@inventory/catalog-contract/values/Category.value"
 
-import { allowedGroupings, allowedMetrics } from "../core/Aggregation/Aggregation.policy.ts"
-import { DatetimeFormat, PropertyOrConstant } from "../core/ValueFormat/index.ts"
 import * as Cell from "../primitives/Cell.component.tsx"
 import { cellWords } from "../primitives/CellWords.data.ts"
 import { asANumber, asMoney, inReadersZone } from "../table/FormatChoice.rules.ts"

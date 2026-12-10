@@ -13,34 +13,30 @@ import * as Str from "effect/String"
 import type * as React from "react"
 import * as ReactDOMServer from "react-dom/server"
 
+import { StringType } from "@beep/table-schema/DataType"
+import { ObjectTypeApiName, PropertyApiName } from "@beep/table-schema/Identifier"
+import { ObjectType } from "@beep/table-schema/ObjectType"
+import { filterInputsFor } from "@beep/table-schema/Offers"
+import { ArrayType, PropertyDefinition } from "@beep/table-schema/Property"
+import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
+import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
+import { UntypedReason } from "@beep/table-schema/UntypedField.schema"
+import type { NumberFormat as NumberFormatType } from "@beep/table-schema/ValueFormat"
+import { NumberFormat, PropertyOrConstant, ValueFormat } from "@beep/table-schema/ValueFormat"
+import { SiblingMissing, SiblingNotText } from "@beep/table-schema/ValueFormatPolicy"
+
 import { StoredItem } from "@inventory/catalog-contract/Item/values/StoredItem.value"
 import type { UnitCost } from "@inventory/catalog-contract/Item/values/UnitCost.value"
 
-import { StringType } from "../../core/DataType/index.ts"
-import { ObjectTypeApiName, PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { ObjectType } from "../../core/ObjectType/ObjectType.model.ts"
-import { scalarPropertyType } from "../../core/Property/Property.behavior.ts"
-import { ArrayType, PropertyDefinition } from "../../core/Property/Property.model.ts"
-import type { NumberFormat as NumberFormatType } from "../../core/ValueFormat/index.ts"
-import {
-  NumberFormat,
-  PropertyOrConstant,
-  SiblingMissing,
-  SiblingNotText,
-  ValueFormat
-} from "../../core/ValueFormat/index.ts"
 import { $I } from "../../internal/identity.ts"
 import { receivedDayType, unitCostType } from "../../kit/CatalogValueTypes.data.ts"
 import { cellValue } from "../../table/CellValue.ts"
 import type { CellProps, Entry } from "../../table/Kit.ts"
 import { Drawn, Kit } from "../../table/Kit.ts"
 import { Metadata } from "../../table/Metadata.ts"
-import { filterInputsFor } from "../../table/Offers.ts"
 import type { ResolvedColumn } from "../../table/Resolve.ts"
 import { ColumnProblem } from "../../table/Resolve.ts"
 import { Table, TableProblem } from "../../table/Table.ts"
-import type { UntypedField } from "../../table/UntypedField.schema.ts"
-import { UntypedReason } from "../../table/UntypedField.schema.ts"
 import { ValueType, ValueTypeProblem, ValueTypes } from "../../table/ValueType.ts"
 import { refusals } from "./Checks.fixture.ts"
 import type { Sku } from "./Table.fixture.ts"

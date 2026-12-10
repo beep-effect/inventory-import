@@ -10,6 +10,8 @@ import * as A from "effect/Array"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
 
+import type { UntypedField } from "@beep/table-schema/UntypedField.schema"
+
 import { aroundTable, labels } from "@inventory/catalog-web/Items/ItemColumnLayout.data"
 import type { TableSkeletonProps } from "@inventory/ui/TableSkeleton.component"
 
@@ -37,7 +39,6 @@ import type { SearchColumn } from "./table/Search.rules.ts"
 import { searchColumnsOf } from "./table/Search.rules.ts"
 import { Table, withDefinition } from "./table/Table.ts"
 import { layoutOf } from "./table/TableOpening.rules.ts"
-import type { UntypedField } from "./table/UntypedField.schema.ts"
 
 export { headingArrowWidth, inUom } from "./source/ItemTableSettings.data.ts"
 

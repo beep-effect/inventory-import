@@ -17,35 +17,24 @@ import * as SchemaAST from "effect/SchemaAST"
 import * as Str from "effect/String"
 import * as Struct from "effect/Struct"
 
-import type { SharedValueKind } from "../core/DataType/DataType.values.ts"
-import { ObjectTypeApiName, PropertyApiName } from "../core/Identifier/Identifier.model.ts"
-import { ObjectType } from "../core/ObjectType/ObjectType.model.ts"
-import { scalarPropertyType } from "../core/Property/Property.behavior.ts"
-import type { Presence } from "../core/Property/Property.model.ts"
-import { PropertyDefinition } from "../core/Property/Property.model.ts"
-import type { DecodedValue } from "../core/Value/Value.behavior.ts"
+import type { SharedValueKind } from "@beep/table-schema/DataTypeValues"
+import { ObjectTypeApiName, PropertyApiName } from "@beep/table-schema/Identifier"
+import { ObjectType } from "@beep/table-schema/ObjectType"
+import type { Presence } from "@beep/table-schema/Property"
+import { PropertyDefinition } from "@beep/table-schema/Property"
+import { scalarPropertyType } from "@beep/table-schema/PropertyBehavior"
+import type { ColumnName } from "@beep/table-schema/TableAnnotations"
+import type { DerivedProperty } from "@beep/table-schema/TableDefinition"
+import { UntypedField, UntypedReason } from "@beep/table-schema/UntypedField.schema"
+import type { DecodedValue } from "@beep/table-schema/ValueBehavior"
+
 import type { HeldField } from "./Classify.rules.ts"
 import { classify, symbolKey } from "./Classify.rules.ts"
 import type { Derived as DerivedProperties } from "./Derived.ts"
 import { defaultLabel } from "./Label.rules.ts"
-import type { DerivedProperty } from "./TableDefinition.ts"
-import { UntypedField, UntypedReason } from "./UntypedField.schema.ts"
 import { ValueTypes } from "./ValueType.ts"
 
-/**
- * The keys of a row that hold a symbol: an `S.Opaque` class's `brand`, which is a type and never a field.
- *
- * @category type-level
- */
-export type SymbolKeys<Row> = { readonly [K in keyof Row]-?: Row[K] extends symbol ? K : never }[keyof Row]
-
-/**
- * The names a table may name: the row's string keys, less an Opaque class's `brand`. Written over the decoded row,
- * not the schema's fields, so an unknown name's error lists the real names. A run-time row's are every string.
- *
- * @category type-level
- */
-export type ColumnName<Row> = Exclude<Extract<keyof Row, string>, SymbolKeys<Row>>
+export type { ColumnName, SymbolKeys } from "@beep/table-schema/TableAnnotations"
 
 /**
  * The value a cell shows, absence removed: `Option<A>` gives `A`, `A | null | undefined` gives `A`.

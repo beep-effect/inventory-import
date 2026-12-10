@@ -20,9 +20,11 @@ import type * as RpcClientError from "effect/rpc/RpcClientError"
 
 import type { Internals } from "@alchemy.run/domain/Model"
 
+import { CellAt, CellEdit, EditValue, RecordKey } from "@beep/table-schema/Edit"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import { Day } from "@beep/table-schema/Value"
+
 import { itemsTable } from "../../DataTable.data.tsx"
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
-import { Day } from "../../core/Value/Value.model.ts"
 import { HeldItems } from "../../source/HeldItems.service.ts"
 import { heldItemsWrite } from "../../source/HeldItems.write.ts"
 import type { ItemRow } from "../../source/ItemsSource.service.ts"
@@ -31,7 +33,6 @@ import { sampleItemsLayer } from "../../source/SampleItems.layer.ts"
 import { SampleItems } from "../../source/SampleItems.service.ts"
 import { ScratchItemsApi, scratchItemsLayer } from "../../source/ScratchItems.layer.ts"
 import { ItemSample } from "../../source/ScratchItems.query.ts"
-import { CellAt, CellEdit, EditValue, RecordKey } from "../../table/Edit.ts"
 import { SaveRefused } from "../../table/TableWrite.ts"
 
 const items = Result.getOrThrow(itemsTable)

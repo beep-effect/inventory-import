@@ -9,13 +9,14 @@ import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
+import type { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { EditValue } from "@beep/table-schema/Edit"
+import { Day, DecimalText } from "@beep/table-schema/Value"
+import { sharedCodec } from "@beep/table-schema/ValueBehavior"
+
 import { itemsTable } from "../../DataTable.data.tsx"
 import { everyTypeTable } from "../../EveryType.data.tsx"
-import type { PropertyTypeKind } from "../../core/DataType/DataType.values.ts"
-import { sharedCodec } from "../../core/Value/Value.behavior.ts"
-import { Day, DecimalText } from "../../core/Value/Value.model.ts"
 import { itemFormWords, itemReadingOf } from "../../source/ItemReadings.data.ts"
-import { EditValue } from "../../table/Edit.ts"
 import { emptySentence, floorReading, readingOf } from "../../table/EditReading.rules.ts"
 import type { ResolvedColumn } from "../../table/Resolve.ts"
 

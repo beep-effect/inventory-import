@@ -8,10 +8,11 @@ import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Struct from "effect/Struct"
 
-import { PropertyApiName } from "../../core/Identifier/Identifier.model.ts"
+import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "@beep/table-schema/Edit"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+
 import type { Refusal, Step } from "../../primitives/CellEdit.state.ts"
 import { DraftReading, Intent, Message, SaveAnswer, State, initial, update } from "../../primitives/CellEdit.state.ts"
-import { CellAt, CellEdit, EditProblem, EditValue, RecordKey, SavedEdit } from "../../table/Edit.ts"
 
 const cell = CellAt.make({
   row: RecordKey.make("00000001-0000-4000-8000-000000000012"),

@@ -10,18 +10,19 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
+import type { Facet } from "@beep/table-schema/Facet"
+import type { TableView } from "@beep/table-schema/TableView"
+import type { TableSummary } from "@beep/table-schema/Totals"
+
 import type { EveryTypeRow } from "./EveryType.data.tsx"
 import { everyTypeRows, everyTypeSearch, everyTypeTable, readableEveryTypeCodes } from "./EveryType.data.tsx"
 import { readerLocale } from "./primitives/ReaderLocale.atoms.ts"
-import type { Facet } from "./table/Facet.ts"
 import type { TableRows } from "./table/Interpret.rules.ts"
 import { withOrderShown } from "./table/QueryEdit.rules.ts"
 import { keepOf, keptQuery } from "./table/TableKeep.atoms.ts"
 import { facetRequestsOf } from "./table/TableOpening.rules.ts"
 import { TableSource } from "./table/TableSource.ts"
-import type { TableView } from "./table/TableView.ts"
 import { summaryRequestOf } from "./table/TotalChoice.rules.ts"
-import type { TableSummary } from "./table/Totals.ts"
 
 /**
  * Where the table keeps its query and view: in its own atoms.

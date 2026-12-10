@@ -10,6 +10,8 @@ import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as Atom from "effect/reactivity/Atom"
 
+import type { ColumnLayout, TableView } from "@beep/table-schema/TableView"
+
 import { contentWidth, isNarrow } from "@inventory/ui/ContentWidth.atoms"
 
 import { itemsKeep, summaryOf } from "./DataTable.atoms.ts"
@@ -23,7 +25,6 @@ import type { ViewChoices } from "./table/TableKeep.atoms.ts"
 import { keptView } from "./table/TableKeep.atoms.ts"
 import { layoutOf } from "./table/TableOpening.rules.ts"
 import { initialView } from "./table/TableView.rules.ts"
-import type { ColumnLayout, TableView } from "./table/TableView.ts"
 import { calculationsOf } from "./table/TotalChoice.rules.ts"
 
 // Each column's format choices, by id, its calculations and the columns that may be grouped, which an address's

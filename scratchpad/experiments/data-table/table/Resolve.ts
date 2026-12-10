@@ -17,25 +17,25 @@ import * as Struct from "effect/Struct"
 import * as React from "react"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import type { GroupByKind, PropertyMetricKind } from "@beep/table-schema/Aggregation"
+import { DecimalType, DoubleType, IntegerType, LongType } from "@beep/table-schema/DataType"
+import { PropertyTypeKind } from "@beep/table-schema/DataTypeValues"
+import { ColumnAccess } from "@beep/table-schema/Edit"
+import type { FormatChoice, FormatParameters } from "@beep/table-schema/FormatChoice"
+import type { ValueTypeApiName } from "@beep/table-schema/Identifier"
+import { PropertyApiName } from "@beep/table-schema/Identifier"
+import type { FilterInput, Offers } from "@beep/table-schema/Offers"
+import { orderable } from "@beep/table-schema/OrderingPolicy"
+import { PropertyDefinition, PropertyLabel, PropertyType } from "@beep/table-schema/Property"
+import { isValueOf, propertyLabel } from "@beep/table-schema/PropertyBehavior"
+import type { ValueFormat } from "@beep/table-schema/ValueFormat"
 
-import type { GroupByKind, PropertyMetricKind } from "../core/Aggregation/Aggregation.model.ts"
-import { PropertyTypeKind } from "../core/DataType/DataType.values.ts"
-import { DecimalType, DoubleType, IntegerType, LongType } from "../core/DataType/index.ts"
-import type { ValueTypeApiName } from "../core/Identifier/Identifier.model.ts"
-import { orderable } from "../core/Ordering/Ordering.policy.ts"
-import { isValueOf } from "../core/Property/Property.behavior.ts"
-import { PropertyType } from "../core/Property/Property.model.ts"
-import { PropertyDefinition } from "../core/Property/Property.model.ts"
-import type { ValueFormat } from "../core/ValueFormat/index.ts"
 import { $I } from "../internal/identity.ts"
-import { ColumnAccess } from "./Edit.ts"
-import type { FormatChoice, FormatParameters } from "./FormatChoice.ts"
 import { drawFormatted, drawTotalFormatted, printFormatted, readerSettings, rowContext } from "./Formatted.ts"
 import type { CellEntry, CellProps, Component, Kit, ValueEntry } from "./Kit.ts"
 import { Drawn } from "./Kit.ts"
 import { defaultLabel } from "./Label.rules.ts"
 import type { ColumnName, Metadata, Present, PropertyDescription, PropertyReader } from "./Metadata.ts"
-import type { FilterInput, Offers } from "./Offers.ts"
 import { isBlank } from "./Order.rules.ts"
 
 /**
@@ -319,6 +319,92 @@ export const inheritedOffers: {
   return inheritFrom(kit, tag, matchingType(entryFor(kit, definition), tag)).offers
 })
 
+// What is wrong with a column before any row is drawn: a value type's entry made for another data type, and a nested
+// value the floor cannot draw.
+const columnProblems: {
+  (
+    property: PropertyDescription,
+    found: O.Option<ValueEntry>,
+    drawsItself: boolean
+  ): (kit: Kit) => ReadonlyArray<ColumnProblem>
+  (
+    kit: Kit,
+    property: PropertyDescription,
+    found: O.Option<ValueEntry>,
+    drawsItself: boolean
+  ): ReadonlyArray<ColumnProblem>
+} = dual(
+  4,
+  (
+    kit: Kit,
+    property: PropertyDescription,
+    found: O.Option<ValueEntry>,
+    drawsItself: boolean
+  ): ReadonlyArray<ColumnProblem> => {
+    const tag = property.definition.dataType.type
+    return A.appendAll(
+      O.match(found, {
+        onNone: (): ReadonlyArray<ColumnProblem> => [],
+        onSome: (entry) =>
+          entry.type.dataType === tag
+            ? []
+            : property.definition.valueTypeApiName.pipe(
+                O.toArray,
+                A.map((identity) =>
+                  ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })
+                )
+              )
+      }),
+      // A nested value the floor cannot draw is a problem only when the floor draws it: a property's own cell, written
+      // or named, draws the whole value itself.
+      !drawsItself
+        ? nestedNotDrawn(kit, property.definition.dataType, [property.name]).pipe(
+            O.toArray,
+            A.map((path) => ColumnProblem.NestedNotDrawn({ path }))
+          )
+        : []
+    )
+  }
+)
+
+// The offers a column keeps of those it inherits, once its override took away what it removes.
+const remaining: {
+  (without: Removals | undefined): (offers: Offers) => Offers
+  (offers: Offers, without: Removals | undefined): Offers
+} = dual(2, (offers: Offers, without: Removals | undefined): Offers => ({
+  filters: removing(offers.filters, without?.filters),
+  metrics: removing(offers.metrics, without?.metrics),
+  groupings: removing(offers.groupings, without?.groupings)
+}))
+
+// The levels a column's cell and offers come from: the property's own where it draws itself, has a format or takes
+// offers away, else the level it inherits.
+const levelsOf: {
+  (
+    drawsItself: boolean,
+    format: O.Option<ValueFormat>,
+    without: Removals | undefined
+  ): (inherited: Level) => ResolvedColumn<unknown>["from"]
+  (
+    inherited: Level,
+    drawsItself: boolean,
+    format: O.Option<ValueFormat>,
+    without: Removals | undefined
+  ): ResolvedColumn<unknown>["from"]
+} = dual(
+  4,
+  (
+    inherited: Level,
+    drawsItself: boolean,
+    format: O.Option<ValueFormat>,
+    without: Removals | undefined
+  ): ResolvedColumn<unknown>["from"] => ({
+    // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
+    cell: drawsItself || O.isSome(format) ? Level.Enum.Property : inherited,
+    offers: O.isSome(O.fromUndefinedOr(without)) ? Level.Enum.Property : inherited
+  })
+)
+
 /**
  * Resolves one column. Total: every path ends in a `Drawn`, and the floor is a record over every data type, so
  * nothing is left unhandled. Lazy: a draw calls only the level that won. Generic in `A`, so an override's cell is
@@ -346,30 +432,9 @@ export const resolveReader: {
   const tag = property.definition.dataType.type
   const found = entryFor(kit, property.definition)
   const byType = matchingType(found, tag)
-  const problems = A.appendAll(
-    O.match(found, {
-      onNone: (): ReadonlyArray<ColumnProblem> => [],
-      onSome: (entry) =>
-        entry.type.dataType === tag
-          ? []
-          : property.definition.valueTypeApiName.pipe(
-              O.toArray,
-              A.map((identity) =>
-                ColumnProblem.ValueTypeOnOtherDataType({ identity, entry: entry.type.dataType, property: tag })
-              )
-            )
-    }),
-    // A nested value the floor cannot draw is a problem only when the floor draws it: a property's own cell, written
-    // or named, draws the whole value itself.
-    !drawsItself
-      ? nestedNotDrawn(kit, property.definition.dataType, [property.name]).pipe(
-          O.toArray,
-          A.map((path) => ColumnProblem.NestedNotDrawn({ path }))
-        )
-      : []
-  )
+  const problems = columnProblems(kit, property, found, drawsItself)
   const inherited = inheritFrom(kit, tag, byType)
-  const lower = inherited.offers
+  const kept = remaining(inherited.offers, override.without)
   const required = property.definition.presence === "Required"
   // The column's own values: of its data type, and one of its codes where the property lists them (a literal union
   // such as the category). The reader gives `A` only for such a value, so a value this admits is read as `A`; a typed
@@ -549,10 +614,13 @@ export const resolveReader: {
             })
           )
   )
-  // The labels a column may have, first wins: its own, the property's title, and its name in sentence case, always.
+  // The labels a column may have, first wins: its own, then the property's: its title, or its name in sentence case.
   const labels = A.append(
-    A.getSomes([O.fromUndefinedOr(override.label), property.definition.displayName]),
-    defaultLabel(property.name)
+    A.getSomes([O.fromUndefinedOr(override.label)]),
+    PropertyLabel.match(propertyLabel(property.definition, PropertyApiName.make(property.name)), {
+      Titled: ({ title }) => title,
+      Named: ({ name }) => defaultLabel(name)
+    })
   )
   return {
     property,
@@ -573,16 +641,12 @@ export const resolveReader: {
     drawTotal,
     drawValue,
     formats: [],
-    filters: removing(lower.filters, override.without?.filters),
-    metrics: removing(lower.metrics, override.without?.metrics),
-    groupings: removing(lower.groupings, override.without?.groupings),
+    filters: kept.filters,
+    metrics: kept.metrics,
+    groupings: kept.groupings,
     words,
     sortable: orderable[tag],
-    from: {
-      // A value type made known without an entry is drawn by the floor's cell (through its schema's guard).
-      cell: drawsItself || O.isSome(format) ? Level.Enum.Property : inherited.level,
-      offers: O.isSome(O.fromUndefinedOr(override.without)) ? Level.Enum.Property : inherited.level
-    },
+    from: levelsOf(inherited.level, drawsItself, format, override.without),
     problems
   }
 })
