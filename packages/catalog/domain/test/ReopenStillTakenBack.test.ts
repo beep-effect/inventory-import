@@ -17,6 +17,7 @@ import { assertTrue } from "@effect/vitest/utils"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import * as Num from "effect/Number"
 import * as Ref from "effect/Ref"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -63,16 +64,19 @@ const stillWalking = ImportCommands.of({ press, confirm, takeBack, heldTakenBack
  * The model after a take-back cut off between its write and D1's, its view a step behind its own walk: the view reads
  * the walk not recorded, the model itself takes a reopen. A reopen it is sent is counted.
  */
-const viewBehind = (reopens: Ref.Ref<number>) =>
-  ImportCommands.of({
+const heldWalking: ImportCommandsShape["heldTakenBack"] = () => Effect.succeed(TakeBackHeld.Enum.Walking)
+const viewBehind = (reopens: Ref.Ref<number>) => {
+  const counted: ImportCommandsShape["reopen"] = () => Ref.update(reopens, Num.increment)
+  return ImportCommands.of({
     press,
     confirm,
     takeBack,
-    heldTakenBack: () => Effect.succeed(TakeBackHeld.Enum.Walking),
-    reopen: () => Ref.update(reopens, (n) => n + 1),
+    heldTakenBack: heldWalking,
+    reopen: counted,
     remove,
     recordSuggestion
   })
+}
 
 const App = Layer.mergeAll(catalogMemory, SecureRandom.layerWebCrypto)
 
