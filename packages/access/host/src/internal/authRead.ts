@@ -16,11 +16,9 @@ import * as S from "effect/Schema"
 
 import type { BetterAuthReadAdapter, BetterAuthWhere } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import { Shipped } from "@beep/locale/LocaleTag"
 
 import { DefinedRoleName, PluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import { TeamId } from "@inventory/access-contract/People/values/Team.value"
-import { ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
 import type { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -68,15 +66,7 @@ class AdapterUser extends S.Opaque<AdapterUser, { readonly brand: unique symbol 
   S.Struct({
     id: UserId.pipe(S.annotateKey({ description: "The user identifier" })),
     name: DisplayName.pipe(S.annotateKey({ description: "The user's display name" })),
-    email: AccountEmail.pipe(S.annotateKey({ description: "The user's sign-in email" })),
-    language: Shipped.pipe(
-      S.annotateKey({ description: "The user's saved language preference, when present" }),
-      S.OptionFromOptionalNullOr
-    ),
-    timeZone: ZoneName.pipe(
-      S.annotateKey({ description: "The user's saved time zone, when present" }),
-      S.OptionFromOptionalNullOr
-    )
+    email: AccountEmail.pipe(S.annotateKey({ description: "The user's sign-in email" }))
   }).pipe($I.annotate("AdapterUser", { description: "A user record read through Better Auth's adapter" }))
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
@@ -86,11 +76,7 @@ class AdapterUser extends S.Opaque<AdapterUser, { readonly brand: unique symbol 
 class AdapterOrganization extends S.Opaque<AdapterOrganization, { readonly brand: unique symbol }>()(
   S.Struct({
     id: OrganizationId.pipe(S.annotateKey({ description: "The organization identifier" })),
-    name: DisplayName.pipe(S.annotateKey({ description: "The organization's display name" })),
-    defaultLanguage: Shipped.pipe(
-      S.annotateKey({ description: "The organization's default language, when present" }),
-      S.OptionFromOptionalNullOr
-    )
+    name: DisplayName.pipe(S.annotateKey({ description: "The organization's display name" }))
   }).pipe($I.annotate("AdapterOrganization", { description: "An organization read through Better Auth's adapter" }))
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
@@ -159,8 +145,6 @@ export interface StoredUser {
   readonly id: UserId
   readonly name: DisplayName
   readonly email: AccountEmail
-  readonly language: O.Option<Shipped>
-  readonly timeZone: O.Option<ZoneName>
 }
 
 /**
@@ -171,7 +155,6 @@ export interface StoredUser {
 export interface StoredOrganization {
   readonly id: OrganizationId
   readonly name: DisplayName
-  readonly defaultLanguage: O.Option<Shipped>
 }
 
 /**

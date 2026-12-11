@@ -957,7 +957,7 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
   )
 })
 
-layer(adapters)("reader preferences through Better Auth", (it) => {
+layer(adapters, { buildPerTest: true })("reader preferences through Better Auth", (it) => {
   it.effect(
     "reads user preferences and picks the active or earliest organization's default language",
     Effect.fnUntraced(function* (): Effect.fn.Return<
@@ -1020,7 +1020,7 @@ layer(adapters)("reader preferences through Better Auth", (it) => {
       const expectedSaved = yield* ReaderSettings.decodeEffect({
         language: readerTags.spanish,
         defaultLanguage: null,
-        timeZone: "America/Chicago"
+        timeZone: null
       }).pipe(Effect.orDie)
       assertSome(afterSave, expectedSaved)
 

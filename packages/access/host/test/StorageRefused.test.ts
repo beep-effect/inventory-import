@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import { expect, layer } from "@effect/vitest"
+import { describe, expect, it, layer } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -31,7 +31,7 @@ import { BetterAuthApiError, BetterAuthError } from "@beep/better-auth/BetterAut
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
-import { Shipped } from "@beep/locale/LocaleTag"
+import { readerTags } from "@beep/locale/LocaleTag"
 
 import { DefinedRole } from "@inventory/access-contract/People/values/DefinedRole.value"
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
@@ -58,7 +58,7 @@ import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
 import { ReaderPreferences, ReaderPreferencesD1 } from "@inventory/access-host/ReaderPreferences"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
-import type { NotSignedIn } from "@inventory/kernel/AccessError"
+import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Activity } from "@inventory/kernel/Activity"
 import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor } from "@inventory/kernel/Actor"
@@ -70,7 +70,7 @@ import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
 import { failingClient } from "./support/binding.ts"
-import { danaAccount, danaMembership } from "./support/dana.ts"
+import { dana as danaFixture, danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
 
 /** What the database says when it is down: never on the wire, only in the log. */
 const down = new Error("D1_ERROR: the database is unavailable")
@@ -274,7 +274,7 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
               .pipe(acting)
           ),
           refusal(groups.defineRole({ organization: prairie, id: "role_floor", role: teamRole }).pipe(acting)),
-          refusal(preferences.save({ member: danaMember, language: Shipped.Enum.es }).pipe(acting))
+          refusal(preferences.save({ member: danaMember, language: readerTags.spanish }).pipe(acting))
         ],
         { concurrency: 1 }
       )
@@ -333,6 +333,81 @@ layer(
       const said = yield* StorageUnavailable.FromJson.decodeEffect(body)
       expect([answer.status, said]).toEqual([503, read])
       expect(body).not.toContain("D1_ERROR")
+    })
+  )
+})
+
+const preferencesOverUpdateUser = (updateUser: BetterAuthDriverApi["updateUser"]) => {
+  const auth = Layer.effect(
+    BetterAuth,
+    Effect.gen(function* () {
+      const base = yield* BetterAuth.memoryApi
+      return BetterAuth.of({
+        handle: () => Effect.die(down),
+        endpoint: () => "unknown",
+        session: () => Effect.succeed(O.some(danaSession(sevenDayExpiry))),
+        api: { ...base, updateUser },
+        adapter: {
+          findOne: () =>
+            Effect.succeed(
+              O.some({
+                id: danaFixture.id,
+                organizationId: danaFixture.organizationId,
+                userId: danaAccount.userId,
+                name: danaFixture.name,
+                role: danaFixture.role,
+                createdAt: null,
+                removedAt: null,
+                definedRole: null
+              })
+            ),
+          findMany: () => Effect.succeed([]),
+          count: () => Effect.succeed(0)
+        },
+        publicOrigin: O.none()
+      })
+    })
+  )
+  return ReaderPreferencesD1.pipe(Layer.provide(auth))
+}
+
+const saveWithUpdateUser = Effect.fnUntraced(function* (
+  updateUser: BetterAuthDriverApi["updateUser"]
+): Effect.fn.Return<StorageUnavailable | NotSignedIn, void> {
+  return yield* refusal(
+    ReaderPreferences.pipe(
+      Effect.flatMap((preferences) => preferences.save({ member: danaFixture, language: readerTags.spanish })),
+      withActingHeaders(new globalThis.Headers())
+    )
+  ).pipe(Effect.provide(preferencesOverUpdateUser(updateUser)))
+})
+
+describe("ReaderPreferences.save when BetterAuth.api.updateUser fails", () => {
+  it.effect(
+    "maps a 500 API error to StorageUnavailable(Write)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
+      const actual = yield* saveWithUpdateUser(() =>
+        Effect.fail(BetterAuthApiError.fromAPIError(new APIError("INTERNAL_SERVER_ERROR", { message: down.message })))
+      )
+      expect(actual).toEqual(write)
+    })
+  )
+
+  it.effect(
+    "maps a 401 API error to NotSignedIn(SignIn)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
+      const actual = yield* saveWithUpdateUser(() =>
+        Effect.fail(BetterAuthApiError.fromAPIError(new APIError("UNAUTHORIZED", { message: "Unauthorized" })))
+      )
+      expect(actual).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+    })
+  )
+
+  it.effect(
+    "maps a defect from updateUser to StorageUnavailable(Write)",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void> {
+      const actual = yield* saveWithUpdateUser(() => Effect.die(down))
+      expect(actual).toEqual(write)
     })
   )
 })

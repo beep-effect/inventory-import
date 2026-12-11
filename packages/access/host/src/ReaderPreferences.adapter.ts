@@ -13,9 +13,9 @@ import * as S from "effect/Schema"
 
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthApiError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
-import type { Shipped } from "@beep/locale/LocaleTag"
+import { Shipped } from "@beep/locale/LocaleTag"
 
-import { ReaderSettings } from "@inventory/access-contract/Session/values/ReaderSettings.value"
+import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import type { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
 import { Invariant } from "@inventory/kernel/Invariant"
@@ -60,6 +60,46 @@ class UpdateUserAnswer extends S.Opaque<UpdateUserAnswer, { readonly brand: uniq
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
+class UserPreferencesRow extends S.Opaque<UserPreferencesRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    language: Shipped.pipe(
+      S.annotateKey({ description: "The user's saved language preference, when present" }),
+      S.OptionFromOptionalNullOr
+    ),
+    timeZone: ZoneName.pipe(
+      S.annotateKey({ description: "The user's saved time zone, when present" }),
+      S.OptionFromOptionalNullOr
+    )
+  }).pipe($I.annotate("UserPreferencesRow", { description: "The reader preference columns on a user record" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
+class OrganizationLanguageRow extends S.Opaque<OrganizationLanguageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    defaultLanguage: Shipped.pipe(
+      S.annotateKey({ description: "The organization's default language, when present" }),
+      S.OptionFromOptionalNullOr
+    )
+  }).pipe(
+    $I.annotate("OrganizationLanguageRow", {
+      description: "The default language column on an organization record"
+    })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
+const userPreferencesSpec = {
+  model: "user",
+  one: UserPreferencesRow.decodeUnknownEffect
+}
+
+const organizationLanguageSpec = {
+  model: "organization",
+  one: OrganizationLanguageRow.decodeUnknownEffect
+}
+
 const handleUpdateFailure = (failure: BetterAuthApiError): Effect.Effect<never, StorageUnavailable | NotSignedIn> =>
   failure.statusCode === 401
     ? Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
@@ -82,12 +122,20 @@ export const ReaderPreferencesD1: Layer.Layer<ReaderPreferences, never, BetterAu
     ): Effect.fn.Return<O.Option<ReaderSettings>, BetterAuthError | S.SchemaError> {
       const storedUser = yield* findAuthRow({
         adapter,
-        spec: AuthModels.user,
+        spec: userPreferencesSpec,
         where: [{ field: "id", value: user.userId }]
       })
       if (O.isNone(storedUser)) return O.none()
       const membership = yield* activeOrEarliestMembership({ adapter, user })
-      const defaultLanguage = membership.pipe(O.flatMap(({ organization }) => organization.defaultLanguage))
+      let defaultLanguage: O.Option<Shipped> = O.none()
+      if (O.isSome(membership)) {
+        const organization = yield* findAuthRow({
+          adapter,
+          spec: organizationLanguageSpec,
+          where: [{ field: "id", value: membership.value.organization.id }]
+        })
+        defaultLanguage = organization.pipe(O.flatMap((org) => org.defaultLanguage))
+      }
       return O.some(
         ReaderSettings.make({
           language: storedUser.value.language,
