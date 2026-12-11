@@ -303,6 +303,7 @@ const passOn = Effect.fnUntraced(function* (
   const written = yield* Ref.make<ReadonlyArray<ToldEntry>>(A.empty())
   const logs = yield* Ref.make(0)
   const send: ThreadSendShape["send"] = (post) => Ref.update(posts, A.append(post))
+  const steer: ThreadSendShape["steer"] = send
   const tip = RoleTip.make({
     commit: O.some("62821d867c5720dae16e48f3ee50a5cf16ae6c79"),
     record: O.some(recordOn(holder))
@@ -325,7 +326,7 @@ const passOn = Effect.fnUntraced(function* (
         const write: RoleStoreShape["write"] = () => Effect.void
         return RoleStore.of({ read, write })
       }),
-      Layer.sync(ThreadSend, () => ThreadSend.of({ send, steer: send })),
+      Layer.sync(ThreadSend, () => ThreadSend.of({ send, steer })),
       Layer.mock(ThreadStart)({ machine: Effect.succeed("dankstation") }),
       Layer.sync(ToldRecord, () => {
         const read: ToldRecordShape["read"] = Effect.succeed(A.empty())
