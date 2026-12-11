@@ -12,10 +12,12 @@ import { authStoreCommand } from "./AuthStore.command.ts"
 import { authTrialCommand } from "./AuthTrial.command.ts"
 import { authTrialAvailableCommand } from "./AuthTrialAvailable.command.ts"
 import { authTrialChallengeCommand } from "./AuthTrialChallenge.command.ts"
+import { authTrialDeviceCommand } from "./AuthTrialDevice.command.ts"
 import { authTrialDirectoryCommand } from "./AuthTrialDirectory.command.ts"
 import { authTrialEmailCodeCommand } from "./AuthTrialEmailCode.command.ts"
 import { authTrialInboxCommand } from "./AuthTrialInbox.command.ts"
 import { authTrialKeysCommand } from "./AuthTrialKeys.command.ts"
+import { authTrialMcpCommand } from "./AuthTrialMcp.command.ts"
 import { authTrialOperatorsCommand } from "./AuthTrialOperators.command.ts"
 import { authTrialOrganizationCommand } from "./AuthTrialOrganization.command.ts"
 import { authTrialOutputsCommand } from "./AuthTrialOutputs.command.ts"
@@ -39,10 +41,12 @@ export const authCommand = Command.make("auth").pipe(
     authTrialCommand,
     authTrialAvailableCommand,
     authTrialChallengeCommand,
+    authTrialDeviceCommand,
     authTrialDirectoryCommand,
     authTrialEmailCodeCommand,
     authTrialInboxCommand,
     authTrialKeysCommand,
+    authTrialMcpCommand,
     authTrialOperatorsCommand,
     authTrialOrganizationCommand,
     authTrialOutputsCommand,

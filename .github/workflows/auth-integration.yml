@@ -145,6 +145,10 @@ jobs:
         run: bun run --silent beep app auth trial-reference
       - name: Read the JWT key set, the closed token route and the MCP metadata (step 15)
         run: bun run --silent beep app auth trial-tokens
+      - name: Register an MCP client, verify PKCE consent, /mcp reads, revocation and member removal (step 15)
+        run: bun run --silent beep app auth trial-mcp
+      - name: Approve, deny and exchange an OAuth device code against /mcp (step 16)
+        run: bun run --silent beep app auth trial-device
       - name: Issue, read back and remove a Prairie organization key (step 17)
         run: bun run --silent beep app auth trial-keys
       - name: Refuse an organization admin and record the operator's sign-in as Dana (step 12)
