@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:b33d4ac64d1d6ca6dacc6603a9eae4e7a74c5d86ded6697a41e093c8a06748b4",
+  "review_key": "similar-code:review:v1:045fe0c06a8f43094dfeb5764ba93ef5dd7210a530179c675938ceb8beae7dd6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "everyTargetResolves looks up each target occurrence in the anchors table. everyAnnotationAttributed looks up each annotation ID in attribution and requires a nonempty generation set. An annotation whose targets all resolve can still have no generations."
+}
