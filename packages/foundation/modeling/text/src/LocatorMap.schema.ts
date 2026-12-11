@@ -275,7 +275,7 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * import { LocatorMap } from "@beep/text/LocatorMap"
    *
    * const widthOf = (capture: SourceTextIdentity) => LocatorMap.identity(capture, 4).segments.length
-   * console.log(typeof widthOf)
+   * typeof widthOf // => "function"
    * ```
    *
    * @param capture - The text capture.
@@ -308,7 +308,7 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * import * as Result from "effect/Result"
    *
    * const both = (first: LocatorMap, second: LocatorMap) => Result.isSuccess(LocatorMap.compose(first, second))
-   * console.log(typeof both)
+   * typeof both // => "function"
    * ```
    *
    * @param first - The map from the earliest capture to the middle one.

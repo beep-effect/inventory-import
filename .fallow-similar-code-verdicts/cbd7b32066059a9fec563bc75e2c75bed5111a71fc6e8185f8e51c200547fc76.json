@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:cbd7b32066059a9fec563bc75e2c75bed5111a71fc6e8185f8e51c200547fc76",
+  "review_key": "similar-code:review:v1:b43ef94d0bb9cdf6f9615438a9cabb812ce2686e6373c747052c0db01f7d8ce4",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "The RDF adapter derives the quote by slicing source text at a range. The text verifier copies the quote already present on an anchor."
+}

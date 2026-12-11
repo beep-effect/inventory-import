@@ -1,12 +1,12 @@
+import { capture } from "./support/capture.ts"
 import { fcRuns } from "./support/fcRuns.ts";
-import { PosixPath } from "@beep/schema/PosixPath";
-import { anchoredOn, rangeIn, scalarRangeIn, sourceFor, textDigestOf } from "@beep/text/Arbitrary";
+import { anchoredOn, rangeIn, scalarRangeIn, sourceFor } from "@beep/text/Arbitrary";
 import { AlignedSegment, LocatorMap } from "@beep/text/LocatorMap";
 import { Anchored, mintOccurrenceId } from "@beep/text/Occurrence";
 import { Position } from "@beep/text/OffsetUnit";
 import { normalizeQuote } from "@beep/text/QuoteKey";
 import { Reanchoring, reanchor } from "@beep/text/Reanchoring";
-import { SourceTextExtractor, SourceTextIdentity } from "@beep/text/SourceTextIdentity";
+import { SourceTextIdentity } from "@beep/text/SourceTextIdentity";
 import { normalizeText, TextNormalization } from "@beep/text/TextNormalization";
 import { VerifySourceTextIdentityInput, verifySourceTextIdentity } from "@beep/text/VerifiedTextAnchor";
 import { expect, it } from "@effect/vitest"
@@ -26,16 +26,6 @@ const runs = { arbitrary: fcRuns(100) };
 const verifiedOf = (source: SourceTextIdentity, sourceText: string) =>
   verifySourceTextIdentity(VerifySourceTextIdentityInput.make({ expectedSource: source, source, sourceText }));
 
-const capture = (name: string, text: string): SourceTextIdentity =>
-  SourceTextIdentity.make({
-    scopeRef: "matter:example",
-    sourceRef: `source:${name}`,
-    locator: PosixPath.make(`documents/${name}.txt`),
-    sourceDigest: textDigestOf(sha256)(text),
-    textDigest: textDigestOf(sha256)(text),
-    extractor: SourceTextExtractor.make({ name: "utf8", version: "1" }),
-    normalizationVersion: "1",
-  });
 
 const at = (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end });
 
@@ -76,7 +66,7 @@ const nonEmptySaltedTextWithScalarRangeCase = Arbitrary.flatMap(normalizationTex
 
 const normalizationMap = (from: SourceTextIdentity, text: string, normalization: Normalization) => {
   const normalized = normalizeText(text, normalization);
-  const to = capture(`${normalization}-of-${from.sourceRef}`, normalized.text);
+  const to = capture({ name: `${normalization}-of-${from.sourceRef}`, text: normalized.text });
   return { map: LocatorMap.make({ from, to, segments: normalized.segments }), to, text: normalized.text };
 };
 
@@ -86,7 +76,7 @@ const throughNormalization = Effect.fnUntraced(function* (
   start: number,
   end: number
 ) {
-  const from = capture("a", text);
+  const from = capture({ name: "a", text: text });
   const { map, to, text: targetText } = normalizationMap(from, text, normalization);
   const target = yield* verifiedOf(to, targetText);
   return yield* reanchor(anchoredOn(from, text, { start, end }), map, target);
@@ -99,8 +89,8 @@ const throughSegments = Effect.fnUntraced(function* (
   start: number,
   end: number
 ) {
-  const from = capture("a", text);
-  const to = capture("b", targetText);
+  const from = capture({ name: "a", text: text });
+  const to = capture({ name: "b", text: targetText });
   const target = yield* verifiedOf(to, targetText);
   return yield* reanchor(LocatorMap.make({ from, to, segments }), target)(anchoredOn(from, text, { start, end }));
 });
@@ -178,7 +168,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchori
     [nonEmptySaltedTextWithScalarRangeCase],
     ([{ text, range }]) =>
       Effect.gen(function* () {
-        const from = capture("a", text);
+        const from = capture({ name: "a", text: text });
         const anchored = anchoredOn(from, text, range);
         const quote = Anchored.quote(anchored);
         for (const normalization of TextNormalization.literals) {
@@ -253,9 +243,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchori
       yield* expectUnmapped(throughSegments("abc", "abd", tampered, 0, 3), "quote-mismatch");
       yield* expectMapped(throughSegments("abc", "abd", tampered, 0, 2), "Exact", "ab");
 
-      const a = capture("a", "ab");
-      const b = capture("b", "ab");
-      const other = capture("other", "ab");
+      const a = capture({ name: "a", text: "ab" });
+      const b = capture({ name: "b", text: "ab" });
+      const other = capture({ name: "other", text: "ab" });
       const map = LocatorMap.make({ from: a, to: b, segments: LocatorMap.identity(a, 2).segments });
       const anchored = anchoredOn(a, "ab", { start: 0, end: 2 });
       const stray = anchoredOn(other, "ab", { start: 0, end: 2 });
@@ -272,9 +262,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchori
   it.effect(
     "L1-3 a composite rewrite absorbs text the second step inserted inside the first step's rewrite",
     Effect.fnUntraced(function* () {
-      const a = capture("a", "ab");
-      const b = capture("b", "xy");
-      const c = capture("c", "x_y");
+      const a = capture({ name: "a", text: "ab" });
+      const b = capture({ name: "b", text: "xy" });
+      const c = capture({ name: "c", text: "x_y" });
       const f = LocatorMap.make({ from: a, to: b, segments: [rewritten(at(0, 2), at(0, 2))] });
       const g = LocatorMap.make({ from: b, to: c, segments: [kept(at(0, 1), at(0, 1)), kept(at(1, 2), at(2, 3))] });
       const composite = Result.getOrThrow(LocatorMap.compose(f, g));

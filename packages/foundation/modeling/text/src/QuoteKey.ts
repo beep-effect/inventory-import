@@ -100,10 +100,11 @@ export const QuoteKey = ContentHash.pipe(
  * **Example** (Annotate a quote key)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { QuoteKey } from "@beep/text/QuoteKey"
  *
  * const key: QuoteKey = QuoteKey.make("sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab")
- * key.startsWith("sha256:") // => true
+ * Str.startsWith("sha256:")(key) // => true
  * ```
  *
  * @category identifiers
@@ -178,8 +179,8 @@ export const normalizeQuote: {
  *
  * const program = mintQuoteKey("1 U.S. 1", "nfkc-dehyphenate/v1").pipe(Effect.provide(Digest.layerWebCrypto))
  *
- * Effect.runPromise(program).then(console.log)
- * // "sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab"
+ * const key = await Effect.runPromise(program)
+ * key // => "sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab"
  * ```
  *
  * @param quote - The quote as it occurs in its text.

@@ -70,11 +70,12 @@ export type TextNormalization = typeof TextNormalization.Type;
  * **Example** (Read the segments of a ligature)
  *
  * ```ts import.meta.vitest name="Read the segments of a ligature"
+ * import * as A from "effect/Array"
  * import { normalizeText } from "@beep/text/TextNormalization"
  *
  * const normalized = normalizeText("ﬁne", "nfkc")
  * normalized.text // => "fine"
- * normalized.segments.map((segment) => segment._tag) // => ["Rewritten", "Kept"]
+ * A.map(normalized.segments, (segment) => segment._tag) // => ["Rewritten", "Kept"]
  * ```
  *
  * @category models
@@ -227,11 +228,12 @@ const fromRewrites = (text: string, rewrites: ReadonlyArray<Rewrite>): Normalize
  * **Example** (Join a word broken across lines)
  *
  * ```ts import.meta.vitest name="Join a word broken across lines"
+ * import * as A from "effect/Array"
  * import { normalizeText } from "@beep/text/TextNormalization"
  *
  * const normalized = normalizeText("exam-\nple", "dehyphenate")
  * normalized.text // => "example"
- * const segments = normalized.segments.map((segment) => [segment._tag, segment.from.start, segment.from.end])
+ * const segments = A.map(normalized.segments, (segment) => [segment._tag, segment.from.start, segment.from.end])
  * segments // => [["Kept", 0, 3], ["Rewritten", 3, 7], ["Kept", 7, 9]]
  * ```
  *

@@ -97,7 +97,7 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * import { Anchored as AnchoredSchema } from "@beep/text/Occurrence"
    *
    * const rangeOf = (anchored: Anchored) => AnchoredSchema.range(anchored)
-   * console.log(typeof rangeOf)
+   * typeof rangeOf // => "function"
    * ```
    *
    * @param anchored - The anchors-table row.
@@ -120,7 +120,7 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * import { Anchored as AnchoredSchema } from "@beep/text/Occurrence"
    *
    * const quoteOf = (anchored: Anchored): string => AnchoredSchema.quote(anchored)
-   * console.log(typeof quoteOf)
+   * typeof quoteOf // => "function"
    * ```
    *
    * @param anchored - The anchors-table row.
@@ -138,7 +138,7 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * import { Anchored as AnchoredSchema } from "@beep/text/Occurrence"
    *
    * const scopeOf = (anchored: Anchored): string => AnchoredSchema.source(anchored).scopeRef
-   * console.log(typeof scopeOf)
+   * typeof scopeOf // => "function"
    * ```
    *
    * @param anchored - The anchors-table row.
@@ -177,12 +177,13 @@ export const OccurrenceId = ContentHash.pipe(
  * **Example** (Annotate an occurrence id)
  *
  * ```ts
+ * import * as Str from "effect/String"
  * import { OccurrenceId } from "@beep/text/Occurrence"
  *
  * const id: OccurrenceId = OccurrenceId.make(
  *   "sha256:654d949fc9259fd7b3b3d90ef96c270b444cfece9feb03f15dfe29013001a06d"
  * )
- * id.startsWith("sha256:") // => true
+ * Str.startsWith("sha256:")(id) // => true
  * ```
  *
  * @category identifiers
@@ -325,7 +326,7 @@ export const OccurrencePreimage = definePreimage({
  * import type { Anchored } from "@beep/text/Occurrence"
  * import { mintOccurrenceId } from "@beep/text/Occurrence"
  *
- * const idOf = (anchored: Anchored) => mintOccurrenceId(anchored).pipe(Effect.provide(Digest.layerWebCrypto))
+ * const idOf = (anchored: Anchored) => mintOccurrenceId(anchored)
  * typeof idOf // => "function"
  * ```
  *

@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:42c9c3c22f8ac6cb40a443bce965f9f1516b9c4446f02f85d11d4c7da3af560f",
+  "review_key": "similar-code:review:v1:e4759dbaa23087ff6b51e811966febfbe095fbd4dfc7380ee2c39df678570154",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": true,
+  "refactor_safe": false,
+  "outcome": "intentional-duplication",
+  "rationale": "Both test helpers select a generator uniformly by an in-bounds index. Sharing their implementations across the text and JSONL package test trees would create a cross-package test dependency."
+}

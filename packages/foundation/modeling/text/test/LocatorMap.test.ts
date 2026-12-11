@@ -1,9 +1,8 @@
+import { capture } from "./support/capture.ts"
 import { fcRuns } from "./support/fcRuns.ts";
-import { PosixPath } from "@beep/schema/PosixPath";
-import { textDigestOf } from "@beep/text/Arbitrary";
 import { AlignedSegment, CaptureMismatch, LocatorMap } from "@beep/text/LocatorMap";
 import { Position } from "@beep/text/OffsetUnit";
-import { SourceTextExtractor, SourceTextIdentity } from "@beep/text/SourceTextIdentity";
+import { SourceTextIdentity } from "@beep/text/SourceTextIdentity";
 import { normalizeText } from "@beep/text/TextNormalization";
 import { describe, expect, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils";
@@ -11,22 +10,12 @@ import * as Arbitrary from "effect/Arbitrary";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as S from "effect/Schema";
-import { locatorStep, sha256, wellFormedText } from "./support/generators.ts";
+import { locatorStep, wellFormedText } from "./support/generators.ts";
 
-const capture = (name: string): SourceTextIdentity =>
-  SourceTextIdentity.make({
-    scopeRef: "matter:example",
-    sourceRef: `source:${name}`,
-    locator: PosixPath.make(`documents/${name}.txt`),
-    sourceDigest: textDigestOf(sha256)(name),
-    textDigest: textDigestOf(sha256)(name),
-    extractor: SourceTextExtractor.make({ name: "utf8", version: "1" }),
-    normalizationVersion: "1",
-  });
 
-const a = capture("a");
-const b = capture("b");
-const c = capture("c");
+const a = capture({ name: "a", text: "a" });
+const b = capture({ name: "b", text: "b" });
+const c = capture({ name: "c", text: "c" });
 
 const at = (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end });
 const kept = (from: Position, to: Position) => AlignedSegment.cases.Kept.make({ from, to });
