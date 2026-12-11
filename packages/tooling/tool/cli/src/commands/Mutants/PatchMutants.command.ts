@@ -1,7 +1,7 @@
 /**
  * `mutants patches [--only <keys>] [--list]`: run each registered dependency patch mutation against
- * its regression tests in a copy (`PatchMutants.task.ts`; docs/patches.md). The package's
- * `mutants` line runs it, from `packages/patches`.
+ * its regression tests in a copy (`PatchMutants.task.ts`; the guide "Patching a dependency"). The package's
+ * `mutants` line runs it, from `@inventory/patches`.
  *
  * @packageDocumentation
  */

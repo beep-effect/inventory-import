@@ -1,6 +1,6 @@
 /**
  * `pr open`, `pr body <n>` and `pr footer`: pull requests opened and kept with a provenance footer naming the session
- * that owns them (DECISIONS, 2026-11-29, "pull request provenance"). Nothing here pushes.
+ * that owns them, so a reader can tell which session to ask about one. Nothing here pushes.
  *
  * @packageDocumentation
  */
@@ -153,8 +153,11 @@ export const prFooterCommand = Command.make(
 
 /** The `pr` group. */
 /**
- * `pr merge <n>`: merges through the gate, never `--auto` (explorations/ideal-architecture/decisions/
- * 2026-11-30-pull-requests-merge-through-a-check-at-merge.md).
+ * `pr merge <n>`: merges through the gate, never `--auto`.
+ *
+ * **Details**
+ *
+ * decision: 2026-11-30-pull-requests-merge-through-a-check-at-merge
  *
  * @category programs
  */
