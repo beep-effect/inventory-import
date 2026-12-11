@@ -6,6 +6,7 @@ import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 
 import { rangeIn, scalarRangeIn } from "@beep/text/Arbitrary"
 import type { UnitConversionRefusal } from "@beep/text/OffsetUnit"
@@ -177,12 +178,10 @@ describe("@beep/text OffsetUnit laws", () => {
   })
 
   it("L1-2 a position is non-empty and encodes with its tag", () => {
-    assertFalse(S.is(Position)({ _tag: "Position", unit: "Utf8Byte", start: 3, end: 3 }))
-    expect(Result.getOrThrow(S.encodeResult(Position)(Position.make({ unit: "Utf8Byte", start: 0, end: 3 })))).toEqual({
-      _tag: "Position",
-      unit: "Utf8Byte",
-      start: 0,
-      end: 3
-    })
+    const position = Position.make({ unit: "Utf8Byte", start: 0, end: 3 })
+    const encoded = Result.getOrThrow(S.encodeResult(Position)(position))
+    assertFalse(S.is(Position)(Struct.assign(encoded, { start: 3 })))
+    expect(encoded).toHaveProperty("_tag", "Position")
+    expect(encoded).toMatchObject({ unit: "Utf8Byte", start: 0, end: 3 })
   })
 })

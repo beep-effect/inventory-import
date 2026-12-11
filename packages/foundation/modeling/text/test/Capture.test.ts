@@ -7,6 +7,7 @@ import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import type { PreimageMintError } from "@beep/jsonc/Mint"
@@ -41,7 +42,7 @@ const withFields: {
   (fields: Fields): (source: SourceTextIdentity) => SourceTextIdentity
   (source: SourceTextIdentity, fields: Fields): SourceTextIdentity
 } = dual(2, (source: SourceTextIdentity, fields: Fields): SourceTextIdentity =>
-  SourceTextIdentity.make({ ...source, ...fields })
+  SourceTextIdentity.make(Struct.assign(source, fields))
 )
 
 const singlePreimageFieldChanges: ReadonlyArray<
@@ -60,14 +61,18 @@ const singlePreimageFieldChanges: ReadonlyArray<
     "extractor name",
     (source, salt) =>
       withFields(source, {
-        extractor: SourceTextExtractor.make({ ...source.extractor, name: `${source.extractor.name}${salt}` })
+        extractor: SourceTextExtractor.make(
+          Struct.assign(source.extractor, { name: `${source.extractor.name}${salt}` })
+        )
       })
   ],
   [
     "extractor version",
     (source, salt) =>
       withFields(source, {
-        extractor: SourceTextExtractor.make({ ...source.extractor, version: `${source.extractor.version}${salt}` })
+        extractor: SourceTextExtractor.make(
+          Struct.assign(source.extractor, { version: `${source.extractor.version}${salt}` })
+        )
       })
   ],
   [

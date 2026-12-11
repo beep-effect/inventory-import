@@ -319,12 +319,39 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * typeof widthOf // => "function"
    * ```
    *
+   * **Details**
+   *
    * `capture` is the text capture.
    * `length` is the UTF-16 length of its text.
    * Returns the identity map of the capture.
    */
   static readonly identity: {
+    /**
+     * Data-last: fix the capture length.
+     *
+     * **Example** (Fix the capture length)
+     *
+     * ```ts
+     * import { LocatorMap } from "@beep/text/LocatorMap"
+     * import type { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
+     *
+     * const fourUnits = LocatorMap.identity(4)
+     * const unchanged = (source: SourceTextIdentity) => fourUnits(source)
+     * ```
+     */
     (length: number): (capture: SourceTextIdentity) => LocatorMap
+    /**
+     * Data-first: map one capture to itself.
+     *
+     * **Example** (Map one capture to itself)
+     *
+     * ```ts
+     * import { LocatorMap } from "@beep/text/LocatorMap"
+     * import type { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
+     *
+     * const unchanged = (source: SourceTextIdentity) => LocatorMap.identity(source, 4)
+     * ```
+     */
     (capture: SourceTextIdentity, length: number): LocatorMap
   } = dual(2, (capture: SourceTextIdentity, length: number): LocatorMap =>
     LocatorMap.make({
@@ -356,12 +383,36 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * typeof both // => "function"
    * ```
    *
+   * **Details**
+   *
    * `first` is the map from the earliest capture to the middle one.
    * `second` is the map from the middle capture to the latest one.
    * Returns the composite map, or the mismatch of the two middle captures.
    */
   static readonly compose: {
+    /**
+     * Data-last: fix the second map.
+     *
+     * **Example** (Fix the second map)
+     *
+     * ```ts
+     * import { LocatorMap } from "@beep/text/LocatorMap"
+     *
+     * const append = (second: LocatorMap) => LocatorMap.compose(second)
+     * ```
+     */
     (second: LocatorMap): (first: LocatorMap) => Result.Result<LocatorMap, CaptureMismatch>
+    /**
+     * Data-first: compose two successive maps.
+     *
+     * **Example** (Compose two successive maps)
+     *
+     * ```ts
+     * import { LocatorMap } from "@beep/text/LocatorMap"
+     *
+     * const join = (first: LocatorMap, second: LocatorMap) => LocatorMap.compose(first, second)
+     * ```
+     */
     (first: LocatorMap, second: LocatorMap): Result.Result<LocatorMap, CaptureMismatch>
   } = dual(2, (first: LocatorMap, second: LocatorMap): Result.Result<LocatorMap, CaptureMismatch> =>
     sourceTextIdentityEquivalence(first.to, second.from)

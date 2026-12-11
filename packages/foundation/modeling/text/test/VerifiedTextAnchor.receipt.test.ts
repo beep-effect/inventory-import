@@ -5,6 +5,7 @@ import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { PosixPath } from "@beep/schema/PosixPath"
@@ -94,7 +95,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("stored text anchor re
         ["decoded receipt", receipt],
         ["decoded Anchored", anchored],
         ["receipt of a decoded Anchored", anchored.receipt],
-        ["spread proof", { ...proof }],
+        ["own enumerable proof fields", Struct.assign({}, proof)],
         ["proof fields copied", { anchor: proof.anchor, source: proof.source }],
         ["structured clone", structuredClone(proof)],
         ["forged prototype", Object.create(Object.getPrototypeOf(proof))],

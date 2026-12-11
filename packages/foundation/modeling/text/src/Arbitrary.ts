@@ -17,6 +17,7 @@
  *
  * @packageDocumentation
  */
+
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import { dual } from "effect/Function"
@@ -257,7 +258,32 @@ type Utf16Range = { readonly start: number; readonly end: number }
  * @category constructors
  */
 export const anchoredOn: {
+  /**
+   * Data-last: bind the passage before supplying its source.
+   *
+   * **Example** (Bind the passage before supplying its source)
+   *
+   * ```ts
+   * import { anchoredOn } from "@beep/text/Arbitrary"
+   * import type { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
+   *
+   * const atFact = anchoredOn("fact", { start: 0, end: 4 })
+   * const quote = (source: SourceTextIdentity) => atFact(source).receipt.anchor.quote
+   * ```
+   */
   (text: string, range: Utf16Range): (source: SourceTextIdentity) => Anchored
+  /**
+   * Data-first: anchor a passage in the supplied source.
+   *
+   * **Example** (Anchor a passage in the supplied source)
+   *
+   * ```ts
+   * import { anchoredOn } from "@beep/text/Arbitrary"
+   * import type { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
+   *
+   * const quote = (source: SourceTextIdentity) => anchoredOn(source, "fact", { start: 0, end: 4 }).receipt.anchor.quote
+   * ```
+   */
   (source: SourceTextIdentity, text: string, range: Utf16Range): Anchored
 } = dual(3, (source: SourceTextIdentity, text: string, range: Utf16Range): Anchored =>
   Anchored.make({

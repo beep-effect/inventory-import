@@ -56,7 +56,32 @@ const firstEndingAfter: {
  * @category getters
  */
 export const segmentStartingAt: {
+  /**
+   * Data-last: select the source range before supplying segments.
+   *
+   * **Example** (Select the source range before supplying segments)
+   *
+   * ```ts
+   * import { fromSide, segmentStartingAt } from "./segments.ts"
+   * import * as O from "effect/Option"
+   *
+   * const lookup = segmentStartingAt(fromSide, 0)
+   * O.isNone(lookup([])) // => true
+   * ```
+   */
   (side: Side, offset: number): (segments: ReadonlyArray<AlignedSegment>) => O.Option<number>
+  /**
+   * Data-first: search the supplied segments.
+   *
+   * **Example** (Search the supplied segments)
+   *
+   * ```ts
+   * import { fromSide, segmentStartingAt } from "./segments.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(segmentStartingAt([], fromSide, 0)) // => true
+   * ```
+   */
   (segments: ReadonlyArray<AlignedSegment>, side: Side, offset: number): O.Option<number>
 } = dual(3, (segments: ReadonlyArray<AlignedSegment>, side: Side, offset: number): O.Option<number> => {
   const index = firstEndingAfter(segments, side, offset)
@@ -73,11 +98,36 @@ export const segmentStartingAt: {
  * @category getters
  */
 export const coveringSegments: {
+  /**
+   * Data-last: select the source range before supplying segments.
+   *
+   * **Example** (Select the source range before supplying segments)
+   *
+   * ```ts
+   * import { fromSide, coveringSegments } from "./segments.ts"
+   * import * as O from "effect/Option"
+   *
+   * const lookup = coveringSegments(fromSide, 0, 1)
+   * O.isNone(lookup([])) // => true
+   * ```
+   */
   (
     side: Side,
     start: number,
     end: number
   ): (segments: ReadonlyArray<AlignedSegment>) => O.Option<readonly [number, number]>
+  /**
+   * Data-first: search the supplied segments.
+   *
+   * **Example** (Search the supplied segments)
+   *
+   * ```ts
+   * import { fromSide, coveringSegments } from "./segments.ts"
+   * import * as O from "effect/Option"
+   *
+   * O.isNone(coveringSegments([], fromSide, 0, 1)) // => true
+   * ```
+   */
   (segments: ReadonlyArray<AlignedSegment>, side: Side, start: number, end: number): O.Option<readonly [number, number]>
 } = dual(
   4,

@@ -168,7 +168,30 @@ export const QuoteKeyPreimage = definePreimage({
  * @category converting
  */
 export const normalizeQuote: {
+  /**
+   * Data-last: choose the normalization first.
+   *
+   * **Example** (Choose the normalization first)
+   *
+   * ```ts
+   * import { normalizeQuote } from "@beep/text/QuoteKey"
+   *
+   * const apply = normalizeQuote("nfkc-dehyphenate/v1")
+   * const result = apply("①")
+   * ```
+   */
   (normalization: QuoteNormalization): (quote: string) => string
+  /**
+   * Data-first: supply the passage and normalization together.
+   *
+   * **Example** (Supply the passage and normalization together)
+   *
+   * ```ts
+   * import { normalizeQuote } from "@beep/text/QuoteKey"
+   *
+   * const result = normalizeQuote("①", "nfkc-dehyphenate/v1")
+   * ```
+   */
   (quote: string, normalization: QuoteNormalization): string
 } = dual(2, (quote: string, normalization: QuoteNormalization): string =>
   QuoteNormalization.match(normalization, {
@@ -205,7 +228,30 @@ export const normalizeQuote: {
  * @category constructors
  */
 export const mintQuoteKey: {
+  /**
+   * Data-last: choose the normalization first.
+   *
+   * **Example** (Choose the normalization first)
+   *
+   * ```ts
+   * import { mintQuoteKey } from "@beep/text/QuoteKey"
+   *
+   * const apply = mintQuoteKey("nfkc-dehyphenate/v1")
+   * const result = apply("①")
+   * ```
+   */
   (normalization: QuoteNormalization): (quote: string) => Effect.Effect<QuoteKey, PreimageMintError, Digest.Digest>
+  /**
+   * Data-first: supply the passage and normalization together.
+   *
+   * **Example** (Supply the passage and normalization together)
+   *
+   * ```ts
+   * import { mintQuoteKey } from "@beep/text/QuoteKey"
+   *
+   * const result = mintQuoteKey("①", "nfkc-dehyphenate/v1")
+   * ```
+   */
   (quote: string, normalization: QuoteNormalization): Effect.Effect<QuoteKey, PreimageMintError, Digest.Digest>
 } = dual(
   2,

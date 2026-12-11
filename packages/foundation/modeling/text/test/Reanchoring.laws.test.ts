@@ -133,7 +133,7 @@ const expectMapped: {
   (outcome: Outcome, tag: "Exact" | "Widened", quote: string): Outcome
 } = dual(3, (outcome: Outcome, tag: "Exact" | "Widened", quote: string): Outcome =>
   Effect.map(outcome, (mapped) => {
-    expect(mapped._tag).toBe(tag)
+    expect(Reanchoring.guards[tag](mapped)).toBe(true)
     expect(isMapped(mapped) && Anchored.quote(mapped.to)).toBe(quote)
     return mapped
   })
@@ -144,7 +144,7 @@ const expectUnmapped: {
   (outcome: Outcome, reason: string): Outcome
 } = dual(2, (outcome: Outcome, reason: string): Outcome =>
   Effect.map(outcome, (unmapped) => {
-    expect(Reanchoring.guards.Unmapped(unmapped) ? unmapped.reason : unmapped._tag).toBe(reason)
+    expect(Reanchoring.guards.Unmapped(unmapped) && unmapped.reason).toBe(reason)
     return unmapped
   })
 )

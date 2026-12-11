@@ -251,10 +251,38 @@ const imageOf: {
  * @category getters
  */
 export const reanchor: {
+  /**
+   * Data-last: bind the map and verified target.
+   *
+   * **Example** (Bind the map and verified target)
+   *
+   * ```ts
+   * import type { LocatorMap } from "@beep/text/LocatorMap"
+   * import type { Anchored } from "@beep/text/Occurrence"
+   * import { reanchor } from "@beep/text/Reanchoring"
+   * import type { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
+   *
+   * const applyTo = (map: LocatorMap, target: VerifiedSourceText) => reanchor(map, target)
+   * ```
+   */
   (
     map: LocatorMap,
     target: VerifiedSourceText
   ): (anchored: Anchored) => Effect.Effect<Reanchoring, PreimageMintError, Digest.Digest>
+  /**
+   * Data-first: project a source anchor through a map.
+   *
+   * **Example** (Project a source anchor through a map)
+   *
+   * ```ts
+   * import type { LocatorMap } from "@beep/text/LocatorMap"
+   * import type { Anchored } from "@beep/text/Occurrence"
+   * import { reanchor } from "@beep/text/Reanchoring"
+   * import type { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
+   *
+   * const project = (row: Anchored, map: LocatorMap, target: VerifiedSourceText) => reanchor(row, map, target)
+   * ```
+   */
   (
     anchored: Anchored,
     map: LocatorMap,

@@ -9,6 +9,7 @@ import * as O from "effect/Option"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
+import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { mintContentHashResult } from "@beep/jsonc/Mint"
@@ -74,7 +75,7 @@ const withFields: {
   (fields: Partial<SourceTextIdentity>): (anchored: Anchored) => Anchored
   (anchored: Anchored, fields: Partial<SourceTextIdentity>): Anchored
 } = dual(2, (anchored: Anchored, fields: Partial<SourceTextIdentity>): Anchored =>
-  withSource(anchored, (source) => SourceTextIdentity.make({ ...source, ...fields }))
+  withSource(anchored, (source) => SourceTextIdentity.make(Struct.assign(source, fields)))
 )
 
 const withExtractor: {
@@ -106,12 +107,16 @@ const singleFieldChangesUnderNonEmptySalt: ReadonlyArray<
   ],
   [
     "extractor name",
-    (a, salt) => withExtractor(a, { ...a.receipt.source.extractor, name: `${a.receipt.source.extractor.name}${salt}` })
+    (a, salt) =>
+      withExtractor(a, Struct.assign(a.receipt.source.extractor, { name: `${a.receipt.source.extractor.name}${salt}` }))
   ],
   [
     "extractor version",
     (a, salt) =>
-      withExtractor(a, { ...a.receipt.source.extractor, version: `${a.receipt.source.extractor.version}${salt}` })
+      withExtractor(
+        a,
+        Struct.assign(a.receipt.source.extractor, { version: `${a.receipt.source.extractor.version}${salt}` })
+      )
   ],
   [
     "normalizationVersion",

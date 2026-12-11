@@ -274,7 +274,30 @@ const fromRewrites: {
  * @category converting
  */
 export const normalizeText: {
+  /**
+   * Data-last: choose the normalization first.
+   *
+   * **Example** (Choose the normalization first)
+   *
+   * ```ts
+   * import { normalizeText } from "@beep/text/TextNormalization"
+   *
+   * const apply = normalizeText("Nfkc")
+   * const result = apply("①").text
+   * ```
+   */
   (normalization: TextNormalization): (text: string) => NormalizedText
+  /**
+   * Data-first: supply the passage and normalization together.
+   *
+   * **Example** (Supply the passage and normalization together)
+   *
+   * ```ts
+   * import { normalizeText } from "@beep/text/TextNormalization"
+   *
+   * const result = normalizeText("①", "Nfkc").text
+   * ```
+   */
   (text: string, normalization: TextNormalization): NormalizedText
 } = dual(2, (text: string, normalization: TextNormalization): NormalizedText =>
   fromRewrites(

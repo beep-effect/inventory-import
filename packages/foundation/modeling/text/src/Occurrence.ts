@@ -103,6 +103,8 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * typeof rangeOf // => "function"
    * ```
    *
+   * **Details**
+   *
    * `anchored` is the anchors-table row.
    * Returns the range as a `Position`.
    */
@@ -126,6 +128,8 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * typeof quoteOf // => "function"
    * ```
    *
+   * **Details**
+   *
    * `anchored` is the anchors-table row.
    * Returns the quoted text.
    */
@@ -143,6 +147,8 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * const scopeOf = (anchored: Anchored): string => AnchoredSchema.source(anchored).scopeRef
    * typeof scopeOf // => "function"
    * ```
+   *
+   * **Details**
    *
    * `anchored` is the anchors-table row.
    * Returns the source text identity.

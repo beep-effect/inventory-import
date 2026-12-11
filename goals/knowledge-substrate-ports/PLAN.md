@@ -8,14 +8,17 @@ description: The steps of the knowledge-substrate-ports goal, their status, the 
 
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `dropped`.
 
-The packet merged in #1509. One successor pull request, #1674, carries Waves A–F and the closing note. The gate and closeout in rows 10 and 11 apply to #1674 under the [successor decision](../../explorations/ideal-architecture/decisions/2026-12-10-one-successor-for-the-knowledge-substrate-ports.md). Upstream is beep-effect at `4ea81404b8e`.
+There is one pull request, #1509 on `knowledge-substrate-ports/packet`, as Benjamin asked. Every step is one or more
+commits on it, and the branch is never broken between commits. No port commit (steps 4 to 9) lands on it until the
+modeling-ports porting pull request has merged and `main` has been merged into the branch. Upstream is beep-effect
+at `4ea81404b8e`.
 
 | # | Step | Status |
 | --- | --- | --- |
 | 1 | The packet: SPEC, PLAN, the five decisions and the planning census, as the first commits of #1509 | done |
 | 2 | Census: every source and test file of the thirty-six with its ported path and role suffix, the kit modules to vendor, the `@beep/text` modules beyond modeling-ports, the observability call sites, each npm dependency and native binary, as `history/<date>-census.md` | done |
 | 3 | `create-package --kind capability`: the kind, its parity test and the Layout block in `docs/architecture.md`, before the first capability package | done |
-| 4 | Wave A, modeling: the rest of `text`, then `annotation` and `epistemics`, with their tests | doing |
+| 4 | Wave A, modeling: the rest of `text`, then `annotation` and `epistemics`, with their tests | [doing](history/2026-12-10-wave-a.md) |
 | 5 | Wave B, capability: `file-processing`, `mcp-kit`, `walker`, `semantic-web`, `nlp-processing` (onto this repository's observability), `langextract`, `config-file`, `xdg` | todo |
 | 6 | Wave C, the six: `commands`, `exiftool`, `github`, `libpff`, `n3`, `wink`, `nlp-mcp` | todo |
 | 7 | Wave D, core drivers: `doc-text`, `tika`, `firecrawl`, `git`, `oxigraph`, `shacl`, `rdf-canonize`, `anthropic`, `openai` | todo |
@@ -53,7 +56,8 @@ These steps are asked with the ask tool, and the step waits on the answer:
 
 ## Current blocker
 
-The modeling prerequisite landed in #1607 at 1b89ae25da. Wave A began from that commit.
+Steps 4 to 9 wait on the modeling-ports porting pull request. At planning it was not open, and its branch
+`modeling-ports/port` was still porting yaml. Steps 1 to 3 do not wait.
 
 ## Choices made
 

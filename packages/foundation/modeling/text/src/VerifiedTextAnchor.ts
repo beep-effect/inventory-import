@@ -148,6 +148,8 @@ export class VerifiedTextAnchorError extends S.TaggedError<VerifiedTextAnchorErr
   /**
    * Construct an error without retaining source or quote text.
    *
+   * **Details**
+   *
    * `reason` identifies the verification failure.
    * Returns a sanitized verified-anchor error.
    * @category constructors
@@ -223,19 +225,17 @@ class VerifiedSourceTextValue {
   declare private readonly verifiedSourceTextCapability: void
 
   get source(): SourceTextIdentity {
-    const snapshot = O.fromUndefinedOr(verifiedSourceTextSnapshots.get(this))
-    if (O.isNone(snapshot)) {
-      throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
-    }
-    return copySourceTextIdentity(snapshot.value.source)
+    const snapshot = O.getOrThrowWith(O.fromUndefinedOr(verifiedSourceTextSnapshots.get(this)), () =>
+      VerifiedTextAnchorError.fromReason("InvalidAnchor")
+    )
+    return copySourceTextIdentity(snapshot.source)
   }
 
   get sourceText(): string {
-    const snapshot = O.fromUndefinedOr(verifiedSourceTextSnapshots.get(this))
-    if (O.isNone(snapshot)) {
-      throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
-    }
-    return snapshot.value.sourceText
+    const snapshot = O.getOrThrowWith(O.fromUndefinedOr(verifiedSourceTextSnapshots.get(this)), () =>
+      VerifiedTextAnchorError.fromReason("InvalidAnchor")
+    )
+    return snapshot.sourceText
   }
 
   static readonly is = (input: unknown): input is VerifiedSourceTextValue =>
@@ -445,19 +445,17 @@ class VerifiedTextAnchorValue {
   declare private readonly verifiedTextAnchorCapability: void
 
   get anchor(): TextAnchor {
-    const snapshot = O.fromUndefinedOr(verifiedTextAnchorSnapshots.get(this))
-    if (O.isNone(snapshot)) {
-      throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
-    }
-    return copyTextAnchor(snapshot.value.anchor)
+    const snapshot = O.getOrThrowWith(O.fromUndefinedOr(verifiedTextAnchorSnapshots.get(this)), () =>
+      VerifiedTextAnchorError.fromReason("InvalidAnchor")
+    )
+    return copyTextAnchor(snapshot.anchor)
   }
 
   get source(): SourceTextIdentity {
-    const snapshot = O.fromUndefinedOr(verifiedTextAnchorSnapshots.get(this))
-    if (O.isNone(snapshot)) {
-      throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
-    }
-    return copySourceTextIdentity(snapshot.value.source)
+    const snapshot = O.getOrThrowWith(O.fromUndefinedOr(verifiedTextAnchorSnapshots.get(this)), () =>
+      VerifiedTextAnchorError.fromReason("InvalidAnchor")
+    )
+    return copySourceTextIdentity(snapshot.source)
   }
 
   static readonly is = (input: unknown): input is VerifiedTextAnchorValue =>
@@ -601,17 +599,15 @@ export const VerifiedTextAnchor = S.declare<VerifiedTextAnchor>(VerifiedTextAnch
  *
  * @category converting
  */
-export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): TextAnchorVerificationReceipt =>
-  (() => {
-    const snapshot = O.fromUndefinedOr(verifiedTextAnchorSnapshots.get(verified))
-    if (O.isNone(snapshot)) {
-      throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
-    }
-    return TextAnchorVerificationReceipt.make({
-      anchor: copyTextAnchor(snapshot.value.anchor),
-      source: copySourceTextIdentity(snapshot.value.source)
-    })
-  })()
+export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): TextAnchorVerificationReceipt => {
+  const snapshot = O.getOrThrowWith(O.fromUndefinedOr(verifiedTextAnchorSnapshots.get(verified)), () =>
+    VerifiedTextAnchorError.fromReason("InvalidAnchor")
+  )
+  return TextAnchorVerificationReceipt.make({
+    anchor: copyTextAnchor(snapshot.anchor),
+    source: copySourceTextIdentity(snapshot.source)
+  })
+}
 
 /**
  * Prove that resolved raw text belongs to the exact authorized source
