@@ -936,8 +936,10 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       yield* sql`INSERT INTO member (id, organizationId, name, role, createdAt)
         VALUES ('mem_long_name', ${prairie}, ${longName}, 'viewer', '2026-11-14T00:00:00.000Z')`.pipe(Effect.orDie)
 
-      expect(yield* groups.listTeams(prairie)).toEqual([])
-      expect(yield* groups.listGrants(prairie)).toEqual([])
+      const teams = yield* groups.listTeams(prairie)
+      const grants = yield* groups.listGrants(prairie)
+      expect(teams).toEqual([])
+      expect(grants).toEqual([])
     })
   )
 })
