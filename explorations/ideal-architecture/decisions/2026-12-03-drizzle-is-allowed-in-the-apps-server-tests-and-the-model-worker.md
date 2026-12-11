@@ -5,6 +5,7 @@ date: 2026-12-03
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts#drizzleAppPlaces
+  - packages/tooling/tool/cli/test/Boundaries.test.ts
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md), step 3

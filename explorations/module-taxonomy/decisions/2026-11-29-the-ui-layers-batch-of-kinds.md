@@ -5,6 +5,7 @@ date: 2026-11-29
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
+  - packages/tooling/tool/cli/test/BlockFiles.test.ts
 ---
 
 Raised by the decision of the same day that `internal/` is no exemption in a UI package: every UI file then needs a

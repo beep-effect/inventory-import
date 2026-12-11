@@ -1,5 +1,5 @@
 /**
- * `check replay` (goals/change-classification, step 3): how a job's check on a commit is read from GitHub's answer,
+ * `check replay`: how a job's check on a commit is read from GitHub's answer,
  * and how the runs the profile would skip are counted beside the red ones.
  *
  * @packageDocumentation
