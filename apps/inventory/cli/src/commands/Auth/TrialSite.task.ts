@@ -168,7 +168,7 @@ export const send = Effect.fn("TrialSite.send")(function* (
     Effect.catchTag("RateLimited", () => Effect.fail(failed(`${input.what} stayed rate limited.`)))
   )
   return yield* HttpClientResponse.filterStatus(answered, (status) => status === input.status).pipe(
-    Effect.mapError(refused)
+    Effect.mapError(() => failed(`${input.what} did not return HTTP ${input.status} (got HTTP ${answered.status}).`))
   )
 })
 

@@ -128,17 +128,17 @@ const verifyTeamsLifecycle = Effect.fn("AuthTrialGroups.verifyTeamsLifecycle")(f
     path: `/api/v1/people/teams/${team.id}/members`,
     status: 200,
     cookies: input.reviewerPrairie,
-    body: { memberId: "mem_dana" },
-    what: "Adding Dana to the Prairie team"
+    body: { memberId: "mem_reviewer" },
+    what: "Adding the reviewer to the Prairie team"
   })
   const added = yield* decoded({
     response: addedResponse,
     schema: TrialTeam,
-    what: "Adding Dana to the Prairie team"
+    what: "Adding the reviewer to the Prairie team"
   })
   yield* holds({
-    ok: A.contains(added.members, "mem_dana"),
-    message: "Adding Dana to the Prairie team did not include mem_dana."
+    ok: A.contains(added.members, "mem_reviewer"),
+    message: "Adding the reviewer to the Prairie team did not include mem_reviewer."
   })
 
   yield* send({
@@ -171,19 +171,19 @@ const verifyTeamsLifecycle = Effect.fn("AuthTrialGroups.verifyTeamsLifecycle")(f
   const removedResponse = yield* send({
     origin: input.origin,
     method: "DELETE",
-    path: `/api/v1/people/teams/${team.id}/members/mem_dana`,
+    path: `/api/v1/people/teams/${team.id}/members/mem_reviewer`,
     status: 200,
     cookies: input.reviewerPrairie,
-    what: "Removing Dana from the Prairie team"
+    what: "Removing the reviewer from the Prairie team"
   })
   const removed = yield* decoded({
     response: removedResponse,
     schema: TrialTeam,
-    what: "Removing Dana from the Prairie team"
+    what: "Removing the reviewer from the Prairie team"
   })
   yield* holds({
-    ok: !A.contains(removed.members, "mem_dana"),
-    message: "Removing Dana from the Prairie team left mem_dana present."
+    ok: !A.contains(removed.members, "mem_reviewer"),
+    message: "Removing the reviewer from the Prairie team left mem_reviewer present."
   })
 
   yield* send({
