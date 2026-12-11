@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:4e3d4b7e5746fbd2d2e9e13d21ddf33b121e336fefd903d91b44b032acac38a5",
+  "review_key": "similar-code:review:v1:6b515ce794ba540829e989f6ecfbf7fa3120b6e0b7040c6009f13bbacd002ce6",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "TrialSite.decoded decodes an Effect HttpClientResponse in the production CLI and maps decode failures to CommandFailed with a named operation message; trialApp.readJson decodes a Web Fetch Response in server tests and leaves SchemaError intact."
+}
