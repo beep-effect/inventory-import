@@ -16,6 +16,7 @@ import * as Ref from "effect/Ref"
 import * as Result from "effect/Result"
 import type * as S from "effect/Schema"
 import * as Scope from "effect/Scope"
+import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpApi from "effect/http-api/HttpApi"
 import * as HttpApiBuilder from "effect/http-api/HttpApiBuilder"
@@ -36,6 +37,7 @@ import type { GroupStoreShape } from "@inventory/access-domain/People/GroupStore
 import { GroupStore } from "@inventory/access-domain/People/GroupStore.port"
 import { peopleEndpoints } from "@inventory/access-host/Http"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
+import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import type { OrganizationId } from "@inventory/kernel/Ids"
 import { MemberId, UserId } from "@inventory/kernel/Ids"
@@ -137,7 +139,7 @@ const impersonationRejection = (method: string, cause: unknown) =>
 it.effect(
   "refuses membership, team and defined-role writes with 403 OperatorMembership when impersonating an organization admin through SessionIdentityLive",
   Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-    const danaAdmin = Member.make({ ...dana, role: "admin" })
+    const danaAdmin = Member.make(Struct.assign(dana, { role: "admin" }))
     const danaAdminMembership = MemoryMembership.make({
       member: danaAdmin,
       link: MembershipLink.cases.Linked.make({ userId: UserId.make(danaAccount.userId) }),
@@ -190,11 +192,10 @@ it.effect(
           expect(response.status).toBe(200)
         }
 
-        const expected = {
-          _tag: "Forbidden",
-          detail: { _tag: "OperatorMembership", organization: dana.organizationName },
+        const expected = Forbidden.make({
+          detail: AccessReason.cases.OperatorMembership.make({ organization: dana.organizationName }),
           required: "admin"
-        }
+        })
         const jsonHeaders = { "content-type": "application/json" }
         const refusedRequests: ReadonlyArray<{
           readonly path: string
@@ -228,7 +229,8 @@ it.effect(
             try: () => response.json(),
             catch: (cause) => impersonationRejection(entry.path, cause)
           }).pipe(Effect.orDie)
-          expect(body).toEqual(expected)
+          const refusal = yield* Forbidden.decodeUnknownEffect(body)
+          expect(refusal).toEqual(expected)
         }
       }),
       ({ dispose }) => Effect.promise(() => dispose())

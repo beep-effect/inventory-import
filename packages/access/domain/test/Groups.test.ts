@@ -186,33 +186,34 @@ layer(App)("operator refusals on teams and defined roles", (it) => {
           onSuccess: () => ""
         })
 
-      const checkRefusedFor = Effect.fnUntraced(function* <R>(
-        wrap: <A, E, R2>(effect: Effect.Effect<A, E, R2>) => Effect.Effect<Result.Result<A, E>, never, R2 | R>
-      ): Effect.fn.Return<void, Failure, Layer.Success<typeof App> | R> {
-        const writeOutcomes = yield* Effect.all([
-          wrap(as(dana)(createTeam(CreateTeam.make({ name: DisplayName.make("Blocked") })))),
-          wrap(as(dana)(renameTeam({ id: team.id, command: RenameTeam.make({ name: DisplayName.make("Blocked") }) }))),
-          wrap(as(dana)(deleteTeam(team.id))),
-          wrap(as(dana)(addTeamMember({ id: team.id, command: AddTeamMember.make({ memberId: marcus.member.id }) }))),
-          wrap(as(dana)(removeTeamMember({ id: team.id, member: dana.member.id }))),
-          wrap(
-            as(dana)(
-              defineRole(DefineRole.make({ name: "blocked", base: "editor", permissions: adminPluginPermissions }))
-            )
-          ),
-          wrap(as(dana)(grantRole(GrantDefinedRole.make({ memberId: dana.member.id, name: "floor-lead" })))),
-          wrap(as(dana)(revokeRole(dana.member.id)))
-        ])
-        for (const outcome of writeOutcomes) {
-          expect(refusalReason(outcome)).toBe(sentence)
-        }
-      })
+      const writes: ReadonlyArray<Effect.Effect<unknown, Failure, Layer.Success<typeof App>>> = [
+        as(dana)(createTeam(CreateTeam.make({ name: DisplayName.make("Blocked") }))),
+        as(dana)(renameTeam({ id: team.id, command: RenameTeam.make({ name: DisplayName.make("Blocked") }) })),
+        as(dana)(deleteTeam(team.id)),
+        as(dana)(addTeamMember({ id: team.id, command: AddTeamMember.make({ memberId: marcus.member.id }) })),
+        as(dana)(removeTeamMember({ id: team.id, member: dana.member.id })),
+        as(dana)(defineRole(DefineRole.make({ name: "blocked", base: "editor", permissions: adminPluginPermissions }))),
+        as(dana)(grantRole(GrantDefinedRole.make({ memberId: dana.member.id, name: "floor-lead" }))),
+        as(dana)(revokeRole(dana.member.id))
+      ]
+
+      const checkRefused = (
+        provide: (
+          effect: Effect.Effect<unknown, Failure, Layer.Success<typeof App>>
+        ) => Effect.Effect<Result.Result<unknown, Failure>, never, Layer.Success<typeof App>>
+      ) =>
+        Effect.gen(function* () {
+          for (const write of writes) {
+            const outcome = yield* provide(write)
+            expect(refusalReason(outcome)).toBe(sentence)
+          }
+        })
 
       const actingName = DisplayName.make("Casey Operator")
-      yield* checkRefusedFor((effect) =>
+      yield* checkRefused((effect) =>
         effect.pipe(Effect.provideService(OperatorMembership, { held: true }), Effect.result)
       )
-      yield* checkRefusedFor((effect) =>
+      yield* checkRefused((effect) =>
         effect.pipe(Effect.provideService(ActingOperator, { name: actingName }), Effect.result)
       )
 

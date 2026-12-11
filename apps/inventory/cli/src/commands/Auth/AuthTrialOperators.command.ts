@@ -476,7 +476,12 @@ const verifyImpersonationGuardrails = Effect.fn("AuthTrialOperators.verifyImpers
       },
       {
         path: "/api/auth/organization/create-role",
-        body: { organizationId: prairieId, role: "operator-refused-role" },
+        body: {
+          organizationId: prairieId,
+          role: "operator-refused-role",
+          permission: { organization: ["update"], member: [], invitation: [], team: [], ac: [] },
+          additionalFields: { base: "admin" }
+        },
         status: 403,
         code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP",
         what: "Creating a defined role on Better Auth while impersonating an admin"

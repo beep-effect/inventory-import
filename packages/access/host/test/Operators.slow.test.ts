@@ -13,7 +13,6 @@ import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import { pipe } from "effect/Function"
 import * as O from "effect/Option"
-import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Cookies from "effect/http/Cookies"
 
@@ -21,7 +20,7 @@ import { betterAuth } from "better-auth"
 import { memoryAdapter } from "better-auth/adapters/memory"
 import { hashPassword } from "better-auth/crypto"
 
-import { UnknownValue, withJsonText } from "@beep/schema/Wire"
+import { UnknownValue } from "@beep/schema/Wire"
 
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
@@ -74,15 +73,13 @@ interface Store {
   readonly operatorActivity?: ReadonlyArray<ActivityRow>
 }
 
-const RequestBody = S.Record(S.String, S.String).pipe(withJsonText)
-
 const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
   {
     readonly store: Store
     readonly browser: () => {
       readonly post: (sent: {
         readonly path: string
-        readonly body: Record<string, string>
+        readonly body: unknown
       }) => Effect.Effect<{ readonly status: number; readonly body: unknown }, AuthCallFailed>
     }
   },
@@ -169,9 +166,9 @@ const stage = Effect.fnUntraced(function* (): Effect.fn.Return<
     let jar = Cookies.empty
     const post = Effect.fnUntraced(function* (sent: {
       readonly path: string
-      readonly body: Record<string, string>
+      readonly body: unknown
     }): Effect.fn.Return<{ readonly status: number; readonly body: unknown }, AuthCallFailed> {
-      const json = yield* RequestBody.FromJson.encodeEffect(sent.body).pipe(Effect.mapError(rejectedAuthCall))
+      const json = yield* UnknownValue.FromJson.encodeEffect(sent.body).pipe(Effect.mapError(rejectedAuthCall))
       const headers = new Headers({ "content-type": "application/json", origin })
       const cookie = Cookies.toCookieHeader(jar)
       if (Str.isNonEmpty(cookie)) headers.set("cookie", cookie)
@@ -349,7 +346,12 @@ describe("named operators", () => {
 
       const roleCreate = yield* named.post({
         path: "/organization/create-role",
-        body: { organizationId: "org_prairie", role: "refused-role" }
+        body: {
+          organizationId: "org_prairie",
+          role: "refused-role",
+          permission: { organization: ["update"], member: [], invitation: [], team: [], ac: [] },
+          additionalFields: { base: "admin" }
+        }
       })
       expect(roleCreate.status).toBe(403)
       expect(roleCreate.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
