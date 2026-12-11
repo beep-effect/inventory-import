@@ -2,11 +2,18 @@
 type: Decision
 title: Law generators build well-formed UTF-16 text and compute its boundaries from the code points
 date: 2026-11-23
+state: answered
+chose: orchestrator
+asked: delegated
+options:
+  - "Port the upstream generator"
+  - "Replace the upstream implementation"
+recommended: "Port the upstream generator"
+answer: "Port the upstream generator"
 reversal: Generate text from arbitrary strings and filter out ill-formed samples, reading boundaries from the scan under test.
 governs:
   - packages/foundation/modeling/text/src/Arbitrary.ts#CodePointPick
   - packages/foundation/modeling/text/test/support/generators.ts#narrowAlphabet
-enforcedBy: []
 ---
 
 Package mirror of goal decision `p0-law-generators-well-formed-text`. Code points come from printable BMP scalars below the surrogate block (one, two and three UTF-8 bytes) plus 64 astral emoji from U+1F600, which picks above 0x2fff map onto, so no sample is discarded.

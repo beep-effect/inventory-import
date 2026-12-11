@@ -2,6 +2,14 @@
 type: Decision
 title: Per-scalar and per-code-unit scans iterate natively over local mutable state
 date: 2026-11-23
+state: answered
+chose: orchestrator
+asked: delegated
+options:
+  - "Port the upstream scan"
+  - "Replace the upstream implementation"
+recommended: "Port the upstream scan"
+answer: "Port the upstream scan"
 reversal: Rewrite the governed scans with effect/Array and effect/String helpers over immutable accumulators.
 governs:
   - packages/foundation/modeling/text/src/internal/scalars.ts#convertBoundaries
@@ -13,7 +21,6 @@ governs:
   - packages/foundation/modeling/text/src/TextNormalization.ts#nfkcRewrites
   - packages/foundation/modeling/text/src/TextNormalization.ts#dehyphenateRewrites
   - packages/foundation/modeling/text/src/TextNormalization.ts#fromRewrites
-enforcedBy: []
 ---
 
 Unit conversion, normalization and quote search visit every scalar or UTF-16 code unit of a text, and segment lookup runs once per boundary of every re-anchored range and composition cut. These scans use `for...of` string iteration, native string indexing, binary search over an index range, and running offsets and result arrays in local variables.
