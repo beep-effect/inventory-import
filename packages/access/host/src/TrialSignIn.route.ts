@@ -8,6 +8,7 @@ import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Exit from "effect/Exit"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
@@ -22,7 +23,7 @@ import type { D1Database } from "@cloudflare/workers-types"
 import type { Pool } from "pg"
 
 import type { BetterAuthShape, ResolvedAuth } from "@beep/better-auth/BetterAuth"
-import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import { BetterAuth, McpBearerVerdict } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { BetterAuthError, BetterAuthOperation } from "@beep/better-auth/BetterAuthError"
 import type { AuthSession } from "@beep/better-auth/BetterAuthSession"
@@ -109,8 +110,8 @@ const browserPaths = HashSet.fromIterable([
 
 /**
  * The plugin routes the integration stage serves when its own config turns them on (`AUTH_TRIAL_PLUGIN_ROUTES`):
- * OpenAPI, teams and defined roles, admin, OAuth and MCP with the JWT key set, API keys, and the password routes HIBP
- * guards. Sign-up and the reset by link stay closed.
+ * OpenAPI, teams and defined roles, admin, OAuth, MCP and device authorization with the JWT key set, API keys, and
+ * the password routes HIBP guards. Sign-up and the reset by link stay closed.
  */
 const pluginPrefixes = [
   "/api/auth/open-api/",
@@ -118,10 +119,16 @@ const pluginPrefixes = [
   "/api/auth/admin/",
   "/api/auth/mcp/",
   "/api/auth/oauth2/",
+  "/api/auth/device/",
   "/.well-known/",
   "/api/auth/api-key/"
 ]
-const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])
+const pluginPaths = HashSet.fromIterable([
+  "/api/auth/jwks",
+  "/api/auth/token",
+  "/api/auth/device",
+  "/api/auth/change-password"
+])
 
 /**
  * Organization deletion stays off site-wide until every organization-scoped inventory table is audited and protected.
@@ -319,13 +326,52 @@ export const trialSignIn = (input: {
         Layer.provideMerge(D1.layer({ db: input.d1 }))
       )
       const services = yield* Layer.build(authority)
+      type McpBearer = NonNullable<BetterAuthShape["mcpBearer"]>
+      type BearerOptions = Parameters<McpBearer["verify"]>[1]
+      type ConsentQuery = Parameters<McpBearer["consentStands"]>[0]
+
+      const browserAuth = Effect.fn("Trial.browserAuth")(function* (): Effect.fn.Return<
+        BetterAuthShape,
+        BetterAuthError,
+        Scope.Scope
+      > {
+        const pool = yield* input.connection
+        return yield* authFor({ pool, directory: false })
+      })
       const session: BetterAuthShape["session"] = Effect.fn("Trial.session")(function* (
         headers: Headers
       ): Effect.fn.Return<O.Option<AuthSession>, BetterAuthError, Scope.Scope> {
-        const pool = yield* input.connection
-        const browser = yield* authFor({ pool, directory: false })
+        const browser = yield* browserAuth()
         return yield* browser.session(headers)
       }, Effect.scoped)
+      const verifyMcp = Effect.fn("Trial.mcpVerify")(function* (check: {
+        readonly request: Request
+        readonly options: BearerOptions
+      }): Effect.fn.Return<McpBearerVerdict, BetterAuthError, Scope.Scope> {
+        const browser = yield* browserAuth()
+        return yield* O.fromUndefinedOr(browser.mcpBearer).pipe(
+          O.match({
+            onNone: () => Effect.succeed(McpBearerVerdict.Rejected({ response: notServed() })),
+            onSome: (bearer) => bearer.verify(check.request, check.options)
+          })
+        )
+      }, Effect.scoped)
+      const consentStands = Effect.fn("Trial.mcpConsentStands")(function* (
+        query: ConsentQuery
+      ): Effect.fn.Return<boolean, BetterAuthError, Scope.Scope> {
+        const browser = yield* browserAuth()
+        return yield* O.fromUndefinedOr(browser.mcpBearer).pipe(
+          O.match({
+            onNone: () => Effect.succeed(false),
+            onSome: (bearer) => bearer.consentStands(query)
+          })
+        )
+      }, Effect.scoped)
+      const mcpBearer: McpBearer = {
+        issuer: resolved.issuer,
+        verify: dual(2, (request: Request, options: BearerOptions) => verifyMcp({ request, options })),
+        consentStands
+      }
       /** Apply the directory's pending writes through D1 Access; `true` when every one was applied. */
       const directoryApplied = Effect.fn("Trial.directoryApplied")(
         function* (
@@ -375,6 +421,14 @@ export const trialSignIn = (input: {
         return yield* settled({ pool, directory, request, response })
       }, Effect.scoped)
       // The request opens the selected driver. Until then there is no registered route to report.
-      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter })
+      return BetterAuth.of({
+        publicOrigin,
+        handle,
+        endpoint,
+        session,
+        api,
+        adapter,
+        ...(input.pluginRoutes ? { mcpBearer } : {})
+      })
     })
   )

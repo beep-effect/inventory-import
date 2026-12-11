@@ -20,12 +20,22 @@ import type * as HttpClient from "effect/http/HttpClient"
 import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
-import { decoded, holds, kept, refusalOf, reviewer, send, signIn, trialOrigin } from "./TrialSite.task.ts"
+import {
+  decoded,
+  holds,
+  impersonate,
+  northlineId,
+  prairieId,
+  refusalOf,
+  reviewer,
+  selectOrganization,
+  send,
+  signIn,
+  stopImpersonating,
+  trialOrigin
+} from "./TrialSite.task.ts"
 
-const operator = "operator@inventory-trial.invalid"
 const reviewerId = "usr_reviewer"
-const prairieId = "org_prairie"
-const northlineId = "org_northline"
 const originalName = "Prairie"
 const northlineName = "Northline"
 const renamedName = "Prairie Updated"
@@ -103,25 +113,6 @@ export declare namespace ReadySession {
 }
 
 const OrganizationList = S.Array(OrganizationRecord)
-
-/** Select an active organization for the held session cookies. */
-const selectOrganization = Effect.fn("AuthTrialOrganization.selectOrganization")(function* (input: {
-  readonly origin: string
-  readonly cookies: Cookies.Cookies
-  readonly organizationId: string
-  readonly what: string
-}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
-  const response = yield* send({
-    origin: input.origin,
-    method: "POST",
-    path: "/api/auth/organization/set-active",
-    status: 200,
-    cookies: input.cookies,
-    body: { organizationId: input.organizationId },
-    what: input.what
-  })
-  return kept({ held: input.cookies, response })
-})
 
 /** Read `/api/v1/identity/session` as a settled Ready session. */
 const readSession = Effect.fn("AuthTrialOrganization.readSession")(function* (input: {
@@ -216,22 +207,12 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialOrganization.verifyNonAdminRef
   readonly origin: string
   readonly operatorPassword: Redacted.Redacted<string>
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
-  const operatorCookies = yield* signIn({
+  const asDana = yield* impersonate({
     origin: input.origin,
-    email: operator,
-    password: input.operatorPassword,
-    what: "The operator's sign-in"
-  })
-  const impersonated = yield* send({
-    origin: input.origin,
-    method: "POST",
-    path: "/api/auth/admin/impersonate-user",
-    status: 200,
-    cookies: operatorCookies,
-    body: { userId: "usr_dana" },
+    operatorPassword: input.operatorPassword,
+    userId: "usr_dana",
     what: "Opening Dana's impersonated session"
   })
-  const asDana = kept({ held: operatorCookies, response: impersonated })
   const danaOnNorthline = yield* selectOrganization({
     origin: input.origin,
     cookies: asDana,
@@ -252,13 +233,9 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialOrganization.verifyNonAdminRef
     ok: refusal.code === "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
     message: "The non-admin organization update returned an unexpected refusal code."
   })
-  yield* send({
+  yield* stopImpersonating({
     origin: input.origin,
-    method: "POST",
-    path: "/api/auth/admin/stop-impersonating",
-    status: 200,
     cookies: danaOnNorthline,
-    body: {},
     what: "Stopping Dana's impersonation"
   })
 })

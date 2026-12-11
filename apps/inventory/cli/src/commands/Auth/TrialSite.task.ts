@@ -57,6 +57,27 @@ export const passedChallenge = "XXXX.DUMMY.TOKEN.XXXX"
 export const reviewer = "reviewer@inventory-trial.invalid"
 
 /**
+ * The seeded operator, named by the stage's AUTH_INTEGRATION_OPERATOR_EMAILS.
+ *
+ * @category constants
+ */
+export const operator = "operator@inventory-trial.invalid"
+
+/**
+ * Prairie's identifier on the deployed integration stage.
+ *
+ * @category constants
+ */
+export const prairieId = "org_prairie"
+
+/**
+ * Northline's identifier on the deployed integration stage.
+ *
+ * @category constants
+ */
+export const northlineId = "org_northline"
+
+/**
  * The pinned site's origin, read from the run's settings and refused unless it is the integration stage's.
  *
  * @category programs
@@ -84,11 +105,12 @@ const retryAfter = (response: HttpClientResponse.HttpClientResponse): Duration.D
 /** One request to the site, and the status it must answer with. */
 type Call = {
   readonly origin: string
-  readonly method: "GET" | "POST"
+  readonly method: "GET" | "POST" | "DELETE"
   readonly path: string
   readonly status: number
   readonly what: string
   readonly body?: unknown
+  readonly form?: Readonly<Record<string, string>>
   readonly cookies?: Cookies.Cookies
   readonly headers?: Readonly<Record<string, string>>
   /** Carry the always-pass challenge. */
@@ -119,10 +141,18 @@ export const send = Effect.fn("TrialSite.send")(function* (
     Effect.transposeOption,
     Effect.mapError(refused)
   )
-  const sent = O.match(text, {
-    onNone: () => request,
-    onSome: (body) => HttpClientRequest.bodyText(request, body, "application/json")
-  })
+  const sent = O.fromUndefinedOr(input.form).pipe(
+    O.match({
+      onSome: (form) => HttpClientRequest.bodyUrlParams(request, form),
+      onNone: () =>
+        text.pipe(
+          O.match({
+            onNone: () => request,
+            onSome: (body) => HttpClientRequest.bodyText(request, body, "application/json")
+          })
+        )
+    })
+  )
   // The stage counts sign-ins and its coarse limit by the runner's address: a 429 is waited out, never a result.
   const limited = HttpClient.execute(sent).pipe(
     Effect.timeout("30 seconds"),
@@ -224,4 +254,78 @@ export const signIn = Effect.fn("TrialSite.signIn")(function* (input: {
     message: `${input.what} set no session cookie.`
   })
   return cookies
+})
+
+/**
+ * Select an active organization for the held session cookies.
+ *
+ * @category programs
+ */
+export const selectOrganization = Effect.fn("TrialSite.selectOrganization")(function* (input: {
+  readonly origin: string
+  readonly cookies: Cookies.Cookies
+  readonly organizationId: string
+  readonly what: string
+}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+  const response = yield* send({
+    origin: input.origin,
+    method: "POST",
+    path: "/api/auth/organization/set-active",
+    status: 200,
+    cookies: input.cookies,
+    body: { organizationId: input.organizationId },
+    what: input.what
+  })
+  return kept({ held: input.cookies, response })
+})
+
+/**
+ * Sign in as the named operator and open an impersonated session for `userId`.
+ *
+ * @category programs
+ */
+export const impersonate = Effect.fn("TrialSite.impersonate")(function* (input: {
+  readonly origin: string
+  readonly operatorPassword: Redacted.Redacted<string>
+  readonly userId: string
+  readonly what: string
+}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+  const operatorCookies = yield* signIn({
+    origin: input.origin,
+    email: operator,
+    password: input.operatorPassword,
+    what: "The operator's sign-in"
+  })
+  const impersonated = yield* send({
+    origin: input.origin,
+    method: "POST",
+    path: "/api/auth/admin/impersonate-user",
+    status: 200,
+    cookies: operatorCookies,
+    body: { userId: input.userId },
+    what: input.what
+  })
+  return kept({ held: operatorCookies, response: impersonated })
+})
+
+/**
+ * End the active impersonated session.
+ *
+ * @category programs
+ */
+export const stopImpersonating = Effect.fn("TrialSite.stopImpersonating")(function* (input: {
+  readonly origin: string
+  readonly cookies: Cookies.Cookies
+  readonly what: string
+}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
+  const response = yield* send({
+    origin: input.origin,
+    method: "POST",
+    path: "/api/auth/admin/stop-impersonating",
+    status: 200,
+    cookies: input.cookies,
+    body: {},
+    what: input.what
+  })
+  return kept({ held: input.cookies, response })
 })

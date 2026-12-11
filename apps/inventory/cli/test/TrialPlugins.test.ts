@@ -10,10 +10,14 @@ import { assertDefined, assertFailure, assertSuccess } from "@effect/vitest/util
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 
+import { deviceOrganizationRefusal } from "@inventory/access-host/DeviceGrant"
+import { registrationRefusal } from "@inventory/access-host/McpRegistration"
 import { organizationKeyConfigId } from "@inventory/access-host/OrganizationKeys"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
+import { authTrialDeviceCommand } from "../src/commands/Auth/AuthTrialDevice.command.ts"
 import { authTrialKeysCommand } from "../src/commands/Auth/AuthTrialKeys.command.ts"
+import { authTrialMcpCommand } from "../src/commands/Auth/AuthTrialMcp.command.ts"
 import { authTrialOperatorsCommand } from "../src/commands/Auth/AuthTrialOperators.command.ts"
 import { authTrialOrganizationCommand } from "../src/commands/Auth/AuthTrialOrganization.command.ts"
 import { authTrialReferenceCommand } from "../src/commands/Auth/AuthTrialReference.command.ts"
@@ -258,5 +262,204 @@ it.effect(
       ran.result,
       CommandFailed.make({ message: "Reading /api/v1/identity/session did not return the updated Prairie name." })
     )
+  })
+)
+
+const encodeBase64Url = (json: string) => Buffer.from(json, "utf8").toString("base64url")
+
+const jwtToken = ({ organizationId }: { readonly organizationId: string }) => {
+  const header = encodeBase64Url('{"kid":"kid_1","alg":"RS256"}')
+  const claims = encodeBase64Url(`{"iss":"${origin}","scope":"items:read","organization_id":"${organizationId}"}`)
+  return `${header}.${claims}.sig`
+}
+
+const mcp = [
+  session("operator"),
+  session("as-dana"),
+  () => Response.json({ id: "org_northline" }),
+  () => Response.json({ message: registrationRefusal }, { status: 403 }),
+  session("operator-again"),
+  session("reviewer"),
+  () => Response.json({ id: "org_prairie" }),
+  () => Response.json({ client_id: "client_trial_mcp" }, { status: 201 }),
+  () => new Response(null, { status: 302, headers: { location: "/consent?state=trial-denied" } }),
+  () => Response.json({ url: "http://127.0.0.1/callback?error=access_denied&state=trial-denied" }),
+  () => new Response(null, { status: 302, headers: { location: "/consent?state=trial-approved" } }),
+  () => Response.json({ url: "http://127.0.0.1/callback?code=code_reviewer&state=trial-approved" }),
+  () => Response.json({ access_token: jwtToken({ organizationId: "org_prairie" }) }),
+  () => Response.json({ keys: [{ kid: "kid_1", kty: "RSA" }] }),
+  () => Response.json({ error: "invalid_token" }, { status: 401 }),
+  () => Response.json({ jsonrpc: "2.0", id: "tools", result: { tools: [{ name: "list_items" }] } }),
+  () => Response.json({ jsonrpc: "2.0", id: "reviewer-items", result: { content: [{ type: "text", text: "[]" }] } }),
+  () => Response.json([{ id: "consent_1" }]),
+  () => Response.json({ success: true }),
+  () =>
+    Response.json(
+      { jsonrpc: "2.0", id: "revoked", error: { code: -32001, message: "This client's access was revoked." } },
+      { status: 403 }
+    ),
+  session("operator-2"),
+  session("as-mcp-member"),
+  () => Response.json({ id: "org_prairie" }),
+  () => new Response(null, { status: 302, headers: { location: "/consent?state=member-prairie" } }),
+  () => Response.json({ url: "http://127.0.0.1/callback?code=code_prairie&state=member-prairie" }),
+  () => Response.json({ access_token: jwtToken({ organizationId: "org_prairie" }) }),
+  () => Response.json({ jsonrpc: "2.0", id: "member-prairie-ok", result: { content: [{ type: "text", text: "[]" }] } }),
+  () => Response.json({ id: "org_northline" }),
+  () => new Response(null, { status: 302, headers: { location: "/consent?state=member-northline" } }),
+  () => Response.json({ url: "http://127.0.0.1/callback?code=code_northline&state=member-northline" }),
+  () => Response.json({ access_token: jwtToken({ organizationId: "org_northline" }) }),
+  () =>
+    Response.json({ jsonrpc: "2.0", id: "member-northline-ok", result: { content: [{ type: "text", text: "[]" }] } }),
+  session("operator-done"),
+  () => new Response(null, { status: 204 }),
+  () =>
+    Response.json(
+      {
+        jsonrpc: "2.0",
+        id: "member-prairie-removed",
+        error: { code: -32001, message: "You are no longer a member of this organization." }
+      },
+      { status: 403 }
+    ),
+  () =>
+    Response.json({ jsonrpc: "2.0", id: "member-northline-kept", result: { content: [{ type: "text", text: "[]" }] } })
+]
+
+it.effect(
+  "step 15: verifies PKCE consent, JWKS, /mcp listing, revocation and member removal",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: mcp })
+    const ran = yield* ranAgainst({ command: authTrialMcpCommand, words: ["trial-mcp"], env, fetch })
+    assertSuccess(ran.result, undefined)
+    expect(A.map(sentPaths(fetch), (path) => path.split("?")[0])).toEqual([
+      "/api/auth/sign-in/email",
+      "/api/auth/admin/impersonate-user",
+      "/api/auth/organization/set-active",
+      "/api/auth/oauth2/create-client",
+      "/api/auth/admin/stop-impersonating",
+      "/api/auth/sign-in/email",
+      "/api/auth/organization/set-active",
+      "/api/auth/oauth2/create-client",
+      "/api/auth/oauth2/authorize",
+      "/api/auth/oauth2/consent",
+      "/api/auth/oauth2/authorize",
+      "/api/auth/oauth2/consent",
+      "/api/auth/oauth2/token",
+      "/api/auth/jwks",
+      "/mcp",
+      "/mcp",
+      "/mcp",
+      "/api/auth/oauth2/get-consents",
+      "/api/auth/oauth2/delete-consent",
+      "/mcp",
+      "/api/auth/sign-in/email",
+      "/api/auth/admin/impersonate-user",
+      "/api/auth/organization/set-active",
+      "/api/auth/oauth2/authorize",
+      "/api/auth/oauth2/consent",
+      "/api/auth/oauth2/token",
+      "/mcp",
+      "/api/auth/organization/set-active",
+      "/api/auth/oauth2/authorize",
+      "/api/auth/oauth2/consent",
+      "/api/auth/oauth2/token",
+      "/mcp",
+      "/api/auth/admin/stop-impersonating",
+      "/api/v1/people/mem_mcp_prairie",
+      "/mcp",
+      "/mcp"
+    ])
+  })
+)
+
+it.effect(
+  "step 15: fails when revoked MCP token returns an unexpected message",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: mcp,
+      overrides: {
+        19: () =>
+          Response.json({ jsonrpc: "2.0", id: "revoked", error: { code: -32001, message: "Other" } }, { status: 403 })
+      }
+    })
+    const ran = yield* ranAgainst({ command: authTrialMcpCommand, words: ["trial-mcp"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({ message: "Calling /mcp after consent revocation returned an unexpected refusal message." })
+    )
+  })
+)
+
+const device = [
+  session("reviewer"),
+  () => Response.json({ id: "org_prairie" }),
+  () => Response.json({ client_id: "client_trial_device" }, { status: 201 }),
+  () => Response.json({ device_code: "dev_denied", user_code: "DENY-1234" }),
+  () => Response.json({ userCode: "DENY-1234" }),
+  () => Response.json({ success: true }),
+  () => Response.json({ error: "access_denied" }, { status: 400 }),
+  () => Response.json({ device_code: "dev_approved", user_code: "APPR-5678" }),
+  session("operator"),
+  () => Response.json({ message: deviceOrganizationRefusal }, { status: 403 }),
+  () => Response.json({ userCode: "APPR-5678" }),
+  () => Response.json({ success: true }),
+  () => new Response(null, { status: 404 }),
+  () => Response.json({ access_token: "device_jwt_token" }),
+  () => Response.json({ jsonrpc: "2.0", id: "device-items", result: { content: [{ type: "text", text: "[]" }] } }),
+  () => Response.json({ error: "invalid_grant" }, { status: 400 }),
+  () => Response.json([{ id: "consent_device_1" }]),
+  () => Response.json({ success: true }),
+  () =>
+    Response.json(
+      { jsonrpc: "2.0", id: "device-revoked", error: { code: -32001, message: "This client's access was revoked." } },
+      { status: 403 }
+    )
+]
+
+it.effect(
+  "step 16: denies, approves, closes /device/token, reads /mcp, refuses reuse and respects revocation",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: device })
+    const ran = yield* ranAgainst({ command: authTrialDeviceCommand, words: ["trial-device"], env, fetch })
+    assertSuccess(ran.result, undefined)
+    expect(sentPaths(fetch)).toEqual([
+      "/api/auth/sign-in/email",
+      "/api/auth/organization/set-active",
+      "/api/auth/oauth2/create-client",
+      "/api/auth/device/code",
+      "/api/auth/device?user_code=DENY-1234",
+      "/api/auth/device/deny",
+      "/api/auth/oauth2/token",
+      "/api/auth/device/code",
+      "/api/auth/sign-in/email",
+      "/api/auth/device/approve",
+      "/api/auth/device?user_code=APPR-5678",
+      "/api/auth/device/approve",
+      "/api/auth/device/token",
+      "/api/auth/oauth2/token",
+      "/mcp",
+      "/api/auth/oauth2/token",
+      "/api/auth/oauth2/get-consents",
+      "/api/auth/oauth2/delete-consent",
+      "/mcp"
+    ])
+    const tokenRequest = sentRequests(fetch)[13]
+    assertDefined(tokenRequest)
+    expect(tokenRequest.headers.get("content-type")).toContain("application/x-www-form-urlencoded")
+  })
+)
+
+it.effect(
+  "step 16: fails when a reused device code returns an unexpected error",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: device,
+      overrides: {
+        15: () => Response.json({ error: "slow_down" }, { status: 400 })
+      }
+    })
+    const ran = yield* ranAgainst({ command: authTrialDeviceCommand, words: ["trial-device"], env, fetch })
+    assertFailure(ran.result, CommandFailed.make({ message: "Reusing a device code did not return invalid_grant." }))
   })
 )
