@@ -143,6 +143,8 @@
       "packages/foundation/browser/browser/tsconfig.test.json",
       "packages/foundation/modeling/agent-record-model/tsconfig.json",
       "packages/foundation/modeling/agent-record-model/tsconfig.test.json",
+      "packages/foundation/modeling/annotation/tsconfig.json",
+      "packages/foundation/modeling/annotation/tsconfig.test.json",
       "packages/foundation/modeling/csv/tsconfig.json",
       "packages/foundation/modeling/csv/tsconfig.test.json",
       "packages/foundation/modeling/github-commands/tsconfig.json",

@@ -618,6 +618,23 @@
         "vitest": "catalog:",
       },
     },
+    "packages/foundation/modeling/annotation": {
+      "name": "@beep/annotation",
+      "version": "0.0.0",
+      "dependencies": {
+        "@beep/identity": "workspace:*",
+        "@beep/jsonc": "workspace:*",
+        "@beep/rdf": "workspace:*",
+        "@beep/schema": "workspace:*",
+        "@beep/text": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
     "packages/foundation/modeling/csv": {
       "name": "@beep/csv",
       "version": "0.0.0",
@@ -1677,6 +1694,8 @@
     "@beep/agent-record-ingest": ["@beep/agent-record-ingest@workspace:packages/drivers/agent-record-ingest"],
 
     "@beep/agent-record-model": ["@beep/agent-record-model@workspace:packages/foundation/modeling/agent-record-model"],
+
+    "@beep/annotation": ["@beep/annotation@workspace:packages/foundation/modeling/annotation"],
 
     "@beep/app-map": ["@beep/app-map@workspace:packages/tooling/tool/app-map"],
 
