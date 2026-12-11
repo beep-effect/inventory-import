@@ -10,26 +10,33 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Base64Url from "effect/encoding/Base64Url"
 
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
+
+import { $I } from "../../src/internal/identity.ts"
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { previewOriginOf, withPreviewClientDataOrigin } from "../src/commands/Auth/AuthTrialPasskey.command.ts"
 
-const JsonRecordString = S.fromJsonString(S.Record(S.String, S.Unknown))
 const ClientDataPayload = S.fromJsonString(
   S.Struct({
     type: S.String,
     challenge: S.String,
     origin: S.String
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
-const SampleResponse = S.Struct({
-  id: S.String,
-  rawId: S.String,
-  type: S.String,
-  response: S.Struct({
-    clientDataJSON: S.NonEmptyString
-  })
-})
+class SampleResponse extends S.Opaque<SampleResponse, { readonly brand: unique symbol }>()(
+  S.Struct({
+    id: S.String.pipe(S.annotateKey({ description: "Credential identifier" })),
+    rawId: S.String.pipe(S.annotateKey({ description: "Raw credential identifier" })),
+    type: S.String.pipe(S.annotateKey({ description: "Credential type" })),
+    response: S.Struct({
+      clientDataJSON: S.NonEmptyString.pipe(S.annotateKey({ description: "Encoded clientDataJSON" }))
+    }).pipe(S.annotateKey({ description: "Authenticator response payload" }))
+  }).pipe($I.annotate("SampleResponse", { description: "Rewritten WebAuthn credential sample in unit tests" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(SampleResponse)
+}
 
 describe("AuthTrialPasskey preview origin helpers", () => {
   it("derives distinct preview origins across workers.dev and fallback hosts", () => {
@@ -45,7 +52,7 @@ describe("AuthTrialPasskey preview origin helpers", () => {
   it.effect(
     "rewrites clientDataJSON.origin while preserving the rest of the credential",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | CommandFailed> {
-      const encodedClientData = yield* S.encodeEffect(JsonRecordString)({
+      const encodedClientData = yield* UnknownValue.FromJson.encodeEffect({
         type: "webauthn.get",
         challenge: "abc_123",
         origin: "https://inventory-website-auth-integration.elpresidank.workers.dev",
@@ -65,7 +72,7 @@ describe("AuthTrialPasskey preview origin helpers", () => {
         credential,
         previewOrigin: "https://inventory-website-pr-999.elpresidank.workers.dev"
       })
-      const parsed = yield* S.decodeUnknownEffect(SampleResponse)(rewritten)
+      const parsed = yield* SampleResponse.decodeUnknownEffect(rewritten)
       expect(parsed.id).toBe("cred-1")
       expect(parsed.rawId).toBe("cred-1")
       expect(parsed.type).toBe("public-key")
@@ -73,7 +80,7 @@ describe("AuthTrialPasskey preview origin helpers", () => {
         Effect.fromResult,
         Effect.mapError(() => CommandFailed.make({ message: "Invalid base64url" }))
       )
-      const clientData = yield* S.decodeEffect(ClientDataPayload)(decodedText)
+      const clientData = yield* ClientDataPayload.decodeEffect(decodedText)
       expect(clientData).toEqual({
         type: "webauthn.get",
         challenge: "abc_123",

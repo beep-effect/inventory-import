@@ -24,6 +24,9 @@ import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import type { JSHandle, Page } from "playwright-core"
 
+import { withStatics } from "@beep/schema/SchemaUtils/withStatics"
+import { withJsonText } from "@beep/schema/Wire"
+
 import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 
 import { $I } from "../../../../src/internal/identity.ts"
@@ -48,8 +51,10 @@ const fallbackPreviewHostPrefix = "inventory-website-pr-999"
 const secondaryPreviewHostPrefix = "inventory-website-pr-998"
 const passkeyName = "Integration passkey"
 const reviewerMenuButton = /^Trial reviewer\. Theme and sign out$/
-const JsonRecord = S.Record(S.String, S.Unknown)
-const JsonRecordString = S.fromJsonString(JsonRecord)
+const JsonRecord = S.Record(S.String, S.Unknown).pipe(
+  withJsonText,
+  withStatics((schema) => ({ decodeUnknownEffect: S.decodeUnknownEffect(schema) }))
+)
 
 const hasSessionCookie = (cookies: Cookies.Cookies): boolean =>
   cookies.pipe(Cookies.toRecord, R.keys, A.some(Str.endsWith("session_token")))
@@ -81,10 +86,10 @@ export const withPreviewClientDataOrigin = Effect.fn("AuthTrialPasskey.withPrevi
   readonly credential: unknown
   readonly previewOrigin: string
 }): Effect.fn.Return<unknown, CommandFailed> {
-  const top = yield* S.decodeUnknownEffect(JsonRecord)(input.credential).pipe(
+  const top = yield* JsonRecord.decodeUnknownEffect(input.credential).pipe(
     Effect.mapError(() => failed("The WebAuthn credential did not decode as an object."))
   )
-  const responseObj = yield* S.decodeUnknownEffect(JsonRecord)(top["response"]).pipe(
+  const responseObj = yield* JsonRecord.decodeUnknownEffect(top["response"]).pipe(
     Effect.mapError(() => failed("The WebAuthn credential carried no response object."))
   )
   const encodedClientData = yield* S.decodeUnknownEffect(S.NonEmptyString)(responseObj["clientDataJSON"]).pipe(
@@ -94,10 +99,10 @@ export const withPreviewClientDataOrigin = Effect.fn("AuthTrialPasskey.withPrevi
     Effect.fromResult,
     Effect.mapError(() => failed("The WebAuthn clientDataJSON was not valid base64url text."))
   )
-  const clientData = yield* S.decodeEffect(JsonRecordString)(clientDataText).pipe(
+  const clientData = yield* JsonRecord.FromJson.decodeEffect(clientDataText).pipe(
     Effect.mapError(() => failed("The WebAuthn clientDataJSON did not decode as a JSON object."))
   )
-  const updatedText = yield* S.encodeEffect(JsonRecordString)({
+  const updatedText = yield* JsonRecord.FromJson.encodeEffect({
     ...clientData,
     origin: input.previewOrigin
   }).pipe(Effect.mapError(() => failed("The rewritten clientDataJSON could not be encoded.")))
@@ -114,13 +119,13 @@ const withPreviewRpId = Effect.fn("AuthTrialPasskey.withPreviewRpId")(function* 
   readonly optionsJson: string
   readonly previewHost: string
 }): Effect.fn.Return<string, CommandFailed> {
-  const parsed = yield* S.decodeEffect(JsonRecordString)(input.optionsJson).pipe(
+  const parsed = yield* JsonRecord.FromJson.decodeEffect(input.optionsJson).pipe(
     Effect.mapError(() => failed("The passkey registration options did not decode as JSON."))
   )
-  const rp = yield* S.decodeUnknownEffect(JsonRecord)(parsed["rp"]).pipe(
+  const rp = yield* JsonRecord.decodeUnknownEffect(parsed["rp"]).pipe(
     Effect.mapError(() => failed("The passkey registration options carried no rp object."))
   )
-  return yield* S.encodeEffect(JsonRecordString)({
+  return yield* JsonRecord.FromJson.encodeEffect({
     ...parsed,
     rp: { ...rp, id: input.previewHost }
   }).pipe(Effect.mapError(() => failed("The preview relying-party options could not be encoded.")))
@@ -183,14 +188,14 @@ const AuthenticateOptions = S.fromJsonString(
     rpId: S.String,
     userVerification: S.String
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 const RegisterOptions = S.fromJsonString(
   S.Struct({
     rp: S.Struct({ id: S.String }),
     authenticatorSelection: S.Struct({ userVerification: S.String })
   })
-)
+).pipe(withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) })))
 
 /** The session the passkey opened, as far as the check reads it. */
 class PasskeySession extends S.Opaque<PasskeySession, { readonly brand: unique symbol }>()(
@@ -310,7 +315,7 @@ const verifyPreviewAuthRefusals = Effect.fn("AuthTrialPasskey.verifyPreviewAuthR
   })
   const authenticating = kept({ held: Cookies.empty, response: authentication })
   const requestOptionsText = yield* optionsText({ response: authentication, what: "The sign-in options" })
-  const parsedAuth = yield* S.decodeEffect(AuthenticateOptions)(requestOptionsText).pipe(
+  const parsedAuth = yield* AuthenticateOptions.decodeEffect(requestOptionsText).pipe(
     Effect.mapError(() => failed("The passkey sign-in options did not declare rpId and userVerification."))
   )
   yield* holds({
@@ -384,7 +389,7 @@ const verifyPreviewRegistrationRefusals = Effect.fn("AuthTrialPasskey.verifyPrev
     })
     const registering = kept({ held: input.apiSession, response: registration })
     const creationOptionsText = yield* optionsText({ response: registration, what: "The registration options" })
-    const parsedReg = yield* S.decodeEffect(RegisterOptions)(creationOptionsText).pipe(
+    const parsedReg = yield* RegisterOptions.decodeEffect(creationOptionsText).pipe(
       Effect.mapError(() => failed("The passkey registration options did not declare rp.id and userVerification."))
     )
     yield* holds({
@@ -536,6 +541,6 @@ const journey = Effect.gen(function* (): Effect.fn.Return<
  */
 export const authTrialPasskeyCommand = Command.make("trial-passkey", {}, () => Effect.scoped(journey)).pipe(
   Command.provide(FetchHttpClient.layer),
-  Command.withDescription("Check step 8's passkey rows and hosted screens on the integration stage in Chromium"),
+  Command.withDescription("Check step 8's passkey rows on the integration stage in Chromium"),
   example({ does: "Enrols, signs in with, refuses preview origins for and removes a passkey in Chromium" })
 )

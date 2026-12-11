@@ -24,6 +24,7 @@ import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 
+import { $I } from "../src/internal/identity.ts"
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, readJson, rejectedAuthCall, secret } from "./support/authOptions.ts"
 
@@ -106,18 +107,24 @@ const ClientDataJson = S.fromJsonString(S.Struct({ type: S.String, challenge: S.
   withStatics((schema) => ({ encodeEffect: S.encodeEffect(schema) }))
 )
 
-const ChallengeReply = S.Struct({ challenge: S.String })
+class ChallengeReply extends S.Opaque<ChallengeReply, { readonly brand: unique symbol }>()(
+  S.Struct({ challenge: S.String.pipe(S.annotateKey({ description: "The issued WebAuthn challenge" })) }).pipe(
+    $I.annotate("ChallengeReply", { description: "The WebAuthn options challenge returned by Better Auth" })
+  )
+) {}
 
 const cookieHeaderOf = (cookies: ReadonlyArray<string>): string =>
-  A.map(cookies, (line) => A.headNonEmpty(Str.split(line, ";"))).pipe(A.join("; "))
+  A.join(
+    A.map(cookies, (line) => A.headNonEmpty(Str.split(line, ";"))),
+    "; "
+  )
 
 const callAuth = Effect.fnUntraced(function* (input: {
   readonly app: ReturnType<typeof handler>
-  readonly method: "GET" | "POST"
   readonly path: string
   readonly originHeader: string
   readonly cookie?: string
-  readonly body?: Record<string, unknown>
+  readonly body: Record<string, unknown>
 }): Effect.fn.Return<
   { readonly status: number; readonly text: string; readonly cookieHeader: string },
   AuthCallFailed
@@ -128,14 +135,8 @@ const callAuth = Effect.fnUntraced(function* (input: {
     O.toArray,
     A.forEach((value) => headers.set("cookie", value))
   )
-  const body =
-    input.body === undefined
-      ? O.none<string>()
-      : yield* JsonRecord.encodeEffect(input.body).pipe(Effect.mapError(rejectedAuthCall), Effect.map(O.some))
-  const request = O.match(body, {
-    onNone: () => new Request(new URL(input.path, origin), { method: input.method, headers }),
-    onSome: (text) => new Request(new URL(input.path, origin), { method: input.method, headers, body: text })
-  })
+  const body = yield* JsonRecord.encodeEffect(input.body).pipe(Effect.mapError(rejectedAuthCall))
+  const request = new Request(new URL(input.path, origin), { method: "POST", headers, body })
   const response = yield* Effect.tryPromise({ try: () => input.app(request), catch: rejectedAuthCall })
   const text = yield* Effect.tryPromise({ try: () => response.text(), catch: rejectedAuthCall })
   return { status: response.status, text, cookieHeader: cookieHeaderOf(response.headers.getSetCookie()) }
@@ -170,7 +171,6 @@ it.effect(
     const app = makeHandler({ store, authStore: AuthStore.Enum.Postgres })
     const signedIn = yield* callAuth({
       app,
-      method: "POST",
       path: "/api/auth/sign-in/email",
       originHeader: origin.origin,
       body: { email: reviewer.email, password: reviewer.password }
@@ -194,7 +194,7 @@ it.effect(
       type: "webauthn.create",
       challenge: regChallenge,
       origin: previewOrigin
-    }).pipe(Effect.mapError(rejectedAuthCall), Effect.map(Base64Url.encode))
+    }).pipe(Effect.mapBoth({ onFailure: rejectedAuthCall, onSuccess: Base64Url.encode }))
     const previewRegBody = {
       name: "Preview key",
       response: {
@@ -210,7 +210,6 @@ it.effect(
     }
     const crossSiteReg = yield* callAuth({
       app,
-      method: "POST",
       path: "/api/auth/passkey/verify-registration",
       originHeader: previewOrigin,
       cookie: regCookie,
@@ -220,7 +219,6 @@ it.effect(
     expect(crossSiteReg.text).toContain("INVALID_ORIGIN")
     const forgedReg = yield* callAuth({
       app,
-      method: "POST",
       path: "/api/auth/passkey/verify-registration",
       originHeader: origin.origin,
       cookie: regCookie,
@@ -241,10 +239,9 @@ it.effect(
       type: "webauthn.get",
       challenge: authChallenge,
       origin: previewOrigin
-    }).pipe(Effect.mapError(rejectedAuthCall), Effect.map(Base64Url.encode))
+    }).pipe(Effect.mapBoth({ onFailure: rejectedAuthCall, onSuccess: Base64Url.encode }))
     const crossSiteAuth = yield* callAuth({
       app,
-      method: "POST",
       path: "/api/auth/passkey/verify-authentication",
       originHeader: previewOrigin,
       cookie: authCookie,

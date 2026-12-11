@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6eefc830354b5c797bf1dad701f587aa0947ccac27c9501e0439a29adc14f611",
+  "review_key": "similar-code:review:v1:35faf8efd4db65912ba40736b7d2c8d00a1767c22ba1a6e63002a994be630e9b",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "Passkey.slow.test.ts makeHandler enables passkeySite across Postgres and D1 stores without social providers and returns the request handler, while SocialSignIn.slow.test.ts makeAuth pins AuthStore.Enum.D1, disables passkeys, wires stubbed Google/Microsoft providers plus Google One Tap, and returns the full Better Auth instance."
+}
