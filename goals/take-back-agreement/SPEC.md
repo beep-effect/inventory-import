@@ -2,7 +2,7 @@
 type: Goal
 title: "take-back-agreement"
 description: "A take-back cut off between the model's write and D1's no longer leaves the two in silent disagreement: the state is shown on a stack first, then the Result step says it, or the two are brought back together, as Benjamin chooses, with a slow test that cuts the request off between the writes."
-status: active
+status: done
 from: explorations/verification-ladder
 ---
 
@@ -53,13 +53,13 @@ The research is
       screen and read from what is stored, and where the request waits for the walk (file and line).
 - [x] Benjamin's choice is recorded as an answered decision: a product decision, delegated to the orchestrator while
       he is away ([decision](../../decisions/2026-12-10-a-cut-off-take-back-is-finished-and-said.md)).
-- [ ] A slow test cuts the take-back's request off between the model's write and D1's and reads both stores; it is
+- [x] A slow test cuts the take-back's request off between the model's write and D1's and reads both stores; it is
       seen failing on the code before this goal and passing after.
 - [x] The change is seen on screen on a fresh stack after a real import, and the message says what was read
       ([history](history/2026-12-10-the-mend-seen-on-screen.md)).
-- [ ] Every pull request of the goal names `goals/take-back-agreement` and is merged through
+- [x] Every pull request of the goal names `goals/take-back-agreement` and is merged through
       `bun run beep pr merge <n> --wait --head <sha>`.
-- [ ] `bun run beep goals done take-back-agreement` prints `goals/take-back-agreement: complete`.
+- [x] `bun run beep goals done take-back-agreement` prints `goals/take-back-agreement: complete`.
 
 ## Decisions
 
@@ -70,3 +70,4 @@ All in [explorations/verification-ladder/decisions/](../../explorations/verifica
 - [The take-back's D1 batch gets a slow test now](../../explorations/verification-ladder/decisions/2026-12-10-the-take-backs-batch-gets-a-slow-test-now.md)
 - [The brief matches](../../explorations/verification-ladder/decisions/2026-12-10-the-brief-matches-and-the-goal-take-back-agreement-is-seeded.md)
 - [A cut-off take-back is finished for the person, and said](../../decisions/2026-12-10-a-cut-off-take-back-is-finished-and-said.md) (product, delegated)
+- [It closes with its fix not seen on the preview](../../explorations/verification-ladder/decisions/2026-12-11-take-back-agreement-closes-not-seen-on-the-preview.md) (delegated)
