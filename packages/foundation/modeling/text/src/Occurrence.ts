@@ -322,8 +322,6 @@ export const OccurrencePreimage = definePreimage({
  * **Example** (Mint the id of an anchors row)
  *
  * ```ts
- * import * as Digest from "effect/crypto/Digest"
- * import * as Effect from "effect/Effect"
  * import type { Anchored } from "@beep/text/Occurrence"
  * import { mintOccurrenceId } from "@beep/text/Occurrence"
  *

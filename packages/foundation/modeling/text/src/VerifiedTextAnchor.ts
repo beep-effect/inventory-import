@@ -497,11 +497,11 @@ export const VerifiedTextAnchor = S.declare<VerifiedTextAnchor>(VerifiedTextAnch
  *   source,
  *   sourceText: "fact",
  * })).pipe(
- *   Effect.map(toTextAnchorVerificationReceipt),
- *   Effect.provide(Digest.layerWebCrypto)
+ *   Effect.map(toTextAnchorVerificationReceipt)
  * )
  *
- * Effect.runPromise(program).then((receipt) => console.log(receipt.anchor.quote))
+ * const receipt = await Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto)))
+ * receipt.anchor.quote // => "fact"
  * ```
  *
  * @param verified - Runtime proof produced by {@link verifyTextAnchor}.
@@ -563,9 +563,10 @@ export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): T
  *   expectedSource: source,
  *   source,
  *   sourceText: "",
- * })).pipe(Effect.provide(Digest.layerWebCrypto))
+ * }))
  *
- * Effect.runPromise(program).then((verified) => console.log(verified.source.sourceRef))
+ * const verified = await Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto)))
+ * verified.source.sourceRef // => "source:empty"
  * ```
  *
  * @effects Requires `Digest.Digest` to hash the raw source text; failures use
@@ -698,8 +699,9 @@ export const verifyTextAnchorAgainstVerifiedSource = Effect.fn("VerifiedTextAnch
  *   expectedSource: source,
  *   source,
  *   sourceText: "fact",
- * })).pipe(Effect.provide(Digest.layerWebCrypto))
- * Effect.runPromise(program).then((verified) => console.log(verified.anchor.quote))
+ * }))
+ * const verified = await Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto)))
+ * verified.anchor.quote // => "fact"
  * ```
  *
  * @effects Requires `Digest.Digest` to hash the raw source text; failures use

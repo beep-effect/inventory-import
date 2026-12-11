@@ -1,0 +1,9 @@
+{
+  "candidate_id": "similar-code:candidate:v1:6094155d167939162fd2e5d68ad5130dd467744159ed456b9e2a62b6b7c83700",
+  "review_key": "similar-code:review:v1:36612205b0161bfe2e7a4df8927e81746bbe9b8c895e20668991f401f158ca07",
+  "candidate_worthy": true,
+  "behaviorally_equivalent": false,
+  "refactor_safe": false,
+  "outcome": "related-but-distinct",
+  "rationale": "capture constructs a fixture with digests computed from supplied text. copySourceTextIdentity copies existing digests and snapshots the extractor."
+}

@@ -178,9 +178,9 @@ export const normalizeQuote: {
  * import * as Effect from "effect/Effect"
  * import { mintQuoteKey } from "@beep/text/QuoteKey"
  *
- * const program = mintQuoteKey("1 U.S. 1", "nfkc-dehyphenate/v1").pipe(Effect.provide(Digest.layerWebCrypto))
+ * const program = mintQuoteKey("1 U.S. 1", "nfkc-dehyphenate/v1")
  *
- * const key = await Effect.runPromise(program)
+ * const key = await Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto)))
  * key // => "sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab"
  * ```
  *
