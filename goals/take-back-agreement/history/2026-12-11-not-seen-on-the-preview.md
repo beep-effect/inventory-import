@@ -33,6 +33,8 @@ The fix of step 3 is not seen on the preview. It closes so by
 
 - **Does a dropped connection cancel the handler on deployed Workers**, as it does in workerd on the Dev stack? The
   fix does not depend on it: the next read finishes a take-back cut off in either case. The answer says how often a
-  person sees the "interrupted and has now finished" notice in production.
+  person sees the "interrupted and has now finished" notice in production. Left open by
+  [decision](../../../explorations/verification-ladder/decisions/2026-12-11-whether-deployed-workers-cancel-a-dropped-handler-stays-open.md).
 - **A follow-up he may want:** a Cloudflare Access service-token policy on the previews for agent checks, so the
-  `take-back` journey (and any other) can be run against a preview without an email code. Not built.
+  `take-back` journey (and any other) can be run against a preview without an email code. Not built; left for him
+  by [decision](../../../explorations/verification-ladder/decisions/2026-12-11-an-agent-path-through-preview-access-waits-for-benjamin.md).
