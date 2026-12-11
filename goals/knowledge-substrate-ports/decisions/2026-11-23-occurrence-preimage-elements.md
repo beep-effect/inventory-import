@@ -3,6 +3,10 @@ type: Decision
 title: The occurrence preimage is twelve fixed elements with a literal UTF-16 unit, decoded through the row schema
 date: 2026-11-23
 state: open
+options:
+  - "Preserve the upstream v1 hash inputs"
+  - "Introduce a v2 encoding and retain v1 for existing identifiers"
+recommended: "Preserve the upstream v1 hash inputs"
 reversal: Widen the unit element to OffsetUnit and decode the elements into a plain struct instead of through Anchored.
 governs:
   - packages/foundation/modeling/text/src/Occurrence.ts#OccurrenceElements
