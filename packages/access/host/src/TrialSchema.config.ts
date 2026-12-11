@@ -699,6 +699,137 @@ export const deviceCode = pgTable(
 )
 
 /**
+ * Better Auth model `agentHost`: a registered host machine or environment that delegates agents.
+ *
+ * @category constants
+ */
+export const agentHost = pgTable(
+  "agentHost",
+  {
+    id: text("id").primaryKey(),
+    name: text("name"),
+    userId: text("userId").references(() => user.id, { onDelete: "cascade" }),
+    defaultCapabilities: text("defaultCapabilities"),
+    publicKey: text("publicKey"),
+    kid: text("kid"),
+    jwksUrl: text("jwksUrl"),
+    enrollmentTokenHash: text("enrollmentTokenHash"),
+    enrollmentTokenExpiresAt: timestamp("enrollmentTokenExpiresAt"),
+    status: text("status").default("active").notNull(),
+    activatedAt: timestamp("activatedAt"),
+    expiresAt: timestamp("expiresAt"),
+    lastUsedAt: timestamp("lastUsedAt"),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt").notNull()
+  },
+  (table) => [
+    index("agentHost_userId_idx").on(table.userId),
+    index("agentHost_kid_idx").on(table.kid),
+    index("agentHost_enrollmentTokenHash_idx").on(table.enrollmentTokenHash),
+    index("agentHost_status_idx").on(table.status)
+  ]
+)
+
+/**
+ * Better Auth model `agent`: a registered delegated or autonomous agent key bound to a host.
+ *
+ * @category constants
+ */
+export const agent = pgTable(
+  "agent",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    userId: text("userId").references(() => user.id, { onDelete: "cascade" }),
+    hostId: text("hostId")
+      .notNull()
+      .references(() => agentHost.id, { onDelete: "cascade" }),
+    status: text("status").default("active").notNull(),
+    mode: text("mode").default("delegated").notNull(),
+    publicKey: text("publicKey").notNull(),
+    kid: text("kid"),
+    jwksUrl: text("jwksUrl"),
+    lastUsedAt: timestamp("lastUsedAt"),
+    activatedAt: timestamp("activatedAt"),
+    expiresAt: timestamp("expiresAt"),
+    metadata: text("metadata"),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt").notNull()
+  },
+  (table) => [
+    index("agent_userId_idx").on(table.userId),
+    index("agent_hostId_idx").on(table.hostId),
+    index("agent_status_idx").on(table.status),
+    index("agent_kid_idx").on(table.kid)
+  ]
+)
+
+/**
+ * Better Auth model `agentCapabilityGrant`: a scoped capability grant bound to an agent.
+ *
+ * @category constants
+ */
+export const agentCapabilityGrant = pgTable(
+  "agentCapabilityGrant",
+  {
+    id: text("id").primaryKey(),
+    agentId: text("agentId")
+      .notNull()
+      .references(() => agent.id, { onDelete: "cascade" }),
+    capability: text("capability").notNull(),
+    deniedBy: text("deniedBy").references(() => user.id, { onDelete: "cascade" }),
+    grantedBy: text("grantedBy").references(() => user.id, { onDelete: "cascade" }),
+    expiresAt: timestamp("expiresAt"),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt").notNull(),
+    status: text("status").default("active").notNull(),
+    reason: text("reason"),
+    constraints: text("constraints")
+  },
+  (table) => [
+    index("agentCapabilityGrant_agentId_idx").on(table.agentId),
+    index("agentCapabilityGrant_capability_idx").on(table.capability),
+    index("agentCapabilityGrant_grantedBy_idx").on(table.grantedBy),
+    index("agentCapabilityGrant_status_idx").on(table.status)
+  ]
+)
+
+/**
+ * Better Auth model `approvalRequest`: device-authorization or CIBA approval state for an agent request.
+ *
+ * @category constants
+ */
+export const approvalRequest = pgTable(
+  "approvalRequest",
+  {
+    id: text("id").primaryKey(),
+    method: text("method").notNull(),
+    agentId: text("agentId").references(() => agent.id, { onDelete: "cascade" }),
+    hostId: text("hostId").references(() => agentHost.id, { onDelete: "cascade" }),
+    userId: text("userId").references(() => user.id, { onDelete: "cascade" }),
+    capabilities: text("capabilities"),
+    status: text("status").default("pending").notNull(),
+    userCodeHash: text("userCodeHash"),
+    loginHint: text("loginHint"),
+    bindingMessage: text("bindingMessage"),
+    clientNotificationToken: text("clientNotificationToken"),
+    clientNotificationEndpoint: text("clientNotificationEndpoint"),
+    deliveryMode: text("deliveryMode"),
+    interval: integer("interval").notNull(),
+    lastPolledAt: timestamp("lastPolledAt"),
+    expiresAt: timestamp("expiresAt").notNull(),
+    createdAt: timestamp("createdAt").notNull(),
+    updatedAt: timestamp("updatedAt").notNull()
+  },
+  (table) => [
+    index("approvalRequest_agentId_idx").on(table.agentId),
+    index("approvalRequest_hostId_idx").on(table.hostId),
+    index("approvalRequest_userId_idx").on(table.userId),
+    index("approvalRequest_status_idx").on(table.status)
+  ]
+)
+
+/**
  * Relations used by the pinned adapter for PostgreSQL authentication and directory records.
  *
  * @category constants
@@ -734,7 +865,11 @@ export const authRelations = defineRelationsPart(
     oauthAccessToken,
     oauthConsent,
     oauthClientAssertion,
-    deviceCode
+    deviceCode,
+    agentHost,
+    agent,
+    agentCapabilityGrant,
+    approvalRequest
   },
   (r) => ({
     user: {

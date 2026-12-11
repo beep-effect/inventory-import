@@ -26,6 +26,7 @@ import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { BetterAuthSettings } from "@beep/better-auth/BetterAuthConfig"
 import { UnknownValue } from "@beep/schema/Wire"
 
+import { agentAccess } from "@inventory/access-host/AgentAuth"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
 import { AccessLive } from "@inventory/access-host/Host"
@@ -94,6 +95,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
         rules: trialOptions({ database: pool, secret, baseURL: O.some(testOrigin), directory }),
         store: AuthStore.Enum.Postgres,
         declared: authPlugins({
+          agent: agentAccess({ readItems: O.none() }),
           passkeySite: O.some(new URL(testOrigin)),
           challenge: O.none(),
           usernames: O.none(),
@@ -113,7 +115,7 @@ layer(NodeFileSystem.layer)("PostgreSQL SCIM on the site Worker", (it) => {
           A.map(["id", ...R.keys(shape.fields)], (column) => table + "." + column)
         )
       )
-      expect(R.keys(requested)).toHaveLength(32)
+      expect(R.keys(requested)).toHaveLength(36)
       // Inventory owns the account recovery history. Better Auth only declares the fields it reads. Billing is off here,
       // and its subscription table and customer columns are stored whether it is on or not.
       const billing = HashSet.fromIterable([

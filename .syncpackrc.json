@@ -95,6 +95,7 @@
       "label": "A dependency the root's catalog names is asked for as `catalog:` in every package.json, so its version is written once, in the root's package.json. `bun run config-sync` writes this list from the catalog",
       "policy": "catalog",
       "dependencies": [
+        "@better-auth/agent-auth",
         "@better-auth/api-key",
         "@better-auth/core",
         "@better-auth/drizzle-adapter",

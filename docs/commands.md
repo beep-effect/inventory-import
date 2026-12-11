@@ -766,6 +766,7 @@ Sign-in's tables
 | `bun run beep app auth store readback` | Print each table's count, identifiers and digests in D1 and in PostgreSQL, and refuse on any difference except differing values in transient rateLimit (its count and identifiers are still compared). |
 | `bun run beep app auth trial` | Verify the deployed integration hostname, both Worker bindings and the trial branch. |
 | `bun run beep app auth trial-accounts` | Verify username, two-factor, operator recovery, multi-session and browser handoff on the integration stage |
+| `bun run beep app auth trial-agent` | Check step 17's Agent Auth lifecycle (grant, execute, expire, revoke) on the stage |
 | `bun run beep app auth trial-available` | Verify that the authentication trial can reserve its own Alchemy stage |
 | `bun run beep app auth trial-challenge` | Verify the Turnstile challenge, the closed account routes and HIBP on the integration stage |
 | `bun run beep app auth trial-device` | Check the OAuth device authorization grant, denial, reuse refusal and /mcp read on the integration stage |

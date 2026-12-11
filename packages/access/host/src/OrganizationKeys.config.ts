@@ -6,8 +6,8 @@
  *
  * **Details**
  *
- * Better Auth 1.7.29 ships this plugin. It does not ship Agent Auth: the tag's guide names `@better-auth/agent-auth`,
- * and that package is not among the tagged packages.
+ * Better Auth 1.7.30 ships this API key plugin. Agent Auth lives alongside it in `AgentAuth.config.ts` on
+ * `@better-auth/agent-auth` 0.6.2 for the PostgreSQL authentication store.
  *
  * @packageDocumentation
  */

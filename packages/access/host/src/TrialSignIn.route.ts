@@ -39,12 +39,14 @@ import { Invariant } from "@inventory/kernel/Invariant"
 
 import { AccessAdaptersD1 } from "./Access.host.ts"
 import { accountRecovery } from "./AccountRecovery.config.ts"
+import { agentAccess } from "./AgentAuth.config.ts"
 import type { AuthPluginDeclaration } from "./AuthComposition.config.ts"
 import { AuthStore, composeAuth } from "./AuthComposition.config.ts"
 import { authRules } from "./AuthOptions.config.ts"
 import { authPlugins } from "./AuthPlugins.config.ts"
 import { withAuthReference } from "./AuthReference.config.ts"
 import { applyDirectoryIntent, directoryPlugins } from "./DirectoryHandoff.adapter.ts"
+import { McpItemSource } from "./McpItems.http.ts"
 import { testAccountPassword } from "./TestAccounts.config.ts"
 import {
   directoryAdapterOptions,
@@ -121,13 +123,17 @@ const pluginPrefixes = [
   "/api/auth/oauth2/",
   "/api/auth/device/",
   "/.well-known/",
-  "/api/auth/api-key/"
+  "/api/auth/api-key/",
+  "/api/auth/agent/",
+  "/api/auth/capability/",
+  "/api/auth/host/"
 ]
 const pluginPaths = HashSet.fromIterable([
   "/api/auth/jwks",
   "/api/auth/token",
   "/api/auth/device",
-  "/api/auth/change-password"
+  "/api/auth/change-password",
+  "/api/auth/agent-configuration"
 ])
 
 /**
@@ -195,6 +201,8 @@ export const trialSignIn = (input: {
   readonly production: boolean
   /** The integration stage's own switch: serve the plugin routes and check passwords against HIBP. */
   readonly pluginRoutes: boolean
+  /** Item reader for Agent Auth capability execution, when mounted beside Catalog imports. */
+  readonly agentItems?: Layer.Layer<McpItemSource>
 }) =>
   Layer.effect(
     BetterAuth,
@@ -212,12 +220,20 @@ export const trialSignIn = (input: {
           typed
         })
       )
+      const builtAgentItems = yield* O.fromUndefinedOr(input.agentItems).pipe(
+        O.map(Layer.build),
+        Effect.transposeOption
+      )
+      const agent = agentAccess({
+        readItems: O.map(builtAgentItems, (context) => Context.get(context, McpItemSource).list)
+      })
       const browserPlugins = {
         passkeySite: O.filter(settings.publicUrl, (site: URL) => site.protocol === "https:"),
         challenge: input.challenge,
         usernames,
         signInCodes: input.delivery,
-        directory: O.none()
+        directory: O.none(),
+        agent
       }
       /** The browser driver: the D1 session view, outbound codes and the browser's plugins. */
       const browserParts = (pool: Pool) => ({
@@ -247,6 +263,7 @@ export const trialSignIn = (input: {
         readonly outbound: O.Option<SignInCodeDeliveryShape>
         readonly plugins: {
           readonly recovery?: AuthPluginDeclaration
+          readonly agent?: AuthPluginDeclaration
           readonly passkeySite: O.Option<URL>
           readonly challenge: O.Option<AuthPluginDeclaration>
           readonly usernames: O.Option<never> | typeof usernames
