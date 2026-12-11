@@ -11,10 +11,14 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
+import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 
 import type { SendEmail } from "@cloudflare/workers-types/experimental"
 import * as Resend from "@distilled.cloud/resend"
+
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 import type { SignInCodeDeliveryShape } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
@@ -40,7 +44,47 @@ const invitationText = (message: InvitationMessage) =>
 
 type OutboundMail = { readonly to: string; readonly subject: string; readonly text: string }
 
-const resendDelivery = ({
+const resendSink = /^([^+@]+)@resend\.dev$/i
+const resendLabeledSink = /^([^+@]+)\+([a-z0-9][a-z0-9._-]{0,31})@resend\.dev$/i
+
+const LowercaseAddress = S.String.pipe(
+  S.decode(SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
+)
+
+const sinkLocal = ({ pattern, address }: { readonly pattern: RegExp; readonly address: string }): O.Option<string> =>
+  Str.match(pattern)(address).pipe(O.flatMap((match) => O.fromUndefinedOr(match[1])))
+
+const allowedTrialRecipient = ({ recipient, to }: { readonly recipient: string; readonly to: string }): boolean =>
+  O.all({
+    target: LowercaseAddress.decodeOption(to),
+    configured: LowercaseAddress.decodeOption(recipient)
+  }).pipe(
+    O.exists(({ target, configured }) => {
+      if (target === configured) return true
+      const baseLocal = sinkLocal({ pattern: resendSink, address: configured })
+      const labeledLocal = sinkLocal({ pattern: resendLabeledSink, address: target })
+      return O.isSome(baseLocal) && O.isSome(labeledLocal) && baseLocal.value === labeledLocal.value
+    })
+  )
+
+const mailDelivery = ({
+  prefix,
+  send
+}: {
+  readonly prefix: string
+  readonly send: (mail: OutboundMail) => Effect.Effect<void, SignInCodeUndelivered>
+}): SignInCodeDeliveryShape => {
+  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn(`${prefix}.deliver`)((message) =>
+    send({ to: Redacted.value(message.to), subject: signInSubject, text: signInText(message.code) })
+  )
+  const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = Effect.fn(`${prefix}.deliverInvitation`)(
+    (message) => send({ to: Redacted.value(message.to), subject: invitationSubject, text: invitationText(message) })
+  )
+  return { deliver, deliverInvitation }
+}
+
+const resendSend = ({
   from,
   recipient,
   key,
@@ -50,54 +94,20 @@ const resendDelivery = ({
   readonly recipient: string
   readonly key: Redacted.Redacted<string>
   readonly http: HttpClient.HttpClient
-}): SignInCodeDeliveryShape => {
+}) => {
   const provider = Context.make(HttpClient.HttpClient, http).pipe(
     Context.add(Resend.Credentials, Effect.succeed({ apiKey: key, apiBaseUrl: Resend.DEFAULT_API_BASE_URL })),
     Context.add(Resend.Retry.Retry, { while: () => false })
   )
   const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
-  const send = (mail: OutboundMail) => {
-    if (mail.to !== recipient) return Effect.fail(refused())
-    return Resend.createEmail({ from, to: [recipient], subject: mail.subject, text: mail.text }).pipe(
+  return (mail: OutboundMail): Effect.Effect<void, SignInCodeUndelivered> => {
+    if (!allowedTrialRecipient({ recipient, to: mail.to })) return Effect.fail(refused())
+    return Resend.createEmail({ from, to: [mail.to], subject: mail.subject, text: mail.text }).pipe(
       Effect.provideContext(provider),
       Effect.asVoid,
       Effect.mapError(refused)
     )
   }
-  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("Resend.deliver")((message) =>
-    send({ to: Redacted.value(message.to), subject: signInSubject, text: signInText(message.code) })
-  )
-  const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = Effect.fn("Resend.deliverInvitation")(
-    (message) => send({ to: Redacted.value(message.to), subject: invitationSubject, text: invitationText(message) })
-  )
-  return { deliver, deliverInvitation }
-}
-
-/**
- * Delivers the code to the verified account that requested it. The binding enforces the allowed sender and
- * destination. A provider failure reaches the caller with only the provider name.
- *
- * @category constructors
- */
-const emailSignInDelivery = ({
-  binding,
-  from
-}: {
-  readonly binding: SendEmail
-  readonly from: string
-}): SignInCodeDeliveryShape => {
-  const send = (mail: OutboundMail) =>
-    Effect.tryPromise({
-      try: () => binding.send({ from, to: mail.to, subject: mail.subject, text: mail.text }),
-      catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
-    }).pipe(Effect.asVoid)
-  const deliver: SignInCodeDeliveryShape["deliver"] = Effect.fn("CloudflareEmail.deliver")((message) =>
-    send({ to: Redacted.value(message.to), subject: signInSubject, text: signInText(message.code) })
-  )
-  const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = Effect.fn(
-    "CloudflareEmail.deliverInvitation"
-  )((message) => send({ to: Redacted.value(message.to), subject: invitationSubject, text: invitationText(message) }))
-  return { deliver, deliverInvitation }
 }
 
 /**
@@ -135,16 +145,25 @@ export const trialMail = ({
               key: key.pipe(O.filter(hasText), O.map(Redacted.make)),
               http: O.fromUndefinedOr(http)
             }),
-            resendDelivery
+            (target) => mailDelivery({ prefix: "Resend", send: resendSend(target) })
           )
     return { ready: O.isSome(delivery), delivery }
   }
   if (accessOnly) {
     return { ready: P.isUndefined(binding) && P.isUndefined(from), delivery: O.none<SignInCodeDeliveryShape>() }
   }
+  // Cloudflare SendEmail binding enforces allowed sender and destination; failures surface only the provider name.
   const delivery = O.map(
     O.all({ binding: O.fromUndefinedOr(binding), from: O.liftPredicate(from, S.is(S.NonEmptyString)) }),
-    emailSignInDelivery
+    (target) =>
+      mailDelivery({
+        prefix: "CloudflareEmail",
+        send: (mail) =>
+          Effect.tryPromise({
+            try: () => target.binding.send({ from: target.from, to: mail.to, subject: mail.subject, text: mail.text }),
+            catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
+          }).pipe(Effect.asVoid)
+      })
   )
   return { ready: O.isSome(delivery), delivery }
 }

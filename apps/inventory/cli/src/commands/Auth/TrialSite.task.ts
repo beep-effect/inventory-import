@@ -497,3 +497,29 @@ export const postRefusedAsDanaOnNorthline = Effect.fn("TrialSite.postRefusedAsDa
   })
   return refused
 })
+
+const resendTestDomain = "resend.dev"
+
+/**
+ * Derive a Resend labeled test-sink address (`<local>+<label>@resend.dev`) from the stage's base `@resend.dev`
+ * mailbox, or `None` when the configured mailbox is not a plain `@resend.dev` test address.
+ *
+ * @category constructors
+ */
+export const labeledTrialMailbox = ({
+  mailbox,
+  label
+}: {
+  readonly mailbox: string
+  readonly label: string
+}): O.Option<string> => {
+  const lower = Str.toLowerCase(mailbox)
+  const parts = Str.split(lower, "@")
+  const local = parts[0]
+  const domain = parts[1]
+  if (parts.length !== 2 || local === undefined || domain !== resendTestDomain || Str.isEmpty(local)) {
+    return O.none()
+  }
+  if (Str.includes("+")(local)) return O.none()
+  return O.some(`${local}+${label}@${resendTestDomain}`)
+}
