@@ -93,28 +93,46 @@ export declare namespace Generation {
  * Requires core's `Digest.Digest` service. `GenerationPreimage.mintResult`
  * is the synchronous twin.
  *
- * **Example** (Construct the effect that mints the generation identifier)
- *
- * ```ts
- * import { mintRunEntityId } from "@beep/annotation/Generation"
- * import { AnnotationId } from "@beep/annotation/AnnotationId"
- * import { ActivityId } from "@beep/schema/ContentHash"
- * import * as Effect from "effect/Effect"
- *
- * const run = mintRunEntityId(
- *   AnnotationId.make("sha256:8a816f6d07f571cb31aba23d9650d0cb67c72ce6832c12b6c89f388b6fd9ddb9"),
- *   ActivityId.make("sha256:2a2b259a63e6402ee336c2e1d4f1023b98bee9880bfa586fface844bca277388")
- * )
- * Effect.isEffect(run) // => true
- * ```
- *
- * @param content - The annotation content id.
- * @param activity - The generating activity's id.
- * @returns The run-entity id of the pair.
  * @category constructors
  */
 export const mintRunEntityId: {
+  /**
+   * Data-last: choose one activity for a series of annotations.
+   *
+   * **Example** (Reuse a generating activity)
+   *
+   * ```ts
+   * import { mintRunEntityId } from "@beep/annotation/Generation"
+   * import { AnnotationId } from "@beep/annotation/AnnotationId"
+   * import { ActivityId } from "@beep/schema/ContentHash"
+   * import * as Effect from "effect/Effect"
+   *
+   * const forActivity = mintRunEntityId(
+   *   ActivityId.make("sha256:2a2b259a63e6402ee336c2e1d4f1023b98bee9880bfa586fface844bca277388")
+   * )
+   * const content = AnnotationId.make("sha256:8a816f6d07f571cb31aba23d9650d0cb67c72ce6832c12b6c89f388b6fd9ddb9")
+   * Effect.isEffect(forActivity(content)) // => true
+   * ```
+   */
   (activity: ActivityId): (content: AnnotationId) => Effect.Effect<RunEntityId, PreimageMintError, Digest.Digest>
+  /**
+   * Data-first: supply the annotation and generating activity together.
+   *
+   * **Example** (Construct the effect that mints the generation identifier)
+   *
+   * ```ts
+   * import { mintRunEntityId } from "@beep/annotation/Generation"
+   * import { AnnotationId } from "@beep/annotation/AnnotationId"
+   * import { ActivityId } from "@beep/schema/ContentHash"
+   * import * as Effect from "effect/Effect"
+   *
+   * const run = mintRunEntityId(
+   *   AnnotationId.make("sha256:8a816f6d07f571cb31aba23d9650d0cb67c72ce6832c12b6c89f388b6fd9ddb9"),
+   *   ActivityId.make("sha256:2a2b259a63e6402ee336c2e1d4f1023b98bee9880bfa586fface844bca277388")
+   * )
+   * Effect.isEffect(run) // => true
+   * ```
+   */
   (content: AnnotationId, activity: ActivityId): Effect.Effect<RunEntityId, PreimageMintError, Digest.Digest>
 } = dual(
   2,
