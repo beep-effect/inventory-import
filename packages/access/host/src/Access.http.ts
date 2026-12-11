@@ -8,6 +8,7 @@
  * @packageDocumentation
  */
 
+import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 import * as HttpServerRequest from "effect/http/HttpServerRequest"
@@ -93,7 +94,9 @@ export const identityEndpoints = Effect.gen(function* () {
  * @category programs
  */
 export const peopleEndpoints = Effect.gen(function* () {
-  const ports = yield* Effect.context<PeopleStore | GroupStore | SecureRandom.SecureRandom>()
+  const ports = yield* Effect.context<PeopleStore | GroupStore | SecureRandom.SecureRandom>().pipe(
+    Effect.map(Context.pick(PeopleStore, GroupStore, SecureRandom.SecureRandom))
+  )
   const list = Effect.fn("people.list")(function* (): Effect.fn.Return<
     ReadonlyArray<Person>,
     StorageUnavailable,

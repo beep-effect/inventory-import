@@ -491,7 +491,7 @@ const groups = [
   () => Response.json({ id: "org_prairie" }),
   () => Response.json({ id: "team_1", name: "Trial floor", members: [] }),
   () => Response.json({ id: "team_1", name: "Trial warehouse", members: [] }),
-  () => Response.json({ id: "team_1", name: "Trial warehouse", members: ["mem_dana"] }),
+  () => Response.json({ id: "team_1", name: "Trial warehouse", members: ["mem_reviewer"] }),
   () => Response.json({ _tag: "GroupNotFound" }, { status: 404 }),
   () =>
     Response.json(
@@ -552,7 +552,7 @@ it.effect(
       "/api/v1/people/teams/team_1/members",
       "/api/v1/people/teams/team_1/members",
       "/api/auth/organization/add-team-member",
-      "/api/v1/people/teams/team_1/members/mem_dana",
+      "/api/v1/people/teams/team_1/members/mem_reviewer",
       "/api/v1/people/teams/team_1",
       "/api/v1/people/teams",
       "/api/v1/people/roles",
