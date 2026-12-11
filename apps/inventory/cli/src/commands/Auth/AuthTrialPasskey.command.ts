@@ -454,8 +454,8 @@ const verifyPreviewRegistrationRefusals = Effect.fn("AuthTrialPasskey.verifyPrev
       cookies: input.apiSession
     }).pipe(Effect.flatMap((response) => decoded({ response, schema: Passkeys, what: "The reviewer's passkeys" })))
     yield* holds({
-      ok: listed.length === 1,
-      message: `Preview registration left ${listed.length} passkeys instead of 1.`
+      ok: A.isReadonlyArrayEmpty(listed),
+      message: `Preview registration left ${listed.length} passkeys instead of 0.`
     })
   }
 )
@@ -490,16 +490,6 @@ const removePasskeyOnScreen = Effect.fn("AuthTrialPasskey.removePasskeyOnScreen"
   }).pipe(Effect.flatMap((response) => decoded({ response, schema: Passkeys, what: "The passkeys left" })))
   yield* holds({ ok: A.isReadonlyArrayEmpty(left), message: "The passkey remained registered after screen removal." })
   yield* closeDialog({ dialog, name: "Passkeys" })
-  yield* signOutAccountMenu({ page: input.page, menuButton: reviewerMenuButton })
-  yield* send({
-    origin: input.origin,
-    method: "POST",
-    path: "/api/auth/sign-out",
-    status: 200,
-    what: "Signing out the passkey API verification session",
-    cookies: input.apiSession,
-    body: {}
-  })
   yield* Console.log(
     `Screen [passkey-remove]: opened "Passkeys", clicked "Remove ${passkeyName}", read "No passkeys registered.", and confirmed 0 passkeys remain via API.`
   )
@@ -518,6 +508,7 @@ const journey = Effect.gen(function* (): Effect.fn.Return<
 
   yield* enrollPasskeyOnScreen({ page, password })
   yield* signInPasskeyOnScreen({ page })
+  yield* verifyPreviewAuthRefusals({ origin, host, previewOrigin, page })
 
   const apiSession = yield* signIn({
     origin,
@@ -525,12 +516,21 @@ const journey = Effect.gen(function* (): Effect.fn.Return<
     password,
     what: "The reviewer's API verification session"
   })
-  yield* verifyPreviewAuthRefusals({ origin, host, previewOrigin, page })
+  yield* removePasskeyOnScreen({ origin, page, apiSession })
   yield* verifyPreviewRegistrationRefusals({ origin, host, previewOrigin, page, apiSession })
   yield* Console.log(
-    `Refused preview origin (${previewOrigin}) on passkey authentication (403 CrossSiteRequest, 400 AUTHENTICATION_FAILED), registration (403 CrossSiteRequest, 400 FAILED_TO_VERIFY_REGISTRATION, count stayed 1), and browser preview rpId (SecurityError).`
+    `Refused preview origin (${previewOrigin}) on passkey authentication (403 CrossSiteRequest, 400 AUTHENTICATION_FAILED), registration (403 CrossSiteRequest, 400 FAILED_TO_VERIFY_REGISTRATION, count stayed 0), and browser preview rpId (SecurityError).`
   )
-  yield* removePasskeyOnScreen({ origin, page, apiSession })
+  yield* signOutAccountMenu({ page, menuButton: reviewerMenuButton })
+  yield* send({
+    origin,
+    method: "POST",
+    path: "/api/auth/sign-out",
+    status: 200,
+    what: "Signing out the passkey API verification session",
+    cookies: apiSession,
+    body: {}
+  })
 }).pipe(Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }))
 
 /**
