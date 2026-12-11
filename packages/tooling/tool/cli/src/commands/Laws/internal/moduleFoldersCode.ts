@@ -4,11 +4,11 @@
  * (`beep.modules` in its `package.json`) and its context, never against a folder this code names, so a module is
  * placed the day its package lists it.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-a-web-package-has-module-folders-named-for-what-the-person-sees
  * decision: 2026-11-30-only-the-contexts-own-files-sit-at-a-module-packages-root
  * decision: 2026-11-30-every-test-of-a-module-package-sits-in-a-modules-folder
- *
- * **Details**
  *
  * Under the package's source root (a package's `src`, the app's web folder) a file sits in one of these places:
  *

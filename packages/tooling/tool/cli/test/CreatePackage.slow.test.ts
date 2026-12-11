@@ -6,6 +6,8 @@
  * web and review packages are made with a first module, as a package with module folders is, and their shells write
  * its data file: `laws module-folders` and the other laws of the UI grammar pass them clean.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-create-package-round-two
  * decision: 2026-11-30-create-package-names-a-new-module-packages-first-module
  *
