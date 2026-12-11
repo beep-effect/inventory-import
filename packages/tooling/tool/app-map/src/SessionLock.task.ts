@@ -11,6 +11,7 @@ import * as FileSystem from "effect/FileSystem"
 import * as O from "effect/Option"
 import * as Path from "effect/Path"
 import type * as PlatformError from "effect/PlatformError"
+import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Stream from "effect/Stream"
@@ -50,9 +51,16 @@ const processStart = Effect.fn("Map.processStart")(function* (
   pid: number
 ): Effect.fn.Return<string | undefined, Failure, FileSystem.FileSystem> {
   const fs = yield* FileSystem.FileSystem
-  const stat = yield* fs
-    .readFileString("/proc/" + pid + "/stat")
-    .pipe(Effect.catchReason("PlatformError", "NotFound", () => Effect.undefined))
+  const stat = yield* fs.readFileString("/proc/" + pid + "/stat").pipe(
+    Effect.catchReasons("PlatformError", {
+      NotFound: () => Effect.undefined,
+      // Linux procfs returns ESRCH on read when the process exits after open.
+      Unknown: (reason, error) =>
+        P.hasProperty(reason.cause, "code") && (reason.cause.code === "ESRCH" || reason.cause.code === "ENOENT")
+          ? Effect.undefined
+          : Effect.fail(error)
+    })
+  )
   if (stat === undefined) return undefined
   // The command name in parentheses may itself contain spaces and closing parentheses.
   const close = Str.lastIndexOf(stat, ")")
