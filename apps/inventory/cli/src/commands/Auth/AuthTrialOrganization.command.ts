@@ -104,10 +104,11 @@ export declare namespace ReadySession {
 
 const OrganizationList = S.Array(OrganizationRecord)
 
-/** Select Prairie as the active organization for the held session cookies. */
-const selectPrairie = Effect.fn("AuthTrialOrganization.selectPrairie")(function* (input: {
+/** Select an active organization for the held session cookies. */
+const selectOrganization = Effect.fn("AuthTrialOrganization.selectOrganization")(function* (input: {
   readonly origin: string
   readonly cookies: Cookies.Cookies
+  readonly organizationId: string
   readonly what: string
 }): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
   const response = yield* send({
@@ -116,7 +117,7 @@ const selectPrairie = Effect.fn("AuthTrialOrganization.selectPrairie")(function*
     path: "/api/auth/organization/set-active",
     status: 200,
     cookies: input.cookies,
-    body: { organizationId: prairieId },
+    body: { organizationId: input.organizationId },
     what: input.what
   })
   return kept({ held: input.cookies, response })
@@ -210,7 +211,7 @@ const verifyReadBack = Effect.fn("AuthTrialOrganization.verifyReadBack")(functio
   })
 })
 
-/** Verify a non-admin impersonated session as Dana is refused with 403 when updating Prairie. */
+/** Verify a non-admin impersonated session as Dana is refused with 403 when updating Northline. */
 const verifyNonAdminRefusal = Effect.fn("AuthTrialOrganization.verifyNonAdminRefusal")(function* (input: {
   readonly origin: string
   readonly operatorPassword: Redacted.Redacted<string>
@@ -231,21 +232,22 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialOrganization.verifyNonAdminRef
     what: "Opening Dana's impersonated session"
   })
   const asDana = kept({ held: operatorCookies, response: impersonated })
-  const danaOnPrairie = yield* selectPrairie({
+  const danaOnNorthline = yield* selectOrganization({
     origin: input.origin,
     cookies: asDana,
-    what: "Selecting Prairie as Dana"
+    organizationId: northlineId,
+    what: "Selecting Northline as Dana"
   })
   const refused = yield* send({
     origin: input.origin,
     method: "POST",
     path: "/api/auth/organization/update",
     status: 403,
-    cookies: danaOnPrairie,
-    body: { organizationId: prairieId, data: { name: "Prairie Refused" } },
-    what: "A non-admin update to Prairie"
+    cookies: danaOnNorthline,
+    body: { organizationId: northlineId, data: { name: "Northline Refused" } },
+    what: "A non-admin update to Northline"
   })
-  const refusal = yield* refusalOf({ response: refused, what: "A non-admin update to Prairie" })
+  const refusal = yield* refusalOf({ response: refused, what: "A non-admin update to Northline" })
   yield* holds({
     ok: refusal.code === "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION",
     message: "The non-admin organization update returned an unexpected refusal code."
@@ -255,7 +257,8 @@ const verifyNonAdminRefusal = Effect.fn("AuthTrialOrganization.verifyNonAdminRef
     method: "POST",
     path: "/api/auth/admin/stop-impersonating",
     status: 200,
-    cookies: danaOnPrairie,
+    cookies: danaOnNorthline,
+    body: {},
     what: "Stopping Dana's impersonation"
   })
 })
@@ -270,7 +273,12 @@ const verify = Effect.gen(function* () {
     password: reviewerPassword,
     what: "The reviewer's sign-in"
   })
-  const cookies = yield* selectPrairie({ origin, cookies: signedIn, what: "Selecting Prairie as reviewer" })
+  const cookies = yield* selectOrganization({
+    origin,
+    cookies: signedIn,
+    organizationId: prairieId,
+    what: "Selecting Prairie as reviewer"
+  })
   const before = yield* readSession({
     origin,
     cookies,
@@ -288,7 +296,9 @@ const verify = Effect.gen(function* () {
   )
 
   yield* verifyNonAdminRefusal({ origin, operatorPassword })
-  yield* Console.log("Refused a non-admin rename as Dana (HTTP 403 YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION).")
+  yield* Console.log(
+    "Refused a non-admin rename of Northline as Dana (HTTP 403 YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION)."
+  )
 
   yield* send({
     origin,

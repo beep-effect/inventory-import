@@ -208,7 +208,7 @@ const organization = [
     Response.json({ status: "Ready", actor: { organizationId: "org_prairie", organizationName: "Prairie Updated" } }),
   session("operator"),
   session("as-dana"),
-  () => Response.json({ id: "org_prairie" }),
+  () => Response.json({ id: "org_northline" }),
   () =>
     Response.json({ code: "YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_ORGANIZATION", message: "Forbidden" }, { status: 403 }),
   session("operator-again"),
