@@ -17,9 +17,10 @@ import * as Base64Url from "effect/encoding/Base64Url"
 
 import { agentAuth } from "@better-auth/agent-auth"
 import type { GenericEndpointContext } from "@better-auth/core"
+import type { BetterAuthPlugin } from "better-auth"
 import { APIError } from "better-auth/api"
 
-import { HookRefused, hook } from "@beep/better-auth/Hooks"
+import { HookRefused, hookAwaited } from "@beep/better-auth/Hooks"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { OrganizationId, UserId } from "@inventory/kernel/Ids"
@@ -238,12 +239,18 @@ export const agentAccess = (input: { readonly readItems: O.Option<AgentItemsRead
         userId: agentSession.userId,
         ctx,
         readItems: input.readItems
-      }).pipe(hook)
+      }).pipe(hookAwaited)
   })
+  // Namespace Agent Auth's device-code endpoint key so it does not overwrite deviceAuthorization's /device/code route.
+  const { deviceCode, ...otherEndpoints } = plugin.endpoints
+  const namespaced: BetterAuthPlugin = {
+    ...plugin,
+    endpoints: { ...otherEndpoints, agentDeviceCode: deviceCode }
+  }
   return {
     id: plugin.id,
     stores: PluginStores.Enum.Postgres,
-    plugins: [plugin],
+    plugins: [namespaced],
     disabledPaths: []
   }
 }

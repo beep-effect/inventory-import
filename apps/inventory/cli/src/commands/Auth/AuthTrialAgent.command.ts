@@ -24,6 +24,9 @@ import * as Signature from "effect/crypto/Signature"
 import type * as Cookies from "effect/http/Cookies"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
+import type * as HttpClientResponse from "effect/http/HttpClientResponse"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
 
 import type { AgentKeyPair } from "@inventory/access-host/AgentAuth"
 import {
@@ -59,17 +62,28 @@ class DiscoveryReply extends S.Opaque<DiscoveryReply, { readonly brand: unique s
   }).pipe($I.annotate("DiscoveryReply", { description: "Discovery payload at /.well-known/agent-configuration" }))
 ) {}
 
+// literal-case: Agent Auth wire lifecycle statuses returned by the server plugin
+const AgentRecordStatus = LiteralKit([
+  "pending",
+  "pending_enrollment",
+  "active",
+  "revoked",
+  "expired",
+  "rejected",
+  "claimed"
+]).pipe($I.annotate("AgentRecordStatus", { description: "Lifecycle status returned for an Agent Auth host or agent" }))
+
 class HostCreated extends S.Opaque<HostCreated, { readonly brand: unique symbol }>()(
   S.Struct({
     hostId: S.String.pipe(S.annotateKey({ description: "The created host identifier" })),
-    status: S.String.pipe(S.annotateKey({ description: "The host status" }))
+    status: AgentRecordStatus.pipe(S.annotateKey({ description: "The host status" }))
   }).pipe($I.annotate("HostCreated", { description: "Host creation payload from /host/create" }))
 ) {}
 
 class AgentRegistered extends S.Opaque<AgentRegistered, { readonly brand: unique symbol }>()(
   S.Struct({
     agent_id: S.String.pipe(S.annotateKey({ description: "The registered agent identifier" })),
-    status: S.String.pipe(S.annotateKey({ description: "The agent status" }))
+    status: AgentRecordStatus.pipe(S.annotateKey({ description: "The agent status" }))
   }).pipe($I.annotate("AgentRegistered", { description: "Agent registration payload from /agent/register" }))
 ) {}
 
@@ -92,7 +106,7 @@ class ExecuteSuccess extends S.Opaque<ExecuteSuccess, { readonly brand: unique s
 class RevokeReply extends S.Opaque<RevokeReply, { readonly brand: unique symbol }>()(
   S.Struct({
     agent_id: S.String.pipe(S.annotateKey({ description: "The revoked agent identifier" })),
-    status: S.String.pipe(S.annotateKey({ description: "The revoked status" }))
+    status: AgentRecordStatus.pipe(S.annotateKey({ description: "The revoked status" }))
   }).pipe($I.annotate("RevokeReply", { description: "Agent revocation payload from /agent/revoke" }))
 ) {}
 
@@ -162,7 +176,7 @@ const registerAgent = Effect.fn("TrialAgent.registerAgent")(function* (input: {
   })
   const registered = yield* decoded({ response, schema: AgentRegistered, what: input.what })
   yield* holds({
-    ok: registered.status === "active",
+    ok: AgentRecordStatus.is.active(registered.status),
     message: `${input.what} returned status ${registered.status} instead of active.`
   })
   return registered.agent_id
@@ -195,6 +209,37 @@ const grantPrairieRead = Effect.fn("TrialAgent.grantPrairieRead")(function* (inp
   })
 })
 
+const executeCapability = Effect.fn("TrialAgent.executeCapability")(function* (input: {
+  readonly origin: string
+  readonly hostId: string
+  readonly agentId: string
+  readonly agentKeys: AgentKeyPair
+  readonly organizationId: string
+  readonly status: number
+  readonly what: string
+}): Effect.fn.Return<
+  HttpClientResponse.HttpClientResponse,
+  CommandFailed,
+  HttpClient.HttpClient | Signature.Signature
+> {
+  const agentJwt = yield* issueJwt({
+    privateKey: input.agentKeys.privateKey,
+    typ: "agent+jwt",
+    origin: input.origin,
+    iss: input.hostId,
+    sub: input.agentId
+  })
+  return yield* send({
+    origin: input.origin,
+    method: "POST",
+    path: "/api/auth/capability/execute",
+    status: input.status,
+    headers: { authorization: `Bearer ${agentJwt}` },
+    body: { capability: agentListItemsCapability, arguments: { organizationId: input.organizationId } },
+    what: input.what
+  })
+})
+
 const executeOk = Effect.fn("TrialAgent.executeOk")(function* (input: {
   readonly origin: string
   readonly hostId: string
@@ -203,22 +248,7 @@ const executeOk = Effect.fn("TrialAgent.executeOk")(function* (input: {
   readonly organizationId: string
   readonly what: string
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient | Signature.Signature> {
-  const agentJwt = yield* issueJwt({
-    privateKey: input.agentKeys.privateKey,
-    typ: "agent+jwt",
-    origin: input.origin,
-    iss: input.hostId,
-    sub: input.agentId
-  })
-  const response = yield* send({
-    origin: input.origin,
-    method: "POST",
-    path: "/api/auth/capability/execute",
-    status: 200,
-    headers: { authorization: `Bearer ${agentJwt}` },
-    body: { capability: agentListItemsCapability, arguments: { organizationId: input.organizationId } },
-    what: input.what
-  })
+  const response = yield* executeCapability({ ...input, status: 200 })
   const result = yield* decoded({ response, schema: ExecuteSuccess, what: input.what })
   yield* holds({
     ok: result.data.organizationId === input.organizationId,
@@ -236,20 +266,13 @@ const executeRefused = Effect.fn("TrialAgent.executeRefused")(function* (input: 
   readonly what: string
   readonly message: string
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient | Signature.Signature> {
-  const agentJwt = yield* issueJwt({
-    privateKey: input.agentKeys.privateKey,
-    typ: "agent+jwt",
+  const response = yield* executeCapability({
     origin: input.origin,
-    iss: input.hostId,
-    sub: input.agentId
-  })
-  const response = yield* send({
-    origin: input.origin,
-    method: "POST",
-    path: "/api/auth/capability/execute",
+    hostId: input.hostId,
+    agentId: input.agentId,
+    agentKeys: input.agentKeys,
+    organizationId: input.organizationId,
     status: 403,
-    headers: { authorization: `Bearer ${agentJwt}` },
-    body: { capability: agentListItemsCapability, arguments: { organizationId: input.organizationId } },
     what: input.what
   })
   const refused = yield* decoded({ response, schema: AgentErrorReply, what: input.what })
@@ -294,7 +317,10 @@ const verify = Effect.fn("TrialAgent.verify")(
       what: "Creating an Agent Auth host"
     })
     const host = yield* decoded({ response: hostResponse, schema: HostCreated, what: "Creating an Agent Auth host" })
-    yield* holds({ ok: host.status === "active", message: "The created Agent Auth host did not become active." })
+    yield* holds({
+      ok: AgentRecordStatus.is.active(host.status),
+      message: "The created Agent Auth host did not become active."
+    })
 
     const agentAKeys = yield* newKeyPair
     const agentAId = yield* registerAgent({
@@ -388,7 +414,10 @@ const verify = Effect.fn("TrialAgent.verify")(
       what: "Revoking Agent B"
     })
     const revokedB = yield* decoded({ response: revokeBResponse, schema: RevokeReply, what: "Revoking Agent B" })
-    yield* holds({ ok: revokedB.status === "revoked", message: "Revoking Agent B did not report status revoked." })
+    yield* holds({
+      ok: AgentRecordStatus.is.revoked(revokedB.status),
+      message: "Revoking Agent B did not report status revoked."
+    })
     yield* executeRefused({
       origin,
       hostId: host.hostId,

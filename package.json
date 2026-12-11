@@ -87,7 +87,8 @@
     "@distilled.cloud/resend": "file:vendor/distilled/resend-70dd6f7.tgz",
     "@distilled.cloud/s3": "file:vendor/alchemy/distilled.cloud-s3-62821d8.tgz",
     "@distilled.cloud/upload": "file:vendor/alchemy/distilled.cloud-upload-62821d8.tgz",
-    "alchemy": "file:vendor/alchemy/alchemy-62821d8.tgz"
+    "alchemy": "file:vendor/alchemy/alchemy-62821d8.tgz",
+    "better-call": "1.4.6"
   },
   "engines": {
     "node": ">=22"

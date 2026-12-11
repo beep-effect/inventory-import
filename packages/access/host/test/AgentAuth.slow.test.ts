@@ -6,6 +6,8 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertDefined } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
@@ -75,12 +77,10 @@ class CreatedHostReply extends S.Opaque<CreatedHostReply, { readonly brand: uniq
   }).pipe($I.annotate("CreatedHostReply", { description: "Response returned after creating an agent host" }))
 ) {}
 
-class RegisteredAgentReply extends S.Opaque<RegisteredAgentReply, { readonly brand: unique symbol }>()(
-  S.Struct({
-    agent_id: S.String.pipe(S.annotateKey({ description: "The registered agent identifier" })),
-    status: S.String.pipe(S.annotateKey({ description: "The registered agent status" }))
-  }).pipe($I.annotate("RegisteredAgentReply", { description: "Response returned after registering a delegated agent" }))
-) {}
+const RegisteredAgentReply = S.Struct({
+  agent_id: S.String.pipe(S.annotateKey({ description: "The registered agent identifier" })),
+  status: S.String.pipe(S.annotateKey({ description: "The registered agent status" }))
+}).pipe($I.annotate("RegisteredAgentReply", { description: "Response returned after registering a delegated agent" }))
 
 class GrantedReply extends S.Opaque<GrantedReply, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -111,73 +111,58 @@ class AgentProtocolError extends S.Opaque<AgentProtocolError, { readonly brand: 
   }).pipe($I.annotate("AgentProtocolError", { description: "An error payload from Agent Auth" }))
 ) {}
 
-interface MutableMemberRow {
-  readonly id: string
-  readonly userId: string
-  readonly organizationId: string
-  readonly role: string
-  readonly createdAt: Date
-  removedAt?: string
+const updateTable = ({
+  rows,
+  table,
+  update
+}: {
+  readonly rows: MemoryDB
+  readonly table: string
+  readonly update: (row: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>
+}): void => {
+  const found = rows[table]
+  assertDefined(found)
+  rows[table] = A.map(found, update)
 }
 
-interface MutableGrantRow {
-  readonly id: string
-  readonly agentId: string
-  readonly capability: string
-  expiresAt?: Date
-}
-
-interface AgentMemoryStore extends MemoryDB {
-  readonly member: ReadonlyArray<MutableMemberRow>
-  readonly agentHost: ReadonlyArray<Record<string, unknown>>
-  readonly agent: ReadonlyArray<Record<string, unknown>>
-  readonly agentCapabilityGrant: ReadonlyArray<MutableGrantRow>
-  readonly approvalRequest: ReadonlyArray<Record<string, unknown>>
-}
-
-const seedRows = Effect.fnUntraced(function* (): Effect.fn.Return<
-  { readonly rows: AgentMemoryStore; readonly anaMember: MutableMemberRow },
-  AuthCallFailed
-> {
+const seedRows = Effect.fnUntraced(function* (): Effect.fn.Return<MemoryDB, AuthCallFailed> {
   const hashed = yield* Effect.tryPromise({ try: () => hashPassword(password), catch: rejectedAuthCall })
-  const anaMember: MutableMemberRow = {
-    id: "mem_ana_prairie",
-    userId: anaId,
-    organizationId: prairie,
-    role: "admin",
-    createdAt: timestamp
-  }
   return {
-    anaMember,
-    rows: {
-      user: [
-        { id: anaId, name: "Ana", email: anaEmail, emailVerified: true, createdAt: timestamp, updatedAt: timestamp }
-      ],
-      account: [
-        {
-          id: "acct_ana",
-          userId: anaId,
-          accountId: anaId,
-          providerId: "credential",
-          password: hashed,
-          createdAt: timestamp,
-          updatedAt: timestamp
-        }
-      ],
-      session: [],
-      verification: [],
-      organization: [
-        { id: prairie, name: "Prairie", slug: "prairie", createdAt: timestamp },
-        { id: northline, name: "Northline", slug: "northline", createdAt: timestamp }
-      ],
-      member: [anaMember],
-      team: [],
-      teamMember: [],
-      agentHost: [],
-      agent: [],
-      agentCapabilityGrant: [],
-      approvalRequest: []
-    }
+    user: [
+      { id: anaId, name: "Ana", email: anaEmail, emailVerified: true, createdAt: timestamp, updatedAt: timestamp }
+    ],
+    account: [
+      {
+        id: "acct_ana",
+        userId: anaId,
+        accountId: anaId,
+        providerId: "credential",
+        password: hashed,
+        createdAt: timestamp,
+        updatedAt: timestamp
+      }
+    ],
+    session: [],
+    verification: [],
+    organization: [
+      { id: prairie, name: "Prairie", slug: "prairie", createdAt: timestamp },
+      { id: northline, name: "Northline", slug: "northline", createdAt: timestamp }
+    ],
+    member: [
+      {
+        id: "mem_ana_prairie",
+        userId: anaId,
+        organizationId: prairie,
+        role: "admin",
+        createdAt: timestamp
+      }
+    ],
+    team: [],
+    teamMember: [],
+    agentHost: [],
+    agent: [],
+    agentCapabilityGrant: [],
+    approvalRequest: []
   }
 })
 
@@ -224,7 +209,7 @@ const registerDelegatedAgent = Effect.fnUntraced(function* (input: {
   readonly hostKeys: AgentKeyPair
   readonly agentKeys: AgentKeyPair
   readonly name: string
-}): Effect.fn.Return<RegisteredAgentReply, AuthCallFailed | S.SchemaError, Signature.Signature> {
+}): Effect.fn.Return<typeof RegisteredAgentReply.Type, AuthCallFailed | S.SchemaError, Signature.Signature> {
   const iat = nowSeconds()
   const hostJwt = yield* signAgentJwt({
     privateKey: input.hostKeys.privateKey,
@@ -345,7 +330,7 @@ layer(cryptoLayer)("AgentAuth", (it) => {
       Scope.Scope | Signature.Signature
     > {
       const publicUrl = yield* S.decodeEffect(PublicUrl)(new URL(issuer))
-      const { rows, anaMember } = yield* seedRows()
+      const rows = yield* seedRows()
       const storageDown = yield* Ref.make(false)
       const readItems = (organizationId: OrganizationId) =>
         Ref.get(storageDown).pipe(
@@ -459,7 +444,11 @@ layer(cryptoLayer)("AgentAuth", (it) => {
       const wrongOrgError = yield* readJson(AgentProtocolError)(wrongOrg)
       expect(wrongOrgError.error).toBe("constraint_violated")
 
-      anaMember.removedAt = "2026-12-11T00:00:00.000Z"
+      updateTable({
+        rows,
+        table: "member",
+        update: (row) => (row["id"] === "mem_ana_prairie" ? { ...row, removedAt: "2026-12-11T00:00:00.000Z" } : row)
+      })
       const removedMemberAnswer = yield* executeWithAgent({
         auth: builtAuth,
         hostId: createdHost.hostId,
@@ -468,7 +457,11 @@ layer(cryptoLayer)("AgentAuth", (it) => {
         organizationId: prairie
       })
       expect(removedMemberAnswer.status).toBe(403)
-      delete anaMember.removedAt
+      updateTable({
+        rows,
+        table: "member",
+        update: (row) => (row["id"] === "mem_ana_prairie" ? { ...row, removedAt: null } : row)
+      })
 
       yield* Ref.set(storageDown, true)
       const unavailable = yield* executeWithAgent({
@@ -510,9 +503,11 @@ layer(cryptoLayer)("AgentAuth", (it) => {
         organizationId: prairie
       })
       expect(executedB.status).toBe(200)
-      for (const grantRow of rows.agentCapabilityGrant) {
-        if (grantRow.agentId === agentB.agent_id) grantRow.expiresAt = timestamp
-      }
+      updateTable({
+        rows,
+        table: "agentCapabilityGrant",
+        update: (row) => (row["agentId"] === agentB.agent_id ? { ...row, expiresAt: timestamp } : row)
+      })
       const expiredB = yield* executeWithAgent({
         auth: builtAuth,
         hostId: createdHost.hostId,
