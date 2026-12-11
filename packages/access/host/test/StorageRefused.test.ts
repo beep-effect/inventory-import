@@ -114,7 +114,12 @@ const unreadSessions = Layer.effect(
       removeTeamMember,
       createOrgRole
     }
-    return BetterAuth.of({ handle, endpoint, session, api, publicOrigin })
+    const adapter: BetterAuthShape["adapter"] = {
+      findOne: () => Effect.fail(fails),
+      findMany: () => Effect.fail(fails),
+      count: () => Effect.fail(fails)
+    }
+    return BetterAuth.of({ handle, endpoint, session, api, adapter, publicOrigin })
   })
 )
 

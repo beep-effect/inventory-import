@@ -11,12 +11,11 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 
-import { Drizzle } from "@alchemy.run/better-auth/Drizzle"
 import { WorkerEnvironment } from "@alchemy.run/cloudflare"
 
 import { trialDirectory } from "@inventory/access-host/DirectoryHandoff"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
-import { trialAdapterOptions, trialConnection, trialDatabase } from "@inventory/access-host/TrialPostgres"
+import { trialBrowserDatabaseLayer, trialConnection } from "@inventory/access-host/TrialPostgres"
 import { Invariant } from "@inventory/kernel/Invariant"
 import type { SessionLookupShape } from "@inventory/kernel/SessionLookup"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
@@ -62,7 +61,7 @@ export const modelServices = <A, E, R>(platform: Layer.Layer<A, E, R>) =>
           )
           const integratedContext = yield* Layer.build(
             sessionsOver({
-              auth: Drizzle(Effect.map(connection, trialDatabase), trialAdapterOptions),
+              auth: trialBrowserDatabaseLayer({ connection, database }),
               directory: trialDirectory(connection),
               secureCookies
             })

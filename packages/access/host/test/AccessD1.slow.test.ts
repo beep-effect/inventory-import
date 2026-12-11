@@ -88,14 +88,13 @@ const signInLayer = Layer.unwrap(
     })
   })
 )
+const testConfig = ConfigProvider.layer(
+  ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters" })
+)
 const adapters = Layer.mergeAll(PeopleStoreD1, GroupStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(
   Layer.provideMerge(signInLayer),
   Layer.provideMerge(database),
-  Layer.provide(
-    ConfigProvider.layer(
-      ConfigProvider.fromUnknown({ BETTER_AUTH_SECRET: "a-test-secret-that-is-at-least-32-characters" })
-    )
-  )
+  Layer.provide(testConfig)
 )
 
 const signInAs = Effect.fnUntraced(function* (email: string): Effect.fn.Return<globalThis.Headers, never, BetterAuth> {
@@ -219,6 +218,14 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       assertNone(stale)
       const fallback = yield* directory.actorFor(SignedInUser.make(Struct.assign(selected, { active: O.none() })))
       assertSome(fallback, prairieDana)
+      const caseInsensitive = yield* people.accountByEmail(
+        Result.getOrThrow(AccountEmail.decodeResult("DANA@EXAMPLE-WORKS.TEST"))
+      )
+      assertSome(caseInsensitive, Account.make({ userId: danaUser, name: seededDana.name }))
+      const missingAccount = yield* people.accountByEmail(
+        Result.getOrThrow(AccountEmail.decodeResult("nobody@example-works.test"))
+      )
+      assertNone(missingAccount)
     })
   )
 
@@ -916,28 +923,51 @@ layer(adapters, { buildPerTest: true })("the access adapters on D1", (it) => {
       expect(refusals).toEqual(A.makeBy(4, () => StorageUnavailable.make({ during: "Write" })))
     })
   )
+
+  it.effect(
+    "keeps team and grant reads working when an unrelated member row stores an overlong name",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, StorageUnavailable, GroupStore | SqlClient.SqlClient> {
+      const groups = yield* GroupStore
+      const sql = yield* SqlClient.SqlClient
+      const longName = A.join(
+        A.makeBy(250, () => "a"),
+        ""
+      )
+      yield* sql`INSERT INTO member (id, organizationId, name, role, createdAt)
+        VALUES ('mem_long_name', ${prairie}, ${longName}, 'viewer', '2026-11-14T00:00:00.000Z')`.pipe(Effect.orDie)
+
+      const teams = yield* groups.listTeams(prairie)
+      const grants = yield* groups.listGrants(prairie)
+      expect(teams).toEqual([])
+      expect(grants).toEqual([])
+    })
+  )
 })
 
-layer(HeaderSessions.pipe(Layer.provide(MemberDirectoryD1), Layer.provide(database)))(
-  "the test session header",
-  (it) => {
-    it.effect(
-      "defaults only an omitted header and refuses malformed and unknown members in the same words",
-      Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable | void, SessionLookup> {
-        const sessions = yield* SessionLookup
-        const omitted = yield* sessions.verdictOf(Headers.empty)
-        expect(omitted.member).toEqual(prairieDana)
-        const known = yield* sessions.verdictOf(Headers.set(Headers.empty, actingAsHeader, marcus))
-        expect(known.member).toEqual(
-          Member.make(Struct.assign(prairieDana, { id: marcus, name: seededMarcus.name, role: seededMarcus.role }))
-        )
-        for (const value of ["!", MemberId.make("mem_unknown")]) {
-          const rejected = yield* sessions
-            .verdictOf(Headers.set(Headers.empty, actingAsHeader, value))
-            .pipe(Effect.asVoid, Effect.flip)
-          expect(rejected).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
-        }
-      })
-    )
-  }
-)
+layer(
+  HeaderSessions.pipe(
+    Layer.provide(MemberDirectoryD1),
+    Layer.provide(signInLayer),
+    Layer.provide(database),
+    Layer.provide(testConfig)
+  )
+)("the test session header", (it) => {
+  it.effect(
+    "defaults only an omitted header and refuses malformed and unknown members in the same words",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, NotSignedIn | StorageUnavailable | void, SessionLookup> {
+      const sessions = yield* SessionLookup
+      const omitted = yield* sessions.verdictOf(Headers.empty)
+      expect(omitted.member).toEqual(prairieDana)
+      const known = yield* sessions.verdictOf(Headers.set(Headers.empty, actingAsHeader, marcus))
+      expect(known.member).toEqual(
+        Member.make(Struct.assign(prairieDana, { id: marcus, name: seededMarcus.name, role: seededMarcus.role }))
+      )
+      for (const value of ["!", MemberId.make("mem_unknown")]) {
+        const rejected = yield* sessions
+          .verdictOf(Headers.set(Headers.empty, actingAsHeader, value))
+          .pipe(Effect.asVoid, Effect.flip)
+        expect(rejected).toEqual(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+      }
+    })
+  )
+})

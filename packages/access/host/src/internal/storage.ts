@@ -20,8 +20,9 @@ import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { storageUnreachable } from "@inventory/kernel/Storage"
 
 /**
- * A read through `SqlSchema`: the database failing is "read"; a Schema refusing our own request or our own rows dies,
- * and so does a Drizzle select that could not be built (a `D1Error` at `encode`): right code rules both out.
+ * A read through `SqlSchema` or Better Auth's adapter: the database failing is "read"; a Schema refusing our own
+ * request or our own rows dies, and so does a Drizzle select that could not be built (a `D1Error` at `encode`): right
+ * code rules both out.
  *
  * **Example** (Reporting a failed people query as a read)
  *
@@ -41,10 +42,11 @@ import { storageUnreachable } from "@inventory/kernel/Storage"
 export const readRefused =
   (query: string) =>
   <A, R>(
-    effect: Effect.Effect<A, SqlError.SqlError | S.SchemaError | D1Error, R>
+    effect: Effect.Effect<A, BetterAuthError | SqlError.SqlError | S.SchemaError | D1Error, R>
   ): Effect.Effect<A, StorageUnavailable, R> => {
     const defect = (why: string) => Effect.die(Invariant.make({ message: `${query}: ${why}` }))
     return Effect.catchTags(effect, {
+      BetterAuthError: (failure) => storageUnreachable({ during: "Read", failure }),
       SchemaError: () => defect("its request or the stored rows failed their own Schema"),
       SqlError: (failure) => storageUnreachable({ during: "Read", failure }),
       D1Error: (failure) =>

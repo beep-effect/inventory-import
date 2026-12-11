@@ -124,12 +124,7 @@ export const sessionsOver = <E, R, E2, R2>(stores: {
   readonly auth: Layer.Layer<AuthDatabase, E, R>
   readonly directory: Layer.Layer<MemberDirectory, E2, R2>
   readonly secureCookies: boolean
-}) =>
-  SessionLookupLive.pipe(
-    Layer.provide(
-      Layer.merge(
-        ModelSignIn({ secureCookies: stores.secureCookies }).pipe(Layer.provide(stores.auth)),
-        stores.directory
-      )
-    )
-  )
+}) => {
+  const signIn = ModelSignIn({ secureCookies: stores.secureCookies }).pipe(Layer.provide(stores.auth))
+  return SessionLookupLive.pipe(Layer.provide(stores.directory.pipe(Layer.provideMerge(signIn))))
+}

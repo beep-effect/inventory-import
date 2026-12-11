@@ -248,8 +248,51 @@ const rejected = (status: 401 | 403): McpBearerVerdict =>
 
 const readStoredKey = S.decodeUnknownOption(StoredSigningKey)
 
+type RawAdapter = Awaited<Auth["$context"]>["adapter"]
+type RawFindOneQuery = Parameters<RawAdapter["findOne"]>[0]
+type RawFindManyQuery = Parameters<RawAdapter["findMany"]>[0]
+
+/**
+ * A single field predicate passed to Better Auth's database adapter.
+ *
+ * @category models
+ */
+export type BetterAuthWhere = RawFindOneQuery["where"][number]
+
+/**
+ * Read-only access to Better Auth's configured database adapter inside the driver's boundary.
+ *
+ * @category models
+ */
+export interface BetterAuthReadAdapter {
+  readonly findOne: (query: {
+    readonly model: string
+    readonly where: ReadonlyArray<BetterAuthWhere>
+    readonly select?: ReadonlyArray<string> | undefined
+    readonly join?: RawFindOneQuery["join"] | undefined
+  }) => Effect.Effect<O.Option<unknown>, BetterAuthError>
+  readonly findMany: (query: {
+    readonly model: string
+    readonly where?: ReadonlyArray<BetterAuthWhere> | undefined
+    readonly limit?: number | undefined
+    readonly select?: ReadonlyArray<string> | undefined
+    readonly sortBy?:
+      | {
+          readonly field: string
+          readonly direction: "asc" | "desc"
+        }
+      | undefined
+    readonly offset?: number | undefined
+    readonly join?: RawFindManyQuery["join"] | undefined
+  }) => Effect.Effect<ReadonlyArray<unknown>, BetterAuthError>
+  readonly count: (query: {
+    readonly model: string
+    readonly where?: ReadonlyArray<BetterAuthWhere> | undefined
+  }) => Effect.Effect<number, BetterAuthError>
+}
+
 /** What one read of stored rows asks Better Auth's adapter: the model, and the fields its rows must hold. */
-type RowQuery = Parameters<Awaited<Auth["$context"]>["adapter"]["findMany"]>[0]
+type RowQuery = RawFindManyQuery
 
 /** The rows of one Better Auth model that a query names, read through the auth instance's own adapter. */
 const storedRows: {
@@ -586,6 +629,63 @@ const readStartupInfo = Effect.fnUntraced(function* (
 interface SessionApi {
   readonly session: BetterAuthShape["session"]
   readonly api: BetterAuthShape["api"]
+  readonly adapter: BetterAuthShape["adapter"]
+}
+
+const readAdapterOver = (
+  run: <A, E>(body: (raw: LayerAuth) => Effect.Effect<A, E>) => Effect.Effect<A, E>
+): BetterAuthReadAdapter => {
+  const withAdapter = <A>(
+    use: (adapter: RawAdapter) => Effect.Effect<A, BetterAuthError>
+  ): Effect.Effect<A, BetterAuthError> =>
+    run((raw) =>
+      Effect.tryPromise({
+        try: () => raw.$context,
+        catch: BetterAuthError.fromOperationError("Handle")
+      }).pipe(Effect.flatMap((context) => use(context.adapter)))
+    )
+  return {
+    findOne: (query) =>
+      withAdapter((adapter) =>
+        Effect.tryPromise({
+          try: () =>
+            adapter.findOne<unknown>({
+              model: query.model,
+              where: [...query.where],
+              ...(P.isUndefined(query.select) ? {} : { select: [...query.select] }),
+              ...(P.isUndefined(query.join) ? {} : { join: query.join })
+            }),
+          catch: BetterAuthError.fromOperationError("Handle")
+        })
+      ).pipe(Effect.map(O.fromNullishOr)),
+    findMany: (query) =>
+      withAdapter((adapter) =>
+        Effect.tryPromise({
+          try: () =>
+            adapter.findMany<unknown>({
+              model: query.model,
+              ...(P.isUndefined(query.where) ? {} : { where: [...query.where] }),
+              ...(P.isUndefined(query.limit) ? {} : { limit: query.limit }),
+              ...(P.isUndefined(query.select) ? {} : { select: [...query.select] }),
+              ...(P.isUndefined(query.sortBy) ? {} : { sortBy: query.sortBy }),
+              ...(P.isUndefined(query.offset) ? {} : { offset: query.offset }),
+              ...(P.isUndefined(query.join) ? {} : { join: query.join })
+            }),
+          catch: BetterAuthError.fromOperationError("Handle")
+        })
+      ),
+    count: (query) =>
+      withAdapter((adapter) =>
+        Effect.tryPromise({
+          try: () =>
+            adapter.count({
+              model: query.model,
+              ...(P.isUndefined(query.where) ? {} : { where: [...query.where] })
+            }),
+          catch: BetterAuthError.fromOperationError("Handle")
+        })
+      )
+  }
 }
 
 const unmountedHandle = Effect.fn("BetterAuth.handle")(function* (): Effect.fn.Return<Response> {
@@ -618,13 +718,41 @@ const unmountedSessionLayer = <R>(
       const endpoint: BetterAuthShape["endpoint"] = unknownEndpoint
       const session: BetterAuthShape["session"] = built.session
       const api: BetterAuthShape["api"] = built.api
-      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api })
+      const adapter: BetterAuthShape["adapter"] = built.adapter
+      return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter })
     })
   )
 
+const memoryBundle: Effect.Effect<{
+  readonly api: BetterAuthDriverApi
+  readonly adapter: BetterAuthReadAdapter
+}> = Effect.gen(function* () {
+  const props: BetterAuthProps = {
+    secret: memorySecret,
+    logger: { disabled: true },
+    rateLimit: { enabled: false },
+    emailAndPassword: { enabled: true },
+    plugins: [makeMemoryOrg(), apiKey()]
+  }
+  const database = yield* Layer.build(Memory())
+  const instance = yield* AlchemyBetterAuth<BetterAuthProps>({ ...props, migrate: false }).pipe(
+    Effect.provideContext(database)
+  )
+  const runMemory = <A, E>(body: (raw: LayerAuth) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+    Layer.build(RuntimeContext.phantom).pipe(
+      Effect.scoped,
+      Effect.flatMap((runtime) => instance.auth.pipe(Effect.provideContext(runtime), Effect.flatMap(body))),
+      withExecutionScope
+    )
+  return {
+    api: instance.api,
+    adapter: readAdapterOver(runMemory)
+  }
+}).pipe(Effect.scoped)
+
 /**
- * Better Auth for one isolate: its HTTP handler, the session lookup, its effectified server `api`, and the MCP
- * bearer check when the site mounts it.
+ * Better Auth for one isolate: its HTTP handler, the session lookup, its effectified server `api`, read-only access
+ * to its database adapter, and the MCP bearer check when the site mounts it.
  *
  * @category services
  */
@@ -637,6 +765,8 @@ export interface BetterAuthShape {
   readonly session: (headers: Headers) => Effect.Effect<O.Option<AuthSession>, BetterAuthError>
   /** Every server endpoint of Better Auth passed through from `@alchemy.run/better-auth`. */
   readonly api: BetterAuthDriverApi
+  /** Read-only access to Better Auth's configured database adapter inside the driver's execution boundary. */
+  readonly adapter: BetterAuthReadAdapter
   /**
    * The origin of the address people open the app at, when one is configured. Behind a proxy the Worker sees its
    * own address, not that one, so a cross-site check is told it.
@@ -683,39 +813,26 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
    * Better Auth's server API backed by Alchemy's in-memory Database, with the organization (teams, dynamic access
    * control) and API-key plugins enabled. Used by `sessionsOnly` and test stand-ins.
    */
-  static readonly memoryApi: Effect.Effect<BetterAuthDriverApi> = Effect.gen(function* () {
-    const props: BetterAuthProps = {
-      secret: memorySecret,
-      logger: { disabled: true },
-      rateLimit: { enabled: false },
-      emailAndPassword: { enabled: true },
-      plugins: [makeMemoryOrg(), apiKey()]
-    }
-    const database = yield* Layer.build(Memory())
-    const instance = yield* AlchemyBetterAuth<BetterAuthProps>({ ...props, migrate: false }).pipe(
-      Effect.provideContext(database)
-    )
-    return instance.api
-  }).pipe(Effect.scoped)
+  static readonly memoryApi: Effect.Effect<BetterAuthDriverApi> = memoryBundle.pipe(Effect.map(({ api }) => api))
 
   /**
    * A Better Auth that only reads sessions, with `lookup`: it mounts no route, so every /api/auth request answers 404,
-   * names no endpoint, has no public origin, and provides `api` over Alchemy's `Memory` Database.
+   * names no endpoint, has no public origin, and provides `api` and `adapter` over Alchemy's `Memory` Database.
    *
    * **When to use**
    *
    * A test stand-in for sign-in that does not configure its own database layer.
    */
   static readonly sessionsOnly = (lookup: BetterAuthShape["session"]): Layer.Layer<BetterAuth> =>
-    BetterAuth.memoryApi.pipe(
-      Effect.map((api) => ({ session: lookup, api })),
+    memoryBundle.pipe(
+      Effect.map(({ api, adapter }) => ({ session: lookup, api, adapter })),
       unmountedSessionLayer
     )
 
   /**
    * A session-reading Better Auth built on `@alchemy.run/better-auth` with `migrate: false` and no startup probe:
-   * `handle` answers 404, `session` decodes via `authSessionOf` under a `BetterAuth.session` span, and `api` is
-   * passed through unchanged from Alchemy's instance.
+   * `handle` answers 404, `session` decodes via `authSessionOf` under a `BetterAuth.session` span, and `api` and
+   * `adapter` run against the provided Database Layer.
    */
   static readonly sessionsFrom = (
     props: Omit<BetterAuthProps, "migrate">
@@ -736,6 +853,8 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
               })
             )
           )
+        const runAuth = <A, E>(body: (raw: LayerAuth) => Effect.Effect<A, E>): Effect.Effect<A, E> =>
+          alchemy.auth.pipe(Effect.provideContext(runtime), Effect.flatMap(body), enterBoundary, withExecutionScope)
         return {
           session: tracedSession((headers) =>
             alchemy
@@ -752,7 +871,8 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
                 api: alchemy.api,
                 enter: (effect) => effect.pipe(enterBoundary, withExecutionScope)
               })
-            : alchemy.api
+            : alchemy.api,
+          adapter: readAdapterOver(runAuth)
         }
       })
     ).pipe(Layer.provide(RuntimeContext.phantom))
@@ -948,7 +1068,8 @@ export class BetterAuth extends Context.Service<BetterAuth, BetterAuthShape>()($
             api: alchemy.api,
             enter: (effect) => inRequestBoundary(() => effect)
           })
-          return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, mcpBearer })
+          const adapter: BetterAuthShape["adapter"] = readAdapterOver(runAuth)
+          return BetterAuth.of({ publicOrigin, handle, endpoint, session, api, adapter, mcpBearer })
         }).pipe(Effect.withSpan("BetterAuth.layer"))
       ).pipe(Layer.provide(Layer.merge(SecureRandom.layerWebCrypto, RuntimeContext.phantom)))
   )

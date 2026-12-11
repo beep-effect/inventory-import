@@ -436,7 +436,7 @@ const noAi = OpenRouterTest.off("NoKey", ModelId.make(testSettings.AI_MODEL))
  * `*.slow.test.ts`.
  */
 export const testAppWith = <E, R>(ai: Layer.Layer<OpenRouter, E, R>) =>
-  handlersOn({ ai, around: O.none(), auth: SignedOutAuth, models: ModelsInMemory })
+  handlersOn({ ai, around: O.none(), auth: TestAuth(authStart), models: ModelsInMemory })
 
 /** The typed-client app with no AI key: the state the app must be complete in. */
 export const TypedApp = testAppWith(noAi)
@@ -457,7 +457,7 @@ export const SignedInTypedApp = handlersOn({
  * holds (`heldDeliveries`), or a store that fails when the test says. Slow: name the file `*.slow.test.ts`.
  */
 export const testAppOn = <ME, MR>(models: Layer.Layer<Models, ME, MR>) =>
-  handlersOn({ ai: noAi, around: O.none(), auth: SignedOutAuth, models })
+  handlersOn({ ai: noAi, around: O.none(), auth: TestAuth(authStart), models })
 
 /** `testAppOn` with a model `ai` stands for: a feature that asks one, over models a test gives. Slow, as `testAppOn`. */
 export const testAppWithOn = <E, R, ME, MR>({
@@ -466,7 +466,7 @@ export const testAppWithOn = <E, R, ME, MR>({
 }: {
   readonly ai: Layer.Layer<OpenRouter, E, R>
   readonly models: Layer.Layer<Models, ME, MR>
-}) => handlersOn({ ai, around: O.none(), auth: SignedOutAuth, models })
+}) => handlersOn({ ai, around: O.none(), auth: TestAuth(authStart), models })
 
 /**
  * `TypedApp` with a stand-in around the real import store, or a store of its own built on the test database (the real
@@ -475,7 +475,7 @@ export const testAppWithOn = <E, R, ME, MR>({
  * `*.slow.test.ts`.
  */
 export const testAppAround = (around: Layer.Layer<ImportStore, never, StoreNeeds>) =>
-  handlersOn({ ai: noAi, around: O.some(around), auth: SignedOutAuth, models: ModelsInMemory })
+  handlersOn({ ai: noAi, around: O.some(around), auth: TestAuth(authStart), models: ModelsInMemory })
 
 /**
  * The app's models on the fixture's D1 and clock, with two of their projections' writes behind gates the test shuts

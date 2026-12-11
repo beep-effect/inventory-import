@@ -248,7 +248,8 @@ export const member = pgTable(
     role: text("role").default("member").notNull(),
     createdAt: timestamp("createdAt").notNull(),
     name: text("name"),
-    definedRole: text("definedRole")
+    definedRole: text("definedRole"),
+    removedAt: text("removedAt")
   },
   (table) => [index("member_organizationId_idx").on(table.organizationId), index("member_userId_idx").on(table.userId)]
 )

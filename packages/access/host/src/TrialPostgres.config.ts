@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
+import type * as Scope from "effect/Scope"
 
 import type { DatabaseService as DatabaseShape } from "@alchemy.run/better-auth/Database"
 import { Database } from "@alchemy.run/better-auth/Database"
@@ -97,6 +98,13 @@ export const trialBrowserDatabase =
     }
   }
 
+const postgresDatabase = (factory: DatabaseShape["runtime"]): Layer.Layer<Database> =>
+  Layer.sync(Database, () => {
+    const provider: DatabaseShape["provider"] = "postgres"
+    const runtime: DatabaseShape["runtime"] = factory
+    return Database.of({ provider, runtime })
+  })
+
 /**
  * Alchemy's Better Auth database over a PostgreSQL adapter factory (native transactions or the trial's D1-roster
  * browser adapter). No migration is offered, so none can run.
@@ -104,8 +112,19 @@ export const trialBrowserDatabase =
  * @category layers
  */
 export const postgresDatabaseOver = (adapter: DBAdapterInstance): Layer.Layer<Database> =>
-  Layer.sync(Database, () => {
-    const provider: DatabaseShape["provider"] = "postgres"
-    const runtime: DatabaseShape["runtime"] = Effect.succeed(adapter)
-    return Database.of({ provider, runtime })
-  })
+  postgresDatabase(Effect.succeed(adapter))
+
+/**
+ * Alchemy's Better Auth database over the trial's PostgreSQL-and-D1 browser adapter built from `connection` and
+ * `database`. No migration is offered, so none can run.
+ *
+ * @category layers
+ */
+export const trialBrowserDatabaseLayer = (input: {
+  readonly connection: Effect.Effect<Pool, never, Scope.Scope>
+  readonly database: Effect.Effect<D1Database>
+}): Layer.Layer<Database> =>
+  input.connection.pipe(
+    Effect.zipWith(input.database, (pool, binding) => trialBrowserDatabase({ pool, binding })),
+    postgresDatabase
+  )
