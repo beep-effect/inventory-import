@@ -13,6 +13,7 @@ import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Command from "effect/cli/Command"
+import type * as Cookies from "effect/http/Cookies"
 import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 
@@ -56,7 +57,7 @@ class ItemsAnswer extends S.Opaque<ItemsAnswer, { readonly brand: unique symbol 
 
 const createKey = (input: {
   readonly origin: string
-  readonly cookies: Parameters<typeof send>[0]["cookies"]
+  readonly cookies: Cookies.Cookies
   readonly body: unknown
   readonly what: string
 }) =>
@@ -72,7 +73,7 @@ const createKey = (input: {
 
 const deleteKey = (input: {
   readonly origin: string
-  readonly cookies: Parameters<typeof send>[0]["cookies"]
+  readonly cookies: Cookies.Cookies
   readonly configId: string
   readonly keyId: string
   readonly what: string

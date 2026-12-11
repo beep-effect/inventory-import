@@ -66,13 +66,17 @@ class IssuedKey extends S.Opaque<IssuedKey, { readonly brand: unique symbol }>()
     id: S.String.pipe(S.annotateKey({ description: "The issued key identifier" })),
     key: S.String.pipe(S.annotateKey({ description: "The clear API key secret" }))
   }).pipe($I.annotate("IssuedKey", { description: "Issued API key response payload" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 class ItemsBody extends S.Opaque<ItemsBody, { readonly brand: unique symbol }>()(
   S.Struct({
     items: S.Array(S.Json).pipe(S.annotateKey({ description: "The organization items list" }))
   }).pipe($I.annotate("ItemsBody", { description: "Items response returned by KeyItemsRoute" }))
-) {}
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
 
 const buildSeedRows = Effect.fnUntraced(function* (): Effect.fn.Return<MemoryDB, AuthCallFailed> {
   const hashed = yield* Effect.tryPromise({ try: () => hashPassword(routePassword), catch: rejectedAuthCall })
@@ -188,6 +192,12 @@ const signInCookies = Effect.fnUntraced(function* (input: {
   return Cookies.fromSetCookie(response.headers.getSetCookie())
 })
 
+const decodeResponse = <A>(decode: (body: unknown) => Effect.Effect<A, S.SchemaError>) =>
+  Effect.fnUntraced(function* (response: Response): Effect.fn.Return<A, AuthCallFailed | S.SchemaError> {
+    const body = yield* Effect.tryPromise({ try: () => response.json(), catch: rejectedAuthCall })
+    return yield* decode(body)
+  })
+
 const issueKey = Effect.fnUntraced(function* (input: {
   readonly auth: BetterAuth["Service"]
   readonly jar: Cookies.Cookies
@@ -195,7 +205,7 @@ const issueKey = Effect.fnUntraced(function* (input: {
 }): Effect.fn.Return<IssuedKey, AuthCallFailed | S.SchemaError> {
   const response = yield* authPost({ ...input, path: "/api-key/create" })
   expect(response.status).toBe(200)
-  return yield* readJson(IssuedKey)(response)
+  return yield* decodeResponse(IssuedKey.decodeUnknownEffect)(response)
 })
 
 const callItems = Effect.fnUntraced(function* (input: {
@@ -230,14 +240,14 @@ const expectItems = Effect.fnUntraced(function* (input: {
   readonly organizationId: string
   readonly apiKey: string
   readonly expected: ReadonlyArray<S.Json>
-}): Effect.fn.Return<void, AuthCallFailed> {
+}): Effect.fn.Return<void, AuthCallFailed | S.SchemaError> {
   const response = yield* callItems({
     handler: input.handler,
     organizationId: input.organizationId,
     apiKey: O.some(input.apiKey)
   })
   expect(response.status).toBe(200)
-  const body = yield* readJson(ItemsBody)(response)
+  const body = yield* decodeResponse(ItemsBody.decodeUnknownEffect)(response)
   expect(body.items).toEqual(input.expected)
 })
 

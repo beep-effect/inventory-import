@@ -117,11 +117,13 @@ const answerApiKeyItems = ({
       key: key.value,
       organizationId,
       memberRemains: memberRemains(directory),
-      list: items.list
+      list: () => items.list(organizationId)
     }).pipe(
       Effect.map((rows) => HttpServerResponse.jsonUnsafe({ items: rows }, { status: 200 })),
-      Effect.catchTag("ApiKeyRefused", refused),
-      Effect.catchTag("StorageUnavailable", () => Effect.succeed(HttpServerResponse.empty({ status: 503 })))
+      Effect.catchTags({
+        ApiKeyRefused: refused,
+        StorageUnavailable: () => Effect.succeed(HttpServerResponse.empty({ status: 503 }))
+      })
     )
   })
 
