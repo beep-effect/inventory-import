@@ -20,13 +20,22 @@ import type * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 
 import type { JSHandle, Page } from "playwright-core"
-import { chromium } from "playwright-core"
 
 import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { decoded, failed, holds, kept, reviewer, send, signIn, trialOrigin } from "./TrialSite.task.ts"
+import {
+  decoded,
+  failed,
+  holds,
+  kept,
+  launchTrialChromium,
+  reviewer,
+  send,
+  signIn,
+  trialOrigin
+} from "./TrialSite.task.ts"
 
 /** The options text a ceremony starts from, as the stage answered it. */
 const optionsText = (input: { readonly response: HttpClientResponse.HttpClientResponse; readonly what: string }) =>
@@ -102,11 +111,7 @@ export declare namespace PasskeySession {
 const authenticatorPage = Effect.fn("AuthTrialPasskey.authenticatorPage")(function* (input: {
   readonly origin: string
 }): Effect.fn.Return<Page, CommandFailed | Config.ConfigError, Scope.Scope> {
-  const executablePath = yield* Config.String("CHROME_PATH")
-  const browser = yield* Effect.acquireRelease(
-    step("Chromium did not start.")(() => chromium.launch({ executablePath, args: ["--no-sandbox"] })),
-    (opened) => Effect.promise(() => opened.close())
-  )
+  const browser = yield* launchTrialChromium("Chromium did not start.")
   const context = yield* step("Chromium could not open a context.")(() => browser.newContext())
   const page = yield* step("Chromium could not open a page.")(() => context.newPage())
   const devtools = yield* step("Chromium refused its DevTools session.")(() => context.newCDPSession(page))
