@@ -3,6 +3,8 @@ type: Decision
 title: "in a UI package internal/ holds identity.ts and nothing else"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
 ---
 
 Left open by [internal/ is no exemption in a UI package](2026-11-29-internal-is-no-exemption-in-a-ui-package.md).

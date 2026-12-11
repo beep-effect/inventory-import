@@ -5,6 +5,7 @@ date: 2026-12-01
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/internal/defaultsCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/Defaults.check.ts
 ---
 
 **Decision:** The option-identity law (decision of 2026-12-01, "four law candidates start as laws") printed

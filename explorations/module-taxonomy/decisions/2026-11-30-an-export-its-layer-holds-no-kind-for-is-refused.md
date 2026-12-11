@@ -3,6 +3,8 @@ type: Decision
 title: "an export its layer holds no kind for is refused"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts
 ---
 
 Rule `holds` of `laws block-files`, built in step 6 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md), refuses

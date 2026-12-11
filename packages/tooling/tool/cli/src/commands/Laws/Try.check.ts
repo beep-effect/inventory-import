@@ -19,11 +19,11 @@
  * `no-restricted-syntax`, a rule named `no-try…`, or no rule at all), as the deprecated-API law refuses one for its
  * rule.
  *
- * Two paths are excluded: the agent skills and `apps/inventory/public/theme-init.js`,
+ * Two paths are excluded: the agent skills and the app's public `theme-init.js`,
  * which "runs before the app loads and cannot import Effect without loading the library before first paint".
  *
  * A file nested too deep (brackets, chained operators, or statements nested without braces), one too large, or one
- * the parser reads with errors (`internal/budget.ts`) is refused as a whole, once, at the line being read, in words
+ * the parser reads with errors (`budget.ts`) is refused as a whole, once, at the line being read, in words
  * that say which: never handed to a parser that would die on it, never passed in silence. "Every file git would commit"
  * is git's answer to give, so this asks git, and fails when git does not answer.
  *
@@ -45,7 +45,7 @@ import { TryForm, formField, readTry } from "./internal/tryCode.ts"
  * What is not read, each from the root: a folder with its closing slash, a file by its whole path. `.agents/` holds
  * the agent skills, copied as they were published and run by no part of the app or its checks, left out as for the
  * deprecated-API law. `theme-init.js` "runs before the app loads and cannot import Effect without loading the library
- * before first paint" (explorations/ideal-architecture/DECISIONS.md, 2026-11-22): the one file allowed a `try`.
+ * before first paint": the one file allowed a `try`.
  * Anything else git would commit is read, a new folder included.
  *
  * @category constants

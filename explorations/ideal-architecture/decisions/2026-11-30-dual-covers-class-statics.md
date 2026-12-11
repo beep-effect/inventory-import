@@ -6,6 +6,7 @@ state: answered
 reversal: "Drop the static-member reader (staticsNotDual) from dual:check in packages/tooling/tool/cli/src/commands/Laws/, and restore SH-3's wording to functions at module scope."
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/ShapeRules.check.ts
 ---
 
 Question: `Csv.parseResult(text, options)` in `packages/foundation/modeling/csv/src/Csv.ts` is a static method of two

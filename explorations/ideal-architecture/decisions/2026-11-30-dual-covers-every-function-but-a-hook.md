@@ -6,6 +6,7 @@ state: answered
 reversal: "Drop the type-member, inner-function, object-member and instance-member readers (typeMembersNotDual, innerFunctionsNotDual, objectMembersNotDual, instanceMembersNotDual) from dual:check in packages/tooling/tool/cli/src/commands/Laws/, and restore SH-3's wording to functions at module scope and class statics."
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/ShapeRules.check.ts
 ---
 
 Question: `Holds.left(registry, member, held)` in `packages/client/src/Api.atoms.ts` is not dual, nor is the

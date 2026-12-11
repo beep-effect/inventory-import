@@ -5,6 +5,7 @@ date: 2026-11-29
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/internal/atomBuildsCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
 ---
 
 Raised by the dry run of the same day, which placed every UI file under the grammar

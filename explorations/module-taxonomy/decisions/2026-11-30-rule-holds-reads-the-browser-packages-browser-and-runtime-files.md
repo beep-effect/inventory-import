@@ -3,6 +3,8 @@ type: Decision
 title: "rule holds reads the browser package's browser and runtime files"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/BlockFiles.check.ts
 ---
 
 Step 7 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md) made `@beep/browser`, a foundation package of the
