@@ -25,10 +25,10 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 13 | SSO with OIDC and SAML, domain verification and provisioning, with the Prairie and Northline proof repeated. | 4, 9 | doing [Entra hand sign-ins](history/2026-12-09-google-and-entra-hand-sign-in.md) |
 | 14 | The remaining SCIM lifecycle: reactivation, deletion, group changes and a second directory. | 4 | done [SCIM lifecycle receipt](history/2026-12-11-integration-trial-baseline-receipts.md) |
 | 15 | OAuth Provider, JWT and the read-only MCP client, with consent revoked and the member removed. | 4 | done [MCP & device checks](history/2026-12-11-integration-trial-mcp-device.md) |
-| 16 | Device Authorization and CIMD. | 15 | doing [device check](history/2026-12-11-integration-trial-mcp-device.md) |
-| 17 | API Key and Agent Auth. | 15 | doing |
-| 18 | Stripe in test mode. | 4 | doing |
-| 19 | Dub. | 4 | doing |
+| 16 | Device Authorization and CIMD. | 15 | doing [device check](history/2026-12-11-integration-trial-mcp-device.md) · [expiry decision](decisions/2026-12-11-credit-slow-test-for-device-code-expiry.md) |
+| 17 | API Key and Agent Auth. | 15 | doing [scope decision](decisions/2026-12-11-step-17-api-key-route-and-agent-auth.md) |
+| 18 | Stripe in test mode. | 4 | doing [held for Benjamin](decisions/2026-12-11-hold-stripe-and-dub-live-proofs-for-benjamin.md) |
+| 19 | Dub. | 4 | doing [held for Benjamin](decisions/2026-12-11-hold-stripe-and-dub-live-proofs-for-benjamin.md) |
 | 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | doing [apply and rollback](history/2026-12-09-staging-postgres-cutover.md) |
 | 21 | Reconcile every line of the capture against `main`, tear down or name what is kept, and close the goal in its own pull request. | 2–20 | todo |
 
