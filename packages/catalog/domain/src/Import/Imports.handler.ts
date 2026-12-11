@@ -1636,16 +1636,22 @@ export const importsEndpoints = Effect.gen(function* () {
   // is not finished, so the reopen is refused in the words a reopen during a take-back gets. The model checks its own
   // walk, but its view can lag it: there the read would not finish the take-back, and the model would take the reopen.
   // decision: 2026-12-10-a-cut-off-take-back-is-finished-and-said
-  const refusedWhileWalked = Effect.fn("imports.refusedWhileWalked")(function* (
-    actor: Member,
-    draft: Draft
-  ): Effect.fn.Return<void, DraftBusy | ImportNotFound | StorageUnavailable> {
-    if (O.isNone(commands) || !DraftStatus.is.Imported(draft.status)) return
-    const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
-    if (A.isReadonlyArrayEmpty(standing.confirms)) return
-    const held = yield* commands.value.heldTakenBack({ importId: draft.id })
-    if (TakeBackHeld.is.Walking(held)) return yield* DraftBusy.make({ detail: failure.StillTakingBack.make({}) })
-  })
+  const refusedWhileWalked: {
+    (draft: Draft): (actor: Member) => Effect.Effect<void, DraftBusy | ImportNotFound | StorageUnavailable>
+    (actor: Member, draft: Draft): Effect.Effect<void, DraftBusy | ImportNotFound | StorageUnavailable>
+  } = dual(
+    2,
+    Effect.fn("imports.refusedWhileWalked")(function* (
+      actor: Member,
+      draft: Draft
+    ): Effect.fn.Return<void, DraftBusy | ImportNotFound | StorageUnavailable> {
+      if (O.isNone(commands) || !DraftStatus.is.Imported(draft.status)) return
+      const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
+      if (A.isReadonlyArrayEmpty(standing.confirms)) return
+      const held = yield* commands.value.heldTakenBack({ importId: draft.id })
+      if (TakeBackHeld.is.Walking(held)) return yield* DraftBusy.make({ detail: failure.StillTakingBack.make({}) })
+    })
+  )
   const reopen = Effect.fn("imports.reopen")(function* ({
     params
   }: {

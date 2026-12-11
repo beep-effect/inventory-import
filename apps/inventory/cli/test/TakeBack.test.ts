@@ -93,7 +93,7 @@ describe("how take-back judges what is stored", () => {
   })
 })
 
-/** The same import with its take-back cut off mid-walk, and the Result step opened again once step 3 finishes it. */
+/** The same import with its take-back cut off mid-walk, and the Result step opened again once its read finishes it. */
 const finishedLate: TookBackSeen = {
   ...seen,
   cutOff: true,
@@ -107,7 +107,7 @@ describe("how take-back judges a take-back cut off mid-walk", () => {
     expect(takeBackDifferences(finishedLate)).toEqual([])
   })
 
-  it("names every page when the import is left in the split, as before step 3", () => {
+  it("names every page when the import is left in the split, as before the read finished it", () => {
     expect(
       takeBackDifferences({
         ...finishedLate,

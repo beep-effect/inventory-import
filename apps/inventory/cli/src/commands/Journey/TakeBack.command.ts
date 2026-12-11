@@ -13,6 +13,7 @@ import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as FileSystem from "effect/FileSystem"
 import * as Formatter from "effect/Formatter"
+import { dual } from "effect/Function"
 import * as MutableRef from "effect/MutableRef"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -101,23 +102,24 @@ const cutOffTakeBack = Effect.fn("journey.takeBack.cutOffTakeBack")(function* (i
   const { page, origin, limit } = input
   const id = new URL(page.url()).searchParams.get("import")
   if (P.isNull(id)) return yield* JourneyFailed.make({ message: "the Result step's address names no import" })
-  const view: unknown = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`).then((got) => got.json()))
+  const got = yield* step(() => page.request.get(`${origin}/api/v1/imports/${id}`))
+  const view: unknown = yield* step(() => got.json())
   const { press } = yield* S.decodeUnknownEffect(PressSeen)(view).pipe(JourneyFailed.mapError())
   const commandId = yield* Effect.sync(() => SecureRandom.uuidV4Unsafe())
   return yield* step(() =>
-    page.request
-      .post(`${origin}/api/v1/imports/${id}/take-back`, {
-        data: { seen: press.seen, commandId },
-        headers: { origin },
-        timeout: limit
+    page.request.post(`${origin}/api/v1/imports/${id}/take-back`, {
+      data: { seen: press.seen, commandId },
+      headers: { origin },
+      timeout: limit
+    })
+  ).pipe(
+    Effect.map((answered) => ({ cut: false, words: `answered HTTP ${answered.status()}` })),
+    Effect.catchTag("StepThrew", ({ thrown }) =>
+      Effect.succeed({
+        cut: true,
+        words: Str.includes("Timeout")(Formatter.format(thrown)) ? "cut off" : Formatter.format(thrown)
       })
-      .then(
-        (answered) => ({ cut: false, words: `answered HTTP ${answered.status()}` }),
-        (failure: unknown) => ({
-          cut: true,
-          words: Str.includes("Timeout")(Formatter.format(failure)) ? "cut off" : Formatter.format(failure)
-        })
-      )
+    )
   )
 })
 
@@ -152,27 +154,33 @@ const itemsLine = Effect.fn("journey.takeBack.itemsLine")(function* (page: Page)
 })
 
 /** The Activity page opened from the side bar, and its take-back row if it shows one in time. */
-const activityRow = Effect.fn("journey.takeBack.activityRow")(function* (
-  page: Page,
-  rowWords: string
-): Effect.fn.Return<O.Option<string>, StepThrew> {
-  yield* step(() => page.getByRole("link", { name: "Activity", exact: true }).first().click())
-  // The page opens on the review's decisions; the take-back is in its audit trail, "Events".
-  yield* step(() =>
-    page
-      .getByRole("button", { name: /^Events\b/ })
-      .first()
-      .click({ timeout: stepLimit })
-  )
-  const row = page.getByRole("row").filter({ hasText: rowWords }).first()
-  const shown = yield* step(() => row.waitFor({ timeout: activityLimit })).pipe(
-    Effect.as(true),
-    Effect.catchTag("StepThrew", () => Effect.succeed(false))
-  )
-  if (!shown) return O.none()
-  const words = yield* step(() => row.innerText())
-  return O.some(spaced(words))
-})
+const activityRow: {
+  (rowWords: string): (page: Page) => Effect.Effect<O.Option<string>, StepThrew>
+  (page: Page, rowWords: string): Effect.Effect<O.Option<string>, StepThrew>
+} = dual(
+  2,
+  Effect.fn("journey.takeBack.activityRow")(function* (
+    page: Page,
+    rowWords: string
+  ): Effect.fn.Return<O.Option<string>, StepThrew> {
+    yield* step(() => page.getByRole("link", { name: "Activity", exact: true }).first().click())
+    // The page opens on the review's decisions; the take-back is in its audit trail, "Events".
+    yield* step(() =>
+      page
+        .getByRole("button", { name: /^Events\b/ })
+        .first()
+        .click({ timeout: stepLimit })
+    )
+    const row = page.getByRole("row").filter({ hasText: rowWords }).first()
+    const shown = yield* step(() => row.waitFor({ timeout: activityLimit })).pipe(
+      Effect.as(true),
+      Effect.catchTag("StepThrew", () => Effect.succeed(false))
+    )
+    if (!shown) return O.none()
+    const words = yield* step(() => row.innerText())
+    return O.some(spaced(words))
+  })
+)
 
 /** The Result step's notice that a take-back was interrupted and has now finished, if it shows one. */
 const interruptedNotice = Effect.fn("journey.takeBack.interruptedNotice")(function* (

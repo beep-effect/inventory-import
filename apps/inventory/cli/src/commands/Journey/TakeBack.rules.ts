@@ -8,6 +8,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as Str from "effect/String"
 
@@ -104,7 +105,10 @@ const agrees = (input: {
   })
 
 /** The notice read against the case: after a cut-off it names what was removed, after a whole take-back it is absent. */
-const noticeAgrees = (seen: TookBackSeen, imported: number): ReadonlyArray<string> =>
+const noticeAgrees: {
+  (imported: number): (seen: TookBackSeen) => ReadonlyArray<string>
+  (seen: TookBackSeen, imported: number): ReadonlyArray<string>
+} = dual(2, (seen: TookBackSeen, imported: number): ReadonlyArray<string> =>
   O.match(seen.notice, {
     onNone: () => (seen.cutOff ? [`Result: it shows no notice that the take-back ${takeBackWords.interrupted}`] : []),
     onSome: (notice) =>
@@ -117,6 +121,7 @@ const noticeAgrees = (seen: TookBackSeen, imported: number): ReadonlyArray<strin
           })
         : [`Result: it says "${notice}", but the take-back was not interrupted`]
   })
+)
 
 /**
  * Every way what was read says the take-back left something behind or was not recorded, each a sentence naming the
