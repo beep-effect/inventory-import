@@ -337,6 +337,7 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
      *
      * const fourUnits = LocatorMap.identity(4)
      * const unchanged = (source: SourceTextIdentity) => fourUnits(source)
+     * typeof unchanged // => "function"
      * ```
      */
     (length: number): (capture: SourceTextIdentity) => LocatorMap
@@ -350,6 +351,7 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
      * import type { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
      *
      * const unchanged = (source: SourceTextIdentity) => LocatorMap.identity(source, 4)
+     * typeof unchanged // => "function"
      * ```
      */
     (capture: SourceTextIdentity, length: number): LocatorMap
@@ -399,6 +401,7 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
      * import { LocatorMap } from "@beep/text/LocatorMap"
      *
      * const append = (second: LocatorMap) => LocatorMap.compose(second)
+     * typeof append // => "function"
      * ```
      */
     (second: LocatorMap): (first: LocatorMap) => Result.Result<LocatorMap, CaptureMismatch>
@@ -411,6 +414,7 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
      * import { LocatorMap } from "@beep/text/LocatorMap"
      *
      * const join = (first: LocatorMap, second: LocatorMap) => LocatorMap.compose(first, second)
+     * typeof join // => "function"
      * ```
      */
     (first: LocatorMap, second: LocatorMap): Result.Result<LocatorMap, CaptureMismatch>

@@ -269,6 +269,7 @@ export const anchoredOn: {
    *
    * const atFact = anchoredOn("fact", { start: 0, end: 4 })
    * const quote = (source: SourceTextIdentity) => atFact(source).receipt.anchor.quote
+   * typeof quote // => "function"
    * ```
    */
   (text: string, range: Utf16Range): (source: SourceTextIdentity) => Anchored
@@ -282,6 +283,7 @@ export const anchoredOn: {
    * import type { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
    *
    * const quote = (source: SourceTextIdentity) => anchoredOn(source, "fact", { start: 0, end: 4 }).receipt.anchor.quote
+   * typeof quote // => "function"
    * ```
    */
   (source: SourceTextIdentity, text: string, range: Utf16Range): Anchored

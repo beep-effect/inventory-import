@@ -75,7 +75,7 @@ const withFields: {
   (fields: Partial<SourceTextIdentity>): (anchored: Anchored) => Anchored
   (anchored: Anchored, fields: Partial<SourceTextIdentity>): Anchored
 } = dual(2, (anchored: Anchored, fields: Partial<SourceTextIdentity>): Anchored =>
-  withSource(anchored, (source) => SourceTextIdentity.make(Struct.assign(source, fields)))
+  withSource(anchored, (source) => SourceTextIdentity.make(Object.assign({}, source, fields)))
 )
 
 const withExtractor: {

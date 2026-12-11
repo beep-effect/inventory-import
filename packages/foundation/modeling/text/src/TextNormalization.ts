@@ -283,7 +283,7 @@ export const normalizeText: {
    * import { normalizeText } from "@beep/text/TextNormalization"
    *
    * const apply = normalizeText("Nfkc")
-   * const result = apply("①").text
+   * apply("①").text // => "1"
    * ```
    */
   (normalization: TextNormalization): (text: string) => NormalizedText
@@ -295,7 +295,7 @@ export const normalizeText: {
    * ```ts
    * import { normalizeText } from "@beep/text/TextNormalization"
    *
-   * const result = normalizeText("①", "Nfkc").text
+   * normalizeText("①", "Nfkc").text // => "1"
    * ```
    */
   (text: string, normalization: TextNormalization): NormalizedText

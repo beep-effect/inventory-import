@@ -258,11 +258,11 @@ export const reanchor: {
    *
    * ```ts
    * import type { LocatorMap } from "@beep/text/LocatorMap"
-   * import type { Anchored } from "@beep/text/Occurrence"
    * import { reanchor } from "@beep/text/Reanchoring"
    * import type { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
    *
    * const applyTo = (map: LocatorMap, target: VerifiedSourceText) => reanchor(map, target)
+   * typeof applyTo // => "function"
    * ```
    */
   (
@@ -281,6 +281,7 @@ export const reanchor: {
    * import type { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
    *
    * const project = (row: Anchored, map: LocatorMap, target: VerifiedSourceText) => reanchor(row, map, target)
+   * typeof project // => "function"
    * ```
    */
   (

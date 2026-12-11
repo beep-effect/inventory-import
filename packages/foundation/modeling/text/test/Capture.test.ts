@@ -42,7 +42,7 @@ const withFields: {
   (fields: Fields): (source: SourceTextIdentity) => SourceTextIdentity
   (source: SourceTextIdentity, fields: Fields): SourceTextIdentity
 } = dual(2, (source: SourceTextIdentity, fields: Fields): SourceTextIdentity =>
-  SourceTextIdentity.make(Struct.assign(source, fields))
+  SourceTextIdentity.make(Object.assign({}, source, fields))
 )
 
 const singlePreimageFieldChanges: ReadonlyArray<

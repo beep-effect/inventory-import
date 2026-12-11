@@ -177,7 +177,7 @@ export const normalizeQuote: {
    * import { normalizeQuote } from "@beep/text/QuoteKey"
    *
    * const apply = normalizeQuote("nfkc-dehyphenate/v1")
-   * const result = apply("①")
+   * apply("①") // => "1"
    * ```
    */
   (normalization: QuoteNormalization): (quote: string) => string
@@ -189,7 +189,7 @@ export const normalizeQuote: {
    * ```ts
    * import { normalizeQuote } from "@beep/text/QuoteKey"
    *
-   * const result = normalizeQuote("①", "nfkc-dehyphenate/v1")
+   * normalizeQuote("①", "nfkc-dehyphenate/v1") // => "1"
    * ```
    */
   (quote: string, normalization: QuoteNormalization): string
@@ -234,10 +234,14 @@ export const mintQuoteKey: {
    * **Example** (Choose the normalization first)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Digest from "effect/crypto/Digest"
    * import { mintQuoteKey } from "@beep/text/QuoteKey"
    *
    * const apply = mintQuoteKey("nfkc-dehyphenate/v1")
-   * const result = apply("①")
+   * const program = apply("1 U.S. 1")
+   * const key = await Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto)))
+   * key // => "sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab"
    * ```
    */
   (normalization: QuoteNormalization): (quote: string) => Effect.Effect<QuoteKey, PreimageMintError, Digest.Digest>
@@ -247,9 +251,13 @@ export const mintQuoteKey: {
    * **Example** (Supply the passage and normalization together)
    *
    * ```ts
+   * import * as Effect from "effect/Effect"
+   * import * as Digest from "effect/crypto/Digest"
    * import { mintQuoteKey } from "@beep/text/QuoteKey"
    *
-   * const result = mintQuoteKey("①", "nfkc-dehyphenate/v1")
+   * const program = mintQuoteKey("1 U.S. 1", "nfkc-dehyphenate/v1")
+   * const key = await Effect.runPromise(program.pipe(Effect.provide(Digest.layerWebCrypto)))
+   * key // => "sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab"
    * ```
    */
   (quote: string, normalization: QuoteNormalization): Effect.Effect<QuoteKey, PreimageMintError, Digest.Digest>
