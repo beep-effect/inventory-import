@@ -11,11 +11,11 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | # | Step | Waits on | Status |
 | --- | --- | --- | --- |
 | 1 | Open the goal: compare every capability with `main`, the pins, open pull requests and other goals; give each an owner, an outcome and a check. | Nothing | done |
-| 2 | Schema-free plugins on the composition both stores share: Last Login Method, i18n, Better Auth OpenAPI in the bundled Scalar page, and Test Utils confined to the test construction with a build refusal. | 1 | doing |
-| 3 | Pin the first-party plugin packages at 1.7.29 and check each against the reference tag. Make one plugin composition that the D1 and PostgreSQL constructions both read, with a PostgreSQL schema check beside the SQLite one. | 1 | doing |
-| 4 | The hosted proof stage: bring the dedicated integration stage back through Alchemy with PostgreSQL, Resend and a Turnstile widget, a harness that records a receipt, and a teardown readback. | 3 | doing [plugin checks](history/2026-12-09-integration-stage-plugin-checks.md) |
-| 5 | CAPTCHA with Turnstile on sign-in, sign-up and code requests; Have I Been Pwned on every password-setting route added by this goal. | 4 | doing |
-| 6 | Username, Two Factor, Multi Session and One-Time Token, with their screens. | 3, 12 for the operator's reset | doing |
+| 2 | Schema-free plugins on the composition both stores share: Last Login Method, i18n, Better Auth OpenAPI in the bundled Scalar page, and Test Utils confined to the test construction with a build refusal. | 1 | done [reference & screen checks](history/2026-12-11-integration-trial-baseline-receipts.md) |
+| 3 | Pin the first-party plugin packages at 1.7.29 and check each against the reference tag. Make one plugin composition that the D1 and PostgreSQL constructions both read, with a PostgreSQL schema check beside the SQLite one. | 1 | done [pins & schema checks](history/2026-12-11-integration-trial-baseline-receipts.md) |
+| 4 | The hosted proof stage: bring the dedicated integration stage back through Alchemy with PostgreSQL, Resend and a Turnstile widget, a harness that records a receipt, and a teardown readback. | 3 | done [stage & teardown receipt](history/2026-12-11-integration-trial-baseline-receipts.md) |
+| 5 | CAPTCHA with Turnstile on sign-in, sign-up and code requests; Have I Been Pwned on every password-setting route added by this goal. | 4 | done [challenge & HIBP checks](history/2026-12-11-integration-trial-baseline-receipts.md) |
+| 6 | Username, Two Factor, Multi Session and One-Time Token, with their screens. | 3, 12 for the operator's reset | doing [API & 3-screen receipt](history/2026-12-11-integration-trial-accounts.md) |
 | 7 | Email OTP's remaining flows: address verification, password reset and invitation delivery. | 4 | doing |
 | 8 | Passkey, bound to each stage's exact host. | 4 | doing |
 | 9 | Google and Microsoft sign-in, then Google One Tap. | 4 | doing [Google hand sign-in](history/2026-12-09-google-and-entra-hand-sign-in.md) |
@@ -23,12 +23,12 @@ The [SPEC](SPEC.md) holds the capabilities and their acceptance checks. A step t
 | 11 | Teams, Team Permissions and Dynamic Access Control on the one membership authority. | 3 | done [team and role checks](history/2026-12-11-integration-trial-groups.md) |
 | 12 | Admin: operators named in a stage setting, with marked impersonation of at most an hour. | 3 | doing |
 | 13 | SSO with OIDC and SAML, domain verification and provisioning, with the Prairie and Northline proof repeated. | 4, 9 | doing [Entra hand sign-ins](history/2026-12-09-google-and-entra-hand-sign-in.md) |
-| 14 | The remaining SCIM lifecycle: reactivation, deletion, group changes and a second directory. | 4 | doing [workflow check](history/2026-12-09-integration-workflow-checks.md) |
+| 14 | The remaining SCIM lifecycle: reactivation, deletion, group changes and a second directory. | 4 | done [SCIM lifecycle receipt](history/2026-12-11-integration-trial-baseline-receipts.md) |
 | 15 | OAuth Provider, JWT and the read-only MCP client, with consent revoked and the member removed. | 4 | done [MCP & device checks](history/2026-12-11-integration-trial-mcp-device.md) |
 | 16 | Device Authorization and CIMD. | 15 | doing [device check](history/2026-12-11-integration-trial-mcp-device.md) |
-| 17 | API Key and Agent Auth. | 15 | doing |
-| 18 | Stripe in test mode. | 4 | doing |
-| 19 | Dub. | 4 | doing |
+| 17 | API Key and Agent Auth. | 15 | doing [scope decision](decisions/2026-12-11-step-17-api-key-route-and-agent-auth.md) |
+| 18 | Stripe in test mode. | 4 | doing [held for Benjamin](decisions/2026-12-11-hold-stripe-and-dub-live-proofs-for-benjamin.md) |
+| 19 | Dub. | 4 | doing [held for Benjamin](decisions/2026-12-11-hold-stripe-and-dub-live-proofs-for-benjamin.md) |
 | 20 | Move staging's authentication store to PostgreSQL through Alchemy as the cutover rehearsal, with stable identifiers read before and after. | 5–19 | doing [apply and rollback](history/2026-12-09-staging-postgres-cutover.md) |
 | 21 | Reconcile every line of the capture against `main`, tear down or name what is kept, and close the goal in its own pull request. | 2–20 | todo |
 

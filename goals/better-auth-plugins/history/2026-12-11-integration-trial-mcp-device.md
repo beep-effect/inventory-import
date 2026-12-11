@@ -40,7 +40,7 @@ In run [`48736198331`](https://github.com/beep-effect/inventory-import/actions/r
    - `Refused device approval when no organization was open (HTTP 403).`
    - `Approved device code listed /mcp (200), refused reuse (invalid_grant) and respected revocation.`
 
-Step 15 (`OAuth Provider`, `JWT`, and the read-only `MCP` client) now has hosted evidence for every check and moves to `done`. Step 16 remains `doing`: the hosted expired-code check for Device Authorization (`trial-device` verifies approve, deny, second use, and revocation, but not expiry) stays open alongside Client ID Metadata Document (CIMD), which waits on [the CIMD transport decision](../../../decisions/2026-12-05-cimd-waits-for-a-worker-transport.md).
+Step 15 (`OAuth Provider`, `JWT`, and the read-only `MCP` client) now has hosted evidence for every check and moves to `done`. Per [the device-code expiry decision](../decisions/2026-12-11-credit-slow-test-for-device-code-expiry.md), `packages/access/host/test/DeviceGrant.slow.test.ts` is credited for expired device-code refusal alongside `trial-device`'s live proof (re-verified in [`48786302150`](https://github.com/beep-effect/inventory-import/actions/runs/48786302150)), and Step 16 stays `doing` while Client ID Metadata Document (CIMD) waits on [the CIMD transport decision](../../../decisions/2026-12-05-cimd-waits-for-a-worker-transport.md).
 
 ## Teardown readback
 
