@@ -53,11 +53,12 @@ export const TELL_WINDOW_MINUTES = 60
 export const TELL_LINES = 60
 
 /**
- * The most characters of one log line a message carries.
+ * The most characters of one log line a message carries: wide enough for a similar-code candidate's line, which ends
+ * with both functions' `file:line` names.
  *
  * @category constants
  */
-export const TELL_LINE_WIDTH = 300
+export const TELL_LINE_WIDTH = 600
 
 /**
  * How long a line of the tell's record is kept, in hours: past the window, a job is never told again anyway.
@@ -97,10 +98,30 @@ const isError = Str.startsWith("##[error]")
 const isStepStart = Str.startsWith("##[group]Run ")
 
 /**
- * The lines of a job's log that say what refused: the failing step's output, from after the runner's echo of its
- * command (and its environment) to the step's last error, without time stamps, colours, group marks, blank lines and
- * the lines that say something passed. The failing step is the one holding the log's first error; a log with no error
- * gives its last step's output.
+ * A line that names a refusal: the runner's error, a type error, a `FAIL`, an assertion, a similar-code candidate, the
+ * tasks turbo says failed, a received or expected value, or a `file:line` place.
+ */
+const pointing =
+  /##\[error\]|\berror TS\d+|\bFAIL\b|AssertionError|similar-code:candidate:|^\s*Failed:|^\s*[-+] (?:Expected|Received)\b|[\w./@-]+\.(?:[cm]?[jt]sx?|json|ya?ml|md)(?::\d+|\(\d+,\d+\))/u
+
+/** A line's words without the runner's error mark, to compare a summary line with the error it repeats. */
+const unmarked = (line: string): string => Str.trim(Str.replace("##[error]", "")(line))
+
+/** The lines kept in order, less each that holds a line kept before it, as a summary repeats its errors. */
+const unrepeated = (lines: ReadonlyArray<string>): ReadonlyArray<string> =>
+  A.reduce(lines, A.empty<string>(), (kept, line) =>
+    A.some(kept, (before) => Str.isNonEmpty(unmarked(before)) && Str.includes(unmarked(before))(line))
+      ? kept
+      : A.append(kept, line)
+  )
+
+/**
+ * The lines of a job's log that say what refused: in the failing step's output, from after the runner's echo of its
+ * command (and its environment) to the step's last error, the lines that name a refusal (an error, a `FAIL`, an
+ * assertion, a similar-code candidate, a `file:line`), less a summary's repeat of one, so a long step's warnings and
+ * summary do not crowd out its errors; a step with no such line gives all its output. Time stamps, colours, group
+ * marks, blank lines and the lines that say something passed are left out. The failing step is the one holding the
+ * log's first error; a log with no error gives its last step's output.
  *
  * @category getters
  */
@@ -124,10 +145,12 @@ export const refusalLines = (log: string): ReadonlyArray<string> => {
     onNone: () => stepEnd - 1,
     onSome: (at) => Num.max(at, first)
   })
-  return A.filter(
+  const output = A.filter(
     A.drop(A.take(lines, last + 1), start),
     (line) => Str.isNonEmpty(Str.trim(line)) && !isGroupMark(line) && !passing.test(line)
   )
+  const pointed = A.filter(output, (line) => pointing.test(line))
+  return A.isReadonlyArrayEmpty(pointed) ? output : unrepeated(pointed)
 }
 
 /**
