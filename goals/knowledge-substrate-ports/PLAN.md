@@ -8,7 +8,7 @@ description: The steps of the knowledge-substrate-ports goal, their status, the 
 
 [SPEC](SPEC.md) holds the objective and acceptance. Status is one of `todo`, `doing`, `done`, `dropped`.
 
-The packet merged in #1509. One successor pull request carries Waves A–F and the closing note. Upstream is beep-effect at `4ea81404b8e`.
+The packet merged in #1509. One successor pull request, #1674, carries Waves A–F and the closing note. The gate and closeout in rows 10 and 11 apply to #1674 under the [successor decision](../../explorations/ideal-architecture/decisions/2026-12-10-one-successor-for-the-knowledge-substrate-ports.md). Upstream is beep-effect at `4ea81404b8e`.
 
 | # | Step | Status |
 | --- | --- | --- |
@@ -21,8 +21,8 @@ The packet merged in #1509. One successor pull request carries Waves A–F and t
 | 7 | Wave D, core drivers: `doc-text`, `tika`, `firecrawl`, `git`, `oxigraph`, `shacl`, `rdf-canonize`, `anthropic`, `openai` | todo |
 | 8 | Wave E: `github-actions` | todo |
 | 9 | Wave F, connectors: `tesseract`, `poppler`, `pdf-tools`, `ffmpeg`, `m365`, `m365-mcp`, `hubspot`, `box`, `phoenix` | todo |
-| 10 | Every law green on the successor pull request’s head in hosted CI with no new exception | todo |
-| 11 | Close: SPEC `status: done`, the Acceptance boxes and the closing note, on the successor pull request; that pull request merged through the gate | todo |
+| 10 | Every law green on #1509's head in hosted CI with no new exception | todo |
+| 11 | Close: SPEC `status: done`, the Acceptance boxes and the closing note, on #1509; #1509 merged through the gate | todo |
 
 ## Order
 

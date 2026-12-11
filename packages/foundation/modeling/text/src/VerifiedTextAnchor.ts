@@ -1,3 +1,9 @@
+/**
+ * Fail-closed construction of source-identity-bound text anchors.
+ *
+ * @packageDocumentation
+ */
+
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
 import * as P from "effect/Predicate"
@@ -10,11 +16,6 @@ import { Sha256HexFromBytes } from "@beep/schema/Sha256"
 
 import { SourceTextDigest, SourceTextExtractor, SourceTextIdentity } from "./SourceTextIdentity.ts"
 import { TextAnchor, isUtf16Boundary } from "./TextAnchor.ts"
-/**
- * Fail-closed construction of source-identity-bound text anchors.
- *
- * @packageDocumentation
- */
 import { $I } from "./internal/identity.ts"
 
 const decodeSha256HexFromBytes = S.decodeUnknownEffect(Sha256HexFromBytes)

@@ -1,13 +1,3 @@
-import * as A from "effect/Array"
-import { dual } from "effect/Function"
-import * as O from "effect/Option"
-import * as S from "effect/Schema"
-import * as Str from "effect/String"
-
-import { LiteralKit } from "@beep/schema/LiteralKit"
-
-import { AlignedSegment } from "./LocatorMap.schema.ts"
-import { Position } from "./OffsetUnit.ts"
 /**
  * Text normalizations that record where each part of the normalized text came
  * from.
@@ -23,6 +13,17 @@ import { Position } from "./OffsetUnit.ts"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import { dual } from "effect/Function"
+import * as O from "effect/Option"
+import * as S from "effect/Schema"
+import * as Str from "effect/String"
+
+import { LiteralKit } from "@beep/schema/LiteralKit"
+
+import { AlignedSegment } from "./LocatorMap.schema.ts"
+import { Position } from "./OffsetUnit.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -134,7 +135,7 @@ const joinedFormOrNewCluster = (
   scalar: string,
   scalarForm: string
 ): O.Option<FormOrComputedOnRead> => {
-  if (cluster === "") {
+  if (Str.isEmpty(cluster)) {
     return O.none()
   }
   if (startsWithMark.test(scalarForm)) {
@@ -185,20 +186,19 @@ const utf16WidthOfScalarStartingAt = (text: string, offset: number): number =>
 // decision: native-scan-hot-paths
 const dehyphenateRewrites = (text: string): ReadonlyArray<Rewrite> => {
   const rewrites: Array<Rewrite> = []
-  const patternWithCallOwnedLastIndex = new RegExp(hyphenBreak)
-  for (
-    let match = patternWithCallOwnedLastIndex.exec(text);
-    match !== null;
-    match = patternWithCallOwnedLastIndex.exec(text)
-  ) {
+  for (const match of text.matchAll(hyphenBreak)) {
     const runStart = match.index
     const runEnd = runStart + match[0].length
     const start = runStart - utf16WidthOfScalarEndingAt(text, runStart)
     const end = runEnd + utf16WidthOfScalarStartingAt(text, runEnd)
     const after = Str.slice(runEnd, end)(text)
-    const previous = rewrites.at(-1)
-    if (previous !== undefined && start < previous.end) {
-      rewrites[rewrites.length - 1] = { start: previous.start, end, replacement: previous.replacement + after }
+    const previous = A.last(rewrites)
+    if (O.isSome(previous) && start < previous.value.end) {
+      rewrites[rewrites.length - 1] = {
+        start: previous.value.start,
+        end,
+        replacement: previous.value.replacement + after
+      }
     } else {
       rewrites.push({ start, end, replacement: Str.slice(start, runStart)(text) + after })
     }

@@ -1,11 +1,3 @@
-import * as A from "effect/Array"
-import * as Num from "effect/Number"
-import * as O from "effect/Option"
-import * as Result from "effect/Result"
-import * as S from "effect/Schema"
-
-import { Position } from "./OffsetUnit.ts"
-import { SourceTextIdentity } from "./SourceTextIdentity.ts"
 /**
  * Locator maps between two text captures: the aligned segments a recorded
  * normalization or re-extraction uses to say which part of one text became
@@ -20,6 +12,15 @@ import { SourceTextIdentity } from "./SourceTextIdentity.ts"
  *
  * @packageDocumentation
  */
+
+import * as A from "effect/Array"
+import * as Num from "effect/Number"
+import * as O from "effect/Option"
+import * as Result from "effect/Result"
+import * as S from "effect/Schema"
+
+import { Position } from "./OffsetUnit.ts"
+import { SourceTextIdentity } from "./SourceTextIdentity.ts"
 import { $I } from "./internal/identity.ts"
 import type { Side } from "./internal/segments.ts"
 import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./internal/segments.ts"

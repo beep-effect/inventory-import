@@ -1,3 +1,19 @@
+/**
+ * Re-anchoring: carrying one occurrence from a text capture to a later one
+ * through a recorded locator map.
+ *
+ * **Details**
+ *
+ * A re-anchoring is `Exact` when both boundaries of the range land on a
+ * segment edge or inside a kept segment, `Widened` when a boundary fell inside
+ * a rewritten segment or the image spans text the later capture inserted, and
+ * `Unmapped` otherwise. A mapped result carries the target receipt, verified
+ * against the target text and projected; its id is minted from it, never
+ * stored beside it.
+ *
+ * @packageDocumentation
+ */
+
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import { dual } from "effect/Function"
@@ -22,21 +38,6 @@ import {
   toTextAnchorVerificationReceipt,
   verifyTextAnchorAgainstVerifiedSource
 } from "./VerifiedTextAnchor.ts"
-/**
- * Re-anchoring: carrying one occurrence from a text capture to a later one
- * through a recorded locator map.
- *
- * **Details**
- *
- * A re-anchoring is `Exact` when both boundaries of the range land on a
- * segment edge or inside a kept segment, `Widened` when a boundary fell inside
- * a rewritten segment or the image spans text the later capture inserted, and
- * `Unmapped` otherwise. A mapped result carries the target receipt, verified
- * against the target text and projected; its id is minted from it, never
- * stored beside it.
- *
- * @packageDocumentation
- */
 import { $I } from "./internal/identity.ts"
 import { coveringSegments, fromSide } from "./internal/segments.ts"
 
@@ -262,7 +263,11 @@ export const reanchor: {
     }
     const targetText = target.sourceText
     const range = Anchored.range(anchored)
-    const image = imageOf(map.segments, { ...range, quote: Anchored.quote(anchored) }, targetText)
+    const image = imageOf(
+      map.segments,
+      { start: range.start, end: range.end, quote: Anchored.quote(anchored) },
+      targetText
+    )
     if (Result.isFailure(image)) {
       return unmapped(image.failure)
     }

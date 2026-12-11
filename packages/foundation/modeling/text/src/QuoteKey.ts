@@ -1,15 +1,3 @@
-import * as Effect from "effect/Effect"
-import { dual } from "effect/Function"
-import * as S from "effect/Schema"
-import type * as Digest from "effect/crypto/Digest"
-
-import type { PreimageMintError } from "@beep/jsonc/Mint"
-import { definePreimage } from "@beep/jsonc/Mint"
-import { ContentHash, DomainTag } from "@beep/schema/ContentHash"
-import { LiteralKit } from "@beep/schema/LiteralKit"
-import { WellFormedText } from "@beep/schema/WellFormedText"
-
-import { normalizeText } from "./TextNormalization.ts"
 /**
  * Quote keys: a grouping key over a normalized quote, which gathers repeated
  * passages and never identifies one.
@@ -30,6 +18,19 @@ import { normalizeText } from "./TextNormalization.ts"
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
+import * as S from "effect/Schema"
+import type * as Digest from "effect/crypto/Digest"
+
+import type { PreimageMintError } from "@beep/jsonc/Mint"
+import { definePreimage } from "@beep/jsonc/Mint"
+import { ContentHash, DomainTag } from "@beep/schema/ContentHash"
+import { LiteralKit } from "@beep/schema/LiteralKit"
+import { WellFormedText } from "@beep/schema/WellFormedText"
+
+import { normalizeText } from "./TextNormalization.ts"
 import { $I } from "./internal/identity.ts"
 
 /**

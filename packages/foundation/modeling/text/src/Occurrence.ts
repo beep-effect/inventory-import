@@ -1,17 +1,3 @@
-import * as Effect from "effect/Effect"
-import * as S from "effect/Schema"
-import * as SchemaGetter from "effect/SchemaGetter"
-import type * as Digest from "effect/crypto/Digest"
-
-import type { PreimageMintError } from "@beep/jsonc/Mint"
-import { definePreimage } from "@beep/jsonc/Mint"
-import { ContentHash, DomainTag } from "@beep/schema/ContentHash"
-import { WellFormedText } from "@beep/schema/WellFormedText"
-
-import { Position } from "./OffsetUnit.ts"
-import type { SourceTextIdentity } from "./SourceTextIdentity.ts"
-import { SourceTextDigest, SourceTextLocator } from "./SourceTextIdentity.ts"
-import { TextAnchorVerificationReceipt } from "./VerifiedTextAnchor.ts"
 /**
  * Occurrence identity: the one identifier of a passage at one place in one
  * text capture.
@@ -27,6 +13,21 @@ import { TextAnchorVerificationReceipt } from "./VerifiedTextAnchor.ts"
  *
  * @packageDocumentation
  */
+
+import * as Effect from "effect/Effect"
+import * as S from "effect/Schema"
+import * as SchemaGetter from "effect/SchemaGetter"
+import type * as Digest from "effect/crypto/Digest"
+
+import type { PreimageMintError } from "@beep/jsonc/Mint"
+import { definePreimage } from "@beep/jsonc/Mint"
+import { ContentHash, DomainTag } from "@beep/schema/ContentHash"
+import { WellFormedText } from "@beep/schema/WellFormedText"
+
+import { Position } from "./OffsetUnit.ts"
+import type { SourceTextIdentity } from "./SourceTextIdentity.ts"
+import { SourceTextDigest, SourceTextLocator } from "./SourceTextIdentity.ts"
+import { TextAnchorVerificationReceipt } from "./VerifiedTextAnchor.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
