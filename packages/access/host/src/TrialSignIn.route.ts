@@ -124,9 +124,11 @@ const pluginPrefixes = [
 const pluginPaths = HashSet.fromIterable(["/api/auth/jwks", "/api/auth/token", "/api/auth/change-password"])
 
 /**
- * Organization deletion stays off site-wide until every organization-scoped inventory table is audited and protected
- * (decision: the-trial-reopens-organization-update-only). `/api/auth/organization/update` is reopened because
- * `trialBrowserDatabase` reads and writes `organization` rows on PostgreSQL together.
+ * Organization deletion stays off site-wide until every organization-scoped inventory table is audited and protected.
+ * `/api/auth/organization/update` is reopened because `trialBrowserDatabase` reads and writes `organization` rows on
+ * PostgreSQL together.
+ *
+ * decision: the-trial-reopens-organization-update-only
  */
 const closedPaths = HashSet.fromIterable(["/api/auth/organization/delete"])
 

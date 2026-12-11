@@ -127,7 +127,7 @@ const readSession = Effect.fn("AuthTrialOrganization.readSession")(function* (in
   readonly origin: string
   readonly cookies: Cookies.Cookies
   readonly what: string
-}): Effect.fn.Return<ReadySession, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<ReadySession.Encoded, CommandFailed, HttpClient.HttpClient> {
   const response = yield* send({
     origin: input.origin,
     method: "GET",
