@@ -15,8 +15,8 @@
 
 import * as Effect from "effect/Effect"
 import type * as HashSet from "effect/HashSet"
+import * as Match from "effect/Match"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 import type * as Digest from "effect/crypto/Digest"
@@ -25,9 +25,12 @@ import type { PreimageMintError } from "@beep/jsonc/Mint"
 import type { TermIri } from "@beep/rdf/Term"
 import type { OccurrenceId } from "@beep/text/Occurrence"
 
-import { Invariant } from "@inventory/kernel/Invariant"
-
 import { AnnotationId, AnnotationPreimage, AnnotationTargets } from "./AnnotationId.schema.ts"
+import { $I } from "./internal/identity.ts"
+
+class MissingAnnotationKind extends S.TaggedError<MissingAnnotationKind, { readonly brand: unique symbol }>(
+  $I.id("MissingAnnotationKind")
+)("MissingAnnotationKind", {}, { description: "The annotation kind is missing from the document registry." }) {}
 
 /**
  * A body schema: service-free, so its JSON encoding is a pure function of the
@@ -201,20 +204,17 @@ type AnnotationShape = {
  * @category constructors
  */
 export const mintAnnotationId = (kinds: KindRegistry) => {
-  const encoders = R.map(kinds, (kind) => ({
-    iri: kind.iri,
-    encode: S.encodeUnknownEffect(S.toCodecJson(kind.body))
-  }))
+  const handlers = R.map(kinds, (kind) => {
+    const encoder = { iri: kind.iri, encode: S.encodeUnknownEffect(S.toCodecJson(kind.body)) }
+    return () => encoder
+  })
+  const findEncoder = Match.type<AnnotationShape>().pipe(Match.tags(handlers), Match.option)
   return Effect.fn("Annotation.mint")(function* (
     annotation: AnnotationShape
   ): Effect.fn.Return<AnnotationId, PreimageMintError, Digest.Digest> {
-    const entry = R.findFirst(encoders, (_, name) => P.isTagged(annotation, name))
-    if (O.isNone(entry)) {
-      return yield* Effect.die(
-        Invariant.make({ message: "The annotation kind is missing from the document registry." })
-      )
-    }
-    const [, kind] = entry.value
+    const entry = findEncoder(annotation)
+    if (O.isNone(entry)) return yield* Effect.die(MissingAnnotationKind.make({}))
+    const kind = entry.value
     const body = yield* kind.encode(annotation.body)
     const hash = yield* AnnotationPreimage.mint([annotation.targets, kind.iri, body])
     return AnnotationId.make(hash)
