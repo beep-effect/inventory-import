@@ -7,6 +7,7 @@
   "type": "module",
   "sideEffects": [],
   "exports": {
+    "./AnnotationDocument": "./src/AnnotationDocument.ts",
     "./AnnotationId": "./src/AnnotationId.schema.ts",
     "./Generation": "./src/Generation.ts",
     "./Kind": "./src/Kind.ts",
