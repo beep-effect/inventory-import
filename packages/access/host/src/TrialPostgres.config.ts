@@ -98,88 +98,40 @@ const joinLimit = (input: { readonly join: JoinOption | undefined; readonly mode
     })
   )
 
-const attachMembers = <T>(input: {
-  readonly roster: DBTransactionAdapter
-  readonly query: Parameters<DBTransactionAdapter["findOne"]>[0]
-  readonly row: T
-}): Effect.Effect<T> => {
-  if (!P.isObject(input.row)) return Effect.succeed(input.row)
-  const id: unknown = input.row["id"]
-  if (typeof id !== "string") return Effect.succeed(input.row)
-  const target = input.row
-  return Effect.promise(() =>
-    input.roster.findMany<Record<string, unknown>>({
-      model: "member",
-      where: [{ field: "organizationId", value: id }]
-    })
-  ).pipe(
-    Effect.map((members) => {
-      // Skip directory and removed rows (`userId IS NULL`): Better Auth expects every joined member to reference a user.
-      const linked = A.filter(members, (member) => {
-        const userId: unknown = member["userId"]
-        return typeof userId === "string"
-      })
-      const limited = joinLimit({ join: input.query.join, model: "member" }).pipe(
-        O.match({
-          onNone: () => linked,
-          onSome: (limit) => A.take(linked, limit)
-        })
-      )
-      return Object.assign(target, { member: limited })
-    })
-  )
-}
-
 const hydrateOrganizationMembers = <T>(input: {
   readonly writer: DBTransactionAdapter
   readonly roster: DBTransactionAdapter
   readonly query: Parameters<DBTransactionAdapter["findOne"]>[0]
 }): Effect.Effect<T | null> =>
   Effect.promise(() => input.writer.findOne<T>(input.query)).pipe(
-    Effect.flatMap((row) =>
-      P.isObject(row) ? attachMembers({ roster: input.roster, query: input.query, row }) : Effect.succeed(row)
-    )
-  )
-
-const attachOrganizations = <T>(input: {
-  readonly writer: DBTransactionAdapter
-  readonly rows: Array<T>
-}): Effect.Effect<Array<T>> => {
-  const ids = A.dedupe(
-    A.filterMap(input.rows, (row) => {
-      if (!P.isObject(row)) return Result.failVoid
-      const organizationId: unknown = row["organizationId"]
-      return typeof organizationId === "string" ? Result.succeed(organizationId) : Result.failVoid
-    })
-  )
-  if (A.isReadonlyArrayEmpty(ids)) return Effect.succeed(input.rows)
-  return Effect.promise(() =>
-    input.writer.findMany<Record<string, unknown>>({
-      model: "organization",
-      where: [{ field: "id", operator: "in", value: ids }]
-    })
-  ).pipe(
-    Effect.map((organizations) => {
-      const byId = R.fromEntries(
-        A.filterMap(organizations, (org) => {
-          const id: unknown = org["id"]
-          return typeof id === "string" ? Result.succeed([id, org] as const) : Result.failVoid
+    Effect.tap((row) => {
+      if (!P.isObject(row)) return Effect.void
+      const id: unknown = row["id"]
+      if (typeof id !== "string") return Effect.void
+      const target = row
+      return Effect.promise(() =>
+        input.roster.findMany<Record<string, unknown>>({
+          model: "member",
+          where: [{ field: "organizationId", value: id }]
+        })
+      ).pipe(
+        Effect.map((members) => {
+          // Skip directory and removed rows (`userId IS NULL`): Better Auth expects every joined member to reference a user.
+          const linked = A.filter(members, (member) => {
+            const userId: unknown = member["userId"]
+            return typeof userId === "string"
+          })
+          const limited = joinLimit({ join: input.query.join, model: "member" }).pipe(
+            O.match({
+              onNone: () => linked,
+              onSome: (limit) => A.take(linked, limit)
+            })
+          )
+          Object.assign(target, { member: limited })
         })
       )
-      return A.map(input.rows, (row) => {
-        if (!P.isObject(row)) return row
-        const organizationId: unknown = row["organizationId"]
-        if (typeof organizationId !== "string") return row
-        return R.get(byId, organizationId).pipe(
-          O.match({
-            onNone: () => row,
-            onSome: (organization) => Object.assign(row, { organization })
-          })
-        )
-      })
     })
   )
-}
 
 const hydrateMemberOrganizations = <T>(input: {
   readonly writer: DBTransactionAdapter
@@ -187,7 +139,38 @@ const hydrateMemberOrganizations = <T>(input: {
   readonly query: Parameters<DBTransactionAdapter["findMany"]>[0]
 }): Effect.Effect<Array<T>> =>
   Effect.promise(() => input.roster.findMany<T>(input.query)).pipe(
-    Effect.flatMap((rows) => attachOrganizations({ writer: input.writer, rows }))
+    Effect.tap((rows) => {
+      const ids = A.dedupe(
+        A.filterMap(rows, (row) => {
+          if (!P.isObject(row)) return Result.failVoid
+          const organizationId: unknown = row["organizationId"]
+          return typeof organizationId === "string" ? Result.succeed(organizationId) : Result.failVoid
+        })
+      )
+      if (A.isReadonlyArrayEmpty(ids)) return Effect.void
+      return Effect.promise(() =>
+        input.writer.findMany<Record<string, unknown>>({
+          model: "organization",
+          where: [{ field: "id", operator: "in", value: ids }]
+        })
+      ).pipe(
+        Effect.map((organizations) => {
+          const byId = R.fromEntries(
+            A.filterMap(organizations, (org) => {
+              const id: unknown = org["id"]
+              return typeof id === "string" ? Result.succeed([id, org] as const) : Result.failVoid
+            })
+          )
+          A.forEach(rows, (row) => {
+            if (!P.isObject(row)) return
+            const organizationId: unknown = row["organizationId"]
+            if (typeof organizationId !== "string") return
+            const found = R.get(byId, organizationId)
+            if (O.isSome(found)) Object.assign(row, { organization: found.value })
+          })
+        })
+      )
+    })
   )
 
 /**
