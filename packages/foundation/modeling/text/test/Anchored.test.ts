@@ -24,7 +24,7 @@ it.layer(Digest.layerWebCrypto)("@beep/text Anchored", (it) => {
 
   it.effect(
     "encodes as the bare receipt under one key and decodes back",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const encoded = yield* S.encodeEffect(AnchoredJson)(firstCitation)
       expect(Str.startsWith('{"receipt":{"anchor":{"startChar":3,"endChar":11,"quote":"1 U.S. 1"},')(encoded)).toBe(
         true
@@ -54,7 +54,7 @@ it.layer(Digest.layerWebCrypto)("@beep/text Anchored", (it) => {
 
   it.effect(
     "refuses a row whose width disagrees with its quote",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | Anchored> {
       const { receipt } = yield* S.encodeEffect(Anchored)(firstCitation)
       const refused = yield* Effect.flip(
         S.decodeEffect(Anchored)({ receipt: { ...receipt, anchor: { ...receipt.anchor, endChar: 12 } } })
@@ -70,7 +70,7 @@ it.layer(Digest.layerWebCrypto)("@beep/text Anchored", (it) => {
 
   it.effect(
     "fails minting with a schema error on a quote that holds a lone surrogate",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, OccurrenceId, Digest.Digest> {
       const loneSurrogate = Anchored.make({
         receipt: TextAnchorVerificationReceipt.make({
           anchor: TextAnchor.make({ startChar: 0, endChar: 1, quote: "\ud800" }),

@@ -8,6 +8,7 @@ import * as S from "effect/Schema"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
+import type { PreimageMintError } from "@beep/jsonc/Mint"
 import { sourceFor, textDigestOf, wellFormedTextWith } from "@beep/text/Arbitrary"
 import { CaptureId, CapturePreimage, mintCaptureId } from "@beep/text/Capture"
 import { OccurrencePreimage } from "@beep/text/Occurrence"
@@ -86,7 +87,7 @@ describe("@beep/text CaptureId", () => {
 it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/text capture minting", (it) => {
   it.effect(
     "mints the capture golden through the Digest service and the sync twin",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
       const id = yield* mintCaptureId(citationSource)
       expect(id).toBe(goldenId)
       assertSuccess(mintSync(citationSource), goldenId)
@@ -95,7 +96,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/text capture m
 
   it.effect(
     "gives equal text bytes in two scopes two capture ids",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
       const other = withFields(citationSource, { scopeRef: "matter:other" })
       expect(other.textDigest).toBe(citationSource.textDigest)
       const ids = yield* Effect.forEach([citationSource, other], mintCaptureId, { concurrency: 1 })
