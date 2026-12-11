@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -49,9 +50,18 @@ const expectAligned = (input: string, normalized: NormalizedText, rewrite: (text
   ])
 }
 
-const at = (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end })
-const kept = (from: Position, to: Position) => AlignedSegment.cases.Kept.make({ from, to })
-const rewritten = (from: Position, to: Position) => AlignedSegment.cases.Rewritten.make({ from, to })
+const at: {
+  (end: number): (start: number) => Position
+  (start: number, end: number): Position
+} = dual(2, (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end }))
+const kept: {
+  (to: Position): (from: Position) => ReturnType<typeof AlignedSegment.cases.Kept.make>
+  (from: Position, to: Position): ReturnType<typeof AlignedSegment.cases.Kept.make>
+} = dual(2, (from: Position, to: Position) => AlignedSegment.cases.Kept.make({ from, to }))
+const rewritten: {
+  (to: Position): (from: Position) => ReturnType<typeof AlignedSegment.cases.Rewritten.make>
+  (from: Position, to: Position): ReturnType<typeof AlignedSegment.cases.Rewritten.make>
+} = dual(2, (from: Position, to: Position) => AlignedSegment.cases.Rewritten.make({ from, to }))
 
 describe("@beep/text TextNormalization", () => {
   it.prop(

@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import { dual } from "effect/Function"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
@@ -244,7 +245,10 @@ class VerifiedSourceTextValue {
 globalThis.Object.freeze(VerifiedSourceTextValue.prototype)
 globalThis.Object.freeze(VerifiedSourceTextValue)
 
-const issueVerifiedSourceText = (source: SourceTextIdentity, sourceText: string): VerifiedSourceTextValue => {
+const issueVerifiedSourceText: {
+  (sourceText: string): (source: SourceTextIdentity) => VerifiedSourceTextValue
+  (source: SourceTextIdentity, sourceText: string): VerifiedSourceTextValue
+} = dual(2, (source: SourceTextIdentity, sourceText: string): VerifiedSourceTextValue => {
   const proof = new VerifiedSourceTextValue()
   verifiedSourceTextSnapshots.set(proof, {
     source: copySourceTextIdentity(source),
@@ -252,7 +256,7 @@ const issueVerifiedSourceText = (source: SourceTextIdentity, sourceText: string)
   })
   globalThis.Object.freeze(proof)
   return proof
-}
+})
 
 export type VerifiedSourceText = VerifiedSourceTextValue
 
@@ -463,7 +467,10 @@ class VerifiedTextAnchorValue {
 globalThis.Object.freeze(VerifiedTextAnchorValue.prototype)
 globalThis.Object.freeze(VerifiedTextAnchorValue)
 
-const issueVerifiedTextAnchor = (anchor: TextAnchor, source: SourceTextIdentity): VerifiedTextAnchorValue => {
+const issueVerifiedTextAnchor: {
+  (source: SourceTextIdentity): (anchor: TextAnchor) => VerifiedTextAnchorValue
+  (anchor: TextAnchor, source: SourceTextIdentity): VerifiedTextAnchorValue
+} = dual(2, (anchor: TextAnchor, source: SourceTextIdentity): VerifiedTextAnchorValue => {
   const proof = new VerifiedTextAnchorValue()
   verifiedTextAnchorSnapshots.set(proof, {
     anchor: copyTextAnchor(anchor),
@@ -471,7 +478,7 @@ const issueVerifiedTextAnchor = (anchor: TextAnchor, source: SourceTextIdentity)
   })
   globalThis.Object.freeze(proof)
   return proof
-}
+})
 
 export type VerifiedTextAnchor = VerifiedTextAnchorValue
 

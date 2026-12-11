@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertFailure, assertFalse, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -35,14 +36,31 @@ const caseWithGeneratorBoundariesArbitrary = Arbitrary.flatMap(wellFormedText, (
   )
 )
 
-const positionOf = (
-  boundaries: Record<OffsetUnit, A.NonEmptyReadonlyArray<number>>,
-  range: { readonly first: number; readonly last: number },
-  unit: OffsetUnit
-): Position => Position.make({ unit, ...rangeIn(boundaries[unit])(range) })
+const positionOf: {
+  (
+    range: { readonly first: number; readonly last: number },
+    unit: OffsetUnit
+  ): (boundaries: Record<OffsetUnit, A.NonEmptyReadonlyArray<number>>) => Position
+  (
+    boundaries: Record<OffsetUnit, A.NonEmptyReadonlyArray<number>>,
+    range: { readonly first: number; readonly last: number },
+    unit: OffsetUnit
+  ): Position
+} = dual(
+  3,
+  (
+    boundaries: Record<OffsetUnit, A.NonEmptyReadonlyArray<number>>,
+    range: { readonly first: number; readonly last: number },
+    unit: OffsetUnit
+  ): Position => Position.make({ unit, ...rangeIn(boundaries[unit])(range) })
+)
 
-const refusal = (reason: UnitConversionRefusal, unit: OffsetUnit, start: number, end: number) =>
+const refusal: {
+  (unit: OffsetUnit, start: number, end: number): (reason: UnitConversionRefusal) => UnitConversionRefused
+  (reason: UnitConversionRefusal, unit: OffsetUnit, start: number, end: number): UnitConversionRefused
+} = dual(4, (reason: UnitConversionRefusal, unit: OffsetUnit, start: number, end: number) =>
   UnitConversionRefused.make({ reason, position: Position.make({ unit, start, end }) })
+)
 
 describe("@beep/text OffsetUnit laws", () => {
   it.prop(

@@ -2,6 +2,7 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertFailure } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -18,9 +19,18 @@ const a = capture({ name: "a", text: "a" })
 const b = capture({ name: "b", text: "b" })
 const c = capture({ name: "c", text: "c" })
 
-const at = (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end })
-const kept = (from: Position, to: Position) => AlignedSegment.cases.Kept.make({ from, to })
-const rewritten = (from: Position, to: Position) => AlignedSegment.cases.Rewritten.make({ from, to })
+const at: {
+  (end: number): (start: number) => Position
+  (start: number, end: number): Position
+} = dual(2, (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end }))
+const kept: {
+  (to: Position): (from: Position) => ReturnType<typeof AlignedSegment.cases.Kept.make>
+  (from: Position, to: Position): ReturnType<typeof AlignedSegment.cases.Kept.make>
+} = dual(2, (from: Position, to: Position) => AlignedSegment.cases.Kept.make({ from, to }))
+const rewritten: {
+  (to: Position): (from: Position) => ReturnType<typeof AlignedSegment.cases.Rewritten.make>
+  (from: Position, to: Position): ReturnType<typeof AlignedSegment.cases.Rewritten.make>
+} = dual(2, (from: Position, to: Position) => AlignedSegment.cases.Rewritten.make({ from, to }))
 
 const isLocatorMap = S.is(LocatorMap)
 const encodeWithoutLocatorMapCheck = S.encodeEffect(
@@ -28,13 +38,19 @@ const encodeWithoutLocatorMapCheck = S.encodeEffect(
 )
 const decodeLocatorMap = S.decodeEffect(LocatorMap)
 
-const composed = (first: ReadonlyArray<AlignedSegment>, second: ReadonlyArray<AlignedSegment>) =>
-  Result.getOrThrow(
-    LocatorMap.compose(
-      LocatorMap.make({ from: a, to: b, segments: first }),
-      LocatorMap.make({ from: b, to: c, segments: second })
-    )
-  ).segments
+const composed: {
+  (second: ReadonlyArray<AlignedSegment>): (first: ReadonlyArray<AlignedSegment>) => ReadonlyArray<AlignedSegment>
+  (first: ReadonlyArray<AlignedSegment>, second: ReadonlyArray<AlignedSegment>): ReadonlyArray<AlignedSegment>
+} = dual(
+  2,
+  (first: ReadonlyArray<AlignedSegment>, second: ReadonlyArray<AlignedSegment>) =>
+    Result.getOrThrow(
+      LocatorMap.compose(
+        LocatorMap.make({ from: a, to: b, segments: first }),
+        LocatorMap.make({ from: b, to: c, segments: second })
+      )
+    ).segments
+)
 
 describe("@beep/text LocatorMap", () => {
   it("accepts ordered, disjoint UTF-16 segments with gaps on either side", () => {

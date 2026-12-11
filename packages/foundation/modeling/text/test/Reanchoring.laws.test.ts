@@ -26,10 +26,17 @@ import { anchoredCase, locatorStep, normalizationText, sha256, wellFormedText } 
 
 const runs = { arbitrary: fcRuns(100) }
 
-const verifiedOf = (source: SourceTextIdentity, sourceText: string) =>
+const verifiedOf: {
+  (sourceText: string): (source: SourceTextIdentity) => ReturnType<typeof verifySourceTextIdentity>
+  (source: SourceTextIdentity, sourceText: string): ReturnType<typeof verifySourceTextIdentity>
+} = dual(2, (source: SourceTextIdentity, sourceText: string) =>
   verifySourceTextIdentity(VerifySourceTextIdentityInput.make({ expectedSource: source, source, sourceText }))
+)
 
-const at = (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end })
+const at: {
+  (end: number): (start: number) => Position
+  (start: number, end: number): Position
+} = dual(2, (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end }))
 
 const isMapped = (outcome: Reanchoring): outcome is Reanchoring & { readonly to: Anchored } =>
   !Reanchoring.guards.Unmapped(outcome)
@@ -66,11 +73,21 @@ const nonEmptySaltedTextWithScalarRangeCase = Arbitrary.flatMap(normalizationTex
   return Arbitrary.map(scalarRangeIn(boundaries.length - 1), (range) => ({ text, range: rangeIn(boundaries)(range) }))
 })
 
-const normalizationMap = (from: SourceTextIdentity, text: string, normalization: Normalization) => {
+const normalizationMap: {
+  (
+    text: string,
+    normalization: Normalization
+  ): (from: SourceTextIdentity) => { readonly map: LocatorMap; readonly to: SourceTextIdentity; readonly text: string }
+  (
+    from: SourceTextIdentity,
+    text: string,
+    normalization: Normalization
+  ): { readonly map: LocatorMap; readonly to: SourceTextIdentity; readonly text: string }
+} = dual(3, (from: SourceTextIdentity, text: string, normalization: Normalization) => {
   const normalized = normalizeText(text, normalization)
   const to = capture({ name: `${normalization}-of-${from.sourceRef}`, text: normalized.text })
   return { map: LocatorMap.make({ from, to, segments: normalized.segments }), to, text: normalized.text }
-}
+})
 
 const throughNormalization: {
   (normalization: Normalization, start: number, end: number): (text: string) => Outcome
@@ -111,21 +128,35 @@ const throughSegments: {
 
 type Outcome = Effect.Effect<Reanchoring, PreimageMintError | VerifiedTextAnchorError, Digest.Digest>
 
-const expectMapped = (outcome: Outcome, tag: "Exact" | "Widened", quote: string): Outcome =>
+const expectMapped: {
+  (tag: "Exact" | "Widened", quote: string): (outcome: Outcome) => Outcome
+  (outcome: Outcome, tag: "Exact" | "Widened", quote: string): Outcome
+} = dual(3, (outcome: Outcome, tag: "Exact" | "Widened", quote: string): Outcome =>
   Effect.map(outcome, (mapped) => {
     expect(mapped._tag).toBe(tag)
     expect(isMapped(mapped) && Anchored.quote(mapped.to)).toBe(quote)
     return mapped
   })
+)
 
-const expectUnmapped = (outcome: Outcome, reason: string): Outcome =>
+const expectUnmapped: {
+  (reason: string): (outcome: Outcome) => Outcome
+  (outcome: Outcome, reason: string): Outcome
+} = dual(2, (outcome: Outcome, reason: string): Outcome =>
   Effect.map(outcome, (unmapped) => {
     expect(Reanchoring.guards.Unmapped(unmapped) ? unmapped.reason : unmapped._tag).toBe(reason)
     return unmapped
   })
+)
 
-const kept = (from: Position, to: Position) => AlignedSegment.cases.Kept.make({ from, to })
-const rewritten = (from: Position, to: Position) => AlignedSegment.cases.Rewritten.make({ from, to })
+const kept: {
+  (to: Position): (from: Position) => ReturnType<typeof AlignedSegment.cases.Kept.make>
+  (from: Position, to: Position): ReturnType<typeof AlignedSegment.cases.Kept.make>
+} = dual(2, (from: Position, to: Position) => AlignedSegment.cases.Kept.make({ from, to }))
+const rewritten: {
+  (to: Position): (from: Position) => ReturnType<typeof AlignedSegment.cases.Rewritten.make>
+  (from: Position, to: Position): ReturnType<typeof AlignedSegment.cases.Rewritten.make>
+} = dual(2, (from: Position, to: Position) => AlignedSegment.cases.Rewritten.make({ from, to }))
 
 it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchoring laws", (it) => {
   it.effect.prop(

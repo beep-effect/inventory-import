@@ -3,6 +3,7 @@ import { assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -57,19 +58,31 @@ const boilerplateThriceWithFillerCase = Arbitrary.flatMap(
   }
 )
 
-const withSource = (anchored: Anchored, change: (source: SourceTextIdentity) => SourceTextIdentity): Anchored =>
+const withSource: {
+  (change: (source: SourceTextIdentity) => SourceTextIdentity): (anchored: Anchored) => Anchored
+  (anchored: Anchored, change: (source: SourceTextIdentity) => SourceTextIdentity): Anchored
+} = dual(2, (anchored: Anchored, change: (source: SourceTextIdentity) => SourceTextIdentity): Anchored =>
   Anchored.make({
     receipt: TextAnchorVerificationReceipt.make({
       anchor: anchored.receipt.anchor,
       source: change(anchored.receipt.source)
     })
   })
+)
 
-const withFields = (anchored: Anchored, fields: Partial<SourceTextIdentity>): Anchored =>
+const withFields: {
+  (fields: Partial<SourceTextIdentity>): (anchored: Anchored) => Anchored
+  (anchored: Anchored, fields: Partial<SourceTextIdentity>): Anchored
+} = dual(2, (anchored: Anchored, fields: Partial<SourceTextIdentity>): Anchored =>
   withSource(anchored, (source) => SourceTextIdentity.make({ ...source, ...fields }))
+)
 
-const withExtractor = (anchored: Anchored, extractor: { readonly name: string; readonly version: string }) =>
+const withExtractor: {
+  (extractor: { readonly name: string; readonly version: string }): (anchored: Anchored) => Anchored
+  (anchored: Anchored, extractor: { readonly name: string; readonly version: string }): Anchored
+} = dual(2, (anchored: Anchored, extractor: { readonly name: string; readonly version: string }) =>
   withFields(anchored, { extractor: SourceTextExtractor.make(extractor) })
+)
 
 const singleFieldChangesUnderNonEmptySalt: ReadonlyArray<
   readonly [string, (anchored: Anchored, salt: string) => Anchored]

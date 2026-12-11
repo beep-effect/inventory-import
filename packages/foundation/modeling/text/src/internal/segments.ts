@@ -32,7 +32,10 @@ export const fromSide: Side = (segment) => segment.from
  */
 export const toSide: Side = (segment) => segment.to
 
-const firstEndingAfter = (segments: ReadonlyArray<AlignedSegment>, side: Side, offset: number): number => {
+const firstEndingAfter: {
+  (side: Side, offset: number): (segments: ReadonlyArray<AlignedSegment>) => number
+  (segments: ReadonlyArray<AlignedSegment>, side: Side, offset: number): number
+} = dual(3, (segments: ReadonlyArray<AlignedSegment>, side: Side, offset: number): number => {
   let low = 0
   let high = segments.length
   while (low < high) {
@@ -45,7 +48,7 @@ const firstEndingAfter = (segments: ReadonlyArray<AlignedSegment>, side: Side, o
     }
   }
   return low
-}
+})
 
 /**
  * The index of the segment whose `side` range holds `offset` as a start: `start <= offset < end`.

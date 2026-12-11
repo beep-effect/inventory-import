@@ -155,47 +155,63 @@ const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
 
 type Image = { readonly start: number; readonly end: number; readonly widened: boolean }
 
-const textOf = (text: string, start: number, end: number): string => Str.slice(start, end)(text)
+const textOf: {
+  (start: number, end: number): (text: string) => string
+  (text: string, start: number, end: number): string
+} = dual(3, (text: string, start: number, end: number): string => Str.slice(start, end)(text))
 
-const imageOf = (
-  segments: ReadonlyArray<AlignedSegment>,
-  range: { readonly start: number; readonly end: number; readonly quote: string },
-  targetText: string
-): Result.Result<Image, UnmappedReason> =>
-  O.match(coveringSegments(segments, fromSide, range.start, range.end), {
-    onNone: () => Result.fail("OutsideMap" as const),
-    onSome: ([first, last]) => {
-      const covering = A.take(A.drop(segments, first), last - first + 1)
-      const head = A.getUnsafe(segments, first)
-      const tail = A.getUnsafe(segments, last)
-      const start = AlignedSegment.match(head, {
-        Kept: ({ from, to }) => to.start + (range.start - from.start),
-        Rewritten: ({ to }) => to.start
-      })
-      const end = AlignedSegment.match(tail, {
-        Kept: ({ from, to }) => to.start + (range.end - from.start),
-        Rewritten: ({ to }) => to.end
-      })
-      const cutsRewritten =
-        (AlignedSegment.guards.Rewritten(head) && head.from.start < range.start) ||
-        (AlignedSegment.guards.Rewritten(tail) && range.end < tail.from.end)
-      const spansInsertion = A.some(
-        A.zip(covering, A.drop(covering, 1)),
-        ([before, after]) => before.to.end < after.to.start
-      )
-      const keptMatches = A.every(A.filter(covering, AlignedSegment.guards.Kept), ({ from, to }) => {
-        const low = Num.max(range.start, from.start)
-        const high = Num.min(range.end, from.end)
-        return (
-          textOf(targetText, to.start + (low - from.start), to.start + (high - from.start)) ===
-          textOf(range.quote, low - range.start, high - range.start)
+const imageOf: {
+  (
+    range: { readonly start: number; readonly end: number; readonly quote: string },
+    targetText: string
+  ): (segments: ReadonlyArray<AlignedSegment>) => Result.Result<Image, UnmappedReason>
+  (
+    segments: ReadonlyArray<AlignedSegment>,
+    range: { readonly start: number; readonly end: number; readonly quote: string },
+    targetText: string
+  ): Result.Result<Image, UnmappedReason>
+} = dual(
+  3,
+  (
+    segments: ReadonlyArray<AlignedSegment>,
+    range: { readonly start: number; readonly end: number; readonly quote: string },
+    targetText: string
+  ): Result.Result<Image, UnmappedReason> =>
+    O.match(coveringSegments(segments, fromSide, range.start, range.end), {
+      onNone: () => Result.fail("OutsideMap" as const),
+      onSome: ([first, last]) => {
+        const covering = A.take(A.drop(segments, first), last - first + 1)
+        const head = A.getUnsafe(segments, first)
+        const tail = A.getUnsafe(segments, last)
+        const start = AlignedSegment.match(head, {
+          Kept: ({ from, to }) => to.start + (range.start - from.start),
+          Rewritten: ({ to }) => to.start
+        })
+        const end = AlignedSegment.match(tail, {
+          Kept: ({ from, to }) => to.start + (range.end - from.start),
+          Rewritten: ({ to }) => to.end
+        })
+        const cutsRewritten =
+          (AlignedSegment.guards.Rewritten(head) && head.from.start < range.start) ||
+          (AlignedSegment.guards.Rewritten(tail) && range.end < tail.from.end)
+        const spansInsertion = A.some(
+          A.zip(covering, A.drop(covering, 1)),
+          ([before, after]) => before.to.end < after.to.start
         )
-      })
-      return keptMatches
-        ? Result.succeed({ start, end, widened: cutsRewritten || spansInsertion })
-        : Result.fail("QuoteMismatch" as const)
-    }
-  })
+        const keptMatches = A.every(A.filter(covering, AlignedSegment.guards.Kept), ({ from, to }) => {
+          const low = Num.max(range.start, from.start)
+          const high = Num.min(range.end, from.end)
+          return (
+            textOf(targetText, to.start + (low - from.start), to.start + (high - from.start)) ===
+            textOf(range.quote, low - range.start, high - range.start)
+          )
+        })
+        return keptMatches
+          ? Result.succeed({ start, end, widened: cutsRewritten || spansInsertion })
+          : Result.fail("QuoteMismatch" as const)
+      }
+    })
+)
 
 /**
  * Carry an occurrence to a later capture through a recorded locator map.

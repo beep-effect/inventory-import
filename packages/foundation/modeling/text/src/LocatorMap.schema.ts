@@ -14,6 +14,7 @@
  */
 
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as Result from "effect/Result"
@@ -140,8 +141,12 @@ type SegmentList = ReadonlyArray<AlignedSegment>
 
 const isUtf16 = (position: Position): boolean => position.unit === "Utf16CodeUnit"
 
-const isOrderedOn = (segments: SegmentList, side: Side): boolean =>
+const isOrderedOn: {
+  (side: Side): (segments: SegmentList) => boolean
+  (segments: SegmentList, side: Side): boolean
+} = dual(2, (segments: SegmentList, side: Side): boolean =>
   A.every(A.zip(segments, A.drop(segments, 1)), ([before, after]) => side(before).end <= side(after).start)
+)
 
 const keepsWidth = (segment: AlignedSegment): boolean =>
   AlignedSegment.match(segment, {
@@ -184,31 +189,45 @@ export const LocatorMapCheck = S.makeFilter(
   }
 )
 
-const utf16 = (start: number, end: number): Position => Position.make({ unit: "Utf16CodeUnit", start, end })
+const utf16: {
+  (end: number): (start: number) => Position
+  (start: number, end: number): Position
+} = dual(2, (start: number, end: number): Position => Position.make({ unit: "Utf16CodeUnit", start, end }))
 
-const imageOf = (
-  segment: AlignedSegment,
-  side: Side,
-  other: Side,
-  offset: number,
-  rewrittenEdge: "start" | "end"
-): number =>
-  AlignedSegment.match(segment, {
-    Kept: () => other(segment).start + (offset - side(segment).start),
-    Rewritten: () => other(segment)[rewrittenEdge]
-  })
+const imageOf: {
+  (side: Side, other: Side, offset: number, rewrittenEdge: "start" | "end"): (segment: AlignedSegment) => number
+  (segment: AlignedSegment, side: Side, other: Side, offset: number, rewrittenEdge: "start" | "end"): number
+} = dual(
+  5,
+  (segment: AlignedSegment, side: Side, other: Side, offset: number, rewrittenEdge: "start" | "end"): number =>
+    AlignedSegment.match(segment, {
+      Kept: () => other(segment).start + (offset - side(segment).start),
+      Rewritten: () => other(segment)[rewrittenEdge]
+    })
+)
 
-const isInsideRewritten = (segments: SegmentList, side: Side, offset: number): boolean =>
+const isInsideRewritten: {
+  (side: Side, offset: number): (segments: SegmentList) => boolean
+  (segments: SegmentList, side: Side, offset: number): boolean
+} = dual(3, (segments: SegmentList, side: Side, offset: number): boolean =>
   segmentStartingAt(segments, side, offset).pipe(
     O.flatMap((index) => A.get(segments, index)),
     O.exists((segment) => AlignedSegment.guards.Rewritten(segment) && side(segment).start < offset)
   )
+)
 
-const edgesOn = (segments: SegmentList, side: Side): ReadonlyArray<number> =>
+const edgesOn: {
+  (side: Side): (segments: SegmentList) => ReadonlyArray<number>
+  (segments: SegmentList, side: Side): ReadonlyArray<number>
+} = dual(2, (segments: SegmentList, side: Side): ReadonlyArray<number> =>
   A.flatMap(segments, (segment) => [side(segment).start, side(segment).end])
+)
 
 // decision: native-scan-hot-paths
-const composeSegments = (first: SegmentList, second: SegmentList): SegmentList => {
+const composeSegments: {
+  (second: SegmentList): (first: SegmentList) => SegmentList
+  (first: SegmentList, second: SegmentList): SegmentList
+} = dual(2, (first: SegmentList, second: SegmentList): SegmentList => {
   const cuts = A.dedupeAdjacent(
     A.sort(
       A.filter(
@@ -243,7 +262,7 @@ const composeSegments = (first: SegmentList, second: SegmentList): SegmentList =
     pieces.push(kept ? AlignedSegment.cases.Kept.make({ from, to }) : AlignedSegment.cases.Rewritten.make({ from, to }))
   }
   return pieces
-}
+})
 
 /**
  * A recorded map of aligned segments from one text capture to another.
@@ -304,12 +323,16 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * `length` is the UTF-16 length of its text.
    * Returns the identity map of the capture.
    */
-  static readonly identity = (capture: SourceTextIdentity, length: number): LocatorMap =>
+  static readonly identity: {
+    (length: number): (capture: SourceTextIdentity) => LocatorMap
+    (capture: SourceTextIdentity, length: number): LocatorMap
+  } = dual(2, (capture: SourceTextIdentity, length: number): LocatorMap =>
     LocatorMap.make({
       from: capture,
       to: capture,
       segments: length > 0 ? [AlignedSegment.cases.Kept.make({ from: utf16(0, length), to: utf16(0, length) })] : []
     })
+  )
 
   /**
    * The map that runs `first` then `second`, or `CaptureMismatch` when
@@ -337,7 +360,10 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * `second` is the map from the middle capture to the latest one.
    * Returns the composite map, or the mismatch of the two middle captures.
    */
-  static readonly compose = (first: LocatorMap, second: LocatorMap): Result.Result<LocatorMap, CaptureMismatch> =>
+  static readonly compose: {
+    (second: LocatorMap): (first: LocatorMap) => Result.Result<LocatorMap, CaptureMismatch>
+    (first: LocatorMap, second: LocatorMap): Result.Result<LocatorMap, CaptureMismatch>
+  } = dual(2, (first: LocatorMap, second: LocatorMap): Result.Result<LocatorMap, CaptureMismatch> =>
     sourceTextIdentityEquivalence(first.to, second.from)
       ? Result.succeed(
           LocatorMap.make({
@@ -347,6 +373,7 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
           })
         )
       : Result.fail(CaptureMismatch.make({ left: first.to, right: second.from }))
+  )
 }
 
 export declare namespace LocatorMap {

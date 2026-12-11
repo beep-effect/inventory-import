@@ -43,7 +43,10 @@ const utf16Width = (codePoint: number): number => (codePoint > 0xffff ? 2 : 1)
 const utf8Width = (codePoint: number): number =>
   codePoint < 0x80 ? 1 : codePoint < 0x800 ? 2 : codePoint < 0x10000 ? 3 : 4
 
-const between = (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum })))
+const between: {
+  (maximum: number): (minimum: number) => Arbitrary.Arbitrary<number>
+  (minimum: number, maximum: number): Arbitrary.Arbitrary<number>
+} = dual(2, (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum }))))
 
 /**
  * The text of well-formed code points, with its scalar boundaries in each

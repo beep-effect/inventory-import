@@ -1,5 +1,6 @@
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
+import { dual } from "effect/Function"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -15,9 +16,15 @@ import {
 import { AlignedSegment } from "@beep/text/LocatorMap"
 import { Position } from "@beep/text/OffsetUnit"
 
-const between = (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum })))
+const between: {
+  (maximum: number): (minimum: number) => Arbitrary.Arbitrary<number>
+  (minimum: number, maximum: number): Arbitrary.Arbitrary<number>
+} = dual(2, (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum }))))
 
-const at = (values: A.NonEmptyReadonlyArray<number>, index: number): number => A.getUnsafe(values, index)
+const at: {
+  (index: number): (values: A.NonEmptyReadonlyArray<number>) => number
+  (values: A.NonEmptyReadonlyArray<number>, index: number): number
+} = dual(2, (values: A.NonEmptyReadonlyArray<number>, index: number): number => A.getUnsafe(values, index))
 
 // decision: law-generators-well-formed-text
 const narrowAlphabet: A.NonEmptyReadonlyArray<number> = [0x61, 0x1f600]
@@ -126,7 +133,10 @@ const StepPick = Arbitrary.all({
   inserted: Arbitrary.map(wellFormedTextWith({ minLength: 1, maxLength: 3 }), ({ text }) => text)
 })
 
-const utf16At = (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end })
+const utf16At: {
+  (end: number): (start: number) => Position
+  (start: number, end: number): Position
+} = dual(2, (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end }))
 
 /**
  * A generated step from `text` to a later text. The scalars are cut into runs; each run is kept (half the runs),

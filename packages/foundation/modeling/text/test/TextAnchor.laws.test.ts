@@ -1,6 +1,7 @@
 import { expect, it } from "@effect/vitest"
 import { assertSuccess } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
 
@@ -18,8 +19,12 @@ import { citationSource, citationText, firstCitation } from "./support/goldens.t
 
 const runs = { arbitrary: fcRuns(100) }
 
-const verify = (anchor: TextAnchor, source: SourceTextIdentity, sourceText: string) =>
+const verify: {
+  (source: SourceTextIdentity, sourceText: string): (anchor: TextAnchor) => ReturnType<typeof verifyTextAnchor>
+  (anchor: TextAnchor, source: SourceTextIdentity, sourceText: string): ReturnType<typeof verifyTextAnchor>
+} = dual(3, (anchor: TextAnchor, source: SourceTextIdentity, sourceText: string) =>
   verifyTextAnchor(VerifyTextAnchorInput.make({ anchor, expectedSource: source, source, sourceText }))
+)
 
 const sameWidthOtherQuote = (quote: string): string => {
   const width = Str.length(quote)

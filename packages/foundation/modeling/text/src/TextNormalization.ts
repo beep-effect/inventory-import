@@ -126,16 +126,17 @@ const hyphenBreak = /(?<=\p{L})[-‐](?:\r\n|\n|\r)(?=\p{Ll})/gu
 
 type Rewrite = { readonly start: number; readonly end: number; readonly replacement: string }
 
-const utf16 = (start: number, end: number): Position => Position.make({ unit: "Utf16CodeUnit", start, end })
+const utf16: {
+  (end: number): (start: number) => Position
+  (start: number, end: number): Position
+} = dual(2, (start: number, end: number): Position => Position.make({ unit: "Utf16CodeUnit", start, end }))
 
 type ReadClusterForm = (cluster: string) => string
 
-const joinedFormOrNewCluster = (
-  cluster: string,
-  form: ReadClusterForm,
-  scalar: string,
-  scalarForm: string
-): O.Option<ReadClusterForm> => {
+const joinedFormOrNewCluster: {
+  (form: ReadClusterForm, scalar: string, scalarForm: string): (cluster: string) => O.Option<ReadClusterForm>
+  (cluster: string, form: ReadClusterForm, scalar: string, scalarForm: string): O.Option<ReadClusterForm>
+} = dual(4, (cluster: string, form: ReadClusterForm, scalar: string, scalarForm: string): O.Option<ReadClusterForm> => {
   if (Str.isEmpty(cluster)) {
     return O.none()
   }
@@ -144,7 +145,7 @@ const joinedFormOrNewCluster = (
   }
   const joined = normalizeNfkc(cluster + scalar)
   return joined === form(cluster) + scalarForm ? O.none() : O.some(() => joined)
-}
+})
 
 // decision: native-scan-hot-paths
 const nfkcRewrites = (text: string): ReadonlyArray<Rewrite> => {
@@ -179,10 +180,14 @@ const nfkcRewrites = (text: string): ReadonlyArray<Rewrite> => {
 
 const isAstral = (codePoint: number): boolean => codePoint > 0xffff
 
-const utf16WidthOfScalarEndingAt = (text: string, offset: number): number =>
-  O.exists(Str.codePointAt(text, offset - 2), isAstral) ? 2 : 1
-const utf16WidthOfScalarStartingAt = (text: string, offset: number): number =>
-  O.exists(Str.codePointAt(text, offset), isAstral) ? 2 : 1
+const utf16WidthOfScalarEndingAt: {
+  (offset: number): (text: string) => number
+  (text: string, offset: number): number
+} = dual(2, (text: string, offset: number): number => (O.exists(Str.codePointAt(text, offset - 2), isAstral) ? 2 : 1))
+const utf16WidthOfScalarStartingAt: {
+  (offset: number): (text: string) => number
+  (text: string, offset: number): number
+} = dual(2, (text: string, offset: number): number => (O.exists(Str.codePointAt(text, offset), isAstral) ? 2 : 1))
 
 // decision: native-scan-hot-paths
 const dehyphenateRewrites = (text: string): ReadonlyArray<Rewrite> => {
@@ -211,7 +216,10 @@ const dehyphenateRewrites = (text: string): ReadonlyArray<Rewrite> => {
 }
 
 // decision: native-scan-hot-paths
-const fromRewrites = (text: string, rewrites: ReadonlyArray<Rewrite>): NormalizedText => {
+const fromRewrites: {
+  (rewrites: ReadonlyArray<Rewrite>): (text: string) => NormalizedText
+  (text: string, rewrites: ReadonlyArray<Rewrite>): NormalizedText
+} = dual(2, (text: string, rewrites: ReadonlyArray<Rewrite>): NormalizedText => {
   const parts: Array<string> = []
   const segments: Array<AlignedSegment> = []
   let at = 0
@@ -233,7 +241,7 @@ const fromRewrites = (text: string, rewrites: ReadonlyArray<Rewrite>): Normalize
   }
   keepUntil(text.length)
   return NormalizedText.make({ text: A.join(parts, ""), segments })
-}
+})
 
 /**
  * Normalize a text and record its aligned segments.

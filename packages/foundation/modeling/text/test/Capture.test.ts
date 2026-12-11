@@ -3,6 +3,7 @@ import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as HashSet from "effect/HashSet"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -36,8 +37,12 @@ const saltArbitrary = Arbitrary.map(wellFormedTextWith({ minLength: 1, maxLength
 
 type Fields = Partial<SourceTextIdentity>
 
-const withFields = (source: SourceTextIdentity, fields: Fields): SourceTextIdentity =>
+const withFields: {
+  (fields: Fields): (source: SourceTextIdentity) => SourceTextIdentity
+  (source: SourceTextIdentity, fields: Fields): SourceTextIdentity
+} = dual(2, (source: SourceTextIdentity, fields: Fields): SourceTextIdentity =>
   SourceTextIdentity.make({ ...source, ...fields })
+)
 
 const singlePreimageFieldChanges: ReadonlyArray<
   readonly [string, (source: SourceTextIdentity, salt: string) => SourceTextIdentity]
