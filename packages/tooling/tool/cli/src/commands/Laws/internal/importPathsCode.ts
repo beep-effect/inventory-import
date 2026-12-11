@@ -1,10 +1,10 @@
 /**
- * Which path reaches which file, and how React is imported (`docs/standards/imports.md`, IM-4, IM-5, IM-7 and IM-8),
+ * Which path reaches which file, and how React is imported (the standard "Imports", IM-4, IM-5, IM-7 and IM-8),
  * read from one file's syntax tree: what is wrong, and the file written the house way.
  *
  * **Details**
  *
- * - IM-4: a test reaches a file its package exports by the package's name, not by `../src/`;
+ * - IM-4: a test reaches a file its package exports by the package's name, not by a relative path up into its `src`;
  * - IM-5: a package's `src` reaches its own files by a relative path, not by its own name (the vendored components of
  *   `@inventory/ui` keep their `@inventory/ui/...` imports of each other);
  * - IM-7: `react` and `react-dom` are imported whole, under one name each;
@@ -82,7 +82,7 @@ export const asOwner = (workspace: {
 export interface Layout {
   readonly packages: ReadonlyArray<Owner>
   readonly files: HashSet.HashSet<string>
-  /** The folder `@/` names, from the root (`apps/inventory/src/web`). */
+  /** The folder `@/` names, from the root (the inventory app's web folder). */
   readonly web: string
   /** Folders whose files keep their package-name imports (the kit's vendored components), each ending in `/`. */
   readonly aliased: ReadonlyArray<string>

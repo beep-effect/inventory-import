@@ -3,6 +3,8 @@ type: Decision
 title: "a screen's skeleton is a component file named for the screen"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/componentNamesCode.ts
 ---
 
 [A skeleton is held by its name](2026-11-30-a-skeleton-is-held-by-its-name-not-a-slot.md): `<Stem>Skeleton` in its

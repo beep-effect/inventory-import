@@ -3,6 +3,9 @@ type: Decision
 title: "a lazyScreen constant in a screen is a second component, and is refused"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/componentNamesCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uiComponentsCode.ts
 ---
 
 [A screen file holds one component](2026-11-29-a-screen-file-holds-one-component.md). Research 05's ruling R1 was

@@ -4,6 +4,8 @@ title: "The shapes a tool can see become laws; the judgement rules stay standard
 date: 2026-11-29
 state: answered
 reversal: "Delete the new checks and keep the standards' text."
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/failuresCode.ts
 ---
 
 Question: how strongly the practices are enforced, when none of the laws in `bun run check` reads `Cause.squash`,

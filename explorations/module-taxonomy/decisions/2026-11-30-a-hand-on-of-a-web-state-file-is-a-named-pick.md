@@ -3,6 +3,8 @@ type: Decision
 title: "a hand-on of a web state file counts as a named pick"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/stateFilesCode.ts
 ---
 
 [A web state file has one shape](2026-11-29-a-web-state-file-has-one-shape.md) and is read whole, as

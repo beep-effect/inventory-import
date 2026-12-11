@@ -3,6 +3,8 @@ type: Decision
 title: "The encoded side is not a place: S.toEncoded(X).make with its checks off builds a draft"
 date: 2026-12-03
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uncheckedCode.ts
 ---
 
 This refines [an unchecked constructor stays only inside a schema's decode](2026-12-01-an-unchecked-constructor-stays-only-inside-a-schemas-decode.md),

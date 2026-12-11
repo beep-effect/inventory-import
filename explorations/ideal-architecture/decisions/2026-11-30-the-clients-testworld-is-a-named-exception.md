@@ -3,6 +3,8 @@ type: Decision
 title: "the client's TestWorld fixture is a named exception of the pattern-keys law"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts
 ---
 
 [A UI package exports one pattern key per kind](2026-11-29-a-ui-package-exports-one-pattern-key-per-kind.md), but
