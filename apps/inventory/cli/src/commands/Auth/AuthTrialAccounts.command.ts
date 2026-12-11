@@ -12,7 +12,6 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
-import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
@@ -156,34 +155,79 @@ class RecoveryActivityReply extends S.Opaque<RecoveryActivityReply, { readonly b
   }).pipe($I.annotate("RecoveryActivityReply", { description: "Private recovery activity response" }))
 ) {}
 
-const isUpperBase32 = Num.between({ minimum: 65, maximum: 90 })
-const isLowerBase32 = Num.between({ minimum: 97, maximum: 122 })
-const isDigitBase32 = Num.between({ minimum: 50, maximum: 55 })
-
-/** Decode one RFC 4648 Base32 character into a 5-bit value, or none when it is not Base32. */
-const base32Nibble = (code: number): O.Option<number> => {
-  if (isUpperBase32(code)) return O.some(code - 65)
-  if (isLowerBase32(code)) return O.some(code - 97)
-  if (isDigitBase32(code)) return O.some(code - 50 + 26)
-  return O.none()
+const base32Values: Readonly<Record<string, number>> = {
+  A: 0,
+  B: 1,
+  C: 2,
+  D: 3,
+  E: 4,
+  F: 5,
+  G: 6,
+  H: 7,
+  I: 8,
+  J: 9,
+  K: 10,
+  L: 11,
+  M: 12,
+  N: 13,
+  O: 14,
+  P: 15,
+  Q: 16,
+  R: 17,
+  S: 18,
+  T: 19,
+  U: 20,
+  V: 21,
+  W: 22,
+  X: 23,
+  Y: 24,
+  Z: 25,
+  a: 0,
+  b: 1,
+  c: 2,
+  d: 3,
+  e: 4,
+  f: 5,
+  g: 6,
+  h: 7,
+  i: 8,
+  j: 9,
+  k: 10,
+  l: 11,
+  m: 12,
+  n: 13,
+  o: 14,
+  p: 15,
+  q: 16,
+  r: 17,
+  s: 18,
+  t: 19,
+  u: 20,
+  v: 21,
+  w: 22,
+  x: 23,
+  y: 24,
+  z: 25,
+  "2": 26,
+  "3": 27,
+  "4": 28,
+  "5": 29,
+  "6": 30,
+  "7": 31
 }
 
 /** Decode an RFC 4648 Base32 secret string into raw key bytes. */
 const decodeBase32 = Effect.fn("TrialAccounts.decodeBase32")(function* (
   encoded: string
 ): Effect.fn.Return<Uint8Array<ArrayBuffer>, CommandFailed> {
+  const cleaned = Str.replace(/[\s=]+/g, "")(encoded)
   let bits = 0
   let value = 0
   const bytes: Array<number> = []
-  for (let i = 0; i < encoded.length; i++) {
-    const codeOption = Str.charCodeAt(encoded, i)
-    if (O.isNone(codeOption)) continue
-    const code = codeOption.value
-    // Skip '=' padding (61) and whitespace (<= 32)
-    if (code === 61 || code <= 32) continue
-    const nibble = base32Nibble(code)
-    if (O.isNone(nibble)) return yield* failed("The TOTP secret contains an invalid Base32 character.")
-    value = (value << 5) | nibble.value
+  for (const ch of cleaned) {
+    const nibble = base32Values[ch]
+    if (P.isUndefined(nibble)) return yield* failed("The TOTP secret contains an invalid Base32 character.")
+    value = (value << 5) | nibble
     bits += 5
     if (bits >= 8) {
       bits -= 8
@@ -1531,7 +1575,7 @@ const journey = Effect.fn("TrialAccounts.journey")(
     const northlinePassword = yield* Config.Redacted("AUTH_INTEGRATION_NORTHLINE_PASSWORD")
 
     const expiringCheck = yield* input.expiry
-      ? startExpiringHandoff({ origin, reviewerPassword }).pipe(Effect.map(O.some))
+      ? startExpiringHandoff({ origin, reviewerPassword }).pipe(Effect.asSome)
       : Effect.succeedNone
 
     yield* verifyBrowserHandoff({ origin, reviewerPassword })
