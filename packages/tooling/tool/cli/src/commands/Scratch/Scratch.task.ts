@@ -1,7 +1,7 @@
 /**
- * The scratchpad: a folder beside the workspaces, not one of them (`scratchpad/`), whose experiments import every
- * package of the repository from the root's install. An idea is tried in a folder of its own
- * (`scratchpad/experiments/<name>/`); the root's install, build and deploy stay independent. The root check
+ * The scratchpad: a folder beside the workspaces, not one of them (the root's `scratchpad`), whose experiments import every
+ * package of the repository from the root's install. An idea is tried in a folder of its own,
+ * named for it under the scratchpad's `experiments`; the root's install, build and deploy stay independent. The root check
  * type-checks its TypeScript with the shared Effect profile and applies the formatter, the experiment layout and the
  * source laws.
  *
@@ -14,7 +14,7 @@
  *   experiment's note and none the root's install already has, the scratchpad's own lockfile beside its libraries, its
  *   configuration as the CLI writes it; then the type-checker with the Effect diagnostics.
  * - `scratch graduate` and `scratch drop` end an experiment: its folder is deleted, the libraries only it named are
- *   removed, and one line of what was learned is appended to `scratchpad/LOG.md`. Moving code into a package is the
+ *   removed, and one line of what was learned is appended to the scratchpad's `LOG.md`. Moving code into a package is the
  *   person's, before graduating.
  *
  * @packageDocumentation
@@ -1139,7 +1139,7 @@ class Included extends S.Opaque<Included, { readonly brand: unique symbol }>()(
 
 /**
  * A tsconfig `include` entry, read for what it names: a file whole (no `*`, and a code or JSON extension), or a
- * folder, cut at its first `*`, with its closing slash (`src` and `src/**\/*.ts` both name `src/`). Read one way.
+ * folder, cut at its first `*`, with its closing slash (`src`, and a pattern under it cut at its first `*`, both name the folder `src`). Read one way.
  */
 const IncludeEntry = S.String.pipe(
   S.decodeTo(PathCover, {
@@ -1157,7 +1157,7 @@ const IncludeEntry = S.String.pipe(
 )
 
 // What the projects of one workspace read: the `include` of every tsconfig file in its folder, each entry absolute. A
-// folder ends in a slash and stands for everything under it (`src`, and `src/**/*.ts` cut at its first `*`); a file
+// folder ends in a slash and stands for everything under it (`src`, and a pattern under it cut at its first `*`); a file
 // is named whole.
 const includedBy = Effect.fnUntraced(function* (dir: string): Effect.fn.Return<ReadonlyArray<string>, RepoError, Repo> {
   const repo = yield* Repo
