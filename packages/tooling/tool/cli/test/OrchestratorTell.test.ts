@@ -325,7 +325,7 @@ const passOn = Effect.fnUntraced(function* (
         const write: RoleStoreShape["write"] = () => Effect.void
         return RoleStore.of({ read, write })
       }),
-      Layer.sync(ThreadSend, () => ThreadSend.of({ send })),
+      Layer.sync(ThreadSend, () => ThreadSend.of({ send, steer: send })),
       Layer.mock(ThreadStart)({ machine: Effect.succeed("dankstation") }),
       Layer.sync(ToldRecord, () => {
         const read: ToldRecordShape["read"] = Effect.succeed(A.empty())

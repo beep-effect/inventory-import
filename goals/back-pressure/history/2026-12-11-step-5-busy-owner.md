@@ -20,8 +20,10 @@ steer did land inside run 369, as a user message.
 
 The `t3 thread send` CLI (v0.1.15-fork.20261210.1401) has no steer mode. Its help says a busy thread gets the message
 as its next turn and nothing is interrupted. An owner whose turn does not end, such as one waiting on CI in a loop,
-never reads the tell, and its queued turns pile up. This is not fixed in this repository: the T3 CLI needs a way to
-steer, or the tell another route. It is the open choice under step 5.
+never reads the tell, and its queued turns pile up. The orchestrator chose to steer through the T3 CLI
+([decision](../../../explorations/check-selection/decisions/2026-12-11-the-tell-steers-a-busy-owner.md)). The fork
+gains `t3 thread send --steer` (beep-effect/t3code#10), and the tell passes the flag once the installed CLI offers it.
+Installing the new build is held for Benjamin.
 
 ## Why was job 149686540306 never told?
 

@@ -8,6 +8,9 @@
  * naming what it said; it is never taken as delivered. The text goes on standard input, never as an argument, so a
  * long report fits and no shell reads it.
  *
+ * `steer` gives a busy thread the message inside its running turn, so an owner whose turn does not end still reads it;
+ * a CLI whose `thread send --help` does not offer `--steer`, or whose help cannot be read, queues it as `send` does.
+ *
  * @packageDocumentation
  */
 
@@ -17,6 +20,7 @@ import * as Layer from "effect/Layer"
 
 import { Repo } from "../../Repo.service.ts"
 import { $I } from "../../internal/identity.ts"
+import { sendSteers } from "./T3Cli.rules.ts"
 import { runT3 } from "./T3Cli.task.ts"
 import { ThreadSendFailed } from "./Wake.errors.ts"
 import type { ThreadPost } from "./Wake.schema.ts"
@@ -29,6 +33,8 @@ import type { ThreadPost } from "./Wake.schema.ts"
 export interface ThreadSendShape {
   /** Gives the message to the thread as its next turn; a busy thread gets it when its turn ends. */
   readonly send: (post: ThreadPost) => Effect.Effect<void, ThreadSendFailed>
+  /** Gives the message to a busy thread inside its running turn when the CLI can, and as its next turn when not. */
+  readonly steer: (post: ThreadPost) => Effect.Effect<void, ThreadSendFailed>
 }
 
 /**
@@ -44,12 +50,24 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
    */
   static readonly layer: Layer.Layer<ThreadSend, never, Repo> = Effect.gen(function* () {
     const repo = yield* Repo
-    const send: ThreadSendShape["send"] = (post) =>
+    const sendWith = (post: ThreadPost, flags: ReadonlyArray<string>) =>
       runT3({
-        args: ["thread", "send", post.threadId, "-"],
+        args: ["thread", "send", post.threadId, "-", ...flags],
         stdin: post.message,
         failed: (said) => ThreadSendFailed.make({ said })
       }).pipe(Effect.asVoid, Effect.provideService(Repo, repo))
-    return ThreadSend.of({ send })
+    const send: ThreadSendShape["send"] = (post) => sendWith(post, [])
+    const canSteer = runT3({
+      args: ["thread", "send", "--help"],
+      stdin: "",
+      failed: (said) => ThreadSendFailed.make({ said })
+    }).pipe(
+      Effect.map(sendSteers),
+      Effect.orElseSucceed(() => false),
+      Effect.provideService(Repo, repo)
+    )
+    const steer: ThreadSendShape["steer"] = (post) =>
+      canSteer.pipe(Effect.flatMap((steers) => sendWith(post, steers ? ["--steer"] : [])))
+    return ThreadSend.of({ send, steer })
   }).pipe(Layer.effect(ThreadSend))
 }

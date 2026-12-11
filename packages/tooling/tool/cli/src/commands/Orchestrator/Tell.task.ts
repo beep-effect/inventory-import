@@ -74,7 +74,7 @@ const deliver = Effect.fn("Orchestrator.deliverTell")(function* (ask: {
   return yield* Effect.forEach(
     reached,
     (threadId) =>
-      threads.send(ThreadPost.make({ threadId, message })).pipe(
+      threads.steer(ThreadPost.make({ threadId, message })).pipe(
         Effect.match({
           onFailure: (failed) =>
             TellDelivery.cases.SendFailed.make({ pull: ask.pull.number, threadId, jobs: ids, said: failed.said }),
