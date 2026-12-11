@@ -9,6 +9,7 @@
  */
 
 import { expect, layer } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
@@ -25,6 +26,7 @@ import { actingAsHeader } from "@inventory/access-contract/Access.contract"
 import { ConfirmRequest } from "@inventory/catalog-contract/Import/Decision.payload"
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
 import { pressOf } from "@inventory/catalog-contract/Import/Press.payload"
+import { ImportEvent } from "@inventory/catalog-contract/Import/values/ImportEvent.value"
 import { ItemEdit } from "@inventory/catalog-contract/Item/Item.read"
 import * as TakeBackImport from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 
@@ -169,7 +171,7 @@ layer(TypedApp)("a take-back cut off between the model and D1, then the import r
       ])
       expect(view.status).toBe("TakenBack")
       const last = yield* Effect.fromOption(A.last(view.history))
-      expect(last._tag).toBe("TakenBack")
+      assertTrue(ImportEvent.guards.TakenBack(last))
       expect(last).toMatchObject({
         removed: 155,
         kept: 0,

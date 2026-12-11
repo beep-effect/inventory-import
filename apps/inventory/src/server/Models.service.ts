@@ -91,6 +91,7 @@ import {
 } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
+import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
@@ -937,7 +938,7 @@ export const ImportCommandsOverCatalog = Layer.effect(
     // so nothing is finished on it and the request goes on.
     const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
       importId
-    }): Effect.fn.Return<boolean, never, Scope.Scope> {
+    }): Effect.fn.Return<TakeBackHeld, never, Scope.Scope> {
       const headers = yield* carriedNow
       const member = yield* models.catalogMember
       const held = yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
@@ -954,7 +955,11 @@ export const ImportCommandsOverCatalog = Layer.effect(
             )
         )
       )
-      return O.exists(held, (state) => ImportState.guards.TakenBack(state) && !ImportState.itemsBeingTakenBack(state))
+      return O.match(O.filter(held, ImportState.guards.TakenBack), {
+        onNone: () => TakeBackHeld.Enum.NotHeld,
+        onSome: (state) =>
+          ImportState.itemsBeingTakenBack(state) ? TakeBackHeld.Enum.Walking : TakeBackHeld.Enum.Walked
+      })
     }, Effect.scoped)
 
     const reopen: ImportCommandsShape["reopen"] = Effect.fn("ImportCommands.reopen")(function* ({

@@ -94,7 +94,7 @@ import type { DownloadFact } from "@inventory/kernel/ActivityCatalog"
 import { ActivityFact, sayActivity } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { ActivityId, TraceId } from "@inventory/kernel/Ids"
-import { Invariant, ownValue } from "@inventory/kernel/Invariant"
+import { ownValue } from "@inventory/kernel/Invariant"
 import { Member } from "@inventory/kernel/Member"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 
@@ -138,6 +138,7 @@ import { LineKept, takeBackLineKept } from "./values/LineKept.value.ts"
 import { outcomeWord } from "./values/OutcomeWord.value.ts"
 import { PastImportListQuery } from "./values/PastImportListQuery.value.ts"
 import { StoredDecisions } from "./values/StoredDecisions.value.ts"
+import { TakeBackHeld } from "./values/TakeBackHeld.value.ts"
 import { TakeBackWrite } from "./values/TakeBackWrite.value.ts"
 import { TookBack } from "./values/TookBack.value.ts"
 import type { Upload } from "./values/Upload.value.ts"
@@ -803,8 +804,8 @@ export const importsEndpoints = Effect.gen(function* () {
       if (O.isNone(commands) || !DraftStatus.is.Imported(draft.status)) return draft
       const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
       if (A.isReadonlyArrayEmpty(standing.confirms)) return draft
-      const cutOff = yield* commands.value.heldTakenBack({ importId: draft.id })
-      if (!cutOff) return draft
+      const held = yield* commands.value.heldTakenBack({ importId: draft.id })
+      if (!TakeBackHeld.is.Walked(held)) return draft
       const takeBack = yield* random.uuidV4()
       const audit = yield* auditLine(actor, "FinishedACutOffTakeBack")
       const wrote = yield* imports
@@ -1631,6 +1632,20 @@ export const importsEndpoints = Effect.gen(function* () {
       })
     )
   })
+  // A reopen while the model's view still walks a take-back's items and D1 holds the confirms in force: the take-back
+  // is not finished, so the reopen is refused in the words a reopen during a take-back gets. The model checks its own
+  // walk, but its view can lag it: there the read would not finish the take-back, and the model would take the reopen.
+  // decision: 2026-12-10-a-cut-off-take-back-is-finished-and-said
+  const refusedWhileWalked = Effect.fn("imports.refusedWhileWalked")(function* (
+    actor: Member,
+    draft: Draft
+  ): Effect.fn.Return<void, DraftBusy | ImportNotFound | StorageUnavailable> {
+    if (O.isNone(commands) || !DraftStatus.is.Imported(draft.status)) return
+    const standing = yield* imports.takeBackState(draft.id, actor.organizationId)
+    if (A.isReadonlyArrayEmpty(standing.confirms)) return
+    const held = yield* commands.value.heldTakenBack({ importId: draft.id })
+    if (TakeBackHeld.is.Walking(held)) return yield* DraftBusy.make({ detail: failure.StillTakingBack.make({}) })
+  })
   const reopen = Effect.fn("imports.reopen")(function* ({
     params
   }: {
@@ -1641,6 +1656,7 @@ export const importsEndpoints = Effect.gen(function* () {
     // Never acts on an import whose take-back was cut off between the model and D1: that take-back is finished first,
     // and the reopen goes on from the import as it then stands, taken back in both.
     const draft = yield* finishedIfCutOff(actor, found)
+    yield* refusedWhileWalked(actor, draft)
     if (!DraftStatus.is.Open(draft.status)) {
       if (O.isSome(commands)) {
         // Recorded in the catalog's model first, whose rows write the audit line; an import it holds open already is
@@ -1662,8 +1678,9 @@ export const importsEndpoints = Effect.gen(function* () {
                 ).pipe(Effect.annotateLogs({ "import.id": draft.id, "domain.correlation_id": commandId })),
                 false
               ),
-            ReviewMovedOn: () =>
-              Effect.die(Invariant.make({ message: "The import moved on while it was being reopened" }))
+            // The model's view of the import is a change behind its own: a take-back it has just recorded. Nothing was
+            // written, and a moment later the read finishes that take-back first.
+            ReviewMovedOn: () => Effect.fail(DraftBusy.make({ detail: failure.Retry.make({}) }))
           })
         )
         yield* imports.reopen(draft, actor, { audit: !recorded })

@@ -33,7 +33,13 @@ now finished" notice. Activity must show "Finished a take-back that was interrup
 - **The first read after the cut is too early.** About 2 s after the cut, a read still finds the import imported.
   The read that finishes the take-back asks the model's view of the import (`ImportStatus`), which catches up with the
   model's write a few seconds later. So a person who reloads at once sees "Imported" until a later read. The take-back
-  is never lost, only finished late. This goal does not change it.
+  is never lost, only finished late. In that window nothing acts on the take-back. A reopen is refused with "This
+  import is still being taken back. Reopen it once that finishes.": the model refuses it during its walk, and the
+  server refuses it while the model's view still reads the walk (`TakeBackHeld.Walking`) and D1 holds the import's
+  confirms (`packages/catalog/domain/test/ReopenStillTakenBack.test.ts`, its second case). If the view is a whole
+  change behind, the reopen is refused "Try again" rather than failing as a server error. Confirm again is refused
+  `StillBeingTakenBack` by the model. Take back again finishes D1's take-back itself, as step 1 found. A second import
+  of the file reads Already there until the take-back finishes, and confirms nothing.
 - **The cut's timing.** Cutting at a fixed time after the dialog's own request, through a Playwright route
   (`route.fetch` with a timeout), never took anything back, even after waiting 45 s first. A request sent from the
   page with Playwright's `page.request` and a timeout did, as in [step 1](2026-12-10-an-import-in-the-split.md). Cuts at
