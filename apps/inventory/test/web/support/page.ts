@@ -284,7 +284,13 @@ const featuresWithAuthenticator = SignInFeatures.make({
   signUp: "Closed"
 })
 
-const noOrganizationAnswer = (email: string, siteFeatures: SignInFeatures): string =>
+const noOrganizationAnswer = ({
+  email,
+  features: siteFeatures
+}: {
+  readonly email: string
+  readonly features: SignInFeatures
+}): string =>
   sessionJson(
     NoOrganization.make({
       email: Result.getOrThrow(AccountEmail.decodeResult(email)),
@@ -296,8 +302,8 @@ const noOrganizationAnswer = (email: string, siteFeatures: SignInFeatures): stri
 /** The session's answer when nobody is signed in, and when the account is in no organization. */
 export const nobody = sessionJson(SignedOut.make({ features }))
 /** The session's answer when the account named by `email` is in no organization. */
-export const inNoOrganizationAs = (email: string): string => noOrganizationAnswer(email, features)
+export const inNoOrganizationAs = (email: string): string => noOrganizationAnswer({ email, features })
 /** The session's answer when the account named by `email` is in no organization on a site offering authenticator settings. */
 export const inNoOrganizationWithAuthenticator = (email: string): string =>
-  noOrganizationAnswer(email, featuresWithAuthenticator)
+  noOrganizationAnswer({ email, features: featuresWithAuthenticator })
 export const inNoOrganization = inNoOrganizationAs("dana@example.com")
