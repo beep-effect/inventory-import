@@ -64,10 +64,8 @@ const withSource = (anchored: Anchored, change: (source: SourceTextIdentity) => 
     })
   })
 
-const withFields = (
-  anchored: Anchored,
-  fields: Partial<{ -readonly [K in keyof SourceTextIdentity]: SourceTextIdentity[K] }>
-): Anchored => withSource(anchored, (source) => SourceTextIdentity.make({ ...source, ...fields }))
+const withFields = (anchored: Anchored, fields: Partial<SourceTextIdentity>): Anchored =>
+  withSource(anchored, (source) => SourceTextIdentity.make({ ...source, ...fields }))
 
 const withExtractor = (anchored: Anchored, extractor: { readonly name: string; readonly version: string }) =>
   withFields(anchored, { extractor: SourceTextExtractor.make(extractor) })

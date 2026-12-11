@@ -102,7 +102,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("stored text anchor re
       for (const [name, lookalike] of lookalikesThatSkippedVerification) {
         expect(isProof(lookalike), name).toBe(false)
         expect(decodesAsProof(lookalike), name).toBe(false)
-        expect(() => toTextAnchorVerificationReceipt(lookalike as VerifiedTextAnchor), name).toThrow()
+        expect(() => Reflect.apply(toTextAnchorVerificationReceipt, undefined, [lookalike]), name).toThrow()
       }
       for (const json of [frozenReceipt, anchoredJson, proofJson]) {
         const refused = yield* Effect.flip(S.decodeEffect(ProofJson)(json))

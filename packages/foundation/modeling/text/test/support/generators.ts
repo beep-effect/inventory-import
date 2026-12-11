@@ -1,6 +1,5 @@
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
-import * as O from "effect/Option"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
 
@@ -18,8 +17,7 @@ import { Position } from "@beep/text/OffsetUnit"
 
 const between = (minimum: number, maximum: number) => Arbitrary.schema(S.Int.check(S.isBetween({ minimum, maximum })))
 
-const at = (values: A.NonEmptyReadonlyArray<number>, index: number): number =>
-  O.getOrElse(A.get(values, index), () => A.headNonEmpty(values))
+const at = (values: A.NonEmptyReadonlyArray<number>, index: number): number => A.getUnsafe(values, index)
 
 // decision: law-generators-well-formed-text
 const narrowAlphabet: A.NonEmptyReadonlyArray<number> = [0x61, 0x1f600]
@@ -54,9 +52,7 @@ export const overlappingRepeat = Arbitrary.map(
 
 /** One of several arbitraries, each picked with the same weight. */
 export const oneOf = <Value>(arbitraries: A.NonEmptyReadonlyArray<Arbitrary.Arbitrary<Value>>) =>
-  Arbitrary.flatMap(between(0, arbitraries.length - 1), (index) =>
-    O.getOrElse(A.get(arbitraries, index), () => A.headNonEmpty(arbitraries))
-  )
+  Arbitrary.flatMap(between(0, arbitraries.length - 1), (index) => A.getUnsafe(arbitraries, index))
 
 const normalizationPieces: A.NonEmptyReadonlyArray<string> = [
   "-\n",
@@ -82,7 +78,7 @@ const normalizationPieces: A.NonEmptyReadonlyArray<string> = [
 ]
 
 const normalizationPiece = Arbitrary.map(between(0, normalizationPieces.length - 1), (index) =>
-  O.getOrElse(A.get(normalizationPieces, index), () => A.headNonEmpty(normalizationPieces))
+  A.getUnsafe(normalizationPieces, index)
 )
 
 /** Well-formed text salted with hyphen breaks and the scalars NFKC rewrites, generated piece by piece. */

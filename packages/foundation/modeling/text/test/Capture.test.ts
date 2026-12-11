@@ -33,7 +33,7 @@ const captureCase = Arbitrary.flatMap(wellFormedTextWith({ minLength: 1, maxLeng
 
 const saltArbitrary = Arbitrary.map(wellFormedTextWith({ minLength: 1, maxLength: 6 }), ({ text }) => text)
 
-type Fields = Partial<{ -readonly [K in keyof SourceTextIdentity]: SourceTextIdentity[K] }>
+type Fields = Partial<SourceTextIdentity>
 
 const withFields = (source: SourceTextIdentity, fields: Fields): SourceTextIdentity =>
   SourceTextIdentity.make({ ...source, ...fields })
