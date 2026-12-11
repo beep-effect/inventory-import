@@ -64,6 +64,20 @@ export const reviewer = "reviewer@inventory-trial.invalid"
 export const operator = "operator@inventory-trial.invalid"
 
 /**
+ * The second seeded operator, named by the stage's AUTH_INTEGRATION_OPERATOR_EMAILS.
+ *
+ * @category constants
+ */
+export const operatorTwo = "operator-two@inventory-trial.invalid"
+
+/**
+ * The Northline-only seeded member on the integration stage.
+ *
+ * @category constants
+ */
+export const northlineOnly = "northline-member@inventory-trial.invalid"
+
+/**
  * Prairie's identifier on the deployed integration stage.
  *
  * @category constants
@@ -95,9 +109,9 @@ class RateLimited extends S.TaggedError<RateLimited, { readonly brand: unique sy
 
 const waitSeconds = S.decodeUnknownOption(S.FiniteFromString.check(S.isBetween({ minimum: 1, maximum: 120 })))
 
-/** The response's `retry-after` in seconds, or a minute, the limits' window. */
+/** The response's `retry-after` or `x-retry-after` in seconds, or a minute, the limits' window. */
 const retryAfter = (response: HttpClientResponse.HttpClientResponse): Duration.Duration =>
-  waitSeconds(response.headers["retry-after"]).pipe(
+  O.orElse(waitSeconds(response.headers["retry-after"]), () => waitSeconds(response.headers["x-retry-after"])).pipe(
     O.map((seconds) => Duration.seconds(seconds + 1)),
     O.getOrElse(() => Duration.minutes(1))
   )
@@ -118,21 +132,28 @@ type Call = {
 }
 
 /**
- * Send one request to the site from its own origin, with the cookies given, and require the status named.
+ * Execute one request against the stage, retrying 429 rate-limit responses and returning the raw HTTP response.
  *
  * @category programs
  */
-export const send = Effect.fn("TrialSite.send")(function* (
-  input: Call
+export const exchange = Effect.fn("TrialSite.exchange")(function* (
+  input: Omit<Call, "status">
 ): Effect.fn.Return<HttpClientResponse.HttpClientResponse, CommandFailed, HttpClient.HttpClient> {
-  const refused = () => failed(`${input.what} did not return HTTP ${input.status}.`)
-  const cookie = Cookies.toCookieHeader(input.cookies ?? Cookies.empty)
+  const refused = () => failed(`${input.what} could not be completed.`)
+  const cookieHeader = O.fromUndefinedOr(input.cookies).pipe(
+    O.map(Cookies.toCookieHeader),
+    O.filter(Str.isNonEmpty),
+    O.match({
+      onNone: () => ({}),
+      onSome: (cookie) => ({ cookie })
+    })
+  )
   const { origin } = input
   const headers = {
     origin,
     accept: "application/json",
     ...(input.challenge === true ? { "x-captcha-response": passedChallenge } : {}),
-    ...(Str.isEmpty(cookie) ? {} : { cookie }),
+    ...cookieHeader,
     ...input.headers
   }
   const request = HttpClientRequest.make(input.method)(`${origin}${input.path}`, { headers })
@@ -162,11 +183,22 @@ export const send = Effect.fn("TrialSite.send")(function* (
       (response) => RateLimited.make({ wait: retryAfter(response) })
     )
   )
-  const answered = yield* limited.pipe(
+  return yield* limited.pipe(
     Effect.catchTag("RateLimited", ({ wait }) => wait.pipe(Effect.sleep, Effect.andThen(limited))),
     Effect.catchTag("RateLimited", ({ wait }) => wait.pipe(Effect.sleep, Effect.andThen(limited))),
     Effect.catchTag("RateLimited", () => Effect.fail(failed(`${input.what} stayed rate limited.`)))
   )
+})
+
+/**
+ * Send one request to the site from its own origin, with the cookies given, and require the status named.
+ *
+ * @category programs
+ */
+export const send = Effect.fn("TrialSite.send")(function* (
+  input: Call
+): Effect.fn.Return<HttpClientResponse.HttpClientResponse, CommandFailed, HttpClient.HttpClient> {
+  const answered = yield* exchange(input)
   return yield* HttpClientResponse.filterStatus(answered, (status) => status === input.status).pipe(
     Effect.mapError(() => failed(`${input.what} did not return HTTP ${input.status} (got HTTP ${answered.status}).`))
   )
@@ -195,6 +227,20 @@ export const kept = (input: {
   readonly held: Cookies.Cookies
   readonly response: HttpClientResponse.HttpClientResponse
 }): Cookies.Cookies => Cookies.merge(input.held, input.response.cookies)
+
+/**
+ * The cookies a response leaves active over the held jar, dropping cleared cookies whose value became empty.
+ *
+ * @category programs
+ */
+export const updatedCookies = (input: {
+  readonly held: Cookies.Cookies
+  readonly response: HttpClientResponse.HttpClientResponse
+}): Cookies.Cookies => {
+  const merged = kept(input)
+  const active = A.filter(R.toEntries(Cookies.toRecord(merged)), ([, value]) => Str.isNonEmpty(value))
+  return Cookies.setAllUnsafe(Cookies.empty, active)
+}
 
 /**
  * Better Auth's refusal: its code and the words it said.

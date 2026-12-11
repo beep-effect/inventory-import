@@ -65,8 +65,8 @@ jobs:
       GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
       MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
       MICROSOFT_CLIENT_SECRET: ${{ secrets.MICROSOFT_CLIENT_SECRET }}
-      # The stage's one named operator, a seeded account; the deploy binds it as AUTH_OPERATOR_EMAILS.
-      AUTH_INTEGRATION_OPERATOR_EMAILS: operator@inventory-trial.invalid
+      # The stage's named operators, seeded accounts; the deploy binds them as AUTH_OPERATOR_EMAILS.
+      AUTH_INTEGRATION_OPERATOR_EMAILS: operator@inventory-trial.invalid,operator-two@inventory-trial.invalid
       NO_COLOR: "1"
     steps:
       - uses: actions/checkout@v7
@@ -96,13 +96,13 @@ jobs:
           printf '::add-mask::%s\n' "$scim"
           printf 'AUTH_INTEGRATION_SCIM_TOKEN=%s\n' "$scim" >> "$GITHUB_ENV"
           echo "started=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
-      - name: Mask the seeded reviewer's and operator's passwords
+      - name: Mask the seeded reviewer, operator and Northline passwords
         shell: bash
         run: |
           set -euo pipefail
-          reviewer=$(openssl rand -hex 24) operator=$(openssl rand -hex 24)
-          printf '::add-mask::%s\n' "$reviewer" "$operator"
-          printf 'AUTH_INTEGRATION_REVIEWER_PASSWORD=%s\nAUTH_INTEGRATION_OPERATOR_PASSWORD=%s\n' "$reviewer" "$operator" >> "$GITHUB_ENV"
+          reviewer=$(openssl rand -hex 24) operator=$(openssl rand -hex 24) operator_two=$(openssl rand -hex 24) northline=$(openssl rand -hex 24)
+          printf '::add-mask::%s\n' "$reviewer" "$operator" "$operator_two" "$northline"
+          printf 'AUTH_INTEGRATION_REVIEWER_PASSWORD=%s\nAUTH_INTEGRATION_OPERATOR_PASSWORD=%s\nAUTH_INTEGRATION_OPERATOR_TWO_PASSWORD=%s\nAUTH_INTEGRATION_NORTHLINE_PASSWORD=%s\n' "$reviewer" "$operator" "$operator_two" "$northline" >> "$GITHUB_ENV"
       - name: Create the isolated stores and the pinned workers.dev site
         timeout-minutes: 40
         run: |
@@ -161,6 +161,9 @@ jobs:
         run: bun run --silent beep app auth trial-passkey
         env:
           CHROME_PATH: /usr/bin/google-chrome
+      - name: Verify usernames, two-factor recovery, multi-session and browser handoff (step 6)
+        timeout-minutes: 10
+        run: bun run --silent beep app auth trial-accounts
       - name: Redeem, reuse and expire email codes read back from Resend (step 7)
         timeout-minutes: 15
         run: bun run --silent beep app auth trial-email-code
