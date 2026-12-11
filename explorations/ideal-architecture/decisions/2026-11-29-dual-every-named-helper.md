@@ -4,6 +4,8 @@ title: "Dual, widened: every named function of two values or more at module scop
 date: 2026-11-29
 state: answered
 reversal: "Drop the plain-function reader (plainHelpersNotDual) from dual:check in packages/tooling/tool/cli/src/commands/Laws/, delete its ledger and goals/dual-everywhere, and restore SH-3's wording to generators only."
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/shapesCode.ts
 ---
 
 Question: `servedIn(edge, answer, dispose)` in `apps/inventory/src/server/App.layer.ts` is not dual, and `bun run

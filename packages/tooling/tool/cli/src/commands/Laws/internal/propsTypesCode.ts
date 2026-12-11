@@ -1,9 +1,9 @@
 /**
  * What the props-types law (`PropsTypes.check.ts`) reads in one `.tsx` file, from its syntax tree: each component the
  * file exports (`uiComponentsCode.ts`, the one finder) whose first parameter has a type, held to the rule that the type
- * is named `<Component>Props` and declared in the same file, as a type alias or an interface, exported or not
- * (explorations/module-taxonomy/decisions/2026-11-29-four-smaller-conventions-join-the-ui-grammar.md: "an exported
- * component's props are a named type `<Component>Props` in the same file").
+ * is named `<Component>Props` and declared in the same file, as a type alias or an interface, exported or not.
+ *
+ * decision: 2026-11-29-four-smaller-conventions-join-the-ui-grammar
  *
  * **Details**
  *
@@ -15,7 +15,7 @@
  *   second type argument when the function's parameter has no type (the finder's reading).
  * - A component the file does not export is not read: the decision is about an exported component's props, and the
  *   names of the components a file declares are `component-names`' rule, not this one's.
- * - A re-export (`export { Panel } from "./Panel.component.tsx"`) is the other file's component, read there.
+ * - A re-export (`export { Panel }` from another file) is the other file's component, read there.
  *
  * Five faults: an inline type literal (`{ readonly at: number }`), another type written in place (an intersection or a
  * union, `XProps & { … }`), a type of another name (`GridProps`, `Omit<…>`, `React.ComponentProps<"div">`, an imported

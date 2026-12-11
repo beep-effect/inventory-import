@@ -1,8 +1,11 @@
 /**
  * The components a `.tsx` file declares, read from its syntax tree: the one finder the UI grammar's laws share
- * (goals/ui-grammar, step 6: props-types, event-props and component-names read it). The one thing a reader must not
- * break: a component is found by its shape and its name, never by what its file is called or exports, so every law
- * that reads it counts the same components.
+ * (props-types, event-props and component-names read it). The one thing a reader must not break: a component is found
+ * by its shape and its name, never by what its file is called or exports, so every law that reads it counts the same
+ * components.
+ *
+ * decision: 2026-11-30-every-capitalised-function-at-the-top-of-a-ui-tsx-is-a-component
+ * decision: 2026-11-30-a-lazy-screen-constant-is-a-second-component
  *
  * **Details**
  *
@@ -11,15 +14,14 @@
  * never exported. A function is a declaration, or a `const` bound to an arrow or a function expression, and its name
  * is capitalised:
  *
- * - a function at the top of the module, whatever its body draws (Benjamin, 2026-11-30: "every capitalised function
- *   at the top of a UI .tsx is a component", explorations/module-taxonomy/decisions; a helper that is no component is
- *   named in lower case). `ThemeProvider` returns its children and the screens' `EventDate`, `ConfirmedDate`,
- *   `DecisionDate`, `ActiveCell` and `LotTrackedCell` return text, and each is one: on 2026-11-30 the rule added
- *   those six and nothing more;
+ * - a function at the top of the module, whatever its body draws (a helper that is no component is named in lower
+ *   case). `ThemeProvider` returns its children and the screens' `EventDate`, `ConfirmedDate`, `DecisionDate`,
+ *   `ActiveCell` and `LotTrackedCell` return text, and each is one: when the rule came in it added those six and
+ *   nothing more;
  * - a function inside another, with JSX in its body or drawn as JSX in the file (`<Inner />`);
  * - a `const` bound to `memo(…)` or `forwardRef(…)` (`React.memo`, `React.forwardRef` too) around a function;
  * - a `const` bound to any other value that the file draws as JSX: `const MatchStep = lazyScreen(…)` with
- *   `<MatchStep … />` below it (Benjamin, 2026-11-30: "a lazyScreen constant in a screen is a second component");
+ *   `<MatchStep … />` below it;
  * - a default export with no name (`export default function (…)`, `export default (…) => …`) that draws JSX, found
  *   under the empty name `""`, so a law that needs the name can refuse it instead of passing it unread.
  *
@@ -430,7 +432,7 @@ interface Declared {
 
 /**
  * The exports a module's own statements give to a name declared in it: `export { A }`, `export { A as B }`,
- * `export default A`. A re-export from another module (`export { A } from "./a"`) is not this module's component.
+ * `export default A`. A re-export from another module (`export { A } from` a sibling) is not this module's component.
  */
 const exportsIn =
   (body: ReadonlyArray<Node>) =>

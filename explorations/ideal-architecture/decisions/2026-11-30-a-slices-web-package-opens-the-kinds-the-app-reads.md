@@ -3,6 +3,8 @@ type: Decision
 title: "a slice's web package opens seven kinds, those the app reads: screen, component, atoms, runtime, rules, data and state"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts
 ---
 
 Left open by [a UI package exports one pattern key per kind](2026-11-29-a-ui-package-exports-one-pattern-key-per-kind.md)

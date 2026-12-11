@@ -3,6 +3,8 @@ type: Decision
 title: "the atoms rule, refined: no atom is built outside an atoms or a runtime file; factories and registry Effects go to the runtime file"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/atomBuildsCode.ts
 ---
 
 Raised by the dry run of the same day, which placed every UI file under the grammar

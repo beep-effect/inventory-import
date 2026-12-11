@@ -3,6 +3,8 @@ type: Decision
 title: "only the context's own files sit at the root of a package with module folders"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/moduleFoldersCode.ts
 ---
 
 Left open by [a web package has module folders named for what the person sees](2026-11-29-a-web-package-has-module-folders-named-for-what-the-person-sees.md)

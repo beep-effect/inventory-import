@@ -3,6 +3,9 @@ type: Decision
 title: "the kit's house files get pattern keys; the vendored files keep their keys, names and bodies but for two named changes"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts
 ---
 
 Raised by the dry run of 2026-11-29 on the decision that a UI package exports one pattern key per kind. Found in

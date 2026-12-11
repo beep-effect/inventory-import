@@ -3,6 +3,8 @@ type: Decision
 title: "An unchecked constructor stays only inside a schema's decode"
 date: 2026-12-01
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uncheckedCode.ts
 ---
 
 [An unchecked value is decoded or proved](2026-11-30-an-unchecked-value-is-decoded-or-proved.md) keeps the unchecked

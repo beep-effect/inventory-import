@@ -3,6 +3,8 @@ type: Decision
 title: "a tagged error of a UI package sits beside the code that fails with it"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uiHoldsCode.ts
 ---
 
 Left open by the dry run and met by step 6 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md), whose law of

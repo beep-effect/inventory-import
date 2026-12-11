@@ -3,6 +3,8 @@ type: Decision
 title: "a table's cells that draw JSX are named components, and a data file names them"
 date: 2026-11-30
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/uiHoldsCode.ts
 ---
 
 Left open by the dry run (research 05, ruling R6) and met by step 6 of

@@ -3,6 +3,8 @@ type: Decision
 title: "a UI package exports one pattern key for each kind it opens, as a domain and a contract do"
 date: 2026-11-29
 state: answered
+governs:
+  - packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts
 ---
 
 Raised by Benjamin's question of 2026-11-29 on the consistency of the UI packages. Counted that day: the export keys
