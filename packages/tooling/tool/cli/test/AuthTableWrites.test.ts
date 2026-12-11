@@ -83,7 +83,7 @@ db.update(localUser)
 const verb = "UPDATE"
 db.run("INSERT INTO organization (id) VALUES (?1)")
 db.run(\`INSERT OR IGNORE INTO teamMember (id) VALUES ($1)\`)
-db.run(\`REPLACE INTO \`apikey\` (id) VALUES ($1)\`)
+db.run("REPLACE INTO \`apikey\` (id) VALUES ($1)")
 db.run(\`UPDATE public."user" AS u SET "name" = $1\`)
 db.run(\`DELETE FROM [team] WHERE id = $1\`)
 db.run("TRUNCATE TABLE organization_role")
