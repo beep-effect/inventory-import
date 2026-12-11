@@ -211,6 +211,30 @@ export const headerLineSentence = (input: { readonly view: ImportView; readonly 
   )
 
 /**
+ * What the Result step says of a take-back whose request was cut off and that the server finished later
+ *
+ * **When to use**
+ *
+ * Above the Result step's other notices, while the import stands taken back.
+ *
+ * **Details**
+ *
+ * The import's last take-back, when it was finished late (`finishedLate`), in one sentence with the counts the
+ * history reads ("The take-back of items_messy.csv was interrupted and has now finished: removed 155 items."); none for a
+ * take-back its own press finished, and none once the import is open again.
+ *
+ * @category formatting
+ */
+export const finishedLateSentence = (view: ImportView): O.Option<string> =>
+  A.findLast(view.history, ImportEvent.guards.TakenBack).pipe(
+    O.filter((event) => event.finishedLate && ImportStatus.is.TakenBack(view.status)),
+    O.map(
+      (event) =>
+        `The take-back of ${view.fileName} was interrupted and has now finished: removed ${items(event.removed)}${event.restored === 0 ? "" : `, restored ${event.restored}`}${event.kept === 0 ? "" : `, kept ${event.kept}`}.`
+    )
+  )
+
+/**
  * The toast after a take-back: the whole take-back's numbers, over every confirm it undid.
  *
  * @category formatting

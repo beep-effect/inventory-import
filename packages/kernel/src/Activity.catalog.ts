@@ -168,7 +168,8 @@ export const ActivityFact = S.TaggedUnion({
   ReopenedForRows: { fileName: S.String },
   ItemEdited: { sku: S.String, name: S.String },
   Imported: { fileName: S.String, created: S.Natural, updated: S.Natural },
-  TookBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural }
+  TookBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural },
+  FinishedTakeBack: { fileName: S.String, removed: S.Natural, restored: S.Natural, kept: S.Natural }
 }).pipe(
   $I.annotate("ActivityFact", { description: "The recorded details of an action shown in Activity" }),
   withJsonText
@@ -266,6 +267,13 @@ export declare namespace ActivityFact {
     | { readonly _tag: "Imported"; readonly fileName: string; readonly created: number; readonly updated: number }
     | {
         readonly _tag: "TookBack"
+        readonly fileName: string
+        readonly removed: number
+        readonly restored: number
+        readonly kept: number
+      }
+    | {
+        readonly _tag: "FinishedTakeBack"
         readonly fileName: string
         readonly removed: number
         readonly restored: number
@@ -380,7 +388,8 @@ export const activityActionCode = ActivityFact.match({
   ReopenedForRows: () => "ReopenedAnImport",
   ItemEdited: () => "EditedAnItem",
   Imported: () => "ImportedItems",
-  TookBack: () => "TookBackAnImport"
+  TookBack: () => "TookBackAnImport",
+  FinishedTakeBack: () => "FinishedACutOffTakeBack"
 })
 
 /**
@@ -417,7 +426,8 @@ export const actions = {
     ReopenedForRows: "Reopened an import",
     ItemEdited: "Edited an item",
     Imported: "Imported items",
-    TookBack: "Took back an import"
+    TookBack: "Took back an import",
+    FinishedTakeBack: "Finished a take-back that was interrupted"
   },
   es: {
     Matched: modelEntry({
@@ -605,7 +615,8 @@ export const details = {
     ReopenedForRows: "{$fileName}: to fix the rows that were not imported",
     ItemEdited: "{$sku} {$name}",
     Imported: ".input {$created :integer useGrouping=never}\n{{Created {$created} items{$updated} from {$fileName}}}",
-    TookBack: "{$fileName}: removed {$removed}{$restored}{$kept}"
+    TookBack: "{$fileName}: removed {$removed}{$restored}{$kept}",
+    FinishedTakeBack: "{$fileName}: removed {$removed}{$restored}{$kept}"
   },
   es: {
     Matched: modelEntry({

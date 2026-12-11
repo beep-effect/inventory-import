@@ -1,12 +1,14 @@
 /**
  * The lines between the Result step's header and its table: whether Take back is ready, the items changed since the
- * import, the items a take-back kept, what was not imported, and the import's history.
+ * import, a take-back that was cut off and finished later, the items a take-back kept, what was not imported, and the
+ * import's history.
  *
  * @packageDocumentation
  */
 
 import { useAtomValue } from "@effect/atom-react"
 import * as A from "effect/Array"
+import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { ImportView } from "@inventory/catalog-contract/Import/Import.read"
@@ -20,7 +22,14 @@ import { Alert, AlertDescription, AlertTitle } from "@inventory/ui/components/al
 import { ReviewScreen, reviewScreen } from "../Review/ReviewScreen.catalog.ts"
 import { ChangedList } from "./ChangedList.component.tsx"
 import type { takeBackAvailability } from "./ResultStep.rules.ts"
-import { eventLine, items, noLongerTakenBack, omittedSentence, undoesSentence } from "./ResultStep.rules.ts"
+import {
+  eventLine,
+  finishedLateSentence,
+  items,
+  noLongerTakenBack,
+  omittedSentence,
+  undoesSentence
+} from "./ResultStep.rules.ts"
 
 /**
  * The import and its result, and where its take-back stands when Take back is offered.
@@ -58,6 +67,26 @@ function TakeBackWait(props: TakeBackWaitProps) {
       {said}
     </p>
   )
+}
+
+/**
+ * The taken-back import whose take-back was cut off and finished later; nothing is drawn otherwise.
+ *
+ * @category models
+ */
+type FinishedLateProps = { readonly view: ImportView }
+
+function FinishedLate(props: FinishedLateProps) {
+  return O.match(finishedLateSentence(props.view), {
+    onNone: () => null,
+    onSome: (sentence) => (
+      <div className="px-4 pb-3 sm:px-9">
+        <Alert>
+          <AlertTitle>{sentence}</AlertTitle>
+        </Alert>
+      </div>
+    )
+  })
 }
 
 /**
@@ -152,6 +181,7 @@ export function ResultNotices(props: ResultNoticesProps) {
   return (
     <>
       {props.offered && availability !== "Ready" ? <TakeBackWait availability={availability} /> : null}
+      <FinishedLate view={view} />
       <ChangedSince view={view} />
       <KeptItems view={view} />
       {Str.isEmpty(omitted) ? null : <p className="px-4 pb-2 text-sm text-muted-foreground sm:px-9">{omitted}</p>}

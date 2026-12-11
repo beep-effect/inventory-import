@@ -574,6 +574,10 @@ export const withSaved: {
 
 // -- The take-back, as one step -----------------------------------------------------------------------------------
 
+/** The Activity action a take-back writes: one finished late, on a read or a reopen, is said as one. */
+const takeBackAction = (finishedLate: boolean): string =>
+  finishedLate ? "FinishedACutOffTakeBack" : "TookBackAnImport"
+
 /**
  * Apply a take-back to in-memory storage and return its recorded result.
  *
@@ -758,6 +762,7 @@ export const takeBackStep: {
               id: write.takeBack,
               byName: takenBackBy,
               at,
+              finishedLate: write.finishedLate,
               removed: A.countBy(put.items, (entry) => ofConfirm(confirm.id)(entry) && entry.item.revision === 1),
               restored: A.countBy(put.replaced, (copy) => copiesOf(confirm.id)(copy) && copy.restored),
               kept:
@@ -776,7 +781,7 @@ export const takeBackStep: {
   )
   const said = Activity.make(
     Struct.assign(audit, {
-      action: "TookBackAnImport",
+      action: takeBackAction(write.finishedLate),
       detail: `${write.fileName}: removed ${removed}${removed === 1 ? " item" : " items"}${
         restored === 0
           ? ""

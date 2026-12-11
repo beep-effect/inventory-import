@@ -58,6 +58,7 @@ export const SpanKey = LiteralKit([
   "import.rows.not_imported",
   "import.row.outcome",
   "import.take_back.confirms",
+  "import.take_back.kept",
   "import.review.fixed_cells",
   // An upload: sizes only.
   "upload.seq",

@@ -113,7 +113,8 @@ export const catalogFixtures = {
     takenBackAt: null,
     removed: 0,
     restored: 0,
-    kept: 0
+    kept: 0,
+    takenBackLate: 0
   },
   importOutcome: {
     reasonFormat: null,

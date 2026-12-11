@@ -91,6 +91,7 @@ import {
 } from "@inventory/catalog-domain/Import/commands/TakeBackImport.command"
 import { ColumnsText, fieldColumnsOf } from "@inventory/catalog-domain/Import/values/FieldColumns.value"
 import { LineKept } from "@inventory/catalog-domain/Import/values/LineKept.value"
+import { TakeBackHeld } from "@inventory/catalog-domain/Import/values/TakeBackHeld.value"
 import type { HeldItems } from "@inventory/catalog-domain/Item/HeldItems.port"
 import { ItemRowStore } from "@inventory/catalog-domain/Item/ItemRowStore.port"
 import { matchColumns } from "@inventory/catalog-domain/Review/Mapping.rules"
@@ -932,6 +933,38 @@ export const ImportCommandsOverCatalog = Layer.effect(
       yield* settled({ importId, commits: receipt.commits, headers })
     }, Effect.scoped)
 
+    // Read as the person whose request asks. An import the model has no record of (staged before it) answers false
+    // with nothing logged, since every read of such an import asks; any other failed read is logged and answers false,
+    // so nothing is finished on it and the request goes on.
+    const heldTakenBack: ImportCommandsShape["heldTakenBack"] = Effect.fn("ImportCommands.heldTakenBack")(function* ({
+      importId
+    }): Effect.fn.Return<TakeBackHeld, never, Scope.Scope> {
+      const headers = yield* carriedNow
+      const member = yield* models.catalogMember
+      const held = yield* member.ImportStatus.get(importId, { headers, atLeast: [] }).pipe(
+        Effect.map(O.fromNullOr),
+        Effect.catchIf(
+          NotFoundOrNotPermitted.is,
+          () => Effect.succeedNone,
+          () =>
+            Effect.as(
+              Effect.logWarning("The import's state could not be read from the model").pipe(
+                Effect.annotateLogs("import.id", importId)
+              ),
+              O.none<ImportState.State>()
+            )
+        )
+      )
+      return held.pipe(
+        O.filter(ImportState.guards.TakenBack),
+        O.match({
+          onNone: () => TakeBackHeld.Enum.NotHeld,
+          onSome: (state) =>
+            ImportState.itemsBeingTakenBack(state) ? TakeBackHeld.Enum.Walking : TakeBackHeld.Enum.Walked
+        })
+      )
+    }, Effect.scoped)
+
     const reopen: ImportCommandsShape["reopen"] = Effect.fn("ImportCommands.reopen")(function* ({
       importId,
       commandId
@@ -1002,6 +1035,6 @@ export const ImportCommandsOverCatalog = Layer.effect(
       Effect.scoped
     )
 
-    return ImportCommands.of({ press, confirm, takeBack, reopen, remove, recordSuggestion })
+    return ImportCommands.of({ press, confirm, takeBack, heldTakenBack, reopen, remove, recordSuggestion })
   })
 )

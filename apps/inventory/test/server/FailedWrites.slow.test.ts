@@ -58,6 +58,7 @@ import type { TestApiNeeds } from "./support/app.ts"
 import { as, testAppAround } from "./support/app.ts"
 import { stage } from "./support/files.ts"
 import * as Members from "./support/members.ts"
+import { itemsTakenBack } from "./support/model.ts"
 import { pressed, takeBackOf } from "./support/press.ts"
 import { savedBy } from "./support/saved.ts"
 import { trailHolding } from "./support/trail.ts"
@@ -387,7 +388,7 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       | CrossSiteRequest
       | HttpClientError,
       // literal-case: HttpApi group names.
-      TestApiNeeds<"activity" | "imports" | "items">
+      TestApiNeeds<"activity" | "imports" | "items"> | Models
     > {
       const client = yield* HttpApiTest.groups(Api, ["imports", "items", "activity"])
       const marcus = as("mem_marcus")
@@ -407,8 +408,12 @@ layer(App)("a confirm or take-back whose batch fails on our side", (it) => {
       ])
       expect(A.filter(trail, (line) => line.action === "TookBackAnImport").length).toBe(0)
       const itemsAfter = yield* client.items.list().pipe(marcus)
-      const still = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
-      expect([itemsAfter.length, still.status]).toEqual([itemsBefore.length, "Imported"])
+      expect(itemsAfter.length).toBe(itemsBefore.length)
+      // The model took the import back before D1's batch failed: once its walk is recorded, the next read finishes
+      // D1's take-back as a take-back cut off between the two (decision "a cut-off take-back is finished and said").
+      yield* itemsTakenBack({ importId: staged.id, memberId: "mem_marcus" })
+      const finished = yield* client.imports.get({ query: { row: [] }, params }).pipe(marcus)
+      expect(finished.status).toBe("TakenBack")
     })
   )
 

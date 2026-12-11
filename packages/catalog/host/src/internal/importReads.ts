@@ -301,7 +301,8 @@ export const readsOf = (kit: ImportStoreKit) => {
             takeBackId: importBatch.takeBackId,
             removed: importBatch.removed,
             restored: importBatch.restored,
-            kept: importBatch.kept
+            kept: importBatch.kept,
+            takenBackLate: importBatch.takenBackLate
           })
           .from(importBatch)
           .where(and(eq(importBatch.organizationId, org), eq(importBatch.importId, id)))
