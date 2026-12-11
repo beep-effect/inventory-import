@@ -22,6 +22,7 @@ import type * as Digest from "effect/crypto/Digest"
 import type { PreimageMintError } from "@beep/jsonc/Mint"
 import { definePreimage } from "@beep/jsonc/Mint"
 import { ContentHash, DomainTag } from "@beep/schema/ContentHash"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { WellFormedText } from "@beep/schema/WellFormedText"
 
 import { Position } from "./OffsetUnit.ts"
@@ -90,6 +91,10 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
     })
   )
 ) {
+  static readonly FromJson = S.fromJsonString(Anchored).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+  )
+
   /**
    * The canonical `Utf16CodeUnit` range of the receipt's anchor.
    *

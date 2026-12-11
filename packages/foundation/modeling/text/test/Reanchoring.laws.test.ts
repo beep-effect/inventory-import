@@ -249,7 +249,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchori
 
   it.effect(
     "L1-3 NFKC fixtures map exactly on cluster edges and widen inside a cluster",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError | VerifiedTextAnchorError, Digest.Digest> {
       yield* expectMapped(throughNormalization("ﬁnal ①", "Nfkc", 0, 6), "Exact", "final 1")
       yield* expectMapped(throughNormalization("ﬁnal ①", "Nfkc", 1, 5), "Exact", "nal ")
       yield* expectMapped(throughNormalization("ﬁnal ①", "Nfkc", 0, 1), "Exact", "fi")
@@ -269,7 +269,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchori
 
   it.effect(
     "L1-3 de-hyphenation fixtures map a whole word exactly and widen a cut before the lookahead letter",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError | VerifiedTextAnchorError, Digest.Digest> {
       yield* expectMapped(throughNormalization("exam-\nple", "Dehyphenate", 0, 9), "Exact", "example")
       for (const end of [4, 5, 6]) {
         yield* expectMapped(throughNormalization("exam-\nple", "Dehyphenate", 0, end), "Widened", "examp")
@@ -281,7 +281,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchori
 
   it.effect(
     "L1-3 inserted target text widens, and gaps, wrong captures and tampered targets do not map",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError | VerifiedTextAnchorError, Digest.Digest> {
       const around = [kept(at(0, 1), at(0, 1)), kept(at(1, 2), at(2, 3))]
       yield* expectMapped(throughSegments("ab", "aXb", around, 0, 2), "Widened", "aXb")
       yield* expectMapped(throughSegments("ab", "aXb", around, 0, 1), "Exact", "a")
@@ -315,7 +315,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchori
 
   it.effect(
     "L1-3 a composite rewrite absorbs text the second step inserted inside the first step's rewrite",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError | VerifiedTextAnchorError, Digest.Digest> {
       const a = capture({ name: "a", text: "ab" })
       const b = capture({ name: "b", text: "xy" })
       const c = capture({ name: "c", text: "x_y" })
@@ -340,7 +340,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchori
 
   it.effect(
     "L1-3 a target range that splits a scalar or runs past the target text does not map",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError | VerifiedTextAnchorError, Digest.Digest> {
       const halves = [rewritten(at(0, 1), at(0, 1)), rewritten(at(1, 2), at(1, 3))]
       yield* expectUnmapped(throughSegments("xy", "😀c", halves, 0, 1), "SplitBoundary")
       yield* expectMapped(throughSegments("xy", "😀c", halves, 0, 2), "Exact", "😀c")

@@ -35,7 +35,6 @@ import {
 
 const runs = { arbitrary: fcRuns(100) }
 
-const AnchoredJson = S.fromJsonString(Anchored)
 const mintSync = OccurrencePreimage.mintResult(sha256)
 
 const idsOf = (rows: ReadonlyArray<Anchored>) => Effect.forEach(rows, mintOccurrenceId, { concurrency: 1 })
@@ -167,7 +166,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/text Occurrenc
       expect(HashSet.size(HashSet.fromIterable(keys))).toBe(1)
       expect(A.map(rows, Anchored.quote)).toEqual([quote, quote, quote])
       for (const [row, id] of A.zip(rows, ids)) {
-        const reread = yield* S.encodeEffect(AnchoredJson)(row).pipe(Effect.flatMap(S.decodeEffect(AnchoredJson)))
+        const reread = yield* Anchored.FromJson.encodeEffect(row).pipe(Effect.flatMap(Anchored.FromJson.decodeEffect))
         const rereadId = yield* mintOccurrenceId(reread)
         expect(rereadId).toBe(id)
         assertSuccess(mintSync(reread), id)
@@ -210,7 +209,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/text Occurrenc
 
   it.effect(
     "L1-4 the occurrence and quote-key goldens, through the Digest service and the sync twin",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
       for (const [row, golden] of [
         [firstCitation, firstCitationId],
         [secondCitation, secondCitationId],
@@ -227,7 +226,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/text Occurrenc
 
   it.effect(
     "L1-4 examiner boilerplate repeated three times is three occurrences and one quote key",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
       const boilerplate = "The examiner maintains the rejection."
       const brokenAcrossALine = "The exam-\niner maintains the rejection."
       const copies = [boilerplate, boilerplate, brokenAcrossALine]

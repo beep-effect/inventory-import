@@ -11,6 +11,7 @@ import * as Digest from "effect/crypto/Digest"
 import { JsoncFingerprint } from "@beep/jsonc/JsoncFingerprint"
 import { DuplicateDomainTag, PreimageRegistry } from "@beep/jsonc/Mint"
 import { CapturePreimage } from "@beep/text/Capture"
+import type { Anchored } from "@beep/text/Occurrence"
 import { OccurrencePreimage } from "@beep/text/Occurrence"
 import { QuoteKeyPreimage } from "@beep/text/QuoteKey"
 
@@ -62,7 +63,7 @@ describe("@beep/text preimages", () => {
 
   it.effect(
     "refuses an occurrence preimage whose range width disagrees with its quote",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Anchored> {
       const tooWide = O.getOrThrow(A.modify(OccurrencePreimage.golden.preimage, 10, () => 12))
       expect(tooWide).toHaveLength(12)
       const refused = yield* Effect.flip(S.decodeUnknownEffect(OccurrencePreimage.schema)(tooWide))

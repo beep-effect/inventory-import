@@ -138,7 +138,7 @@ describe("@beep/text TextNormalization", () => {
 
   it.effect(
     "encodes and decodes a normalized text",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const normalized = normalizeText("ﬁ-\nnal", "Nfkc")
       const encoded = yield* S.encodeEffect(NormalizedText)(normalized)
       const decoded = yield* S.decodeEffect(NormalizedText)(encoded)

@@ -9,9 +9,12 @@ import * as Struct from "effect/Struct"
 import * as Digest from "effect/crypto/Digest"
 
 import { PosixPath } from "@beep/schema/PosixPath"
+import { withStatics } from "@beep/schema/SchemaUtils"
+import { UnknownValue } from "@beep/schema/Wire"
 import { Anchored } from "@beep/text/Occurrence"
 import { SourceTextDigest, SourceTextExtractor, SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 import { TextAnchor } from "@beep/text/TextAnchor"
+import type { VerifiedTextAnchorError } from "@beep/text/VerifiedTextAnchor"
 import {
   TextAnchorVerificationReceipt,
   VerifiedTextAnchor,
@@ -22,10 +25,9 @@ import {
 
 import { fcRuns } from "./support/fcRuns.ts"
 
-const ReceiptJson = S.fromJsonString(TextAnchorVerificationReceipt)
-const AnchoredJson = S.fromJsonString(Anchored)
-const ProofJson = S.fromJsonString(VerifiedTextAnchor)
-const UnknownJson = S.fromJsonString(S.Unknown)
+const ProofJson = S.fromJsonString(VerifiedTextAnchor).pipe(
+  withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema) }))
+)
 
 const isProof = S.is(VerifiedTextAnchor)
 const decodesAsProof = (candidate: unknown): boolean =>
@@ -39,7 +41,7 @@ const frozenReceipt =
 it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("stored text anchor receipts", (it) => {
   it.effect(
     "writes and reads the frozen receipt JSON without changing a byte",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | VerifiedTextAnchorError, Digest.Digest> {
       const source = SourceTextIdentity.make({
         extractor: SourceTextExtractor.make({ name: "utf8", version: "1" }),
         locator: PosixPath.make("documents/source.txt"),
@@ -58,23 +60,27 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("stored text anchor re
         })
       )
       const receipt = toTextAnchorVerificationReceipt(proof)
-      const written = yield* S.encodeEffect(ReceiptJson)(receipt)
+      const written = yield* TextAnchorVerificationReceipt.FromJson.encodeEffect(receipt)
       expect(
         written,
         "the receipt JSON encoded before the package became @beep/text; columns, logs, events and the epistemic manifestation key hold these bytes, so the literal is never regenerated"
       ).toBe(frozenReceipt)
 
-      const read = yield* S.decodeEffect(ReceiptJson)(frozenReceipt)
+      const read = yield* TextAnchorVerificationReceipt.FromJson.decodeEffect(frozenReceipt)
       expect(read).toEqual(receipt)
-      const rewritten = yield* S.encodeEffect(ReceiptJson)(read)
+      const rewritten = yield* TextAnchorVerificationReceipt.FromJson.encodeEffect(read)
       expect(rewritten).toBe(frozenReceipt)
     })
   )
 
   it.effect(
     "L1-6 a decoded receipt grants no proof without re-verification",
-    Effect.fnUntraced(function* () {
-      const receipt = yield* S.decodeEffect(ReceiptJson)(frozenReceipt)
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      S.SchemaError | VerifiedTextAnchorError | VerifiedTextAnchor,
+      Digest.Digest
+    > {
+      const receipt = yield* TextAnchorVerificationReceipt.FromJson.decodeEffect(frozenReceipt)
       const verify = (text: string) =>
         verifyTextAnchor(
           VerifyTextAnchorInput.make({
@@ -87,10 +93,10 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("stored text anchor re
       const proof = yield* verify(sourceText)
       expect(isProof(proof)).toBe(true)
 
-      const anchoredJson = yield* S.encodeEffect(AnchoredJson)(Anchored.make({ receipt }))
-      const anchored = yield* S.decodeEffect(AnchoredJson)(anchoredJson)
-      const proofJson = yield* S.encodeEffect(UnknownJson)(proof)
-      const proofReadBack = yield* S.decodeEffect(UnknownJson)(proofJson)
+      const anchoredJson = yield* Anchored.FromJson.encodeEffect(Anchored.make({ receipt }))
+      const anchored = yield* Anchored.FromJson.decodeEffect(anchoredJson)
+      const proofJson = yield* UnknownValue.FromJson.encodeEffect(proof)
+      const proofReadBack = yield* UnknownValue.FromJson.decodeEffect(proofJson)
       const lookalikesThatSkippedVerification: ReadonlyArray<readonly [string, unknown]> = [
         ["decoded receipt", receipt],
         ["decoded Anchored", anchored],
@@ -107,7 +113,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("stored text anchor re
         expect(() => Reflect.apply(toTextAnchorVerificationReceipt, undefined, [lookalike]), name).toThrow()
       }
       for (const json of [frozenReceipt, anchoredJson, proofJson]) {
-        const refused = yield* Effect.flip(S.decodeEffect(ProofJson)(json))
+        const refused = yield* Effect.flip(ProofJson.decodeEffect(json))
         assertTrue(S.isSchemaError(refused), json)
       }
 
@@ -132,9 +138,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("stored text anchor re
     "reads and rewrites any receipt without changing a byte",
     [Arbitrary.schema(TextAnchorVerificationReceipt)],
     Effect.fnUntraced(function* ([receipt]): Effect.fn.Return<void, S.SchemaError> {
-      const written = yield* S.encodeEffect(ReceiptJson)(receipt)
-      const read = yield* S.decodeEffect(ReceiptJson)(written)
-      const rewritten = yield* S.encodeEffect(ReceiptJson)(read)
+      const written = yield* TextAnchorVerificationReceipt.FromJson.encodeEffect(receipt)
+      const read = yield* TextAnchorVerificationReceipt.FromJson.decodeEffect(written)
+      const rewritten = yield* TextAnchorVerificationReceipt.FromJson.encodeEffect(read)
       expect(rewritten).toBe(written)
     }),
     { arbitrary: fcRuns(25) }

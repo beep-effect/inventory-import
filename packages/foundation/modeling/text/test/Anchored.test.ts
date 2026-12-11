@@ -14,8 +14,6 @@ import { fcRuns } from "./support/fcRuns.ts"
 import { anchoredCase } from "./support/generators.ts"
 import { citationSource, firstCitation, firstCitationId } from "./support/goldens.ts"
 
-const AnchoredJson = S.fromJsonString(Anchored)
-
 it.layer(Digest.layerWebCrypto)("@beep/text Anchored", (it) => {
   it("reads the UTF-16 range, the quote and the capture from its receipt", () => {
     expect(Anchored.range(firstCitation)).toEqual(Position.make({ unit: "Utf16CodeUnit", start: 3, end: 11 }))
@@ -26,11 +24,11 @@ it.layer(Digest.layerWebCrypto)("@beep/text Anchored", (it) => {
   it.effect(
     "encodes as the bare receipt under one key and decodes back",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
-      const encoded = yield* S.encodeEffect(AnchoredJson)(firstCitation)
+      const encoded = yield* Anchored.FromJson.encodeEffect(firstCitation)
       expect(Str.startsWith('{"receipt":{"anchor":{"startChar":3,"endChar":11,"quote":"1 U.S. 1"},')(encoded)).toBe(
         true
       )
-      const decoded = yield* S.decodeEffect(AnchoredJson)(encoded)
+      const decoded = yield* Anchored.FromJson.decodeEffect(encoded)
       expect(decoded).toEqual(firstCitation)
     })
   )
@@ -43,8 +41,8 @@ it.layer(Digest.layerWebCrypto)("@beep/text Anchored", (it) => {
       expect(Anchored.range(anchored)).toEqual(Position.make({ unit: "Utf16CodeUnit", start: startChar, end: endChar }))
       expect(Anchored.quote(anchored)).toBe(Str.slice(startChar, endChar)(text))
       expect(Anchored.source(anchored)).toEqual(source)
-      const encoded = yield* S.encodeEffect(AnchoredJson)(anchored)
-      const decoded = yield* S.decodeEffect(AnchoredJson)(encoded)
+      const encoded = yield* Anchored.FromJson.encodeEffect(anchored)
+      const decoded = yield* Anchored.FromJson.decodeEffect(encoded)
       expect(decoded).toEqual(anchored)
     }),
     { arbitrary: fcRuns(100) }

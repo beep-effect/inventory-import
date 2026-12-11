@@ -62,7 +62,7 @@ describe("@beep/text LocatorMap", () => {
 
   it.effect(
     "refuses non-UTF-16 positions, overlaps on either side and kept segments that change width",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError | LocatorMap> {
       const codePoints = Position.make({ unit: "UnicodeCodePoint", start: 0, end: 1 })
       for (const segments of [
         [kept(codePoints, at(0, 1))],
@@ -152,7 +152,7 @@ describe("@beep/text LocatorMap", () => {
 
   it.effect(
     "encodes and decodes a locator map",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
       const map = LocatorMap.make({
         from: a,
         to: b,

@@ -72,7 +72,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/text TextAncho
 
   it.effect(
     "L1-1 the golden anchor after an astral character slices to its quote in every unit",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      VerifiedTextAnchor | VerifiedTextAnchorError,
+      Digest.Digest
+    > {
       const text = citationText
       const source = citationSource
       yield* verify(firstCitation.receipt.anchor, source, text)

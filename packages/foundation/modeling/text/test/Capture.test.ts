@@ -26,8 +26,6 @@ const mintSync = CapturePreimage.mintResult(sha256)
 
 const digestOf = textDigestOf(sha256)
 
-const CaptureJson = S.fromJsonString(SourceTextIdentity)
-
 const goldenId = CaptureId.make("sha256:c7f8616c75be6548d508e2e6a071d3400673dd915454e7e90d97f26bb967eed6")
 
 const captureCase = Arbitrary.flatMap(wellFormedTextWith({ minLength: 1, maxLength: 40 }), ({ text }) =>
@@ -120,7 +118,9 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/text capture m
     Effect.fnUntraced(function* ([source]): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
       const id = yield* mintCaptureId(source)
       assertSuccess(mintSync(source), id)
-      const reread = yield* S.encodeEffect(CaptureJson)(source).pipe(Effect.flatMap(S.decodeEffect(CaptureJson)))
+      const reread = yield* SourceTextIdentity.FromJson.encodeEffect(source).pipe(
+        Effect.flatMap(SourceTextIdentity.FromJson.decodeEffect)
+      )
       const rereadId = yield* mintCaptureId(reread)
       expect(rereadId).toBe(id)
     }),

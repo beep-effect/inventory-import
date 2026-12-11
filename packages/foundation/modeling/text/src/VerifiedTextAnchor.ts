@@ -14,6 +14,7 @@ import * as Str from "effect/String"
 import type * as Digest from "effect/crypto/Digest"
 
 import { LiteralKit } from "@beep/schema/LiteralKit"
+import { withStatics } from "@beep/schema/SchemaUtils"
 import { Sha256HexFromBytes } from "@beep/schema/Sha256"
 
 import { SourceTextDigest, SourceTextExtractor, SourceTextIdentity } from "./SourceTextIdentity.ts"
@@ -145,6 +146,8 @@ export class VerifiedTextAnchorError extends S.TaggedError<VerifiedTextAnchorErr
     description: "Sanitized failure emitted when an anchor cannot be proven against the expected exact source."
   }
 ) {
+  static readonly equivalence = S.toEquivalence(VerifiedTextAnchorError)
+
   /**
    * Construct an error without retaining source or quote text.
    *
@@ -258,7 +261,7 @@ const issueVerifiedSourceText: {
   return proof
 })
 
-export type VerifiedSourceText = VerifiedSourceTextValue
+export type VerifiedSourceText = typeof VerifiedSourceText.Type
 
 export declare namespace VerifiedSourceText {
   /**
@@ -290,7 +293,7 @@ export declare namespace VerifiedSourceText {
  *
  * @category models
  */
-export const VerifiedSourceText = S.declare<VerifiedSourceText>(VerifiedSourceTextValue.is).pipe(
+export const VerifiedSourceText = S.declare<VerifiedSourceTextValue>(VerifiedSourceTextValue.is).pipe(
   $I.annotate("VerifiedSourceText", {
     description: "Opaque proof that retained raw text matches one exact authorized source identity."
   })
@@ -427,7 +430,11 @@ export class TextAnchorVerificationReceipt extends S.Opaque<
         "Persisted anchor and source identity from an earlier verification; re-verification requires canonical source text."
     })
   )
-) {}
+) {
+  static readonly FromJson = S.fromJsonString(TextAnchorVerificationReceipt).pipe(
+    withStatics((schema) => ({ decodeEffect: S.decodeEffect(schema), encodeEffect: S.encodeEffect(schema) }))
+  )
+}
 
 export declare namespace TextAnchorVerificationReceipt {
   /**
@@ -478,7 +485,7 @@ const issueVerifiedTextAnchor: {
   return proof
 })
 
-export type VerifiedTextAnchor = VerifiedTextAnchorValue
+export type VerifiedTextAnchor = typeof VerifiedTextAnchor.Type
 
 export declare namespace VerifiedTextAnchor {
   /**
@@ -531,7 +538,7 @@ export declare namespace VerifiedTextAnchor {
  *
  * @category models
  */
-export const VerifiedTextAnchor = S.declare<VerifiedTextAnchor>(VerifiedTextAnchorValue.is).pipe(
+export const VerifiedTextAnchor = S.declare<VerifiedTextAnchorValue>(VerifiedTextAnchorValue.is).pipe(
   $I.annotate("VerifiedTextAnchor", {
     description:
       "Opaque runtime proof produced only after a candidate anchor is checked against exact canonical source text."

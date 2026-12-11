@@ -12,6 +12,7 @@ import { PosixPath } from "@beep/schema/PosixPath"
 import { Sha256PrefixedDigest } from "@beep/schema/Sha256"
 import { SourceTextDigest, SourceTextExtractor, SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 import { TextAnchor } from "@beep/text/TextAnchor"
+import type { VerifiedTextAnchorError } from "@beep/text/VerifiedTextAnchor"
 import {
   TextAnchorVerificationReceipt,
   VerifiedSourceText,
@@ -43,7 +44,7 @@ const replacementCharacterDigest = SourceTextDigest.make(
 )
 const surrogateDigest = SourceTextDigest.make("sha256:aacfb6637bd0df2238641c5b15898d1a61df3157b1d0b4099f590fc0b0b6fbbd")
 const extractor = SourceTextExtractor.make({ name: "utf8", version: "1" })
-const decodeTextAnchor = flow(S.decodeUnknownResult(TextAnchor), Result.getOrThrow)
+const decodeTextAnchor = flow(TextAnchor.decodeUnknownResult, Result.getOrThrow)
 
 const identity = (overrides: Partial<SourceTextIdentity>): SourceTextIdentity =>
   SourceTextIdentity.make({
@@ -60,7 +61,7 @@ const identity = (overrides: Partial<SourceTextIdentity>): SourceTextIdentity =>
 it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTextAnchor", (it) => {
   it.effect(
     "verifies a source manifestation independently of any anchor",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, VerifiedTextAnchorError, Digest.Digest> {
       const source = identity({ textDigest: factDigest })
 
       const verifiedSource = yield* verifySourceTextIdentity(
@@ -79,7 +80,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "snapshots source authority before the asynchronous digest boundary",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, VerifiedTextAnchorError, Digest.Digest> {
       const source = identity({ textDigest: factDigest })
       const digest = yield* Digest.Digest
       const mutatingDigest = Digest.Digest.of({
@@ -102,7 +103,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "reuses one verified source proof across exact anchors",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      VerifiedTextAnchorError | VerifiedTextAnchor,
+      Digest.Digest
+    > {
       const source = identity({ textDigest: factDigest })
       const verifiedSource = yield* verifySourceTextIdentity(
         VerifySourceTextIdentityInput.make({ expectedSource: source, source, sourceText: "fact" })
@@ -144,7 +149,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "rejects proofs constructed through recovered constructors",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      VerifiedTextAnchorError | VerifiedTextAnchor,
+      Digest.Digest
+    > {
       const source = identity({ textDigest: factDigest })
       const verifiedSource = yield* verifySourceTextIdentity(
         VerifySourceTextIdentityInput.make({ expectedSource: source, source, sourceText: "fact" })
@@ -184,7 +193,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "binds an exact raw UTF-16 slice to its source identity",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, VerifiedTextAnchorError, Digest.Digest> {
       const source = identity({ textDigest: surrogateDigest })
       const verified = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
@@ -203,7 +212,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "fails CrossScope identities before considering them stale",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, VerifiedTextAnchor, Digest.Digest> {
       const expectedSource = identity({})
       const failure = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
@@ -220,7 +229,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "fails digest and extractor-version drift without rewriting the expected identity",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, VerifiedTextAnchor, Digest.Digest> {
       const expectedSource = identity({})
       const digestFailure = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
@@ -248,7 +257,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "rejects raw source text whose digest differs from the resolved identity",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, VerifiedTextAnchor, Digest.Digest> {
       const source = identity({})
       const failure = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
@@ -267,7 +276,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "rejects lone UTF-16 surrogates without conflating them with the replacement character",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      VerifiedSourceText | VerifiedTextAnchorError,
+      Digest.Digest
+    > {
       const source = identity({ textDigest: replacementCharacterDigest })
       const failures = yield* Effect.forEach(
         ["\ud800", "\udc00"],
@@ -297,7 +310,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
   it.effect(
     "sanitizes a malformed source-text digest: the digest succeeds, and its truncated hex fails Sha256Hex decoding",
     Effect.fnUntraced(
-      function* () {
+      function* (): Effect.fn.Return<void, VerifiedTextAnchor, Digest.Digest> {
         const source = identity({ textDigest: factDigest })
         const failure = yield* verifyTextAnchor(
           VerifyTextAnchorInput.make({
@@ -323,7 +336,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "rejects offsets that split a surrogate pair",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, VerifiedTextAnchor, Digest.Digest> {
       const source = identity({ textDigest: surrogateDigest })
       const failure = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
@@ -340,7 +353,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "rejects a quote that differs from the exact raw slice",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, VerifiedTextAnchor, Digest.Digest> {
       const source = identity({ textDigest: factDigest })
       const failure = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
@@ -357,7 +370,11 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
   it.effect(
     "converts runtime proof to a round-trippable receipt without granting proof on decode",
-    Effect.fnUntraced(function* () {
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      VerifiedTextAnchor | VerifiedTextAnchorError | S.SchemaError,
+      Digest.Digest
+    > {
       const source = identity({ textDigest: factDigest })
       const verified = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
@@ -398,7 +415,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
 
 it.effect(
   "defines SourceTextDigest over the shared sha256: grammar with its encoded form unchanged",
-  Effect.fnUntraced(function* () {
+  Effect.fnUntraced(function* (): Effect.fn.Return<void, S.SchemaError> {
     const hex = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     const digest = yield* S.decodeEffect(SourceTextDigest)(`sha256:${hex}`)
     const general: Sha256PrefixedDigest = digest
