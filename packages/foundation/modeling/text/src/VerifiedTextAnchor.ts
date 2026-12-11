@@ -72,11 +72,13 @@ const copyTextAnchor = (anchor: TextAnchor): TextAnchor =>
 /**
  * Fail-closed reasons emitted while binding a text anchor to an exact source identity.
  *
+ * **Details**
+ *
  * Machine-readable reasons a text anchor cannot acquire verified status.
  *
  * **Example** (Check error reason membership)
  *
- * ```ts import.meta.vitest name="Check error reason membership"
+ * ```ts
  * import { VerifiedTextAnchorErrorReason } from "@beep/text/VerifiedTextAnchor"
  *
  * VerifiedTextAnchorErrorReason.is["QuoteMismatch"]("QuoteMismatch") // => true
@@ -120,7 +122,7 @@ export declare namespace VerifiedTextAnchorErrorReason {
  *
  * **Example** (Create error from reason)
  *
- * ```ts import.meta.vitest name="Create error from reason"
+ * ```ts
  * import { VerifiedTextAnchorError } from "@beep/text/VerifiedTextAnchor"
  *
  * const error = VerifiedTextAnchorError.fromReason("QuoteMismatch")
@@ -171,12 +173,14 @@ export declare namespace VerifiedTextAnchorError {
 /**
  * Expected and resolved source identities plus the exact raw source text whose digest must match the resolved identity.
  *
+ * **Details**
+ *
  * Inputs required to prove one resolved raw-text manifestation against its
  * authorized source identity.
  *
  * **Example** (Inspect source verification fields)
  *
- * ```ts import.meta.vitest name="Inspect source verification fields"
+ * ```ts
  * import { VerifySourceTextIdentityInput } from "@beep/text/VerifiedTextAnchor"
  *
  * VerifySourceTextIdentityInput.fields.sourceText !== undefined // => true
@@ -263,21 +267,21 @@ export declare namespace VerifiedSourceText {
 /**
  * Opaque proof that retained raw text matches one exact authorized source identity.
  *
- * **Example** (Reject structural source data)
- *
- * ```ts import.meta.vitest name="Reject structural source data"
- * import { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
- * import * as S from "effect/Schema"
- *
- * S.is(VerifiedSourceText)({ source: {}, sourceText: "text" }) // => false
- * ```
- *
  * **Details**
  *
  * The proof retains the already-hashed raw text so multiple anchors can be
  * checked without repeating the full-source digest. Structural source data
  * cannot be decoded into this type; only {@link verifySourceTextIdentity} can
  * construct it.
+ *
+ * **Example** (Reject structural source data)
+ *
+ * ```ts
+ * import { VerifiedSourceText } from "@beep/text/VerifiedTextAnchor"
+ * import * as S from "effect/Schema"
+ *
+ * S.is(VerifiedSourceText)({ source: {}, sourceText: "text" }) // => false
+ * ```
  *
  * @category models
  */
@@ -290,11 +294,13 @@ export const VerifiedSourceText = S.declare<VerifiedSourceText>(VerifiedSourceTe
 /**
  * Candidate anchor and opaque proof of the exact source text against which it must be checked.
  *
+ * **Details**
+ *
  * Inputs required to check one anchor against an already verified source.
  *
  * **Example** (Inspect verified-source anchor fields)
  *
- * ```ts import.meta.vitest name="Inspect verified-source anchor fields"
+ * ```ts
  * import { VerifyTextAnchorAgainstVerifiedSourceInput } from "@beep/text/VerifiedTextAnchor"
  *
  * VerifyTextAnchorAgainstVerifiedSourceInput.fields.anchor !== undefined // => true
@@ -331,9 +337,10 @@ export declare namespace VerifyTextAnchorAgainstVerifiedSourceInput {
 /**
  * Expected and resolved source identities, raw source text whose digest must match, and candidate anchor to verify.
  *
+ * **Details**
+ *
  * Inputs required to bind an anchor to an expected source identity.
  *
- * **Details**
  *
  * `expectedSource` is the identity authorized by the caller; `source` is the
  * identity actually resolved with `sourceText`. The verifier hashes
@@ -342,7 +349,7 @@ export declare namespace VerifyTextAnchorAgainstVerifiedSourceInput {
  *
  * **Example** (Check sourceText field presence)
  *
- * ```ts import.meta.vitest name="Check sourceText field presence"
+ * ```ts
  * import { VerifyTextAnchorInput } from "@beep/text/VerifiedTextAnchor"
  *
  * VerifyTextAnchorInput.fields.sourceText !== undefined // => true
@@ -381,10 +388,11 @@ export declare namespace VerifyTextAnchorInput {
 /**
  * Persisted anchor and source identity from an earlier verification; re-verification requires canonical source text.
  *
+ * **Details**
+ *
  * Persistable receipt recording an anchor and the source identity against which
  * it was verified.
  *
- * **Details**
  *
  * A receipt is deliberately structural: it preserves the existing
  * `{ anchor, source }` wire contract, but it is not runtime proof. Consumers
@@ -393,7 +401,7 @@ export declare namespace VerifyTextAnchorInput {
  *
  * **Example** (Check receipt anchor field)
  *
- * ```ts import.meta.vitest name="Check receipt anchor field"
+ * ```ts
  * import { TextAnchorVerificationReceipt } from "@beep/text/VerifiedTextAnchor"
  *
  * TextAnchorVerificationReceipt.fields.anchor !== undefined // => true
@@ -484,26 +492,25 @@ export declare namespace VerifiedTextAnchor {
  * `{ anchor, source }` does not contain the canonical source text needed to
  * prove raw-slice equality.
  *
+ * Opaque runtime proof that a text anchor matches one exact resolved source.
+ *
+ *
+ * The schema is from-self and the implementation class is module-private, so
+ * structural receipts cannot be decoded or constructed as verified values.
+ * Only {@link verifyTextAnchor} can create this runtime type.
+ *
  * **Example** (Schema rejects structural data)
  *
- * ```ts import.meta.vitest name="Schema rejects structural data"
+ * ```ts
  * import * as S from "effect/Schema"
  * import { VerifiedTextAnchor } from "@beep/text/VerifiedTextAnchor"
  *
  * S.is(VerifiedTextAnchor)({ anchor: {}, source: {} }) // => false
  * ```
  *
- * Opaque runtime proof that a text anchor matches one exact resolved source.
- *
- * **Details**
- *
- * The schema is from-self and the implementation class is module-private, so
- * structural receipts cannot be decoded or constructed as verified values.
- * Only {@link verifyTextAnchor} can create this runtime type.
- *
  * **Example** (Receipt is not runtime proof)
  *
- * ```ts import.meta.vitest name="Receipt is not runtime proof"
+ * ```ts
  * import type {
  *   TextAnchorVerificationReceipt,
  *   VerifiedTextAnchor,
@@ -532,6 +539,9 @@ export const VerifiedTextAnchor = S.declare<VerifiedTextAnchor>(VerifiedTextAnch
  *
  * The reverse conversion is intentionally unavailable; a receipt must be
  * re-verified with canonical source text.
+ *
+ * `verified` is runtime proof produced by {@link verifyTextAnchor}.
+ * Returns the stable `{ anchor, source }` persistence and wire shape.
  *
  * **Example** (Convert verified anchor to receipt)
  *
@@ -581,8 +591,6 @@ export const VerifiedTextAnchor = S.declare<VerifiedTextAnchor>(VerifiedTextAnch
  * receipt.anchor.quote // => "fact"
  * ```
  *
- * `verified` is runtime proof produced by {@link verifyTextAnchor}.
- * Returns the stable `{ anchor, source }` persistence and wire shape.
  * @category converting
  */
 export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): TextAnchorVerificationReceipt =>
@@ -606,6 +614,9 @@ export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): T
  * The check rejects CrossScope identities, any identity/version drift, and a
  * raw-text digest mismatch. Success returns an opaque proof that can be reused
  * to check multiple anchors without hashing the full source again.
+ *
+ * Requires `Digest.Digest` to hash the raw source text; failures use
+ * the sanitized {@link VerifiedTextAnchorError} channel.
  *
  * **Example** (Verify an empty source manifestation)
  *
@@ -645,8 +656,6 @@ export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): T
  * verified.source.sourceRef // => "source:empty"
  * ```
  *
- * Requires `Digest.Digest` to hash the raw source text; failures use
- * the sanitized {@link VerifiedTextAnchorError} channel.
  * @category programs
  */
 export const verifySourceTextIdentity = Effect.fn("VerifiedTextAnchor.verifySourceTextIdentity")(function* (
@@ -688,16 +697,17 @@ export const verifySourceTextIdentity = Effect.fn("VerifiedTextAnchor.verifySour
  * This operation checks UTF-16 boundaries and exact slice equality without
  * repeating the full-source digest.
  *
+ * `input` contains the candidate anchor and its verified source.
+ * Returns an opaque verified-anchor proof for an exact raw slice.
+ *
  * **Example** (Inspect reusable anchor verification)
  *
- * ```ts import.meta.vitest name="Inspect reusable anchor verification"
+ * ```ts
  * import { verifyTextAnchorAgainstVerifiedSource } from "@beep/text/VerifiedTextAnchor"
  *
  * typeof verifyTextAnchorAgainstVerifiedSource // => "function"
  * ```
  *
- * `input` contains the candidate anchor and its verified source.
- * Returns an opaque verified-anchor proof for an exact raw slice.
  * @category predicates
  */
 export const verifyTextAnchorAgainstVerifiedSource = Effect.fn("VerifiedTextAnchor.verifyAgainstVerifiedSource")(
@@ -733,6 +743,9 @@ export const verifyTextAnchorAgainstVerifiedSource = Effect.fn("VerifiedTextAnch
  * not match the resolved source identity, offsets are not valid UTF-16
  * code-point boundaries, the range is internally inconsistent, or the exact
  * raw slice differs from the quote.
+ *
+ * Requires `Digest.Digest` to hash the raw source text; failures use
+ * the sanitized {@link VerifiedTextAnchorError} channel.
  *
  * **Example** (Verify matching text anchor)
  *
@@ -778,8 +791,6 @@ export const verifyTextAnchorAgainstVerifiedSource = Effect.fn("VerifiedTextAnch
  * verified.anchor.quote // => "fact"
  * ```
  *
- * Requires `Digest.Digest` to hash the raw source text; failures use
- * the sanitized {@link VerifiedTextAnchorError} channel.
  * @category programs
  */
 export const verifyTextAnchor = Effect.fn("VerifiedTextAnchor.verify")(function* (

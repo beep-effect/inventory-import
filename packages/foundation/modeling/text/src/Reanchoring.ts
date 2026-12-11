@@ -44,19 +44,21 @@ import { coveringSegments, fromSide } from "./internal/segments.ts"
 /**
  * Why an occurrence did not map to the later capture.
  *
+ * **Details**
+ *
  * Why an occurrence did not map: the captures are not the map's, part of the
  * range is outside every segment, the target range is not a scalar range of
  * the target text, or a kept part of the target differs from the quote.
  *
+ * Type for {@link UnmappedReason}.
+ *
  * **Example** (Check a reason)
  *
- * ```ts import.meta.vitest name="Check an unmapped reason"
+ * ```ts
  * import { UnmappedReason } from "@beep/text/Reanchoring"
  *
  * UnmappedReason.is["OutsideMap"]("OutsideMap") // => true
  * ```
- *
- * Type for {@link UnmappedReason}.
  *
  * **Example** (Annotate a reason)
  *
@@ -89,13 +91,17 @@ export declare namespace UnmappedReason {
 /**
  * An occurrence carried to a later capture exactly, widened to segment edges, or not mapped.
  *
+ * **Details**
+ *
  * The outcome of re-anchoring one occurrence: `Exact` or `Widened` with the
  * target receipt, or `Unmapped` with its reason. Each names the source
  * occurrence by id.
  *
+ * Type for {@link Reanchoring}.
+ *
  * **Example** (Match on an outcome)
  *
- * ```ts import.meta.vitest name="Match on a re-anchoring"
+ * ```ts
  * import { OccurrenceId } from "@beep/text/Occurrence"
  * import { Reanchoring } from "@beep/text/Reanchoring"
  *
@@ -109,8 +115,6 @@ export declare namespace UnmappedReason {
  *   Unmapped: ({ reason }) => reason,
  * }) // => "OutsideMap"
  * ```
- *
- * Type for {@link Reanchoring}.
  *
  * **Example** (Annotate an outcome)
  *

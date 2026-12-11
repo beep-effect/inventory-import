@@ -28,12 +28,16 @@ import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./interna
 /**
  * A range of one text and the range of another it became: kept unchanged or rewritten as a whole.
  *
+ * **Details**
+ *
  * One aligned segment: the range `from` in the earlier text and the range
  * `to` it became in the later one.
  *
+ * Type for {@link AlignedSegment}.
+ *
  * **Example** (Match on a segment)
  *
- * ```ts import.meta.vitest name="Match on a segment"
+ * ```ts
  * import { AlignedSegment } from "@beep/text/LocatorMap"
  * import { Position } from "@beep/text/OffsetUnit"
  *
@@ -46,8 +50,6 @@ import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./interna
  *   Rewritten: (rewritten) => `${rewritten.to.end - rewritten.to.start} units`,
  * }) // => "2 units"
  * ```
- *
- * Type for {@link AlignedSegment}.
  *
  * **Example** (Annotate a segment)
  *
@@ -88,6 +90,8 @@ const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
 
 /**
  * Two different text captures where one was required: locator maps that do not meet, or documents to merge.
+ *
+ * **Details**
  *
  * Two captures that should be one, `left` and `right`. Composing locator maps
  * refuses with it when the earlier map ends at one capture and the later one
@@ -152,7 +156,7 @@ const keepsWidth = (segment: AlignedSegment): boolean =>
  *
  * **Example** (Refuse overlapping segments)
  *
- * ```ts import.meta.vitest name="Refuse overlapping segments"
+ * ```ts
  * import { AlignedSegment, LocatorMapCheck } from "@beep/text/LocatorMap"
  * import { Position } from "@beep/text/OffsetUnit"
  * import * as S from "effect/Schema"
@@ -244,10 +248,11 @@ const composeSegments = (first: SegmentList, second: SegmentList): SegmentList =
 /**
  * A recorded map of aligned segments from one text capture to another.
  *
+ * **Details**
+ *
  * A recorded map from one text capture to another: the aligned segments of
  * the earlier text and the parts of the later text they became.
  *
- * **Details**
  *
  * Text of either capture that no segment covers is a gap: a range in `from`
  * that touches one does not map, and target text between two segments is

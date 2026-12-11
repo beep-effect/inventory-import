@@ -49,9 +49,14 @@ const between = (minimum: number, maximum: number) => Arbitrary.schema(S.Int.che
  * The text of well-formed code points, with its scalar boundaries in each
  * unit: offset 0, then the end of each scalar.
  *
+ * **Details**
+ *
+ * `codePoints` contains Unicode scalar values and excludes surrogates.
+ * Returns the text, its code points and its boundaries per offset unit.
+ *
  * **Example** (Read the boundaries of an astral text)
  *
- * ```ts import.meta.vitest name="Read the boundaries of an astral text"
+ * ```ts
  * import { wellFormedTextOf } from "@beep/text/Arbitrary"
  *
  * const generated = wellFormedTextOf([0x41, 0x1f600, 0x42])
@@ -61,8 +66,6 @@ const between = (minimum: number, maximum: number) => Arbitrary.schema(S.Int.che
  * generated.boundaries["Utf8Byte"] // => [0, 1, 5, 6]
  * ```
  *
- * `codePoints` contains Unicode scalar values and excludes surrogates.
- * Returns the text, its code points and its boundaries per offset unit.
  * @category constructors
  */
 export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
@@ -82,6 +85,11 @@ export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
  * Generated well-formed text of a bounded number of scalars, with its scalar
  * boundaries in each unit.
  *
+ * **Details**
+ *
+ * `options` sets the minimum and maximum scalar counts.
+ * Returns an arbitrary of generated text with its boundaries.
+ *
  * **Example** (Generate a short text)
  *
  * ```ts
@@ -91,8 +99,6 @@ export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
  * shortText !== undefined // => true
  * ```
  *
- * `options` sets the minimum and maximum scalar counts.
- * Returns an arbitrary of generated text with its boundaries.
  * @category constructors
  */
 export const wellFormedTextWith = (options: { readonly minLength: number; readonly maxLength: number }) =>
@@ -104,6 +110,11 @@ export const wellFormedTextWith = (options: { readonly minLength: number; readon
  * A non-empty range of scalar indexes `[first, last]` into a text of
  * `scalars` scalars, with `first < last`.
  *
+ * **Details**
+ *
+ * `scalars` is the number of scalars in the text, at least one.
+ * Returns an arbitrary of scalar-index ranges.
+ *
  * **Example** (Draw a range in a five-scalar text)
  *
  * ```ts
@@ -113,8 +124,6 @@ export const wellFormedTextWith = (options: { readonly minLength: number; readon
  * ranges !== undefined // => true
  * ```
  *
- * `scalars` is the number of scalars in the text, at least one.
- * Returns an arbitrary of scalar-index ranges.
  * @category constructors
  */
 export const scalarRangeIn = (scalars: number) =>
@@ -125,17 +134,20 @@ export const scalarRangeIn = (scalars: number) =>
 /**
  * The offsets of a scalar-index range in one unit's boundary list.
  *
+ * **Details**
+ *
+ * `boundaries` is the boundary list of one unit.
+ * Returns the range's start and end offsets in that unit.
+ *
  * **Example** (Read a range in UTF-16 code units)
  *
- * ```ts import.meta.vitest name="Read a range in UTF-16 code units"
+ * ```ts
  * import { rangeIn, wellFormedTextOf } from "@beep/text/Arbitrary"
  *
  * const { boundaries } = wellFormedTextOf([0x41, 0x1f600, 0x42])
  * rangeIn(boundaries["Utf16CodeUnit"])({ first: 2, last: 3 }) // => { start: 3, end: 4 }
  * ```
  *
- * `boundaries` is the boundary list of one unit.
- * Returns the range's start and end offsets in that unit.
  * @category constructors
  */
 export const rangeIn =
@@ -151,6 +163,11 @@ const utf8 = new TextEncoder()
  * The `sha256:<hex>` digest of a text's UTF-8 bytes, as a capture's
  * `textDigest` records it.
  *
+ * **Details**
+ *
+ * `digest` computes SHA-256 synchronously over bytes in memory.
+ * Returns the digest of a text.
+ *
  * **Example** (Digest a text)
  *
  * ```ts
@@ -161,8 +178,6 @@ const utf8 = new TextEncoder()
  * typeof digestOf // => "function"
  * ```
  *
- * `digest` computes SHA-256 synchronously over bytes in memory.
- * Returns the digest of a text.
  * @category constructors
  */
 export const textDigestOf =
@@ -186,6 +201,11 @@ const CaptureFields = Arbitrary.all({
  * A capture of `text`: generated well-formed fields, a backslash-free locator
  * and the text's own digest, so a receipt on it also passes re-verification.
  *
+ * **Details**
+ *
+ * `digest` computes SHA-256 synchronously over bytes in memory.
+ * Returns an arbitrary of captures of a text.
+ *
  * **Example** (Generate captures of a text)
  *
  * ```ts
@@ -196,8 +216,6 @@ const CaptureFields = Arbitrary.all({
  * typeof capturesOf // => "function"
  * ```
  *
- * `digest` computes SHA-256 synchronously over bytes in memory.
- * Returns an arbitrary of captures of a text.
  * @category constructors
  */
 export const sourceFor = (digest: JsoncDigest) => {

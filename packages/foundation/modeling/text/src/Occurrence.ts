@@ -42,13 +42,15 @@ export type { PreimageMintError } from "@beep/jsonc/Mint"
 /**
  * An anchor receipt as the anchors table stores it; decoding one grants no proof.
  *
+ * **Details**
+ *
  * An anchors-table row: the verification receipt of one anchor, and nothing
  * else. Range and quote are read from the receipt's anchor, never stored
  * twice. Decoding one grants no proof.
  *
  * **Example** (Read the range and quote)
  *
- * ```ts import.meta.vitest name="Read the range and quote"
+ * ```ts
  * import { PosixPath } from "@beep/schema/PosixPath"
  * import { Anchored } from "@beep/text/Occurrence"
  * import { SourceTextDigest, SourceTextExtractor, SourceTextIdentity } from "@beep/text/SourceTextIdentity"
@@ -162,20 +164,22 @@ export declare namespace Anchored {
 /**
  * Content hash of the whole text capture identity, the UTF-16 range and the exact quote.
  *
+ * **Details**
+ *
  * The only occurrence identity: the content hash of the `occurrence/v1`
  * preimage, encoded `sha256:<64 hex>`.
  *
+ * Type for {@link OccurrenceId}.
+ *
  * **Example** (Check an occurrence id)
  *
- * ```ts import.meta.vitest name="Check an occurrence id"
+ * ```ts
  * import { OccurrenceId } from "@beep/text/Occurrence"
  * import * as S from "effect/Schema"
  *
  * S.is(OccurrenceId)("sha256:654d949fc9259fd7b3b3d90ef96c270b444cfece9feb03f15dfe29013001a06d") // => true
  * S.is(OccurrenceId)("cm1:654d949fc9259fd7b3b3d90ef96c270b444cfece9feb03f15dfe29013001a06d") // => false
  * ```
- *
- * Type for {@link OccurrenceId}.
  *
  * **Example** (Annotate an occurrence id)
  *
@@ -294,7 +298,7 @@ const OccurrenceSchema = OccurrenceElements.pipe(
  *
  * **Example** (Read the domain tag)
  *
- * ```ts import.meta.vitest name="Read the occurrence domain tag"
+ * ```ts
  * import { OccurrencePreimage } from "@beep/text/Occurrence"
  *
  * OccurrencePreimage.domainTag // => "occurrence/v1"
@@ -335,6 +339,9 @@ export const OccurrencePreimage = definePreimage({
  * lone surrogate, which `TextAnchor` admits, fails with the schema error of
  * {@link PreimageMintError}.
  *
+ * `anchored` is the anchors-table row.
+ * Returns the occurrence id.
+ *
  * **Example** (Mint the id of an anchors row)
  *
  * ```ts
@@ -345,8 +352,6 @@ export const OccurrencePreimage = definePreimage({
  * typeof idOf // => "function"
  * ```
  *
- * `anchored` is the anchors-table row.
- * Returns the occurrence id.
  * @category constructors
  */
 export const mintOccurrenceId = Effect.fn("Occurrence.mint")(function* (

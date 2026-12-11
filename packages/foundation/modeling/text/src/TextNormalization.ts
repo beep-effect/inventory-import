@@ -29,18 +29,20 @@ import { $I } from "./internal/identity.ts"
 /**
  * A text normalization that records its aligned segments: Nfkc or Dehyphenate.
  *
+ * **Details**
+ *
  * The normalizations a text can go through: Unicode NFKC, and the removal of
  * a hyphen and line break inside a word.
  *
+ * Type for {@link TextNormalization}.
+ *
  * **Example** (Check a normalization)
  *
- * ```ts import.meta.vitest name="Check a normalization"
+ * ```ts
  * import { TextNormalization } from "@beep/text/TextNormalization"
  *
  * TextNormalization.is.Dehyphenate("Dehyphenate") // => true
  * ```
- *
- * Type for {@link TextNormalization}.
  *
  * **Example** (Annotate a normalization)
  *
@@ -73,12 +75,14 @@ export declare namespace TextNormalization {
 /**
  * A normalized text with the aligned segments that lead to it from its input.
  *
+ * **Details**
+ *
  * A normalized text and its aligned segments from the input: ordered,
  * disjoint, and covering both texts without a gap.
  *
  * **Example** (Read the segments of a ligature)
  *
- * ```ts import.meta.vitest name="Read the segments of a ligature"
+ * ```ts
  * import * as A from "effect/Array"
  * import { normalizeText } from "@beep/text/TextNormalization"
  *
@@ -249,7 +253,7 @@ const fromRewrites = (text: string, rewrites: ReadonlyArray<Rewrite>): Normalize
  *
  * **Example** (Join a word broken across lines)
  *
- * ```ts import.meta.vitest name="Join a word broken across lines"
+ * ```ts
  * import * as A from "effect/Array"
  * import { normalizeText } from "@beep/text/TextNormalization"
  *

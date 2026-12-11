@@ -36,18 +36,20 @@ import { $I } from "./internal/identity.ts"
 /**
  * Versioned normalization a quote key is minted under; not SourceTextIdentity.normalizationVersion.
  *
+ * **Details**
+ *
  * The versioned quote normalizations a key can be minted under.
  * `nfkc-dehyphenate/v1` is NFKC, then the removal of in-word hyphen breaks.
  *
+ * Type for {@link QuoteNormalization}.
+ *
  * **Example** (Check a quote normalization)
  *
- * ```ts import.meta.vitest name="Check a quote normalization"
+ * ```ts
  * import { QuoteNormalization } from "@beep/text/QuoteKey"
  *
  * QuoteNormalization.is["nfkc-dehyphenate/v1"]("nfkc-dehyphenate/v1") // => true
  * ```
- *
- * Type for {@link QuoteNormalization}.
  *
  * **Example** (Annotate a quote normalization)
  *
@@ -80,20 +82,22 @@ export declare namespace QuoteNormalization {
 /**
  * Content hash of a normalized quote, used to group repeated passages, never to identify one.
  *
+ * **Details**
+ *
  * Grouping key of a normalized quote, encoded `sha256:<64 hex>`. Not
  * injective: it groups repeated passages and never identifies an occurrence.
  *
+ * Type for {@link QuoteKey}.
+ *
  * **Example** (Check a quote key)
  *
- * ```ts import.meta.vitest name="Check a quote key"
+ * ```ts
  * import { QuoteKey } from "@beep/text/QuoteKey"
  * import * as S from "effect/Schema"
  *
  * S.is(QuoteKey)("sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab") // => true
  * S.is(QuoteKey)("4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab") // => false
  * ```
- *
- * Type for {@link QuoteKey}.
  *
  * **Example** (Annotate a quote key)
  *
@@ -131,7 +135,7 @@ export declare namespace QuoteKey {
  *
  * **Example** (Read the domain tag)
  *
- * ```ts import.meta.vitest name="Read the quote-key domain tag"
+ * ```ts
  * import { QuoteKeyPreimage } from "@beep/text/QuoteKey"
  *
  * QuoteKeyPreimage.domainTag // => "quote-key/v1"
@@ -154,7 +158,7 @@ export const QuoteKeyPreimage = definePreimage({
  *
  * **Example** (Normalize a broken ligature word)
  *
- * ```ts import.meta.vitest name="Normalize a broken ligature word"
+ * ```ts
  * import { normalizeQuote } from "@beep/text/QuoteKey"
  *
  * normalizeQuote("ﬁ-\nnal", "nfkc-dehyphenate/v1") // => "final"
@@ -181,6 +185,10 @@ export const normalizeQuote: {
  * Requires core's `Digest.Digest` service. A quote with a lone surrogate
  * fails with the schema error of {@link PreimageMintError}.
  *
+ * `quote` is the quote as it occurs in its text.
+ * `normalization` is the quote normalization to mint under.
+ * Returns the quote key.
+ *
  * **Example** (Mint the golden quote key)
  *
  * ```ts
@@ -194,9 +202,6 @@ export const normalizeQuote: {
  * key // => "sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab"
  * ```
  *
- * `quote` is the quote as it occurs in its text.
- * `normalization` is the quote normalization to mint under.
- * Returns the quote key.
  * @category constructors
  */
 export const mintQuoteKey = Effect.fn("QuoteKey.mint")(function* (
