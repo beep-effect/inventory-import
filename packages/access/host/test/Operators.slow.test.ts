@@ -26,6 +26,7 @@ import { UnknownValue, withJsonText } from "@beep/schema/Wire"
 import { AuthStore, composeAuth } from "@inventory/access-host/AuthComposition"
 import { authOptions } from "@inventory/access-host/AuthOptions"
 import { authPlugins } from "@inventory/access-host/AuthPlugins"
+import { closedOperatorPaths } from "@inventory/access-host/Operators"
 
 import type { AuthCallFailed } from "./support/authOptions.ts"
 import { choices, rejectedAuthCall, secret } from "./support/authOptions.ts"
@@ -235,7 +236,8 @@ describe("named operators", () => {
     Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed | Cause.NoSuchElementError> {
       const { store, browser } = yield* stage()
       const named = browser()
-      expect((yield* signIn({ browser: named, account: operator })).status).toBe(200)
+      const operatorSignedIn = yield* signIn({ browser: named, account: operator })
+      expect(operatorSignedIn.status).toBe(200)
       const impersonated = yield* named.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
       expect(impersonated.status).toBe(200)
       const session = yield* Effect.fromOption(A.findFirst(store.session, (row) => row.impersonatedBy === operator.id))
@@ -252,6 +254,99 @@ describe("named operators", () => {
           memberId: person.id,
           memberName: person.name
         })
+      ])
+    })
+  )
+
+  it.effect(
+    "closes unserved admin routes, refuses self actions, revokes sessions, bans and unbans, and blocks password or membership writes while impersonating an admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, AuthCallFailed> {
+      const { store, browser } = yield* stage()
+      const named = browser()
+      const operatorSignedIn = yield* signIn({ browser: named, account: operator })
+      expect(operatorSignedIn.status).toBe(200)
+
+      for (const path of closedOperatorPaths) {
+        const closed = yield* named.post({ path, body: { userId: person.id } })
+        expect(closed.status).toBe(404)
+      }
+
+      const selfBan = yield* named.post({ path: "/admin/ban-user", body: { userId: operator.id } })
+      expect(selfBan.status).toBe(400)
+      expect(selfBan.body).toMatchObject({ code: "OPERATOR_FORBIDDEN" })
+
+      const selfImpersonate = yield* named.post({ path: "/admin/impersonate-user", body: { userId: operator.id } })
+      expect(selfImpersonate.status).toBe(403)
+      expect(selfImpersonate.body).toMatchObject({ code: "OPERATOR_FORBIDDEN" })
+
+      const personBrowser = browser()
+      const personSignedIn = yield* signIn({ browser: personBrowser, account: person })
+      expect(personSignedIn.status).toBe(200)
+      expect(A.some(store.session, (row) => row.userId === person.id)).toBe(true)
+
+      const revoked = yield* named.post({ path: "/admin/revoke-user-sessions", body: { userId: person.id } })
+      expect(revoked.status).toBe(200)
+      expect(A.some(store.session, (row) => row.userId === person.id)).toBe(false)
+
+      const signedInBeforeBan = yield* signIn({ browser: browser(), account: person })
+      expect(signedInBeforeBan.status).toBe(200)
+
+      const banned = yield* named.post({
+        path: "/admin/ban-user",
+        body: { userId: person.id, banReason: "Policy hold" }
+      })
+      expect(banned.status).toBe(200)
+      expect(A.some(store.session, (row) => row.userId === person.id)).toBe(false)
+      const bannedRow = A.findFirst(store.user, (user) => user.id === person.id)
+      expect(O.exists(bannedRow, (user) => user.banned === true)).toBe(true)
+
+      const refusedSignIn = yield* signIn({ browser: browser(), account: person })
+      expect(refusedSignIn.status).toBe(403)
+      expect(refusedSignIn.body).toMatchObject({ code: "BANNED_USER" })
+
+      const unbanned = yield* named.post({ path: "/admin/unban-user", body: { userId: person.id } })
+      expect(unbanned.status).toBe(200)
+      const restoredRow = A.findFirst(store.user, (user) => user.id === person.id)
+      expect(O.exists(restoredRow, (user) => user.banned === false)).toBe(true)
+
+      const restoredSignIn = yield* signIn({ browser: browser(), account: person })
+      expect(restoredSignIn.status).toBe(200)
+
+      const asAdmin = yield* named.post({ path: "/admin/impersonate-user", body: { userId: admin.id } })
+      expect(asAdmin.status).toBe(200)
+
+      const nested = yield* named.post({ path: "/admin/impersonate-user", body: { userId: person.id } })
+      expect(nested.status).toBe(403)
+      expect(nested.body).toMatchObject({ code: "OPERATOR_FORBIDDEN" })
+
+      const passwordChange = yield* named.post({
+        path: "/change-password",
+        body: { currentPassword: admin.password, newPassword: "another-long-password" }
+      })
+      expect(passwordChange.status).toBe(403)
+      expect(passwordChange.body).toMatchObject({ code: "OPERATOR_CANNOT_SET_PASSWORD" })
+
+      const roleChange = yield* named.post({
+        path: "/organization/update-member-role",
+        body: { memberId: "mem_dana", role: "viewer" }
+      })
+      expect(roleChange.status).toBe(403)
+      expect(roleChange.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
+
+      const invite = yield* named.post({
+        path: "/organization/invite-member",
+        body: { email: "new@example.test", role: "viewer", organizationId: "org_prairie" }
+      })
+      expect(invite.status).toBe(403)
+      expect(invite.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
+
+      const stopped = yield* named.post({ path: "/admin/stop-impersonating", body: {} })
+      expect(stopped.status).toBe(200)
+      expect(store.operatorActivity).toEqual([
+        expect.objectContaining({ action: "EndedSessions" }),
+        expect.objectContaining({ action: "Banned" }),
+        expect.objectContaining({ action: "Unbanned" }),
+        expect.objectContaining({ action: "SignedInAs" })
       ])
     })
   )

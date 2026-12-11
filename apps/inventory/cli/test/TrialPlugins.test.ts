@@ -15,6 +15,7 @@ import { agentConfigurationPath, agentListItemsCapability } from "@inventory/acc
 import { deviceOrganizationRefusal } from "@inventory/access-host/DeviceGrant"
 import { apiKeyItemsPathOf } from "@inventory/access-host/KeyItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
+import { closedOperatorPaths } from "@inventory/access-host/Operators"
 import { organizationKeyConfigId } from "@inventory/access-host/OrganizationKeys"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
@@ -35,7 +36,8 @@ const origin = `https://${host}`
 const env = {
   AUTH_INTEGRATION_TURNSTILE_HOST: host,
   AUTH_INTEGRATION_REVIEWER_PASSWORD: "reviewer-password-for-tests",
-  AUTH_INTEGRATION_OPERATOR_PASSWORD: "operator-password-for-tests"
+  AUTH_INTEGRATION_OPERATOR_PASSWORD: "operator-password-for-tests",
+  AUTH_INTEGRATION_NORTHLINE_PASSWORD: "northline-password-for-tests"
 }
 
 /** Each request's path and the session cookie it carried, after checking it came from the stage's own origin. */
@@ -223,18 +225,87 @@ it.effect(
   })
 )
 
+const operatorForbidden = () =>
+  Response.json({ code: "OPERATOR_FORBIDDEN", message: "Only a named operator may do this" }, { status: 403 })
+
 const operators = [
   session("admin"),
-  () => Response.json({ code: "OPERATOR_FORBIDDEN", message: "Only a named operator may do this" }, { status: 403 }),
+  operatorForbidden,
+  operatorForbidden,
+  operatorForbidden,
   session("operator"),
-  session("as-dana"),
-  () => Response.json({ session: { userId: "usr_dana", impersonatedBy: "usr_operator" }, user: { id: "usr_dana" } }),
+  ...A.map(closedOperatorPaths, () => () => new Response(null, { status: 404 })),
+  () => Response.json({ code: "OPERATOR_FORBIDDEN", message: "You cannot ban your own account." }, { status: 400 }),
+  operatorForbidden,
+  session("northline"),
+  () =>
+    Response.json({
+      session: {
+        userId: "usr_northline_only",
+        impersonatedBy: null,
+        impersonatorName: null,
+        createdAt: "2026-12-11T10:00:00.000Z",
+        expiresAt: "2026-12-18T10:00:00.000Z"
+      },
+      user: { id: "usr_northline_only" }
+    }),
+  () => Response.json({ success: true }),
+  () => Response.json(null),
+  session("northline-before-ban"),
+  () => Response.json({ user: { id: "usr_northline_only", banned: true } }),
+  () => Response.json(null),
+  () => Response.json({ code: "BANNED_USER", message: "You have been banned from this application." }, { status: 403 }),
+  () => Response.json({ user: { id: "usr_northline_only", banned: false } }),
+  session("northline-restored"),
+  session("as-reviewer"),
+  () =>
+    Response.json({
+      session: {
+        userId: "usr_reviewer",
+        impersonatedBy: "usr_operator",
+        impersonatorName: "Trial operator",
+        createdAt: "2026-12-11T10:00:00.000Z",
+        expiresAt: "2026-12-11T11:00:00.000Z"
+      },
+      user: { id: "usr_reviewer" }
+    }),
+  () => Response.json({ id: "org_prairie" }),
+  operatorForbidden,
+  () => Response.json({ code: "OPERATOR_CANNOT_SET_PASSWORD", message: "Forbidden" }, { status: 403 }),
+  () => Response.json({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP", message: "Forbidden" }, { status: 403 }),
+  () => Response.json({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP", message: "Forbidden" }, { status: 403 }),
+  () =>
+    Response.json(
+      { _tag: "Forbidden", detail: { _tag: "OperatorMembership", organization: "Prairie" }, required: "admin" },
+      { status: 403 }
+    ),
+  () => Response.json({ id: "team_audit", name: "Operator audit team" }),
+  () => new Response(null, { status: 204 }),
+  () =>
+    Response.json([
+      {
+        actorId: "mem_reviewer",
+        actorName: "Trial reviewer",
+        action: "DeletedTeam",
+        operator: "Trial operator"
+      }
+    ]),
   session("operator-again"),
-  () => Response.json({ session: { userId: "usr_operator", impersonatedBy: null }, user: { id: "usr_operator" } })
+  () =>
+    Response.json({
+      session: {
+        userId: "usr_operator",
+        impersonatedBy: null,
+        impersonatorName: null,
+        createdAt: "2026-12-11T10:00:00.000Z",
+        expiresAt: "2026-12-18T10:00:00.000Z"
+      },
+      user: { id: "usr_operator" }
+    })
 ]
 
 it.effect(
-  "step 12: refuses the admin, marks the operator's session as Dana and ends it",
+  "step 12: refuses the admin, closes unserved routes, verifies ban/revoke, marks 1-hour impersonation with guardrails and attributes activity",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({ answers: operators })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
@@ -242,9 +313,33 @@ it.effect(
     expect(sentPaths(fetch)).toEqual([
       "/api/auth/sign-in/email",
       "/api/auth/admin/impersonate-user",
+      "/api/auth/admin/ban-user",
+      "/api/auth/admin/revoke-user-sessions",
+      "/api/auth/sign-in/email",
+      ...A.map(closedOperatorPaths, (path) => `/api/auth${path}`),
+      "/api/auth/admin/ban-user",
+      "/api/auth/admin/impersonate-user",
+      "/api/auth/sign-in/email",
+      "/api/auth/get-session",
+      "/api/auth/admin/revoke-user-sessions",
+      "/api/auth/get-session",
+      "/api/auth/sign-in/email",
+      "/api/auth/admin/ban-user",
+      "/api/auth/get-session",
+      "/api/auth/sign-in/email",
+      "/api/auth/admin/unban-user",
       "/api/auth/sign-in/email",
       "/api/auth/admin/impersonate-user",
       "/api/auth/get-session",
+      "/api/auth/organization/set-active",
+      "/api/auth/admin/impersonate-user",
+      "/api/auth/change-password",
+      "/api/auth/organization/update-member-role",
+      "/api/auth/organization/invite-member",
+      "/api/v1/people/mem_dana/role",
+      "/api/v1/people/teams",
+      "/api/v1/people/teams/team_audit",
+      "/api/v1/activity",
       "/api/auth/admin/stop-impersonating",
       "/api/auth/get-session"
     ])
@@ -257,6 +352,63 @@ it.effect(
     const fetch = answering({ answers: operators, overrides: { 1: session("as-dana") } })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     expect(ran.result._tag).toBe("Failure")
+  })
+)
+
+it.effect(
+  "step 12: fails when a banned account is allowed to sign in",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: operators, overrides: { 20: session("banned-allowed") } })
+    const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({
+        message: "Signing in as a banned account did not return HTTP 403 (got HTTP 200)."
+      })
+    )
+  })
+)
+
+it.effect(
+  "step 12: fails when People API role change succeeds while impersonating",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: operators,
+      overrides: { 30: () => Response.json({ memberId: "mem_dana", role: "viewer" }) }
+    })
+    const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({
+        message:
+          "Changing membership on People API while impersonating an admin did not return HTTP 403 (got HTTP 200)."
+      })
+    )
+  })
+)
+
+it.effect(
+  "step 12: fails when team activity lacks operator attribution while impersonating",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: operators,
+      overrides: {
+        33: () =>
+          Response.json([
+            {
+              actorId: "mem_reviewer",
+              actorName: "Trial reviewer",
+              action: "DeletedTeam",
+              operator: null
+            }
+          ])
+      }
+    })
+    const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({ message: "Prairie activity did not name Trial operator beside Trial reviewer." })
+    )
   })
 )
 

@@ -26,6 +26,7 @@ import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { TeamId } from "@inventory/access-contract/People/values/Team.value"
 import type { Forbidden } from "@inventory/kernel/AccessError"
 import type { Activity } from "@inventory/kernel/Activity"
+import { withActingOperator } from "@inventory/kernel/Activity"
 import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import type { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
@@ -69,7 +70,7 @@ const lineFor: {
   (record: LineRecord): (actor: Member) => Effect.Effect<Activity, never, SecureRandom.SecureRandom>
   (actor: Member, record: LineRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom>
 } = dual(2, (actor: Member, record: LineRecord): Effect.Effect<Activity, never, SecureRandom.SecureRandom> =>
-  activityLine({ actor, action: record.action, detail: record.detail })
+  activityLine({ actor, action: record.action, detail: record.detail }).pipe(Effect.flatMap(withActingOperator))
 )
 
 const teamNamed: {

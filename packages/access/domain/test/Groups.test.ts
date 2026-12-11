@@ -7,6 +7,7 @@
 
 import { describe, expect, it, layer } from "@effect/vitest"
 import { assertTrue } from "@effect/vitest/utils"
+import * as A from "effect/Array"
 import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
@@ -29,10 +30,12 @@ import type { DefinedRole } from "@inventory/access-contract/People/values/Defin
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
+import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import {
   addTeamMember,
   createTeam,
   defineRole,
+  deleteTeam,
   grantRole,
   listGrants,
   revokeRole
@@ -40,6 +43,7 @@ import {
 import { teamActionAllowed } from "@inventory/access-domain/People/PluginPermission.rules"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
+import { ActingOperator } from "@inventory/kernel/Actor"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
 
@@ -147,6 +151,33 @@ layer(App)("teams and defined roles", (it) => {
       expect(grants).toEqual([])
       const after = yield* directory.stillIn(dana.member).pipe(Effect.flatMap(Effect.fromOption))
       expect(after.role).toBe("admin")
+    })
+  )
+
+  it.effect(
+    "records the acting operator on team audit lines when signed in as an admin",
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Layer.Success<typeof App>> {
+      const actingOperator = DisplayName.make("Casey Operator")
+      const team = yield* createTeam(CreateTeam.make({ name: DisplayName.make("Floor") })).pipe(
+        as(dana),
+        Effect.provideService(ActingOperator, { name: actingOperator })
+      )
+      yield* deleteTeam(team.id).pipe(as(dana), Effect.provideService(ActingOperator, { name: actingOperator }))
+      const audit = yield* recentActivity().pipe(as(dana))
+      expect(A.take(audit, 2)).toEqual([
+        expect.objectContaining({
+          action: "DeletedTeam",
+          actorId: dana.member.id,
+          actorName: dana.member.name,
+          operator: O.some(actingOperator)
+        }),
+        expect.objectContaining({
+          action: "CreatedTeam",
+          actorId: dana.member.id,
+          actorName: dana.member.name,
+          operator: O.some(actingOperator)
+        })
+      ])
     })
   )
 })

@@ -17,7 +17,7 @@ import { LastAdmin, PersonNotFound } from "@inventory/access-contract/People/Peo
 import type { Person } from "@inventory/access-contract/People/values/Person.value"
 import { AccessReason, Forbidden } from "@inventory/kernel/AccessError"
 import { Activity, withActingOperator } from "@inventory/kernel/Activity"
-import { CurrentActor, requireRole } from "@inventory/kernel/Actor"
+import { ActingOperator, CurrentActor, requireRole } from "@inventory/kernel/Actor"
 import { MemberId } from "@inventory/kernel/Ids"
 import type { Member } from "@inventory/kernel/Member"
 import { Role } from "@inventory/kernel/Role"
@@ -35,10 +35,11 @@ import { AddWrite } from "./values/AddWrite.value.ts"
 import { RemoveWrite } from "./values/RemoveWrite.value.ts"
 import { RoleWrite } from "./values/RoleWrite.value.ts"
 
-/** An account on the operator list cannot change memberships, in any organization. */
+/** An account on the operator list cannot change memberships, even while signed in as an admin. */
 const refuseOperator = Effect.fn("People.operator")(function* (): Effect.fn.Return<void, Forbidden, CurrentActor> {
   const operator = yield* Effect.serviceOption(OperatorMembership)
-  if (O.isNone(operator)) return
+  const acting = yield* Effect.serviceOption(ActingOperator)
+  if (O.isNone(operator) && O.isNone(acting)) return
   const actor = yield* CurrentActor
   return yield* Forbidden.make({
     detail: AccessReason.cases.OperatorMembership.make({ organization: actor.organizationName }),
