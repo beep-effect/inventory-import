@@ -10,6 +10,7 @@ import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
+import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
@@ -17,9 +18,9 @@ import { LiteralKit } from "@beep/schema/LiteralKit"
 import { Anchored, OccurrenceId } from "@beep/text/Occurrence"
 import { SourceTextIdentity } from "@beep/text/SourceTextIdentity"
 
-import { AnnotationId, AnnotationTargets } from "./AnnotationId.schema.ts"
+import { AnnotationId } from "./AnnotationId.schema.ts"
 import { Generation } from "./Generation.ts"
-import type { ClosedKindRegistry, KindRegistry } from "./Kind.ts"
+import type { AnnotationKind, ClosedKindRegistry, KindRegistry } from "./Kind.ts"
 import { $I } from "./internal/identity.ts"
 
 /**
@@ -59,17 +60,6 @@ export declare namespace DocumentTable {
 
 const sameCapture = S.toEquivalence(SourceTextIdentity)
 
-const AnnotationDocumentView = S.Struct({
-  text: SourceTextIdentity,
-  anchors: S.HashMap(OccurrenceId, Anchored),
-  annotations: S.HashMap(AnnotationId, S.Struct({ _tag: S.String, targets: AnnotationTargets, body: S.Unknown })),
-  attribution: S.HashMap(AnnotationId, S.HashSet(Generation))
-}).pipe(
-  $I.annotate("AnnotationDocumentView", {
-    description: "The kind-independent view of an annotation document over one text capture."
-  })
-)
-
 /**
  * The kind-independent view every document built from
  * {@link makeAnnotationDocument} satisfies: annotations are read as
@@ -82,7 +72,12 @@ const AnnotationDocumentView = S.Struct({
  *
  * @category models
  */
-export type AnnotationDocumentView = typeof AnnotationDocumentView.Type
+export interface AnnotationDocumentView {
+  readonly text: SourceTextIdentity
+  readonly anchors: HashMap.HashMap<OccurrenceId, Anchored>
+  readonly annotations: HashMap.HashMap<AnnotationId, AnnotationKind<string, typeof S.Unknown, string>["case"]["Type"]>
+  readonly attribution: HashMap.HashMap<AnnotationId, HashSet.HashSet<Generation>>
+}
 
 const everyTargetResolves = (document: AnnotationDocumentView): boolean =>
   HashMap.every(document.annotations, (annotation) =>
@@ -151,7 +146,7 @@ export const AnnotationDocumentChecks = S.makeFilterGroup(
  */
 export const referencesResolve = (kinds: KindRegistry) => {
   const handlers = R.map(kinds, (kind) => {
-    const allowed = S.is(S.Struct({ _tag: S.Literals(kind.references) }))
+    const allowed = (target: { readonly _tag: string }) => A.some(kind.references, (name) => P.isTagged(target, name))
     return (annotation: { readonly _tag: string; readonly body: unknown }) => (document: AnnotationDocumentView) =>
       A.every(A.fromIterable(kind.referencedIds(annotation.body)), (id) =>
         document.annotations.pipe(HashMap.get(id), O.exists(allowed))

@@ -10,6 +10,8 @@ import { defineKind } from "@beep/annotation/Kind"
 import { TermIri } from "@beep/rdf/Term"
 import { withStatics } from "@beep/schema/SchemaUtils"
 
+import { $I } from "../src/internal/identity.ts"
+
 const Note = defineKind({
   name: "Note",
   iri: TermIri.make("https://example.org/Note"),
@@ -19,12 +21,16 @@ const Note = defineKind({
 })
 
 const parts = makeAnnotationDocument({ Note })
-const fields = S.Struct(parts.fields).pipe(
-  withStatics((schema) => ({
-    JsonValue: S.toCodecJson(schema).pipe(withStatics((wire) => ({ decodeResult: S.decodeResult(wire) })))
-  }))
-)
-const decodeDocument = S.decodeUnknownResult(S.toCodecJson(fields.check(parts.checks)))
+class DocumentFields extends S.Opaque<DocumentFields, { readonly brand: unique symbol }>()(
+  S.Struct(parts.fields).pipe(
+    $I.annotate("DocumentFields", { description: "Annotation document fields before integrity checks." })
+  )
+) {
+  static readonly JsonValue = S.toCodecJson(DocumentFields).pipe(
+    withStatics((wire) => ({ decodeResult: S.decodeResult(wire) }))
+  )
+}
+const decodeDocument = S.decodeUnknownResult(S.toCodecJson(DocumentFields.check(parts.checks)))
 const text = {
   extractor: { name: "utf8", version: "1" },
   locator: "documents/office-action.txt",
@@ -49,7 +55,7 @@ it("rejects a generation whose annotation is absent", () => {
     run: "sha256:e1303854ed5d9fddcba55d0d0ae4e4dd5d9ca20c4e4738e0ba643f5696575acd"
   }
   const wire = { text, anchors: [], annotations: [], attribution: [[content, [generation]]] }
-  const decoded = fields.JsonValue.decodeResult(wire).pipe(Result.getOrThrow)
+  const decoded = DocumentFields.JsonValue.decodeResult(wire).pipe(Result.getOrThrow)
   expect(HashMap.size(decoded.attribution)).toBe(1)
   assertFailure(Result.mapError(decodeDocument(wire), S.isSchemaError), true)
 })
