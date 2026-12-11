@@ -1,0 +1,144 @@
+/**
+ * Shared Playwright helpers for driving hosted sign-in and account dialogs in headless Chromium.
+ *
+ * @packageDocumentation
+ */
+
+import * as Duration from "effect/Duration"
+import * as Effect from "effect/Effect"
+import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
+import * as Str from "effect/String"
+
+import type { Locator, Page, Response } from "playwright-core"
+
+import type { CommandFailed } from "../../Cli.errors.ts"
+import { step } from "../Journey/Journey.service.ts"
+import { failed, retryAfterDelay } from "./TrialSite.task.ts"
+
+const maxSignInAttempts = 3
+
+const waitForChallenge = Effect.fn("TrialBrowser.waitForChallenge")(function* (
+  page: Page
+): Effect.fn.Return<void, CommandFailed> {
+  const iframe = page.locator("iframe[data-sign-in-verification]")
+  yield* step("The Turnstile verification iframe did not appear on the sign-in screen.")(() =>
+    iframe.waitFor({ state: "attached", timeout: 30_000 })
+  )
+  const field = page.frameLocator("iframe[data-sign-in-verification]").locator('input[name="cf-turnstile-response"]')
+  let fieldSeen = false
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const value = yield* step("Could not read the Turnstile response field.")(() =>
+      field.inputValue({ timeout: 1_000 })
+    ).pipe(Effect.option)
+    if (O.isSome(value)) {
+      fieldSeen = true
+      if (Str.isNonEmpty(value.value)) return
+    }
+    yield* Duration.millis(250).pipe(Effect.sleep)
+  }
+  return yield* failed(
+    fieldSeen
+      ? "The Turnstile verification field appeared but stayed empty for 30 seconds."
+      : "The Turnstile verification iframe loaded but never mounted input[name=cf-turnstile-response] within 30 seconds."
+  )
+})
+
+const submitSignIn = (page: Page): Effect.Effect<readonly [Response, void], CommandFailed> =>
+  Effect.all(
+    [
+      step("The browser sign-in request did not answer.")(() =>
+        page.waitForResponse(
+          (response: Response) =>
+            new URL(response.url()).pathname === "/api/auth/sign-in/email" && response.request().method() === "POST",
+          { timeout: 30_000 }
+        )
+      ),
+      step("Could not submit the browser sign-in form.")(() =>
+        page.getByRole("button", { name: "Sign in", exact: true }).click()
+      )
+    ],
+    { concurrency: 2 }
+  )
+
+/**
+ * Fill the password sign-in form, wait for the Turnstile response token, and submit with rate-limit retries.
+ *
+ * @category programs
+ */
+export const signInOnScreen = Effect.fn("TrialBrowser.signInOnScreen")(function* (input: {
+  readonly page: Page
+  readonly email: string
+  readonly password: Redacted.Redacted<string>
+}): Effect.fn.Return<void, CommandFailed> {
+  const emailField = input.page.getByLabel("Email or username", { exact: true })
+  const passwordField = input.page.getByLabel("Password", { exact: true })
+  yield* step("The sign-in email field did not appear.")(() => emailField.waitFor())
+  yield* step("The sign-in email field could not be filled.")(() => emailField.fill(input.email))
+  yield* step("The sign-in password field could not be filled.")(() =>
+    passwordField.fill(Redacted.value(input.password))
+  )
+  for (let attempt = 0; attempt < maxSignInAttempts; attempt += 1) {
+    yield* waitForChallenge(input.page)
+    const [response] = yield* submitSignIn(input.page)
+    if (response.status() !== 429) return
+    const headers = yield* step("Could not read the rate-limit response headers.")(() => response.allHeaders())
+    yield* retryAfterDelay(headers).pipe(Effect.sleep)
+  }
+  return yield* failed("Browser sign-in remained rate-limited after retries.")
+})
+
+/**
+ * Sign out of all browser accounts from the sidebar account menu and wait for the sign-in screen to reappear.
+ *
+ * @category programs
+ */
+export const signOutAccountMenu = Effect.fn("TrialBrowser.signOutAccountMenu")(function* (input: {
+  readonly page: Page
+  readonly menuButton: RegExp
+}): Effect.fn.Return<void, CommandFailed> {
+  yield* step("Could not open the account menu.")(() =>
+    input.page.getByRole("button", { name: input.menuButton }).click()
+  )
+  yield* step("Could not sign out from the account menu.")(() =>
+    input.page.getByRole("menuitem", { name: "Sign out of all accounts on this browser", exact: true }).click()
+  )
+  yield* step("Signing out did not return the browser to the sign-in screen.")(() =>
+    input.page.getByLabel("Email or username", { exact: true }).waitFor()
+  )
+})
+
+/**
+ * Open a settings dialog from the sidebar account menu and wait until it is visible.
+ *
+ * @category programs
+ */
+export const openMenuDialog = Effect.fn("TrialBrowser.openMenuDialog")(function* (input: {
+  readonly page: Page
+  readonly menuButton: RegExp
+  readonly item: string
+  readonly dialog: string
+}): Effect.fn.Return<Locator, CommandFailed> {
+  yield* step("Could not open the account menu.")(() =>
+    input.page.getByRole("button", { name: input.menuButton }).click()
+  )
+  yield* step(`The account menu did not offer ${input.item}.`)(() =>
+    input.page.getByRole("menuitem", { name: input.item, exact: true }).click()
+  )
+  const dialog = input.page.getByRole("dialog", { name: input.dialog })
+  yield* step(`The ${input.dialog} dialog did not open.`)(() => dialog.waitFor())
+  return dialog
+})
+
+/**
+ * Dismiss an open settings dialog with Escape and wait until it is hidden.
+ *
+ * @category programs
+ */
+export const closeDialog = Effect.fn("TrialBrowser.closeDialog")(function* (input: {
+  readonly dialog: Locator
+  readonly name: string
+}): Effect.fn.Return<void, CommandFailed> {
+  yield* step(`Could not dismiss the ${input.name} dialog.`)(() => input.dialog.press("Escape"))
+  yield* step(`The ${input.name} dialog stayed open after Escape.`)(() => input.dialog.waitFor({ state: "hidden" }))
+})
