@@ -40,15 +40,6 @@ import { $I } from "./internal/identity.ts"
  * TextNormalization.is.Dehyphenate("Dehyphenate") // => true
  * ```
  *
- * @category models
- */
-export const TextNormalization = LiteralKit(["Nfkc", "Dehyphenate"]).pipe(
-  $I.annotate("TextNormalization", {
-    description: "A text normalization that records its aligned segments: Nfkc or Dehyphenate."
-  })
-)
-
-/**
  * Type for {@link TextNormalization}.
  *
  * **Example** (Annotate a normalization)
@@ -62,6 +53,12 @@ export const TextNormalization = LiteralKit(["Nfkc", "Dehyphenate"]).pipe(
  *
  * @category models
  */
+export const TextNormalization = LiteralKit(["Nfkc", "Dehyphenate"]).pipe(
+  $I.annotate("TextNormalization", {
+    description: "A text normalization that records its aligned segments: Nfkc or Dehyphenate."
+  })
+)
+
 export type TextNormalization = typeof TextNormalization.Type
 
 export declare namespace TextNormalization {

@@ -175,16 +175,6 @@ export declare namespace Anchored {
  * S.is(OccurrenceId)("cm1:654d949fc9259fd7b3b3d90ef96c270b444cfece9feb03f15dfe29013001a06d") // => false
  * ```
  *
- * @category models
- */
-export const OccurrenceId = ContentHash.pipe(
-  S.brand("OccurrenceId"),
-  $I.annotate("OccurrenceId", {
-    description: "Content hash of the whole text capture identity, the UTF-16 range and the exact quote."
-  })
-)
-
-/**
  * Type for {@link OccurrenceId}.
  *
  * **Example** (Annotate an occurrence id)
@@ -201,6 +191,13 @@ export const OccurrenceId = ContentHash.pipe(
  *
  * @category models
  */
+export const OccurrenceId = ContentHash.pipe(
+  S.brand("OccurrenceId"),
+  $I.annotate("OccurrenceId", {
+    description: "Content hash of the whole text capture identity, the UTF-16 range and the exact quote."
+  })
+)
+
 export type OccurrenceId = typeof OccurrenceId.Type
 
 export declare namespace OccurrenceId {

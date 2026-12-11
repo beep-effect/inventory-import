@@ -47,15 +47,6 @@ import { $I } from "./internal/identity.ts"
  * QuoteNormalization.is["nfkc-dehyphenate/v1"]("nfkc-dehyphenate/v1") // => true
  * ```
  *
- * @category models
- */
-export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
-  $I.annotate("QuoteNormalization", {
-    description: "Versioned normalization a quote key is minted under; not SourceTextIdentity.normalizationVersion."
-  })
-)
-
-/**
  * Type for {@link QuoteNormalization}.
  *
  * **Example** (Annotate a quote normalization)
@@ -69,6 +60,12 @@ export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
  *
  * @category models
  */
+export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
+  $I.annotate("QuoteNormalization", {
+    description: "Versioned normalization a quote key is minted under; not SourceTextIdentity.normalizationVersion."
+  })
+)
+
 export type QuoteNormalization = typeof QuoteNormalization.Type
 
 export declare namespace QuoteNormalization {
@@ -96,16 +93,6 @@ export declare namespace QuoteNormalization {
  * S.is(QuoteKey)("4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab") // => false
  * ```
  *
- * @category models
- */
-export const QuoteKey = ContentHash.pipe(
-  S.brand("QuoteKey"),
-  $I.annotate("QuoteKey", {
-    description: "Content hash of a normalized quote, used to group repeated passages, never to identify one."
-  })
-)
-
-/**
  * Type for {@link QuoteKey}.
  *
  * **Example** (Annotate a quote key)
@@ -120,6 +107,13 @@ export const QuoteKey = ContentHash.pipe(
  *
  * @category models
  */
+export const QuoteKey = ContentHash.pipe(
+  S.brand("QuoteKey"),
+  $I.annotate("QuoteKey", {
+    description: "Content hash of a normalized quote, used to group repeated passages, never to identify one."
+  })
+)
+
 export type QuoteKey = typeof QuoteKey.Type
 
 export declare namespace QuoteKey {

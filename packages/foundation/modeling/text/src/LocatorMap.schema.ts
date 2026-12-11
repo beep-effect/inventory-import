@@ -47,18 +47,6 @@ import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./interna
  * }) // => "2 units"
  * ```
  *
- * @category models
- */
-export const AlignedSegment = S.TaggedUnion({
-  Kept: { from: Position, to: Position },
-  Rewritten: { from: Position, to: Position }
-}).pipe(
-  $I.annotate("AlignedSegment", {
-    description: "A range of one text and the range of another it became: kept unchanged or rewritten as a whole."
-  })
-)
-
-/**
  * Type for {@link AlignedSegment}.
  *
  * **Example** (Annotate a segment)
@@ -74,6 +62,15 @@ export const AlignedSegment = S.TaggedUnion({
  *
  * @category models
  */
+export const AlignedSegment = S.TaggedUnion({
+  Kept: { from: Position, to: Position },
+  Rewritten: { from: Position, to: Position }
+}).pipe(
+  $I.annotate("AlignedSegment", {
+    description: "A range of one text and the range of another it became: kept unchanged or rewritten as a whole."
+  })
+)
+
 export type AlignedSegment = typeof AlignedSegment.Type
 
 export declare namespace AlignedSegment {
@@ -168,7 +165,7 @@ const keepsWidth = (segment: AlignedSegment): boolean =>
  * S.is(S.Struct({ segments: S.Array(AlignedSegment) }).check(LocatorMapCheck))({ segments }) // => false
  * ```
  *
- * @category validation
+ * @category predicates
  */
 export const LocatorMapCheck = S.makeFilter(
   ({ segments }: { readonly segments: SegmentList }) =>

@@ -56,15 +56,6 @@ import { coveringSegments, fromSide } from "./internal/segments.ts"
  * UnmappedReason.is["OutsideMap"]("OutsideMap") // => true
  * ```
  *
- * @category models
- */
-export const UnmappedReason = LiteralKit(["CaptureMismatch", "OutsideMap", "SplitBoundary", "QuoteMismatch"]).pipe(
-  $I.annotate("UnmappedReason", {
-    description: "Why an occurrence did not map to the later capture."
-  })
-)
-
-/**
  * Type for {@link UnmappedReason}.
  *
  * **Example** (Annotate a reason)
@@ -78,6 +69,12 @@ export const UnmappedReason = LiteralKit(["CaptureMismatch", "OutsideMap", "Spli
  *
  * @category models
  */
+export const UnmappedReason = LiteralKit(["CaptureMismatch", "OutsideMap", "SplitBoundary", "QuoteMismatch"]).pipe(
+  $I.annotate("UnmappedReason", {
+    description: "Why an occurrence did not map to the later capture."
+  })
+)
+
 export type UnmappedReason = typeof UnmappedReason.Type
 
 export declare namespace UnmappedReason {
@@ -113,19 +110,6 @@ export declare namespace UnmappedReason {
  * }) // => "OutsideMap"
  * ```
  *
- * @category models
- */
-export const Reanchoring = S.TaggedUnion({
-  Exact: { from: OccurrenceId, to: Anchored },
-  Widened: { from: OccurrenceId, to: Anchored },
-  Unmapped: { from: OccurrenceId, reason: UnmappedReason }
-}).pipe(
-  $I.annotate("Reanchoring", {
-    description: "An occurrence carried to a later capture exactly, widened to segment edges, or not mapped."
-  })
-)
-
-/**
  * Type for {@link Reanchoring}.
  *
  * **Example** (Annotate an outcome)
@@ -139,6 +123,16 @@ export const Reanchoring = S.TaggedUnion({
  *
  * @category models
  */
+export const Reanchoring = S.TaggedUnion({
+  Exact: { from: OccurrenceId, to: Anchored },
+  Widened: { from: OccurrenceId, to: Anchored },
+  Unmapped: { from: OccurrenceId, reason: UnmappedReason }
+}).pipe(
+  $I.annotate("Reanchoring", {
+    description: "An occurrence carried to a later capture exactly, widened to segment edges, or not mapped."
+  })
+)
+
 export type Reanchoring = typeof Reanchoring.Type
 
 export declare namespace Reanchoring {

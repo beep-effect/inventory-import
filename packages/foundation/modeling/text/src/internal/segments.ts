@@ -11,13 +11,25 @@ import * as O from "effect/Option"
 import type { AlignedSegment } from "../LocatorMap.schema.ts"
 import type { Position } from "../OffsetUnit.ts"
 
-/** One side of a segment: the range in the earlier text or the range in the later one. */
+/**
+ * One side of a segment: the range in the earlier text or the range in the later one.
+ *
+ * @category models
+ */
 export type Side = (segment: AlignedSegment) => Position
 
-/** The `from` side of a segment. */
+/**
+ * The `from` side of a segment.
+ *
+ * @category getters
+ */
 export const fromSide: Side = (segment) => segment.from
 
-/** The `to` side of a segment. */
+/**
+ * The `to` side of a segment.
+ *
+ * @category getters
+ */
 export const toSide: Side = (segment) => segment.to
 
 const firstEndingAfter = (segments: ReadonlyArray<AlignedSegment>, side: Side, offset: number): number => {
@@ -35,7 +47,11 @@ const firstEndingAfter = (segments: ReadonlyArray<AlignedSegment>, side: Side, o
   return low
 }
 
-/** The index of the segment whose `side` range holds `offset` as a start: `start <= offset < end`. */
+/**
+ * The index of the segment whose `side` range holds `offset` as a start: `start <= offset < end`.
+ *
+ * @category getters
+ */
 export const segmentStartingAt: {
   (side: Side, offset: number): (segments: ReadonlyArray<AlignedSegment>) => O.Option<number>
   (segments: ReadonlyArray<AlignedSegment>, side: Side, offset: number): O.Option<number>
@@ -50,6 +66,8 @@ export const segmentStartingAt: {
 /**
  * The first and last index of the segments whose `side` ranges cover `[start, end)` without a gap; `None` when some
  * part of the range is outside every segment.
+ *
+ * @category getters
  */
 export const coveringSegments: {
   (
