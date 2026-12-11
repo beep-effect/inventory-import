@@ -163,7 +163,9 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
       - name: Verify usernames, two-factor recovery, multi-session and browser handoff (step 6)
         timeout-minutes: 10
-        run: bun run --silent beep app auth trial-accounts
+        run: bun run --silent beep app auth trial-accounts --screens
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
       - name: Redeem, reuse and expire email codes read back from Resend (step 7)
         timeout-minutes: 15
         run: bun run --silent beep app auth trial-email-code

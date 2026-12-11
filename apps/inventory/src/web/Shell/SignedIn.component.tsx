@@ -17,10 +17,14 @@
 
 import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react"
 import * as O from "effect/Option"
+import * as Redacted from "effect/Redacted"
 import * as AsyncResult from "effect/reactivity/AsyncResult"
 
 import * as React from "react"
 
+import type { SignInFeatures } from "@inventory/access-contract/Session/values/SignInFeatures.value"
+import { authenticatorOpen } from "@inventory/access-web/Session/Authenticator.atoms"
+import { AuthenticatorDialog } from "@inventory/access-web/Session/Authenticator.component"
 import { ContinueAsAccount } from "@inventory/access-web/Session/ContinueAsAccount.component"
 import { refreshSession, session, sessionView } from "@inventory/access-web/Session/Session.atoms"
 import { sessionEnded, signedOutHere } from "@inventory/access-web/Session/Session.browser"
@@ -93,6 +97,19 @@ function SignedInFailed({ error, retry }: SignedInFailedProps) {
   )
 }
 
+/** Authenticator settings and operator recovery for a signed-in account with no organization. */
+function NoOrganizationAuthenticator({ features }: { readonly features: O.Option<SignInFeatures> }) {
+  const openAuthenticator = useAtomSet(authenticatorOpen)
+  return (
+    <div className="mx-auto mt-4 flex w-full max-w-sm justify-center">
+      <Button type="button" variant="outline" onClick={() => openAuthenticator(true)}>
+        Authenticator app
+      </Button>
+      <AuthenticatorDialog features={features} />
+    </div>
+  )
+}
+
 /**
  * The page title and content to show after sign-in.
  *
@@ -154,7 +171,19 @@ export function SignedIn(props: SignedInProps) {
           SignedOut: signInPage,
           // In development the first test account is about to sign in: the placeholder, not a form that vanishes.
           Loading: () => (probablySignedOut && !(import.meta.env.DEV && !signedOutHere()) ? signInPage() : <Waiting />),
-          NoOrganization: () => <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />,
+          NoOrganization: ({ email }) => (
+            <>
+              <CreateOrganization onCreated={() => refresh()} onSignOut={() => leave()} />
+              {O.exists(features, (site) => O.contains(site.authenticator, true))
+                ? O.match(email, {
+                    onNone: () => <NoOrganizationAuthenticator key="" features={features} />,
+                    onSome: (account) => (
+                      <NoOrganizationAuthenticator key={Redacted.value(account)} features={features} />
+                    )
+                  })
+                : null}
+            </>
+          ),
           Ready: () => <Waiting />
         })
       )}

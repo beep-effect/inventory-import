@@ -284,4 +284,18 @@ export const inNoOrganizationAs = (email: string): string =>
   sessionJson(
     NoOrganization.make({ email: Result.getOrThrow(AccountEmail.decodeResult(email)), organizations: [], features })
   )
+/** The session's answer when the account named by `email` is in no organization on a site offering authenticator settings. */
+export const inNoOrganizationWithAuthenticator = (email: string): string =>
+  sessionJson(
+    NoOrganization.make({
+      email: Result.getOrThrow(AccountEmail.decodeResult(email)),
+      organizations: [],
+      features: SignInFeatures.make({
+        testAccounts: O.none(),
+        authenticator: O.some(true),
+        pwnedPasswordCheck: false,
+        signUp: "Closed"
+      })
+    })
+  )
 export const inNoOrganization = inNoOrganizationAs("dana@example.com")

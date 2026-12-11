@@ -31,6 +31,7 @@ import { CrossSiteRequest } from "@inventory/kernel/AccessError"
 import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
+import { verifyAuthenticatorScreens } from "./TrialAuthenticatorScreen.task.ts"
 import {
   decoded,
   exchange,
@@ -1576,6 +1577,7 @@ const startExpiringHandoff = Effect.fn("TrialAccounts.startExpiringHandoff")(fun
 const journey = Effect.fn("TrialAccounts.journey")(
   function* (input: {
     readonly expiry: boolean
+    readonly screens: boolean
   }): Effect.fn.Return<void, CommandFailed | Config.ConfigError, HttpClient.HttpClient> {
     const { origin, reviewerPassword, operatorPassword } = yield* trialCredentials
     const operatorTwoPassword = yield* Config.Redacted("AUTH_INTEGRATION_OPERATOR_TWO_PASSWORD")
@@ -1599,6 +1601,15 @@ const journey = Effect.fn("TrialAccounts.journey")(
       totpURI
     })
 
+    if (input.screens) {
+      yield* verifyAuthenticatorScreens({
+        origin,
+        operatorPassword,
+        northlinePassword,
+        computeTotp: totpNow
+      }).pipe(Effect.scoped)
+    }
+
     yield* O.match(expiringCheck, {
       onNone: () => Effect.void,
       onSome: (pending) => verifyExpiredHandoff({ origin, ...pending })
@@ -1618,6 +1629,10 @@ export const authTrialAccountsCommand = Command.make(
     expiry: Flag.Boolean("expiry").pipe(
       Flag.withDefault(true),
       Flag.withDescription("Wait out one browser handoff code's three-minute lifetime and check expiry refusal")
+    ),
+    screens: Flag.Boolean("screens").pipe(
+      Flag.withDefault(false),
+      Flag.withDescription("Drive the Two Factor and Operator Recovery screens in headless Chromium on the stage")
     )
   },
   journey
