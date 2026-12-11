@@ -3,9 +3,9 @@
  * other file is opened and no type is asked for. The one thing a reader must not break: only the names the file
  * exports are read, and what makes an export keyed or scoped is read from the call that makes it.
  *
- * decision: 2026-11-29-how-an-atom-is-named
- *
  * **Details**
+ *
+ * decision: 2026-11-29-how-an-atom-is-named
  *
  * An exported name is any value the file exports: a `const` (each name of a destructuring too), a function, a class,
  * an enum, a name given in `export { … }` (a local one, an import handed on, or a re-export from another module), and

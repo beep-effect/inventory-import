@@ -9,10 +9,10 @@
  * side, a draft such as a form's opening, never a value typed as the schema's class. The tree is read, not the text, so the word in a comment or a string is
  * no place.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-an-unchecked-constructor-stays-only-inside-a-schemas-decode
  * decision: 2026-12-03-the-encoded-side-is-not-a-place
- *
- * **Details**
  *
  * What it does not see, each passed as no place:
  *

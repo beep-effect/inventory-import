@@ -3,9 +3,9 @@
  * each reads syntax only, under the one name `imports:check` gives a module, so a place it names is one a person reads
  * once, and neither guesses at a type.
  *
- * decision: 2026-11-29-laws-for-the-mechanical
- *
  * **Details**
+ *
+ * decision: 2026-11-29-laws-for-the-mechanical
  *
  * - A squashed cause: `Cause.squash`, called or passed (`cause.pipe(Cause.squash)`), anywhere but a test. Squashing
  *   turns an interrupt into an error and drops a defect that stands beside a failure.

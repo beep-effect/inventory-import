@@ -967,7 +967,10 @@ const pickedByName: {
  * What a web `.state.ts` is held to: it is one machine, exporting `State`, `Message`, `Intent`, `initial` and `update`,
  * and its own cases and guards beside them, so only a missing name is refused, one line each.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-a-web-state-file-has-one-shape
+ *
  */
 const machined: {
   (exported: ReadonlyArray<string>): (file: string) => ReadonlyArray<BlockFilesFinding>
@@ -1142,7 +1145,10 @@ const maybes: ReadonlyArray<readonly [kind: string, what: string]> = [
  * when no kind the layer holds takes it: the refusal then says the layer holds no kind for it, and that it moves to
  * the package that uses it.
  *
+ * **Details**
+ *
  * decision: 2026-11-30-an-export-its-layer-holds-no-kind-for-is-refused
+ *
  */
 const goesTo: {
   (at: {
