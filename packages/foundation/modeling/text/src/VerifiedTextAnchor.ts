@@ -6,6 +6,7 @@
 
 import * as Effect from "effect/Effect"
 import * as Eq from "effect/Equal"
+import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -221,19 +222,19 @@ class VerifiedSourceTextValue {
   declare private readonly verifiedSourceTextCapability: void
 
   get source(): SourceTextIdentity {
-    const snapshot = verifiedSourceTextSnapshots.get(this)
-    if (snapshot === undefined) {
+    const snapshot = O.fromUndefinedOr(verifiedSourceTextSnapshots.get(this))
+    if (O.isNone(snapshot)) {
       throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
     }
-    return copySourceTextIdentity(snapshot.source)
+    return copySourceTextIdentity(snapshot.value.source)
   }
 
   get sourceText(): string {
-    const snapshot = verifiedSourceTextSnapshots.get(this)
-    if (snapshot === undefined) {
+    const snapshot = O.fromUndefinedOr(verifiedSourceTextSnapshots.get(this))
+    if (O.isNone(snapshot)) {
       throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
     }
-    return snapshot.sourceText
+    return snapshot.value.sourceText
   }
 
   static readonly is = (input: unknown): input is VerifiedSourceTextValue =>
@@ -440,19 +441,19 @@ class VerifiedTextAnchorValue {
   declare private readonly verifiedTextAnchorCapability: void
 
   get anchor(): TextAnchor {
-    const snapshot = verifiedTextAnchorSnapshots.get(this)
-    if (snapshot === undefined) {
+    const snapshot = O.fromUndefinedOr(verifiedTextAnchorSnapshots.get(this))
+    if (O.isNone(snapshot)) {
       throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
     }
-    return copyTextAnchor(snapshot.anchor)
+    return copyTextAnchor(snapshot.value.anchor)
   }
 
   get source(): SourceTextIdentity {
-    const snapshot = verifiedTextAnchorSnapshots.get(this)
-    if (snapshot === undefined) {
+    const snapshot = O.fromUndefinedOr(verifiedTextAnchorSnapshots.get(this))
+    if (O.isNone(snapshot)) {
       throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
     }
-    return copySourceTextIdentity(snapshot.source)
+    return copySourceTextIdentity(snapshot.value.source)
   }
 
   static readonly is = (input: unknown): input is VerifiedTextAnchorValue =>
@@ -595,13 +596,13 @@ export const VerifiedTextAnchor = S.declare<VerifiedTextAnchor>(VerifiedTextAnch
  */
 export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): TextAnchorVerificationReceipt =>
   (() => {
-    const snapshot = verifiedTextAnchorSnapshots.get(verified)
-    if (snapshot === undefined) {
+    const snapshot = O.fromUndefinedOr(verifiedTextAnchorSnapshots.get(verified))
+    if (O.isNone(snapshot)) {
       throw VerifiedTextAnchorError.fromReason("InvalidAnchor")
     }
     return TextAnchorVerificationReceipt.make({
-      anchor: copyTextAnchor(snapshot.anchor),
-      source: copySourceTextIdentity(snapshot.source)
+      anchor: copyTextAnchor(snapshot.value.anchor),
+      source: copySourceTextIdentity(snapshot.value.source)
     })
   })()
 
@@ -714,11 +715,11 @@ export const verifyTextAnchorAgainstVerifiedSource = Effect.fn("VerifiedTextAnch
   function* (
     input: VerifyTextAnchorAgainstVerifiedSourceInput
   ): Effect.fn.Return<VerifiedTextAnchor, VerifiedTextAnchorError> {
-    const snapshot = verifiedSourceTextSnapshots.get(input.verifiedSource)
-    if (snapshot === undefined) {
+    const snapshot = O.fromUndefinedOr(verifiedSourceTextSnapshots.get(input.verifiedSource))
+    if (O.isNone(snapshot)) {
       return yield* VerifiedTextAnchorError.fromReason("StaleSource")
     }
-    const { source, sourceText } = snapshot
+    const { source, sourceText } = snapshot.value
     if (
       input.anchor.endChar > Str.length(sourceText) ||
       !isUtf16Boundary(sourceText, input.anchor.startChar) ||

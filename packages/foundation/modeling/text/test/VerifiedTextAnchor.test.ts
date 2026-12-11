@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -44,7 +45,7 @@ const surrogateDigest = SourceTextDigest.make("sha256:aacfb6637bd0df2238641c5b15
 const extractor = SourceTextExtractor.make({ name: "utf8", version: "1" })
 const decodeTextAnchor = flow(S.decodeUnknownResult(TextAnchor), Result.getOrThrow)
 
-const identity = (overrides: Partial<SourceTextIdentity> = {}): SourceTextIdentity =>
+const identity = (overrides: Partial<SourceTextIdentity>): SourceTextIdentity =>
   SourceTextIdentity.make({
     extractor,
     locator: PosixPath.make("documents/source.txt"),
@@ -203,7 +204,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
   it.effect(
     "fails CrossScope identities before considering them stale",
     Effect.fnUntraced(function* () {
-      const expectedSource = identity()
+      const expectedSource = identity({})
       const failure = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
           anchor: decodeTextAnchor({ endChar: 4, quote: "fact", startChar: 0 }),
@@ -220,7 +221,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
   it.effect(
     "fails digest and extractor-version drift without rewriting the expected identity",
     Effect.fnUntraced(function* () {
-      const expectedSource = identity()
+      const expectedSource = identity({})
       const digestFailure = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
           anchor: decodeTextAnchor({ endChar: 4, quote: "fact", startChar: 0 }),
@@ -248,7 +249,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("@beep/text VerifiedTe
   it.effect(
     "rejects raw source text whose digest differs from the resolved identity",
     Effect.fnUntraced(function* () {
-      const source = identity()
+      const source = identity({})
       const failure = yield* verifyTextAnchor(
         VerifyTextAnchorInput.make({
           anchor: decodeTextAnchor({ endChar: 4, quote: "fact", startChar: 0 }),
@@ -404,7 +405,7 @@ it.effect(
     const encoded = yield* S.encodeEffect(SourceTextDigest)(digest)
 
     expect(encoded).toBe(`sha256:${hex}`)
-    expect(S.is(Sha256PrefixedDigest)(general)).toBe(true)
+    assertTrue(S.is(Sha256PrefixedDigest)(general))
     expect(A.filter([hex, `sha256:${hex}0`, `SHA256:${hex}`], S.is(SourceTextDigest))).toEqual([])
   })
 )

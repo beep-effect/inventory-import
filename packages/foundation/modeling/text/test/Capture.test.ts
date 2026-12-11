@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertSuccess } from "@effect/vitest/utils"
+import { assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
@@ -73,7 +73,7 @@ const singlePreimageFieldChanges: ReadonlyArray<
 
 describe("@beep/text CaptureId", () => {
   it("accepts only sha256-prefixed capture ids", () => {
-    expect(S.is(CaptureId)(goldenId)).toBe(true)
+    assertTrue(S.is(CaptureId)(goldenId))
     expect(A.filter(["c7f8616c", `cm1:${Str.slice(7)(goldenId)}`], S.is(CaptureId))).toEqual([])
   })
 
@@ -107,28 +107,26 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/text capture m
   it.effect.prop(
     "agrees with the sync twin and survives serialization",
     [captureCase],
-    ([source]) =>
-      Effect.gen(function* () {
-        const id = yield* mintCaptureId(source)
-        assertSuccess(mintSync(source), id)
-        const reread = yield* S.encodeEffect(CaptureJson)(source).pipe(Effect.flatMap(S.decodeEffect(CaptureJson)))
-        const rereadId = yield* mintCaptureId(reread)
-        expect(rereadId).toBe(id)
-      }),
+    Effect.fnUntraced(function* ([source]): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
+      const id = yield* mintCaptureId(source)
+      assertSuccess(mintSync(source), id)
+      const reread = yield* S.encodeEffect(CaptureJson)(source).pipe(Effect.flatMap(S.decodeEffect(CaptureJson)))
+      const rereadId = yield* mintCaptureId(reread)
+      expect(rereadId).toBe(id)
+    }),
     runs
   )
 
   it.effect.prop(
     "changes when any one of the eight fields changes",
     [captureCase, saltArbitrary],
-    ([source, salt]) =>
-      Effect.gen(function* () {
-        const id = yield* mintCaptureId(source)
-        for (const [field, change] of singlePreimageFieldChanges) {
-          const changed = yield* mintCaptureId(change(source, salt))
-          expect(changed, field).not.toBe(id)
-        }
-      }),
+    Effect.fnUntraced(function* ([source, salt]): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
+      const id = yield* mintCaptureId(source)
+      for (const [field, change] of singlePreimageFieldChanges) {
+        const changed = yield* mintCaptureId(change(source, salt))
+        expect(changed, field).not.toBe(id)
+      }
+    }),
     runs
   )
 })

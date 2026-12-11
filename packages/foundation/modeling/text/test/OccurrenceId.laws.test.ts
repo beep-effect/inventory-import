@@ -12,6 +12,7 @@ import * as Digest from "effect/crypto/Digest"
 
 import { mintContentHashResult } from "@beep/jsonc/Mint"
 import { anchoredOn, sourceFor, textDigestOf, wellFormedTextWith } from "@beep/text/Arbitrary"
+import type { PreimageMintError } from "@beep/text/Occurrence"
 import { Anchored, OccurrencePreimage, mintOccurrenceId } from "@beep/text/Occurrence"
 import { mintQuoteKey } from "@beep/text/QuoteKey"
 import { SourceTextExtractor, SourceTextIdentity, SourceTextLocator } from "@beep/text/SourceTextIdentity"
@@ -141,34 +142,32 @@ it.layer(Digest.layerWebCrypto, { timeout: "10 seconds" })("@beep/text Occurrenc
   it.effect.prop(
     "L1-4 occurrence ids differ across repeated boilerplate and survive serialization",
     [boilerplateThriceWithFillerCase],
-    ([{ quote, rows }]) =>
-      Effect.gen(function* () {
-        const ids = yield* idsOf(rows)
-        expect(HashSet.size(HashSet.fromIterable(ids))).toBe(3)
-        const keys = yield* keysOf(rows)
-        expect(HashSet.size(HashSet.fromIterable(keys))).toBe(1)
-        expect(A.map(rows, Anchored.quote)).toEqual([quote, quote, quote])
-        for (const [row, id] of A.zip(rows, ids)) {
-          const reread = yield* S.encodeEffect(AnchoredJson)(row).pipe(Effect.flatMap(S.decodeEffect(AnchoredJson)))
-          const rereadId = yield* mintOccurrenceId(reread)
-          expect(rereadId).toBe(id)
-          assertSuccess(mintSync(reread), id)
-        }
-      }),
+    Effect.fnUntraced(function* ([{ quote, rows }]): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
+      const ids = yield* idsOf(rows)
+      expect(HashSet.size(HashSet.fromIterable(ids))).toBe(3)
+      const keys = yield* keysOf(rows)
+      expect(HashSet.size(HashSet.fromIterable(keys))).toBe(1)
+      expect(A.map(rows, Anchored.quote)).toEqual([quote, quote, quote])
+      for (const [row, id] of A.zip(rows, ids)) {
+        const reread = yield* S.encodeEffect(AnchoredJson)(row).pipe(Effect.flatMap(S.decodeEffect(AnchoredJson)))
+        const rereadId = yield* mintOccurrenceId(reread)
+        expect(rereadId).toBe(id)
+        assertSuccess(mintSync(reread), id)
+      }
+    }),
     runs
   )
 
   it.effect.prop(
     "L1-4 changing any one preimage field changes the id",
     [anchoredCase, nonEmptySaltArbitrary],
-    ([{ anchored }, salt]) =>
-      Effect.gen(function* () {
-        const id = yield* mintOccurrenceId(anchored)
-        for (const [field, change] of singleFieldChangesUnderNonEmptySalt) {
-          const changed = yield* mintOccurrenceId(change(anchored, salt))
-          expect(changed, field).not.toBe(id)
-        }
-      }),
+    Effect.fnUntraced(function* ([{ anchored }, salt]): Effect.fn.Return<void, PreimageMintError, Digest.Digest> {
+      const id = yield* mintOccurrenceId(anchored)
+      for (const [field, change] of singleFieldChangesUnderNonEmptySalt) {
+        const changed = yield* mintOccurrenceId(change(anchored, salt))
+        expect(changed, field).not.toBe(id)
+      }
+    }),
     runs
   )
 

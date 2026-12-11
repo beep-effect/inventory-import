@@ -1,4 +1,5 @@
 import { expect, expectTypeOf, it } from "@effect/vitest"
+import { assertTrue } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as Effect from "effect/Effect"
 import * as Result from "effect/Result"
@@ -106,7 +107,7 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("stored text anchor re
       }
       for (const json of [frozenReceipt, anchoredJson, proofJson]) {
         const refused = yield* Effect.flip(S.decodeEffect(ProofJson)(json))
-        expect(S.isSchemaError(refused), json).toBe(true)
+        assertTrue(S.isSchemaError(refused), json)
       }
 
       expectTypeOf<typeof receipt>().not.toExtend<Parameters<typeof toTextAnchorVerificationReceipt>[0]>()
@@ -129,13 +130,12 @@ it.layer(Digest.layerWebCrypto, { timeout: "5 seconds" })("stored text anchor re
   it.effect.prop(
     "reads and rewrites any receipt without changing a byte",
     [Arbitrary.schema(TextAnchorVerificationReceipt)],
-    ([receipt]) =>
-      Effect.gen(function* () {
-        const written = yield* S.encodeEffect(ReceiptJson)(receipt)
-        const read = yield* S.decodeEffect(ReceiptJson)(written)
-        const rewritten = yield* S.encodeEffect(ReceiptJson)(read)
-        expect(rewritten).toBe(written)
-      }),
+    Effect.fnUntraced(function* ([receipt]): Effect.fn.Return<void, S.SchemaError> {
+      const written = yield* S.encodeEffect(ReceiptJson)(receipt)
+      const read = yield* S.decodeEffect(ReceiptJson)(written)
+      const rewritten = yield* S.encodeEffect(ReceiptJson)(read)
+      expect(rewritten).toBe(written)
+    }),
     { arbitrary: fcRuns(25) }
   )
 })

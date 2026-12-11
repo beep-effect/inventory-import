@@ -21,8 +21,6 @@ const oracles: { readonly [Normalization in TextNormalization]: (text: string) =
   Dehyphenate
 }
 
-const sliceAt = (text: string, position: Position): string => Str.slice(position.start, position.end)(text)
-
 const expectAligned = (input: string, normalized: NormalizedText, rewrite: (text: string) => string): void => {
   const ends = A.reduce(normalized.segments, { from: 0, to: 0, kept: false }, (at, segment) => {
     expect([segment.from.unit, segment.to.unit], "every segment is UTF-16").toEqual(["Utf16CodeUnit", "Utf16CodeUnit"])
@@ -31,8 +29,8 @@ const expectAligned = (input: string, normalized: NormalizedText, rewrite: (text
       at.to
     ])
     expect(segment.from.end).toBeGreaterThan(segment.from.start)
-    const source = sliceAt(input, segment.from)
-    const target = sliceAt(normalized.text, segment.to)
+    const source = Str.slice(segment.from.start, segment.from.end)(input)
+    const target = Str.slice(segment.to.start, segment.to.end)(normalized.text)
     AlignedSegment.match(segment, {
       Kept: () => {
         expect(at.kept, "no two kept segments are adjacent").toBe(false)

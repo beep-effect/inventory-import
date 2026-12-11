@@ -204,10 +204,16 @@ export const normalizeQuote: {
  *
  * @category constructors
  */
-export const mintQuoteKey = Effect.fn("QuoteKey.mint")(function* (
-  quote: string,
-  normalization: QuoteNormalization
-): Effect.fn.Return<QuoteKey, PreimageMintError, Digest.Digest> {
-  const hash = yield* QuoteKeyPreimage.mint([normalization, normalizeQuote(quote, normalization)])
-  return QuoteKey.make(hash)
-})
+export const mintQuoteKey: {
+  (normalization: QuoteNormalization): (quote: string) => Effect.Effect<QuoteKey, PreimageMintError, Digest.Digest>
+  (quote: string, normalization: QuoteNormalization): Effect.Effect<QuoteKey, PreimageMintError, Digest.Digest>
+} = dual(
+  2,
+  Effect.fn("QuoteKey.mint")(function* (
+    quote: string,
+    normalization: QuoteNormalization
+  ): Effect.fn.Return<QuoteKey, PreimageMintError, Digest.Digest> {
+    const hash = yield* QuoteKeyPreimage.mint([normalization, normalizeQuote(quote, normalization)])
+    return QuoteKey.make(hash)
+  })
+)

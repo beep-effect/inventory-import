@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertFailure, assertSuccess, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
@@ -66,7 +66,7 @@ describe("@beep/text preimages", () => {
       const tooWide = O.getOrThrow(A.modify(OccurrencePreimage.golden.preimage, 10, () => 12))
       expect(tooWide).toHaveLength(12)
       const refused = yield* Effect.flip(S.decodeUnknownEffect(OccurrencePreimage.schema)(tooWide))
-      expect(S.isSchemaError(refused)).toBe(true)
+      assertTrue(S.isSchemaError(refused))
     })
   )
 })

@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
+import { dual } from "effect/Function"
 import * as Result from "effect/Result"
 import * as Str from "effect/String"
 import * as Digest from "effect/crypto/Digest"
@@ -71,30 +72,42 @@ const normalizationMap = (from: SourceTextIdentity, text: string, normalization:
   return { map: LocatorMap.make({ from, to, segments: normalized.segments }), to, text: normalized.text }
 }
 
-const throughNormalization = Effect.fnUntraced(function* (
-  text: string,
-  normalization: Normalization,
-  start: number,
-  end: number
-) {
-  const from = capture({ name: "a", text: text })
-  const { map, to, text: targetText } = normalizationMap(from, text, normalization)
-  const target = yield* verifiedOf(to, targetText)
-  return yield* reanchor(anchoredOn(from, text, { start, end }), map, target)
-})
+const throughNormalization: {
+  (normalization: Normalization, start: number, end: number): (text: string) => Outcome
+  (text: string, normalization: Normalization, start: number, end: number): Outcome
+} = dual(
+  4,
+  Effect.fnUntraced(function* (
+    text: string,
+    normalization: Normalization,
+    start: number,
+    end: number
+  ): Effect.fn.Return<Reanchoring, PreimageMintError | VerifiedTextAnchorError, Digest.Digest> {
+    const from = capture({ name: "a", text: text })
+    const { map, to, text: targetText } = normalizationMap(from, text, normalization)
+    const target = yield* verifiedOf(to, targetText)
+    return yield* reanchor(anchoredOn(from, text, { start, end }), map, target)
+  })
+)
 
-const throughSegments = Effect.fnUntraced(function* (
-  text: string,
-  targetText: string,
-  segments: ReadonlyArray<AlignedSegment>,
-  start: number,
-  end: number
-) {
-  const from = capture({ name: "a", text: text })
-  const to = capture({ name: "b", text: targetText })
-  const target = yield* verifiedOf(to, targetText)
-  return yield* reanchor(LocatorMap.make({ from, to, segments }), target)(anchoredOn(from, text, { start, end }))
-})
+const throughSegments: {
+  (targetText: string, segments: ReadonlyArray<AlignedSegment>, start: number, end: number): (text: string) => Outcome
+  (text: string, targetText: string, segments: ReadonlyArray<AlignedSegment>, start: number, end: number): Outcome
+} = dual(
+  5,
+  Effect.fnUntraced(function* (
+    text: string,
+    targetText: string,
+    segments: ReadonlyArray<AlignedSegment>,
+    start: number,
+    end: number
+  ): Effect.fn.Return<Reanchoring, PreimageMintError | VerifiedTextAnchorError, Digest.Digest> {
+    const from = capture({ name: "a", text: text })
+    const to = capture({ name: "b", text: targetText })
+    const target = yield* verifiedOf(to, targetText)
+    return yield* reanchor(LocatorMap.make({ from, to, segments }), target)(anchoredOn(from, text, { start, end }))
+  })
+)
 
 type Outcome = Effect.Effect<Reanchoring, PreimageMintError | VerifiedTextAnchorError, Digest.Digest>
 
@@ -118,79 +131,88 @@ it.layer(Digest.layerWebCrypto, { timeout: "30 seconds" })("@beep/text Reanchori
   it.effect.prop(
     "L1-3 reanchoring is lax-functorial and exact and natural on Exact under NFKC and de-hyphenation",
     [occurrenceThroughTwoGappedStepsCase],
-    ([{ anchored, f, g, texts }]) =>
-      Effect.gen(function* () {
-        const b = yield* verifiedOf(f.to, texts.b)
-        const c = yield* verifiedOf(g.to, texts.c)
-        const composite = Result.getOrThrow(LocatorMap.compose(f, g))
-        const first = yield* reanchor(anchored, f, b)
-        const direct = yield* reanchor(anchored, composite, c)
-        expect(direct.from).toBe(first.from)
-        if (!isMapped(first)) {
-          return
-        }
-        const second = yield* reanchor(first.to, g, c)
-        const firstTarget = yield* mintOccurrenceId(first.to)
-        expect(second.from).toBe(firstTarget)
-        if (isMapped(second) && isMapped(direct)) {
-          expect(rangeOf(direct).start, "the stepwise range is inside the composite range").toBeLessThanOrEqual(
-            rangeOf(second).start
-          )
-          expect(rangeOf(second).end, "the stepwise range is inside the composite range").toBeLessThanOrEqual(
-            rangeOf(direct).end
-          )
-        }
-        if (Reanchoring.guards.Exact(first) && Reanchoring.guards.Exact(second)) {
-          expect(direct).toEqual(Reanchoring.cases.Exact.make({ from: first.from, to: second.to }))
-        }
-      }),
+    Effect.fnUntraced(function* ([{ anchored, f, g, texts }]): Effect.fn.Return<
+      void,
+      PreimageMintError | VerifiedTextAnchorError,
+      Digest.Digest
+    > {
+      const b = yield* verifiedOf(f.to, texts.b)
+      const c = yield* verifiedOf(g.to, texts.c)
+      const composite = Result.getOrThrow(LocatorMap.compose(f, g))
+      const first = yield* reanchor(anchored, f, b)
+      const direct = yield* reanchor(anchored, composite, c)
+      expect(direct.from).toBe(first.from)
+      if (!isMapped(first)) {
+        return
+      }
+      const second = yield* reanchor(first.to, g, c)
+      const firstTarget = yield* mintOccurrenceId(first.to)
+      expect(second.from).toBe(firstTarget)
+      if (isMapped(second) && isMapped(direct)) {
+        expect(rangeOf(direct).start, "the stepwise range is inside the composite range").toBeLessThanOrEqual(
+          rangeOf(second).start
+        )
+        expect(rangeOf(second).end, "the stepwise range is inside the composite range").toBeLessThanOrEqual(
+          rangeOf(direct).end
+        )
+      }
+      if (Reanchoring.guards.Exact(first) && Reanchoring.guards.Exact(second)) {
+        expect(direct).toEqual(Reanchoring.cases.Exact.make({ from: first.from, to: second.to }))
+      }
+    }),
     runs
   )
 
   it.effect.prop(
     "L1-3 the identity map gives Exact with the same id",
     [anchoredCase],
-    ([{ text, source, anchored }]) =>
-      Effect.gen(function* () {
-        const target = yield* verifiedOf(source, text)
-        const outcome = yield* reanchor(anchored, LocatorMap.identity(source, Str.length(text)), target)
-        expect(Reanchoring.guards.Exact(outcome)).toBe(true)
-        if (isMapped(outcome)) {
-          const id = yield* mintOccurrenceId(outcome.to)
-          expect(outcome.to).toEqual(anchored)
-          expect(id).toBe(outcome.from)
-        }
-      }),
+    Effect.fnUntraced(function* ([{ text, source, anchored }]): Effect.fn.Return<
+      void,
+      PreimageMintError | VerifiedTextAnchorError,
+      Digest.Digest
+    > {
+      const target = yield* verifiedOf(source, text)
+      const outcome = yield* reanchor(anchored, LocatorMap.identity(source, Str.length(text)), target)
+      expect(Reanchoring.guards.Exact(outcome)).toBe(true)
+      if (isMapped(outcome)) {
+        const id = yield* mintOccurrenceId(outcome.to)
+        expect(outcome.to).toEqual(anchored)
+        expect(id).toBe(outcome.from)
+      }
+    }),
     runs
   )
 
   it.effect.prop(
     "L1-3 on Exact the target quote is the normalization of the source quote",
     [nonEmptySaltedTextWithScalarRangeCase],
-    ([{ text, range }]) =>
-      Effect.gen(function* () {
-        const from = capture({ name: "a", text: text })
-        const anchored = anchoredOn(from, text, range)
-        const quote = Anchored.quote(anchored)
-        for (const normalization of TextNormalization.literals) {
-          const { map, to, text: targetText } = normalizationMap(from, text, normalization)
-          const target = yield* verifiedOf(to, targetText)
-          const outcome = yield* reanchor(anchored, map, target)
-          expect(isMapped(outcome), "a normalization map has no gap, so an occurrence always maps").toBe(true)
-          if (Reanchoring.guards.Exact(outcome)) {
-            expect(Anchored.quote(outcome.to)).toBe(normalizeText(quote, normalization).text)
-          }
-        }
-        const Nfkc = normalizationMap(from, text, "Nfkc")
-        const dehyphenated = normalizationMap(Nfkc.to, Nfkc.text, "Dehyphenate")
-        const composite = Result.getOrThrow(LocatorMap.compose(Nfkc.map, dehyphenated.map))
-        const target = yield* verifiedOf(dehyphenated.to, dehyphenated.text)
-        const outcome = yield* reanchor(anchored, composite, target)
-        expect(isMapped(outcome), "de-hyphenation after NFKC maps through the composite map").toBe(true)
+    Effect.fnUntraced(function* ([{ text, range }]): Effect.fn.Return<
+      void,
+      PreimageMintError | VerifiedTextAnchorError,
+      Digest.Digest
+    > {
+      const from = capture({ name: "a", text: text })
+      const anchored = anchoredOn(from, text, range)
+      const quote = Anchored.quote(anchored)
+      for (const normalization of TextNormalization.literals) {
+        const { map, to, text: targetText } = normalizationMap(from, text, normalization)
+        const target = yield* verifiedOf(to, targetText)
+        const outcome = yield* reanchor(anchored, map, target)
+        expect(isMapped(outcome), "a normalization map has no gap, so an occurrence always maps").toBe(true)
         if (Reanchoring.guards.Exact(outcome)) {
-          expect(Anchored.quote(outcome.to)).toBe(normalizeQuote(quote, "nfkc-dehyphenate/v1"))
+          expect(Anchored.quote(outcome.to)).toBe(normalizeText(quote, normalization).text)
         }
-      }),
+      }
+      const Nfkc = normalizationMap(from, text, "Nfkc")
+      const dehyphenated = normalizationMap(Nfkc.to, Nfkc.text, "Dehyphenate")
+      const composite = Result.getOrThrow(LocatorMap.compose(Nfkc.map, dehyphenated.map))
+      const target = yield* verifiedOf(dehyphenated.to, dehyphenated.text)
+      const outcome = yield* reanchor(anchored, composite, target)
+      expect(isMapped(outcome), "de-hyphenation after NFKC maps through the composite map").toBe(true)
+      if (Reanchoring.guards.Exact(outcome)) {
+        expect(Anchored.quote(outcome.to)).toBe(normalizeQuote(quote, "nfkc-dehyphenate/v1"))
+      }
+    }),
     runs
   )
 

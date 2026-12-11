@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
+import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as Effect from "effect/Effect"
 import * as HashSet from "effect/HashSet"
@@ -18,8 +19,8 @@ describe("@beep/text QuoteKey", () => {
     expect(normalizeQuote("ﬁ-\nnal", normalization)).toBe("final")
     expect(normalizeQuote(normalization)("①")).toBe("1")
     expect(normalizeQuote("Claim-\nOne", normalization)).toBe("Claim-\nOne")
-    expect(S.is(QuoteNormalization)("nfkc-dehyphenate/v1")).toBe(true)
-    expect(S.is(QuoteNormalization)("Nfkc")).toBe(false)
+    assertTrue(S.is(QuoteNormalization)("nfkc-dehyphenate/v1"))
+    assertFalse(S.is(QuoteNormalization)("Nfkc"))
   })
 })
 
@@ -44,7 +45,7 @@ it.layer(Digest.layerWebCrypto)("@beep/text QuoteKey minting", (it) => {
     "fails with a schema error on a quote that holds a lone surrogate",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, QuoteKey, Digest.Digest> {
       const error = yield* Effect.flip(keyOf("a\udc00"))
-      expect(S.isSchemaError(error)).toBe(true)
+      assertTrue(S.isSchemaError(error))
     })
   )
 })

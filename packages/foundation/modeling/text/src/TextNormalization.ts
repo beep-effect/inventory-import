@@ -128,22 +128,22 @@ type Rewrite = { readonly start: number; readonly end: number; readonly replacem
 
 const utf16 = (start: number, end: number): Position => Position.make({ unit: "Utf16CodeUnit", start, end })
 
-type FormOrComputedOnRead = string | undefined
+type ReadClusterForm = (cluster: string) => string
 
 const joinedFormOrNewCluster = (
   cluster: string,
-  form: FormOrComputedOnRead,
+  form: ReadClusterForm,
   scalar: string,
   scalarForm: string
-): O.Option<FormOrComputedOnRead> => {
+): O.Option<ReadClusterForm> => {
   if (Str.isEmpty(cluster)) {
     return O.none()
   }
   if (startsWithMark.test(scalarForm)) {
-    return O.some(undefined)
+    return O.some(normalizeNfkc)
   }
   const joined = normalizeNfkc(cluster + scalar)
-  return joined === (form ?? normalizeNfkc(cluster)) + scalarForm ? O.none() : O.some(joined)
+  return joined === form(cluster) + scalarForm ? O.none() : O.some(() => joined)
 }
 
 // decision: native-scan-hot-paths
@@ -152,9 +152,9 @@ const nfkcRewrites = (text: string): ReadonlyArray<Rewrite> => {
   let start = 0
   let end = 0
   let cluster = ""
-  let form: FormOrComputedOnRead = ""
+  let form: ReadClusterForm = normalizeNfkc
   const close = (): void => {
-    const replacement = form ?? normalizeNfkc(cluster)
+    const replacement = form(cluster)
     if (replacement !== cluster) {
       rewrites.push({ start, end, replacement })
     }
@@ -169,7 +169,7 @@ const nfkcRewrites = (text: string): ReadonlyArray<Rewrite> => {
       close()
       cluster = scalar
       start = end
-      form = scalarForm
+      form = () => scalarForm
     }
     end += scalar.length
   }

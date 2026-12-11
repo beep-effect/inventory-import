@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest"
-import { assertFailure, assertSuccess } from "@effect/vitest/utils"
+import { assertFailure, assertFalse, assertSuccess } from "@effect/vitest/utils"
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
 import * as Result from "effect/Result"
@@ -159,7 +159,7 @@ describe("@beep/text OffsetUnit laws", () => {
   })
 
   it("L1-2 a position is non-empty and encodes with its tag", () => {
-    expect(S.is(Position)({ _tag: "Position", unit: "Utf8Byte", start: 3, end: 3 })).toBe(false)
+    assertFalse(S.is(Position)({ _tag: "Position", unit: "Utf8Byte", start: 3, end: 3 }))
     expect(Result.getOrThrow(S.encodeResult(Position)(Position.make({ unit: "Utf8Byte", start: 0, end: 3 })))).toEqual({
       _tag: "Position",
       unit: "Utf8Byte",

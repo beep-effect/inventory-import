@@ -125,13 +125,12 @@ describe("@beep/text LocatorMap", () => {
       Arbitrary.schema(SourceTextIdentity),
       Arbitrary.flatMap(wellFormedText, ({ text }) => locatorStep(text))
     ],
-    ([from, to, { segments }]) =>
-      Effect.gen(function* () {
-        const map = LocatorMap.make({ from, to, segments })
-        const encoded = yield* S.encodeEffect(LocatorMap)(map)
-        const decoded = yield* S.decodeEffect(LocatorMap)(encoded)
-        expect(decoded).toEqual(map)
-      }),
+    Effect.fnUntraced(function* ([from, to, { segments }]): Effect.fn.Return<void, S.SchemaError> {
+      const map = LocatorMap.make({ from, to, segments })
+      const encoded = yield* S.encodeEffect(LocatorMap)(map)
+      const decoded = yield* S.decodeEffect(LocatorMap)(encoded)
+      expect(decoded).toEqual(map)
+    }),
     { arbitrary: fcRuns(100) }
   )
 

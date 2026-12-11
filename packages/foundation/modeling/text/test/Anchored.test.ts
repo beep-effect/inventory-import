@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest"
+import { assertFalse, assertTrue } from "@effect/vitest/utils"
 import * as Effect from "effect/Effect"
 import * as S from "effect/Schema"
 import * as Str from "effect/String"
@@ -37,18 +38,15 @@ it.layer(Digest.layerWebCrypto)("@beep/text Anchored", (it) => {
   it.effect.prop(
     "reads its range and quote from the receipt and survives a JSON round trip",
     [anchoredCase],
-    ([{ text, source, anchored }]) =>
-      Effect.gen(function* () {
-        const { startChar, endChar } = anchored.receipt.anchor
-        expect(Anchored.range(anchored)).toEqual(
-          Position.make({ unit: "Utf16CodeUnit", start: startChar, end: endChar })
-        )
-        expect(Anchored.quote(anchored)).toBe(Str.slice(startChar, endChar)(text))
-        expect(Anchored.source(anchored)).toEqual(source)
-        const encoded = yield* S.encodeEffect(AnchoredJson)(anchored)
-        const decoded = yield* S.decodeEffect(AnchoredJson)(encoded)
-        expect(decoded).toEqual(anchored)
-      }),
+    Effect.fnUntraced(function* ([{ text, source, anchored }]): Effect.fn.Return<void, S.SchemaError> {
+      const { startChar, endChar } = anchored.receipt.anchor
+      expect(Anchored.range(anchored)).toEqual(Position.make({ unit: "Utf16CodeUnit", start: startChar, end: endChar }))
+      expect(Anchored.quote(anchored)).toBe(Str.slice(startChar, endChar)(text))
+      expect(Anchored.source(anchored)).toEqual(source)
+      const encoded = yield* S.encodeEffect(AnchoredJson)(anchored)
+      const decoded = yield* S.decodeEffect(AnchoredJson)(encoded)
+      expect(decoded).toEqual(anchored)
+    }),
     { arbitrary: fcRuns(100) }
   )
 
@@ -59,13 +57,13 @@ it.layer(Digest.layerWebCrypto)("@beep/text Anchored", (it) => {
       const refused = yield* Effect.flip(
         S.decodeEffect(Anchored)({ receipt: { ...receipt, anchor: { ...receipt.anchor, endChar: 12 } } })
       )
-      expect(S.isSchemaError(refused)).toBe(true)
+      assertTrue(S.isSchemaError(refused))
     })
   )
 
   it("accepts only sha256-prefixed occurrence ids", () => {
-    expect(S.is(OccurrenceId)(firstCitationId)).toBe(true)
-    expect(S.is(OccurrenceId)("68270708e021dadff3752f9e0d36a435565fdb6015bf7c1cc16e4e9024c54a48")).toBe(false)
+    assertTrue(S.is(OccurrenceId)(firstCitationId))
+    assertFalse(S.is(OccurrenceId)("68270708e021dadff3752f9e0d36a435565fdb6015bf7c1cc16e4e9024c54a48"))
   })
 
   it.effect(
@@ -78,7 +76,7 @@ it.layer(Digest.layerWebCrypto)("@beep/text Anchored", (it) => {
         })
       })
       const error = yield* Effect.flip(mintOccurrenceId(loneSurrogate))
-      expect(S.isSchemaError(error)).toBe(true)
+      assertTrue(S.isSchemaError(error))
     })
   )
 })

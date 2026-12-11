@@ -13,8 +13,8 @@ import { narrowTextWith, oneOf, overlappingRepeat, wellFormedText } from "./supp
 
 const runs = { arbitrary: fcRuns(100) }
 
-const quote = (exact: string, context: { readonly prefix?: string; readonly suffix?: string } = {}) =>
-  QuoteSelector.make({ exact, prefix: O.fromUndefinedOr(context.prefix), suffix: O.fromUndefinedOr(context.suffix) })
+const quote = (exact: string, context?: { readonly prefix?: string; readonly suffix?: string }) =>
+  QuoteSelector.make({ exact, prefix: O.fromUndefinedOr(context?.prefix), suffix: O.fromUndefinedOr(context?.suffix) })
 
 const utf16 = (start: number, end: number) => Position.make({ unit: "Utf16CodeUnit", start, end })
 
