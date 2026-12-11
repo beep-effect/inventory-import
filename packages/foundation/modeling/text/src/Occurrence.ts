@@ -93,6 +93,11 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
   /**
    * The canonical `Utf16CodeUnit` range of the receipt's anchor.
    *
+   * **Details**
+   *
+   * `anchored` is the anchors-table row.
+   * Returns the range as a `Position`.
+   *
    * **Example** (Read the range)
    *
    * ```ts
@@ -102,11 +107,6 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * const rangeOf = (anchored: Anchored) => AnchoredSchema.range(anchored)
    * typeof rangeOf // => "function"
    * ```
-   *
-   * **Details**
-   *
-   * `anchored` is the anchors-table row.
-   * Returns the range as a `Position`.
    */
   static readonly range = (anchored: Anchored): Position =>
     Position.make({
@@ -118,6 +118,11 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
   /**
    * The exact quote of the receipt's anchor.
    *
+   * **Details**
+   *
+   * `anchored` is the anchors-table row.
+   * Returns the quoted text.
+   *
    * **Example** (Read the quote)
    *
    * ```ts
@@ -127,16 +132,16 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * const quoteOf = (anchored: Anchored): string => AnchoredSchema.quote(anchored)
    * typeof quoteOf // => "function"
    * ```
-   *
-   * **Details**
-   *
-   * `anchored` is the anchors-table row.
-   * Returns the quoted text.
    */
   static readonly quote = (anchored: Anchored): string => anchored.receipt.anchor.quote
 
   /**
    * The text capture the receipt names.
+   *
+   * **Details**
+   *
+   * `anchored` is the anchors-table row.
+   * Returns the source text identity.
    *
    * **Example** (Read the capture)
    *
@@ -147,11 +152,6 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * const scopeOf = (anchored: Anchored): string => AnchoredSchema.source(anchored).scopeRef
    * typeof scopeOf // => "function"
    * ```
-   *
-   * **Details**
-   *
-   * `anchored` is the anchors-table row.
-   * Returns the source text identity.
    */
   static readonly source = (anchored: Anchored): SourceTextIdentity => anchored.receipt.source
 }

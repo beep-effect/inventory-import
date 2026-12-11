@@ -309,6 +309,12 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * The map of a capture to itself: one `Kept` segment over its whole text,
    * and no segment for an empty text.
    *
+   * **Details**
+   *
+   * `capture` is the text capture.
+   * `length` is the UTF-16 length of its text.
+   * Returns the identity map of the capture.
+   *
    * **Example** (Read the one segment)
    *
    * ```ts
@@ -318,12 +324,6 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * const widthOf = (capture: SourceTextIdentity) => LocatorMap.identity(capture, 4).segments.length
    * typeof widthOf // => "function"
    * ```
-   *
-   * **Details**
-   *
-   * `capture` is the text capture.
-   * `length` is the UTF-16 length of its text.
-   * Returns the identity map of the capture.
    */
   static readonly identity: {
     /**
@@ -375,6 +375,10 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * segment of each map covers it; a piece that touches a gap of either map
    * is dropped.
    *
+   * `first` is the map from the earliest capture to the middle one.
+   * `second` is the map from the middle capture to the latest one.
+   * Returns the composite map, or the mismatch of the two middle captures.
+   *
    * **Example** (Compose two maps)
    *
    * ```ts
@@ -384,12 +388,6 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * const both = (first: LocatorMap, second: LocatorMap) => Result.isSuccess(LocatorMap.compose(first, second))
    * typeof both // => "function"
    * ```
-   *
-   * **Details**
-   *
-   * `first` is the map from the earliest capture to the middle one.
-   * `second` is the map from the middle capture to the latest one.
-   * Returns the composite map, or the mismatch of the two middle captures.
    */
   static readonly compose: {
     /**
