@@ -606,7 +606,7 @@ layer(cryptoLayer)("AgentAuth", (it) => {
         agentKeys: unconstrainedKeys,
         name: "Unconstrained Agent"
       })
-      const beforeGrant = yield* DateTime.now
+      const beforeMs = DateTime.toEpochMillis(DateTime.nowUnsafe())
       const unconstrainedGrant = yield* callAuth({
         auth: builtAuth,
         method: "POST",
@@ -628,9 +628,7 @@ layer(cryptoLayer)("AgentAuth", (it) => {
       const expiresAt = storedDefaultGrant["expiresAt"]
       expect(expiresAt instanceof Date).toBe(true)
       if (expiresAt instanceof Date) {
-        const afterGrant = yield* DateTime.now
-        const beforeMs = DateTime.toEpochMillis(beforeGrant)
-        const afterMs = DateTime.toEpochMillis(afterGrant)
+        const afterMs = DateTime.toEpochMillis(DateTime.nowUnsafe())
         expect(expiresAt.getTime()).toBeGreaterThanOrEqual(beforeMs + (defaultAgentGrantTtlSeconds - 5) * 1000)
         expect(expiresAt.getTime()).toBeLessThanOrEqual(afterMs + (defaultAgentGrantTtlSeconds + 5) * 1000)
       }

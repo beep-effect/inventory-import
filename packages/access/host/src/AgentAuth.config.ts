@@ -102,24 +102,43 @@ class ListItemsArgs extends S.Opaque<ListItemsArgs, { readonly brand: unique sym
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
 }
 
-class SingleOrganizationGrant extends S.Opaque<SingleOrganizationGrant, { readonly brand: unique symbol }>()(
+class SingleOrganizationBareGrant extends S.Opaque<SingleOrganizationBareGrant, { readonly brand: unique symbol }>()(
   S.Struct({
-    organizationId: S.Union([
-      OrganizationId,
-      S.Struct({
-        eq: OrganizationId.pipe(
-          S.annotateKey({ description: "The single organization identifier authorized by the grant" })
-        )
-      })
-    ]).pipe(S.annotateKey({ description: "The exact organization scope recorded on the capability grant" }))
+    organizationId: OrganizationId.pipe(
+      S.annotateKey({ description: "The single organization identifier authorized by the grant" })
+    )
   }).pipe(
-    $I.annotate("SingleOrganizationGrant", {
-      description: "Capability grant constraints scoped to exactly one organization"
+    $I.annotate("SingleOrganizationBareGrant", {
+      description: "Capability grant constraints carrying a bare single organization identifier"
     })
   )
 ) {
   static readonly decodeUnknownOption = S.decodeUnknownOption(this, { onExcessProperty: "error" })
 }
+
+class SingleOrganizationEqGrant extends S.Opaque<SingleOrganizationEqGrant, { readonly brand: unique symbol }>()(
+  S.Struct({
+    organizationId: S.Struct({
+      eq: OrganizationId.pipe(
+        S.annotateKey({ description: "The single organization identifier authorized by the grant" })
+      )
+    }).pipe(S.annotateKey({ description: "The eq operator constraining a single organization identifier" }))
+  }).pipe(
+    $I.annotate("SingleOrganizationEqGrant", {
+      description: "Capability grant constraints carrying an eq-constrained single organization identifier"
+    })
+  )
+) {
+  static readonly decodeUnknownOption = S.decodeUnknownOption(this, { onExcessProperty: "error" })
+}
+
+const decodeSingleOrganizationGrant = (constraints: unknown): O.Option<OrganizationId> =>
+  SingleOrganizationBareGrant.decodeUnknownOption(constraints).pipe(
+    O.map((grant) => grant.organizationId),
+    O.orElse(() =>
+      SingleOrganizationEqGrant.decodeUnknownOption(constraints).pipe(O.map((grant) => grant.organizationId.eq))
+    )
+  )
 
 class StoredMemberRow extends S.Opaque<StoredMemberRow, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -195,13 +214,10 @@ const executeListItems = Effect.fn("AgentAuth.executeListItems")(function* (inpu
   const parsedArgs = yield* ListItemsArgs.decodeUnknownEffect(input.args).pipe(
     Effect.mapError(() => refused("Provide the organizationId to list items for."))
   )
-  const grantScope = yield* SingleOrganizationGrant.decodeUnknownOption(input.grant.constraints).pipe(
+  const authorizedOrganizationId = yield* decodeSingleOrganizationGrant(input.grant.constraints).pipe(
     Effect.fromOption,
     Effect.mapError(() => constraintViolated("The capability grant must authorize exactly one organization."))
   )
-  const authorizedOrganizationId = OrganizationId.is(grantScope.organizationId)
-    ? grantScope.organizationId
-    : grantScope.organizationId.eq
   if (authorizedOrganizationId !== parsedArgs.organizationId) {
     return yield* Effect.fail(constraintViolated("The requested organization does not match the capability grant."))
   }
