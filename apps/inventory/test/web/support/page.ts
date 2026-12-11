@@ -277,25 +277,27 @@ export const signedInWithMemberships = ({
     })
   )
 
-/** The session's answer when nobody is signed in, and when the account is in no organization. */
-export const nobody = sessionJson(SignedOut.make({ features }))
-/** The session's answer when the account named by `email` is in no organization. */
-export const inNoOrganizationAs = (email: string): string =>
-  sessionJson(
-    NoOrganization.make({ email: Result.getOrThrow(AccountEmail.decodeResult(email)), organizations: [], features })
-  )
-/** The session's answer when the account named by `email` is in no organization on a site offering authenticator settings. */
-export const inNoOrganizationWithAuthenticator = (email: string): string =>
+const featuresWithAuthenticator = SignInFeatures.make({
+  testAccounts: O.none(),
+  authenticator: O.some(true),
+  pwnedPasswordCheck: false,
+  signUp: "Closed"
+})
+
+const noOrganizationAnswer = (email: string, siteFeatures: SignInFeatures): string =>
   sessionJson(
     NoOrganization.make({
       email: Result.getOrThrow(AccountEmail.decodeResult(email)),
       organizations: [],
-      features: SignInFeatures.make({
-        testAccounts: O.none(),
-        authenticator: O.some(true),
-        pwnedPasswordCheck: false,
-        signUp: "Closed"
-      })
+      features: siteFeatures
     })
   )
+
+/** The session's answer when nobody is signed in, and when the account is in no organization. */
+export const nobody = sessionJson(SignedOut.make({ features }))
+/** The session's answer when the account named by `email` is in no organization. */
+export const inNoOrganizationAs = (email: string): string => noOrganizationAnswer(email, features)
+/** The session's answer when the account named by `email` is in no organization on a site offering authenticator settings. */
+export const inNoOrganizationWithAuthenticator = (email: string): string =>
+  noOrganizationAnswer(email, featuresWithAuthenticator)
 export const inNoOrganization = inNoOrganizationAs("dana@example.com")

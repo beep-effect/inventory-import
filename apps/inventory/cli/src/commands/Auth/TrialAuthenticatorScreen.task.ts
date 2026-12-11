@@ -7,35 +7,24 @@
  */
 
 import * as A from "effect/Array"
-import * as Config from "effect/Config"
+import type * as Config from "effect/Config"
 import * as Console from "effect/Console"
-import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
-import * as S from "effect/Schema"
 import type * as Scope from "effect/Scope"
 import * as Str from "effect/String"
 
 import type { Locator, Page, Response } from "playwright-core"
-import { chromium } from "playwright-core"
 
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { step } from "../Journey/Journey.service.ts"
-import { failed, holds, northlineOnly, operator } from "./TrialSite.task.ts"
+import { failed, holds, launchTrialChromium, northlineOnly, operator, retryAfterDelay } from "./TrialSite.task.ts"
 
 const memberMenuButton = /^Northline member\. Theme and sign out$/
 const resetEntryText = "Trial operator reset the authenticator."
 const maxSignInAttempts = 3
-
-const waitSeconds = S.decodeUnknownOption(S.FiniteFromString.check(S.isBetween({ minimum: 1, maximum: 120 })))
-
-const rateLimitPause = (headers: Readonly<Record<string, string>>): Duration.Duration =>
-  O.orElse(waitSeconds(headers["retry-after"]), () => waitSeconds(headers["x-retry-after"])).pipe(
-    O.map((seconds) => Duration.seconds(seconds + 1)),
-    O.getOrElse(() => Duration.seconds(61))
-  )
 
 const waitForChallenge = (page: Page): Effect.Effect<unknown, CommandFailed> =>
   step("The Turnstile verification frame did not produce a response token.")(() =>
@@ -47,15 +36,20 @@ const waitForChallenge = (page: Page): Effect.Effect<unknown, CommandFailed> =>
   )
 
 const submitSignIn = (page: Page): Effect.Effect<readonly [Response, void], CommandFailed> =>
-  step("Could not submit the browser sign-in form.")(() =>
-    Promise.all([
-      page.waitForResponse(
-        (response: Response) =>
-          new URL(response.url()).pathname === "/api/auth/sign-in/email" && response.request().method() === "POST",
-        { timeout: 30_000 }
+  Effect.all(
+    [
+      step("The browser sign-in request did not answer.")(() =>
+        page.waitForResponse(
+          (response: Response) =>
+            new URL(response.url()).pathname === "/api/auth/sign-in/email" && response.request().method() === "POST",
+          { timeout: 30_000 }
+        )
       ),
-      page.getByRole("button", { name: "Sign in", exact: true }).click()
-    ])
+      step("Could not submit the browser sign-in form.")(() =>
+        page.getByRole("button", { name: "Sign in", exact: true }).click()
+      )
+    ],
+    { concurrency: 2 }
   )
 
 const signInOnScreen = Effect.fn("TrialAuthenticatorScreen.signInOnScreen")(function* (input: {
@@ -75,7 +69,7 @@ const signInOnScreen = Effect.fn("TrialAuthenticatorScreen.signInOnScreen")(func
     const [response] = yield* submitSignIn(input.page)
     if (response.status() !== 429) return
     const headers = yield* step("Could not read the rate-limit response headers.")(() => response.allHeaders())
-    yield* rateLimitPause(headers).pipe(Effect.sleep)
+    yield* retryAfterDelay(headers).pipe(Effect.sleep)
   }
   return yield* failed("Browser sign-in remained rate-limited after retries.")
 })
@@ -149,13 +143,7 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     readonly northlinePassword: Redacted.Redacted<string>
     readonly computeTotp: (uri: string) => Effect.Effect<string, CommandFailed>
   }): Effect.fn.Return<void, CommandFailed | Config.ConfigError, Scope.Scope> {
-    const executablePath = yield* Config.String("CHROME_PATH")
-    const browser = yield* Effect.acquireRelease(
-      step("Chromium did not start for authenticator screen checks.")(() =>
-        chromium.launch({ executablePath, args: ["--no-sandbox"] })
-      ),
-      (opened) => Effect.promise(() => opened.close())
-    )
+    const browser = yield* launchTrialChromium("Chromium did not start for authenticator screen checks.")
     const memberContext = yield* step("Chromium could not open the member browser context.")(() => browser.newContext())
     const memberPage = yield* step("Chromium could not open the member page.")(() => memberContext.newPage())
     const operatorContext = yield* step("Chromium could not open the operator browser context.")(() =>
@@ -315,16 +303,23 @@ export const verifyAuthenticatorScreens = Effect.fn("TrialAuthenticatorScreen.ve
     )
     const reviewed = opDialog.getByRole("region", { name: "Reviewed account" })
     yield* step("The Reviewed account section did not open.")(() => reviewed.waitFor())
-    yield* step("The Reviewed account section did not show Northline member's name and email.")(() =>
-      Promise.all([
-        reviewed.getByRole("heading", { name: "Northline member", exact: true }).waitFor(),
-        reviewed.getByText(northlineOnly, { exact: true }).waitFor(),
-        reviewed
-          .getByText("Resetting signs Northline member out on every browser and clears their trusted browsers.", {
-            exact: true
-          })
-          .waitFor()
-      ])
+    yield* Effect.all(
+      [
+        step("The Reviewed account section did not show Northline member's name.")(() =>
+          reviewed.getByRole("heading", { name: "Northline member", exact: true }).waitFor()
+        ),
+        step("The Reviewed account section did not show Northline member's email.")(() =>
+          reviewed.getByText(northlineOnly, { exact: true }).waitFor()
+        ),
+        step("The Reviewed account section did not show the reset warning.")(() =>
+          reviewed
+            .getByText("Resetting signs Northline member out on every browser and clears their trusted browsers.", {
+              exact: true
+            })
+            .waitFor()
+        )
+      ],
+      { concurrency: 3 }
     )
     yield* step("Could not check the operator identity-verification box.")(() =>
       reviewed.getByRole("checkbox", { name: /I verified this member’s identity/ }).click()
