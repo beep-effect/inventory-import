@@ -66,8 +66,9 @@ const fixtureSecret = Effect.fn("auth.fixtureSecret")(function* (
   return Redacted.make(Base64.encode(bytes))
 })
 
-/** The stage's one named operator: a seeded account in no organization (AUTH_INTEGRATION_OPERATOR_EMAILS). */
+/** The stage's named operators: seeded accounts in no organization (AUTH_INTEGRATION_OPERATOR_EMAILS). */
 const operatorEmail = "operator@inventory-trial.invalid"
+const operatorTwoEmail = "operator-two@inventory-trial.invalid"
 const mcpMemberEmail = "mcp-member@inventory-trial.invalid"
 const northlineOnlyEmail = "northline-member@inventory-trial.invalid"
 
@@ -164,7 +165,7 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
         params: ["org_prairie", "Prairie", "prairie", "org_northline", "Northline", "northline"]
       },
       {
-        sql: `INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO NOTHING`,
+        sql: `INSERT INTO "user"(id,name,email,emailVerified,createdAt,updatedAt) VALUES (?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')),(?,?,?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(id) DO NOTHING`,
         params: [
           "usr_dana",
           "Dana",
@@ -175,6 +176,9 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
           "usr_operator",
           "Trial operator",
           operatorEmail,
+          "usr_operator_two",
+          "Trial operator two",
+          operatorTwoEmail,
           "usr_mcp_member",
           "MCP member",
           mcpMemberEmail,
@@ -196,7 +200,7 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
         ON CONFLICT(id) DO NOTHING`
       },
       {
-        sql: 'SELECT 1 AS present FROM "user" WHERE (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?)',
+        sql: 'SELECT 1 AS present FROM "user" WHERE (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?)',
         params: [
           "usr_dana",
           input.mailbox,
@@ -204,6 +208,8 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
           trialReviewer,
           "usr_operator",
           operatorEmail,
+          "usr_operator_two",
+          operatorTwoEmail,
           "usr_mcp_member",
           mcpMemberEmail,
           "usr_northline_only",
@@ -214,7 +220,7 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
   }).pipe(read("The integration roster could not be prepared."))
   if (
     roster.result.length !== 4 ||
-    roster.result[3]?.results?.length !== 5 ||
+    roster.result[3]?.results?.length !== 6 ||
     !A.every(roster.result, (result) => result.success === true)
   ) {
     return yield* failed("D1 did not acknowledge every fixture statement.")
@@ -227,6 +233,8 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
   readonly password: string
   readonly danaPassword: O.Option<string>
   readonly operatorPassword: string
+  readonly operatorTwoPassword: string
+  readonly northlinePassword: string
 }): Effect.fn.Return<void, CommandFailed> {
   // Authentication opens only after the roster exists. All PostgreSQL changes share one statement.
   // A retry never restores a removed membership or resets a password, verification record, or directory revision.
@@ -241,6 +249,7 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
       INSERT INTO "user"(id,name,email,"emailVerified","createdAt","updatedAt")
         VALUES ('usr_dana','Dana',$1,true,now(),now()),('usr_reviewer','Trial reviewer',$2,true,now(),now()),
           ('usr_operator','Trial operator',$5,true,now(),now()),
+          ('usr_operator_two','Trial operator two',$9,true,now(),now()),
           ('usr_mcp_member','MCP member',$7,true,now(),now()),
           ('usr_northline_only','Northline member',$8,true,now(),now())
         ON CONFLICT(id) DO NOTHING RETURNING id
@@ -248,7 +257,9 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
       INSERT INTO account(id,"accountId","userId","providerId",password,"createdAt","updatedAt")
         SELECT id,who,who,'credential',hash,now(),now()
         FROM (VALUES ('trial_reviewer_password','usr_reviewer',$3::text), ('trial_dana_password','usr_dana',$4::text),
-          ('trial_operator_password','usr_operator',$6::text)) AS fixture(id,who,hash)
+          ('trial_operator_password','usr_operator',$6::text),
+          ('trial_operator_two_password','usr_operator_two',$10::text),
+          ('trial_northline_password','usr_northline_only',$11::text)) AS fixture(id,who,hash)
         WHERE hash IS NOT NULL
         ON CONFLICT(id) DO NOTHING
     ) INSERT INTO "directoryLink"(id,"connectionId","organizationId","externalId","userId","memberId","actorId",active,"desiredRole",revision,applied)
@@ -262,7 +273,10 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
           operatorEmail,
           input.operatorPassword,
           mcpMemberEmail,
-          northlineOnlyEmail
+          northlineOnlyEmail,
+          operatorTwoEmail,
+          input.operatorTwoPassword,
+          input.northlinePassword
         ]
       ),
     catch: () => failed("PostgreSQL could not prepare the trial identities. The D1 fixture can be replayed.")
@@ -270,7 +284,7 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
   const existing = yield* Effect.tryPromise({
     try: () =>
       input.pool.query(
-        'SELECT id FROM "user" WHERE (id=$1 AND email=$2 AND "emailVerified") OR (id=$3 AND email=$4) OR (id=$5 AND email=$6) OR (id=$7 AND email=$8) OR (id=$9 AND email=$10)',
+        'SELECT id FROM "user" WHERE (id=$1 AND email=$2 AND "emailVerified") OR (id=$3 AND email=$4) OR (id=$5 AND email=$6) OR (id=$7 AND email=$8) OR (id=$9 AND email=$10) OR (id=$11 AND email=$12)',
         [
           "usr_dana",
           input.mailbox,
@@ -278,6 +292,8 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
           trialReviewer,
           "usr_operator",
           operatorEmail,
+          "usr_operator_two",
+          operatorTwoEmail,
           "usr_mcp_member",
           mcpMemberEmail,
           "usr_northline_only",
@@ -286,7 +302,7 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
       ),
     catch: () => failed("The trial identities could not be read back.")
   })
-  if (existing.rowCount !== 5) return yield* failed("The existing trial identities differ from the requested fixture.")
+  if (existing.rowCount !== 6) return yield* failed("The existing trial identities differ from the requested fixture.")
 })
 
 const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
@@ -305,6 +321,12 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   const operatorPassword = yield* fixtureSecret("AUTH_INTEGRATION_OPERATOR_PASSWORD").pipe(
     Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_OPERATOR_PASSWORD", secret }))
   )
+  const operatorTwoPassword = yield* fixtureSecret("AUTH_INTEGRATION_OPERATOR_TWO_PASSWORD").pipe(
+    Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_OPERATOR_TWO_PASSWORD", secret }))
+  )
+  const northlinePassword = yield* fixtureSecret("AUTH_INTEGRATION_NORTHLINE_PASSWORD").pipe(
+    Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_NORTHLINE_PASSWORD", secret }))
+  )
   const danaPassword = input.accessOnly
     ? yield* Config.Redacted("AUTH_INTEGRATION_DANA_PASSWORD").pipe(
         Effect.flatMap((secret) => fixturePassword({ variable: "AUTH_INTEGRATION_DANA_PASSWORD", secret })),
@@ -321,12 +343,24 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
     catch: () => failed("The deployed PostgreSQL branch has no readable trial session view.")
   })
   const mailbox = Redacted.value(input.mailbox)
-  if (mailbox === trialReviewer || mailbox === operatorEmail)
+  if (mailbox === trialReviewer || mailbox === operatorEmail || mailbox === operatorTwoEmail)
     return yield* failed("The controlled recipient must differ from the reviewer and operator accounts.")
   yield* prepareD1Roster({ accountId: input.accountId, databaseId: input.databaseId, mailbox })
-  yield* preparePostgresRoster({ pool, mailbox, password, danaPassword, operatorPassword })
-  yield* seedHandMembers({ ...input, pool, fixtures: [mailbox, trialReviewer, operatorEmail, mcpMemberEmail] })
-  yield* Console.log("Prepared the four synthetic identities and the Prairie directory binding.")
+  yield* preparePostgresRoster({
+    pool,
+    mailbox,
+    password,
+    danaPassword,
+    operatorPassword,
+    operatorTwoPassword,
+    northlinePassword
+  })
+  yield* seedHandMembers({
+    ...input,
+    pool,
+    fixtures: [mailbox, trialReviewer, operatorEmail, operatorTwoEmail, mcpMemberEmail, northlineOnlyEmail]
+  })
+  yield* Console.log("Prepared the six synthetic identities and the Prairie directory binding.")
 }, Effect.scoped)
 
 /**
