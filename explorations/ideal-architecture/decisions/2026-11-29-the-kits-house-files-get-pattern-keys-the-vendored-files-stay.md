@@ -7,6 +7,7 @@ governs:
   - packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts
   - packages/tooling/tool/cli/src/commands/Laws/internal/uiPackages.ts
   - packages/tooling/tool/cli/test/Exports.test.ts
+  - packages/tooling/tool/cli/test/UiPackages.test.ts
 ---
 
 Raised by the dry run of 2026-11-29 on the decision that a UI package exports one pattern key per kind. Found in

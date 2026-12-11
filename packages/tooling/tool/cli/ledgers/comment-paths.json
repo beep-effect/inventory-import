@@ -1,16 +1,1 @@
-{
-  "packages/tooling/tool/cli/test/PatternKeys.test.ts": 1,
-  "packages/tooling/tool/cli/test/PlanCheck.test.ts": 2,
-  "packages/tooling/tool/cli/test/RefCallbacks.test.ts": 2,
-  "packages/tooling/tool/cli/test/Scripts.test.ts": 1,
-  "packages/tooling/tool/cli/test/ShapeRules.test.ts": 1,
-  "packages/tooling/tool/cli/test/SharedCacheWorkflow.test.ts": 2,
-  "packages/tooling/tool/cli/test/Startup.test.ts": 3,
-  "packages/tooling/tool/cli/test/Steps.test.ts": 1,
-  "packages/tooling/tool/cli/test/Tool.test.ts": 1,
-  "packages/tooling/tool/cli/test/TurboCache.test.ts": 1,
-  "packages/tooling/tool/cli/test/UiComponents.test.ts": 2,
-  "packages/tooling/tool/cli/test/UiPackages.test.ts": 4,
-  "packages/tooling/tool/cli/test/VendorSync.test.ts": 1,
-  "packages/tooling/tool/cli/test/Vitest.test.ts": 1
-}
+{}

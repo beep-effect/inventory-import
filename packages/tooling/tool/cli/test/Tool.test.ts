@@ -1,5 +1,5 @@
 /**
- * `runTool` runs a tool as its `package.json` line did (goals/root-scripts, step 4): an end of 0 passes, any other
+ * `runTool` runs a tool as its `package.json` line did: an end of 0 passes, any other
  * code is a `ToolFailed` carrying it, which the entry does not report again.
  *
  * @packageDocumentation

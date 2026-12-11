@@ -16,7 +16,7 @@ import { cataloguedIn, vendorSync, vendoredSpec } from "../src/commands/Vendor/V
 import { inTree, json, onMain } from "./support/tree.ts"
 
 /**
- * An upstream that syncs: each package exports its entries from one plain `src/A.ts`, has a LICENSE, and has each test
+ * An upstream that syncs: each package exports its entries from one plain `A.ts` in its source, has a LICENSE, and has each test
  * the subset names, holding the text each of that test's patches replaces.
  */
 const upstreamTree = R.fromEntries(

@@ -1,5 +1,5 @@
 /**
- * What turbo's results rest on once they are shared between the workstation and CI (goals/ci-speed), read from the
+ * What turbo's results rest on once they are shared between the workstation and CI, read from the
  * files turbo reads. A result stored on one machine is replayed on another, so each line here is one where a wrong
  * setting shares a secret or replays a result that is no longer true, and nothing else in the check would say so:
  * a build's stored files never hold the workstation's `.dev.vars`; the root depends on no workspace, which would put
