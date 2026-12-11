@@ -91,7 +91,10 @@ const everyTargetResolves = (document: AnnotationDocumentView): boolean =>
 
 const everyAnnotationAttributed = (document: AnnotationDocumentView): boolean =>
   HashMap.every(document.annotations, (_, id) =>
-    O.exists(HashMap.get(document.attribution, id), (generations) => !HashSet.isEmpty(generations))
+    document.attribution.pipe(
+      HashMap.get(id),
+      O.exists((generations) => !HashSet.isEmpty(generations))
+    )
   )
 
 const everyAnchorOnCapture = (document: AnnotationDocumentView): boolean =>
@@ -103,7 +106,10 @@ const attributionWellKeyed = (document: AnnotationDocumentView): boolean =>
     (generations, id) =>
       HashMap.has(document.annotations, id) &&
       HashSet.every(generations, (generation) => Eq.equals(generation.content, id)) &&
-      HashSet.size(HashSet.map(generations, (generation) => generation.activity)) === HashSet.size(generations)
+      generations.pipe(
+        HashSet.map((generation) => generation.activity),
+        HashSet.size
+      ) === HashSet.size(generations)
   )
 
 /**
@@ -148,7 +154,7 @@ export const referencesResolve = (kinds: KindRegistry) => {
     const allowed = S.is(S.Struct({ _tag: S.Literals(kind.references) }))
     return (annotation: { readonly _tag: string; readonly body: unknown }) => (document: AnnotationDocumentView) =>
       A.every(A.fromIterable(kind.referencedIds(annotation.body)), (id) =>
-        O.exists(HashMap.get(document.annotations, id), allowed)
+        document.annotations.pipe(HashMap.get(id), O.exists(allowed))
       )
   })
   return (document: AnnotationDocumentView): boolean =>

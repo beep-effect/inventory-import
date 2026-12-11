@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest"
 import * as A from "effect/Array"
+import * as HashMap from "effect/HashMap"
 import * as Result from "effect/Result"
 import * as S from "effect/Schema"
 
@@ -16,7 +17,8 @@ const Note = defineKind({
 })
 
 const parts = makeAnnotationDocument({ Note })
-const document = S.Struct(parts.fields).check(parts.checks)
+const fields = S.Struct(parts.fields)
+const decodeDocument = S.decodeUnknownResult(S.toCodecJson(fields.check(parts.checks)))
 const text = {
   extractor: { name: "utf8", version: "1" },
   locator: "documents/office-action.txt",
@@ -28,9 +30,9 @@ const text = {
 }
 
 it("accepts an empty annotation document over a known capture", () => {
-  expect(
-    Result.isSuccess(S.decodeUnknownResult(document)({ text, anchors: [], annotations: [], attribution: [] }))
-  ).toBe(true)
+  const decoded = decodeDocument({ text, anchors: [], annotations: [], attribution: [] }).pipe(Result.getOrThrow)
+  expect(decoded.text.scopeRef).toBe(text.scopeRef)
+  expect(HashMap.size(decoded.annotations)).toBe(0)
 })
 
 it("rejects a generation whose annotation is absent", () => {
@@ -41,5 +43,7 @@ it("rejects a generation whose annotation is absent", () => {
     run: "sha256:e1303854ed5d9fddcba55d0d0ae4e4dd5d9ca20c4e4738e0ba643f5696575acd"
   }
   const wire = { text, anchors: [], annotations: [], attribution: [[content, [generation]]] }
-  expect(Result.isFailure(S.decodeUnknownResult(document)(wire))).toBe(true)
+  const decoded = S.decodeUnknownResult(S.toCodecJson(fields))(wire).pipe(Result.getOrThrow)
+  expect(HashMap.size(decoded.attribution)).toBe(1)
+  expect(Result.isFailure(decodeDocument(wire))).toBe(true)
 })
