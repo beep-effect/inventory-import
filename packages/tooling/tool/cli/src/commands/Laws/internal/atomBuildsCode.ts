@@ -4,11 +4,11 @@
  * own imports and declarations say it is, never by its name alone, so `Effect.fn`, `vi.fn` and a `Schema`'s `make` are
  * never builds.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-atoms-are-built-only-in-an-atoms-file
  * decision: 2026-11-29-the-atoms-rule-refined-after-the-dry-run
  * decision: 2026-11-29-perkey-is-the-one-way-to-key-an-atom
- *
- * **Details**
  *
  * A build is a reference to one of these, called or handed on as a value (`atoms.map(Atom.make)` builds when it is
  * called), read through a namespace import of its module or a name picked out of it (a type import binds nothing):

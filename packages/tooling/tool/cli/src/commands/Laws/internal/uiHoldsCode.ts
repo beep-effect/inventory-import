@@ -5,13 +5,13 @@
  * says is read. No import is resolved and no type is asked for, so where the syntax cannot tell what an export is, the
  * export passes, never refused on a guess.
  *
+ * **Details**
+ *
  * decision: 2026-11-30-a-ui-tagged-error-sits-beside-the-code-that-fails-with-it
  * decision: 2026-11-30-a-modules-runtime-file-holds-free-named-registry-functions
  * decision: 2026-11-30-a-runtime-file-refuses-a-literal-constant-and-a-schema
  * decision: 2026-11-30-a-tables-cells-are-named-components-a-data-file-names
  * decision: 2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read
- *
- * **Details**
  *
  * Each exported value is one of these, the first that holds:
  *

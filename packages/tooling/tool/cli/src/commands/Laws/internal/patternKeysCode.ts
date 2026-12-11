@@ -217,6 +217,8 @@ const fixture = "a test fixture another package's tests or tools read"
  * fixtures, which the app's CLI reads, and review's fixtures, which the app's gallery reads. The client's TestWorld
  * key, which catalog-web's tests read, is one too. Adding one is the repository owner's decision.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay
  * decision: 2026-11-30-the-clients-testworld-is-a-named-exception
  *

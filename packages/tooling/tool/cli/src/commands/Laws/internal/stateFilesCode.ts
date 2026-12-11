@@ -4,11 +4,11 @@
  * them, and it is read whole, as `<Stem>State` (`import * as DraftState` from the draft's state file, then
  * `DraftState.State`), the way the domain reads `ImportState`.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-a-web-state-file-has-one-shape
  * decision: 2026-11-30-the-web-state-shape-is-a-law-from-step-6
  * decision: 2026-11-30-a-hand-on-of-a-web-state-file-is-a-named-pick
- *
- * **Details**
  *
  * From one file's syntax tree alone, every module it reads at its top and how: whole under one name
  * (`import * as X`, `import type * as X`, `export * as X from`), by its names (`import { A }`, `import type { A }`, a
