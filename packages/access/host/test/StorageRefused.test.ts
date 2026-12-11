@@ -31,6 +31,7 @@ import { BetterAuthApiError, BetterAuthError } from "@beep/better-auth/BetterAut
 import type { D1Shape } from "@beep/d1/D1"
 import { D1 } from "@beep/d1/D1"
 import { D1Error } from "@beep/d1/D1Error"
+import { Shipped } from "@beep/locale/LocaleTag"
 
 import { DefinedRole } from "@inventory/access-contract/People/values/DefinedRole.value"
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
@@ -54,6 +55,7 @@ import { AuditTrailStoreD1 } from "@inventory/access-host/AuditTrailStoreD1"
 import { GroupStoreD1 } from "@inventory/access-host/GroupStoreD1"
 import { MemberDirectoryD1 } from "@inventory/access-host/MemberDirectoryD1"
 import { PeopleStoreD1 } from "@inventory/access-host/PeopleStoreD1"
+import { ReaderPreferences, ReaderPreferencesD1 } from "@inventory/access-host/ReaderPreferences"
 import { SessionIdentityLive } from "@inventory/access-host/SessionIdentity"
 import { SessionLookupLive } from "@inventory/access-host/SessionLookup"
 import type { NotSignedIn } from "@inventory/kernel/AccessError"
@@ -62,6 +64,7 @@ import { ActivityFact } from "@inventory/kernel/ActivityCatalog"
 import { CurrentActor } from "@inventory/kernel/Actor"
 import { Identity } from "@inventory/kernel/Identity"
 import { ActivityId, MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
+import { Member } from "@inventory/kernel/Member"
 import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import { StorageUnavailable } from "@inventory/kernel/Storage"
 import { DisplayName } from "@inventory/kernel/Text"
@@ -103,6 +106,7 @@ const unreadSessions = Layer.effect(
     const addTeamMember: BetterAuthDriverApi["addTeamMember"] = failingEndpoint
     const removeTeamMember: BetterAuthDriverApi["removeTeamMember"] = failingEndpoint
     const createOrgRole: BetterAuthDriverApi["createOrgRole"] = failingEndpoint
+    const updateUser: BetterAuthDriverApi["updateUser"] = failingEndpoint
     const api: BetterAuthShape["api"] = {
       ...base,
       addMember,
@@ -112,7 +116,8 @@ const unreadSessions = Layer.effect(
       removeTeam,
       addTeamMember,
       removeTeamMember,
-      createOrgRole
+      createOrgRole,
+      updateUser
     }
     const adapter: BetterAuthShape["adapter"] = {
       findOne: () => Effect.fail(fails),
@@ -123,9 +128,13 @@ const unreadSessions = Layer.effect(
   })
 )
 
-const stores = Layer.mergeAll(PeopleStoreD1, GroupStoreD1, MemberDirectoryD1, AuditTrailStoreD1).pipe(
-  Layer.provide(Layer.mergeAll(failing, failingD1, unreadSessions))
-)
+const stores = Layer.mergeAll(
+  PeopleStoreD1,
+  GroupStoreD1,
+  MemberDirectoryD1,
+  AuditTrailStoreD1,
+  ReaderPreferencesD1
+).pipe(Layer.provide(Layer.mergeAll(failing, failingD1, unreadSessions)))
 
 const prairie = OrganizationId.make("org_prairie")
 const dana = MemberId.make("mem_dana")
@@ -152,12 +161,13 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
       void,
-      PeopleStore | GroupStore | MemberDirectory | AuditTrailStore
+      PeopleStore | GroupStore | MemberDirectory | AuditTrailStore | ReaderPreferences
     > {
       const people = yield* PeopleStore
       const groups = yield* GroupStore
       const directory = yield* MemberDirectory
       const activity = yield* AuditTrailStore
+      const preferences = yield* ReaderPreferences
       const user = SignedInUser.make({
         userId: UserId.make("usr_dana"),
         email: Result.getOrThrow(AccountEmail.decodeResult("dana@example-works.test")),
@@ -178,19 +188,21 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
           refusal(directory.organizationsOf(UserId.make("usr_dana"))),
           refusal(directory.testAccounts([UserId.make("usr_dana")])),
           refusal(activity.recent(prairie)),
-          refusal(activity.count(prairie))
+          refusal(activity.count(prairie)),
+          refusal(preferences.read(user))
         ],
         { concurrency: 1 }
       )
-      expect(refusals).toEqual(A.makeBy(14, () => read))
+      expect(refusals).toEqual(A.makeBy(15, () => read))
     })
   )
 
   it.effect(
     "every batch refuses as a write, so the person reads that nothing was saved",
-    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, PeopleStore | GroupStore> {
+    Effect.fnUntraced(function* (): Effect.fn.Return<void, void, PeopleStore | GroupStore | ReaderPreferences> {
       const people = yield* PeopleStore
       const groups = yield* GroupStore
+      const preferences = yield* ReaderPreferences
       const acting = withActingHeaders(new globalThis.Headers())
       const teamId = TeamId.make("team_floor")
       const teamFact = ActivityFact.cases.TeamCreated.make({ team: "Floor" })
@@ -198,6 +210,13 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
         name: "floor-lead",
         base: "admin",
         permissions: adminPluginPermissions
+      })
+      const danaMember = Member.make({
+        id: dana,
+        name: DisplayName.make("Dana Whitfield"),
+        role: "admin",
+        organizationId: prairie,
+        organizationName: DisplayName.make("Example Works (test)")
       })
       const refusals = yield* Effect.all(
         [
@@ -254,11 +273,12 @@ layer(stores)("the access stores when the database cannot be reached", (it) => {
               .removeMember({ organization: prairie, id: teamId, member: dana, line: audit, fact: teamFact })
               .pipe(acting)
           ),
-          refusal(groups.defineRole({ organization: prairie, id: "role_floor", role: teamRole }).pipe(acting))
+          refusal(groups.defineRole({ organization: prairie, id: "role_floor", role: teamRole }).pipe(acting)),
+          refusal(preferences.save({ member: danaMember, language: Shipped.Enum.es }).pipe(acting))
         ],
         { concurrency: 1 }
       )
-      expect(refusals).toEqual(A.makeBy(9, () => write))
+      expect(refusals).toEqual(A.makeBy(10, () => write))
     })
   )
 })

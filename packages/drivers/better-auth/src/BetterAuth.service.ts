@@ -547,6 +547,16 @@ const makeMemoryOrg = () =>
     dynamicAccessControl: { enabled: true }
   })
 type CoreAuthApi = BetterAuthApi<LayerAuth["api"]>
+type UpdateUserEndpoint = (input: {
+  readonly body: {
+    readonly name?: string | undefined
+    readonly image?: string | null | undefined
+  } & Readonly<Record<string, unknown>>
+  readonly headers: Headers
+}) => Effect.Effect<unknown, BetterAuthApiError, RuntimeContext>
+type CoreDriverApi = Omit<CoreAuthApi, "updateUser"> & {
+  readonly updateUser: UpdateUserEndpoint
+}
 type OrganizationPluginApi = BetterAuthApi<InferAPI<ReturnType<typeof makeMemoryOrg>["endpoints"]>>
 type CreateOrgRoleEndpoint = (input: {
   readonly body: {
@@ -568,9 +578,9 @@ type ApiKeyPluginApi = BetterAuthApi<InferAPI<ReturnType<typeof apiKey>["endpoin
  *
  * @category models
  */
-export type BetterAuthDriverApi = CoreAuthApi &
-  Partial<Omit<OrganizationDriverApi, keyof CoreAuthApi>> &
-  Partial<Omit<ApiKeyPluginApi, keyof CoreAuthApi>>
+export type BetterAuthDriverApi = CoreDriverApi &
+  Partial<Omit<OrganizationDriverApi, keyof CoreDriverApi>> &
+  Partial<Omit<ApiKeyPluginApi, keyof CoreDriverApi>>
 
 /**
  * The host options callback result for `BetterAuth.layer`: database and signing secret come from the Database Layer

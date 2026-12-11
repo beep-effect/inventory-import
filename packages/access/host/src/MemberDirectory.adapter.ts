@@ -6,7 +6,6 @@
  */
 
 import * as A from "effect/Array"
-import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
 import * as Filter from "effect/Filter"
 import * as Layer from "effect/Layer"
@@ -33,11 +32,13 @@ import type { DisplayName } from "@inventory/kernel/Text"
 import type { StoredMember, StoredOrganization, StoredUser } from "./internal/authRead.ts"
 import {
   AuthModels,
+  activeOrEarliestMembership,
   findAuthRow,
   findAuthRows,
   findAuthRowsByIds,
   indexAuthRowsById,
   resolveMemberName,
+  sortedMembersWithOrganizations,
   usersForMembers
 } from "./internal/authRead.ts"
 import { readRefused } from "./internal/storage.ts"
@@ -45,17 +46,6 @@ import { readRefused } from "./internal/storage.ts"
 const memberNameOrder: Order.Order<Member> = Order.combine(
   Order.mapInput(Order.String, (member) => member.name),
   Order.mapInput(Order.String, (member) => member.id)
-)
-
-const createdTime = (row: StoredMember): number =>
-  O.match(row.createdAt, {
-    onNone: () => Number.POSITIVE_INFINITY,
-    onSome: DateTime.toEpochMillis
-  })
-
-const memberCreatedOrder: Order.Order<StoredMember> = Order.combine(
-  Order.mapInput(Order.Number, createdTime),
-  Order.mapInput(Order.String, (row) => row.id)
 )
 
 /**
@@ -81,27 +71,6 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, BetterAuth> 
         organizationId: options.row.organizationId,
         organizationName: options.organization.name
       })
-    })
-
-    const sortedWithOrganizations = Effect.fnUntraced(function* (
-      rows: ReadonlyArray<StoredMember>
-    ): Effect.fn.Return<
-      ReadonlyArray<{ readonly row: StoredMember; readonly organization: StoredOrganization }>,
-      BetterAuthError | S.SchemaError
-    > {
-      if (!A.isReadonlyArrayNonEmpty(rows)) return []
-      const sorted = A.sort(rows, memberCreatedOrder)
-      const orgs = yield* indexAuthRowsById({
-        adapter,
-        spec: AuthModels.organization,
-        ids: A.map(sorted, (row) => row.organizationId)
-      })
-      return A.filterMap(
-        sorted,
-        Filter.fromPredicateOption((row) =>
-          R.get(orgs, row.organizationId).pipe(O.map((organization) => ({ row, organization })))
-        )
-      )
     })
 
     const hydrateOneMember = Effect.fnUntraced(function* (
@@ -130,24 +99,7 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, BetterAuth> 
     const findActor = Effect.fnUntraced(function* (
       user: SignedInUser
     ): Effect.fn.Return<O.Option<Member>, BetterAuthError | S.SchemaError> {
-      if (O.isSome(user.active)) {
-        const found = yield* findAuthRow({
-          adapter,
-          spec: AuthModels.member,
-          where: [
-            { field: "userId", value: user.userId },
-            { field: "organizationId", value: user.active.value }
-          ]
-        })
-        return yield* hydrateOneMember(found)
-      }
-      const rows = yield* findAuthRows({
-        adapter,
-        spec: AuthModels.member,
-        where: [{ field: "userId", value: user.userId }]
-      })
-      const pairs = yield* sortedWithOrganizations(rows)
-      const found = A.head(pairs)
+      const found = yield* activeOrEarliestMembership({ adapter, user })
       if (O.isNone(found)) return O.none()
       const storedUser = yield* findAuthRow({
         adapter,
@@ -199,7 +151,7 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, BetterAuth> 
         spec: AuthModels.member,
         where: [{ field: "userId", value: userId }]
       })
-      const pairs = yield* sortedWithOrganizations(rows)
+      const pairs = yield* sortedMembersWithOrganizations({ adapter, rows })
       return A.map(pairs, ({ row, organization }) =>
         OrganizationChoice.make({ id: organization.id, name: organization.name, memberId: O.some(row.id) })
       )
@@ -216,7 +168,7 @@ export const MemberDirectoryD1: Layer.Layer<MemberDirectory, never, BetterAuth> 
         ],
         { concurrency: 1 }
       )
-      const pairs = yield* sortedWithOrganizations(rows)
+      const pairs = yield* sortedMembersWithOrganizations({ adapter, rows })
       interface AccountMembership {
         readonly userId: UserId
         readonly organizationName: DisplayName

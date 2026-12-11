@@ -6,17 +6,23 @@
  */
 
 import * as A from "effect/Array"
+import * as DateTime from "effect/DateTime"
 import * as Effect from "effect/Effect"
+import * as Filter from "effect/Filter"
 import * as O from "effect/Option"
+import * as Order from "effect/Order"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
 import type { BetterAuthReadAdapter, BetterAuthWhere } from "@beep/better-auth/BetterAuth"
 import type { BetterAuthError } from "@beep/better-auth/BetterAuthError"
+import { Shipped } from "@beep/locale/LocaleTag"
 
 import { DefinedRoleName, PluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import { TeamId } from "@inventory/access-contract/People/values/Team.value"
+import { ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
 import { AccountEmail } from "@inventory/access-contract/values/AccountEmail.value"
+import type { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { MemberId, OrganizationId, UserId } from "@inventory/kernel/Ids"
 import { Invariant } from "@inventory/kernel/Invariant"
 import { Role } from "@inventory/kernel/Role"
@@ -62,7 +68,15 @@ class AdapterUser extends S.Opaque<AdapterUser, { readonly brand: unique symbol 
   S.Struct({
     id: UserId.pipe(S.annotateKey({ description: "The user identifier" })),
     name: DisplayName.pipe(S.annotateKey({ description: "The user's display name" })),
-    email: AccountEmail.pipe(S.annotateKey({ description: "The user's sign-in email" }))
+    email: AccountEmail.pipe(S.annotateKey({ description: "The user's sign-in email" })),
+    language: Shipped.pipe(
+      S.annotateKey({ description: "The user's saved language preference, when present" }),
+      S.OptionFromOptionalNullOr
+    ),
+    timeZone: ZoneName.pipe(
+      S.annotateKey({ description: "The user's saved time zone, when present" }),
+      S.OptionFromOptionalNullOr
+    )
   }).pipe($I.annotate("AdapterUser", { description: "A user record read through Better Auth's adapter" }))
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
@@ -72,7 +86,11 @@ class AdapterUser extends S.Opaque<AdapterUser, { readonly brand: unique symbol 
 class AdapterOrganization extends S.Opaque<AdapterOrganization, { readonly brand: unique symbol }>()(
   S.Struct({
     id: OrganizationId.pipe(S.annotateKey({ description: "The organization identifier" })),
-    name: DisplayName.pipe(S.annotateKey({ description: "The organization's display name" }))
+    name: DisplayName.pipe(S.annotateKey({ description: "The organization's display name" })),
+    defaultLanguage: Shipped.pipe(
+      S.annotateKey({ description: "The organization's default language, when present" }),
+      S.OptionFromOptionalNullOr
+    )
   }).pipe($I.annotate("AdapterOrganization", { description: "An organization read through Better Auth's adapter" }))
 ) {
   static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
@@ -141,6 +159,8 @@ export interface StoredUser {
   readonly id: UserId
   readonly name: DisplayName
   readonly email: AccountEmail
+  readonly language: O.Option<Shipped>
+  readonly timeZone: O.Option<ZoneName>
 }
 
 /**
@@ -151,6 +171,7 @@ export interface StoredUser {
 export interface StoredOrganization {
   readonly id: OrganizationId
   readonly name: DisplayName
+  readonly defaultLanguage: O.Option<Shipped>
 }
 
 /**
@@ -373,3 +394,79 @@ export const resolveMemberName = (options: {
       onSome: Effect.succeed
     })
   )
+
+const createdTime = (row: StoredMember): number =>
+  O.match(row.createdAt, {
+    onNone: () => Number.POSITIVE_INFINITY,
+    onSome: DateTime.toEpochMillis
+  })
+
+const memberCreatedOrder: Order.Order<StoredMember> = Order.combine(
+  Order.mapInput(Order.Number, createdTime),
+  Order.mapInput(Order.String, (row) => row.id)
+)
+
+/**
+ * Pairs stored member rows with their organizations, ordered from earliest membership to latest.
+ *
+ * @category programs
+ */
+export const sortedMembersWithOrganizations = Effect.fnUntraced(function* (options: {
+  readonly adapter: BetterAuthReadAdapter
+  readonly rows: ReadonlyArray<StoredMember>
+}): Effect.fn.Return<
+  ReadonlyArray<{ readonly row: StoredMember; readonly organization: StoredOrganization }>,
+  BetterAuthError | S.SchemaError
+> {
+  if (!A.isReadonlyArrayNonEmpty(options.rows)) return []
+  const sorted = A.sort(options.rows, memberCreatedOrder)
+  const orgs = yield* indexAuthRowsById({
+    adapter: options.adapter,
+    spec: AuthModels.organization,
+    ids: A.map(sorted, (row) => row.organizationId)
+  })
+  return A.filterMap(
+    sorted,
+    Filter.fromPredicateOption((row) =>
+      R.get(orgs, row.organizationId).pipe(O.map((organization) => ({ row, organization })))
+    )
+  )
+})
+
+/**
+ * Resolves the active membership for `user`, or else their earliest membership by creation order.
+ *
+ * @category programs
+ */
+export const activeOrEarliestMembership = Effect.fnUntraced(function* (options: {
+  readonly adapter: BetterAuthReadAdapter
+  readonly user: SignedInUser
+}): Effect.fn.Return<
+  O.Option<{ readonly row: StoredMember; readonly organization: StoredOrganization }>,
+  BetterAuthError | S.SchemaError
+> {
+  if (O.isSome(options.user.active)) {
+    const row = yield* findAuthRow({
+      adapter: options.adapter,
+      spec: AuthModels.member,
+      where: [
+        { field: "userId", value: options.user.userId },
+        { field: "organizationId", value: options.user.active.value }
+      ]
+    })
+    if (O.isNone(row)) return O.none()
+    const organization = yield* findAuthRow({
+      adapter: options.adapter,
+      spec: AuthModels.organization,
+      where: [{ field: "id", value: row.value.organizationId }]
+    })
+    return organization.pipe(O.map((found) => ({ row: row.value, organization: found })))
+  }
+  const rows = yield* findAuthRows({
+    adapter: options.adapter,
+    spec: AuthModels.member,
+    where: [{ field: "userId", value: options.user.userId }]
+  })
+  const pairs = yield* sortedMembersWithOrganizations({ adapter: options.adapter, rows })
+  return A.head(pairs)
+})
