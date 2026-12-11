@@ -212,7 +212,8 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
     try: () =>
       input.pool.query(
         `WITH prairie AS (
-      INSERT INTO organization(id,name,slug,"createdAt") VALUES ('org_prairie','Prairie','prairie',now())
+      INSERT INTO organization(id,name,slug,"createdAt")
+        VALUES ('org_prairie','Prairie','prairie',now()),('org_northline','Northline','northline',now())
         ON CONFLICT(id) DO NOTHING
     ), people AS (
       INSERT INTO "user"(id,name,email,"emailVerified","createdAt","updatedAt")

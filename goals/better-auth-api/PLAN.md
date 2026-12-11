@@ -21,7 +21,7 @@ implementation.
 | 7 | `DirectoryHandoff`: follows `PeopleStore`'s port; `relinkRemoved` and `directoryLink` stay ours, each named with its reason. | 4, 6 | done |
 | 8 | `ReaderPreferences`: `language` declared as an additional user field and written through `api.updateUser` with the person's headers. | 1, 2 | done |
 | 9 | The law that refuses a Drizzle or raw SQL write of Better Auth's tables in the access host outside the named exceptions. | 3–8 | done |
-| 10 | The integration trial serves `/organization/update` again; `/organization/delete` stays off site-wide. Proved on the hosted integration stage with a receipt. | 4–9 | todo |
+| 10 | The integration trial serves `/organization/update` again; `/organization/delete` stays off site-wide. Proved on the hosted integration stage with a receipt. | 4–9 | doing |
 | 11 | better-auth-plugins step 20 unblocked: the staging apply of pull request 1520 with one store and its route list no longer limited, stable identifiers read before and after, receipt and readback. | 10 | todo |
 | 12 | Close the goal in its own pull request: SPEC `status: done`, Acceptance checked, the closing note. | 1–11 | todo |
 
