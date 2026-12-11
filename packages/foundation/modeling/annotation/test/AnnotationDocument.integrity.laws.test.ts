@@ -1,4 +1,5 @@
 import { expect, it } from "@effect/vitest"
+import { assertFailure } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 import * as HashMap from "effect/HashMap"
 import * as Result from "effect/Result"
@@ -7,6 +8,7 @@ import * as S from "effect/Schema"
 import { makeAnnotationDocument } from "@beep/annotation/AnnotationDocument"
 import { defineKind } from "@beep/annotation/Kind"
 import { TermIri } from "@beep/rdf/Term"
+import { withStatics } from "@beep/schema/SchemaUtils"
 
 const Note = defineKind({
   name: "Note",
@@ -17,7 +19,11 @@ const Note = defineKind({
 })
 
 const parts = makeAnnotationDocument({ Note })
-const fields = S.Struct(parts.fields)
+const fields = S.Struct(parts.fields).pipe(
+  withStatics((schema) => ({
+    JsonValue: S.toCodecJson(schema).pipe(withStatics((wire) => ({ decodeResult: S.decodeResult(wire) })))
+  }))
+)
 const decodeDocument = S.decodeUnknownResult(S.toCodecJson(fields.check(parts.checks)))
 const text = {
   extractor: { name: "utf8", version: "1" },
@@ -43,7 +49,7 @@ it("rejects a generation whose annotation is absent", () => {
     run: "sha256:e1303854ed5d9fddcba55d0d0ae4e4dd5d9ca20c4e4738e0ba643f5696575acd"
   }
   const wire = { text, anchors: [], annotations: [], attribution: [[content, [generation]]] }
-  const decoded = S.decodeResult(S.toCodecJson(fields))(wire).pipe(Result.getOrThrow)
+  const decoded = fields.JsonValue.decodeResult(wire).pipe(Result.getOrThrow)
   expect(HashMap.size(decoded.attribution)).toBe(1)
-  expect(Result.isFailure(decodeDocument(wire))).toBe(true)
+  assertFailure(Result.mapError(decodeDocument(wire), S.isSchemaError), true)
 })
