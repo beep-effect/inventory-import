@@ -154,6 +154,7 @@ const authorizeAndConsent = Effect.fn("AuthTrialMcp.authorizeAndConsent")(functi
     path: `/api/auth/oauth2/authorize?${params.toString()}`,
     status: 302,
     cookies: input.cookies,
+    headers: { accept: "text/html" },
     what: `${input.what} authorization`
   })
   const location = O.fromUndefinedOr(started.headers["location"])
