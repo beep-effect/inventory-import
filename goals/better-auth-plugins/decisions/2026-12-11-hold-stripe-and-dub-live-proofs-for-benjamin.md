@@ -10,7 +10,6 @@ options:
   - "Option 2: Move live Stripe and Dub proofs out of goals/better-auth-plugins now via delegated decision."
 recommended: "Option 1: Hold live hosted proofs for Steps 18 and 19 until Benjamin returns (~2026-12-14) alongside Step 20 (staging cutover), keeping both doing with landed implementation (OrganizationBilling.config.ts, DubLead.config.ts) and slow-test evidence."
 answer: "Option 1: Hold live hosted proofs for Steps 18 and 19 until Benjamin returns (~2026-12-14) alongside Step 20 (staging cutover), keeping both doing with landed implementation (OrganizationBilling.config.ts, DubLead.config.ts) and slow-test evidence."
-decides: goals/better-auth-plugins
 ---
 
 # Hold live Stripe and Dub proofs for Benjamin's return
