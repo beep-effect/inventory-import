@@ -140,16 +140,19 @@ const actingOrganization = (key: VerifiedKey): O.Option<string> =>
  *
  * @category programs
  */
-export const readOrganizationItems = Effect.fn("apiKey.readOrganizationItems")(function* (input: {
+export const readOrganizationItems = Effect.fn("apiKey.readOrganizationItems")(function* <
+  EM = never,
+  EL = never
+>(input: {
   readonly verify: (key: string) => Effect.Effect<unknown, ApiKeyRefused>
   readonly key: string
   readonly organizationId: string
   readonly memberRemains: (member: {
     readonly userId: string
     readonly organizationId: string
-  }) => Effect.Effect<boolean, ApiKeyRefused>
-  readonly list: (organizationId: string) => Effect.Effect<ReadonlyArray<S.Json>>
-}): Effect.fn.Return<ReadonlyArray<S.Json>, ApiKeyRefused> {
+  }) => Effect.Effect<boolean, ApiKeyRefused | EM>
+  readonly list: (organizationId: string) => Effect.Effect<ReadonlyArray<S.Json>, EL>
+}): Effect.fn.Return<ReadonlyArray<S.Json>, ApiKeyRefused | EM | EL> {
   const body = yield* input.verify(input.key)
   const verified = yield* VerifyResult.decodeUnknownEffect(body).pipe(
     Effect.mapError(() => ApiKeyRefused.make({ reason: "Invalid" }))

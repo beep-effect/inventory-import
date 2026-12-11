@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect"
 import * as Str from "effect/String"
 
 import { deviceOrganizationRefusal } from "@inventory/access-host/DeviceGrant"
+import { apiKeyItemsPathOf } from "@inventory/access-host/KeyItems"
 import { registrationRefusal } from "@inventory/access-host/McpRegistration"
 import { organizationKeyConfigId } from "@inventory/access-host/OrganizationKeys"
 
@@ -128,27 +129,58 @@ it.effect(
 )
 
 const issued = { id: "key_1", key: "inv_secret_value", referenceId: "org_prairie" }
+const rotated = { id: "key_2", key: "inv_rotated_secret", referenceId: "org_prairie" }
+const personal = { id: "key_3", key: "inv_personal_secret", referenceId: "usr_reviewer" }
+const wrongOrgRefusal = () => Response.json({ _tag: "ApiKeyRefused", reason: "WrongOrganization" }, { status: 403 })
+const invalidKeyRefusal = () => Response.json({ _tag: "ApiKeyRefused", reason: "Invalid" }, { status: 401 })
+const itemsOk = () => Response.json({ items: [] })
 const keys = [
   session(),
   () => Response.json(issued),
   () => Response.json({ id: issued.id, referenceId: issued.referenceId, start: "inv_" }),
+  itemsOk,
+  wrongOrgRefusal,
+  () => Response.json(rotated),
   () => Response.json({ success: true }),
-  () => new Response(null, { status: 404 })
+  () => new Response(null, { status: 404 }),
+  invalidKeyRefusal,
+  itemsOk,
+  () => Response.json({ success: true }),
+  invalidKeyRefusal,
+  () => Response.json(personal),
+  itemsOk,
+  wrongOrgRefusal,
+  () => Response.json({ success: true }),
+  invalidKeyRefusal
 ]
 
 it.effect(
-  "step 17: issues, reads back without its secret and removes a Prairie key",
+  "step 17: issues, reads items, rotates, checks cross-organization and personal key refusals, and removes keys",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({ answers: keys })
     const ran = yield* ranAgainst({ command: authTrialKeysCommand, words: ["trial-keys"], env, fetch })
     assertSuccess(ran.result, undefined)
     const readBack = `/api/auth/api-key/get?id=key_1&configId=${organizationKeyConfigId}`
+    const prairieItems = apiKeyItemsPathOf("org_prairie")
+    const northlineItems = apiKeyItemsPathOf("org_northline")
     expect(sentPaths(fetch)).toEqual([
       "/api/auth/sign-in/email",
       "/api/auth/api-key/create",
       readBack,
+      prairieItems,
+      northlineItems,
+      "/api/auth/api-key/create",
       "/api/auth/api-key/delete",
-      readBack
+      readBack,
+      prairieItems,
+      prairieItems,
+      "/api/auth/api-key/delete",
+      prairieItems,
+      "/api/auth/api-key/create",
+      prairieItems,
+      northlineItems,
+      "/api/auth/api-key/delete",
+      prairieItems
     ])
   })
 )
@@ -159,6 +191,33 @@ it.effect(
     const fetch = answering({ answers: keys, overrides: { 2: () => Response.json(issued) } })
     const ran = yield* ranAgainst({ command: authTrialKeysCommand, words: ["trial-keys"], env, fetch })
     assertFailure(ran.result, CommandFailed.make({ message: "Reading the key back showed its secret." }))
+  })
+)
+
+it.effect(
+  "step 17: fails when another organization returns the wrong refusal reason",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: keys,
+      overrides: { 4: () => Response.json({ _tag: "ApiKeyRefused", reason: "MemberRemoved" }, { status: 403 }) }
+    })
+    const ran = yield* ranAgainst({ command: authTrialKeysCommand, words: ["trial-keys"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({ message: "The Prairie key was not refused with WrongOrganization on Northline." })
+    )
+  })
+)
+
+it.effect(
+  "step 17: fails when a rotated-out key is not refused with HTTP 401",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: keys, overrides: { 8: wrongOrgRefusal } })
+    const ran = yield* ranAgainst({ command: authTrialKeysCommand, words: ["trial-keys"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({ message: "Calling items route with removed key did not return HTTP 401 (got HTTP 403)." })
+    )
   })
 )
 
