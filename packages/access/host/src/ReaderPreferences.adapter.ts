@@ -1,36 +1,32 @@
 /**
- * The reader's preferences on D1. Only a signed-in account and its actual membership supply stored settings.
+ * The reader's preferences through Better Auth: read from its adapter across organizations and persisted for the
+ * acting member through `api.updateUser` with their headers.
  *
  * @packageDocumentation
  */
 
-import * as A from "effect/Array"
 import * as Context from "effect/Context"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
 import * as S from "effect/Schema"
-import * as SqlSchema from "effect/sql/SqlSchema"
 
-import { and, eq, isNull, sql } from "drizzle-orm"
-import { QueryBuilder } from "drizzle-orm/sqlite-core"
-
-import { D1 } from "@beep/d1/D1"
-import { Drizzle, drizzleReads } from "@beep/d1/Drizzle"
+import { BetterAuth } from "@beep/better-auth/BetterAuth"
+import type { BetterAuthApiError, BetterAuthError } from "@beep/better-auth/BetterAuthError"
 import { Shipped } from "@beep/locale/LocaleTag"
 
-import { ReaderSettings } from "@inventory/access-contract/Session/values/ReaderSettings.value"
-import { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
+import { ReaderSettings, ZoneName } from "@inventory/access-contract/Session/values/ReaderSettings.value"
+import type { SignedInUser } from "@inventory/access-domain/Session/values/SignedInUser.value"
 import { AccessReason, NotSignedIn } from "@inventory/kernel/AccessError"
-import { MemberId, OrganizationId } from "@inventory/kernel/Ids"
+import { Invariant } from "@inventory/kernel/Invariant"
 import type { Member } from "@inventory/kernel/Member"
-import type { StorageUnavailable } from "@inventory/kernel/Storage"
+import { StorageUnavailable, storageUnreachable } from "@inventory/kernel/Storage"
 
-import { member } from "./Member.table.ts"
-import { organization } from "./Organization.table.ts"
-import { user } from "./User.table.ts"
+import { requireActingHeaders } from "./internal/authApi.ts"
+import { AuthModels, activeOrEarliestMembership, findAuthRow } from "./internal/authRead.ts"
 import { $I } from "./internal/identity.ts"
-import { readRefused, writeRefused } from "./internal/storage.ts"
+import { requestSession, signedIn } from "./internal/signedIn.ts"
+import { readRefused } from "./internal/storage.ts"
 
 /**
  * Read a signed-in account's preferences, or save the language for the member who chose it.
@@ -54,81 +50,161 @@ export class ReaderPreferences extends Context.Service<ReaderPreferences, Reader
   $I.id("ReaderPreferences")
 ) {}
 
-/**
- * The organization's default language for a user: of the active membership, or else of the earliest, as the member
- * directory picks it. A subquery of the user's row.
- */
-const defaultLanguageOf = (active: O.Option<string>) =>
-  new QueryBuilder()
-    .select({ defaultLanguage: organization.defaultLanguage })
-    .from(member)
-    .innerJoin(organization, eq(organization.id, member.organizationId))
-    .where(
-      O.match(active, {
-        onNone: () => eq(member.userId, user.id),
-        onSome: (id) => and(eq(member.userId, user.id), eq(member.organizationId, id))
-      })
+class UpdateUserAnswer extends S.Opaque<UpdateUserAnswer, { readonly brand: unique symbol }>()(
+  S.Struct({
+    status: S.Literal(true).pipe(
+      S.annotateKey({ description: "Confirmation that Better Auth persisted the user update" })
     )
-    .orderBy(member.createdAt, member.id)
-    .limit(1)
+  }).pipe($I.annotate("UpdateUserAnswer", { description: "The payload returned by Better Auth updateUser" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
+class UserPreferencesRow extends S.Opaque<UserPreferencesRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    language: Shipped.pipe(
+      S.annotateKey({ description: "The user's saved language preference, when present" }),
+      S.OptionFromOptionalNullOr
+    ),
+    timeZone: ZoneName.pipe(
+      S.annotateKey({ description: "The user's saved time zone, when present" }),
+      S.OptionFromOptionalNullOr
+    )
+  }).pipe($I.annotate("UserPreferencesRow", { description: "The reader preference columns on a user record" }))
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
+class OrganizationLanguageRow extends S.Opaque<OrganizationLanguageRow, { readonly brand: unique symbol }>()(
+  S.Struct({
+    defaultLanguage: Shipped.pipe(
+      S.annotateKey({ description: "The organization's default language, when present" }),
+      S.OptionFromOptionalNullOr
+    )
+  }).pipe(
+    $I.annotate("OrganizationLanguageRow", {
+      description: "The default language column on an organization record"
+    })
+  )
+) {
+  static readonly decodeUnknownEffect = S.decodeUnknownEffect(this)
+}
+
+const userPreferencesSpec = {
+  model: "user",
+  one: UserPreferencesRow.decodeUnknownEffect
+}
+
+const organizationLanguageSpec = {
+  model: "organization",
+  one: OrganizationLanguageRow.decodeUnknownEffect
+}
+
+const handleUpdateFailure = (failure: BetterAuthApiError): Effect.Effect<never, StorageUnavailable | NotSignedIn> =>
+  failure.statusCode === 401
+    ? Effect.fail(NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) }))
+    : storageUnreachable({ during: "Write", failure })
 
 /**
- * Looks up the same active or earliest membership as the member directory; read and written through Drizzle.
+ * Looks up the same active or earliest membership as the member directory through Better Auth's adapter, and saves
+ * `user.language` through `BetterAuth.api.updateUser` with the acting person's headers.
  *
  * @category layers
  */
-export const ReaderPreferencesD1 = Layer.effect(
+export const ReaderPreferencesD1: Layer.Layer<ReaderPreferences, never, BetterAuth> = Layer.effect(
   ReaderPreferences,
   Effect.gen(function* () {
-    const query = yield* drizzleReads
-    const { batch } = yield* D1
-    const find = SqlSchema.findOneOption({
-      Request: SignedInUser,
-      Result: ReaderSettings,
-      execute: ({ userId, active }) =>
-        query((db) =>
-          db
-            .select({
-              language: user.language,
-              timeZone: user.timeZone,
-              defaultLanguage: sql<string | null>`${defaultLanguageOf(active)}`
-            })
-            .from(user)
-            .where(eq(user.id, userId))
-        )
+    const auth = yield* BetterAuth
+    const { adapter } = auth
+
+    const findPreferences = Effect.fnUntraced(function* (
+      user: SignedInUser
+    ): Effect.fn.Return<O.Option<ReaderSettings>, BetterAuthError | S.SchemaError> {
+      const storedUser = yield* findAuthRow({
+        adapter,
+        spec: userPreferencesSpec,
+        where: [{ field: "id", value: user.userId }]
+      })
+      if (O.isNone(storedUser)) return O.none()
+      const membership = yield* activeOrEarliestMembership({ adapter, user })
+      let defaultLanguage: O.Option<Shipped> = O.none()
+      if (O.isSome(membership)) {
+        const organization = yield* findAuthRow({
+          adapter,
+          spec: organizationLanguageSpec,
+          where: [{ field: "id", value: membership.value.organization.id }]
+        })
+        defaultLanguage = organization.pipe(O.flatMap((org) => org.defaultLanguage))
+      }
+      return O.some(
+        ReaderSettings.make({
+          language: storedUser.value.language,
+          defaultLanguage,
+          timeZone: storedUser.value.timeZone
+        })
+      )
     })
-    // The account of a current member of the organization: a removed member changes nobody's language.
-    const change = yield* Drizzle.statement({
-      Request: S.Struct({ member: MemberId, organization: OrganizationId, language: Shipped }),
-      Result: S.Array(S.Struct({ language: Shipped })),
-      build: ({ request: r, db }) =>
-        db
-          .update(user)
-          .set({ language: r.language })
-          .where(
-            eq(
-              user.id,
-              sql`${new QueryBuilder()
-                .select({ userId: member.userId })
-                .from(member)
-                .where(
-                  and(eq(member.id, r.member), eq(member.organizationId, r.organization), isNull(member.removedAt))
-                )}`
-            )
-          )
-          .returning({ language: user.language })
+
+    const verifyActingMember = Effect.fnUntraced(function* (input: {
+      readonly member: Member
+      readonly headers: Headers
+    }): Effect.fn.Return<void, StorageUnavailable | NotSignedIn> {
+      const stored = yield* findAuthRow({
+        adapter,
+        spec: AuthModels.member,
+        where: [
+          { field: "id", value: input.member.id },
+          { field: "organizationId", value: input.member.organizationId }
+        ]
+      }).pipe(
+        readRefused("ReaderPreferences.save"),
+        Effect.mapError(() => StorageUnavailable.make({ during: "Write" }))
+      )
+      if (O.isNone(stored) || O.isSome(stored.value.removedAt) || O.isNone(stored.value.userId)) {
+        return yield* NotSignedIn.make({ detail: AccessReason.cases.MembershipChanged.make({}) })
+      }
+      const actingSession = yield* requestSession({ auth, headers: input.headers }).pipe(
+        Effect.catchTag("BetterAuthError", (failure) => storageUnreachable({ during: "Write", failure }))
+      )
+      const actingUser = yield* signedIn(actingSession)
+      if (O.isNone(actingUser)) {
+        return yield* NotSignedIn.make({ detail: AccessReason.cases.SignIn.make({}) })
+      }
+      if (actingUser.value.userId !== stored.value.userId.value) {
+        return yield* NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}) })
+      }
     })
-    const read: ReaderPreferencesShape["read"] = (user) => find(user).pipe(readRefused("ReaderPreferences.read"))
+
+    const read: ReaderPreferencesShape["read"] = (user) =>
+      findPreferences(user).pipe(readRefused("ReaderPreferences.read"))
     const save: ReaderPreferencesShape["save"] = Effect.fn("ReaderPreferences.save")(function* ({
       member,
       language
     }): Effect.fn.Return<void, StorageUnavailable | NotSignedIn> {
-      const [rows] = yield* batch([change({ member: member.id, organization: member.organizationId, language })]).pipe(
-        writeRefused("ReaderPreferences.save")
-      )
-      if (A.isReadonlyArrayEmpty(rows))
-        return yield* NotSignedIn.make({ detail: AccessReason.cases.MembershipChanged.make({}) })
+      const headers = yield* requireActingHeaders("ReaderPreferences.save")
+      yield* verifyActingMember({ member, headers })
+      yield* auth.api
+        .updateUser({
+          body: { language },
+          headers
+        })
+        .pipe(
+          BetterAuth.runApi,
+          Effect.catchDefect((failure) => storageUnreachable({ during: "Write", failure })),
+          Effect.flatMap((raw) =>
+            UpdateUserAnswer.decodeUnknownEffect(raw).pipe(
+              Effect.catchTag("SchemaError", () =>
+                Effect.die(
+                  Invariant.make({ message: "ReaderPreferences.save: updateUser answer failed schema decode" })
+                )
+              )
+            )
+          ),
+          Effect.catchTag("BetterAuthApiError", handleUpdateFailure),
+          Effect.asVoid
+        )
     })
+
     return ReaderPreferences.of({ read, save })
   })
-).pipe(Layer.provide(Drizzle.layer))
+)
