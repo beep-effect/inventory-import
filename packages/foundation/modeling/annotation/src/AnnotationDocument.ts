@@ -6,11 +6,11 @@
 
 import * as A from "effect/Array"
 import * as Eq from "effect/Equal"
+import { constFalse, constTrue } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
 import * as Match from "effect/Match"
 import * as O from "effect/Option"
-import * as P from "effect/Predicate"
 import * as R from "effect/Record"
 import * as S from "effect/Schema"
 
@@ -146,7 +146,8 @@ export const AnnotationDocumentChecks = S.makeFilterGroup(
  */
 export const referencesResolve = (kinds: KindRegistry) => {
   const handlers = R.map(kinds, (kind) => {
-    const allowed = (target: { readonly _tag: string }) => A.some(kind.references, (name) => P.isTagged(target, name))
+    const allowed = (target: { readonly _tag: string }) =>
+      A.some(kind.references, (name) => Match.value(target).pipe(Match.tag(name, constTrue), Match.orElse(constFalse)))
     return (annotation: { readonly _tag: string; readonly body: unknown }) => (document: AnnotationDocumentView) =>
       A.every(A.fromIterable(kind.referencedIds(annotation.body)), (id) =>
         document.annotations.pipe(HashMap.get(id), O.exists(allowed))
