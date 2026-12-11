@@ -50,13 +50,13 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
    */
   static readonly layer: Layer.Layer<ThreadSend, never, Repo> = Effect.gen(function* () {
     const repo = yield* Repo
-    const sendWith = (post: ThreadPost, flags: ReadonlyArray<string>) =>
+    const sendWith = ({ post, flags }: { readonly post: ThreadPost; readonly flags: ReadonlyArray<string> }) =>
       runT3({
         args: ["thread", "send", post.threadId, "-", ...flags],
         stdin: post.message,
         failed: (said) => ThreadSendFailed.make({ said })
       }).pipe(Effect.asVoid, Effect.provideService(Repo, repo))
-    const send: ThreadSendShape["send"] = (post) => sendWith(post, [])
+    const send: ThreadSendShape["send"] = (post) => sendWith({ post, flags: [] })
     const canSteer = runT3({
       args: ["thread", "send", "--help"],
       stdin: "",
@@ -67,7 +67,7 @@ export class ThreadSend extends Context.Service<ThreadSend, ThreadSendShape>()($
       Effect.provideService(Repo, repo)
     )
     const steer: ThreadSendShape["steer"] = (post) =>
-      canSteer.pipe(Effect.flatMap((steers) => sendWith(post, steers ? ["--steer"] : [])))
+      canSteer.pipe(Effect.flatMap((steers) => sendWith({ post, flags: steers ? ["--steer"] : [] })))
     return ThreadSend.of({ send, steer })
   }).pipe(Layer.effect(ThreadSend))
 }
