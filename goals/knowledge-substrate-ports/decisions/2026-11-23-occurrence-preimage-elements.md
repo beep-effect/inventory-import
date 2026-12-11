@@ -1,19 +1,23 @@
 ---
 type: Decision
-title: The occurrence preimage is twelve fixed elements with a literal UTF-16 unit, decoded through the row schema
+title: Preserve the upstream v1 hash inputs for occurrence IDs and quote keys
 date: 2026-11-23
-state: open
+state: answered
+chose: orchestrator
+asked: delegated
 options:
-  - "Preserve the upstream v1 hash inputs"
-  - "Introduce a v2 encoding and retain v1 for existing identifiers"
-recommended: "Preserve the upstream v1 hash inputs"
+  - "Preserve v1"
+  - "Introduce v2"
+recommended: "Preserve v1"
+answer: "Preserve v1"
 reversal: Widen the unit element to OffsetUnit and decode the elements into a plain struct instead of through Anchored.
 governs:
   - packages/foundation/modeling/text/src/Occurrence.ts#OccurrenceElements
   - packages/foundation/modeling/text/src/Occurrence.ts#OccurrenceSchema
+  - packages/foundation/modeling/text/src/QuoteKey.ts#QuoteNormalization
 ---
 
-The upstream decision is reproduced below. Local adoption of the v1 hash spelling awaits Benjamin’s selection.
+On 2026-12-10, the orchestrator chose to preserve v1 under Benjamin’s delegation. The UTF-16 unit in `occurrence/v1` is `utf16-code-unit`. The normalization identifier in `quote-key/v1` is `nfkc-dehyphenate/v1`. Both strings contribute bytes to the hash, so changing their casing would change existing identifiers. No caller requires a v2 encoding.
 
 The twelve elements after the `occurrence/v1` domain tag follow the order goal decision `p0-rq4-occurrence-id-confirmed-mention-id-derives-from-it` fixes.
 The unit element is the literal `utf16-code-unit`: one range spelled in two units must not mint two ids (goal decision `p2-occurrence-id-minting-and-proof-gate`).

@@ -235,6 +235,7 @@ const OccurrenceElements = S.Tuple([
   WellFormedText,
   WellFormedText,
   WellFormedText,
+  // literal-case: occurrence/v1 hashes this upstream unit spelling to reproduce existing occurrence IDs.
   S.Literal("utf16-code-unit"),
   S.Natural,
   S.Natural,

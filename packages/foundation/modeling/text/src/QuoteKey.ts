@@ -62,6 +62,7 @@ import { $I } from "./internal/identity.ts"
  *
  * @category models
  */
+// literal-case: quote-key/v1 hashes this upstream normalization spelling to reproduce existing quote keys.
 export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
   $I.annotate("QuoteNormalization", {
     description: "Versioned normalization a quote key is minted under; not SourceTextIdentity.normalizationVersion."
