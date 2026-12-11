@@ -23,6 +23,7 @@ import { withStatics } from "@beep/schema/SchemaUtils"
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { authTrialAccountsCommand, totpFromUri } from "../src/commands/Auth/AuthTrialAccounts.command.ts"
 import { ranAgainst } from "./support/folder.ts"
+import { createMockFetch, decodeJsonBody } from "./support/trialSite.ts"
 
 const host = "inventory-website-auth-integration.account.workers.dev"
 const origin = `https://${host}`
@@ -34,9 +35,6 @@ const env = {
   AUTH_INTEGRATION_NORTHLINE_PASSWORD: "northline-password-for-tests"
 }
 
-const BodyFields = S.fromJsonString(S.Record(S.String, S.Unknown)).pipe(
-  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
-)
 const Lowercase = S.String.pipe(
   S.decode(SchemaTransformation.toLowerCase()),
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
@@ -60,29 +58,21 @@ const isOperator = (userId: string): boolean => userId === "usr_operator" || use
 
 const parseCookies = (header: string): Record<string, string> => {
   const out: Record<string, string> = {}
-  for (const part of Str.split(header, ";")) {
-    const clean = Str.replace(/^\s+|\s+$/g, "")(part)
-    Str.indexOf(clean, "=").pipe(
-      O.filter((idx) => idx > 0),
-      O.map((idx) => {
-        out[Str.slice(clean, 0, idx)] = Str.slice(clean, idx + 1)
-      })
-    )
-  }
-  return out
-}
-
-const decodeBody = (body: unknown): Record<string, unknown> => {
-  const text = P.isString(body)
-    ? O.some(body)
-    : body instanceof Uint8Array || body instanceof ArrayBuffer
-      ? O.some(new TextDecoder().decode(body))
-      : O.none<string>()
-  return text.pipe(
-    O.filter(Str.isNonEmpty),
-    O.flatMap(BodyFields.decodeUnknownOption),
-    O.getOrElse((): Record<string, unknown> => ({}))
-  )
+  return O.match(O.fromUndefinedOr(header), {
+    onNone: () => out,
+    onSome: (line) => {
+      for (const part of Str.split(line, ";")) {
+        const clean = Str.replace(/^\s+|\s+$/g, "")(part)
+        Str.indexOf(clean, "=").pipe(
+          O.filter((idx) => idx > 0),
+          O.map((idx) => {
+            out[Str.slice(clean, 0, idx)] = Str.slice(clean, idx + 1)
+          })
+        )
+      }
+      return out
+    }
+  })
 }
 
 const sessionCookieName = "__Secure-inventory.session_token"
@@ -705,13 +695,9 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
   const routeInput = (args: {
     readonly input: Parameters<typeof globalThis.fetch>[0]
     readonly init: Parameters<typeof globalThis.fetch>[1]
-  }): Response => routeRequest({ request: new Request(args.input, args.init), body: decodeBody(args.init?.body) })
+  }): Response => routeRequest({ request: new Request(args.input, args.init), body: decodeJsonBody(args.init?.body) })
 
-  const mockFetch = vi.fn<typeof globalThis.fetch>()
-  mockFetch.mockImplementation((input, init) =>
-    vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(routeInput({ input, init }))(input, init)
-  )
-  return mockFetch
+  return createMockFetch(routeInput)
 }
 
 const runAccounts = (intercept: (input: InterceptInput) => O.Option<Response>) =>

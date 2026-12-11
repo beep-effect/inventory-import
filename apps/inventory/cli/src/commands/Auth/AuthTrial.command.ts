@@ -359,10 +359,7 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   const mailbox = Redacted.value(input.mailbox)
   if (mailbox === trialReviewer || mailbox === operatorEmail || mailbox === operatorTwoEmail)
     return yield* failed("The controlled recipient must differ from the reviewer and operator accounts.")
-  const unverifiedMailbox = O.match(labeledTrialMailbox({ mailbox, label: "verify" }), {
-    onNone: () => unverifiedFallback,
-    onSome: (address) => address
-  })
+  const unverifiedMailbox = O.getOrElse(labeledTrialMailbox({ mailbox, label: "verify" }), () => unverifiedFallback)
   yield* prepareD1Roster({ accountId: input.accountId, databaseId: input.databaseId, mailbox, unverifiedMailbox })
   yield* preparePostgresRoster({
     pool,

@@ -74,12 +74,12 @@ const recipient = "operator@example.test"
 const code = "123456"
 const messageTo = (to: string) => SignInCodeMessage.decodeUnknownEffect({ to, code })
 
-const resendAnswering = (response: Response, configuredRecipient = recipient) => {
+const resendAnswering = (input: { readonly response: Response; readonly recipient: string }) => {
   const sent: Array<HttpClientRequest.HttpClientRequest> = []
   const http = HttpClient.make((request) =>
     Effect.sync(() => {
       sent.push(request)
-      return HttpClientResponse.fromWeb(request, response.clone())
+      return HttpClientResponse.fromWeb(request, input.response.clone())
     })
   )
   const { delivery } = trialMail({
@@ -87,7 +87,7 @@ const resendAnswering = (response: Response, configuredRecipient = recipient) =>
     binding: undefined,
     from: sender,
     resendKey: "synthetic",
-    recipient: configuredRecipient,
+    recipient: input.recipient,
     http
   })
   return { sent, delivery: Effect.fromOption(delivery) }
@@ -100,7 +100,10 @@ describe("the Resend trial sender", () => {
       void,
       Cause.NoSuchElementError | S.SchemaError | SignInCodeUndelivered
     > {
-      const inbox = resendAnswering(Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" }))
+      const inbox = resendAnswering({
+        response: Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" }),
+        recipient
+      })
       const { deliver } = yield* inbox.delivery
       const message = yield* messageTo(recipient)
       yield* deliver(message)
@@ -129,9 +132,10 @@ describe("the Resend trial sender", () => {
   ])(
     "refuses $reason without another send",
     Effect.fnUntraced(function* ({ to, requests }): Effect.fn.Return<void, Cause.NoSuchElementError | S.SchemaError> {
-      const inbox = resendAnswering(
-        Response.json({ name: "rate_limit_exceeded", message: "Fixture provider detail" }, { status: 429 })
-      )
+      const inbox = resendAnswering({
+        response: Response.json({ name: "rate_limit_exceeded", message: "Fixture provider detail" }, { status: 429 }),
+        recipient
+      })
       const { deliver } = yield* inbox.delivery
       const message = yield* messageTo(to)
       const result = yield* deliver(message).pipe(Effect.result)
@@ -146,14 +150,14 @@ describe("the Resend trial sender", () => {
       void,
       Cause.NoSuchElementError | S.SchemaError | SignInCodeUndelivered
     > {
-      const inbox = resendAnswering(
-        Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" }),
-        "delivered@resend.dev"
-      )
+      const inbox = resendAnswering({
+        response: Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" }),
+        recipient: "delivered@resend.dev"
+      })
       const { deliver, deliverInvitation } = yield* inbox.delivery
       const verifyMessage = yield* messageTo("delivered+verify@resend.dev")
       yield* deliver(verifyMessage)
-      const inviteMessage = yield* InvitationMessage.decodeUnknownEffect({
+      const inviteMessage = yield* S.decodeUnknownEffect(InvitationMessage)({
         to: "delivered+invite@resend.dev",
         organization: "Prairie",
         invitationId: "inv_123"
@@ -189,7 +193,10 @@ describe("the Resend trial sender", () => {
   ])(
     "refuses $reason under delivered@resend.dev with zero requests",
     Effect.fnUntraced(function* ({ to }): Effect.fn.Return<void, Cause.NoSuchElementError | S.SchemaError> {
-      const inbox = resendAnswering(Response.json({ id: "unused" }), "delivered@resend.dev")
+      const inbox = resendAnswering({
+        response: Response.json({ id: "unused" }),
+        recipient: "delivered@resend.dev"
+      })
       const { deliver } = yield* inbox.delivery
       const message = yield* SignInCodeMessage.decodeUnknownEffect({ to, code })
       const result = yield* deliver(message).pipe(Effect.result)

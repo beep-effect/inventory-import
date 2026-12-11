@@ -76,11 +76,20 @@ type Purpose = typeof Purpose.Type
 class SessionSnapshot extends S.Opaque<SessionSnapshot, { readonly brand: unique symbol }>()(
   S.Struct({
     user: S.Struct({
-      email: S.String.pipe(S.annotateKey({ description: "The active session user's email address" })),
+      email: S.RedactedFromValue(S.String).pipe(
+        S.annotateKey({ description: "The active session user's redacted email address" })
+      ),
       emailVerified: S.Boolean.pipe(S.annotateKey({ description: "Whether the active email address is verified" }))
     }).pipe(S.annotateKey({ description: "The signed-in user on the active session" }))
   }).pipe($I.annotate("SessionSnapshot", { description: "Session user state returned by /api/auth/get-session" }))
 ) {}
+
+interface DecodedSessionSnapshot {
+  readonly user: {
+    readonly email: Redacted.Redacted<string>
+    readonly emailVerified: boolean
+  }
+}
 
 /** Created invitation identifier returned by `/api/auth/organization/invite-member`. */
 class InvitationCreated extends S.Opaque<InvitationCreated, { readonly brand: unique symbol }>()(
@@ -252,7 +261,7 @@ const readSessionSnapshot = Effect.fn("TrialEmailCode.readSessionSnapshot")(func
   readonly origin: string
   readonly cookies: Cookies.Cookies
   readonly what: string
-}): Effect.fn.Return<SessionSnapshot, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<DecodedSessionSnapshot, CommandFailed, HttpClient.HttpClient> {
   const response = yield* send({
     origin: input.origin,
     method: "GET",
@@ -440,7 +449,7 @@ const verifyEmailChangeFlow = Effect.fn("TrialEmailCode.verifyEmailChangeFlow")(
     what: "Reading session after email change"
   })
   yield* holds({
-    ok: changedSession.user.email === changedAddress && changedSession.user.emailVerified,
+    ok: Redacted.value(changedSession.user.email) === changedAddress && changedSession.user.emailVerified,
     message: "Session did not record the changed verified address."
   })
   const inUseCurrentCode = yield* requested({ origin, mailbox: changedAddress, type: "email-verification" })
@@ -466,7 +475,7 @@ const verifyEmailChangeFlow = Effect.fn("TrialEmailCode.verifyEmailChangeFlow")(
     what: "Reading session after in-use email change refusal"
   })
   yield* holds({
-    ok: preservedSession.user.email === changedAddress,
+    ok: Redacted.value(preservedSession.user.email) === changedAddress,
     message: "In-use email change modified the session email address."
   })
   yield* Console.log(

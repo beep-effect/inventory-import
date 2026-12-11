@@ -1,5 +1,5 @@
 /**
- * The Step 7 email-code check exercises sign-in codes, address verification, email change, password reset and
+ * The hosted email-code check exercises sign-in codes, address verification, email change, password reset and
  * organization invitation delivery against a stateful Resend + integration-stage twin and fails when any invariant
  * breaks.
  *
@@ -13,15 +13,15 @@ import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as S from "effect/Schema"
+import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
-
-import { vi } from "vitest"
 
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { authTrialEmailCodeCommand } from "../src/commands/Auth/AuthTrialEmailCode.command.ts"
 import { ranAgainst } from "./support/folder.ts"
+import { createMockFetch, decodeJsonBody } from "./support/trialSite.ts"
 
 const host = "inventory-website-auth-integration.account.workers.dev"
 const origin = `https://${host}`
@@ -40,40 +40,23 @@ const env = {
   RESEND_READ_API_KEY: readApiKey
 }
 
-const BodyFields = S.fromJsonString(S.Record(S.String, S.Unknown)).pipe(
-  withStatics((schema) => ({ decodeUnknownOption: S.decodeUnknownOption(schema) }))
+const LowercaseText = S.String.pipe(
+  S.decode(SchemaTransformation.toLowerCase()),
+  withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
-const readBodyFields = (body: unknown): Readonly<Record<string, unknown>> => {
-  const raw = P.isString(body)
-    ? O.some(body)
-    : body instanceof Uint8Array || body instanceof ArrayBuffer
-      ? O.some(new TextDecoder().decode(body))
-      : O.none<string>()
-  return raw.pipe(
-    O.filter(Str.isNonEmpty),
-    O.flatMap(BodyFields.decodeUnknownOption),
-    O.match({ onNone: () => ({}), onSome: (record) => record })
-  )
+const lowerField = (input: { readonly record: Readonly<Record<string, unknown>>; readonly key: string }): string => {
+  const raw = input.record[input.key]
+  return P.isString(raw) ? O.getOrElse(LowercaseText.decodeOption(raw), () => "") : ""
 }
 
-const fieldString = (record: Readonly<Record<string, unknown>>, key: string): string => {
-  const value = record[key]
-  return P.isString(value) ? value : ""
+const fieldText = (input: { readonly record: Readonly<Record<string, unknown>>; readonly key: string }): string => {
+  const raw = input.record[input.key]
+  return P.isString(raw) ? raw : ""
 }
 
-const okJson = (value: unknown, cookie?: string) =>
-  new Response(JSON.stringify(value), {
-    status: 200,
-    headers: {
-      "content-type": "application/json",
-      ...(cookie === undefined
-        ? {}
-        : { "set-cookie": `__Secure-inventory.session_token=${cookie}; Path=/; HttpOnly; Secure` })
-    }
-  })
-
-const errorJson = (status: number, code: string, message: string) => Response.json({ code, message }, { status })
+const errorJson = (input: { readonly status: number; readonly code: string; readonly message: string }): Response =>
+  Response.json({ code: input.code, message: input.message }, { status: input.status })
 
 type MailRecord = {
   readonly id: string
@@ -91,32 +74,38 @@ type MailRecord = {
   readonly scheduled_at: null
 }
 
+type RouteContext = {
+  readonly request: Request
+  readonly parsed: URL
+  readonly body: Readonly<Record<string, unknown>>
+}
+
 const createStageTwin = (options?: {
   readonly badInvitationText?: boolean
   readonly skipEmailChangeSessionUpdate?: boolean
 }) => {
-  const knownUsers = new Set<string>([baseMailbox, reviewerEmail])
-  const verifiedUsers = new Set<string>([baseMailbox, reviewerEmail])
-  const passwords = new Map<string, string>([[reviewerEmail, reviewerPassword]])
-  const otps = new Map<string, { readonly code: string; readonly nextEmail?: string }>()
+  const knownUsers: Record<string, boolean> = { [baseMailbox]: true, [reviewerEmail]: true }
+  const verifiedUsers: Record<string, boolean> = { [baseMailbox]: true, [reviewerEmail]: true }
+  const passwords: Record<string, string> = { [reviewerEmail]: reviewerPassword }
+  const otps: Record<string, { readonly code: string }> = {}
   const mails: Array<MailRecord> = []
   let otpCounter = 100000
   let mailCounter = 0
   let verifyUserEmail = verifyMailbox
   let verifyUserSessionActive = false
 
-  const emitMail = (to: string, subject: string, text: string) => {
+  const emitMail = (input: { readonly to: string; readonly subject: string; readonly text: string }): void => {
     mailCounter += 1
     const id = `email_${mailCounter}`
     mails.unshift({
       id,
       message_id: `<msg_${mailCounter}@resend.dev>`,
-      to: [to],
+      to: [input.to],
       from: "noreply@trial.inventory.test",
       created_at: "2026-12-11T12:00:00.000Z",
-      subject,
+      subject: input.subject,
       html: null,
-      text,
+      text: input.text,
       bcc: null,
       cc: null,
       reply_to: null,
@@ -125,176 +114,197 @@ const createStageTwin = (options?: {
     })
   }
 
-  const issueCode = (key: string, to: string, nextEmail?: string) => {
+  const issueCode = (input: { readonly key: string; readonly to: string }): void => {
     otpCounter += 1
     const code = String(otpCounter)
-    otps.set(key, nextEmail === undefined ? { code } : { code, nextEmail })
-    emitMail(to, "Your Inventory sign-in code", `Your Inventory sign-in code is ${code}. It expires in five minutes.`)
+    otps[input.key] = { code }
+    emitMail({
+      to: input.to,
+      subject: "Your Inventory sign-in code",
+      text: `Your Inventory sign-in code is ${code}. It expires in five minutes.`
+    })
   }
 
-  const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
-    const request = new Request(url, init)
-    const parsed = new URL(request.url)
-
-    if (parsed.origin === "https://api.resend.com") {
-      expect(request.headers.get("authorization")).toBe(`Bearer ${readApiKey}`)
-      if (parsed.pathname === "/emails") {
-        return Response.json({ object: "list", has_more: false, data: mails })
-      }
-      const mailId = Str.replace("/emails/", "")(parsed.pathname)
-      const matched = A.findFirst(mails, (entry) => entry.id === mailId)
-      return O.match(matched, {
+  const handleResend = (ctx: RouteContext): Response => {
+    expect(ctx.request.headers.get("authorization")).toBe(`Bearer ${readApiKey}`)
+    if (ctx.parsed.pathname === "/emails") {
+      return Response.json({ object: "list", has_more: false, data: mails })
+    }
+    const mailId = Str.replace("/emails/", "")(ctx.parsed.pathname)
+    return O.match(
+      A.findFirst(mails, (entry) => entry.id === mailId),
+      {
         onNone: () => Response.json({ message: "Not found" }, { status: 404 }),
         onSome: (entry) => Response.json(entry)
-      })
-    }
+      }
+    )
+  }
 
+  const handleSendOtp = (ctx: RouteContext): Response => {
+    const email = lowerField({ record: ctx.body, key: "email" })
+    const type = fieldText({ record: ctx.body, key: "type" })
+    const known = knownUsers[email] === true || email === verifyUserEmail
+    if (!known) return Response.json({ success: true })
+    if (type === "sign-in" && verifiedUsers[email] === true) {
+      issueCode({ key: `sign-in:${email}`, to: email })
+      return Response.json({ success: true })
+    }
+    if (type === "email-verification") {
+      issueCode({ key: `email-verification:${email}`, to: email })
+    }
+    return Response.json({ success: true })
+  }
+
+  const handleSignInOtp = (ctx: RouteContext): Response => {
+    const email = lowerField({ record: ctx.body, key: "email" })
+    const otp = fieldText({ record: ctx.body, key: "otp" })
+    const stored = otps[`sign-in:${email}`]
+    if (verifiedUsers[email] !== true || stored === undefined || stored.code !== otp) {
+      return errorJson({ status: 400, code: "INVALID_OTP", message: "Invalid OTP" })
+    }
+    delete otps[`sign-in:${email}`]
+    const cookieName = email === verifyUserEmail ? "verify_session" : "dana_otp_session"
+    if (email === verifyUserEmail) verifyUserSessionActive = true
+    return Response.json(
+      { user: { email } },
+      { headers: { "set-cookie": `__Secure-inventory.session_token=${cookieName}; Path=/; HttpOnly; Secure` } }
+    )
+  }
+
+  const handleVerifyEmail = (ctx: RouteContext): Response => {
+    const email = lowerField({ record: ctx.body, key: "email" })
+    const otp = fieldText({ record: ctx.body, key: "otp" })
+    const stored = otps[`email-verification:${email}`]
+    if (stored === undefined || stored.code !== otp) {
+      return errorJson({ status: 400, code: "INVALID_OTP", message: "Invalid OTP" })
+    }
+    delete otps[`email-verification:${email}`]
+    verifiedUsers[email] = true
+    return Response.json({ status: true, token: null, user: { email, emailVerified: true } })
+  }
+
+  const handleRequestEmailChange = (ctx: RouteContext): Response => {
+    const hasSession = O.fromNullishOr(ctx.request.headers.get("cookie")).pipe(O.exists(Str.includes("verify_session")))
+    if (!verifyUserSessionActive || !hasSession) {
+      return errorJson({ status: 401, code: "UNAUTHORIZED", message: "Unauthorized" })
+    }
+    const otp = fieldText({ record: ctx.body, key: "otp" })
+    if (Str.isEmpty(otp)) {
+      return errorJson({ status: 400, code: "OTP_REQUIRED", message: "OTP is required to verify current email" })
+    }
+    const stored = otps[`email-verification:${verifyUserEmail}`]
+    if (stored === undefined || stored.code !== otp) {
+      return errorJson({ status: 400, code: "INVALID_OTP", message: "Invalid OTP" })
+    }
+    delete otps[`email-verification:${verifyUserEmail}`]
+    const newEmail = lowerField({ record: ctx.body, key: "newEmail" })
+    if (knownUsers[newEmail] !== true) {
+      issueCode({ key: `change-email:${newEmail}`, to: newEmail })
+    }
+    return Response.json({ success: true })
+  }
+
+  const handleChangeEmail = (ctx: RouteContext): Response => {
+    const newEmail = lowerField({ record: ctx.body, key: "newEmail" })
+    const otp = fieldText({ record: ctx.body, key: "otp" })
+    const stored = otps[`change-email:${newEmail}`]
+    if (stored === undefined || stored.code !== otp) {
+      return errorJson({ status: 400, code: "INVALID_OTP", message: "Invalid OTP" })
+    }
+    delete otps[`change-email:${newEmail}`]
+    if (options?.skipEmailChangeSessionUpdate !== true) {
+      delete verifiedUsers[verifyUserEmail]
+      verifyUserEmail = newEmail
+      verifiedUsers[newEmail] = true
+    }
+    return Response.json({ success: true })
+  }
+
+  const handleGetSession = (): Response =>
+    Response.json({
+      user: {
+        email: verifyUserEmail,
+        emailVerified: verifiedUsers[verifyUserEmail] === true
+      }
+    })
+
+  const handleRequestPasswordReset = (ctx: RouteContext): Response => {
+    const email = lowerField({ record: ctx.body, key: "email" })
+    if (verifiedUsers[email] === true) issueCode({ key: `forget-password:${email}`, to: email })
+    return Response.json({ success: true })
+  }
+
+  const handleResetPassword = (ctx: RouteContext): Response => {
+    const email = lowerField({ record: ctx.body, key: "email" })
+    const otp = fieldText({ record: ctx.body, key: "otp" })
+    const password = fieldText({ record: ctx.body, key: "password" })
+    const stored = otps[`forget-password:${email}`]
+    if (verifiedUsers[email] !== true || stored === undefined) {
+      return errorJson({ status: 400, code: "INVALID_OTP", message: "Invalid OTP" })
+    }
+    if (password === "password1234") {
+      return errorJson({ status: 400, code: "PASSWORD_COMPROMISED", message: "Compromised password" })
+    }
+    if (stored.code !== otp) {
+      return errorJson({ status: 400, code: "INVALID_OTP", message: "Invalid OTP" })
+    }
+    delete otps[`forget-password:${email}`]
+    passwords[email] = password
+    return Response.json({ success: true })
+  }
+
+  const handleSignInEmail = (ctx: RouteContext): Response => {
+    const email = lowerField({ record: ctx.body, key: "email" })
+    const password = fieldText({ record: ctx.body, key: "password" })
+    if (passwords[email] !== password) {
+      return errorJson({ status: 401, code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" })
+    }
+    return Response.json(
+      { user: { email } },
+      { headers: { "set-cookie": `__Secure-inventory.session_token=${email}_session; Path=/; HttpOnly; Secure` } }
+    )
+  }
+
+  const handleSetActive = (ctx: RouteContext): Response =>
+    Response.json({ id: fieldText({ record: ctx.body, key: "organizationId" }) })
+
+  const handleInviteMember = (ctx: RouteContext): Response => {
+    const email = lowerField({ record: ctx.body, key: "email" })
+    const invitationId = "inv_step7_1"
+    const shownId = options?.badInvitationText === true ? "inv_wrong" : invitationId
+    emitMail({
+      to: email,
+      subject: "Invitation to an Inventory organization",
+      text: `You are invited to join Prairie on Inventory. The invitation id is ${shownId}.`
+    })
+    return Response.json({ id: invitationId, email, role: "viewer" })
+  }
+
+  const routes: Readonly<Record<string, (ctx: RouteContext) => Response>> = {
+    "/api/auth/email-otp/send-verification-otp": handleSendOtp,
+    "/api/auth/sign-in/email-otp": handleSignInOtp,
+    "/api/auth/email-otp/verify-email": handleVerifyEmail,
+    "/api/auth/email-otp/request-email-change": handleRequestEmailChange,
+    "/api/auth/email-otp/change-email": handleChangeEmail,
+    "/api/auth/get-session": handleGetSession,
+    "/api/auth/email-otp/request-password-reset": handleRequestPasswordReset,
+    "/api/auth/email-otp/reset-password": handleResetPassword,
+    "/api/auth/sign-in/email": handleSignInEmail,
+    "/api/auth/organization/set-active": handleSetActive,
+    "/api/auth/organization/invite-member": handleInviteMember
+  }
+
+  const fetch = createMockFetch(({ input, init }) => {
+    const request = new Request(input, init)
+    const parsed = new URL(request.url)
+    const body = decodeJsonBody(init?.body)
+    const ctx: RouteContext = { request, parsed, body }
+    if (parsed.origin === "https://api.resend.com") return handleResend(ctx)
     expect(request.headers.get("origin")).toBe(origin)
-    const body = readBodyFields(init?.body)
-
-    if (parsed.pathname === "/api/auth/email-otp/send-verification-otp") {
-      const email = Str.toLowerCase(fieldString(body, "email"))
-      const type = fieldString(body, "type")
-      const exists = knownUsers.has(email) || email === verifyUserEmail
-      if (!exists) return okJson({ success: true })
-      if (type === "sign-in") {
-        if (verifiedUsers.has(email)) issueCode(`sign-in:${email}`, email)
-        return okJson({ success: true })
-      }
-      if (type === "email-verification") {
-        issueCode(`email-verification:${email}`, email)
-        return okJson({ success: true })
-      }
-      return errorJson(400, "INVALID_OTP_TYPE", "Invalid OTP type")
-    }
-
-    if (parsed.pathname === "/api/auth/sign-in/email-otp") {
-      const email = Str.toLowerCase(fieldString(body, "email"))
-      const otp = fieldString(body, "otp")
-      const stored = otps.get(`sign-in:${email}`)
-      if (!verifiedUsers.has(email) || stored === undefined || stored.code !== otp) {
-        return errorJson(400, "INVALID_OTP", "Invalid OTP")
-      }
-      otps.delete(`sign-in:${email}`)
-      if (email === verifyUserEmail) {
-        verifyUserSessionActive = true
-        return okJson({ user: { email } }, "verify_session")
-      }
-      return okJson({ user: { email } }, "dana_otp_session")
-    }
-
-    if (parsed.pathname === "/api/auth/email-otp/verify-email") {
-      const email = Str.toLowerCase(fieldString(body, "email"))
-      const otp = fieldString(body, "otp")
-      const stored = otps.get(`email-verification:${email}`)
-      if (stored === undefined || stored.code !== otp) {
-        return errorJson(400, "INVALID_OTP", "Invalid OTP")
-      }
-      otps.delete(`email-verification:${email}`)
-      verifiedUsers.add(email)
-      return okJson({ status: true, token: null, user: { email, emailVerified: true } })
-    }
-
-    if (parsed.pathname === "/api/auth/email-otp/request-email-change") {
-      const hasVerifySession = O.fromNullishOr(request.headers.get("cookie")).pipe(
-        O.exists(Str.includes("verify_session"))
-      )
-      if (!verifyUserSessionActive || !hasVerifySession) {
-        return errorJson(401, "UNAUTHORIZED", "Unauthorized")
-      }
-      const newEmail = Str.toLowerCase(fieldString(body, "newEmail"))
-      const otp = fieldString(body, "otp")
-      if (Str.isEmpty(otp)) {
-        return errorJson(400, "OTP_REQUIRED", "OTP is required to verify current email")
-      }
-      const currentStored = otps.get(`email-verification:${verifyUserEmail}`)
-      if (currentStored === undefined || currentStored.code !== otp) {
-        return errorJson(400, "INVALID_OTP", "Invalid OTP")
-      }
-      otps.delete(`email-verification:${verifyUserEmail}`)
-      if (knownUsers.has(newEmail)) {
-        return okJson({ success: true })
-      }
-      issueCode(`change-email:${newEmail}`, newEmail, newEmail)
-      return okJson({ success: true })
-    }
-
-    if (parsed.pathname === "/api/auth/email-otp/change-email") {
-      const newEmail = Str.toLowerCase(fieldString(body, "newEmail"))
-      const otp = fieldString(body, "otp")
-      const stored = otps.get(`change-email:${newEmail}`)
-      if (stored === undefined || stored.code !== otp) {
-        return errorJson(400, "INVALID_OTP", "Invalid OTP")
-      }
-      otps.delete(`change-email:${newEmail}`)
-      if (options?.skipEmailChangeSessionUpdate !== true) {
-        verifiedUsers.delete(verifyUserEmail)
-        verifyUserEmail = newEmail
-        verifiedUsers.add(newEmail)
-      }
-      return okJson({ success: true })
-    }
-
-    if (parsed.pathname === "/api/auth/get-session") {
-      return okJson({
-        user: {
-          email: verifyUserEmail,
-          emailVerified: verifiedUsers.has(verifyUserEmail)
-        }
-      })
-    }
-
-    if (parsed.pathname === "/api/auth/email-otp/request-password-reset") {
-      const email = Str.toLowerCase(fieldString(body, "email"))
-      if (verifiedUsers.has(email)) issueCode(`forget-password:${email}`, email)
-      return okJson({ success: true })
-    }
-
-    if (parsed.pathname === "/api/auth/email-otp/reset-password") {
-      const email = Str.toLowerCase(fieldString(body, "email"))
-      const otp = fieldString(body, "otp")
-      const password = fieldString(body, "password")
-      const stored = otps.get(`forget-password:${email}`)
-      if (!verifiedUsers.has(email) || stored === undefined) {
-        return errorJson(400, "INVALID_OTP", "Invalid OTP")
-      }
-      if (password === "password1234") {
-        return errorJson(400, "PASSWORD_COMPROMISED", "Compromised password")
-      }
-      if (stored.code !== otp) {
-        return errorJson(400, "INVALID_OTP", "Invalid OTP")
-      }
-      otps.delete(`forget-password:${email}`)
-      passwords.set(email, password)
-      return okJson({ success: true })
-    }
-
-    if (parsed.pathname === "/api/auth/sign-in/email") {
-      const email = Str.toLowerCase(fieldString(body, "email"))
-      const password = fieldString(body, "password")
-      if (passwords.get(email) !== password) {
-        return errorJson(401, "INVALID_EMAIL_OR_PASSWORD", "Invalid email or password")
-      }
-      return okJson({ user: { email } }, `${email}_session`)
-    }
-
-    if (parsed.pathname === "/api/auth/organization/set-active") {
-      return okJson({ id: fieldString(body, "organizationId") })
-    }
-
-    if (parsed.pathname === "/api/auth/organization/invite-member") {
-      const email = Str.toLowerCase(fieldString(body, "email"))
-      const invitationId = "inv_step7_1"
-      const displayedId = options?.badInvitationText === true ? "inv_wrong" : invitationId
-      emitMail(
-        email,
-        "Invitation to an Inventory organization",
-        `You are invited to join Prairie on Inventory. The invitation id is ${displayedId}.`
-      )
-      return okJson({ id: invitationId, email, role: "viewer" })
-    }
-
-    return errorJson(404, "NOT_FOUND", `Unexpected path ${parsed.pathname}`)
+    return O.match(O.fromUndefinedOr(routes[parsed.pathname]), {
+      onNone: () => errorJson({ status: 404, code: "NOT_FOUND", message: `Unexpected path ${parsed.pathname}` }),
+      onSome: (handler) => handler(ctx)
+    })
   })
 
   return { fetch, mails }
