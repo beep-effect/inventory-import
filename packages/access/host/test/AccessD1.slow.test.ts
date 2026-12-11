@@ -22,7 +22,7 @@ import * as SqlClient from "effect/sql/SqlClient"
 import { BetterAuth } from "@beep/better-auth/BetterAuth"
 import { D1Binding } from "@beep/d1/D1"
 import { D1Test, D1TestOptions } from "@beep/d1/D1Test"
-import { Shipped } from "@beep/locale/LocaleTag"
+import { readerTags } from "@beep/locale/LocaleTag"
 import { UnknownValue } from "@beep/schema/Wire"
 
 import { actingAsHeader } from "@inventory/access-contract/Access.contract"
@@ -972,7 +972,9 @@ layer(adapters)("reader preferences through Better Auth", (it) => {
       )
       assertNone(unknownUser)
 
-      yield* sql`UPDATE organization SET defaultLanguage = 'es-MX' WHERE id = ${northline}`.pipe(Effect.orDie)
+      yield* sql`UPDATE organization SET defaultLanguage = ${readerTags.mexicanSpanish} WHERE id = ${northline}`.pipe(
+        Effect.orDie
+      )
       yield* sql`UPDATE "user" SET timeZone = 'America/Chicago' WHERE id = ${danaUser}`.pipe(Effect.orDie)
 
       const withNorthline = yield* preferences.read(
@@ -980,7 +982,7 @@ layer(adapters)("reader preferences through Better Auth", (it) => {
       )
       const expectedNorthline = yield* ReaderSettings.decodeEffect({
         language: null,
-        defaultLanguage: Shipped.Enum["es-MX"],
+        defaultLanguage: readerTags.mexicanSpanish,
         timeZone: "America/Chicago"
       }).pipe(Effect.orDie)
       assertSome(withNorthline, expectedNorthline)
@@ -1001,7 +1003,7 @@ layer(adapters)("reader preferences through Better Auth", (it) => {
     "saves the member's language through BetterAuth.api.updateUser while keeping /api/auth/update-user disabled",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      StorageUnavailable | NotSignedIn,
+      StorageUnavailable | NotSignedIn | void,
       BetterAuth | ReaderPreferences
     > {
       const auth = yield* BetterAuth
@@ -1009,24 +1011,26 @@ layer(adapters)("reader preferences through Better Auth", (it) => {
       const danaHeaders = yield* signInAs("dana@example-works.test")
       const marcusHeaders = yield* signInAs("marcus@example-works.test")
 
-      yield* preferences.save({ member: prairieDana, language: Shipped.Enum.es }).pipe(withActingHeaders(danaHeaders))
+      yield* preferences
+        .save({ member: prairieDana, language: readerTags.spanish })
+        .pipe(withActingHeaders(danaHeaders))
       const afterSave = yield* preferences.read(
         SignedInUser.make({ userId: danaUser, email: danaEmail, active: O.none() })
       )
       const expectedSaved = yield* ReaderSettings.decodeEffect({
-        language: Shipped.Enum.es,
+        language: readerTags.spanish,
         defaultLanguage: null,
         timeZone: "America/Chicago"
       }).pipe(Effect.orDie)
       assertSome(afterSave, expectedSaved)
 
       const withoutHeaders = yield* preferences
-        .save({ member: prairieDana, language: Shipped.Enum.en })
+        .save({ member: prairieDana, language: readerTags.english })
         .pipe(Effect.flip)
       expect(withoutHeaders).toEqual(StorageUnavailable.make({ during: "Write" }))
 
       const wrongMember = yield* preferences
-        .save({ member: prairieDana, language: Shipped.Enum.en })
+        .save({ member: prairieDana, language: readerTags.english })
         .pipe(withActingHeaders(marcusHeaders), Effect.flip)
       expect(wrongMember).toEqual(NotSignedIn.make({ detail: AccessReason.cases.AnotherMember.make({}) }))
 
@@ -1045,7 +1049,7 @@ layer(adapters)("reader preferences through Better Auth", (it) => {
       }).pipe(Effect.orDie)
       assertSome(marcusAfterRefusals, expectedMarcus)
 
-      const httpBody = yield* UnknownValue.FromJson.encodeEffect({ language: Shipped.Enum.en }).pipe(Effect.orDie)
+      const httpBody = yield* UnknownValue.FromJson.encodeEffect({ language: readerTags.english }).pipe(Effect.orDie)
       const blockedHeaders = new globalThis.Headers(danaHeaders)
       blockedHeaders.set("content-type", "application/json")
       const blocked = yield* auth
@@ -1065,7 +1069,7 @@ layer(adapters)("reader preferences through Better Auth", (it) => {
     "refuses a removed member saving preferences with MembershipChanged",
     Effect.fnUntraced(function* (): Effect.fn.Return<
       void,
-      StorageUnavailable,
+      StorageUnavailable | void,
       BetterAuth | PeopleStore | ReaderPreferences
     > {
       const people = yield* PeopleStore
@@ -1076,7 +1080,7 @@ layer(adapters)("reader preferences through Better Auth", (it) => {
       expect(removed).toEqual(RemoveWrite.cases.Removed.make({}))
 
       const refused = yield* preferences
-        .save({ member: prairieMarcus, language: Shipped.Enum.es })
+        .save({ member: prairieMarcus, language: readerTags.spanish })
         .pipe(withActingHeaders(marcusHeaders), Effect.flip)
       expect(refused).toEqual(NotSignedIn.make({ detail: AccessReason.cases.MembershipChanged.make({}) }))
     })
