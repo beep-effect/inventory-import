@@ -135,7 +135,7 @@ export declare namespace RunEntityId {
  * const b = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
  * const a = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
  * const targets = S.decodeResult(AnnotationTargets)([b, a, b])
- * Result.getOrThrow(Result.flatMap(targets, S.encodeResult(AnnotationTargets))) // => [a, b]
+ * targets.pipe(Result.flatMap(S.encodeResult(AnnotationTargets)), Result.getOrThrow) // => [a, b]
  * ```
  *
  * @category schemas
