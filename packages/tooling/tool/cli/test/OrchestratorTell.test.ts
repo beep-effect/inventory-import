@@ -50,6 +50,8 @@ import type { ToldRecordShape } from "../src/commands/Orchestrator/ToldRecord.se
 import { ToldRecord } from "../src/commands/Orchestrator/ToldRecord.service.ts"
 import type { ThreadPost } from "../src/commands/Orchestrator/Wake.schema.ts"
 import { SessionFacts } from "../src/commands/Pr/Provenance.schema.ts"
+import buildLog from "./fixtures/TellBuildLog.fixture.json" with { type: "json" }
+import fallowLog from "./fixtures/TellFallowLog.fixture.json" with { type: "json" }
 
 const now = DateTime.makeUnsafe("2026-12-10T12:00:00Z")
 
@@ -92,9 +94,8 @@ const log = A.join(
 )
 
 describe("orchestrator tell's rules", () => {
-  it("cuts the failing step's output to its first error, without stamps, colours or the runner's echo", () => {
+  it("cuts the failing step's output to the lines that name a refusal, without stamps, colours or the runner's echo", () => {
     expect(refusalLines(log)).toStrictEqual([
-      "laws:check",
       "empty-checks: src/a.ts:3 an empty check",
       "##[error]Process completed with exit code 1."
     ])
@@ -135,6 +136,32 @@ describe("orchestrator tell's rules", () => {
       "  src/b.ts:121  form ?? fallback",
       "##[error]Process completed with exit code 1."
     ])
+  })
+
+  it("tells a similar-code review's FAIL line and every candidate whole, without the warnings before them", () => {
+    const told = toldJobOf({
+      job: failedJob({ pull: 1, jobId: 1, minutesAgo: 1, file: ciFile }),
+      log: A.join(fallowLog, "\n")
+    })
+    expect(A.length(told.lines)).toBe(9)
+    expect(told.more).toBe(0)
+    expect(A.some(told.lines, Str.includes("similar-code WARN"))).toBe(false)
+    expect(A.filter(told.lines, Str.includes("similar-code:candidate:v1:"))).toHaveLength(7)
+    expect(
+      A.every(
+        A.filter(told.lines, Str.includes("similar-code:candidate:v1:")),
+        (line) => Str.includes("review_key similar-code:review:v1:")(line) && !Str.endsWith("...")(line)
+      )
+    ).toBe(true)
+  })
+
+  it("tells a build's type errors and the task that failed, without its lint chatter or its summary", () => {
+    const lines = refusalLines(A.join(buildLog, "\n"))
+    expect(A.filter(lines, Str.includes("error TS"))).toHaveLength(16)
+    expect(A.some(lines, Str.includes("Failed:    @beep/text#check"))).toBe(true)
+    expect(A.some(lines, Str.includes("Found 1 warning"))).toBe(false)
+    expect(A.some(lines, Str.startsWith("  packages/foundation/modeling/text/test/doc-examples/"))).toBe(false)
+    expect(A.length(lines)).toBeLessThanOrEqual(TELL_LINES)
   })
 
   it("tells a job not told before that ended within the hour, oldest first, and never a hold", () => {
