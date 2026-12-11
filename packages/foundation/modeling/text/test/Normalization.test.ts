@@ -22,7 +22,10 @@ const oracles: { readonly [Normalization in TextNormalization]: (text: string) =
   Dehyphenate
 }
 
-const expectAligned = (input: string, normalized: NormalizedText, rewrite: (text: string) => string): void => {
+const expectAligned: {
+  (normalized: NormalizedText, rewrite: (text: string) => string): (input: string) => void
+  (input: string, normalized: NormalizedText, rewrite: (text: string) => string): void
+} = dual(3, (input: string, normalized: NormalizedText, rewrite: (text: string) => string): void => {
   const ends = A.reduce(normalized.segments, { from: 0, to: 0, kept: false }, (at, segment) => {
     expect([segment.from.unit, segment.to.unit], "every segment is UTF-16").toEqual(["Utf16CodeUnit", "Utf16CodeUnit"])
     expect([segment.from.start, segment.to.start], "segments are ordered and gap-free on both sides").toEqual([
@@ -48,7 +51,7 @@ const expectAligned = (input: string, normalized: NormalizedText, rewrite: (text
     Str.length(input),
     Str.length(normalized.text)
   ])
-}
+})
 
 const at: {
   (end: number): (start: number) => Position
