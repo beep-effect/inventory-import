@@ -6,6 +6,7 @@ state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/internal/patternKeysCode.ts
   - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
+  - packages/tooling/tool/cli/test/Kinds.test.ts
 ---
 
 Left open by [a UI package exports one pattern key per kind](2026-11-29-a-ui-package-exports-one-pattern-key-per-kind.md)

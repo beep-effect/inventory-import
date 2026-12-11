@@ -7,6 +7,7 @@ governs:
   - packages/tooling/tool/cli/src/commands/Laws/Boundaries.check.ts#tablesOnly
   - packages/tooling/tool/cli/src/commands/Laws/Kinds.schema.ts
   - packages/tooling/tool/cli/test/Boundaries.test.ts
+  - packages/tooling/tool/cli/test/Kinds.test.ts
 ---
 
 Raised by [goals/drizzle](../../../goals/drizzle/SPEC.md). One D1 database serves both contexts. Of the 65 foreign

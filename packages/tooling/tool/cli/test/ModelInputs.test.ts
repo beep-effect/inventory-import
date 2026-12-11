@@ -57,7 +57,7 @@ describe("laws model-inputs", () => {
     })
   )
 
-  // Before, this refusal advised adding "src/**/*.view.ts", which the ! glob would still take out.
+  // Before, this refusal advised adding a glob of every view under src, which the ! glob would still take out.
   it.effect(
     "takes out what a ! glob names, and names that glob to remove or narrow",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

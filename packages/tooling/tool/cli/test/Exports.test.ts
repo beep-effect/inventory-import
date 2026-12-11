@@ -29,8 +29,8 @@ describe("laws exports", () => {
     })
   )
 
-  // The kit's house files take pattern keys (2026-11-29, the kit's house files get pattern keys, the vendored files
-  // stay): `laws pattern-keys` holds those, so this law refuses a wildcard only into the vendored folders.
+  // The kit's house files take pattern keys: `laws pattern-keys` holds those, so this law refuses a wildcard only into the vendored folders.
+  // decision: 2026-11-29-the-kits-house-files-get-pattern-keys-the-vendored-files-stay
   it.effect(
     "leaves a pattern key into the kit's house files to laws pattern-keys",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, RepoError> {

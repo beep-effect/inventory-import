@@ -1,7 +1,11 @@
 /**
- * `beep app` and `beep ontology` hand every word after the group to those CLIs (Benjamin, 2026-12-03, "beep is the one
- * door"): each start here is the real entry, so the help printed is the forwarded CLI's own and the exit code is the
+ * `beep app` and `beep ontology` hand every word after the group to those CLIs, so `beep` is the one
+ * door: each start here is the real entry, so the help printed is the forwarded CLI's own and the exit code is the
  * one it ended with.
+ *
+ * **Details**
+ *
+ * decision: 2026-12-03-beep-is-the-one-door-to-every-cli
  *
  * @packageDocumentation
  */

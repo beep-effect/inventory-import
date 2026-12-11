@@ -5,6 +5,7 @@ date: 2026-11-30
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts
+  - packages/tooling/tool/cli/test/LedgerReads.test.ts
 ---
 
 `laws block-files` got its first ledger in step 6 of [goals/ui-grammar](../../../goals/ui-grammar/PLAN.md) (pull

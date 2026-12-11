@@ -5,6 +5,7 @@ date: 2026-11-29
 state: answered
 governs:
   - packages/tooling/tool/cli/src/commands/Laws/internal/ledger.ts
+  - packages/tooling/tool/cli/test/LedgerCarry.test.ts
 ---
 
 Raised by the dry run of 2026-11-29. The laws keep ledgers and exceptions that name files by path: 30 UI source
