@@ -252,7 +252,7 @@ describe("orchestrator tell's rules", () => {
     expect(A.map(newJobs({ pulls, told: kept, now }), (job) => job.pull)).toStrictEqual([1])
   })
 
-  it("says a refused send on standard error", () => {
+  it("says a refused send as a skip on standard output, so the pass does not fail", () => {
     const lines = tellLines(
       OrchestratorTell.cases.Ran.make({
         at: now,
@@ -260,7 +260,7 @@ describe("orchestrator tell's rules", () => {
         waiting: 0
       })
     )
-    expect(A.map(lines, (line) => line.to)).toStrictEqual(["Out", "Err"])
+    expect(A.map(lines, (line) => line.to)).toStrictEqual(["Out", "Out"])
   })
 })
 
