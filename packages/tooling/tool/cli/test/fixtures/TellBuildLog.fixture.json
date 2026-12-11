@@ -12,7 +12,7 @@
   "2026-12-10T23:56:52.2286474Z ##[endgroup]",
   "2026-12-10T23:56:52.2382144Z $ bun run packages/tooling/tool/cli/src/bin.main.ts -- check packages -- \"--filter=!@inventory/catalog-web\" \"--filter=!@beep/repo-cli\" \"--filter=!@inventory/catalog-domain\" \"--filter=!@inventory/docs\" \"--filter=!@inventory/app\" \"--filter=!@beep/agent-record\" \"--filter=!@inventory/model-app\" \"--filter=!@inventory/patches\" \"--filter=!@inventory/review\" \"--filter=!@inventory/client\" \"--filter=!@beep/vocabulary\" \"--filter=!@inventory/catalog-contract\" --summarize --continue \"--concurrency=2\"",
   "2026-12-10T23:56:52.5495389Z Memory: started at once: 14.1 GiB available and 3.0 GiB of swap free, at or above no memory floor (on CI, which the workstation's floor does not hold; BEEP_MEMORY_FLOOR_GIB names one there).",
-  "2026-12-10T23:56:52.5522189Z Check width: turbo runs 2 tasks at once (--concurrency), each vitest run 1 workers (VITEST_MAX_WORKERS). Counted as ~/.cache/beep/host-runs/2490-90cs4f.",
+  "2026-12-10T23:56:52.5522189Z Check width: turbo runs 2 tasks at once (--concurrency), each vitest run 1 workers (VITEST_MAX_WORKERS). Counted as .cache/beep/host-runs/2490-90cs4f.",
   "2026-12-10T23:56:52.5551958Z Cache: as the workflow sets it (CI); the runner adds nothing",
   "2026-12-10T23:56:52.7362265Z turbo: structured logs will capture all output (including potential secrets) to .turbo/check-output.pwx872.json",
   "2026-12-10T23:56:53.0384822Z ",
