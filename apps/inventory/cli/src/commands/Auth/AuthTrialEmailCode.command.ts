@@ -127,20 +127,45 @@ const requireLabeled = ({
     Effect.mapError(() => failed("Step 7 requires a plain @resend.dev test mailbox in AUTH_INTEGRATION_MAILBOX."))
   )
 
-/** The ids of the mail Resend lists now: a later lookup takes only a message that is not among them. */
-const listedIds = Resend.listEmails({ limit: 20 }).pipe(
+/** Recent mail read from Resend; used for pre-request snapshots and verifying no unverified code was sent. */
+const recentMail = Resend.listEmails({ limit: 20 }).pipe(
   Effect.retry({ times: 4, schedule: Schedule.spaced("2 seconds") }),
-  Effect.mapBoth({
-    onFailure: unread,
-    onSuccess: ({ data }) => HashSet.fromIterable(A.map(data, (mail) => mail.id))
-  })
+  Effect.mapError(unread)
 )
+
+/** The ids of the mail Resend lists now: a later lookup takes only a message that is not among them. */
+const listedIds = recentMail.pipe(Effect.map(({ data }) => HashSet.fromIterable(A.map(data, (mail) => mail.id))))
 
 const inboxWindow: Effect.Effect<InboxWindow, CommandFailed, Resend.ResendOpContext> = Effect.gen(function* () {
   const since = yield* DateTime.now.pipe(Effect.map(DateTime.subtract({ seconds: 5 })))
   const before = yield* listedIds
   return { since, before }
 })
+
+type ListedMail = {
+  readonly id: string
+  readonly to: ReadonlyArray<string>
+  readonly subject: string
+  readonly created_at: string
+}
+
+const matchingMail = (input: {
+  readonly data: ReadonlyArray<ListedMail>
+  readonly mailbox: string
+  readonly subject: string
+  readonly since: DateTime.Utc
+  readonly before: HashSet.HashSet<string>
+}): O.Option<ListedMail> => {
+  const target = Str.toLowerCase(input.mailbox)
+  return A.findFirst(
+    input.data,
+    (mail) =>
+      !HashSet.has(input.before, mail.id) &&
+      A.some(mail.to, (recipient) => Str.toLowerCase(recipient) === target) &&
+      mail.subject === input.subject &&
+      O.exists(DateTime.make(mail.created_at), DateTime.isGreaterThanOrEqualTo(input.since))
+  )
+}
 
 /**
  * The newest mail to `mailbox` with `subject` sent at or after `since` and not listed before the request, read
@@ -152,18 +177,16 @@ const deliveredMail = Effect.fn("TrialEmailCode.deliveredMail")(function* (input
   readonly since: DateTime.Utc
   readonly before: HashSet.HashSet<string>
 }): Effect.fn.Return<string, CommandFailed, Resend.ResendOpContext> {
-  const target = Str.toLowerCase(input.mailbox)
   const newest = Resend.listEmails({ limit: 20 }).pipe(
     Effect.mapError(unread),
     Effect.flatMap(({ data }) =>
-      A.findFirst(
+      matchingMail({
         data,
-        (mail) =>
-          !HashSet.has(input.before, mail.id) &&
-          A.some(mail.to, (recipient) => Str.toLowerCase(recipient) === target) &&
-          mail.subject === input.subject &&
-          O.exists(DateTime.make(mail.created_at), DateTime.isGreaterThanOrEqualTo(input.since))
-      ).pipe(
+        mailbox: input.mailbox,
+        subject: input.subject,
+        since: input.since,
+        before: input.before
+      }).pipe(
         Effect.fromOption,
         Effect.mapError(() => failed("Resend lists no matching mail sent to the mailbox since the request."))
       )
@@ -179,6 +202,20 @@ const deliveredMail = Effect.fn("TrialEmailCode.deliveredMail")(function* (input
     Effect.fromOption,
     Effect.mapError(() => failed("The delivered mail carries no text body."))
   )
+})
+
+const assertNoCodeDelivered = Effect.fn("TrialEmailCode.assertNoCodeDelivered")(function* (
+  input: InboxWindow & { readonly mailbox: string; readonly what: string }
+): Effect.fn.Return<void, CommandFailed, Resend.ResendOpContext> {
+  const { data } = yield* recentMail
+  const leaked = matchingMail({
+    data,
+    mailbox: input.mailbox,
+    subject: codeSubject,
+    since: input.since,
+    before: input.before
+  })
+  if (O.isSome(leaked)) return yield* failed(`${input.what} delivered a code mail to the unverified address.`)
 })
 
 /** Extract the six-digit code from the newest code mail delivered to `mailbox` after `since`. */
@@ -307,6 +344,7 @@ const verifyUnverifiedAddressFlow = Effect.fn("TrialEmailCode.verifyUnverifiedAd
   readonly verifyAddress: string
 }): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient | Resend.ResendOpContext> {
   const { origin, verifyAddress } = input
+  const signInWindow = yield* inboxWindow
   yield* postChecked({
     origin,
     path: "/api/auth/email-otp/send-verification-otp",
@@ -323,6 +361,12 @@ const verifyUnverifiedAddressFlow = Effect.fn("TrialEmailCode.verifyUnverifiedAd
     refusal: O.some("INVALID_OTP"),
     what: "Signing in by code while unverified"
   })
+  yield* assertNoCodeDelivered({
+    ...signInWindow,
+    mailbox: verifyAddress,
+    what: "Sign-in code request for an unverified address"
+  })
+  const resetWindow = yield* inboxWindow
   yield* postChecked({
     origin,
     path: "/api/auth/email-otp/request-password-reset",
@@ -337,6 +381,11 @@ const verifyUnverifiedAddressFlow = Effect.fn("TrialEmailCode.verifyUnverifiedAd
     body: { email: verifyAddress, otp: "000000", password: cleanResetPassword },
     what: "Resetting password while unverified",
     refusal: "INVALID_OTP"
+  })
+  yield* assertNoCodeDelivered({
+    ...resetWindow,
+    mailbox: verifyAddress,
+    what: "Password-reset request for an unverified address"
   })
   const verifyCode = yield* requested({ origin, mailbox: verifyAddress, type: "email-verification" })
   yield* postChecked({

@@ -83,6 +83,8 @@ type RouteContext = {
 const createStageTwin = (options?: {
   readonly badInvitationText?: boolean
   readonly skipEmailChangeSessionUpdate?: boolean
+  readonly sendUnverifiedSignInCode?: boolean
+  readonly sendUnverifiedResetCode?: boolean
 }) => {
   const knownUsers: Record<string, boolean> = { [baseMailbox]: true, [reviewerEmail]: true }
   const verifiedUsers: Record<string, boolean> = { [baseMailbox]: true, [reviewerEmail]: true }
@@ -145,7 +147,7 @@ const createStageTwin = (options?: {
     const type = fieldText({ record: ctx.body, key: "type" })
     const known = knownUsers[email] === true || email === verifyUserEmail
     if (!known) return Response.json({ success: true })
-    if (type === "sign-in" && verifiedUsers[email] === true) {
+    if (type === "sign-in" && (verifiedUsers[email] === true || options?.sendUnverifiedSignInCode === true)) {
       issueCode({ key: `sign-in:${email}`, to: email })
       return Response.json({ success: true })
     }
@@ -230,7 +232,9 @@ const createStageTwin = (options?: {
 
   const handleRequestPasswordReset = (ctx: RouteContext): Response => {
     const email = fieldText({ record: ctx.body, key: "email", lower: true })
-    if (verifiedUsers[email] === true) issueCode({ key: `forget-password:${email}`, to: email })
+    if (verifiedUsers[email] === true || options?.sendUnverifiedResetCode === true) {
+      issueCode({ key: `forget-password:${email}`, to: email })
+    }
     return Response.json({ success: true })
   }
 
@@ -376,6 +380,39 @@ it.effect(
     assertFailure(
       ran.result,
       CommandFailed.make({ message: "Step 7 requires a plain @resend.dev test mailbox in AUTH_INTEGRATION_MAILBOX." })
+    )
+  })
+)
+
+it.effect(
+  "step 7: fails when a sign-in or password-reset code is sent to an unverified address",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const leakedSignIn = createStageTwin({ sendUnverifiedSignInCode: true })
+    const failedSignIn = yield* ranAgainst({
+      command: authTrialEmailCodeCommand,
+      words: ["trial-email-code", "--no-expiry"],
+      env,
+      fetch: leakedSignIn.fetch
+    })
+    assertFailure(
+      failedSignIn.result,
+      CommandFailed.make({
+        message: "Sign-in code request for an unverified address delivered a code mail to the unverified address."
+      })
+    )
+
+    const leakedReset = createStageTwin({ sendUnverifiedResetCode: true })
+    const failedReset = yield* ranAgainst({
+      command: authTrialEmailCodeCommand,
+      words: ["trial-email-code", "--no-expiry"],
+      env,
+      fetch: leakedReset.fetch
+    })
+    assertFailure(
+      failedReset.result,
+      CommandFailed.make({
+        message: "Password-reset request for an unverified address delivered a code mail to the unverified address."
+      })
     )
   })
 )

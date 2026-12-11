@@ -158,6 +158,7 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
   readonly databaseId: string
   readonly mailbox: string
   readonly unverifiedMailbox: string
+  readonly changedMailbox: string
 }): Effect.fn.Return<void, CommandFailed, CfCredentials | HttpClient.HttpClient> {
   const roster = yield* D1.queryDatabase({
     accountId: input.accountId,
@@ -207,7 +208,7 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
         ON CONFLICT(id) DO NOTHING`
       },
       {
-        sql: 'SELECT 1 AS present FROM "user" WHERE (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?)',
+        sql: 'SELECT 1 AS present FROM "user" WHERE (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND email=?) OR (id=? AND (email=? OR email=?))',
         params: [
           "usr_dana",
           input.mailbox,
@@ -222,7 +223,8 @@ const prepareD1Roster = Effect.fn("auth.prepareD1Roster")(function* (input: {
           "usr_northline_only",
           northlineOnlyEmail,
           "usr_unverified",
-          input.unverifiedMailbox
+          input.unverifiedMailbox,
+          input.changedMailbox
         ]
       }
     ]
@@ -240,6 +242,7 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
   readonly pool: Pool
   readonly mailbox: string
   readonly unverifiedMailbox: string
+  readonly changedMailbox: string
   readonly password: string
   readonly danaPassword: O.Option<string>
   readonly operatorPassword: string
@@ -296,7 +299,7 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
   const existing = yield* Effect.tryPromise({
     try: () =>
       input.pool.query(
-        'SELECT id FROM "user" WHERE (id=$1 AND email=$2 AND "emailVerified") OR (id=$3 AND email=$4) OR (id=$5 AND email=$6) OR (id=$7 AND email=$8) OR (id=$9 AND email=$10) OR (id=$11 AND email=$12) OR (id=$13 AND email=$14 AND NOT "emailVerified")',
+        'SELECT id FROM "user" WHERE (id=$1 AND email=$2 AND "emailVerified") OR (id=$3 AND email=$4) OR (id=$5 AND email=$6) OR (id=$7 AND email=$8) OR (id=$9 AND email=$10) OR (id=$11 AND email=$12) OR (id=$13 AND ((email=$14 AND NOT "emailVerified") OR (email=$15 AND "emailVerified")))',
         [
           "usr_dana",
           input.mailbox,
@@ -311,7 +314,8 @@ const preparePostgresRoster = Effect.fn("auth.preparePostgresRoster")(function* 
           "usr_northline_only",
           northlineOnlyEmail,
           "usr_unverified",
-          input.unverifiedMailbox
+          input.unverifiedMailbox,
+          input.changedMailbox
         ]
       ),
     catch: () => failed("The trial identities could not be read back.")
@@ -360,11 +364,19 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
   if (mailbox === trialReviewer || mailbox === operatorEmail || mailbox === operatorTwoEmail)
     return yield* failed("The controlled recipient must differ from the reviewer and operator accounts.")
   const unverifiedMailbox = O.getOrElse(labeledTrialMailbox({ mailbox, label: "verify" }), () => unverifiedFallback)
-  yield* prepareD1Roster({ accountId: input.accountId, databaseId: input.databaseId, mailbox, unverifiedMailbox })
+  const changedMailbox = O.getOrElse(labeledTrialMailbox({ mailbox, label: "changed" }), () => unverifiedFallback)
+  yield* prepareD1Roster({
+    accountId: input.accountId,
+    databaseId: input.databaseId,
+    mailbox,
+    unverifiedMailbox,
+    changedMailbox
+  })
   yield* preparePostgresRoster({
     pool,
     mailbox,
     unverifiedMailbox,
+    changedMailbox,
     password,
     danaPassword,
     operatorPassword,
@@ -377,6 +389,7 @@ const prepare = Effect.fn("auth.prepareTrial")(function* (input: {
     fixtures: [
       mailbox,
       unverifiedMailbox,
+      changedMailbox,
       trialReviewer,
       operatorEmail,
       operatorTwoEmail,
