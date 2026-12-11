@@ -155,6 +155,8 @@ jobs:
         run: bun run --silent beep app auth trial-operators
       - name: Rename Prairie, read it back, refuse a non-admin and keep delete closed (step 10)
         run: bun run --silent beep app auth trial-organization
+      - name: Verify teams, team permissions and defined roles on Prairie and Northline (step 11)
+        run: bun run --silent beep app auth trial-groups
       - name: Add, use and remove a passkey through a virtual authenticator (step 8)
         run: bun run --silent beep app auth trial-passkey
         env:

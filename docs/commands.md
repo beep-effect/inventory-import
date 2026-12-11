@@ -770,6 +770,7 @@ Sign-in's tables
 | `bun run beep app auth trial-device` | Check the OAuth device authorization grant, denial, reuse refusal and /mcp read on the integration stage |
 | `bun run beep app auth trial-directory` | Run the rest of the SCIM lifecycle on the dedicated stage and read the roster back |
 | `bun run beep app auth trial-email-code` | Check step 7's email-code rows on the integration stage, reading mail back through Resend |
+| `bun run beep app auth trial-groups` | Check teams, team permissions and defined roles on Prairie and Northline on the integration stage |
 | `bun run beep app auth trial-inbox` | Verify the controlled inbox domain and record Resend account usage. |
 | `bun run beep app auth trial-keys` | Check step 17's API key rows that the stage serves over HTTP |
 | `bun run beep app auth trial-mcp` | Check OAuth PKCE consent, JWKS verification, /mcp reads, revocation and member removal on the integration stage |

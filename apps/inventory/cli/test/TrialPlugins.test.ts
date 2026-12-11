@@ -17,6 +17,7 @@ import { organizationKeyConfigId } from "@inventory/access-host/OrganizationKeys
 
 import { CommandFailed } from "../src/Cli.errors.ts"
 import { authTrialDeviceCommand } from "../src/commands/Auth/AuthTrialDevice.command.ts"
+import { authTrialGroupsCommand } from "../src/commands/Auth/AuthTrialGroups.command.ts"
 import { authTrialKeysCommand } from "../src/commands/Auth/AuthTrialKeys.command.ts"
 import { authTrialMcpCommand } from "../src/commands/Auth/AuthTrialMcp.command.ts"
 import { authTrialOperatorsCommand } from "../src/commands/Auth/AuthTrialOperators.command.ts"
@@ -472,5 +473,122 @@ it.effect(
     })
     const ran = yield* ranAgainst({ command: authTrialDeviceCommand, words: ["trial-device"], env, fetch })
     assertFailure(ran.result, CommandFailed.make({ message: "Reusing a device code did not return invalid_grant." }))
+  })
+)
+
+const groups = [
+  session("operator"),
+  session("as-dana"),
+  () => Response.json({ id: "org_northline" }),
+  () => Response.json({ _tag: "Forbidden" }, { status: 403 }),
+  session("operator-again"),
+  session("operator-2"),
+  session("as-dana-2"),
+  () => Response.json({ id: "org_northline" }),
+  () => Response.json({ code: "YOU_ARE_NOT_ALLOWED_TO_CREATE_A_TEAM", message: "Forbidden" }, { status: 403 }),
+  session("operator-2-again"),
+  session("reviewer"),
+  () => Response.json({ id: "org_prairie" }),
+  () => Response.json({ id: "team_1", name: "Trial floor", members: [] }),
+  () => Response.json({ id: "team_1", name: "Trial warehouse", members: [] }),
+  () => Response.json({ id: "team_1", name: "Trial warehouse", members: ["mem_dana"] }),
+  () => Response.json({ _tag: "GroupNotFound" }, { status: 404 }),
+  () =>
+    Response.json(
+      { code: "USER_IS_NOT_A_MEMBER_OF_THE_ORGANIZATION", message: "User is not a member of the organization" },
+      { status: 400 }
+    ),
+  () => Response.json({ id: "team_1", name: "Trial warehouse", members: [] }),
+  () => new Response(null, { status: 204 }),
+  () => Response.json([]),
+  () => Response.json({ _tag: "DefinedRoleRefused" }, { status: 409 }),
+  () => Response.json({ name: "team-creator", base: "admin" }),
+  () => Response.json([{ name: "team-creator", base: "admin" }]),
+  () => Response.json({ memberId: "mem_reviewer", name: "team-creator" }),
+  () => Response.json([{ memberId: "mem_reviewer", name: "team-creator" }]),
+  () => Response.json({ id: "team_prairie", name: "Scoped Prairie team", organizationId: "org_prairie" }),
+  () =>
+    Response.json(
+      { code: "DEFINED_ROLE_TEAM", message: "That defined role does not include this team change." },
+      { status: 403 }
+    ),
+  () =>
+    Response.json(
+      { code: "DEFINED_ROLE_TEAM", message: "That defined role does not include this team change." },
+      { status: 403 }
+    ),
+  () => Response.json({ id: "org_northline" }),
+  () => Response.json({ id: "team_northline", name: "Northline open team", organizationId: "org_northline" }),
+  () => Response.json({ id: "team_northline", name: "Northline renamed team" }),
+  () => Response.json({ message: "Team removed successfully." }),
+  () => Response.json({ id: "org_prairie" }),
+  () => new Response(null, { status: 204 }),
+  () => Response.json([]),
+  () => Response.json({ id: "team_prairie", name: "Prairie restored team" }),
+  () => Response.json({ message: "Team removed successfully." })
+]
+
+it.effect(
+  "step 11: verifies team permissions, cross-org refusal and defined role lifecycle",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({ answers: groups })
+    const ran = yield* ranAgainst({ command: authTrialGroupsCommand, words: ["trial-groups"], env, fetch })
+    assertSuccess(ran.result, undefined)
+    expect(sentPaths(fetch)).toEqual([
+      "/api/auth/sign-in/email",
+      "/api/auth/admin/impersonate-user",
+      "/api/auth/organization/set-active",
+      "/api/v1/people/teams",
+      "/api/auth/admin/stop-impersonating",
+      "/api/auth/sign-in/email",
+      "/api/auth/admin/impersonate-user",
+      "/api/auth/organization/set-active",
+      "/api/auth/organization/create-team",
+      "/api/auth/admin/stop-impersonating",
+      "/api/auth/sign-in/email",
+      "/api/auth/organization/set-active",
+      "/api/v1/people/teams",
+      "/api/v1/people/teams/team_1",
+      "/api/v1/people/teams/team_1/members",
+      "/api/v1/people/teams/team_1/members",
+      "/api/auth/organization/add-team-member",
+      "/api/v1/people/teams/team_1/members/mem_dana",
+      "/api/v1/people/teams/team_1",
+      "/api/v1/people/teams",
+      "/api/v1/people/roles",
+      "/api/v1/people/roles",
+      "/api/v1/people/roles",
+      "/api/v1/people/roles/grants",
+      "/api/v1/people/roles/grants",
+      "/api/auth/organization/create-team",
+      "/api/auth/organization/update-team",
+      "/api/auth/organization/remove-team",
+      "/api/auth/organization/set-active",
+      "/api/auth/organization/create-team",
+      "/api/auth/organization/update-team",
+      "/api/auth/organization/remove-team",
+      "/api/auth/organization/set-active",
+      "/api/v1/people/roles/grants/mem_reviewer",
+      "/api/v1/people/roles/grants",
+      "/api/auth/organization/update-team",
+      "/api/auth/organization/remove-team"
+    ])
+  })
+)
+
+it.effect(
+  "step 11: fails when a restricted team update returns an unexpected refusal code",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: groups,
+      overrides: {
+        26: () => Response.json({ code: "OTHER", message: "Other" }, { status: 403 })
+      }
+    })
+    const ran = yield* ranAgainst({ command: authTrialGroupsCommand, words: ["trial-groups"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({ message: "A restricted Prairie team update returned an unexpected refusal code." })
+    )
   })
 )

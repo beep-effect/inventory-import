@@ -15,6 +15,7 @@ import { authTrialChallengeCommand } from "./AuthTrialChallenge.command.ts"
 import { authTrialDeviceCommand } from "./AuthTrialDevice.command.ts"
 import { authTrialDirectoryCommand } from "./AuthTrialDirectory.command.ts"
 import { authTrialEmailCodeCommand } from "./AuthTrialEmailCode.command.ts"
+import { authTrialGroupsCommand } from "./AuthTrialGroups.command.ts"
 import { authTrialInboxCommand } from "./AuthTrialInbox.command.ts"
 import { authTrialKeysCommand } from "./AuthTrialKeys.command.ts"
 import { authTrialMcpCommand } from "./AuthTrialMcp.command.ts"
@@ -44,6 +45,7 @@ export const authCommand = Command.make("auth").pipe(
     authTrialDeviceCommand,
     authTrialDirectoryCommand,
     authTrialEmailCodeCommand,
+    authTrialGroupsCommand,
     authTrialInboxCommand,
     authTrialKeysCommand,
     authTrialMcpCommand,
