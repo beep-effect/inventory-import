@@ -7,6 +7,8 @@
  * break is that it rewrites only places the law refuses, each one only where `Effect.fnUntraced` runs the body as it
  * ran.
  *
+ * **Details**
+ *
  * decision: 2026-12-01-four-law-candidates-start-as-laws
  *
  * @packageDocumentation

@@ -364,7 +364,10 @@ const plain: ReadonlyArray<Layer> = [...words, ...outside]
  * `plain` but the review region, for `schema`: the UI layers stop holding `schema` once their files are values,
  * and the review region's are since its files split, one for each shape.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape
+ *
  */
 const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer !== "review")
 /**
@@ -375,9 +378,12 @@ const plainButTheReview: ReadonlyArray<Layer> = A.filter(plain, (layer) => layer
  * (`opensToOthers`), the client (`opensFromTheClient`), the review region (`opensFromTheReview`); the app's web folder
  * opens none.
  *
+ * **Details**
+ *
  * decision: 2026-11-30-a-slices-web-package-opens-the-kinds-the-app-reads
  * decision: 2026-12-02-access-web-opens-its-value-and-browser-files
  * decision: 2026-11-30-each-ui-package-opens-the-kinds-others-read-of-it
+ *
  */
 const opensToTheApp: ReadonlyArray<Layer> = ["web"]
 /**
@@ -442,15 +448,21 @@ const placed: {
 /**
  * What a UI layer's `.value.ts` declares: a shape another file imports.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-a-ui-shape-is-a-file-for-each-exported-shape
+ *
  */
 const aUiShape = "one exported UI shape, the file named for it, with its helpers and the lists only it uses"
 
 /**
  * What a UI layer's `.hook.ts` declares: React hooks, and the React contexts they read.
  *
+ * **Details**
+ *
  * decision: 2026-11-29-the-ui-layers-batch-of-kinds
  * decision: 2026-11-30-a-hook-file-also-holds-the-react-contexts-its-hooks-read
+ *
  */
 const useFunctions = "use<X> functions, each a React hook, and the React contexts they read"
 

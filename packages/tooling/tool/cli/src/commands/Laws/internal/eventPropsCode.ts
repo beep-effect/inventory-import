@@ -5,9 +5,9 @@
  * not break: only what the file itself writes is read, with no type checker, so the answer never depends on another
  * file.
  *
- * decision: 2026-11-29-four-smaller-conventions-join-the-ui-grammar
- *
  * **Details**
+ *
+ * decision: 2026-11-29-four-smaller-conventions-join-the-ui-grammar
  *
  * A prop is a member (a property signature) of one of these, declared in the file:
  *
