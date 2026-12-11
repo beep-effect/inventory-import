@@ -228,6 +228,15 @@ it.effect(
 const operatorForbidden = () =>
   Response.json({ code: "OPERATOR_FORBIDDEN", message: "Only a named operator may do this" }, { status: 403 })
 
+const membershipForbidden = () =>
+  Response.json(
+    { _tag: "Forbidden", detail: { _tag: "OperatorMembership", organization: "Prairie" }, required: "admin" },
+    { status: 403 }
+  )
+
+const changeMembershipForbidden = () =>
+  Response.json({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP", message: "Forbidden" }, { status: 403 })
+
 const operators = [
   session("admin"),
   operatorForbidden,
@@ -272,21 +281,23 @@ const operators = [
   () => Response.json({ id: "org_prairie" }),
   operatorForbidden,
   () => Response.json({ code: "OPERATOR_CANNOT_SET_PASSWORD", message: "Forbidden" }, { status: 403 }),
-  () => Response.json({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP", message: "Forbidden" }, { status: 403 }),
-  () => Response.json({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP", message: "Forbidden" }, { status: 403 }),
-  () =>
-    Response.json(
-      { _tag: "Forbidden", detail: { _tag: "OperatorMembership", organization: "Prairie" }, required: "admin" },
-      { status: 403 }
-    ),
-  () => Response.json({ id: "team_audit", name: "Operator audit team" }),
+  changeMembershipForbidden,
+  changeMembershipForbidden,
+  changeMembershipForbidden,
+  changeMembershipForbidden,
+  membershipForbidden,
+  membershipForbidden,
+  membershipForbidden,
+  () => Response.json({ _tag: "Success", success: { id: "imp_audit" } }),
+  () => Response.json({ _tag: "Success", success: { seq: 0, rows: 1 } }),
+  () => Response.json({ _tag: "Success", success: { press: { seen: 0 } } }),
   () => new Response(null, { status: 204 }),
   () =>
     Response.json([
       {
         actorId: "mem_reviewer",
         actorName: "Trial reviewer",
-        action: "DeletedTeam",
+        action: "UploadedAFile",
         operator: "Trial operator"
       }
     ]),
@@ -336,9 +347,15 @@ it.effect(
       "/api/auth/change-password",
       "/api/auth/organization/update-member-role",
       "/api/auth/organization/invite-member",
+      "/api/auth/organization/create-team",
+      "/api/auth/organization/create-role",
       "/api/v1/people/mem_dana/role",
       "/api/v1/people/teams",
-      "/api/v1/people/teams/team_audit",
+      "/api/v1/people/roles",
+      "/api/v1/imports/uploads",
+      "/api/v1/imports/uploads/imp_audit/chunks",
+      "/api/v1/imports/uploads/imp_audit/finish",
+      "/api/v1/imports/imp_audit",
       "/api/v1/activity",
       "/api/auth/admin/stop-impersonating",
       "/api/auth/get-session"
@@ -374,7 +391,7 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
       answers: operators,
-      overrides: { 30: () => Response.json({ memberId: "mem_dana", role: "viewer" }) }
+      overrides: { 32: () => Response.json({ memberId: "mem_dana", role: "viewer" }) }
     })
     const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
     assertFailure(
@@ -388,17 +405,51 @@ it.effect(
 )
 
 it.effect(
-  "step 12: fails when team activity lacks operator attribution while impersonating",
+  "step 12: fails when People API team creation succeeds while impersonating",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: operators,
+      overrides: { 33: () => Response.json({ id: "team_refused", name: "Refused operator team" }) }
+    })
+    const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({
+        message: "Creating a team on People API while impersonating an admin did not return HTTP 403 (got HTTP 200)."
+      })
+    )
+  })
+)
+
+it.effect(
+  "step 12: fails when People API role definition succeeds while impersonating",
+  Effect.fnUntraced(function* (): Effect.fn.Return<void> {
+    const fetch = answering({
+      answers: operators,
+      overrides: { 34: () => Response.json({ name: "operator-refused-role", base: "admin" }) }
+    })
+    const ran = yield* ranAgainst({ command: authTrialOperatorsCommand, words: ["trial-operators"], env, fetch })
+    assertFailure(
+      ran.result,
+      CommandFailed.make({
+        message: "Defining a role on People API while impersonating an admin did not return HTTP 403 (got HTTP 200)."
+      })
+    )
+  })
+)
+
+it.effect(
+  "step 12: fails when upload activity lacks operator attribution while impersonating",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const fetch = answering({
       answers: operators,
       overrides: {
-        33: () =>
+        39: () =>
           Response.json([
             {
               actorId: "mem_reviewer",
               actorName: "Trial reviewer",
-              action: "DeletedTeam",
+              action: "UploadedAFile",
               operator: null
             }
           ])

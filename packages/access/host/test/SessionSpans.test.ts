@@ -42,7 +42,7 @@ import { SessionLookup } from "@inventory/kernel/SessionLookup"
 import type { StorageUnavailable } from "@inventory/kernel/Storage"
 
 import { $I } from "../src/internal/identity.ts"
-import { danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
+import { dana, danaAccount, danaMembership, danaSession, sevenDayExpiry } from "./support/dana.ts"
 
 const twins = accessMemory({ accounts: [danaAccount], memberships: [danaMembership] })
 const danaSignedIn = BetterAuthTest.signedIn(danaSession(sevenDayExpiry))

@@ -1,9 +1,10 @@
 /**
  * On the deployed integration stage, on its seeded accounts only: an organization admin who is not a named
  * operator is refused, unserved admin routes stay closed, self-actions are refused, banning revokes active sessions
- * and blocks sign-in until unbanned, impersonation of a person is marked for at most an hour with password and
- * membership guardrails on both Better Auth and the People API, team audit lines name the operator beside the actor,
- * and ending impersonation returns the operator's own session.
+ * and blocks sign-in until unbanned, impersonation of a person is marked for at most an hour with password,
+ * membership, team and defined-role guardrails on both Better Auth and the People API, uploads written during
+ * impersonation record the operator beside the actor on `/api/v1/activity`, and ending impersonation returns the
+ * operator's own session.
  *
  * @packageDocumentation
  */
@@ -77,32 +78,62 @@ export declare namespace Opened {
 }
 
 class OperatorMembershipRefusal extends S.Opaque<OperatorMembershipRefusal, { readonly brand: unique symbol }>()(
-  S.Struct({
-    _tag: S.Literal("Forbidden"),
-    detail: S.Struct({ _tag: S.String }).pipe(
-      S.annotateKey({ description: "The tagged reason the role write was refused" })
+  S.TaggedStruct("Forbidden", {
+    detail: S.TaggedStruct("OperatorMembership", {}).pipe(
+      S.annotateKey({ description: "The OperatorMembership refusal reason" })
     )
   }).pipe($I.annotate("OperatorMembershipRefusal", { description: "A People API 403 Forbidden envelope" }))
 ) {}
 
-class TrialTeam extends S.Opaque<TrialTeam, { readonly brand: unique symbol }>()(
-  S.Struct({
-    id: S.String,
-    name: S.String
-  }).pipe($I.annotate("TrialTeam", { description: "A team returned by the Inventory people API" }))
+class OperatorUploadStarted extends S.Opaque<OperatorUploadStarted, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Success", {
+    success: S.Struct({ id: S.String }).pipe(S.annotateKey({ description: "The staged upload identifier" }))
+  }).pipe(
+    $I.annotate("OperatorUploadStarted", {
+      description: "A successful start-upload outcome from /api/v1/imports/uploads"
+    })
+  )
 ) {}
 
-class TrialActivity extends S.Opaque<TrialActivity, { readonly brand: unique symbol }>()(
+class OperatorUploadFinished extends S.Opaque<OperatorUploadFinished, { readonly brand: unique symbol }>()(
+  S.TaggedStruct("Success", {
+    success: S.Struct({
+      press: S.OptionFromOptionalNullOr(
+        S.Struct({
+          seen: S.Int
+        })
+      )
+    }).pipe(S.annotateKey({ description: "The finished import view summary" }))
+  }).pipe(
+    $I.annotate("OperatorUploadFinished", {
+      description: "A successful finish-upload outcome from /api/v1/imports/uploads/:id/finish"
+    })
+  )
+) {}
+
+class OperatorTrialActivity extends S.Opaque<OperatorTrialActivity, { readonly brand: unique symbol }>()(
   S.Struct({
     actorId: S.String,
     actorName: S.String,
     action: S.String,
     operator: S.OptionFromOptionalNullOr(S.String)
-  }).pipe($I.annotate("TrialActivity", { description: "An activity row returned by the Inventory activity API" }))
+  }).pipe(
+    $I.annotate("OperatorTrialActivity", { description: "An activity row returned by the Inventory activity API" })
+  )
 ) {}
 
-const TrialActivities = S.Array(TrialActivity)
+const TrialActivities = S.Array(OperatorTrialActivity)
 const NullBody = S.Null
+
+const allTrue = (checks: ReadonlyArray<boolean>): boolean => A.every(checks, Boolean)
+
+const isAttributedUpload = (entry: OperatorTrialActivity): boolean =>
+  allTrue([
+    entry.actorId === "mem_reviewer",
+    entry.actorName === "Trial reviewer",
+    entry.action === "UploadedAFile",
+    O.exists(entry.operator, (name) => name === "Trial operator")
+  ])
 
 /** One Better Auth POST route expected to answer with a status and refusal code. */
 interface ExpectedRefusal {
@@ -323,7 +354,7 @@ const verifyBanAndSessionRevocation = Effect.fn("AuthTrialOperators.verifyBanAnd
         cookies: input.own,
         body: { userId: "usr_northline_only" },
         what: "Cleaning up Northline member ban"
-      }).pipe(Effect.ignore)
+      }).pipe(Effect.ignore({ log: "Warn", message: "Could not unban Northline member during cleanup" }))
     )
   )
 
@@ -344,12 +375,11 @@ const verifyBanAndSessionRevocation = Effect.fn("AuthTrialOperators.verifyBanAnd
   })
 })
 
-/** Verify marked 1-hour impersonation, password and membership guardrails, team audit attribution, and stop. */
-const verifyImpersonationAndAudit = Effect.fn("AuthTrialOperators.verifyImpersonationAndAudit")(function* (input: {
+/** Start impersonation as Trial reviewer, assert the marked 1-hour session, and select Prairie. */
+const verifyImpersonationStarted = Effect.fn("AuthTrialOperators.verifyImpersonationStarted")(function* (input: {
   readonly origin: string
   readonly own: Cookies.Cookies
-  readonly reviewerPassword: Redacted.Redacted<string>
-}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<Cookies.Cookies, CommandFailed, HttpClient.HttpClient> {
   const started = yield* send({
     origin: input.origin,
     method: "POST",
@@ -378,25 +408,33 @@ const verifyImpersonationAndAudit = Effect.fn("AuthTrialOperators.verifyImperson
     Duration.toMillis
   )
   yield* holds({
-    ok:
-      opened.user.id === "usr_reviewer" &&
-      opened.session.userId === "usr_reviewer" &&
-      O.exists(opened.session.impersonatedBy, (by) => by === "usr_operator") &&
-      O.exists(opened.session.impersonatorName, (name) => name === "Trial operator") &&
-      impersonationMillis > 55 * 60 * 1000 &&
-      impersonationMillis <= 60 * 60 * 1000 + 5_000,
+    ok: allTrue([
+      opened.user.id === "usr_reviewer",
+      opened.session.userId === "usr_reviewer",
+      O.exists(opened.session.impersonatedBy, (by) => by === "usr_operator"),
+      O.exists(opened.session.impersonatorName, (name) => name === "Trial operator"),
+      impersonationMillis > 55 * 60 * 1000,
+      impersonationMillis <= 60 * 60 * 1000 + 5_000
+    ]),
     message: "The impersonated session did not record the operator or the one-hour expiry bound."
   })
-
-  const asReviewerPrairie = yield* selectOrganization({
+  return yield* selectOrganization({
     origin: input.origin,
     cookies: asReviewer,
     organizationId: prairieId,
     what: "Selecting Prairie while impersonating Trial reviewer"
   })
+})
+
+/** Verify nested impersonation, password, membership, team and defined-role guardrails while impersonating. */
+const verifyImpersonationGuardrails = Effect.fn("AuthTrialOperators.verifyImpersonationGuardrails")(function* (input: {
+  readonly origin: string
+  readonly asReviewerPrairie: Cookies.Cookies
+  readonly reviewerPassword: Redacted.Redacted<string>
+}): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
   yield* expectRefusals({
     origin: input.origin,
-    cookies: asReviewerPrairie,
+    cookies: input.asReviewerPrairie,
     checks: [
       {
         path: "/api/auth/admin/impersonate-user",
@@ -428,103 +466,199 @@ const verifyImpersonationAndAudit = Effect.fn("AuthTrialOperators.verifyImperson
         status: 403,
         code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP",
         what: "Inviting a member on Better Auth while impersonating an admin"
+      },
+      {
+        path: "/api/auth/organization/create-team",
+        body: { name: "Refused operator team", organizationId: prairieId },
+        status: 403,
+        code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP",
+        what: "Creating a team on Better Auth while impersonating an admin"
+      },
+      {
+        path: "/api/auth/organization/create-role",
+        body: { organizationId: prairieId, role: "operator-refused-role" },
+        status: 403,
+        code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP",
+        what: "Creating a defined role on Better Auth while impersonating an admin"
       }
     ]
   })
 
-  const peopleRoleResponse = yield* send({
-    origin: input.origin,
-    method: "POST",
-    path: "/api/v1/people/mem_dana/role",
-    status: 403,
-    cookies: asReviewerPrairie,
-    body: { role: "viewer" },
-    what: "Changing membership on People API while impersonating an admin"
-  })
-  const peopleRefusal = yield* decoded({
-    response: peopleRoleResponse,
-    schema: OperatorMembershipRefusal,
-    what: "Changing membership on People API while impersonating an admin"
-  })
-  yield* holds({
-    ok: peopleRefusal.detail._tag === "OperatorMembership",
-    message: `People API refused role change with ${peopleRefusal.detail._tag} instead of OperatorMembership.`
-  })
+  const peopleRefusalChecks: ReadonlyArray<{
+    readonly path: string
+    readonly body: unknown
+    readonly what: string
+  }> = [
+    {
+      path: "/api/v1/people/mem_dana/role",
+      body: { role: "viewer" },
+      what: "Changing membership on People API while impersonating an admin"
+    },
+    {
+      path: "/api/v1/people/teams",
+      body: { name: "Refused operator team" },
+      what: "Creating a team on People API while impersonating an admin"
+    },
+    {
+      path: "/api/v1/people/roles",
+      body: {
+        name: "operator-refused-role",
+        base: "admin",
+        permissions: { organization: [], member: [], invitation: [], team: ["create"], ac: [] }
+      },
+      what: "Defining a role on People API while impersonating an admin"
+    }
+  ]
 
-  const createdTeamResponse = yield* send({
-    origin: input.origin,
-    method: "POST",
-    path: "/api/v1/people/teams",
-    status: 200,
-    cookies: asReviewerPrairie,
-    body: { name: "Operator audit team" },
-    what: "Creating a temporary Prairie team while impersonating an admin"
-  })
-  const createdTeam = yield* decoded({
-    response: createdTeamResponse,
-    schema: TrialTeam,
-    what: "Creating a temporary Prairie team while impersonating an admin"
-  })
-  yield* send({
-    origin: input.origin,
-    method: "DELETE",
-    path: `/api/v1/people/teams/${createdTeam.id}`,
-    status: 204,
-    cookies: asReviewerPrairie,
-    what: "Deleting the temporary Prairie team while impersonating an admin"
-  })
-
-  const activityResponse = yield* send({
-    origin: input.origin,
-    method: "GET",
-    path: "/api/v1/activity",
-    status: 200,
-    cookies: asReviewerPrairie,
-    what: "Reading Prairie activity after team actions while impersonating"
-  })
-  const entries = yield* decoded({
-    response: activityResponse,
-    schema: TrialActivities,
-    what: "Reading Prairie activity after team actions while impersonating"
-  })
-  yield* holds({
-    ok: A.some(
-      entries,
-      (entry) =>
-        entry.actorId === "mem_reviewer" &&
-        entry.actorName === "Trial reviewer" &&
-        (entry.action === "CreatedTeam" || entry.action === "DeletedTeam") &&
-        O.exists(entry.operator, (name) => name === "Trial operator")
-    ),
-    message: "Prairie activity did not name Trial operator beside Trial reviewer."
-  })
-
-  const returned = yield* stopImpersonating({
-    origin: input.origin,
-    cookies: asReviewerPrairie,
-    what: "Ending the sign-in as Trial reviewer"
-  })
-  const backResponse = yield* send({
-    origin: input.origin,
-    method: "GET",
-    path: "/api/auth/get-session",
-    status: 200,
-    cookies: returned,
-    what: "The operator's own session after"
-  })
-  const back = yield* decoded({
-    response: backResponse,
-    schema: Opened,
-    what: "The operator's own session"
-  })
-  yield* holds({
-    ok:
-      back.user.id === "usr_operator" &&
-      O.isNone(back.session.impersonatedBy) &&
-      O.isNone(back.session.impersonatorName),
-    message: "Ending the sign-in as Trial reviewer did not return the operator cleanly."
-  })
+  for (const check of peopleRefusalChecks) {
+    const response = yield* send({
+      origin: input.origin,
+      method: "POST",
+      path: check.path,
+      status: 403,
+      cookies: input.asReviewerPrairie,
+      body: check.body,
+      what: check.what
+    })
+    const refusal = yield* decoded({
+      response,
+      schema: OperatorMembershipRefusal,
+      what: check.what
+    })
+    yield* holds({
+      ok: refusal.detail._tag === "OperatorMembership",
+      message: `${check.what} failed with ${refusal.detail._tag} instead of OperatorMembership.`
+    })
+  }
 })
+
+/** Verify a Prairie upload while impersonating attributes the operator on `/api/v1/activity`, then stop. */
+const verifyImpersonatedActivityAndStop = Effect.fn("AuthTrialOperators.verifyImpersonatedActivityAndStop")(
+  function* (input: {
+    readonly origin: string
+    readonly asReviewerPrairie: Cookies.Cookies
+  }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
+    const startedResponse = yield* send({
+      origin: input.origin,
+      method: "POST",
+      path: "/api/v1/imports/uploads",
+      status: 200,
+      cookies: input.asReviewerPrairie,
+      body: {
+        key: "operator-audit-check",
+        head: {
+          fileName: "operator-audit.csv",
+          kind: "Csv",
+          sheet: null,
+          headerRowNumber: 1,
+          columns: [{ index: 0, letter: "A", label: "Code" }],
+          notes: []
+        },
+        rowCount: 1,
+        chunkCount: 1
+      },
+      what: "Starting a temporary Prairie upload while impersonating an admin"
+    })
+    const started = yield* decoded({
+      response: startedResponse,
+      schema: OperatorUploadStarted,
+      what: "Starting a temporary Prairie upload while impersonating an admin"
+    })
+    const uploadId = started.success.id
+
+    const finishedResponse = yield* Effect.gen(function* () {
+      yield* send({
+        origin: input.origin,
+        method: "PUT",
+        path: `/api/v1/imports/uploads/${uploadId}/chunks`,
+        status: 200,
+        cookies: input.asReviewerPrairie,
+        body: { seq: 0, rows: [{ rowNumber: 2, cells: [{ text: "OP-1" }] }] },
+        what: "Uploading a temporary Prairie chunk while impersonating an admin"
+      })
+      return yield* send({
+        origin: input.origin,
+        method: "POST",
+        path: `/api/v1/imports/uploads/${uploadId}/finish`,
+        status: 200,
+        cookies: input.asReviewerPrairie,
+        what: "Finishing the temporary Prairie upload while impersonating an admin"
+      })
+    }).pipe(
+      Effect.onError(() =>
+        send({
+          origin: input.origin,
+          method: "DELETE",
+          path: `/api/v1/imports/uploads/${uploadId}`,
+          status: 200,
+          cookies: input.asReviewerPrairie,
+          what: "Discarding the temporary Prairie upload"
+        }).pipe(Effect.ignore({ log: "Warn", message: "Could not discard temporary Prairie upload during cleanup" }))
+      )
+    )
+
+    const finished = yield* decoded({
+      response: finishedResponse,
+      schema: OperatorUploadFinished,
+      what: "Finishing the temporary Prairie upload while impersonating an admin"
+    })
+    const seen = O.match(finished.success.press, { onNone: () => 0, onSome: (picture) => picture.seen })
+    yield* send({
+      origin: input.origin,
+      method: "DELETE",
+      path: `/api/v1/imports/${uploadId}`,
+      status: 204,
+      cookies: input.asReviewerPrairie,
+      body: { commandId: "00000000-0000-4000-8000-000000000012", seen },
+      what: "Removing the temporary Prairie import while impersonating an admin"
+    })
+
+    const activityResponse = yield* send({
+      origin: input.origin,
+      method: "GET",
+      path: "/api/v1/activity",
+      status: 200,
+      cookies: input.asReviewerPrairie,
+      what: "Reading Prairie activity after upload actions while impersonating"
+    })
+    const entries = yield* decoded({
+      response: activityResponse,
+      schema: TrialActivities,
+      what: "Reading Prairie activity after upload actions while impersonating"
+    })
+    yield* holds({
+      ok: A.some(entries, isAttributedUpload),
+      message: "Prairie activity did not name Trial operator beside Trial reviewer."
+    })
+
+    const returned = yield* stopImpersonating({
+      origin: input.origin,
+      cookies: input.asReviewerPrairie,
+      what: "Ending the sign-in as Trial reviewer"
+    })
+    const backResponse = yield* send({
+      origin: input.origin,
+      method: "GET",
+      path: "/api/auth/get-session",
+      status: 200,
+      cookies: returned,
+      what: "The operator's own session after"
+    })
+    const back = yield* decoded({
+      response: backResponse,
+      schema: Opened,
+      what: "The operator's own session"
+    })
+    yield* holds({
+      ok: allTrue([
+        back.user.id === "usr_operator",
+        O.isNone(back.session.impersonatedBy),
+        O.isNone(back.session.impersonatorName)
+      ]),
+      message: "Ending the sign-in as Trial reviewer did not return the operator cleanly."
+    })
+  }
+)
 
 const verify = Effect.gen(function* () {
   const origin = yield* trialOrigin
@@ -541,7 +675,9 @@ const verify = Effect.gen(function* () {
   })
   yield* verifyClosedAndSelfRefusals({ origin, own })
   yield* verifyBanAndSessionRevocation({ origin, own, northlinePassword })
-  yield* verifyImpersonationAndAudit({ origin, own, reviewerPassword })
+  const asReviewerPrairie = yield* verifyImpersonationStarted({ origin, own })
+  yield* verifyImpersonationGuardrails({ origin, asReviewerPrairie, reviewerPassword })
+  yield* verifyImpersonatedActivityAndStop({ origin, asReviewerPrairie })
   yield* Console.log(
     "Verified operator refusals, closed admin routes, session revocation, ban/unban, marked 1-hour impersonation guardrails, and activity attribution."
   )

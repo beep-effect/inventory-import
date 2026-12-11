@@ -340,6 +340,20 @@ describe("named operators", () => {
       expect(invite.status).toBe(403)
       expect(invite.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
 
+      const teamCreate = yield* named.post({
+        path: "/organization/create-team",
+        body: { name: "Refused team", organizationId: "org_prairie" }
+      })
+      expect(teamCreate.status).toBe(403)
+      expect(teamCreate.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
+
+      const roleCreate = yield* named.post({
+        path: "/organization/create-role",
+        body: { organizationId: "org_prairie", role: "refused-role" }
+      })
+      expect(roleCreate.status).toBe(403)
+      expect(roleCreate.body).toMatchObject({ code: "OPERATOR_CANNOT_CHANGE_MEMBERSHIP" })
+
       const stopped = yield* named.post({ path: "/admin/stop-impersonating", body: {} })
       expect(stopped.status).toBe(200)
       expect(store.operatorActivity).toEqual([

@@ -12,6 +12,7 @@ import type * as Cause from "effect/Cause"
 import * as Effect from "effect/Effect"
 import * as Layer from "effect/Layer"
 import * as O from "effect/Option"
+import * as Result from "effect/Result"
 import * as Struct from "effect/Struct"
 import * as SecureRandom from "effect/crypto/SecureRandom"
 
@@ -19,7 +20,8 @@ import {
   AddTeamMember,
   CreateTeam,
   DefineRole,
-  GrantDefinedRole
+  GrantDefinedRole,
+  RenameTeam
 } from "@inventory/access-contract/People/Groups.payload"
 import {
   DefinedRoleRefused,
@@ -30,7 +32,6 @@ import type { DefinedRole } from "@inventory/access-contract/People/values/Defin
 import { adminPluginPermissions } from "@inventory/access-contract/People/values/PluginPermissions.value"
 import type { Team } from "@inventory/access-contract/People/values/Team.value"
 import { accessMemory } from "@inventory/access-domain/Access.memory"
-import { recentActivity } from "@inventory/access-domain/Activity/Activity.handler"
 import {
   addTeamMember,
   createTeam,
@@ -38,8 +39,13 @@ import {
   deleteTeam,
   grantRole,
   listGrants,
+  listRoles,
+  listTeams,
+  removeTeamMember,
+  renameTeam,
   revokeRole
 } from "@inventory/access-domain/People/Groups.handler"
+import { OperatorMembership } from "@inventory/access-domain/People/OperatorMembership.port"
 import { teamActionAllowed } from "@inventory/access-domain/People/PluginPermission.rules"
 import { MemberDirectory } from "@inventory/access-domain/Session/MemberDirectory.port"
 import { Forbidden } from "@inventory/kernel/AccessError"
@@ -153,31 +159,69 @@ layer(App)("teams and defined roles", (it) => {
       expect(after.role).toBe("admin")
     })
   )
+})
 
+layer(App)("operator refusals on teams and defined roles", (it) => {
   it.effect(
-    "records the acting operator on team audit lines when signed in as an admin",
+    "refuses named operators and impersonating operators from changing teams or defined roles while reads stay open",
     Effect.fnUntraced(function* (): Effect.fn.Return<void, Failure, Layer.Success<typeof App>> {
-      const actingOperator = DisplayName.make("Casey Operator")
-      const team = yield* createTeam(CreateTeam.make({ name: DisplayName.make("Floor") })).pipe(
-        as(dana),
-        Effect.provideService(ActingOperator, { name: actingOperator })
+      const team = yield* as(dana)(createTeam(CreateTeam.make({ name: DisplayName.make("Floor") })))
+      yield* as(dana)(addTeamMember({ id: team.id, command: AddTeamMember.make({ memberId: dana.member.id }) }))
+      yield* as(dana)(
+        defineRole(
+          DefineRole.make({
+            name: "floor-lead",
+            base: "admin",
+            permissions: Struct.assign(adminPluginPermissions, { team: ["create", "update"] as const })
+          })
+        )
       )
-      yield* deleteTeam(team.id).pipe(as(dana), Effect.provideService(ActingOperator, { name: actingOperator }))
-      const audit = yield* recentActivity().pipe(as(dana))
-      expect(A.take(audit, 2)).toEqual([
-        expect.objectContaining({
-          action: "DeletedTeam",
-          actorId: dana.member.id,
-          actorName: dana.member.name,
-          operator: O.some(actingOperator)
-        }),
-        expect.objectContaining({
-          action: "CreatedTeam",
-          actorId: dana.member.id,
-          actorName: dana.member.name,
-          operator: O.some(actingOperator)
+      yield* as(dana)(grantRole(GrantDefinedRole.make({ memberId: dana.member.id, name: "floor-lead" })))
+
+      const sentence =
+        "An operator cannot change memberships in Example Works (test). Ask another admin of Example Works (test) to make the change."
+      const refusalReason = (outcome: Result.Result<unknown, unknown>) =>
+        Result.match(outcome, {
+          onFailure: (error) => (Forbidden.is(error) ? error.reason : ""),
+          onSuccess: () => ""
         })
-      ])
+
+      const checkRefusedFor = Effect.fnUntraced(function* <R>(
+        wrap: <A, E, R2>(effect: Effect.Effect<A, E, R2>) => Effect.Effect<Result.Result<A, E>, never, R2 | R>
+      ): Effect.fn.Return<void, Failure, Layer.Success<typeof App> | R> {
+        const writeOutcomes = yield* Effect.all([
+          wrap(as(dana)(createTeam(CreateTeam.make({ name: DisplayName.make("Blocked") })))),
+          wrap(as(dana)(renameTeam({ id: team.id, command: RenameTeam.make({ name: DisplayName.make("Blocked") }) }))),
+          wrap(as(dana)(deleteTeam(team.id))),
+          wrap(as(dana)(addTeamMember({ id: team.id, command: AddTeamMember.make({ memberId: marcus.member.id }) }))),
+          wrap(as(dana)(removeTeamMember({ id: team.id, member: dana.member.id }))),
+          wrap(
+            as(dana)(
+              defineRole(DefineRole.make({ name: "blocked", base: "editor", permissions: adminPluginPermissions }))
+            )
+          ),
+          wrap(as(dana)(grantRole(GrantDefinedRole.make({ memberId: dana.member.id, name: "floor-lead" })))),
+          wrap(as(dana)(revokeRole(dana.member.id)))
+        ])
+        for (const outcome of writeOutcomes) {
+          expect(refusalReason(outcome)).toBe(sentence)
+        }
+      })
+
+      const actingName = DisplayName.make("Casey Operator")
+      yield* checkRefusedFor((effect) =>
+        effect.pipe(Effect.provideService(OperatorMembership, { held: true }), Effect.result)
+      )
+      yield* checkRefusedFor((effect) =>
+        effect.pipe(Effect.provideService(ActingOperator, { name: actingName }), Effect.result)
+      )
+
+      const readTeams = yield* listTeams().pipe(as(dana), Effect.provideService(ActingOperator, { name: actingName }))
+      const readRoles = yield* listRoles().pipe(as(dana), Effect.provideService(ActingOperator, { name: actingName }))
+      const readGrants = yield* listGrants().pipe(as(dana), Effect.provideService(ActingOperator, { name: actingName }))
+      expect(A.length(readTeams)).toBe(1)
+      expect(A.length(readRoles)).toBe(1)
+      expect(A.length(readGrants)).toBe(1)
     })
   )
 })

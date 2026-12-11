@@ -54,7 +54,21 @@ export const closedOperatorPaths = [
   "/admin/has-permission"
 ]
 
-const membershipPaths = ["/organization/update-member-role", "/organization/invite-member"]
+const membershipPaths = [
+  "/organization/update-member-role",
+  "/organization/invite-member",
+  "/organization/accept-invitation",
+  "/organization/reject-invitation",
+  "/organization/cancel-invitation",
+  "/organization/create-team",
+  "/organization/update-team",
+  "/organization/remove-team",
+  "/organization/add-team-member",
+  "/organization/remove-team-member",
+  "/organization/create-role",
+  "/organization/update-role",
+  "/organization/delete-role"
+]
 
 const refused: {
   (message: string): (code: string) => APIError
