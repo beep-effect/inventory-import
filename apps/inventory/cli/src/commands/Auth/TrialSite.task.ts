@@ -219,28 +219,20 @@ export const decoded = <A, I>(input: {
   )
 
 /**
- * The cookies a response set, over the ones already held.
+ * The cookies a response leaves active over the ones already held, dropping cookies whose value was cleared.
  *
  * @category programs
  */
 export const kept = (input: {
   readonly held: Cookies.Cookies
   readonly response: HttpClientResponse.HttpClientResponse
-}): Cookies.Cookies => Cookies.merge(input.held, input.response.cookies)
-
-/**
- * The cookies a response leaves active over the held jar, dropping cleared cookies whose value became empty.
- *
- * @category programs
- */
-export const updatedCookies = (input: {
-  readonly held: Cookies.Cookies
-  readonly response: HttpClientResponse.HttpClientResponse
-}): Cookies.Cookies => {
-  const merged = kept(input)
-  const active = A.filter(R.toEntries(Cookies.toRecord(merged)), ([, value]) => Str.isNonEmpty(value))
-  return Cookies.setAllUnsafe(Cookies.empty, active)
-}
+}): Cookies.Cookies =>
+  Cookies.merge(input.held, input.response.cookies).pipe(
+    Cookies.toRecord,
+    R.toEntries,
+    A.filter(([, value]) => Str.isNonEmpty(value)),
+    (active) => Cookies.setAllUnsafe(Cookies.empty, active)
+  )
 
 /**
  * Better Auth's refusal: its code and the words it said.

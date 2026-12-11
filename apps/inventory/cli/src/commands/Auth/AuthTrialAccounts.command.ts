@@ -12,6 +12,7 @@ import * as Console from "effect/Console"
 import * as DateTime from "effect/DateTime"
 import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
+import * as Num from "effect/Number"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
@@ -25,6 +26,8 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient"
 import type * as HttpClient from "effect/http/HttpClient"
 import type * as HttpClientResponse from "effect/http/HttpClientResponse"
 
+import { AuditTrail } from "@inventory/access-contract/Activity/AuditTrail.read"
+
 import { $I } from "../../../../src/internal/identity.ts"
 import type { CommandFailed } from "../../Cli.errors.ts"
 import { example } from "../../Door.data.ts"
@@ -33,26 +36,25 @@ import {
   exchange,
   failed,
   holds,
+  kept,
   northlineId,
   northlineOnly,
   operator,
   operatorTwo,
   prairieId,
   refusalOf,
-  reviewer,
   selectOrganization,
   send,
   signIn,
   signInReviewerPrairie,
-  trialCredentials,
-  updatedCookies
+  trialCredentials
 } from "./TrialSite.task.ts"
 
 const NullBody = S.Null.pipe($I.annotate("NullBody", { description: "A null JSON body returned when signed out" }))
 
 class TokenReply extends S.Opaque<TokenReply, { readonly brand: unique symbol }>()(
   S.Struct({
-    token: S.NonEmptyString.pipe(S.annotateKey({ description: "The issued handoff code" }))
+    token: S.RedactedFromValue(S.NonEmptyString).pipe(S.annotateKey({ description: "The issued handoff code" }))
   }).pipe($I.annotate("TokenReply", { description: "A response holding a handoff code" }))
 ) {}
 
@@ -72,13 +74,11 @@ class SessionInfo extends S.Opaque<SessionInfo, { readonly brand: unique symbol 
 
 class IdentitySession extends S.Opaque<IdentitySession, { readonly brand: unique symbol }>()(
   S.Struct({
-    status: S.String.pipe(S.annotateKey({ description: "The identity status" })),
-    actor: S.OptionFromOptionalKey(
-      S.Struct({
-        organizationId: S.String.pipe(S.annotateKey({ description: "The actor's active organization identifier" }))
-      })
-    ).pipe(S.annotateKey({ description: "The active actor when signed in" }))
-  }).pipe($I.annotate("IdentitySession", { description: "An Inventory identity session answer" }))
+    status: S.Literal("Ready").pipe(S.annotateKey({ description: "The settled identity status" })),
+    actor: S.Struct({
+      organizationId: S.String.pipe(S.annotateKey({ description: "The actor's active organization identifier" }))
+    }).pipe(S.annotateKey({ description: "The active actor" }))
+  }).pipe($I.annotate("IdentitySession", { description: "A ready Inventory identity session answer" }))
 ) {}
 
 class CurrentUsernameReply extends S.Opaque<CurrentUsernameReply, { readonly brand: unique symbol }>()(
@@ -91,7 +91,7 @@ class BrowserAccountEntry extends S.Opaque<BrowserAccountEntry, { readonly brand
   S.Struct({
     id: S.String.pipe(S.annotateKey({ description: "The account user identifier" })),
     name: S.String.pipe(S.annotateKey({ description: "The account display name" })),
-    email: S.String.pipe(S.annotateKey({ description: "The account email address" }))
+    email: S.RedactedFromValue(S.String).pipe(S.annotateKey({ description: "The account email address" }))
   }).pipe($I.annotate("BrowserAccountEntry", { description: "One account remembered on a shared browser" }))
 ) {}
 
@@ -156,11 +156,15 @@ class RecoveryActivityReply extends S.Opaque<RecoveryActivityReply, { readonly b
   }).pipe($I.annotate("RecoveryActivityReply", { description: "Private recovery activity response" }))
 ) {}
 
+const isUpperBase32 = Num.between({ minimum: 65, maximum: 90 })
+const isLowerBase32 = Num.between({ minimum: 97, maximum: 122 })
+const isDigitBase32 = Num.between({ minimum: 50, maximum: 55 })
+
 /** Decode one RFC 4648 Base32 character into a 5-bit value, or none when it is not Base32. */
 const base32Nibble = (code: number): O.Option<number> => {
-  if (code >= 65 && code <= 90) return O.some(code - 65)
-  if (code >= 97 && code <= 122) return O.some(code - 97)
-  if (code >= 50 && code <= 55) return O.some(code - 50 + 26)
+  if (isUpperBase32(code)) return O.some(code - 65)
+  if (isLowerBase32(code)) return O.some(code - 97)
+  if (isDigitBase32(code)) return O.some(code - 50 + 26)
   return O.none()
 }
 
@@ -172,7 +176,9 @@ const decodeBase32 = Effect.fn("TrialAccounts.decodeBase32")(function* (
   let value = 0
   const bytes: Array<number> = []
   for (let i = 0; i < encoded.length; i++) {
-    const code = encoded.charCodeAt(i)
+    const codeOption = Str.charCodeAt(encoded, i)
+    if (O.isNone(codeOption)) continue
+    const code = codeOption.value
     // Skip '=' padding (61) and whitespace (<= 32)
     if (code === 61 || code <= 32) continue
     const nibble = base32Nibble(code)
@@ -220,7 +226,8 @@ export const totpFromUri = Effect.fn("TrialAccounts.totpFromUri")(function* (inp
   })
   const digest = new Uint8Array(mac)
   const tail = digest[digest.length - 1]
-  const offset = P.isNumber(tail) ? tail & 0x0f : 0
+  if (!P.isNumber(tail)) return yield* failed("Unexpected HMAC digest length.")
+  const offset = tail & 0x0f
   const b0 = digest[offset]
   const b1 = digest[offset + 1]
   const b2 = digest[offset + 2]
@@ -258,7 +265,7 @@ const signInEmailInto = Effect.fn("TrialAccounts.signInEmailInto")(function* (in
     body: { email: input.email, password: Redacted.value(input.password) },
     what: input.what
   })
-  return { cookies: updatedCookies({ held: input.jar, response }), response }
+  return { cookies: kept({ held: input.jar, response }), response }
 })
 
 /** Sign out the active browser cookies and strip cleared cookies. */
@@ -276,7 +283,7 @@ const signOutJar = Effect.fn("TrialAccounts.signOutJar")(function* (input: {
     body: {},
     what: input.what
   })
-  return updatedCookies({ held: input.cookies, response })
+  return kept({ held: input.cookies, response })
 })
 
 /** Require `get-session` to return an active session belonging to `expectedUserId`. */
@@ -335,9 +342,7 @@ const assertIdentityOrganization = Effect.fn("TrialAccounts.assertIdentityOrgani
   })
   const identity = yield* decoded({ response, schema: IdentitySession, what: input.what })
   yield* holds({
-    ok:
-      identity.status === "Ready" &&
-      O.exists(identity.actor, (actor) => actor.organizationId === input.expectedOrganizationId),
+    ok: identity.actor.organizationId === input.expectedOrganizationId,
     message: `${input.what} did not place the actor in ${input.expectedOrganizationId}.`
   })
 })
@@ -376,7 +381,7 @@ const startHandoff = Effect.fn("TrialAccounts.startHandoff")(function* (input: {
   readonly origin: string
   readonly cookies: Cookies.Cookies
   readonly what: string
-}): Effect.fn.Return<string, CommandFailed, HttpClient.HttpClient> {
+}): Effect.fn.Return<Redacted.Redacted<string>, CommandFailed, HttpClient.HttpClient> {
   const response = yield* send({
     origin: input.origin,
     method: "POST",
@@ -405,7 +410,7 @@ const verifyBrowserHandoff = Effect.fn("TrialAccounts.verifyBrowserHandoff")(fun
     status: 403,
     code: "HANDOFF_ORIGIN",
     headers: { origin: "https://evil.example.test" },
-    body: { token },
+    body: { token: Redacted.value(token) },
     what: "Cross-origin browser handoff redemption"
   })
 
@@ -414,7 +419,7 @@ const verifyBrowserHandoff = Effect.fn("TrialAccounts.verifyBrowserHandoff")(fun
       origin: input.origin,
       method: "POST",
       path: "/api/auth/browser-handoff/redeem",
-      body: { token },
+      body: { token: Redacted.value(token) },
       what: label
     })
   const [raceA, raceB] = yield* Effect.all(
@@ -444,7 +449,7 @@ const verifyBrowserHandoff = Effect.fn("TrialAccounts.verifyBrowserHandoff")(fun
     what: "Winning racing handoff redemption"
   })
   yield* holds({ ok: winnerStatus.status, message: "Winning handoff redemption returned status=false." })
-  const receiver = updatedCookies({ held: Cookies.empty, response: winnerResponse })
+  const receiver = kept({ held: Cookies.empty, response: winnerResponse })
 
   yield* assertRefusal({
     origin: input.origin,
@@ -452,7 +457,7 @@ const verifyBrowserHandoff = Effect.fn("TrialAccounts.verifyBrowserHandoff")(fun
     path: "/api/auth/browser-handoff/redeem",
     status: 400,
     code: "HANDOFF_REFUSED",
-    body: { token },
+    body: { token: Redacted.value(token) },
     what: "Reusing redeemed handoff code"
   })
 
@@ -494,7 +499,7 @@ const verifyBrowserHandoff = Effect.fn("TrialAccounts.verifyBrowserHandoff")(fun
     path: "/api/auth/browser-handoff/redeem",
     status: 400,
     code: "HANDOFF_REFUSED",
-    body: { token: revokedToken },
+    body: { token: Redacted.value(revokedToken) },
     what: "Redeeming handoff code from signed-out session"
   })
   yield* signOutJar({ origin: input.origin, cookies: receiver, what: "Cleaning up handoff receiver session" })
@@ -538,7 +543,7 @@ const signInUsername = Effect.fn("TrialAccounts.signInUsername")(function* (inpu
     body: { username: input.username, password: Redacted.value(input.password) },
     what: input.what
   })
-  const cookies = updatedCookies({ held: Cookies.empty, response })
+  const cookies = kept({ held: Cookies.empty, response })
   yield* assertSessionUser({
     origin: input.origin,
     cookies,
@@ -714,7 +719,7 @@ const rememberBrowserAccount = Effect.fn("TrialAccounts.rememberBrowserAccount")
   })
   const reply = yield* decoded({ response, schema: StatusReply, what: input.what })
   yield* holds({ ok: reply.status, message: `${input.what} returned status=false.` })
-  return updatedCookies({ held: input.cookies, response })
+  return kept({ held: input.cookies, response })
 })
 
 /** Verify multi-session switching across organizations, stale tab refusal, single removal and shared sign-out. */
@@ -794,7 +799,7 @@ const verifyMultiSession = Effect.fn("TrialAccounts.verifyMultiSession")(functio
     what: "Switching active browser account to reviewer"
   })
   yield* holds({ ok: selectReply.status, message: "Account switch returned status=false." })
-  const sharedSwitched = updatedCookies({ held: sharedBoth, response: selectReviewer })
+  const sharedSwitched = kept({ held: sharedBoth, response: selectReviewer })
   yield* assertIdentityOrganization({
     origin: input.origin,
     cookies: sharedSwitched,
@@ -811,7 +816,7 @@ const verifyMultiSession = Effect.fn("TrialAccounts.verifyMultiSession")(functio
     body: { current: "usr_reviewer", account: "usr_northline_only" },
     what: "Removing inactive Northline session from shared browser"
   })
-  const sharedAfterRemove = updatedCookies({ held: sharedSwitched, response: removed })
+  const sharedAfterRemove = kept({ held: sharedSwitched, response: removed })
   yield* assertRefusal({
     origin: input.origin,
     method: "POST",
@@ -821,6 +826,11 @@ const verifyMultiSession = Effect.fn("TrialAccounts.verifyMultiSession")(functio
     cookies: sharedAfterRemove,
     body: { current: "usr_reviewer", account: "usr_northline_only" },
     what: "Selecting revoked browser account"
+  })
+  yield* assertSignedOut({
+    origin: input.origin,
+    cookies: sharedBoth,
+    what: "Removed Northline session on pre-removal jar"
   })
   yield* assertSessionUser({
     origin: input.origin,
@@ -866,7 +876,7 @@ const verifyMultiSession = Effect.fn("TrialAccounts.verifyMultiSession")(functio
     what: "Remaining accounts after full browser sign-out"
   })
   yield* holds({
-    ok: A.isArrayEmpty(remaining.accounts),
+    ok: A.isReadonlyArrayEmpty(remaining.accounts),
     message: "Shared browser still offered remaining accounts after full sign-out."
   })
   yield* assertSessionUser({
@@ -925,7 +935,7 @@ const enrollTotp = Effect.fn("TrialAccounts.enrollTotp")(function* (input: {
     what: `Verifying initial TOTP for ${input.what}`
   })
   return {
-    cookies: updatedCookies({ held: input.jar, response: verifyResponse }),
+    cookies: kept({ held: input.jar, response: verifyResponse }),
     totpURI: enabled.totpURI,
     backupCodes: enabled.backupCodes
   }
@@ -966,7 +976,7 @@ const completeTotpChallenge = Effect.fn("TrialAccounts.completeTotpChallenge")(f
     body: { code, trustDevice: input.trustDevice },
     what: input.what
   })
-  return updatedCookies({ held: input.cookies, response })
+  return kept({ held: input.cookies, response })
 })
 
 /** Verify two-factor enrollment, TOTP challenge, single-use backup codes and trust revocation on sign-out. */
@@ -1030,9 +1040,21 @@ const verifyTwoFactorChallenges = Effect.fn("TrialAccounts.verifyTwoFactorChalle
     trustDevice: true,
     what: "Trusting browser before sign-out revocation"
   })
+  const verifiedRevokeTrust = yield* signInEmailInto({
+    origin: input.origin,
+    jar: trustedToRevoke,
+    email: northlineOnly,
+    password: input.northlinePassword,
+    what: "Confirming second browser trust before sign-out revocation"
+  })
+  yield* decoded({
+    response: verifiedRevokeTrust.response,
+    schema: SessionInfo,
+    what: "Confirming second browser trust before sign-out revocation"
+  })
   const afterTrustSignOut = yield* signOutJar({
     origin: input.origin,
-    cookies: trustedToRevoke,
+    cookies: verifiedRevokeTrust.cookies,
     what: "Signing out browser to revoke device trust"
   })
 
@@ -1059,7 +1081,7 @@ const verifyTwoFactorChallenges = Effect.fn("TrialAccounts.verifyTwoFactorChalle
   })
   const afterBackup = yield* signOutJar({
     origin: input.origin,
-    cookies: updatedCookies({ held: postSignOutChallenge, response: backupRes }),
+    cookies: kept({ held: postSignOutChallenge, response: backupRes }),
     what: "Signing out after first backup code"
   })
 
@@ -1091,7 +1113,7 @@ const verifyTwoFactorChallenges = Effect.fn("TrialAccounts.verifyTwoFactorChalle
   })
   yield* signOutJar({
     origin: input.origin,
-    cookies: updatedCookies({ held: replayChallenge, response: secondBackupRes }),
+    cookies: kept({ held: replayChallenge, response: secondBackupRes }),
     what: "Signing out after second backup code"
   })
 
@@ -1192,6 +1214,17 @@ const assertRecoveryActivity = Effect.fn("TrialAccounts.assertRecoveryActivity")
     message: `${input.what} did not match expected recovery activity.`
   })
 })
+
+/** Return whether a decoded organization activity entry exposes operator recovery internals. */
+const entryLeaksRecovery = (entry: AuditTrail[number]): boolean => {
+  const actingOperator: string = O.getOrElse(entry.operator, () => "")
+  const fields: ReadonlyArray<string> = [entry.actorId, entry.action, entry.detail, actingOperator]
+  return A.some(
+    fields,
+    (field) =>
+      Str.includes("usr_operator")(field) || Str.includes("authenticator")(field) || Str.includes("recovery")(field)
+  )
+}
 
 /** Verify second-operator approval, member reset, shared-browser recovery, and private activity vs org feed. */
 const verifyOperatorRecovery = Effect.fn("TrialAccounts.verifyOperatorRecovery")(function* (input: {
@@ -1337,7 +1370,7 @@ const verifyOperatorRecovery = Effect.fn("TrialAccounts.verifyOperatorRecovery")
     body: { account: "usr_reviewer" },
     what: "Continuing as reviewer on shared browser after member reset"
   })
-  const recoverySharedContinued = updatedCookies({ held: recoveryShared, response: continuedRes })
+  const recoverySharedContinued = kept({ held: recoveryShared, response: continuedRes })
   yield* assertSessionUser({
     origin: input.origin,
     cookies: recoverySharedContinued,
@@ -1412,14 +1445,13 @@ const verifyOperatorRecovery = Effect.fn("TrialAccounts.verifyOperatorRecovery")
     cookies: reviewerNorthline,
     what: "Reading Northline organization activity feed"
   })
-  const orgActivityText = yield* orgActivityRes.text.pipe(
-    Effect.mapError(() => failed("Northline organization activity feed could not be read."))
-  )
+  const orgActivity = yield* decoded({
+    response: orgActivityRes,
+    schema: AuditTrail,
+    what: "Reading Northline organization activity feed"
+  })
   yield* holds({
-    ok:
-      !Str.includes("usr_operator")(orgActivityText) &&
-      !Str.includes("authenticator")(orgActivityText) &&
-      !Str.includes("recovery")(orgActivityText),
+    ok: !A.some(orgActivity, entryLeaksRecovery),
     message: "Organization activity feed leaked private account recovery details."
   })
 
@@ -1439,7 +1471,7 @@ const verifyExpiredHandoff = Effect.fn("TrialAccounts.verifyExpiredHandoff")(fun
   readonly origin: string
   readonly sender: Cookies.Cookies
   readonly startedAt: DateTime.Utc
-  readonly token: string
+  readonly token: Redacted.Redacted<string>
 }): Effect.fn.Return<void, CommandFailed, HttpClient.HttpClient> {
   const deadline = DateTime.add(input.startedAt, { minutes: 3, seconds: 15 })
   const now = yield* DateTime.now
@@ -1457,7 +1489,7 @@ const verifyExpiredHandoff = Effect.fn("TrialAccounts.verifyExpiredHandoff")(fun
     path: "/api/auth/browser-handoff/redeem",
     status: 400,
     code: "HANDOFF_REFUSED",
-    body: { token: input.token },
+    body: { token: Redacted.value(input.token) },
     what: "Refusing expired browser handoff code"
   })
   yield* signOutJar({
@@ -1468,6 +1500,28 @@ const verifyExpiredHandoff = Effect.fn("TrialAccounts.verifyExpiredHandoff")(fun
   yield* Console.log("Verified expired browser handoff code is refused while issuing session stays valid.")
 })
 
+const startExpiringHandoff = Effect.fn("TrialAccounts.startExpiringHandoff")(function* (input: {
+  readonly origin: string
+  readonly reviewerPassword: Redacted.Redacted<string>
+}): Effect.fn.Return<
+  {
+    readonly sender: Cookies.Cookies
+    readonly startedAt: DateTime.Utc
+    readonly token: Redacted.Redacted<string>
+  },
+  CommandFailed,
+  HttpClient.HttpClient
+> {
+  const sender = yield* signInReviewerPrairie({ origin: input.origin, password: input.reviewerPassword })
+  const token = yield* startHandoff({
+    origin: input.origin,
+    cookies: sender,
+    what: "Starting expiring browser handoff"
+  })
+  const startedAt = yield* DateTime.now
+  return { sender, startedAt, token }
+})
+
 const journey = Effect.fn("TrialAccounts.journey")(
   function* (input: {
     readonly expiry: boolean
@@ -1476,18 +1530,9 @@ const journey = Effect.fn("TrialAccounts.journey")(
     const operatorTwoPassword = yield* Config.Redacted("AUTH_INTEGRATION_OPERATOR_TWO_PASSWORD")
     const northlinePassword = yield* Config.Redacted("AUTH_INTEGRATION_NORTHLINE_PASSWORD")
 
-    const expiringCheck = input.expiry
-      ? yield* Effect.gen(function* () {
-          const sender = yield* signInReviewerPrairie({ origin, password: reviewerPassword })
-          const startedAt = yield* DateTime.now
-          const token = yield* startHandoff({
-            origin,
-            cookies: sender,
-            what: "Starting expiring browser handoff"
-          })
-          return O.some({ sender, startedAt, token })
-        })
-      : O.none<{ readonly sender: Cookies.Cookies; readonly startedAt: DateTime.Utc; readonly token: string }>()
+    const expiringCheck = yield* input.expiry
+      ? startExpiringHandoff({ origin, reviewerPassword }).pipe(Effect.map(O.some))
+      : Effect.succeedNone
 
     yield* verifyBrowserHandoff({ origin, reviewerPassword })
     yield* verifyUsernames({ origin, reviewerPassword, northlinePassword })

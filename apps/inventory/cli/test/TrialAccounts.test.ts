@@ -16,6 +16,8 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
+import { vi } from "vitest"
+
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CommandFailed } from "../src/Cli.errors.ts"
@@ -60,12 +62,27 @@ const parseCookies = (header: string): Record<string, string> => {
   const out: Record<string, string> = {}
   for (const part of Str.split(header, ";")) {
     const clean = Str.replace(/^\s+|\s+$/g, "")(part)
-    const idx = clean.indexOf("=")
-    if (idx > 0) {
-      out[clean.slice(0, idx)] = clean.slice(idx + 1)
-    }
+    Str.indexOf(clean, "=").pipe(
+      O.filter((idx) => idx > 0),
+      O.map((idx) => {
+        out[Str.slice(clean, 0, idx)] = Str.slice(clean, idx + 1)
+      })
+    )
   }
   return out
+}
+
+const decodeBody = (body: unknown): Record<string, unknown> => {
+  const text = P.isString(body)
+    ? O.some(body)
+    : body instanceof Uint8Array || body instanceof ArrayBuffer
+      ? O.some(new TextDecoder().decode(body))
+      : O.none<string>()
+  return text.pipe(
+    O.filter(Str.isNonEmpty),
+    O.flatMap(BodyFields.decodeUnknownOption),
+    O.getOrElse((): Record<string, unknown> => ({}))
+  )
 }
 
 const sessionCookieName = "__Secure-inventory.session_token"
@@ -78,26 +95,41 @@ interface InterceptInput {
   readonly method: string
   readonly pathname: string
   readonly search: string
-  readonly body: Record<string, unknown>
+  readonly body: Readonly<Record<string, unknown>>
 }
 
 interface SessionRecord {
   readonly token: string
   readonly userId: string
-  orgId: string
+  readonly orgId: string
 }
 
 interface HandoffRecord {
   readonly userId: string
   readonly orgId: string
   readonly sourceToken: string
-  used: boolean
+  readonly used: boolean
 }
 
 interface RecoveryEntry {
   readonly actorId: string
   readonly actorName: string
   readonly createdAt: string
+}
+
+interface RouteContext {
+  readonly request: Request
+  readonly url: URL
+  readonly pathname: string
+  readonly body: Readonly<Record<string, unknown>>
+  readonly cookies: Readonly<Record<string, string>>
+  readonly activeToken: O.Option<string>
+  readonly activeSession: O.Option<SessionRecord>
+}
+
+interface BrowserAccountMatch {
+  readonly token: string
+  readonly userId: string
 }
 
 const jsonResponse = (input: { readonly text: string; readonly status: number }): Response =>
@@ -113,15 +145,37 @@ const jsonWithCookies = (input: {
   return Response.json(input.body, { status: input.status, headers })
 }
 
-const activeOrgOf = (userId: string): string => {
-  const allowed = orgsByUser[userId]
-  if (P.isUndefined(allowed)) return ""
-  const first = allowed[0]
-  return P.isString(first) ? first : ""
-}
+const activeOrgOf = (userId: string): string =>
+  O.fromUndefinedOr(orgsByUser[userId]).pipe(
+    O.flatMap((allowed) => A.get(allowed, 0)),
+    O.getOrElse(() => "")
+  )
 
-const textField = (body: Readonly<Record<string, unknown>>, key: string): O.Option<string> =>
-  O.fromUndefinedOr(body[key]).pipe(O.filter(P.isString))
+const textField = (input: {
+  readonly body: Readonly<Record<string, unknown>>
+  readonly key: string
+}): O.Option<string> => O.fromUndefinedOr(input.body[input.key]).pipe(O.filter(P.isString))
+
+const entryFor = (userId: string) => ({ id: userId, name: userId, email: `${userId}@example.test` })
+
+const unauthorized = () => Response.json({ code: "UNAUTHORIZED", message: "Unauthorized" }, { status: 401 })
+
+const browserAccountChanged = () =>
+  Response.json({ code: "BROWSER_ACCOUNT_CHANGED", message: "Changed" }, { status: 409 })
+
+const recoveryForbidden = () => Response.json({ code: "RECOVERY_FORBIDDEN", message: "Forbidden" }, { status: 403 })
+
+const canRecover = (input: { readonly actorId: string; readonly targetId: string }): boolean =>
+  isOperator(input.actorId) && input.targetId !== input.actorId
+
+const respondAuthed = (input: {
+  readonly active: O.Option<SessionRecord>
+  readonly run: (session: SessionRecord) => Response
+}): Response =>
+  O.match(input.active, {
+    onNone: unauthorized,
+    onSome: input.run
+  })
 
 const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>): typeof globalThis.fetch => {
   let seq = 0
@@ -136,115 +190,99 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
   const ownerUsername: Record<string, string> = {}
   const twoFactorActive: Record<string, boolean> = {}
   const consumedBackupCodes: Record<string, boolean> = {}
-  const recoveryLog: Record<string, Array<RecoveryEntry>> = {
+  const recoveryLog: Record<string, ReadonlyArray<RecoveryEntry>> = {
     usr_reviewer: [],
     usr_northline_only: [],
     usr_operator: [],
     usr_operator_two: []
   }
 
-  const unauthorized = () => Response.json({ code: "UNAUTHORIZED", message: "Unauthorized" }, { status: 401 })
+  const isTrustedDevice = (input: { readonly userId: string; readonly cookies: Readonly<Record<string, string>> }) =>
+    O.fromUndefinedOr(input.cookies[trustCookieName]).pipe(O.exists((token) => trustGrants[token] === input.userId))
 
-  const respondAuthed = (active: O.Option<SessionRecord>, run: (session: SessionRecord) => Response): Response =>
-    O.match(active, {
-      onNone: unauthorized,
-      onSome: run
+  const issueTwoFactorRedirect = (userId: string): Response =>
+    jsonWithCookies({
+      body: { twoFactorRedirect: true, twoFactorMethods: ["totp"] },
+      status: 200,
+      cookies: [`${twoFactorCookieName}=${userId}; Path=/; HttpOnly; Secure`]
     })
 
-  const handleSignIn = (input: {
-    readonly pathname: string
-    readonly body: Record<string, unknown>
-    readonly cookies: Record<string, string>
-  }): Response => {
-    const resolvedUserId =
-      input.pathname === "/api/auth/sign-in/email"
-        ? textField(input.body, "email").pipe(O.flatMap((email) => O.fromUndefinedOr(userIdByEmail[email])))
-        : textField(input.body, "username").pipe(
-            O.flatMap(Lowercase.decodeOption),
-            O.flatMap((lower) => O.fromUndefinedOr(usernameOwner[lower]))
-          )
-    return O.match(resolvedUserId, {
+  const issueSignedSession = (userId: string): Response => {
+    const token = nextId("tok")
+    sessions[token] = { token, userId, orgId: activeOrgOf(userId) }
+    return jsonWithCookies({
+      body: { user: { id: userId } },
+      status: 200,
+      cookies: [`${sessionCookieName}=${token}; Path=/; HttpOnly; Secure`]
+    })
+  }
+
+  const completeSignIn = (input: {
+    readonly userId: string
+    readonly cookies: Readonly<Record<string, string>>
+  }): Response =>
+    twoFactorActive[input.userId] === true && !isTrustedDevice(input)
+      ? issueTwoFactorRedirect(input.userId)
+      : issueSignedSession(input.userId)
+
+  const resolveSignInUser = (ctx: RouteContext): O.Option<string> =>
+    ctx.pathname === "/api/auth/sign-in/email"
+      ? textField({ body: ctx.body, key: "email" }).pipe(O.flatMap((email) => O.fromUndefinedOr(userIdByEmail[email])))
+      : textField({ body: ctx.body, key: "username" }).pipe(
+          O.flatMap(Lowercase.decodeOption),
+          O.flatMap((lower) => O.fromUndefinedOr(usernameOwner[lower]))
+        )
+
+  const handleSignIn = (ctx: RouteContext): Response =>
+    O.match(resolveSignInUser(ctx), {
       onNone: () => Response.json({ code: "INVALID_CREDENTIALS", message: "Invalid" }, { status: 401 }),
-      onSome: (userId) => {
-        const trustToken = input.cookies[trustCookieName]
-        const deviceTrusted = P.isString(trustToken) && trustGrants[trustToken] === userId
-        if (twoFactorActive[userId] === true && !deviceTrusted) {
-          return jsonWithCookies({
-            body: { twoFactorRedirect: true, twoFactorMethods: ["totp"] },
-            status: 200,
-            cookies: [`${twoFactorCookieName}=${userId}; Path=/; HttpOnly; Secure`]
-          })
-        }
-        const token = nextId("tok")
-        sessions[token] = { token, userId, orgId: activeOrgOf(userId) }
-        return jsonWithCookies({
-          body: { user: { id: userId } },
-          status: 200,
-          cookies: [`${sessionCookieName}=${token}; Path=/; HttpOnly; Secure`]
-        })
-      }
+      onSome: (userId) => completeSignIn({ userId, cookies: ctx.cookies })
     })
+
+  const handleGetSession = (ctx: RouteContext): Response =>
+    O.match(ctx.activeSession, {
+      onNone: () => jsonResponse({ text: "null", status: 200 }),
+      onSome: (session) => Response.json({ user: { id: session.userId } }, { status: 200 })
+    })
+
+  const handleSignOut = (ctx: RouteContext): Response => {
+    const clearHeaders: Array<string> = [
+      `${sessionCookieName}=; Path=/; Max-Age=0`,
+      `${twoFactorCookieName}=; Path=/; Max-Age=0`,
+      `${trustCookieName}=; Path=/; Max-Age=0`
+    ]
+    O.fromUndefinedOr(ctx.cookies[trustCookieName]).pipe(
+      O.map((trustToken) => {
+        delete trustGrants[trustToken]
+      })
+    )
+    ctx.activeToken.pipe(
+      O.map((tok) => {
+        delete sessions[tok]
+      })
+    )
+    for (const [name, tok] of R.toEntries(ctx.cookies)) {
+      if (Str.startsWith(multiPrefix)(name)) {
+        delete sessions[tok]
+        clearHeaders.push(`${name}=; Path=/; Max-Age=0`)
+      }
+    }
+    return jsonWithCookies({ body: { success: true }, status: 200, cookies: clearHeaders })
   }
 
-  const routeRequest = (request: Request, body: Record<string, unknown>): Response => {
-    const url = new URL(request.url)
-    const pathname = url.pathname
-    return O.match(intercept({ method: request.method, pathname, search: url.search, body }), {
-      onSome: (response) => response,
-      onNone: () => dispatch(request, url, pathname, body)
+  const handleIdentitySession = (ctx: RouteContext): Response =>
+    O.match(ctx.activeSession, {
+      onNone: () => Response.json({ status: "SignedOut" }, { status: 200 }),
+      onSome: (session) => Response.json({ status: "Ready", actor: { organizationId: session.orgId } }, { status: 200 })
     })
-  }
 
-  const dispatch = (request: Request, url: URL, pathname: string, body: Record<string, unknown>): Response => {
-    const rawCookie = request.headers.get("cookie")
-    const cookies = P.isString(rawCookie) ? parseCookies(rawCookie) : {}
-    const activeToken = cookies[sessionCookieName]
-    const activeSession = P.isString(activeToken) ? O.fromUndefinedOr(sessions[activeToken]) : O.none<SessionRecord>()
-
-    if (
-      request.method === "POST" &&
-      (pathname === "/api/auth/sign-in/email" || pathname === "/api/auth/sign-in/username")
-    ) {
-      return handleSignIn({ pathname, body, cookies })
-    }
-
-    if (request.method === "GET" && pathname === "/api/auth/get-session") {
-      return O.match(activeSession, {
-        onNone: () => jsonResponse({ text: "null", status: 200 }),
-        onSome: (session) => Response.json({ user: { id: session.userId } }, { status: 200 })
-      })
-    }
-
-    if (request.method === "POST" && pathname === "/api/auth/sign-out") {
-      const clearHeaders: Array<string> = [
-        `${sessionCookieName}=; Path=/; Max-Age=0`,
-        `${trustCookieName}=; Path=/; Max-Age=0`
-      ]
-      const trustToken = cookies[trustCookieName]
-      if (P.isString(trustToken)) delete trustGrants[trustToken]
-      if (P.isString(activeToken)) delete sessions[activeToken]
-      for (const [name, tok] of R.toEntries(cookies)) {
-        if (Str.startsWith(multiPrefix)(name)) {
-          delete sessions[tok]
-          clearHeaders.push(`${name}=; Path=/; Max-Age=0`)
-        }
-      }
-      return jsonWithCookies({ body: { success: true }, status: 200, cookies: clearHeaders })
-    }
-
-    if (request.method === "GET" && pathname === "/api/v1/identity/session") {
-      return O.match(activeSession, {
-        onNone: () => Response.json({ status: "SignedOut" }, { status: 200 }),
-        onSome: (session) =>
-          Response.json({ status: "Ready", actor: { organizationId: session.orgId } }, { status: 200 })
-      })
-    }
-
-    if (request.method === "POST" && pathname === "/api/auth/organization/set-active") {
-      return respondAuthed(activeSession, (session) =>
+  const handleSetActiveOrg = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
         O.match(
           O.all({
-            targetOrg: textField(body, "organizationId"),
+            targetOrg: textField({ body: ctx.body, key: "organizationId" }),
             allowed: O.fromUndefinedOr(orgsByUser[session.userId])
           }),
           {
@@ -253,127 +291,146 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
               if (!A.contains(allowed, targetOrg)) {
                 return Response.json({ code: "FORBIDDEN", message: "Not a member." }, { status: 403 })
               }
-              session.orgId = targetOrg
+              sessions[session.token] = { ...session, orgId: targetOrg }
               return Response.json({ id: targetOrg, name: targetOrg }, { status: 200 })
             }
           }
         )
-      )
-    }
+    })
 
-    if (request.method === "POST" && pathname === "/api/auth/browser-handoff/start") {
-      return respondAuthed(activeSession, (session) => {
+  const handleHandoffStart = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) => {
         const code = nextId("handoff")
         handoffs[code] = { userId: session.userId, orgId: session.orgId, sourceToken: session.token, used: false }
         return Response.json({ token: code }, { status: 200 })
-      })
-    }
-
-    if (request.method === "POST" && pathname === "/api/auth/browser-handoff/redeem") {
-      if (request.headers.get("origin") !== origin) {
-        return Response.json(
-          { code: "HANDOFF_ORIGIN", message: "Open Inventory on the issuing site." },
-          { status: 403 }
-        )
       }
-      return O.match(textField(body, "token").pipe(O.flatMap((code) => O.fromUndefinedOr(handoffs[code]))), {
+    })
+
+  const redeemValidHandoff = (input: { readonly code: string; readonly entry: HandoffRecord }): Response => {
+    if (input.entry.used || P.isUndefined(sessions[input.entry.sourceToken])) {
+      return Response.json({ code: "HANDOFF_REFUSED", message: "Refused" }, { status: 400 })
+    }
+    handoffs[input.code] = { ...input.entry, used: true }
+    const token = nextId("tok")
+    sessions[token] = { token, userId: input.entry.userId, orgId: input.entry.orgId }
+    return jsonWithCookies({
+      body: { status: true },
+      status: 200,
+      cookies: [`${sessionCookieName}=${token}; Path=/; HttpOnly; Secure`]
+    })
+  }
+
+  const handleHandoffRedeem = (ctx: RouteContext): Response => {
+    if (ctx.request.headers.get("origin") !== origin) {
+      return Response.json({ code: "HANDOFF_ORIGIN", message: "Open Inventory on the issuing site." }, { status: 403 })
+    }
+    return O.match(
+      textField({ body: ctx.body, key: "token" }).pipe(
+        O.flatMap((code) => O.fromUndefinedOr(handoffs[code]).pipe(O.map((entry) => ({ code, entry }))))
+      ),
+      {
         onNone: () => Response.json({ code: "HANDOFF_REFUSED", message: "Refused" }, { status: 400 }),
-        onSome: (entry) => {
-          if (entry.used || P.isUndefined(sessions[entry.sourceToken])) {
-            return Response.json({ code: "HANDOFF_REFUSED", message: "Refused" }, { status: 400 })
-          }
-          entry.used = true
-          const token = nextId("tok")
-          sessions[token] = { token, userId: entry.userId, orgId: entry.orgId }
-          return jsonWithCookies({
-            body: { status: true },
-            status: 200,
-            cookies: [`${sessionCookieName}=${token}; Path=/; HttpOnly; Secure`]
-          })
-        }
-      })
-    }
+        onSome: redeemValidHandoff
+      }
+    )
+  }
 
-    if (request.method === "GET" && pathname === "/api/auth/username/current") {
-      return respondAuthed(activeSession, (session) =>
-        O.fromUndefinedOr(ownerUsername[session.userId]).pipe(
-          O.match({
-            onNone: () => jsonResponse({ text: '{"username":null}', status: 200 }),
-            onSome: (username) => Response.json({ username }, { status: 200 })
-          })
-        )
-      )
-    }
-
-    if (request.method === "POST" && pathname === "/api/auth/username/claim") {
-      return respondAuthed(activeSession, (session) =>
-        O.match(textField(body, "username").pipe(O.flatMap(Lowercase.decodeOption)), {
-          onNone: () => Response.json({ code: "BAD_REQUEST", message: "Invalid" }, { status: 400 }),
-          onSome: (candidate) => {
-            const owner = usernameOwner[candidate]
-            if (P.isString(owner) && owner !== session.userId) {
-              return Response.json({ code: "USERNAME_UNAVAILABLE", message: "Unavailable" }, { status: 409 })
-            }
-            O.map(textField(body, "previous").pipe(O.flatMap(Lowercase.decodeOption)), (prev) => {
-              delete usernameOwner[prev]
-            })
-            usernameOwner[candidate] = session.userId
-            ownerUsername[session.userId] = candidate
-            return Response.json({ status: true }, { status: 200 })
-          }
+  const handleUsernameCurrent = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
+        O.match(O.fromUndefinedOr(ownerUsername[session.userId]), {
+          onNone: () => jsonResponse({ text: '{"username":null}', status: 200 }),
+          onSome: (username) => Response.json({ username }, { status: 200 })
         })
-      )
-    }
+    })
 
-    if (request.method === "POST" && pathname === "/api/auth/browser-accounts/remember") {
-      return respondAuthed(activeSession, (session) =>
+  const claimUsernameFor = (input: {
+    readonly ctx: RouteContext
+    readonly session: SessionRecord
+    readonly candidate: string
+  }) => {
+    const owner = usernameOwner[input.candidate]
+    if (P.isString(owner) && owner !== input.session.userId) {
+      return Response.json({ code: "USERNAME_UNAVAILABLE", message: "Unavailable" }, { status: 409 })
+    }
+    textField({ body: input.ctx.body, key: "previous" }).pipe(
+      O.flatMap(Lowercase.decodeOption),
+      O.map((prev) => {
+        delete usernameOwner[prev]
+      })
+    )
+    usernameOwner[input.candidate] = input.session.userId
+    ownerUsername[input.session.userId] = input.candidate
+    return Response.json({ status: true }, { status: 200 })
+  }
+
+  const handleUsernameClaim = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
+        O.match(textField({ body: ctx.body, key: "username" }).pipe(O.flatMap(Lowercase.decodeOption)), {
+          onNone: () => Response.json({ code: "BAD_REQUEST", message: "Invalid" }, { status: 400 }),
+          onSome: (candidate) => claimUsernameFor({ ctx, session, candidate })
+        })
+    })
+
+  const handleRememberAccount = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
         jsonWithCookies({
           body: { status: true },
           status: 200,
           cookies: [`${multiPrefix}${session.token}=${session.token}; Path=/; HttpOnly; Secure`]
         })
-      )
-    }
+    })
 
-    const collectAccounts = () => {
-      const items: Array<{ readonly token: string; readonly userId: string }> = []
-      const seen: Record<string, boolean> = {}
-      const addToken = (tok: string) => {
-        const rec = sessions[tok]
-        if (!P.isUndefined(rec) && seen[tok] !== true) {
-          seen[tok] = true
-          items.push({ token: tok, userId: rec.userId })
-        }
+  const collectAccounts = (ctx: RouteContext): ReadonlyArray<BrowserAccountMatch> => {
+    const items: Array<BrowserAccountMatch> = []
+    const seen: Record<string, boolean> = {}
+    const addToken = (tok: string) => {
+      const rec = sessions[tok]
+      if (!P.isUndefined(rec) && seen[tok] !== true) {
+        seen[tok] = true
+        items.push({ token: tok, userId: rec.userId })
       }
-      if (P.isString(activeToken)) addToken(activeToken)
-      for (const [name, tok] of R.toEntries(cookies)) {
-        if (Str.startsWith(multiPrefix)(name)) addToken(tok)
-      }
-      return items
     }
+    ctx.activeToken.pipe(O.map(addToken))
+    for (const [name, tok] of R.toEntries(ctx.cookies)) {
+      if (Str.startsWith(multiPrefix)(name)) addToken(tok)
+    }
+    return items
+  }
 
-    const entryFor = (userId: string) => ({ id: userId, name: userId, email: `${userId}@example.test` })
+  const findBrowserAccount = (ctx: RouteContext): O.Option<BrowserAccountMatch> =>
+    textField({ body: ctx.body, key: "account" }).pipe(
+      O.flatMap((acc) => A.findFirst(collectAccounts(ctx), (item) => item.userId === acc))
+    )
 
-    if (request.method === "GET" && pathname === "/api/auth/browser-accounts/list") {
-      return respondAuthed(activeSession, (session) =>
+  const handleListAccounts = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
         Response.json(
-          { current: session.userId, accounts: A.map(collectAccounts(), ({ userId }) => entryFor(userId)) },
+          { current: session.userId, accounts: A.map(collectAccounts(ctx), ({ userId }) => entryFor(userId)) },
           { status: 200 }
         )
-      )
-    }
+    })
 
-    if (request.method === "POST" && pathname === "/api/auth/browser-accounts/select") {
-      return respondAuthed(activeSession, (session) =>
+  const handleSelectAccount = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
         O.match(
           O.all({
-            current: textField(body, "current").pipe(O.filter((c) => c === session.userId)),
-            account: textField(body, "account").pipe(
-              O.flatMap((acc) => A.findFirst(collectAccounts(), (item) => item.userId === acc))
-            )
+            current: textField({ body: ctx.body, key: "current" }).pipe(O.filter((c) => c === session.userId)),
+            account: findBrowserAccount(ctx)
           }),
           {
-            onNone: () => Response.json({ code: "BROWSER_ACCOUNT_CHANGED", message: "Changed" }, { status: 409 }),
+            onNone: browserAccountChanged,
             onSome: ({ account }) =>
               jsonWithCookies({
                 body: { status: true },
@@ -382,61 +439,51 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
               })
           }
         )
-      )
-    }
+    })
 
-    if (request.method === "POST" && pathname === "/api/auth/browser-accounts/remove") {
-      return respondAuthed(activeSession, () =>
-        O.match(
-          textField(body, "account").pipe(
-            O.flatMap((acc) => A.findFirst(collectAccounts(), (item) => item.userId === acc))
-          ),
-          {
-            onNone: () => Response.json({ code: "BROWSER_ACCOUNT_CHANGED", message: "Changed" }, { status: 409 }),
-            onSome: (match) => {
-              delete sessions[match.token]
-              return jsonWithCookies({
-                body: { status: true },
-                status: 200,
-                cookies: [`${multiPrefix}${match.token}=; Path=/; Max-Age=0`]
-              })
-            }
+  const handleRemoveAccount = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: () =>
+        O.match(findBrowserAccount(ctx), {
+          onNone: browserAccountChanged,
+          onSome: (match) => {
+            delete sessions[match.token]
+            return jsonWithCookies({
+              body: { status: true },
+              status: 200,
+              cookies: [`${multiPrefix}${match.token}=; Path=/; Max-Age=0`]
+            })
           }
-        )
-      )
-    }
+        })
+    })
 
-    if (request.method === "GET" && pathname === "/api/auth/browser-accounts/remaining") {
-      return O.match(activeSession, {
-        onNone: () =>
-          Response.json({ accounts: A.map(collectAccounts(), ({ userId }) => entryFor(userId)) }, { status: 200 }),
-        onSome: () => Response.json({ accounts: [] }, { status: 200 })
-      })
-    }
+  const handleRemainingAccounts = (ctx: RouteContext): Response =>
+    O.match(ctx.activeSession, {
+      onNone: () =>
+        Response.json({ accounts: A.map(collectAccounts(ctx), ({ userId }) => entryFor(userId)) }, { status: 200 }),
+      onSome: () => Response.json({ accounts: [] }, { status: 200 })
+    })
 
-    if (request.method === "POST" && pathname === "/api/auth/browser-accounts/continue") {
-      return O.match(activeSession, {
-        onSome: () => Response.json({ code: "BROWSER_ACCOUNT_CHANGED", message: "Changed" }, { status: 409 }),
-        onNone: () =>
-          O.match(
-            textField(body, "account").pipe(
-              O.flatMap((acc) => A.findFirst(collectAccounts(), (item) => item.userId === acc))
-            ),
-            {
-              onNone: () => Response.json({ code: "BROWSER_ACCOUNT_CHANGED", message: "Changed" }, { status: 409 }),
-              onSome: (match) =>
-                jsonWithCookies({
-                  body: { status: true },
-                  status: 200,
-                  cookies: [`${sessionCookieName}=${match.token}; Path=/; HttpOnly; Secure`]
-                })
-            }
-          )
-      })
-    }
+  const handleContinueAccount = (ctx: RouteContext): Response =>
+    O.match(ctx.activeSession, {
+      onSome: browserAccountChanged,
+      onNone: () =>
+        O.match(findBrowserAccount(ctx), {
+          onNone: browserAccountChanged,
+          onSome: (match) =>
+            jsonWithCookies({
+              body: { status: true },
+              status: 200,
+              cookies: [`${sessionCookieName}=${match.token}; Path=/; HttpOnly; Secure`]
+            })
+        })
+    })
 
-    if (request.method === "POST" && pathname === "/api/auth/two-factor/enable") {
-      return respondAuthed(activeSession, (session) =>
+  const handleTwoFactorEnable = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
         Response.json(
           {
             method: "totp",
@@ -445,149 +492,226 @@ const makeStageFetch = (intercept: (input: InterceptInput) => O.Option<Response>
           },
           { status: 200 }
         )
-      )
-    }
+    })
 
-    if (request.method === "POST" && pathname === "/api/auth/two-factor/disable") {
-      return new Response("", { status: 404 })
-    }
+  const completeTwoFactorCookie = (ctx: RouteContext): Response =>
+    O.match(O.fromUndefinedOr(ctx.cookies[twoFactorCookieName]), {
+      onNone: () => Response.json({ code: "INVALID_TWO_FACTOR_COOKIE", message: "Invalid" }, { status: 401 }),
+      onSome: (userId) => {
+        const token = nextId("tok")
+        sessions[token] = { token, userId, orgId: activeOrgOf(userId) }
+        const outCookies = [
+          `${sessionCookieName}=${token}; Path=/; HttpOnly; Secure`,
+          `${twoFactorCookieName}=; Path=/; Max-Age=0`
+        ]
+        if (ctx.body["trustDevice"] === true) {
+          const trustToken = nextId("trust")
+          trustGrants[trustToken] = userId
+          outCookies.push(`${trustCookieName}=${trustToken}; Path=/; HttpOnly; Secure`)
+        }
+        return jsonWithCookies({ body: { token, user: { id: userId } }, status: 200, cookies: outCookies })
+      }
+    })
 
-    if (request.method === "POST" && pathname === "/api/auth/two-factor/verify-totp") {
-      return O.match(activeSession, {
-        onSome: (session) => {
-          twoFactorActive[session.userId] = true
-          return Response.json({ token: session.token, user: { id: session.userId } }, { status: 200 })
-        },
-        onNone: () => {
-          const userId = cookies[twoFactorCookieName]
-          if (!P.isString(userId)) {
-            return Response.json({ code: "INVALID_TWO_FACTOR_COOKIE", message: "Invalid" }, { status: 401 })
+  const handleVerifyTotp = (ctx: RouteContext): Response =>
+    O.match(O.fromUndefinedOr(ctx.cookies[twoFactorCookieName]), {
+      onSome: () => completeTwoFactorCookie(ctx),
+      onNone: () =>
+        respondAuthed({
+          active: ctx.activeSession,
+          run: (session) => {
+            twoFactorActive[session.userId] = true
+            return Response.json({ token: session.token, user: { id: session.userId } }, { status: 200 })
           }
-          const token = nextId("tok")
-          sessions[token] = { token, userId, orgId: activeOrgOf(userId) }
-          const outCookies = [
+        })
+    })
+
+  const handleVerifyBackupCode = (ctx: RouteContext): Response => {
+    const validPair = O.all({
+      userId: O.fromUndefinedOr(ctx.cookies[twoFactorCookieName]),
+      code: textField({ body: ctx.body, key: "code" }).pipe(O.filter((code) => consumedBackupCodes[code] !== true))
+    })
+    return O.match(validPair, {
+      onNone: () => Response.json({ code: "INVALID_BACKUP_CODE", message: "Invalid backup code" }, { status: 401 }),
+      onSome: ({ userId, code }) => {
+        consumedBackupCodes[code] = true
+        const token = nextId("tok")
+        sessions[token] = { token, userId, orgId: activeOrgOf(userId) }
+        return jsonWithCookies({
+          body: { token, user: { id: userId } },
+          status: 200,
+          cookies: [
             `${sessionCookieName}=${token}; Path=/; HttpOnly; Secure`,
             `${twoFactorCookieName}=; Path=/; Max-Age=0`
           ]
-          if (body["trustDevice"] === true) {
-            const trustToken = nextId("trust")
-            trustGrants[trustToken] = userId
-            outCookies.push(`${trustCookieName}=${trustToken}; Path=/; HttpOnly; Secure`)
-          }
-          return jsonWithCookies({ body: { token, user: { id: userId } }, status: 200, cookies: outCookies })
-        }
-      })
-    }
-
-    if (request.method === "POST" && pathname === "/api/auth/two-factor/verify-backup-code") {
-      const userId = cookies[twoFactorCookieName]
-      return O.match(textField(body, "code"), {
-        onNone: () => Response.json({ code: "INVALID_BACKUP_CODE", message: "Invalid backup code" }, { status: 401 }),
-        onSome: (code) => {
-          if (!P.isString(userId) || consumedBackupCodes[code] === true) {
-            return Response.json({ code: "INVALID_BACKUP_CODE", message: "Invalid backup code" }, { status: 401 })
-          }
-          consumedBackupCodes[code] = true
-          const token = nextId("tok")
-          sessions[token] = { token, userId, orgId: activeOrgOf(userId) }
-          return jsonWithCookies({
-            body: { token, user: { id: userId } },
-            status: 200,
-            cookies: [
-              `${sessionCookieName}=${token}; Path=/; HttpOnly; Secure`,
-              `${twoFactorCookieName}=; Path=/; Max-Age=0`
-            ]
-          })
-        }
-      })
-    }
-
-    if (request.method === "POST" && pathname === "/api/auth/account-recovery/review") {
-      return respondAuthed(activeSession, (session) =>
-        O.match(
-          O.all({
-            email: textField(body, "email"),
-            targetUser: textField(body, "email").pipe(O.flatMap((e) => O.fromUndefinedOr(userIdByEmail[e])))
-          }),
-          {
-            onNone: () => Response.json({ code: "RECOVERY_FORBIDDEN", message: "Forbidden" }, { status: 403 }),
-            onSome: ({ email, targetUser }) => {
-              if (!isOperator(session.userId) || targetUser === session.userId) {
-                return Response.json({ code: "RECOVERY_FORBIDDEN", message: "Forbidden" }, { status: 403 })
-              }
-              return Response.json(
-                { id: targetUser, name: targetUser, email, factorId: `factor-${targetUser}` },
-                { status: 200 }
-              )
-            }
-          }
-        )
-      )
-    }
-
-    if (request.method === "POST" && pathname === "/api/auth/account-recovery/reset") {
-      return respondAuthed(activeSession, (session) =>
-        O.match(textField(body, "target"), {
-          onNone: () => Response.json({ code: "RECOVERY_FORBIDDEN", message: "Forbidden" }, { status: 403 }),
-          onSome: (target) => {
-            if (!isOperator(session.userId) || target === session.userId) {
-              return Response.json({ code: "RECOVERY_FORBIDDEN", message: "Forbidden" }, { status: 403 })
-            }
-            twoFactorActive[target] = false
-            for (const [tok, rec] of R.toEntries(sessions)) {
-              if (rec.userId === target) delete sessions[tok]
-            }
-            for (const [trustTok, uid] of R.toEntries(trustGrants)) {
-              if (uid === target) delete trustGrants[trustTok]
-            }
-            const log = recoveryLog[target]
-            if (!P.isUndefined(log)) {
-              log.push({ actorId: session.userId, actorName: session.userId, createdAt: "2026-12-11T00:00:00Z" })
-            }
-            return Response.json({ status: true }, { status: 200 })
-          }
         })
-      )
-    }
-
-    if (request.method === "GET" && pathname === "/api/auth/account-recovery/activity") {
-      return respondAuthed(activeSession, (session) => {
-        const param = url.searchParams.get("target")
-        if (P.isString(param) && !isOperator(session.userId)) {
-          return Response.json({ code: "RECOVERY_FORBIDDEN", message: "Forbidden" }, { status: 403 })
-        }
-        const subject = P.isString(param) ? param : session.userId
-        const entries = recoveryLog[subject]
-        return Response.json(
-          { canReview: isOperator(session.userId), entries: P.isUndefined(entries) ? [] : entries },
-          { status: 200 }
-        )
-      })
-    }
-
-    if (request.method === "GET" && pathname === "/api/auth/authenticator/settings") {
-      return respondAuthed(activeSession, (session) =>
-        Response.json({ enabled: twoFactorActive[session.userId] === true, hasPassword: true }, { status: 200 })
-      )
-    }
-
-    if (request.method === "GET" && pathname === "/api/v1/activity") {
-      return Response.json([], { status: 200 })
-    }
-
-    return new Response("", { status: 404 })
+      }
+    })
   }
 
-  return (input, init) => {
-    const request = new Request(input, init)
-    const decodedBody = P.isString(init?.body) ? BodyFields.decodeUnknownOption(init.body) : O.none()
-    return Promise.resolve(
-      O.match(decodedBody, {
-        onNone: () => routeRequest(request, {}),
-        onSome: (fields) => routeRequest(request, fields)
+  const handleRecoveryReview = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
+        O.match(
+          O.all({
+            email: textField({ body: ctx.body, key: "email" }),
+            targetUser: textField({ body: ctx.body, key: "email" }).pipe(
+              O.flatMap((email) => O.fromUndefinedOr(userIdByEmail[email]))
+            )
+          }),
+          {
+            onNone: recoveryForbidden,
+            onSome: ({ email, targetUser }) =>
+              canRecover({ actorId: session.userId, targetId: targetUser })
+                ? Response.json(
+                    { id: targetUser, name: targetUser, email, factorId: `factor-${targetUser}` },
+                    { status: 200 }
+                  )
+                : recoveryForbidden()
+          }
+        )
+    })
+
+  const clearTargetSessions = (target: string) => {
+    for (const [tok, rec] of R.toEntries(sessions)) {
+      if (rec.userId === target) delete sessions[tok]
+    }
+  }
+
+  const clearTargetTrust = (target: string) => {
+    for (const [trustTok, uid] of R.toEntries(trustGrants)) {
+      if (uid === target) delete trustGrants[trustTok]
+    }
+  }
+
+  const appendRecoveryLog = (input: { readonly actorId: string; readonly target: string }) => {
+    O.fromUndefinedOr(recoveryLog[input.target]).pipe(
+      O.map((log) => {
+        recoveryLog[input.target] = A.append(log, {
+          actorId: input.actorId,
+          actorName: input.actorId,
+          createdAt: "2026-12-11T00:00:00Z"
+        })
       })
     )
   }
+
+  const handleRecoveryReset = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
+        O.match(textField({ body: ctx.body, key: "target" }), {
+          onNone: recoveryForbidden,
+          onSome: (target) => {
+            if (!canRecover({ actorId: session.userId, targetId: target })) return recoveryForbidden()
+            twoFactorActive[target] = false
+            clearTargetSessions(target)
+            clearTargetTrust(target)
+            appendRecoveryLog({ actorId: session.userId, target })
+            return Response.json({ status: true }, { status: 200 })
+          }
+        })
+    })
+
+  const handleRecoveryActivity = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) => {
+        const param = O.fromNullOr(ctx.url.searchParams.get("target"))
+        if (O.isSome(param) && !isOperator(session.userId)) return recoveryForbidden()
+        const subject = O.getOrElse(param, () => session.userId)
+        const entries = O.fromUndefinedOr(recoveryLog[subject]).pipe(
+          O.getOrElse((): ReadonlyArray<RecoveryEntry> => [])
+        )
+        return Response.json({ canReview: isOperator(session.userId), entries }, { status: 200 })
+      }
+    })
+
+  const handleAuthenticatorSettings = (ctx: RouteContext): Response =>
+    respondAuthed({
+      active: ctx.activeSession,
+      run: (session) =>
+        Response.json({ enabled: twoFactorActive[session.userId] === true, hasPassword: true }, { status: 200 })
+    })
+
+  const routes: Readonly<Record<string, (ctx: RouteContext) => Response>> = {
+    "POST /api/auth/sign-in/email": handleSignIn,
+    "POST /api/auth/sign-in/username": handleSignIn,
+    "GET /api/auth/get-session": handleGetSession,
+    "POST /api/auth/sign-out": handleSignOut,
+    "GET /api/v1/identity/session": handleIdentitySession,
+    "POST /api/auth/organization/set-active": handleSetActiveOrg,
+    "POST /api/auth/browser-handoff/start": handleHandoffStart,
+    "POST /api/auth/browser-handoff/redeem": handleHandoffRedeem,
+    "GET /api/auth/username/current": handleUsernameCurrent,
+    "POST /api/auth/username/claim": handleUsernameClaim,
+    "POST /api/auth/browser-accounts/remember": handleRememberAccount,
+    "GET /api/auth/browser-accounts/list": handleListAccounts,
+    "POST /api/auth/browser-accounts/select": handleSelectAccount,
+    "POST /api/auth/browser-accounts/remove": handleRemoveAccount,
+    "GET /api/auth/browser-accounts/remaining": handleRemainingAccounts,
+    "POST /api/auth/browser-accounts/continue": handleContinueAccount,
+    "POST /api/auth/two-factor/enable": handleTwoFactorEnable,
+    "POST /api/auth/two-factor/disable": () => new Response("", { status: 404 }),
+    "POST /api/auth/two-factor/verify-totp": handleVerifyTotp,
+    "POST /api/auth/two-factor/verify-backup-code": handleVerifyBackupCode,
+    "POST /api/auth/account-recovery/review": handleRecoveryReview,
+    "POST /api/auth/account-recovery/reset": handleRecoveryReset,
+    "GET /api/auth/account-recovery/activity": handleRecoveryActivity,
+    "GET /api/auth/authenticator/settings": handleAuthenticatorSettings,
+    "GET /api/v1/activity": () => Response.json([], { status: 200 })
+  }
+
+  const dispatch = (input: {
+    readonly request: Request
+    readonly url: URL
+    readonly pathname: string
+    readonly body: Readonly<Record<string, unknown>>
+  }): Response => {
+    const cookies = O.fromNullOr(input.request.headers.get("cookie")).pipe(
+      O.map(parseCookies),
+      O.getOrElse((): Readonly<Record<string, string>> => ({}))
+    )
+    const activeToken = O.fromUndefinedOr(cookies[sessionCookieName])
+    const activeSession = activeToken.pipe(O.flatMap((token) => O.fromUndefinedOr(sessions[token])))
+    const ctx: RouteContext = {
+      request: input.request,
+      url: input.url,
+      pathname: input.pathname,
+      body: input.body,
+      cookies,
+      activeToken,
+      activeSession
+    }
+    return O.match(O.fromUndefinedOr(routes[`${input.request.method} ${input.pathname}`]), {
+      onNone: () => new Response("", { status: 404 }),
+      onSome: (handler) => handler(ctx)
+    })
+  }
+
+  const routeRequest = (input: {
+    readonly request: Request
+    readonly body: Readonly<Record<string, unknown>>
+  }): Response => {
+    const url = new URL(input.request.url)
+    const pathname = url.pathname
+    return O.getOrElse(
+      intercept({ method: input.request.method, pathname, search: url.search, body: input.body }),
+      () => dispatch({ request: input.request, url, pathname, body: input.body })
+    )
+  }
+
+  const routeInput = (args: {
+    readonly input: Parameters<typeof globalThis.fetch>[0]
+    readonly init: Parameters<typeof globalThis.fetch>[1]
+  }): Response => routeRequest({ request: new Request(args.input, args.init), body: decodeBody(args.init?.body) })
+
+  const mockFetch = vi.fn<typeof globalThis.fetch>()
+  mockFetch.mockImplementation((input, init) =>
+    vi.fn<typeof globalThis.fetch>().mockResolvedValueOnce(routeInput({ input, init }))(input, init)
+  )
+  return mockFetch
 }
 
 const runAccounts = (intercept: (input: InterceptInput) => O.Option<Response>) =>
@@ -601,8 +725,8 @@ const runAccounts = (intercept: (input: InterceptInput) => O.Option<Response>) =
 it.effect(
   "computes the RFC 6238 TOTP code from an enrollment URI and refuses invalid URIs",
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
-    const vector = yield* totpFromUri({ uri: sampleTotpUri, atMillis: 59_000 })
-    expect(vector).toBe("287082")
+    const vector = yield* Effect.result(totpFromUri({ uri: sampleTotpUri, atMillis: 59_000 }))
+    assertSuccess(vector, "287082")
 
     const malformed = yield* Effect.result(totpFromUri({ uri: "not-a-uri", atMillis: 59_000 }))
     assertFailure(malformed, CommandFailed.make({ message: "The authenticator enrollment URI is malformed." }))
@@ -709,7 +833,25 @@ it.effect(
   Effect.fnUntraced(function* (): Effect.fn.Return<void> {
     const ran = yield* runAccounts(({ method, pathname }) => {
       if (method === "GET" && pathname === "/api/v1/activity") {
-        return O.some(Response.json([{ id: "act_leak", actorId: "usr_operator" }], { status: 200 }))
+        return O.some(
+          Response.json(
+            [
+              {
+                id: "00000000-0000-4000-8000-000000000123",
+                organizationId: "org_northline",
+                actorId: "usr_operator",
+                actorName: "Operator",
+                action: "recovery",
+                detail: "Leaked authenticator recovery",
+                agent: null,
+                operator: null,
+                reference: null,
+                createdAt: "2026-12-11T00:00:00.000Z"
+              }
+            ],
+            { status: 200 }
+          )
+        )
       }
       return O.none()
     })
