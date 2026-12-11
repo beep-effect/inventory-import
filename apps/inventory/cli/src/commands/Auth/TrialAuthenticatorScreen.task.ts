@@ -9,6 +9,7 @@
 import * as A from "effect/Array"
 import type * as Config from "effect/Config"
 import * as Console from "effect/Console"
+import * as Duration from "effect/Duration"
 import * as Effect from "effect/Effect"
 import * as O from "effect/Option"
 import * as P from "effect/Predicate"
@@ -26,14 +27,31 @@ const memberMenuButton = /^Northline member\. Theme and sign out$/
 const resetEntryText = "Trial operator reset the authenticator."
 const maxSignInAttempts = 3
 
-const waitForChallenge = (page: Page): Effect.Effect<unknown, CommandFailed> =>
-  step("The Turnstile verification frame did not produce a response token.")(() =>
-    page.waitForFunction(
-      "(() => { const frame = document.querySelector('iframe[data-sign-in-verification]'); const field = frame && frame.contentDocument && frame.contentDocument.querySelector('input[name=\"cf-turnstile-response\"]'); return Boolean(field && field.value && field.value.length > 0); })()",
-      undefined,
-      { timeout: 30_000 }
-    )
+const waitForChallenge = Effect.fn("TrialAuthenticatorScreen.waitForChallenge")(function* (
+  page: Page
+): Effect.fn.Return<void, CommandFailed> {
+  const iframe = page.locator("iframe[data-sign-in-verification]")
+  yield* step("The Turnstile verification iframe did not appear on the sign-in screen.")(() =>
+    iframe.waitFor({ state: "attached", timeout: 30_000 })
   )
+  const field = page.frameLocator("iframe[data-sign-in-verification]").locator('input[name="cf-turnstile-response"]')
+  let fieldSeen = false
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const value = yield* step("Could not read the Turnstile response field.")(() =>
+      field.inputValue({ timeout: 1_000 })
+    ).pipe(Effect.option)
+    if (O.isSome(value)) {
+      fieldSeen = true
+      if (Str.isNonEmpty(value.value)) return
+    }
+    yield* Duration.millis(250).pipe(Effect.sleep)
+  }
+  return yield* failed(
+    fieldSeen
+      ? "The Turnstile verification field appeared but stayed empty for 30 seconds."
+      : "The Turnstile verification iframe loaded but never mounted input[name=cf-turnstile-response] within 30 seconds."
+  )
+})
 
 const submitSignIn = (page: Page): Effect.Effect<readonly [Response, void], CommandFailed> =>
   Effect.all(
