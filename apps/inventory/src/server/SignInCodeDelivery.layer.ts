@@ -100,7 +100,7 @@ const resendDelivery = ({
     Context.add(Resend.Retry.Retry, { while: () => false })
   )
   const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
-  return mailDelivery({
+  const built = mailDelivery({
     prefix: "Resend",
     send: (mail) => {
       if (!allowedTrialRecipient({ recipient, to: mail.to })) return Effect.fail(refused())
@@ -111,6 +111,9 @@ const resendDelivery = ({
       )
     }
   })
+  const deliver: SignInCodeDeliveryShape["deliver"] = built.deliver
+  const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = built.deliverInvitation
+  return { deliver, deliverInvitation }
 }
 
 /**
@@ -125,8 +128,8 @@ const emailSignInDelivery = ({
 }: {
   readonly binding: SendEmail
   readonly from: string
-}): SignInCodeDeliveryShape =>
-  mailDelivery({
+}): SignInCodeDeliveryShape => {
+  const built = mailDelivery({
     prefix: "CloudflareEmail",
     send: (mail) =>
       Effect.tryPromise({
@@ -134,6 +137,10 @@ const emailSignInDelivery = ({
         catch: () => SignInCodeUndelivered.make({ provider: "Cloudflare Email" })
       }).pipe(Effect.asVoid)
   })
+  const deliver: SignInCodeDeliveryShape["deliver"] = built.deliver
+  const deliverInvitation: SignInCodeDeliveryShape["deliverInvitation"] = built.deliverInvitation
+  return { deliver, deliverInvitation }
+}
 
 /**
  * The access-only trial requires both mail bindings to be absent. The inbox trial can send a code only

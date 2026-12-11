@@ -157,7 +157,7 @@ describe("the Resend trial sender", () => {
       const { deliver, deliverInvitation } = yield* inbox.delivery
       const verifyMessage = yield* messageTo("delivered+verify@resend.dev")
       yield* deliver(verifyMessage)
-      const inviteMessage = yield* S.decodeUnknownEffect(InvitationMessage)({
+      const inviteMessage = yield* S.decodeEffect(InvitationMessage)({
         to: "delivered+invite@resend.dev",
         organization: "Prairie",
         invitationId: "inv_123"

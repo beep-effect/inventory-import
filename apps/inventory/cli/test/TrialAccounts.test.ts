@@ -16,8 +16,6 @@ import * as S from "effect/Schema"
 import * as SchemaTransformation from "effect/SchemaTransformation"
 import * as Str from "effect/String"
 
-import { vi } from "vitest"
-
 import { withStatics } from "@beep/schema/SchemaUtils"
 
 import { CommandFailed } from "../src/Cli.errors.ts"

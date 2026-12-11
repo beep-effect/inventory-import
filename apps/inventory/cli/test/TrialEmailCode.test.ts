@@ -45,14 +45,14 @@ const LowercaseText = S.String.pipe(
   withStatics((schema) => ({ decodeOption: S.decodeOption(schema) }))
 )
 
-const lowerField = (input: { readonly record: Readonly<Record<string, unknown>>; readonly key: string }): string => {
+const fieldText = (input: {
+  readonly record: Readonly<Record<string, unknown>>
+  readonly key: string
+  readonly lower?: boolean
+}): string => {
   const raw = input.record[input.key]
-  return P.isString(raw) ? O.getOrElse(LowercaseText.decodeOption(raw), () => "") : ""
-}
-
-const fieldText = (input: { readonly record: Readonly<Record<string, unknown>>; readonly key: string }): string => {
-  const raw = input.record[input.key]
-  return P.isString(raw) ? raw : ""
+  if (!P.isString(raw)) return ""
+  return input.lower === true ? O.getOrElse(LowercaseText.decodeOption(raw), () => "") : raw
 }
 
 const errorJson = (input: { readonly status: number; readonly code: string; readonly message: string }): Response =>
@@ -141,7 +141,7 @@ const createStageTwin = (options?: {
   }
 
   const handleSendOtp = (ctx: RouteContext): Response => {
-    const email = lowerField({ record: ctx.body, key: "email" })
+    const email = fieldText({ record: ctx.body, key: "email", lower: true })
     const type = fieldText({ record: ctx.body, key: "type" })
     const known = knownUsers[email] === true || email === verifyUserEmail
     if (!known) return Response.json({ success: true })
@@ -156,7 +156,7 @@ const createStageTwin = (options?: {
   }
 
   const handleSignInOtp = (ctx: RouteContext): Response => {
-    const email = lowerField({ record: ctx.body, key: "email" })
+    const email = fieldText({ record: ctx.body, key: "email", lower: true })
     const otp = fieldText({ record: ctx.body, key: "otp" })
     const stored = otps[`sign-in:${email}`]
     if (verifiedUsers[email] !== true || stored === undefined || stored.code !== otp) {
@@ -172,7 +172,7 @@ const createStageTwin = (options?: {
   }
 
   const handleVerifyEmail = (ctx: RouteContext): Response => {
-    const email = lowerField({ record: ctx.body, key: "email" })
+    const email = fieldText({ record: ctx.body, key: "email", lower: true })
     const otp = fieldText({ record: ctx.body, key: "otp" })
     const stored = otps[`email-verification:${email}`]
     if (stored === undefined || stored.code !== otp) {
@@ -197,7 +197,7 @@ const createStageTwin = (options?: {
       return errorJson({ status: 400, code: "INVALID_OTP", message: "Invalid OTP" })
     }
     delete otps[`email-verification:${verifyUserEmail}`]
-    const newEmail = lowerField({ record: ctx.body, key: "newEmail" })
+    const newEmail = fieldText({ record: ctx.body, key: "newEmail", lower: true })
     if (knownUsers[newEmail] !== true) {
       issueCode({ key: `change-email:${newEmail}`, to: newEmail })
     }
@@ -205,7 +205,7 @@ const createStageTwin = (options?: {
   }
 
   const handleChangeEmail = (ctx: RouteContext): Response => {
-    const newEmail = lowerField({ record: ctx.body, key: "newEmail" })
+    const newEmail = fieldText({ record: ctx.body, key: "newEmail", lower: true })
     const otp = fieldText({ record: ctx.body, key: "otp" })
     const stored = otps[`change-email:${newEmail}`]
     if (stored === undefined || stored.code !== otp) {
@@ -229,13 +229,13 @@ const createStageTwin = (options?: {
     })
 
   const handleRequestPasswordReset = (ctx: RouteContext): Response => {
-    const email = lowerField({ record: ctx.body, key: "email" })
+    const email = fieldText({ record: ctx.body, key: "email", lower: true })
     if (verifiedUsers[email] === true) issueCode({ key: `forget-password:${email}`, to: email })
     return Response.json({ success: true })
   }
 
   const handleResetPassword = (ctx: RouteContext): Response => {
-    const email = lowerField({ record: ctx.body, key: "email" })
+    const email = fieldText({ record: ctx.body, key: "email", lower: true })
     const otp = fieldText({ record: ctx.body, key: "otp" })
     const password = fieldText({ record: ctx.body, key: "password" })
     const stored = otps[`forget-password:${email}`]
@@ -254,7 +254,7 @@ const createStageTwin = (options?: {
   }
 
   const handleSignInEmail = (ctx: RouteContext): Response => {
-    const email = lowerField({ record: ctx.body, key: "email" })
+    const email = fieldText({ record: ctx.body, key: "email", lower: true })
     const password = fieldText({ record: ctx.body, key: "password" })
     if (passwords[email] !== password) {
       return errorJson({ status: 401, code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password" })
@@ -269,7 +269,7 @@ const createStageTwin = (options?: {
     Response.json({ id: fieldText({ record: ctx.body, key: "organizationId" }) })
 
   const handleInviteMember = (ctx: RouteContext): Response => {
-    const email = lowerField({ record: ctx.body, key: "email" })
+    const email = fieldText({ record: ctx.body, key: "email", lower: true })
     const invitationId = "inv_step7_1"
     const shownId = options?.badInvitationText === true ? "inv_wrong" : invitationId
     emitMail({
