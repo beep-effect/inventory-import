@@ -26,7 +26,6 @@ import { TextAnchorVerificationReceipt } from "./VerifiedTextAnchor.ts"
  * grants nothing a `VerifiedTextAnchor` grants.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import { $I } from "./internal/identity.ts"
 
@@ -36,11 +35,12 @@ import { $I } from "./internal/identity.ts"
  * preimage is not plain JSON. Re-exported from `@beep/jsonc/Mint`.
  *
  * @category errors
- * @since 0.0.0
  */
 export type { PreimageMintError } from "@beep/jsonc/Mint"
 
 /**
+ * An anchor receipt as the anchors table stores it; decoding one grants no proof.
+ *
  * An anchors-table row: the verification receipt of one anchor, and nothing
  * else. Range and quote are read from the receipt's anchor, never stored
  * twice. Decoding one grants no proof.
@@ -75,7 +75,6 @@ export type { PreimageMintError } from "@beep/jsonc/Mint"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -101,8 +100,8 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * typeof rangeOf // => "function"
    * ```
    *
-   * @param anchored - The anchors-table row.
-   * @returns The range as a `Position`.
+   * `anchored` is the anchors-table row.
+   * Returns the range as a `Position`.
    */
   static readonly range = (anchored: Anchored): Position =>
     Position.make({
@@ -124,8 +123,8 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * typeof quoteOf // => "function"
    * ```
    *
-   * @param anchored - The anchors-table row.
-   * @returns The quoted text.
+   * `anchored` is the anchors-table row.
+   * Returns the quoted text.
    */
   static readonly quote = (anchored: Anchored): string => anchored.receipt.anchor.quote
 
@@ -142,8 +141,8 @@ export class Anchored extends S.Opaque<Anchored, { readonly brand: unique symbol
    * typeof scopeOf // => "function"
    * ```
    *
-   * @param anchored - The anchors-table row.
-   * @returns The source text identity.
+   * `anchored` is the anchors-table row.
+   * Returns the source text identity.
    */
   static readonly source = (anchored: Anchored): SourceTextIdentity => anchored.receipt.source
 }
@@ -160,6 +159,8 @@ export declare namespace Anchored {
 }
 
 /**
+ * Content hash of the whole text capture identity, the UTF-16 range and the exact quote.
+ *
  * The only occurrence identity: the content hash of the `occurrence/v1`
  * preimage, encoded `sha256:<64 hex>`.
  *
@@ -173,8 +174,7 @@ export declare namespace Anchored {
  * S.is(OccurrenceId)("cm1:654d949fc9259fd7b3b3d90ef96c270b444cfece9feb03f15dfe29013001a06d") // => false
  * ```
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export const OccurrenceId = ContentHash.pipe(
   S.brand("OccurrenceId"),
@@ -198,8 +198,7 @@ export const OccurrenceId = ContentHash.pipe(
  * Str.startsWith("sha256:")(id) // => true
  * ```
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export type OccurrenceId = typeof OccurrenceId.Type
 
@@ -305,7 +304,6 @@ const OccurrenceSchema = OccurrenceElements.pipe(
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const OccurrencePreimage = definePreimage({
   domainTag: DomainTag.make("occurrence/v1"),
@@ -349,10 +347,9 @@ export const OccurrencePreimage = definePreimage({
  * typeof idOf // => "function"
  * ```
  *
- * @param anchored - The anchors-table row.
- * @returns The occurrence id.
+ * `anchored` is the anchors-table row.
+ * Returns the occurrence id.
  * @category constructors
- * @since 0.0.0
  */
 export const mintOccurrenceId = Effect.fn("Occurrence.mint")(function* (
   anchored: Anchored

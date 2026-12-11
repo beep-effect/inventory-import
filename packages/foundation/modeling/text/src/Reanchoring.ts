@@ -36,12 +36,13 @@ import {
  * stored beside it.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import { $I } from "./internal/identity.ts"
 import { coveringSegments, fromSide } from "./internal/segments.ts"
 
 /**
+ * Why an occurrence did not map to the later capture.
+ *
  * Why an occurrence did not map: the captures are not the map's, part of the
  * range is outside every segment, the target range is not a scalar range of
  * the target text, or a kept part of the target differs from the quote.
@@ -55,7 +56,6 @@ import { coveringSegments, fromSide } from "./internal/segments.ts"
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const UnmappedReason = LiteralKit(["CaptureMismatch", "OutsideMap", "SplitBoundary", "QuoteMismatch"]).pipe(
   $I.annotate("UnmappedReason", {
@@ -76,7 +76,6 @@ export const UnmappedReason = LiteralKit(["CaptureMismatch", "OutsideMap", "Spli
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export type UnmappedReason = typeof UnmappedReason.Type
 
@@ -90,6 +89,8 @@ export declare namespace UnmappedReason {
 }
 
 /**
+ * An occurrence carried to a later capture exactly, widened to segment edges, or not mapped.
+ *
  * The outcome of re-anchoring one occurrence: `Exact` or `Widened` with the
  * target receipt, or `Unmapped` with its reason. Each names the source
  * occurrence by id.
@@ -112,7 +113,6 @@ export declare namespace UnmappedReason {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const Reanchoring = S.TaggedUnion({
   Exact: { from: OccurrenceId, to: Anchored },
@@ -137,7 +137,6 @@ export const Reanchoring = S.TaggedUnion({
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export type Reanchoring = typeof Reanchoring.Type
 
@@ -234,8 +233,7 @@ const imageOf = (
  * typeof tagOf // => "function"
  * ```
  *
- * @category mapping
- * @since 0.0.0
+ * @category getters
  */
 export const reanchor: {
   (

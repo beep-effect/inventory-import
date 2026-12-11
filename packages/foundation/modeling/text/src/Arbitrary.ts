@@ -16,7 +16,6 @@
  * module stays runtime-neutral (decision `p3-text-arbitraries-in-src`).
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import * as Arbitrary from "effect/Arbitrary"
 import * as A from "effect/Array"
@@ -62,10 +61,9 @@ const between = (minimum: number, maximum: number) => Arbitrary.schema(S.Int.che
  * generated.boundaries["Utf8Byte"] // => [0, 1, 5, 6]
  * ```
  *
- * @param codePoints - Unicode scalar values, none of them a surrogate.
- * @returns The text, its code points and its boundaries per offset unit.
+ * `codePoints` contains Unicode scalar values and excludes surrogates.
+ * Returns the text, its code points and its boundaries per offset unit.
  * @category constructors
- * @since 0.0.0
  */
 export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
   text: A.join(
@@ -93,10 +91,9 @@ export const wellFormedTextOf = (codePoints: ReadonlyArray<number>) => ({
  * shortText !== undefined // => true
  * ```
  *
- * @param options - The least and greatest number of scalars.
- * @returns An arbitrary of generated text with its boundaries.
+ * `options` sets the minimum and maximum scalar counts.
+ * Returns an arbitrary of generated text with its boundaries.
  * @category constructors
- * @since 0.0.0
  */
 export const wellFormedTextWith = (options: { readonly minLength: number; readonly maxLength: number }) =>
   Arbitrary.map(Arbitrary.array(Arbitrary.schema(CodePointPick), options), (picks) =>
@@ -116,10 +113,9 @@ export const wellFormedTextWith = (options: { readonly minLength: number; readon
  * ranges !== undefined // => true
  * ```
  *
- * @param scalars - The number of scalars in the text, at least one.
- * @returns An arbitrary of scalar-index ranges.
+ * `scalars` is the number of scalars in the text, at least one.
+ * Returns an arbitrary of scalar-index ranges.
  * @category constructors
- * @since 0.0.0
  */
 export const scalarRangeIn = (scalars: number) =>
   Arbitrary.flatMap(between(0, scalars - 1), (first) =>
@@ -138,10 +134,9 @@ export const scalarRangeIn = (scalars: number) =>
  * rangeIn(boundaries["Utf16CodeUnit"])({ first: 2, last: 3 }) // => { start: 3, end: 4 }
  * ```
  *
- * @param boundaries - The boundary list of one unit.
- * @returns The range's start and end offsets in that unit.
+ * `boundaries` is the boundary list of one unit.
+ * Returns the range's start and end offsets in that unit.
  * @category constructors
- * @since 0.0.0
  */
 export const rangeIn =
   (boundaries: A.NonEmptyReadonlyArray<number>) =>
@@ -166,10 +161,9 @@ const utf8 = new TextEncoder()
  * typeof digestOf // => "function"
  * ```
  *
- * @param digest - A synchronous SHA-256 of bytes in memory.
- * @returns The digest of a text.
+ * `digest` computes SHA-256 synchronously over bytes in memory.
+ * Returns the digest of a text.
  * @category constructors
- * @since 0.0.0
  */
 export const textDigestOf =
   (digest: JsoncDigest) =>
@@ -202,10 +196,9 @@ const CaptureFields = Arbitrary.all({
  * typeof capturesOf // => "function"
  * ```
  *
- * @param digest - A synchronous SHA-256 of bytes in memory.
- * @returns An arbitrary of captures of a text.
+ * `digest` computes SHA-256 synchronously over bytes in memory.
+ * Returns an arbitrary of captures of a text.
  * @category constructors
- * @since 0.0.0
  */
 export const sourceFor = (digest: JsoncDigest) => {
   const digestOf = textDigestOf(digest)
@@ -241,7 +234,6 @@ type Utf16Range = { readonly start: number; readonly end: number }
  * ```
  *
  * @category constructors
- * @since 0.0.0
  */
 export const anchoredOn: {
   (text: string, range: Utf16Range): (source: SourceTextIdentity) => Anchored

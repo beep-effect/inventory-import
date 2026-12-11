@@ -22,11 +22,12 @@ import { Position } from "./OffsetUnit.ts"
  * edges instead of landing in the middle of a rewrite.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import { $I } from "./internal/identity.ts"
 
 /**
+ * A text normalization that records its aligned segments: Nfkc or Dehyphenate.
+ *
  * The normalizations a text can go through: Unicode NFKC, and the removal of
  * a hyphen and line break inside a word.
  *
@@ -38,8 +39,7 @@ import { $I } from "./internal/identity.ts"
  * TextNormalization.is.Dehyphenate("Dehyphenate") // => true
  * ```
  *
- * @category schemas
- * @since 0.0.0
+ * @category models
  */
 export const TextNormalization = LiteralKit(["Nfkc", "Dehyphenate"]).pipe(
   $I.annotate("TextNormalization", {
@@ -60,7 +60,6 @@ export const TextNormalization = LiteralKit(["Nfkc", "Dehyphenate"]).pipe(
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export type TextNormalization = typeof TextNormalization.Type
 
@@ -74,6 +73,8 @@ export declare namespace TextNormalization {
 }
 
 /**
+ * A normalized text with the aligned segments that lead to it from its input.
+ *
  * A normalized text and its aligned segments from the input: ordered,
  * disjoint, and covering both texts without a gap.
  *
@@ -89,7 +90,6 @@ export declare namespace TextNormalization {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class NormalizedText extends S.Opaque<NormalizedText, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -259,8 +259,7 @@ const fromRewrites = (text: string, rewrites: ReadonlyArray<Rewrite>): Normalize
  * segments // => [["Kept", 0, 3], ["Rewritten", 3, 7], ["Kept", 7, 9]]
  * ```
  *
- * @category normalization
- * @since 0.0.0
+ * @category converting
  */
 export const normalizeText: {
   (normalization: TextNormalization): (text: string) => NormalizedText

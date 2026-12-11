@@ -29,11 +29,12 @@ import { normalizeText } from "./TextNormalization.ts"
  * `OccurrenceId`.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import { $I } from "./internal/identity.ts"
 
 /**
+ * Versioned normalization a quote key is minted under; not SourceTextIdentity.normalizationVersion.
+ *
  * The versioned quote normalizations a key can be minted under.
  * `nfkc-dehyphenate/v1` is NFKC, then the removal of in-word hyphen breaks.
  *
@@ -45,8 +46,7 @@ import { $I } from "./internal/identity.ts"
  * QuoteNormalization.is["nfkc-dehyphenate/v1"]("nfkc-dehyphenate/v1") // => true
  * ```
  *
- * @category schemas
- * @since 0.0.0
+ * @category models
  */
 export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
   $I.annotate("QuoteNormalization", {
@@ -67,7 +67,6 @@ export const QuoteNormalization = LiteralKit(["nfkc-dehyphenate/v1"]).pipe(
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export type QuoteNormalization = typeof QuoteNormalization.Type
 
@@ -81,6 +80,8 @@ export declare namespace QuoteNormalization {
 }
 
 /**
+ * Content hash of a normalized quote, used to group repeated passages, never to identify one.
+ *
  * Grouping key of a normalized quote, encoded `sha256:<64 hex>`. Not
  * injective: it groups repeated passages and never identifies an occurrence.
  *
@@ -94,8 +95,7 @@ export declare namespace QuoteNormalization {
  * S.is(QuoteKey)("4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab") // => false
  * ```
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export const QuoteKey = ContentHash.pipe(
   S.brand("QuoteKey"),
@@ -117,8 +117,7 @@ export const QuoteKey = ContentHash.pipe(
  * Str.startsWith("sha256:")(key) // => true
  * ```
  *
- * @category identifiers
- * @since 0.0.0
+ * @category models
  */
 export type QuoteKey = typeof QuoteKey.Type
 
@@ -144,7 +143,6 @@ export declare namespace QuoteKey {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const QuoteKeyPreimage = definePreimage({
   domainTag: DomainTag.make("quote-key/v1"),
@@ -168,8 +166,7 @@ export const QuoteKeyPreimage = definePreimage({
  * normalizeQuote("nfkc-dehyphenate/v1")("①") // => "1"
  * ```
  *
- * @category normalization
- * @since 0.0.0
+ * @category converting
  */
 export const normalizeQuote: {
   (normalization: QuoteNormalization): (quote: string) => string
@@ -202,11 +199,10 @@ export const normalizeQuote: {
  * key // => "sha256:4d35c407eaeb249dd409c6f6e33515178a35b09ce1bfc6f088dfdf459c69c7ab"
  * ```
  *
- * @param quote - The quote as it occurs in its text.
- * @param normalization - The quote normalization to mint under.
- * @returns The quote key.
+ * `quote` is the quote as it occurs in its text.
+ * `normalization` is the quote normalization to mint under.
+ * Returns the quote key.
  * @category constructors
- * @since 0.0.0
  */
 export const mintQuoteKey = Effect.fn("QuoteKey.mint")(function* (
   quote: string,

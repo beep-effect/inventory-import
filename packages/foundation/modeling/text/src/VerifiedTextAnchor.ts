@@ -14,7 +14,6 @@ import { TextAnchor, isUtf16Boundary } from "./TextAnchor.ts"
  * Fail-closed construction of source-identity-bound text anchors.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import { $I } from "./internal/identity.ts"
 
@@ -70,6 +69,8 @@ const copyTextAnchor = (anchor: TextAnchor): TextAnchor =>
   })
 
 /**
+ * Fail-closed reasons emitted while binding a text anchor to an exact source identity.
+ *
  * Machine-readable reasons a text anchor cannot acquire verified status.
  *
  * **Example** (Check error reason membership)
@@ -81,7 +82,6 @@ const copyTextAnchor = (anchor: TextAnchor): TextAnchor =>
  * ```
  *
  * @category errors
- * @since 0.0.0
  */
 export const VerifiedTextAnchorErrorReason = LiteralKit([
   "CrossScope",
@@ -105,7 +105,6 @@ export const VerifiedTextAnchorErrorReason = LiteralKit([
  * ```
  *
  * @category errors
- * @since 0.0.0
  */
 export type VerifiedTextAnchorErrorReason = typeof VerifiedTextAnchorErrorReason.Type
 
@@ -119,6 +118,8 @@ export declare namespace VerifiedTextAnchorErrorReason {
 }
 
 /**
+ * Sanitized failure emitted when an anchor cannot be proven against the expected exact source.
+ *
  * **Example** (Create error from reason)
  *
  * ```ts import.meta.vitest name="Create error from reason"
@@ -129,7 +130,6 @@ export declare namespace VerifiedTextAnchorErrorReason {
  * ```
  *
  * @category errors
- * @since 0.0.0
  */
 export class VerifiedTextAnchorError extends S.TaggedError<VerifiedTextAnchorError, { readonly brand: unique symbol }>(
   $I.id("VerifiedTextAnchorError")
@@ -146,10 +146,9 @@ export class VerifiedTextAnchorError extends S.TaggedError<VerifiedTextAnchorErr
   /**
    * Construct an error without retaining source or quote text.
    *
-   * @param reason - Machine-readable closed-failure reason.
-   * @returns A sanitized verified-anchor error.
+   * `reason` identifies the verification failure.
+   * Returns a sanitized verified-anchor error.
    * @category constructors
-   * @since 0.0.0
    */
   static readonly fromReason = (reason: VerifiedTextAnchorErrorReason): VerifiedTextAnchorError =>
     VerifiedTextAnchorError.make({
@@ -172,6 +171,8 @@ export declare namespace VerifiedTextAnchorError {
 }
 
 /**
+ * Expected and resolved source identities plus the exact raw source text whose digest must match the resolved identity.
+ *
  * Inputs required to prove one resolved raw-text manifestation against its
  * authorized source identity.
  *
@@ -184,7 +185,6 @@ export declare namespace VerifiedTextAnchorError {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class VerifySourceTextIdentityInput extends S.Opaque<
   VerifySourceTextIdentityInput,
@@ -269,7 +269,6 @@ const issueVerifiedSourceText = (source: SourceTextIdentity, sourceText: string)
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export type VerifiedSourceText = VerifiedSourceTextValue
 
@@ -283,6 +282,8 @@ export declare namespace VerifiedSourceText {
 }
 
 /**
+ * Opaque proof that retained raw text matches one exact authorized source identity.
+ *
  * **Example** (Reject structural source data)
  *
  * ```ts import.meta.vitest name="Reject structural source data"
@@ -292,8 +293,7 @@ export declare namespace VerifiedSourceText {
  * S.is(VerifiedSourceText)({ source: {}, sourceText: "text" }) // => false
  * ```
  *
- * @category schemas
- * @since 0.0.0
+ * @category models
  */
 export const VerifiedSourceText = S.declare<VerifiedSourceText>(VerifiedSourceTextValue.is).pipe(
   $I.annotate("VerifiedSourceText", {
@@ -302,6 +302,8 @@ export const VerifiedSourceText = S.declare<VerifiedSourceText>(VerifiedSourceTe
 )
 
 /**
+ * Candidate anchor and opaque proof of the exact source text against which it must be checked.
+ *
  * Inputs required to check one anchor against an already verified source.
  *
  * **Example** (Inspect verified-source anchor fields)
@@ -313,7 +315,6 @@ export const VerifiedSourceText = S.declare<VerifiedSourceText>(VerifiedSourceTe
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class VerifyTextAnchorAgainstVerifiedSourceInput extends S.Opaque<
   VerifyTextAnchorAgainstVerifiedSourceInput,
@@ -342,6 +343,8 @@ export declare namespace VerifyTextAnchorAgainstVerifiedSourceInput {
 }
 
 /**
+ * Expected and resolved source identities, raw source text whose digest must match, and candidate anchor to verify.
+ *
  * Inputs required to bind an anchor to an expected source identity.
  *
  * **Details**
@@ -360,7 +363,6 @@ export declare namespace VerifyTextAnchorAgainstVerifiedSourceInput {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class VerifyTextAnchorInput extends S.Opaque<VerifyTextAnchorInput, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -391,6 +393,8 @@ export declare namespace VerifyTextAnchorInput {
 }
 
 /**
+ * Persisted anchor and source identity from an earlier verification; re-verification requires canonical source text.
+ *
  * Persistable receipt recording an anchor and the source identity against which
  * it was verified.
  *
@@ -410,7 +414,6 @@ export declare namespace VerifyTextAnchorInput {
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class TextAnchorVerificationReceipt extends S.Opaque<
   TextAnchorVerificationReceipt,
@@ -500,7 +503,6 @@ const issueVerifiedTextAnchor = (anchor: TextAnchor, source: SourceTextIdentity)
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export type VerifiedTextAnchor = VerifiedTextAnchorValue
 
@@ -514,6 +516,8 @@ export declare namespace VerifiedTextAnchor {
 }
 
 /**
+ * Opaque runtime proof produced only after a candidate anchor is checked against exact canonical source text.
+ *
  * **Details**
  *
  * Decoding structural wire data is intentionally rejected because
@@ -529,8 +533,7 @@ export declare namespace VerifiedTextAnchor {
  * S.is(VerifiedTextAnchor)({ anchor: {}, source: {} }) // => false
  * ```
  *
- * @category schemas
- * @since 0.0.0
+ * @category models
  */
 export const VerifiedTextAnchor = S.declare<VerifiedTextAnchor>(VerifiedTextAnchorValue.is).pipe(
   $I.annotate("VerifiedTextAnchor", {
@@ -595,10 +598,9 @@ export const VerifiedTextAnchor = S.declare<VerifiedTextAnchor>(VerifiedTextAnch
  * receipt.anchor.quote // => "fact"
  * ```
  *
- * @param verified - Runtime proof produced by {@link verifyTextAnchor}.
- * @returns The stable `{ anchor, source }` persistence and wire shape.
- * @category encoding
- * @since 0.0.0
+ * `verified` is runtime proof produced by {@link verifyTextAnchor}.
+ * Returns the stable `{ anchor, source }` persistence and wire shape.
+ * @category converting
  */
 export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): TextAnchorVerificationReceipt =>
   (() => {
@@ -660,10 +662,9 @@ export const toTextAnchorVerificationReceipt = (verified: VerifiedTextAnchor): T
  * verified.source.sourceRef // => "source:empty"
  * ```
  *
- * @effects Requires `Digest.Digest` to hash the raw source text; failures use
+ * Requires `Digest.Digest` to hash the raw source text; failures use
  * the sanitized {@link VerifiedTextAnchorError} channel.
  * @category validation
- * @since 0.0.0
  */
 export const verifySourceTextIdentity = Effect.fn("VerifiedTextAnchor.verifySourceTextIdentity")(function* (
   input: VerifySourceTextIdentityInput
@@ -712,10 +713,9 @@ export const verifySourceTextIdentity = Effect.fn("VerifiedTextAnchor.verifySour
  * typeof verifyTextAnchorAgainstVerifiedSource // => "function"
  * ```
  *
- * @param input - Candidate anchor and opaque verified-source proof.
- * @returns An opaque verified-anchor proof for an exact raw slice.
+ * `input` contains the candidate anchor and its verified source.
+ * Returns an opaque verified-anchor proof for an exact raw slice.
  * @category validation
- * @since 0.0.0
  */
 export const verifyTextAnchorAgainstVerifiedSource = Effect.fn("VerifiedTextAnchor.verifyAgainstVerifiedSource")(
   function* (
@@ -795,10 +795,9 @@ export const verifyTextAnchorAgainstVerifiedSource = Effect.fn("VerifiedTextAnch
  * verified.anchor.quote // => "fact"
  * ```
  *
- * @effects Requires `Digest.Digest` to hash the raw source text; failures use
+ * Requires `Digest.Digest` to hash the raw source text; failures use
  * the sanitized {@link VerifiedTextAnchorError} channel.
  * @category validation
- * @since 0.0.0
  */
 export const verifyTextAnchor = Effect.fn("VerifiedTextAnchor.verify")(function* (
   input: VerifyTextAnchorInput

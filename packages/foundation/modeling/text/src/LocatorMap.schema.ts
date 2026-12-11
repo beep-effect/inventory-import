@@ -19,13 +19,14 @@ import { SourceTextIdentity } from "./SourceTextIdentity.ts"
  * Maps compose when the first ends at the capture the second starts from.
  *
  * @packageDocumentation
- * @since 0.0.0
  */
 import { $I } from "./internal/identity.ts"
 import type { Side } from "./internal/segments.ts"
 import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./internal/segments.ts"
 
 /**
+ * A range of one text and the range of another it became: kept unchanged or rewritten as a whole.
+ *
  * One aligned segment: the range `from` in the earlier text and the range
  * `to` it became in the later one.
  *
@@ -46,7 +47,6 @@ import { coveringSegments, fromSide, segmentStartingAt, toSide } from "./interna
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export const AlignedSegment = S.TaggedUnion({
   Kept: { from: Position, to: Position },
@@ -72,7 +72,6 @@ export const AlignedSegment = S.TaggedUnion({
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export type AlignedSegment = typeof AlignedSegment.Type
 
@@ -90,6 +89,8 @@ export declare namespace AlignedSegment {
 const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
 
 /**
+ * Two different text captures where one was required: locator maps that do not meet, or documents to merge.
+ *
  * Two captures that should be one, `left` and `right`. Composing locator maps
  * refuses with it when the earlier map ends at one capture and the later one
  * starts at another; merging two annotation documents refuses with it when
@@ -105,7 +106,6 @@ const sourceTextIdentityEquivalence = S.toEquivalence(SourceTextIdentity)
  * ```
  *
  * @category errors
- * @since 0.0.0
  */
 export class CaptureMismatch extends S.TaggedError<CaptureMismatch, { readonly brand: unique symbol }>(
   $I.id("CaptureMismatch")
@@ -168,7 +168,6 @@ const keepsWidth = (segment: AlignedSegment): boolean =>
  * ```
  *
  * @category validation
- * @since 0.0.0
  */
 export const LocatorMapCheck = S.makeFilter(
   ({ segments }: { readonly segments: SegmentList }) =>
@@ -245,6 +244,8 @@ const composeSegments = (first: SegmentList, second: SegmentList): SegmentList =
 }
 
 /**
+ * A recorded map of aligned segments from one text capture to another.
+ *
  * A recorded map from one text capture to another: the aligned segments of
  * the earlier text and the parts of the later text they became.
  *
@@ -266,7 +267,6 @@ const composeSegments = (first: SegmentList, second: SegmentList): SegmentList =
  * ```
  *
  * @category models
- * @since 0.0.0
  */
 export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique symbol }>()(
   S.Struct({
@@ -297,9 +297,9 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * typeof widthOf // => "function"
    * ```
    *
-   * @param capture - The text capture.
-   * @param length - The UTF-16 length of its text.
-   * @returns The identity map of the capture.
+   * `capture` is the text capture.
+   * `length` is the UTF-16 length of its text.
+   * Returns the identity map of the capture.
    */
   static readonly identity = (capture: SourceTextIdentity, length: number): LocatorMap =>
     LocatorMap.make({
@@ -330,9 +330,9 @@ export class LocatorMap extends S.Opaque<LocatorMap, { readonly brand: unique sy
    * typeof both // => "function"
    * ```
    *
-   * @param first - The map from the earliest capture to the middle one.
-   * @param second - The map from the middle capture to the latest one.
-   * @returns The composite map, or the mismatch of the two middle captures.
+   * `first` is the map from the earliest capture to the middle one.
+   * `second` is the map from the middle capture to the latest one.
+   * Returns the composite map, or the mismatch of the two middle captures.
    */
   static readonly compose = (first: LocatorMap, second: LocatorMap): Result.Result<LocatorMap, CaptureMismatch> =>
     sourceTextIdentityEquivalence(first.to, second.from)
