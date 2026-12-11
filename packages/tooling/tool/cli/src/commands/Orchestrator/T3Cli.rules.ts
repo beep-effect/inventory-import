@@ -27,6 +27,16 @@ const program = "/t3code"
  */
 export const serverOwnsDatabase = (said: string): boolean => Str.includes("ServerOwnsDatabaseError")(said)
 
+/** The flag of `t3 thread send` that gives a busy thread the message inside its running turn. */
+const steerFlag = /(?:^|\s)--steer\b/u
+
+/**
+ * Whether the T3 CLI's `thread send --help` offers `--steer`, which a build before the flag does not.
+ *
+ * @category predicates
+ */
+export const sendSteers = (help: string): boolean => steerFlag.test(help)
+
 /** The folder a process of a mounted T3 AppImage runs from, when the line is the running server's. */
 const serverMountOf = (line: string): O.Option<string> => {
   const words = A.filter(Str.split(Str.trim(line), " "), Str.isNonEmpty)

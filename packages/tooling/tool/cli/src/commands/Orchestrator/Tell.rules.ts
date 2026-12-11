@@ -317,8 +317,8 @@ const deliveryLine = (delivery: TellDelivery): Line =>
         `#${drafted.pull}: would tell thread ${drafted.threadId} of jobs ${jobWords(drafted.jobs)}:\n${drafted.message}`
       ),
     SendFailed: (failed) =>
-      err(
-        `#${failed.pull}: the T3 CLI could not tell thread ${failed.threadId} of jobs ${jobWords(failed.jobs)}, which the next pass tries again: ${failed.said}`
+      out(
+        `#${failed.pull}: skipped, the T3 CLI did not take the message for thread ${failed.threadId} of jobs ${jobWords(failed.jobs)}, which the next pass tries again: ${failed.said}`
       ),
     Unreachable: (none) =>
       out(
@@ -328,7 +328,8 @@ const deliveryLine = (delivery: TellDelivery): Line =>
 
 /**
  * The lines a pass prints: why it read nothing, or when it read, one line per message, and the jobs left for the next
- * pass. A send the T3 CLI refused goes to standard error.
+ * pass. A send the T3 CLI refused is a skip on standard output, so one owner's thread waiting on a question fails
+ * neither the pass nor the other pull requests' messages.
  *
  * @category formatting
  */

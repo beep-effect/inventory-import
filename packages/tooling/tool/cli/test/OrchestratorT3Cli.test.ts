@@ -8,7 +8,12 @@ import { describe, expect, it } from "@effect/vitest"
 import { assertNone, assertSome } from "@effect/vitest/utils"
 import * as A from "effect/Array"
 
-import { mountedCli, runningServerMount, serverOwnsDatabase } from "../src/commands/Orchestrator/T3Cli.rules.ts"
+import {
+  mountedCli,
+  runningServerMount,
+  sendSteers,
+  serverOwnsDatabase
+} from "../src/commands/Orchestrator/T3Cli.rules.ts"
 
 /** The process list of a machine whose desktop app runs from one mount while an older CLI run used another. */
 const desktop = A.join(
@@ -48,5 +53,17 @@ describe("reaching a running T3 server", () => {
       "/tmp/.mount_T3-Live/t3code",
       "/tmp/.mount_T3-Live/resources/app.asar/apps/server/dist/bin.mjs"
     ])
+  })
+})
+
+describe("steering a busy thread", () => {
+  it("a CLI whose `thread send --help` lists --steer can steer, and one before the flag cannot", () => {
+    expect(
+      sendSteers(
+        "FLAGS\n  --output-schema string  File holding a JSON Schema.\n  --steer  Give a busy thread the message inside its running turn.\n  --wait"
+      )
+    ).toBe(true)
+    expect(sendSteers("FLAGS\n  --output-schema string  File holding a JSON Schema.\n  --wait")).toBe(false)
+    expect(sendSteers("Thread runs steer each other's work. --steering is not a flag")).toBe(false)
   })
 })
