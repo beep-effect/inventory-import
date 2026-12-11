@@ -12,7 +12,7 @@ import * as O from "effect/Option"
 import * as Str from "effect/String"
 
 import type { Seen } from "./ImportSample.rules.ts"
-import { countLabels, firstNumber, sampleFile, spaced, verdictJson } from "./ImportSample.rules.ts"
+import { countLabels, firstNumber, sampleFile, seenRecord, spaced, verdictJson } from "./ImportSample.rules.ts"
 
 /**
  * The words the journey presses and waits for after the import.
@@ -200,11 +200,7 @@ export const tookBackJson = (input: {
     origin: input.origin,
     seen: {
       ...input.seen,
-      imported: {
-        ...input.seen.imported,
-        rowsRead: O.getOrNull(input.seen.imported.rowsRead),
-        confirmed: O.getOrNull(input.seen.imported.confirmed)
-      },
+      imported: seenRecord(input.seen.imported),
       notice: O.getOrNull(input.seen.notice),
       activity: O.getOrNull(input.seen.activity)
     },
