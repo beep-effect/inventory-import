@@ -11,6 +11,7 @@ import * as O from "effect/Option"
 import * as P from "effect/Predicate"
 import * as Redacted from "effect/Redacted"
 import * as S from "effect/Schema"
+import * as Str from "effect/String"
 import * as HttpClient from "effect/http/HttpClient"
 
 import type { SendEmail } from "@cloudflare/workers-types/experimental"
@@ -40,6 +41,21 @@ const invitationText = (message: InvitationMessage) =>
 
 type OutboundMail = { readonly to: string; readonly subject: string; readonly text: string }
 
+const resendSink = /^([^+@]+)@resend\.dev$/i
+const resendLabeledSink = /^([^+@]+)\+([a-z0-9][a-z0-9._-]{0,31})@resend\.dev$/i
+
+const sinkLocal = (pattern: RegExp, address: string): O.Option<string> =>
+  Str.match(pattern)(address).pipe(O.flatMap((match) => O.fromUndefinedOr(match[1])))
+
+const allowedTrialRecipient = ({ recipient, to }: { readonly recipient: string; readonly to: string }): boolean => {
+  const target = Str.toLowerCase(to)
+  const configured = Str.toLowerCase(recipient)
+  if (target === configured) return true
+  const baseLocal = sinkLocal(resendSink, configured)
+  const labeledLocal = sinkLocal(resendLabeledSink, target)
+  return O.isSome(baseLocal) && O.isSome(labeledLocal) && baseLocal.value === labeledLocal.value
+}
+
 const resendDelivery = ({
   from,
   recipient,
@@ -57,8 +73,8 @@ const resendDelivery = ({
   )
   const refused = () => SignInCodeUndelivered.make({ provider: "Resend" })
   const send = (mail: OutboundMail) => {
-    if (mail.to !== recipient) return Effect.fail(refused())
-    return Resend.createEmail({ from, to: [recipient], subject: mail.subject, text: mail.text }).pipe(
+    if (!allowedTrialRecipient({ recipient, to: mail.to })) return Effect.fail(refused())
+    return Resend.createEmail({ from, to: [mail.to], subject: mail.subject, text: mail.text }).pipe(
       Effect.provideContext(provider),
       Effect.asVoid,
       Effect.mapError(refused)

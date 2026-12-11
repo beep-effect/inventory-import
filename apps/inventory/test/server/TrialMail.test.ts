@@ -13,6 +13,7 @@ import { UnknownValue } from "@beep/schema/Wire"
 import { throwInTest } from "@beep/test-throw"
 
 import { SignInCodeUndelivered } from "@inventory/access-domain/Session/SignInCodeDelivery.port"
+import { InvitationMessage } from "@inventory/access-domain/Session/values/InvitationMessage.value"
 import { SignInCodeMessage } from "@inventory/access-domain/Session/values/SignInCode.value"
 
 import { trialMail } from "../../src/server/SignInCodeDelivery.layer.ts"
@@ -73,7 +74,7 @@ const recipient = "operator@example.test"
 const code = "123456"
 const messageTo = (to: string) => SignInCodeMessage.decodeUnknownEffect({ to, code })
 
-const resendAnswering = (response: Response) => {
+const resendAnswering = (response: Response, configuredRecipient = recipient) => {
   const sent: Array<HttpClientRequest.HttpClientRequest> = []
   const http = HttpClient.make((request) =>
     Effect.sync(() => {
@@ -86,7 +87,7 @@ const resendAnswering = (response: Response) => {
     binding: undefined,
     from: sender,
     resendKey: "synthetic",
-    recipient,
+    recipient: configuredRecipient,
     http
   })
   return { sent, delivery: Effect.fromOption(delivery) }
@@ -123,6 +124,7 @@ describe("the Resend trial sender", () => {
 
   it.effect.each([
     { reason: "a different recipient", to: "other@example.test", requests: 0 },
+    { reason: "a labeled non-resend recipient", to: "operator+tag@example.test", requests: 0 },
     { reason: "a rate-limited request", to: recipient, requests: 1 }
   ])(
     "refuses $reason without another send",
@@ -135,6 +137,64 @@ describe("the Resend trial sender", () => {
       const result = yield* deliver(message).pipe(Effect.result)
       assertFailure(result, SignInCodeUndelivered.make({ provider: "Resend" }))
       expect(inbox.sent).toHaveLength(requests)
+    })
+  )
+
+  it.effect(
+    "delivers codes and invitations to labeled @resend.dev test addresses derived from delivered@resend.dev",
+    Effect.fnUntraced(function* (): Effect.fn.Return<
+      void,
+      Cause.NoSuchElementError | S.SchemaError | SignInCodeUndelivered
+    > {
+      const inbox = resendAnswering(
+        Response.json({ id: "625f673e-9583-4758-9471-052ec2e970ce" }),
+        "delivered@resend.dev"
+      )
+      const { deliver, deliverInvitation } = yield* inbox.delivery
+      const verifyMessage = yield* messageTo("delivered+verify@resend.dev")
+      yield* deliver(verifyMessage)
+      const inviteMessage = yield* InvitationMessage.decodeUnknownEffect({
+        to: "delivered+invite@resend.dev",
+        organization: "Prairie",
+        invitationId: "inv_123"
+      })
+      yield* deliverInvitation(inviteMessage)
+      expect(inbox.sent).toHaveLength(2)
+      const [first, second] = inbox.sent
+      assertDefined(first)
+      assertDefined(second)
+      assertInstanceOf(first.body, HttpBody.Uint8Array)
+      const firstBody = yield* UnknownValue.FromJson.decodeUnknownEffect(new TextDecoder().decode(first.body.body))
+      expect(firstBody).toEqual({
+        from: sender,
+        to: ["delivered+verify@resend.dev"],
+        subject: "Your Inventory sign-in code",
+        text: "Your Inventory sign-in code is 123456. It expires in five minutes."
+      })
+      assertInstanceOf(second.body, HttpBody.Uint8Array)
+      const secondBody = yield* UnknownValue.FromJson.decodeUnknownEffect(new TextDecoder().decode(second.body.body))
+      expect(secondBody).toEqual({
+        from: sender,
+        to: ["delivered+invite@resend.dev"],
+        subject: "Invitation to an Inventory organization",
+        text: "You are invited to join Prairie on Inventory. The invitation id is inv_123."
+      })
+    })
+  )
+
+  it.effect.each([
+    { reason: "a different resend sink local part", to: "bounced+verify@resend.dev" },
+    { reason: "an empty resend label", to: "delivered+@resend.dev" },
+    { reason: "an external address", to: "other@example.test" }
+  ])(
+    "refuses $reason under delivered@resend.dev with zero requests",
+    Effect.fnUntraced(function* ({ to }): Effect.fn.Return<void, Cause.NoSuchElementError | S.SchemaError> {
+      const inbox = resendAnswering(Response.json({ id: "unused" }), "delivered@resend.dev")
+      const { deliver } = yield* inbox.delivery
+      const message = yield* SignInCodeMessage.decodeUnknownEffect({ to, code })
+      const result = yield* deliver(message).pipe(Effect.result)
+      assertFailure(result, SignInCodeUndelivered.make({ provider: "Resend" }))
+      expect(inbox.sent).toHaveLength(0)
     })
   )
 })
