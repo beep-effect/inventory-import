@@ -11,7 +11,7 @@
  * `grantDirectoryViewer` (tombstone relink and headerless SCIM directory actor), and `AccountRecovery.reset`
  * (atomic single-statement PostgreSQL CTE for operator two-factor recovery).
  *
- * decision: 2026-12-11-account-recovery-user-write-stays-ours
+ * decision: account-recovery-user-write-stays-ours
  *
  * @packageDocumentation
  */

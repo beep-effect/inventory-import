@@ -3,7 +3,7 @@
  * host's source outside the named exceptions, and passes reads, application-owned tables, Better Auth adapter calls,
  * shadowed names and prose messages.
  *
- * decision: 2026-12-11-account-recovery-user-write-stays-ours
+ * decision: account-recovery-user-write-stays-ours
  *
  * @packageDocumentation
  */
@@ -29,10 +29,12 @@ const header = "/**\n * What the module is for.\n *\n * @packageDocumentation\n 
 
 /** The lines of each place in `source`, its header taking lines 1 to 5. */
 const places = (source: string) =>
-  readListed(
-    { file: "packages/access/host/src/Example.adapter.ts", source: `${header}${source}` },
-    authTableWritePlaces
-  ).pipe(foundIn)
+  foundIn(
+    readListed(
+      { file: "packages/access/host/src/Example.adapter.ts", source: `${header}${source}` },
+      authTableWritePlaces
+    )
+  )
 
 describe("laws auth-table-writes", () => {
   it("refuses Drizzle insert, update and delete across all seven Better Auth tables", () => {

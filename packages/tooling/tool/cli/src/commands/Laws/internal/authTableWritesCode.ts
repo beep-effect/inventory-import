@@ -16,15 +16,18 @@
  */
 
 import * as A from "effect/Array"
+import * as Data from "effect/Data"
 import { pipe } from "effect/Function"
 import * as HashMap from "effect/HashMap"
 import * as HashSet from "effect/HashSet"
-import * as Match from "effect/Match"
 import * as O from "effect/Option"
 import * as Order from "effect/Order"
 import * as P from "effect/Predicate"
+import * as R from "effect/Record"
 import * as Str from "effect/String"
 
+import { boundBy } from "./atomNamesCode.ts"
+import { propertyName } from "./identitySyntax.ts"
 import { bare } from "./idiomsCode.ts"
 import type { Node } from "./tryCode.ts"
 import {
@@ -58,8 +61,6 @@ export const betterAuthTables: ReadonlyArray<string> = [
 
 const protectedTables = HashSet.fromIterable(betterAuthTables)
 const drizzleWriteMethods = HashSet.fromIterable(["insert", "update", "delete"])
-const drizzleTableCtors = HashSet.fromIterable(["sqliteTable", "pgTable"])
-const schemaOptionExports = HashSet.fromIterable(["authAdapterOptions", "trialAdapterOptions", "authTables"])
 
 const authTableModuleEndings: ReadonlyArray<string> = [
   "User.table.ts",
@@ -99,62 +100,75 @@ const sqlTableNames =
 const sqlTableTarget = `(?:[a-z0-9_"\`[\\]]+\\.)?(?:"(?:${sqlTableNames})"|\`(?:${sqlTableNames})\`|\\[(?:${sqlTableNames})\\]|\\b(?:${sqlTableNames})\\b)`
 const sqlAuthWriteSource = `\\b(?:insert(?:\\s+or\\s+\\w+)?\\s+into|replace\\s+into|delete\\s+from|truncate(?:\\s+table)?)\\s+(?:only\\s+)?${sqlTableTarget}|\\bupdate(?:\\s+or\\s+\\w+)?\\s+(?:only\\s+)?${sqlTableTarget}(?:\\s+(?:as\\s+)?(?:"[a-z_][a-z0-9_]*"|[a-z_][a-z0-9_]*))?\\s+set\\b`
 
-interface Bindings {
-  readonly tables: HashMap.HashMap<string, string>
-  readonly namespaces: HashSet.HashSet<string>
-  readonly aliasFns: HashSet.HashSet<string>
-  readonly tableCtors: HashSet.HashSet<string>
-  readonly strings: HashMap.HashMap<string, string>
+type Binding = Data.TaggedEnum<{
+  readonly Table: { readonly table: string }
+  readonly Namespace: {}
+  readonly AliasFn: {}
+  readonly TableCtor: {}
+  readonly Text: { readonly value: string }
+}>
+
+const Binding = Data.taggedEnum<Binding>()
+
+type Scope = HashMap.HashMap<string, Binding>
+
+interface EvalInput {
+  readonly node: Node
+  readonly scope: Scope
 }
 
-const emptyBindings: Bindings = {
-  tables: HashMap.empty(),
-  namespaces: HashSet.empty(),
-  aliasFns: HashSet.empty(),
-  tableCtors: HashSet.empty(),
-  strings: HashMap.empty()
-}
+const tableBindings: ReadonlyArray<readonly [string, Binding]> = A.map(
+  betterAuthTables,
+  (table): readonly [string, Binding] => [table, Binding.Table({ table })]
+)
+
+const namespaceMemberBindings: Scope = HashMap.fromIterable<string, Binding>([
+  ...tableBindings,
+  ["schema", Binding.Namespace()]
+])
+
+const authImportBindings: Scope = HashMap.fromIterable<string, Binding>([
+  ...tableBindings,
+  ["authAdapterOptions", Binding.Namespace()],
+  ["trialAdapterOptions", Binding.Namespace()],
+  ["authTables", Binding.Namespace()]
+])
+
+const drizzleImportBindings: Scope = HashMap.fromIterable<string, Binding>([
+  ["alias", Binding.AliasFn()],
+  ["sqliteTable", Binding.TableCtor()],
+  ["pgTable", Binding.TableCtor()]
+])
+
+const bareNode = (value: unknown): O.Option<Node> => O.liftPredicate(bare(value), isNode)
 
 const isAuthTableModule = (specifier: string): boolean =>
   Str.startsWith("@inventory/access-host/")(specifier) ||
   A.some(authTableModuleEndings, (ending) => Str.endsWith(ending)(specifier))
 
-const dropBinding = (input: { readonly bindings: Bindings; readonly name: string }): Bindings => ({
-  tables: HashMap.remove(input.bindings.tables, input.name),
-  namespaces: HashSet.remove(input.bindings.namespaces, input.name),
-  aliasFns: HashSet.remove(input.bindings.aliasFns, input.name),
-  tableCtors: HashSet.remove(input.bindings.tableCtors, input.name),
-  strings: HashMap.remove(input.bindings.strings, input.name)
-})
+const importTableFor = (source: string): O.Option<Scope> =>
+  isAuthTableModule(source)
+    ? O.some(authImportBindings)
+    : Str.startsWith("drizzle-orm")(source)
+      ? O.some(drizzleImportBindings)
+      : O.none()
 
-const bindTable = (input: { readonly bindings: Bindings; readonly name: string; readonly table: string }): Bindings => {
-  const cleaned = dropBinding({ bindings: input.bindings, name: input.name })
-  return { ...cleaned, tables: HashMap.set(cleaned.tables, input.name, input.table) }
-}
-
-const bindNamespace = (input: { readonly bindings: Bindings; readonly name: string }): Bindings => {
-  const cleaned = dropBinding({ bindings: input.bindings, name: input.name })
-  return { ...cleaned, namespaces: HashSet.add(cleaned.namespaces, input.name) }
-}
-
-const bindString = (input: {
-  readonly bindings: Bindings
+const updateScope = (input: {
+  readonly scope: Scope
   readonly name: string
-  readonly value: string
-}): Bindings => {
-  const cleaned = dropBinding({ bindings: input.bindings, name: input.name })
-  return { ...cleaned, strings: HashMap.set(cleaned.strings, input.name, input.value) }
-}
+  readonly binding: O.Option<Binding>
+}): Scope =>
+  input.binding.pipe(
+    O.match({
+      onNone: () => HashMap.remove(input.scope, input.name),
+      onSome: (binding) => HashMap.set(input.scope, input.name, binding)
+    })
+  )
 
-const sqlWriteMatches = (rawSql: string): ReadonlyArray<RegExpExecArray> => {
+const sqlWriteMatches = (rawSql: string): ReadonlyArray<RegExpMatchArray> => {
   const normalized = pipe(rawSql, Str.replace(/\/\*[\s\S]*?\*\//g, " "), Str.replace(/--[^\n]*/g, " "))
   const pattern = new RegExp(sqlAuthWriteSource, "gi")
   return pipe(normalized, Str.matchAll(pattern), A.fromIterable)
-}
-
-const sqlWriteOffsets = (input: { readonly text: string; readonly at: number }): ReadonlyArray<number> => {
-  const matches = sqlWriteMatches(input.text)
-  return A.map(matches, () => input.at)
 }
 
 const quasiText = (quasi: Node): string => {
@@ -164,63 +178,56 @@ const quasiText = (quasi: Node): string => {
   return P.isString(value["raw"]) ? value["raw"] : ""
 }
 
-const isNamespaceExpr = (input: { readonly value: unknown; readonly bindings: Bindings }): boolean => {
-  const node = bare(input.value)
-  if (!isNode(node)) return false
-  if (node.type === syntaxNodeTypes.Identifier) {
-    return identifierName(node).pipe(O.exists((name) => HashSet.has(input.bindings.namespaces, name)))
-  }
-  if (node.type === "MemberExpression") {
-    return (
-      memberProperty(node).pipe(O.contains("schema")) &&
-      isNamespaceExpr({ value: node["object"], bindings: input.bindings })
-    )
-  }
-  return false
-}
-
-const resolveTableExpr = (input: { readonly value: unknown; readonly bindings: Bindings }): O.Option<string> => {
-  const node = bare(input.value)
-  if (!isNode(node)) return O.none()
-  return Match.value(node.type).pipe(
-    Match.when("Identifier", () =>
-      identifierName(node).pipe(O.flatMap((name) => HashMap.get(input.bindings.tables, name)))
-    ),
-    Match.when("MemberExpression", () =>
-      isNamespaceExpr({ value: node["object"], bindings: input.bindings })
-        ? memberProperty(node).pipe(O.filter((name) => HashSet.has(protectedTables, name)))
-        : O.none()
-    ),
-    Match.when("CallExpression", () => resolveTableCall({ call: node, bindings: input.bindings })),
-    Match.orElse(O.none<string>)
+const evalMember = ({ node, scope }: EvalInput): O.Option<Binding> =>
+  resolveExpression({ value: node["object"], scope }).pipe(
+    O.filter(Binding.$is("Namespace")),
+    O.flatMap(() => memberProperty(node)),
+    O.flatMap((name) => HashMap.get(namespaceMemberBindings, name))
   )
-}
 
-const resolveTableCall = (input: { readonly call: Node; readonly bindings: Bindings }): O.Option<string> => {
-  const callee = bare(input.call["callee"])
-  if (!isNode(callee)) return O.none()
-  const args = nodes(input.call["arguments"])
-  const firstArg = A.head(args)
-  if (O.isNone(firstArg)) return O.none()
-  const calleeName = identifierName(callee)
-  if (calleeName.pipe(O.exists((name) => HashSet.has(input.bindings.aliasFns, name)))) {
-    return resolveTableExpr({ value: firstArg.value, bindings: input.bindings })
+const evalCall = ({ node, scope }: EvalInput): O.Option<Binding> => {
+  const firstArg = A.head(nodes(node["arguments"]))
+  const callee = resolveExpression({ value: node["callee"], scope })
+  if (O.isNone(firstArg) || O.isNone(callee)) return O.none()
+  if (Binding.$is("AliasFn")(callee.value)) {
+    return resolveExpression({ value: firstArg.value, scope }).pipe(O.filter(Binding.$is("Table")))
   }
-  if (calleeName.pipe(O.exists((name) => HashSet.has(input.bindings.tableCtors, name)))) {
-    return textOf(firstArg.value).pipe(O.filter((name) => HashSet.has(protectedTables, name)))
+  if (Binding.$is("TableCtor")(callee.value)) {
+    return bareNode(firstArg.value).pipe(
+      O.flatMap(textOf),
+      O.filter((table) => HashSet.has(protectedTables, table)),
+      O.map((table) => Binding.Table({ table }))
+    )
   }
   return O.none()
 }
 
-const evalTemplateText = (input: { readonly template: Node; readonly bindings: Bindings }): string => {
+const evalBinary = ({ node, scope }: EvalInput): O.Option<Binding> => {
+  if (node["operator"] !== "+") return O.none()
+  const left = resolveExpression({ value: node["left"], scope }).pipe(O.filter(Binding.$is("Text")))
+  const right = resolveExpression({ value: node["right"], scope }).pipe(O.filter(Binding.$is("Text")))
+  return O.isSome(left) && O.isSome(right)
+    ? O.some(Binding.Text({ value: `${left.value.value}${right.value.value}` }))
+    : O.none()
+}
+
+const evalTemplate = (input: { readonly template: Node; readonly scope: Scope }): string => {
   const quasis = nodes(input.template["quasis"])
   const expressions = nodes(input.template["expressions"])
   const parts = A.map(quasis, (quasi, index) => {
     const head = quasiText(quasi)
     const expr = A.get(expressions, index)
     if (O.isNone(expr)) return head
-    const piece = resolveTableExpr({ value: expr.value, bindings: input.bindings }).pipe(
-      O.orElse(() => evalSqlText({ value: expr.value, bindings: input.bindings })),
+    const piece = resolveExpression({ value: expr.value, scope: input.scope }).pipe(
+      O.map((binding) =>
+        Binding.$match(binding, {
+          Table: ({ table }) => table,
+          Text: ({ value }) => value,
+          Namespace: () => " __expr__ ",
+          AliasFn: () => " __expr__ ",
+          TableCtor: () => " __expr__ "
+        })
+      ),
       O.getOrElse(() => " __expr__ ")
     )
     return `${head}${piece}`
@@ -228,178 +235,168 @@ const evalTemplateText = (input: { readonly template: Node; readonly bindings: B
   return A.join(parts, "")
 }
 
-const evalSqlText = (input: { readonly value: unknown; readonly bindings: Bindings }): O.Option<string> => {
-  const node = bare(input.value)
-  if (!isNode(node)) return O.none()
-  return Match.value(node.type).pipe(
-    Match.when("Literal", () => textOf(node)),
-    Match.when("Identifier", () =>
-      identifierName(node).pipe(O.flatMap((name) => HashMap.get(input.bindings.strings, name)))
-    ),
-    Match.when("TemplateLiteral", () => O.some(evalTemplateText({ template: node, bindings: input.bindings }))),
-    Match.when("TaggedTemplateExpression", () =>
-      child(node, "quasi").pipe(O.map((quasi) => evalTemplateText({ template: quasi, bindings: input.bindings })))
-    ),
-    Match.when("BinaryExpression", () => {
-      if (node["operator"] !== "+") return O.none()
-      const left = evalSqlText({ value: node["left"], bindings: input.bindings })
-      const right = evalSqlText({ value: node["right"], bindings: input.bindings })
-      return O.isSome(left) && O.isSome(right) ? O.some(`${left.value}${right.value}`) : O.none()
-    }),
-    Match.orElse(O.none<string>)
+const expressionHandlers: Record<string, (input: EvalInput) => O.Option<Binding>> = {
+  [syntaxNodeTypes.Identifier]: ({ node, scope }) =>
+    identifierName(node).pipe(O.flatMap((name) => HashMap.get(scope, name))),
+  [syntaxNodeTypes.Literal]: ({ node }) => textOf(node).pipe(O.map((value) => Binding.Text({ value }))),
+  TemplateLiteral: ({ node, scope }) => O.some(Binding.Text({ value: evalTemplate({ template: node, scope }) })),
+  TaggedTemplateExpression: ({ node, scope }) =>
+    child(node, "quasi").pipe(O.map((quasi) => Binding.Text({ value: evalTemplate({ template: quasi, scope }) }))),
+  BinaryExpression: evalBinary,
+  MemberExpression: evalMember,
+  CallExpression: evalCall
+}
+
+const resolveExpression = (input: { readonly value: unknown; readonly scope: Scope }): O.Option<Binding> =>
+  bareNode(input.value).pipe(
+    O.flatMap((node) =>
+      R.get(expressionHandlers, node.type).pipe(O.flatMap((read) => read({ node, scope: input.scope })))
+    )
+  )
+
+const shadowValues = (input: { readonly scope: Scope; readonly values: ReadonlyArray<unknown> }): Scope =>
+  A.reduce(input.values, input.scope, (scope, raw) => {
+    const node = bare(raw)
+    if (!isNode(node)) return scope
+    const pattern = node.type === "TSParameterProperty" ? bare(node["parameter"]) : node
+    if (!isNode(pattern)) return scope
+    return A.reduce(boundBy(pattern), scope, (next, id) =>
+      identifierName(id).pipe(O.match({ onNone: () => next, onSome: (name) => HashMap.remove(next, name) }))
+    )
+  })
+
+const specifierBinding = (input: {
+  readonly fromAuth: boolean
+  readonly table: O.Option<Scope>
+  readonly specifier: Node
+}): O.Option<Binding> => {
+  if (input.specifier.type === "ImportNamespaceSpecifier") {
+    return input.fromAuth ? O.some(Binding.Namespace()) : O.none()
+  }
+  if (input.specifier.type !== "ImportSpecifier") return O.none()
+  return input.table.pipe(
+    O.flatMap((entries) => HashMap.get(entries, child(input.specifier, "imported").pipe(specifierName)))
   )
 }
 
-const propertyKey = (property: Node): O.Option<string> => {
-  const literal = child(property, "key").pipe(O.flatMap(textOf))
-  if (property["computed"] === true) return literal
-  return identifierName(property["key"]).pipe(O.orElse(() => literal))
-}
-
-const collectBoundNames = (value: unknown): ReadonlyArray<string> => {
-  const node = bare(value)
-  if (!isNode(node)) return []
-  return Match.value(node.type).pipe(
-    Match.when("Identifier", () => identifierName(node).pipe(A.fromOption)),
-    Match.when("ObjectPattern", () => {
-      const properties = nodes(node["properties"])
-      return A.flatMap(properties, (prop) =>
-        collectBoundNames(prop.type === "RestElement" ? prop["argument"] : prop["value"])
-      )
-    }),
-    Match.when("ArrayPattern", () => {
-      const elements = nodes(node["elements"])
-      return A.flatMap(elements, collectBoundNames)
-    }),
-    Match.when("RestElement", () => collectBoundNames(node["argument"])),
-    Match.when("AssignmentPattern", () => collectBoundNames(node["left"])),
-    Match.when("TSParameterProperty", () => collectBoundNames(node["parameter"])),
-    Match.orElse(A.empty<string>)
-  )
-}
-
-const shadowValues = (input: { readonly bindings: Bindings; readonly values: ReadonlyArray<unknown> }): Bindings => {
-  const names = A.flatMap(input.values, collectBoundNames)
-  return A.reduce(names, input.bindings, (bindings, name) => dropBinding({ bindings, name }))
-}
-
-const applyImport = (input: { readonly bindings: Bindings; readonly declaration: Node }): Bindings => {
-  if (input.declaration["importKind"] === "type") return input.bindings
-  const source = sourceOf(input.declaration)
-  const fromAuthTables = isAuthTableModule(source)
-  const fromDrizzle = Str.startsWith("drizzle-orm")(source)
-  const specifiers = nodes(input.declaration["specifiers"])
-  return A.reduce(specifiers, input.bindings, (bindings, specifier) => {
-    const local = identifierName(specifier["local"])
-    if (O.isNone(local) || specifier["importKind"] === "type") return bindings
-    if (fromAuthTables && specifier.type === "ImportNamespaceSpecifier") {
-      return bindNamespace({ bindings, name: local.value })
-    }
-    if (specifier.type !== "ImportSpecifier") return dropBinding({ bindings, name: local.value })
-    const importedNode = child(specifier, "imported")
-    const imported = specifierName(importedNode)
-    if (fromAuthTables && HashSet.has(protectedTables, imported)) {
-      return bindTable({ bindings, name: local.value, table: imported })
-    }
-    if (fromAuthTables && HashSet.has(schemaOptionExports, imported)) {
-      return bindNamespace({ bindings, name: local.value })
-    }
-    if (fromDrizzle && imported === "alias") {
-      return { ...dropBinding({ bindings, name: local.value }), aliasFns: HashSet.add(bindings.aliasFns, local.value) }
-    }
-    if (fromDrizzle && HashSet.has(drizzleTableCtors, imported)) {
-      return {
-        ...dropBinding({ bindings, name: local.value }),
-        tableCtors: HashSet.add(bindings.tableCtors, local.value)
-      }
-    }
-    return dropBinding({ bindings, name: local.value })
+const applyImport = ({ node, scope }: EvalInput): Scope => {
+  if (node["importKind"] === "type") return scope
+  const source = sourceOf(node)
+  const fromAuth = isAuthTableModule(source)
+  const table = importTableFor(source)
+  return A.reduce(nodes(node["specifiers"]), scope, (next, specifier) => {
+    if (specifier["importKind"] === "type") return next
+    return identifierName(specifier["local"]).pipe(
+      O.match({
+        onNone: () => next,
+        onSome: (name) => updateScope({ scope: next, name, binding: specifierBinding({ fromAuth, table, specifier }) })
+      })
+    )
   })
 }
 
-const applyDeclarator = (input: { readonly bindings: Bindings; readonly declarator: Node }): Bindings => {
+const declaratorBinding = (input: { readonly init: unknown; readonly scope: Scope }): O.Option<Binding> =>
+  resolveExpression({ value: input.init, scope: input.scope }).pipe(
+    O.filter((binding) =>
+      Binding.$is("Text")(binding) ? A.isReadonlyArrayEmpty(sqlWriteMatches(binding.value)) : true
+    )
+  )
+
+const applyNamespaceProperty = (input: { readonly scope: Scope; readonly property: Node }): Scope => {
+  if (input.property.type !== syntaxNodeTypes.Property) {
+    return shadowValues({ scope: input.scope, values: [input.property] })
+  }
+  const local = identifierName(bare(input.property["value"]))
+  if (O.isNone(local)) return shadowValues({ scope: input.scope, values: [input.property["value"]] })
+  const binding = propertyName(input.property).pipe(O.flatMap((key) => HashMap.get(namespaceMemberBindings, key)))
+  return updateScope({ scope: input.scope, name: local.value, binding })
+}
+
+const applyDeclarator = (input: { readonly scope: Scope; readonly declarator: Node }): Scope => {
   const id = bare(input.declarator["id"])
+  if (!isNode(id)) return input.scope
   const init = input.declarator["init"]
-  if (!isNode(id)) return input.bindings
   if (id.type === syntaxNodeTypes.Identifier) {
-    const name = identifierName(id)
-    if (O.isNone(name)) return input.bindings
-    const table = resolveTableExpr({ value: init, bindings: input.bindings })
-    if (O.isSome(table)) return bindTable({ bindings: input.bindings, name: name.value, table: table.value })
-    if (isNamespaceExpr({ value: init, bindings: input.bindings })) {
-      return bindNamespace({ bindings: input.bindings, name: name.value })
-    }
-    const text = evalSqlText({ value: init, bindings: input.bindings })
-    if (O.isSome(text) && pipe(text.value, sqlWriteMatches, A.isReadonlyArrayEmpty)) {
-      return bindString({ bindings: input.bindings, name: name.value, value: text.value })
-    }
-    return dropBinding({ bindings: input.bindings, name: name.value })
+    return identifierName(id).pipe(
+      O.match({
+        onNone: () => input.scope,
+        onSome: (name) =>
+          updateScope({ scope: input.scope, name, binding: declaratorBinding({ init, scope: input.scope }) })
+      })
+    )
   }
-  if (id.type === "ObjectPattern" && isNamespaceExpr({ value: init, bindings: input.bindings })) {
-    const properties = nodes(id["properties"])
-    return A.reduce(properties, input.bindings, (bindings, prop) => {
-      if (prop.type !== syntaxNodeTypes.Property) return shadowValues({ bindings, values: [prop] })
-      const key = propertyKey(prop)
-      const local = identifierName(bare(prop["value"]))
-      if (O.isSome(key) && O.isSome(local) && HashSet.has(protectedTables, key.value)) {
-        return bindTable({ bindings, name: local.value, table: key.value })
-      }
-      if (O.isSome(key) && O.isSome(local) && key.value === "schema") {
-        return bindNamespace({ bindings, name: local.value })
-      }
-      return shadowValues({ bindings, values: [prop["value"]] })
-    })
+  const fromNamespace = resolveExpression({ value: init, scope: input.scope }).pipe(O.exists(Binding.$is("Namespace")))
+  if (id.type === "ObjectPattern" && fromNamespace) {
+    return A.reduce(nodes(id["properties"]), input.scope, (scope, property) =>
+      applyNamespaceProperty({ scope, property })
+    )
   }
-  return shadowValues({ bindings: input.bindings, values: [id] })
+  return shadowValues({ scope: input.scope, values: [id] })
 }
 
-const applyStatement = (input: { readonly bindings: Bindings; readonly statement: Node }): Bindings => {
-  const unwrapped = typeIs(input.statement, ["ExportNamedDeclaration", "ExportDefaultDeclaration"])
-    ? bare(input.statement["declaration"])
-    : input.statement
-  if (!isNode(unwrapped)) return input.bindings
-  if (unwrapped.type === "ImportDeclaration") return applyImport({ bindings: input.bindings, declaration: unwrapped })
-  if (unwrapped.type === "VariableDeclaration") {
-    const declarators = nodes(unwrapped["declarations"])
-    return A.reduce(declarators, input.bindings, (bindings, declarator) => applyDeclarator({ bindings, declarator }))
-  }
-  if (typeIs(unwrapped, ["FunctionDeclaration", "ClassDeclaration", "TSEnumDeclaration", "TSModuleDeclaration"])) {
-    return shadowValues({ bindings: input.bindings, values: [unwrapped["id"]] })
-  }
-  return input.bindings
+const shadowNodeId = ({ node, scope }: EvalInput): Scope => shadowValues({ scope, values: [node["id"]] })
+
+const applyVarDecl = ({ node, scope }: EvalInput): Scope =>
+  A.reduce(nodes(node["declarations"]), scope, (next, declarator) => applyDeclarator({ scope: next, declarator }))
+
+const declarationHandlers: Record<string, (input: EvalInput) => Scope> = {
+  ImportDeclaration: applyImport,
+  VariableDeclaration: applyVarDecl,
+  FunctionDeclaration: shadowNodeId,
+  ClassDeclaration: shadowNodeId,
+  TSEnumDeclaration: shadowNodeId,
+  TSModuleDeclaration: shadowNodeId
 }
 
-const bindingsInScope = (input: { readonly node: Node; readonly bindings: Bindings }): Bindings => {
-  const { node, bindings } = input
-  if (typeIs(node, ["Program", "BlockStatement", "StaticBlock", "TSModuleBlock"])) {
-    const body = nodes(node["body"])
-    return A.reduce(body, bindings, (next, statement) => applyStatement({ bindings: next, statement }))
-  }
-  if (typeIs(node, ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"])) {
-    const own = node.type === "FunctionExpression" ? [node["id"]] : []
-    const params = nodes(node["params"])
-    return shadowValues({ bindings, values: [...own, ...params] })
-  }
-  if (node.type === "CatchClause") return shadowValues({ bindings, values: [node["param"]] })
-  if (node.type === "ForStatement" && isNode(node["init"])) {
-    return applyStatement({ bindings, statement: node["init"] })
-  }
-  if (typeIs(node, ["ForInStatement", "ForOfStatement"]) && isNode(node["left"])) {
-    const declarations = nodes(node["left"]["declarations"])
-    return node["left"].type === "VariableDeclaration"
-      ? shadowValues({ bindings, values: A.map(declarations, (d) => d["id"]) })
-      : bindings
-  }
-  return bindings
+const applyStatement = (input: { readonly scope: Scope; readonly statement: Node }): Scope => {
+  const target = typeIs(input.statement, ["ExportNamedDeclaration", "ExportDefaultDeclaration"])
+    ? bareNode(input.statement["declaration"])
+    : O.some(input.statement)
+  return target.pipe(
+    O.flatMap((node) =>
+      R.get(declarationHandlers, node.type).pipe(O.map((apply) => apply({ node, scope: input.scope })))
+    ),
+    O.getOrElse(() => input.scope)
+  )
 }
 
-const drizzleWriteAt = (input: { readonly call: Node; readonly bindings: Bindings }): ReadonlyArray<number> => {
-  const callee = bare(input.call["callee"])
+const enterBlock = ({ node, scope }: EvalInput): Scope =>
+  A.reduce(nodes(node["body"]), scope, (next, statement) => applyStatement({ scope: next, statement }))
+
+const enterFunction = ({ node, scope }: EvalInput): Scope => {
+  const own: ReadonlyArray<unknown> = node.type === "FunctionExpression" ? [node["id"]] : []
+  return shadowValues({ scope, values: A.appendAll(own, nodes(node["params"])) })
+}
+
+const enterForLoop = ({ node, scope }: EvalInput): Scope =>
+  isNode(node["left"]) && node["left"].type === "VariableDeclaration"
+    ? shadowValues({ scope, values: A.map(nodes(node["left"]["declarations"]), (d) => d["id"]) })
+    : scope
+
+const scopeHandlers: Record<string, (input: EvalInput) => Scope> = {
+  Program: enterBlock,
+  BlockStatement: enterBlock,
+  StaticBlock: enterBlock,
+  TSModuleBlock: enterBlock,
+  FunctionDeclaration: enterFunction,
+  FunctionExpression: enterFunction,
+  ArrowFunctionExpression: enterFunction,
+  CatchClause: ({ node, scope }) => shadowValues({ scope, values: [node["param"]] }),
+  ForStatement: ({ node, scope }) =>
+    isNode(node["init"]) ? applyStatement({ scope, statement: node["init"] }) : scope,
+  ForInStatement: enterForLoop,
+  ForOfStatement: enterForLoop
+}
+
+const drizzleWriteAt = ({ node, scope }: EvalInput): ReadonlyArray<number> => {
+  const callee = bare(node["callee"])
   if (!isNode(callee) || callee.type !== "MemberExpression") return []
   if (!memberProperty(callee).pipe(O.exists((method) => HashSet.has(drizzleWriteMethods, method)))) return []
-  const args = nodes(input.call["arguments"])
-  const target = A.head(args).pipe(O.flatMap((arg) => resolveTableExpr({ value: arg, bindings: input.bindings })))
-  return O.isSome(target) ? [input.call.start] : []
+  const target = A.head(nodes(node["arguments"])).pipe(
+    O.flatMap((arg) => resolveExpression({ value: arg, scope })),
+    O.filter(Binding.$is("Table"))
+  )
+  return O.isSome(target) ? [node.start] : []
 }
 
 const isSqlStringContainer = (node: Node): boolean =>
@@ -421,24 +418,28 @@ const nestedChildrenOf = (input: { readonly node: Node; readonly evaluatedSql: b
     )
     return A.appendAll(tag, exprs)
   }
-  if (node.type === "TemplateLiteral") return nodes(node["expressions"])
-  if (node.type === "BinaryExpression") return []
-  return []
+  return node.type === "TemplateLiteral" ? nodes(node["expressions"]) : []
 }
 
-const walkNode = (input: { readonly node: Node; readonly bindings: Bindings }): ReadonlyArray<number> => {
-  const { node, bindings } = input
-  const inside = bindingsInScope({ node, bindings })
-  const drizzleOffsets = node.type === "CallExpression" ? drizzleWriteAt({ call: node, bindings: inside }) : []
-  const sqlText = isSqlStringContainer(node) ? evalSqlText({ value: node, bindings: inside }) : O.none()
+const walkNode = ({ node, scope }: EvalInput): ReadonlyArray<number> => {
+  const inside = R.get(scopeHandlers, node.type).pipe(
+    O.match({
+      onNone: () => scope,
+      onSome: (enter) => enter({ node, scope })
+    })
+  )
+  const drizzleOffsets = node.type === "CallExpression" ? drizzleWriteAt({ node, scope: inside }) : []
+  const sqlText = isSqlStringContainer(node)
+    ? resolveExpression({ value: node, scope: inside }).pipe(O.filter(Binding.$is("Text")))
+    : O.none()
   const sqlOffsets = sqlText.pipe(
     O.match({
       onNone: A.empty<number>,
-      onSome: (text) => sqlWriteOffsets({ text, at: node.start })
+      onSome: ({ value }) => A.map(sqlWriteMatches(value), () => node.start)
     })
   )
   const nextChildren = nestedChildrenOf({ node, evaluatedSql: O.isSome(sqlText) })
-  const childOffsets = A.flatMap(nextChildren, (next) => walkNode({ node: next, bindings: inside }))
+  const childOffsets = A.flatMap(nextChildren, (next) => walkNode({ node: next, scope: inside }))
   return A.appendAll(A.appendAll(drizzleOffsets, sqlOffsets), childOffsets)
 }
 
@@ -460,7 +461,5 @@ const walkNode = (input: { readonly node: Node; readonly bindings: Bindings }): 
  *
  * @category getters
  */
-export const authTableWritePlaces = (program: Node): ReadonlyArray<number> => {
-  const offsets = walkNode({ node: program, bindings: emptyBindings })
-  return A.sort(offsets, Order.Number)
-}
+export const authTableWritePlaces = (program: Node): ReadonlyArray<number> =>
+  A.sort(walkNode({ node: program, scope: HashMap.empty() }), Order.Number)

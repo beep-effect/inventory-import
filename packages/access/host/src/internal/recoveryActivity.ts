@@ -50,7 +50,7 @@ const operator = `SELECT u.id, u.name FROM "user" u JOIN session s ON s."userId"
  * recovery endpoint, and one PostgreSQL CTE carries the atomic authority check, idempotency guard, factor deletion,
  * `user.twoFactorEnabled` reset, session and challenge revocation, and recovery record together.
  *
- * decision: 2026-12-11-account-recovery-user-write-stays-ours
+ * decision: account-recovery-user-write-stays-ours
  *
  * @category programs
  */
